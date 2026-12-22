@@ -164,7 +164,7 @@ export const routines = {
       botId, f.trigger, f.prompt.trim(), f.schedule ?? "", f.timezone ?? "UTC", f.runAt ?? 0, f.watchTarget ?? "");
     return r ? toRoutine(r) : null;
   },
-  create(botId: string, f: { name: string; prompt: string; trigger: Routine["trigger"]; schedule?: string; timezone?: string; runAt?: number | null; watch?: { kind: string; target: string; everyMin: number }; native?: { accountId: string; query?: string; channel?: string; mentionsOnly?: boolean; leadMin?: number; everyMin: number }; inputs?: RoutineInput[]; paused?: boolean }): RoutineRecord {
+  create(botId: string, f: { name: string; prompt: string; trigger: Routine["trigger"]; schedule?: string; timezone?: string; runAt?: number | null; watch?: { kind: string; target: string; everyMin: number }; native?: { accountId: string; query?: string; channel?: string; mentionsOnly?: boolean; leadMin?: number; everyMin: number }; inputs?: RoutineInput[]; paused?: boolean; /** Asked for in a marked conversation (outside, below). */ outside?: boolean }): RoutineRecord {
     // `paused`: created switched off (an import): it never runs before the user turns it on, and an inactive routine does
     // not count against the plan's limit of active routines (the guard runs when it is turned on).
     if (!f.paused) routineGuard(botId);
@@ -179,7 +179,20 @@ export const routines = {
       q.run("UPDATE routines SET native_account_id = ?, native_config = ?, native_every_min = ?, native_state = ? WHERE id = ?", n.accountId,
         JSON.stringify({ query: n.query ?? "", channel: n.channel ?? "", mentionsOnly: !!n.mentionsOnly, leadMin: n.leadMin ?? 10 }), n.everyMin, JSON.stringify({ since: now() }), id);
     }
+    if (f.outside) routines.markOutside(id, true);
     return routines.byId(id)!;
+  },
+  /**
+   * Set up, or given its instructions, in a conversation that held outside content: its runs keep the mark (agent/outsidemark.ts).
+   * Kept as one more key of the routine's options, which an earlier version of Sklubot leaves alone.
+   */
+  outside: (id: string): boolean => { try { return JSON.parse(q.get<{ c: string | null }>("SELECT native_config AS c FROM routines WHERE id = ?", id)?.c || "{}").outside === true; } catch { return false; } },
+  markOutside(id: string, on: boolean) {
+    if (routines.outside(id) === on) return;
+    let c: Record<string, unknown> = {};
+    try { c = JSON.parse(q.get<{ c: string | null }>("SELECT native_config AS c FROM routines WHERE id = ?", id)?.c || "{}"); } catch { /* defaults */ }
+    const { outside: _was, ...rest } = c;
+    q.run("UPDATE routines SET native_config = ? WHERE id = ?", JSON.stringify(on ? { ...rest, outside: true } : rest), id);
   },
   setNativeState: (id: string, state: NativeState, at: number) => q.run("UPDATE routines SET native_state = ?, native_checked_at = ? WHERE id = ?", JSON.stringify(state), at, id),
   /** Atomically notes that this item fired; false when it already had (so nothing ever fires twice). */
@@ -187,9 +200,10 @@ export const routines = {
   seen: (id: string, item: string): boolean => !!q.get("SELECT 1 FROM native_seen WHERE routine_id = ? AND item = ?", id, item.slice(0, 300)),
   forAccount: (accountId: string) => q.all("SELECT * FROM routines WHERE native_account_id = ? AND enabled = 1", accountId).map(toRoutine),
   setWatchState: (id: string, hash: string | null, at: number) => q.run("UPDATE routines SET watch_hash = ?, watch_checked_at = ? WHERE id = ?", hash, at, id),
-  update(id: string, f: Partial<{ name: string; prompt: string; schedule: string; timezone: string; runAt: number | null; enabled: boolean }>) {
+  update(id: string, f: Partial<{ name: string; prompt: string; schedule: string; timezone: string; runAt: number | null; enabled: boolean }>, outside = false) {
     const cur = routines.byId(id);
     if (!cur) return null;
+    if (f.prompt !== undefined && f.prompt !== cur.prompt) routines.markOutside(id, outside); // new instructions: the mark of who gave them
     if (f.enabled === true && !cur.enabled) routineGuard(cur.botId);
     // Turned back on by the user: the failure count starts over.
     if (f.enabled === true && !cur.enabled) q.run("UPDATE routines SET failures = 0, paused_reason = NULL WHERE id = ?", id);
