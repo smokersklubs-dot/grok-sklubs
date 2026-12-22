@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { closeSync, constants as FS, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
+import { inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder, type HeldFolder } from "./heldfolder.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
 import { layoutExpression } from "./artifact-design.js";
@@ -428,7 +429,6 @@ export async function closeAllDesktops() {
 
 /** The library's real location (a data folder reached through a link is fine; links inside the library are not). */
 const realRootOf = (botId: string) => realpathSync(workspaceOf(botId));
-const isInside = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 
 // ── The team folder (wave 8) ─────────────────────────────────────────────────
 /**
@@ -473,6 +473,8 @@ export function openTeamFile(userId: string, rel: string): { fd: number; full: s
   try { return { fd, full, size: verifyOpenedUnder(root, fd, full).size }; } catch (err) { closeSync(fd); throw err; }
 }
 export const resolveInTeam = (userId: string, rel: string) => resolveUnder(realTeamRoot(userId), rel);
+/** The same as inLibrary, for a path of the account's team folder. */
+export const inTeamFolder = <T>(userId: string, rel: string, fn: (folder: HeldFolder, name: string) => T, create = false): T => inFolderOf(realTeamRoot(userId), rel, fn, create);
 
 /**
  * A shell command that may read the team folder, where other bots write (wave 8): its output is outside content for the
@@ -486,37 +488,17 @@ export function readsTeamFolder(command: string): boolean {
 const NOFOLLOW = FS.O_NOFOLLOW ?? 0;
 // Opening a pipe would otherwise wait for a writer forever and freeze the server.
 const NONBLOCK = FS.O_NONBLOCK ?? 0;
-const lstatOrNull = (p: string): Stats | null => { try { return lstatSync(p); } catch { return null; } };
 
 /** Resolves a user- or model-supplied relative path inside the bot's folder, refusing anything that escapes it or goes through a link. */
 export function resolveInWorkspace(botId: string, rel: string): string {
   return resolveUnder(realRootOf(botId), rel);
 }
-function resolveUnder(root: string, rel: string): string {
-  if (/[\0-\x1f]/.test(rel)) throw new Error("invalid path");
-  const full = path.resolve(root, rel.replace(/^[/\\]+/, ""));
-  if (!isInside(root, full)) throw new Error("that path is outside this bot's folder");
-  let cur = root;
-  for (const seg of path.relative(root, full).split(path.sep).filter(Boolean)) {
-    cur = path.join(cur, seg);
-    const st = lstatOrNull(cur);
-    if (!st) break; // the rest does not exist yet
-    if (st.isSymbolicLink()) throw new Error("that path goes through a link, which is not allowed in the library");
-  }
-  return full;
-}
+/** Runs `fn` with the folder that holds a path of the library kept open, and the path's last name in it: what `fn` does stays there (heldfolder.ts). */
+export const inLibrary = <T>(botId: string, rel: string, fn: (folder: HeldFolder, name: string) => T, create = false): T => inFolderOf(realRootOf(botId), rel, fn, create);
 
 /** After opening: a plain file, really inside the library (catches a link swapped in after the path was checked). */
 function verifyOpened(botId: string, fd: number, full: string): Stats {
   return verifyOpenedUnder(realRootOf(botId), fd, full);
-}
-function verifyOpenedUnder(root: string, fd: number, full: string): Stats {
-  const st = fstatSync(fd);
-  if (!st.isFile()) throw new Error("that is not a regular file");
-  let actual: string;
-  try { actual = readlinkSync(`/proc/self/fd/${fd}`); } catch { actual = realpathSync(full); }
-  if (!isInside(root, actual)) throw new Error("that path is outside this bot's folder");
-  return st;
 }
 
 /** Opens a library file for reading. The caller closes the descriptor (a read stream given `fd` does it). */

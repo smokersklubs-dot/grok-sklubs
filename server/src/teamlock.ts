@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, constants as FS, existsSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { resolveInTeam, teamDirOf } from "./computer.js";
+import { inTeamFolder, resolveInTeam } from "./computer.js";
 
 /**
  * L161 « verrou d'écriture sur le dossier d'équipe » (audit CLI-Anything n° 8; idea from its `_locked_save_json`, our own
@@ -60,9 +60,10 @@ export function locksOf(userId: string, t = Date.now()): TeamLock[] {
 function mirror(userId: string) {
   try {
     const list = [...locks.values()].filter((l) => l.userId === userId && l.until > Date.now()).map((l) => ({ fichier: l.path, bot: l.botName, depuis: new Date(l.since).toISOString(), jusqua: new Date(l.until).toISOString() }));
-    const file = path.join(teamDirOf(userId), LOCKS_FILE);
-    if (!list.length) { rmSync(file, { force: true }); return; }
-    writeFileSync(file, JSON.stringify({ note: "Fichiers du dossier d'équipe verrouillés par un bot (team_lock). N'écris pas ces fichiers avant la fin du verrou.", verrous: list }, null, 2));
+    inTeamFolder(userId, LOCKS_FILE, (folder, name) => {
+      if (!list.length) return folder.remove(name);
+      folder.replace(name, JSON.stringify({ note: "Fichiers du dossier d'équipe verrouillés par un bot (team_lock). N'écris pas ces fichiers avant la fin du verrou.", verrous: list }, null, 2));
+    });
   } catch { /* the folder may not exist on this server */ }
 }
 
