@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { lstatSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { computerKind, resolveInWorkspace, workspaceOf } from "./computer.js";
+import { config } from "./config.js";
 import { programAvailable } from "./programs.js";
 import { DeliveryError, gitEnv, localConfig, projectDir, validBranch } from "./workboardpr.js";
 import { audit, clip, type BotRecord } from "./store.js";
@@ -20,7 +21,7 @@ import { audit, clip, type BotRecord } from "./store.js";
  * Un worktree lié garde des chemins absolus du serveur : sur l'ordinateur Linux du bot, qui voit ses fichiers à un
  * autre endroit, git ne peut pas s'en servir. Il n'est donc proposé que hors de ce mode, et si git est installé.
  */
-export const worktreesOffered = () => computerKind() !== "linux" && programAvailable("git");
+export const worktreesOffered = () => config.computer !== "linux" && computerKind() !== "linux" && programAvailable("git");
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 const MAX_DIFF_CHARS = 192 * 1024;
 

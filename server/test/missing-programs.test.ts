@@ -16,6 +16,7 @@ process.env.PUBLIC_URL = "https://sklubot.example";
 process.env.PLAYWRIGHT_BROWSERS_PATH = mkdtempSync(path.join(tmpdir(), "sklubot-nobrowser-")); // no browser installed
 for (const k of ["OPEN_SIGNUP", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "DATA_KEYS", "DATA_KEY", "AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS"]) delete process.env[k];
 
+const { config } = await import("../src/config.js");
 const { api } = await import("../src/routes.js");
 const { bots, pages, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE, seal } = await import("../src/auth.js");
@@ -109,6 +110,10 @@ test("git: worktrees are not offered and a delivery says what is missing, never 
     await assert.rejects(localConfig(dir), (e: unknown) => e instanceof DeliveryError && /Git n'est pas installé/.test(dt("fr", e.message, e.vars)));
   });
   assert.equal((await call("GET", `/bots/${bot.id}/developer`)).json.worktrees, true, "outside the Linux computers mode, with git, they work");
+  // A server set for the Linux computers whose Docker does not answer for now: still not offered.
+  const was = config.computer;
+  config.computer = "linux";
+  try { assert.equal((await call("GET", `/bots/${bot.id}/developer`)).json.worktrees, false); } finally { config.computer = was; }
 });
 
 test("page captures: the browser is told missing until this server has one", async () => {
