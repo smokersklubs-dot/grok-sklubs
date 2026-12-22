@@ -91,6 +91,7 @@ export function irreversibility(turn: Pick<Turn, "builtin" | "remote">, name: st
   }
   if (!turn.builtin.has(name)) return null;
   switch (name) {
+    case "ssh_exec": return destructiveCommand(String(input.command ?? "")) ? of("command") : null; // the owner's SSH computer, like their own
     case "bot_email_send": return of("send");
     case "phone_call": return { kind: "send", reason: "placing this phone call contacts the recipient and may incur a charge." };
     case "sms_send": case "whatsapp_send": return of("send");

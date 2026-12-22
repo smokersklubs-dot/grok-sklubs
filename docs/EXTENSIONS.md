@@ -92,6 +92,8 @@ Réglages → **Coffre** → « 1Password et Bitwarden, en direct ».
   personnelle (client_id, client_secret) et ton mot de passe principal. Tout est scellé sur le serveur, jamais réaffiché.
 - Sklubot utilise les **outils officiels** `op` et `bw`, installés sur le serveur, sans shell, avec seulement leurs
   propres variables. Il ne fait que **lire** : jamais créer, modifier ni supprimer dans ces coffres.
+- Sans `op` ou `bw` sur le serveur (c'est le cas du serveur en ligne aujourd'hui), le panneau n'est pas affiché et aucun
+  identifiant n'est accepté. Un coffre déjà relié reste visible, seulement pour le déconnecter.
 - « Relier un identifiant » l'ajoute à ton coffre Sklubot, marqué « en direct ». Les règles du coffre s'appliquent comme
   pour tout élément (bots autorisés, « demander à chaque fois », cartes, site vérifié avant de remplir, historique). Juste
   avant chaque usage par un bot, la valeur est **relue** dans 1Password ou Bitwarden ; si le coffre est injoignable,

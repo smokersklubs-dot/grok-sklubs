@@ -41,6 +41,7 @@ import { q } from "./db.js";
 import { resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
 import { linuxExec } from "./linux.js";
 import { workspaceIdentity, workspaceCanPrepare, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
+import { programAvailable } from "./programs.js";
 import { bots, clip, now, rows, users } from "./store.js";
 import { dt } from "./workboardpri18n.js";
 import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase } from "./workboardtypes.js";
@@ -281,6 +282,7 @@ export function projectDir(botId: string, folder: string): string {
 }
 /** The clone's own settings, read as a file (nothing runs); refused when one is not on the safe list. */
 export async function localConfig(dir: string): Promise<Record<string, string>> {
+  if (!programAvailable("git")) throw new DeliveryError(409, "Git is not installed on this server: nothing was changed.");
   const out = await new Promise<string>((resolve, reject) => execFile("git", ["config", "--file", path.join(dir, ".git", "config"), "--no-includes", "--list", "-z"], { env: gitEnv("", ""), timeout: 20_000 }, (e, so) => (e ? reject(e) : resolve(String(so)))));
   const cfg: Record<string, string> = {};
   for (const item of out.split("\0").filter(Boolean)) {

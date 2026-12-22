@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { lstatSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { resolveInWorkspace, workspaceOf } from "./computer.js";
+import { computerKind, resolveInWorkspace, workspaceOf } from "./computer.js";
+import { programAvailable } from "./programs.js";
 import { DeliveryError, gitEnv, localConfig, projectDir, validBranch } from "./workboardpr.js";
 import { audit, clip, type BotRecord } from "./store.js";
 
@@ -15,7 +16,11 @@ import { audit, clip, type BotRecord } from "./store.js";
  * hooks désactivés et aucun programme du clone autorisé à tourner. Les opérations sont bornées (sorties
  * tronquées) et confinées au dossier du bot (resolveInWorkspace). La livraison depuis un worktree rejoue le
  * chemin existant (le clone de livraison reste préparé par workboardpr) : ici on crée, on montre, on retire.
+ *
+ * Un worktree lié garde des chemins absolus du serveur : sur l'ordinateur Linux du bot, qui voit ses fichiers à un
+ * autre endroit, git ne peut pas s'en servir. Il n'est donc proposé que hors de ce mode, et si git est installé.
  */
+export const worktreesOffered = () => computerKind() !== "linux" && programAvailable("git");
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 const MAX_DIFF_CHARS = 192 * 1024;
 
@@ -40,6 +45,7 @@ function targetAbs(bot: BotRecord, cloneDir: string, name: string): string {
 export interface WorktreeInfo { name: string; branch: string; folder: string; path: string; main: boolean }
 
 export async function createWorktree(bot: BotRecord, folder: unknown, name: unknown, branchRaw?: unknown): Promise<WorktreeInfo> {
+  if (!worktreesOffered()) throw new DeliveryError(409, "Worktrees are not available on this server.");
   const dir = projectDir(bot.id, typeof folder === "string" ? folder : "");
   await localConfig(dir);
   const nm = typeof name === "string" ? name.trim() : "";

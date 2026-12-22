@@ -2,13 +2,12 @@ import type { Context, Hono } from "hono";
 import { DeliveryError } from "./workboardpr.js";
 import { createWorktree, listWorktrees, removeWorktree, worktreeDiff } from "./worktree.js";
 import { body as json, fail } from "./routeinput.js";
-import { tr } from "./i18n.js";
+import { dt } from "./workboardpri18n.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
 type E = { Variables: { user: UserRecord } };
-const fillVars = (message: string, vars: Record<string, string | number>) => message.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 const guard = (c: Context<E>, run: () => Promise<unknown>): Promise<unknown> => run().catch((err) => {
-  if (err instanceof DeliveryError) return fail(err.status, tr(c.get("user").locale, fillVars(err.message, err.vars)));
+  if (err instanceof DeliveryError) return fail(err.status, dt(c.get("user").locale, err.message, err.vars));
   throw err;
 });
 
