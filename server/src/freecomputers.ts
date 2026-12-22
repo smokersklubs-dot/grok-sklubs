@@ -2,6 +2,7 @@ import { config } from "./config.js";
 import { freeComputerPlan, hostedMode } from "./hosted.js";
 import { allMachines, docker, linuxScreen, machineInfo, setComputerAllocator, setRunLimits, type ComputerAllocator } from "./linux.js";
 import { sharedAllocator } from "./sharedcomputers.js";
+import { OWNER_COLUMNS, ownerOf } from "./installowner.js";
 import { bots, now } from "./store.js";
 
 /**
@@ -131,11 +132,18 @@ setComputerAllocator(freeAllocator(sharedAllocator));
 setRunLimits((key) => (isFreeKey(key) ? { memory: /^\d+(\.\d+)?[kmg]?$/i.test(env("FREE_COMPUTER_MEMORY")) ? env("FREE_COMPUTER_MEMORY") : "1g", cpus: numEnv("FREE_COMPUTER_CPUS", 1, 0.1, 64) } : null));
 
 let timer: NodeJS.Timeout | null = null;
-/** At start-up (hosted mode, Linux computers): free computers left by the previous run are wiped, then swept every 30 s. */
+/**
+ * At start-up (hosted mode, Linux computers): free computers left by the previous run are wiped, then swept every 30 s.
+ * Only this installation's: its label says so or, for one made before the label, this database knows its bot (and its
+ * mounts do not name another installation's data). Another installation's, on the same Docker, is never touched.
+ */
 export async function startFreeComputers(): Promise<void> {
   if (!hostedMode() || timer) return;
-  const r = await docker(["ps", "-a", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}"], { timeoutMs: 10_000 });
-  for (const name of r.stdout.toString("utf8").split("\n").map((s) => s.trim()).filter((s) => s.startsWith(`sklubot-${PREFIX}`))) {
+  const r = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
+  for (const [name, label = "", mounts] of r.stdout.toString("utf8").split("\n").map((s) => s.split("\t"))) {
+    if (!name.startsWith(`sklubot-${PREFIX}`)) continue;
+    const owner = ownerOf(label, mounts);
+    if (label ? owner !== "here" : owner === "elsewhere" || !bots.byId(name.slice(`sklubot-${PREFIX}`.length))) continue;
     await docker(["rm", "-f", name], { timeoutMs: 30_000 });
     await docker(["volume", "rm", "-f", name.replace(/^sklubot-/, "sklubot-home-")], { timeoutMs: 30_000 });
   }

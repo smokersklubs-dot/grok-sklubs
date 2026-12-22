@@ -11,6 +11,8 @@ process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 const ch = await import("../src/computerhours.js");
 const { bots, users, rows } = await import("../src/store.js");
+const { config } = await import("../src/config.js");
+const { installId } = await import("../src/installowner.js");
 
 const lea = users.create("hours@example.com", "Léa", "x", "fr");
 const bot = bots.create(lea.id, { name: "Horace", autonomy: "balanced" });
@@ -83,7 +85,9 @@ test("L95: running computers no bot owns are stopped (never removed), after an h
   const at = Date.UTC(2026, 10, 23, 12, 0);
   const fake = (async (args: string[]) => {
     calls.push(args);
-    if (args[0] === "ps") return { code: 0, stdout: Buffer.from(`sklubot-${bot.id}\trunning\nsklubot-gone1\trunning\nsklubot-gone2\texited\nsklubot-young\trunning\n`), stderr: "" };
+    // Each line ends with whose it is (installowner.ts): this installation's by its label or, made before it, by the data
+    // it mounts; « prod » is another installation's, on the same Docker.
+    if (args[0] === "ps") return { code: 0, stdout: Buffer.from(`sklubot-${bot.id}\trunning\t${installId()}\t\nsklubot-gone1\trunning\t\t${config.workspaceDir}/gone1\nsklubot-gone2\texited\t${installId()}\t\nsklubot-young\trunning\t${installId()}\t\nsklubot-prod\trunning\tsklubot_data\t\n`), stderr: "" };
     if (args[0] === "inspect") return { code: 0, stdout: Buffer.from(args.at(-1) === "sklubot-young" ? new Date(at - 10 * 60_000).toISOString() : new Date(at - 5 * H).toISOString()), stderr: "" };
     return { code: 0, stdout: Buffer.alloc(0), stderr: "" };
   }) as unknown as Parameters<typeof ch.stopOrphanComputers>[1];

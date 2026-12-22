@@ -10,6 +10,7 @@ import type { HeldDownload } from "./browser-downloads.js";
 import { BROWSER_PY, browserTrouble, dialogWords, tabNote, type BrowserAnswer, type GuardedClick } from "./browser-cdp.js";
 import { refreshImageSandbox, sandboxRunArgs, sandboxSpec } from "./browsersandbox.js";
 import { assertDiskRoomForComputer } from "./computerguard.js";
+import { INSTALL_LABEL, installId, OWNER_COLUMNS, ownerOf } from "./installowner.js";
 
 /**
  * A real Linux computer per bot: one container each, with a graphical desktop, a browser, a terminal
@@ -636,7 +637,7 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     ...o.libraries.flatMap((l) => libraryMount(l.dir, l.dst)),
     ...(o.team ? libraryMount(o.team, "/root/team") : []),
     ...linkMount(key),
-    "--label", "sklubot=desktop", "--label", `${TEAM_LABEL}=${o.team ? "1" : "0"}`, "--label", `${SPEC_LABEL}=${specOf(key)}`,
+    "--label", "sklubot=desktop", "--label", `${TEAM_LABEL}=${o.team ? "1" : "0"}`, "--label", `${SPEC_LABEL}=${specOf(key)}`, "--label", `${INSTALL_LABEL}=${installId()}`,
     ...(allocator.isShared(key) ? ["--label", "sklubot.shared=1"] : []),
     config.desktopImage,
   ];
@@ -1223,12 +1224,12 @@ export const machineInfo = (key: string) => machines.get(key) ?? null;
  * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake).
  */
 export async function adoptMachines(owners: Map<string, string>) {
-  const r = await docker(["ps", "-a", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}\t{{.State}}"], { timeoutMs: 10_000 });
+  const r = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
   const byName = new Map([...owners.keys()].map((key) => [nameOf(key), key]));
   for (const line of r.stdout.toString("utf8").split("\n")) {
-    const [name, state] = line.split("\t");
+    const [name, state, label, mounts] = line.split("\t");
     const key = byName.get(name);
-    if (!key) continue;
+    if (!key || ownerOf(label, mounts) === "elsewhere") continue; // a copy of another installation's database knows its bots too
     note(key, owners.get(key)!, state === "running" ? "running" : "asleep");
     if (state === "running") await ensureLink(key).catch((err) => console.error(`[bot link ${key}]`, (err as Error).message));
   }
