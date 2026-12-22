@@ -43,6 +43,7 @@ import { recoverUnconfirmedAsks } from "./agent/team.js";
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
 import { gracefulStop } from "./agent/restartguard.js";
+import { startFreezeGuard } from "./freezeguard.js";
 import { stopEnginesForShutdown } from "./agent/engine.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
@@ -180,6 +181,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
     try { const botId = crashedTurn(err); if (botId) interrupt(botId, new TurnCrashed(err)); } catch (e) { console.error("[uncaught] turn", e); }
   });
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
+  startFreezeGuard(); // started only now: a start, a migration or safe mode may take as long as they need (freezeguard.ts)
 });
 // The proxy in front keeps its connections for later requests, 90 s for cloudflared: this server must close them after it,
 // never before, or a request sent at that very moment is lost (Node closes them after 5 s by itself).

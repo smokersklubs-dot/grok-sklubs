@@ -34,6 +34,8 @@ services:
         condition: service_started
     environment:
       PORT: "3000"
+      # Serveur figé (il ne répond plus du tout) : arrêté puis relancé au bout de ce délai, en secondes. 0 : jamais.
+      FREEZE_RESTART_SEC: "${SKLUBOT_FREEZE_RESTART_SEC:-180}"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
       # Facultatif : une autre adresse pour les pages des bots (par ex. https://pages.exemple.fr), docs/DEPLOIEMENT.md.
       PAGES_ORIGIN: "${SKLUBOT_PAGES_ORIGIN:-}"
@@ -231,6 +233,9 @@ services:
     volumes:
       - sklubot_data:/data
       - sklubot_crm:/run/sklubot-crm:ro
+    # Le serveur n'est pas le premier processus du conteneur : s'il se fige, son gardien (server/src/freezeguard.ts) peut
+    # l'arrêter, et Docker le relance. Un conteneur seulement « unhealthy » n'est jamais relancé par Docker.
+    init: true
     read_only: true
     tmpfs:
       - /tmp

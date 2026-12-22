@@ -14,6 +14,8 @@ services:
     mem_limit: 1g
     environment:
       PORT: "3000"
+      # Serveur figé (il ne répond plus du tout) : arrêté puis relancé au bout de ce délai, en secondes. 0 : jamais.
+      FREEZE_RESTART_SEC: "${SKLUBOT_FREEZE_RESTART_SEC:-180}"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
@@ -82,6 +84,9 @@ services:
       SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
     volumes:
       - sklubot_preprod_data_v2:/data
+    # Le serveur n'est pas le premier processus du conteneur : s'il se fige, son gardien (server/src/freezeguard.ts) peut
+    # l'arrêter, et Docker le relance. Un conteneur seulement « unhealthy » n'est jamais relancé par Docker.
+    init: true
     read_only: true
     tmpfs:
       - /tmp
