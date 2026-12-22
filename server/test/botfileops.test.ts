@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -122,6 +122,20 @@ const tarFile = (name: string, data: Buffer | string) => ({ name, type: "file", 
 const leftovers = () => readdirSync(root).filter((n) => n.startsWith(".sklubot-extract-"));
 /** The limit in use, for the time of a test (the tests above work with a small one). */
 async function withLimit<T>(maxBytes: number, run: () => Promise<T>): Promise<T> { const was = ops.LIMITS.maxBytes; ops.LIMITS.maxBytes = maxBytes; try { return await run(); } finally { ops.LIMITS.maxBytes = was; } }
+
+test("a refused archive leaves nothing behind: no folder, and no file kept open", { skip: process.platform !== "linux" ? "Linux only: reads /proc" : false }, async () => {
+  const whole = await tarOf([tarFile("gros.bin", randomBytes(700_000))]);
+  writeFileSync(lib("coupee.tar"), whole.subarray(0, 400_000));
+  writeFileSync(lib("coupee.tgz"), gzipSync(whole).subarray(0, 400_000));
+  writeFileSync(lib("abimee.tgz"), gzipSync(Buffer.concat([whole.subarray(0, 701_440), Buffer.alloc(512, "x"), Buffer.alloc(1024)])));
+  for (const name of ["coupee.tar", "coupee.tgz", "abimee.tgz"]) {
+    const r = await extract(name);
+    assert.equal(r.status, 400, `${name}: ${JSON.stringify(r.json)}`);
+  }
+  assert.deepEqual(leftovers(), []);
+  const open = readdirSync("/proc/self/fd").map((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`); } catch { return ""; } }).filter((p) => p.includes(".sklubot-extract-"));
+  assert.deepEqual(open, []);
+});
 
 test("everything that comes out of the decompression counts, even after the archive's end", async () => {
   const zeros = gzipSync(Buffer.alloc(16 * 1024 * 1024));

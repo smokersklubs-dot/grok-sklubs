@@ -131,8 +131,8 @@ export class TarError extends Error { constructor(message: string, public readon
 /** A long name or a pax header is held in memory, 1 MiB at most (a path is 4 KiB at most on Linux). */
 const HEADER_TEXT_MAX = 1024 * 1024;
 export interface TarReadEntry { name: string; type: "file" | "dir" | "symlink" | "other"; mode: number; mtime: number; uid: number; gid: number; size: number; linkname: string }
-/** Where the bytes of one entry go. */
-export interface TarSink { write(chunk: Buffer): void | Promise<void>; end(): void | Promise<void> }
+/** Where the bytes of one entry go. `abort` is called instead of `end` when the reading stops before its end, whatever the reason. */
+export interface TarSink { write(chunk: Buffer): void | Promise<void>; end(): void | Promise<void>; abort?(): void | Promise<void> }
 export interface TarHandler {
   /** A new entry. Return a sink for its bytes (files only), or nothing to skip them. */
   entry(e: TarReadEntry): TarSink | void | Promise<TarSink | void>;
@@ -175,19 +175,19 @@ function readPax(body: Buffer, into: Pax): void {
 /**
  * A Writable that parses a tar stream and hands each entry to `handler`. Fails on a bad checksum, an unreadable size, a
  * truncated archive, or once it has received more than `maxBytes` (everything counts, even what no entry uses; no limit by
- * default: a backup can be of any size).
+ * default: a backup can be of any size). When it stops before the end of an entry, that entry's sink is told (`abort`).
  */
 export function tarReader(handler: TarHandler, o: { maxBytes?: number } = {}): Writable {
   let buf: Buffer = Buffer.alloc(0);
   let mode: "header" | "body" | "end" = "header";
   let bodyKind: "file" | "pax" | "longname" | "skip" = "skip";
-  let left = 0, padAfter = 0, skip = 0, zeroBlocks = 0, received = 0;
+  let left = 0, padAfter = 0, skip = 0, zeroBlocks = 0, received = 0, closed = false;
   let sink: TarSink | void;
   let pax: Pax = {};
   let meta: Buffer[] = [];
   let longName: string | null = null;
   const drive = async () => {
-    for (;;) {
+    while (!closed) {
       if (mode === "end") { buf = Buffer.alloc(0); return; }
       if (skip > 0) { const n = Math.min(skip, buf.length); buf = buf.subarray(n); skip -= n; if (skip) return; continue; }
       if (mode === "body") {
@@ -232,7 +232,9 @@ export function tarReader(handler: TarHandler, o: { maxBytes?: number } = {}): W
       const kind = type === "0" || type === "7" ? "file" : type === "5" ? "dir" : type === "2" ? "symlink" : "other";
       if (kind === "dir") name = without(Buffer.from(name), 0x2f);
       const dataLen = kind === "file" || kind === "other" ? size : 0;
-      sink = await handler.entry({ name, type: kind, mode: readOctal(h, 100, 8), uid: readOctal(h, 108, 8), gid: readOctal(h, 116, 8), mtime: readOctal(h, 136, 12), size: dataLen, linkname });
+      const opened = await handler.entry({ name, type: kind, mode: readOctal(h, 100, 8), uid: readOctal(h, 108, 8), gid: readOctal(h, 116, 8), mtime: readOctal(h, 136, 12), size: dataLen, linkname });
+      if (closed) { await opened?.abort?.(); return; } // stopped while the entry was being opened
+      sink = opened;
       begin(kind === "file" ? "file" : "skip", dataLen);
     }
   };
@@ -251,7 +253,28 @@ export function tarReader(handler: TarHandler, o: { maxBytes?: number } = {}): W
         cb();
       } catch (err) { cb(err as Error); }
     },
+    destroy(err, cb) {
+      closed = true;
+      const open = sink; sink = undefined; meta = [];
+      try { Promise.resolve(open?.abort?.()).then(() => cb(err), () => cb(err)); } catch { cb(err); }
+    },
   });
+}
+
+/**
+ * Writes one entry to a file. The file is closed in every case: at its end (then `after` runs), when a write fails, and when
+ * the reading stops early. A write that fails is reported to the reader, at the latest at the next chunk.
+ */
+export function fileSink(target: string, mode: number, after?: () => void): Required<TarSink> {
+  const ws = createWriteStream(target, { mode });
+  let failed: Error | null = null;
+  ws.on("error", (err) => { failed = err; });
+  const until = async (event: "drain" | "finish") => { if (failed) throw failed; await once(ws, event); };
+  return {
+    async write(c) { if (failed || !ws.write(c)) await until("drain"); },
+    async end() { ws.end(); await until("finish"); after?.(); },
+    async abort() { if (ws.closed) return; const gone = once(ws, "close"); ws.destroy(); await gone.catch(() => {}); },
+  };
 }
 
 /** Is `child` inside `root` (both real paths)? */
@@ -280,12 +303,8 @@ export function extractTo(dest: string, prefix: string, opts: { keepOwner?: bool
       if (e.type !== "file") return;
       const existing = lstatSync(target, { throwIfNoEntry: false });
       if (existing?.isSymbolicLink()) throw new Error(`Refused to write through a symbolic link: ${e.name}`);
-      const ws = createWriteStream(target, { mode: e.mode & 0o7777 || 0o644 });
       out.written++;
-      return {
-        async write(c: Buffer) { if (!ws.write(c)) await once(ws, "drain"); },
-        async end() { ws.end(); await once(ws, "finish"); try { chmodSync(target, e.mode & 0o7777 || 0o644); utimesSync(target, e.mtime, e.mtime); } catch { /* best effort */ } own(); },
-      };
+      return fileSink(target, e.mode & 0o7777 || 0o644, () => { try { chmodSync(target, e.mode & 0o7777 || 0o644); utimesSync(target, e.mtime, e.mtime); } catch { /* best effort */ } own(); });
     },
   };
   return out;

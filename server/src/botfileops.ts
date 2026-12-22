@@ -246,8 +246,10 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
           if (bytes + e.size > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
           mkdirSync(path.dirname(target(name)), { recursive: true });
           const fd = openSync(target(name), "wx");
+          let open = true;
+          const close = () => { if (open) { open = false; closeSync(fd); } };
           files++;
-          return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw new OpError(413, "Once extracted this archive would be too big: refused."); writeSync(fd, chunk); }, end() { closeSync(fd); } };
+          return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw new OpError(413, "Once extracted this archive would be too big: refused."); writeSync(fd, chunk); }, end: close, abort: close };
         },
       }, { maxBytes: tarBytes() });
       try { await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader) : pipeline(createReadStream(full), reader)); }

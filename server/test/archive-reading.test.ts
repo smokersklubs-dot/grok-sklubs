@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createGunzip } from "node:zlib";
+import { createGunzip, createGzip } from "node:zlib";
 
-// The tar reader (tarstream.ts) on archives that are not well made: a refusal, always, in a bounded time and memory.
+// The tar reader (tarstream.ts) on archives that are not well made: a refusal, always, in a bounded time and memory, and no
+// file left open.
 const { entryHeader, extractTo, tarReader, tarStream } = await import("../src/tarstream.js");
+const { readArchive } = await import("../src/backuparchive.js");
+const { encryptStream, generateIdentity } = await import("../src/agecrypt.js");
 
 const work = mkdtempSync(path.join(tmpdir(), "sklubot-tar-"));
 after(() => rmSync(work, { recursive: true, force: true }));
@@ -132,6 +135,32 @@ test("an archive made by the system's tar reads the same: long names, accents, f
     await pipeline(Readable.from([made.stdout]), createGunzip(), tarReader(extractTo(out, format === "ustar" ? "" : "./")));
     for (const name of ["été.bin", "vide", ...(format === "ustar" ? [] : [long])]) assert.ok(readFileSync(path.join(out, name)).equals(readFileSync(path.join(src, name))), `${format}: ${name}`);
   }
+});
+
+// ── Files left open ──
+const linux = process.platform !== "linux" ? "Linux only: reads /proc" : false;
+const openUnder = (dir: string) => readdirSync("/proc/self/fd").map((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`); } catch { return ""; } }).filter((p) => p.startsWith(dir));
+
+test("a restoration that stops early closes the file it was writing", { skip: linux }, async () => {
+  const dest = path.join(work, "cut");
+  const whole = await tar([file("data/gros.bin", randomBytes(400_000))]);
+  await assert.rejects(pipeline(Readable.from([whole.subarray(0, 200_000)]), tarReader(extractTo(dest, "data/"))), /truncated/);
+  assert.deepEqual(openUnder(dest), []);
+  assert.ok(existsSync(path.join(dest, "gros.bin")));
+});
+
+test("a backup cut short closes the database it was writing", { skip: linux }, async () => {
+  const key = generateIdentity(), dest = path.join(work, "cut-db"), parts: Buffer[] = [];
+  const whole = await tar([file("manifest.json", "{}"), file("db.sqlite", randomBytes(400_000))]);
+  await pipeline(Readable.from([whole.subarray(0, 200_000)]), createGzip(), encryptStream(key.recipient), async function* (s) { for await (const c of s) parts.push(c as Buffer); });
+  await assert.rejects(readArchive(Readable.from([Buffer.concat(parts)]), key.file, { dest }), /truncated/);
+  assert.deepEqual(openUnder(dest), []);
+});
+
+test("a file that cannot be written fails the restoration with its reason, without stopping the process", async () => {
+  const dest = path.join(work, "taken");
+  mkdirSync(path.join(dest, "a"), { recursive: true });
+  await assert.rejects(pipeline(Readable.from([await tar([file("data/a", randomBytes(300_000)), file("data/b", "b")])]), tarReader(extractTo(dest, "data/"))), (e: NodeJS.ErrnoException) => e.code === "EISDIR");
 });
 
 test("a file past the size an old tar header can hold keeps its exact size", async () => {

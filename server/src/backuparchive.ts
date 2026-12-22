@@ -21,8 +21,7 @@
  * deploy/restore-drill.sh compares counts the same way for both.
  */
 import { createHash } from "node:crypto";
-import { once } from "node:events";
-import { createWriteStream, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { lstat, opendir, readlink } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
@@ -31,7 +30,7 @@ import { Worker } from "node:worker_threads";
 import { createGunzip, createGzip } from "node:zlib";
 import { decryptStream, encryptStream } from "./agecrypt.js";
 import { COUNTED_TABLES } from "./backupcheck.js";
-import { extractTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarStats } from "./tarstream.js";
+import { extractTo, fileSink, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
 
 export const ARCHIVE_FORMAT = 3;
 export const NAME_RE = /^sklubot-auto-(\d{8})-(\d{6})\.tar\.gz\.age$/;
@@ -104,12 +103,9 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       let size = 0;
       const text: Buffer[] = [];
       const small = e.name === "manifest.json" || e.name === "secrets.env" || e.name === "SHA256SUMS";
-      let inner: { write(c: Buffer): void | Promise<void>; end(): void | Promise<void> } | void;
+      let inner: TarSink | void;
       if (extract && e.name.startsWith("data/")) inner = await extract.entry(e);
-      else if (dbTmp && e.name === "db.sqlite") {
-        const ws = createWriteStream(dbTmp, { mode: 0o644 });
-        inner = { async write(c: Buffer) { if (!ws.write(c)) await once(ws, "drain"); }, async end() { ws.end(); await once(ws, "finish"); } };
-      }
+      else if (dbTmp && e.name === "db.sqlite") inner = fileSink(dbTmp, 0o644);
       return {
         async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= 4 << 20) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
         async end() {
@@ -119,6 +115,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
           if (e.name === "manifest.json") { manifestText = Buffer.concat(text).toString("utf8"); try { const m = JSON.parse(manifestText); if (typeof m.dbPath === "string") dbRel = m.dbPath; } catch { /* reported below */ } }
           if (e.name === "secrets.env") secretsText = Buffer.concat(text).toString("utf8");
         },
+        abort() { return inner?.abort?.(); },
       };
     },
   };
