@@ -39,20 +39,42 @@ export const computerKind = () => kind;
 /** True when bots have a screen to look at and act on. */
 export const browserAvailable = () => kind !== "none";
 
-export async function initComputer(owners: Map<string, string> = new Map()): Promise<string> {
+/**
+ * `retryMs` (the server, index.ts): with COMPUTER=linux and Docker not answering, only the computers are missing, so the
+ * rest of the server starts all the same — the same state as when Docker stops while it runs: a bot that needs its
+ * computer is told so, and the health check and the Sentinelle say Docker does not answer. Docker is asked again every
+ * `retryMs` until the computers are set up. Without it (a command line), it is an error.
+ */
+export async function initComputer(owners: Map<string, string> = new Map(), opts: { retryMs?: number } = {}): Promise<string> {
   const want = config.computer;
   if (want !== "browser") {
     const ready = await linuxReady();
-    if (ready.ok) {
+    if (ready.ok || (want === "linux" && opts.retryMs)) {
       kind = "linux";
       onMachinesChanged((userId) => announce(userId));
       onSharedChanged((userId) => announce(userId));
       setWorkspaceSource(workspaceOf);
-      // H2: the bots' own network (made once); a problem with it is said, never hidden.
-      const netProblem = await ensureBotsNetwork();
-      if (netProblem) console.error(`[computers] ${netProblem}`);
-      await adoptMachines(new Map([...owners, ...sharedOwners()]));
-      return `Computers: a Linux desktop per bot (containers)${config.botLink === "socket" ? `, on their own network ${config.botsNetwork}, reaching this server through their own socket` : ""}`;
+      const setUp = async () => {
+        // H2: the bots' own network (made once); a problem with it is said, never hidden.
+        const netProblem = await ensureBotsNetwork();
+        if (netProblem) console.error(`[computers] ${netProblem}`);
+        const listed = await adoptMachines(new Map([...[...owners].filter(([id]) => bots.byId(id)), ...sharedOwners()]));
+        if (!listed && opts.retryMs) throw new Error("Docker did not list the computers");
+      };
+      let trouble = ready.ok ? "" : ready.reason;
+      if (!trouble) try { await setUp(); } catch (err) { if (!opts.retryMs) throw err; trouble = (err as Error).message; }
+      const what = "Computers: a Linux desktop per bot (containers)";
+      if (!trouble) return `${what}${config.botLink === "socket" ? `, on their own network ${config.botsNetwork}, reaching this server through their own socket` : ""}`;
+      const later = () => void setTimeout(async () => {
+        const again = await linuxReady();
+        let why = again.reason;
+        if (again.ok) try { await setUp(); console.log("[computers] Docker answers: the bots' computers are available again."); return; } catch (err) { why = (err as Error).message; }
+        if (why !== trouble) console.error(`[computers] none can start for now: ${why}`);
+        trouble = why;
+        later();
+      }, opts.retryMs).unref();
+      later();
+      return `${what}, but none can start for now: ${trouble}. Everything else works; looking again every ${Math.max(1, Math.round(opts.retryMs! / 1000))} s.`;
     }
     if (want === "linux") throw new Error(`COMPUTER=linux was requested but ${ready.reason}.`);
     kind = loadEngine() ? "browser" : "none";

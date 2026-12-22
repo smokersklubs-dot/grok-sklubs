@@ -127,7 +127,7 @@ initBotLinks(botLinkRoutes, membersOf);
 let computerNote: string;
 try {
   const owners = new Map(users.all().flatMap((u) => bots.list(u.id, true).map((b) => [b.id, u.id] as [string, string])));
-  computerNote = await initComputer(owners);
+  computerNote = await initComputer(owners, { retryMs: 15_000 });
 } catch (err) { console.error(`\nCannot start: ${(err as Error).message}\n`); process.exit(1); }
 // Hosted mode: the free plan's disposable computers (freecomputers.ts) — leftovers wiped, then swept every 30 s.
 if (computerKind() === "linux") await startFreeComputers().catch((err) => console.error("[free computers]", (err as Error).message));

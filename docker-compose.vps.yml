@@ -30,6 +30,8 @@ services:
     depends_on:
       desktop-image:
         condition: service_completed_successfully
+      # Pas « service_healthy » : si Docker ou son proxy est en panne, le site s'ouvre quand même, sans les ordinateurs
+      # des bots, et les retrouve dès que Docker répond.
       docker-proxy:
         condition: service_started
     environment:

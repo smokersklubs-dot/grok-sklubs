@@ -1248,9 +1248,10 @@ export const machineInfo = (key: string) => machines.get(key) ?? null;
 /**
  * After a restart, find the computers that already exist so the app shows them correctly. `owners`: each computer's key
  * (a bot's id, or a shared computer's id) and its account. Their sockets are opened again (H2): a running computer's
- * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake).
+ * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake). False when Docker
+ * did not give the list.
  */
-export async function adoptMachines(owners: Map<string, string>) {
+export async function adoptMachines(owners: Map<string, string>): Promise<boolean> {
   const r = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
   const byName = new Map([...owners.keys()].map((key) => [nameOf(key), key]));
   for (const line of r.stdout.toString("utf8").split("\n")) {
@@ -1260,7 +1261,8 @@ export async function adoptMachines(owners: Map<string, string>) {
     note(key, owners.get(key)!, state === "running" ? "running" : "asleep");
     if (state === "running") await ensureLink(key).catch((err) => console.error(`[bot link ${key}]`, (err as Error).message));
   }
-  if (r.code === 0) adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
+  if (r.code !== 0) return false;
+  return adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
 }
 
 export function sweepIdleMachines() {
