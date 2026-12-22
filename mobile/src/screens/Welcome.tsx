@@ -6,9 +6,11 @@ import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { normalizeOrigin, DEFAULT_SERVER } from "../api/origin";
 import { Logo } from "../components/Character";
+import { Icon } from "../components/Icon";
 import { LanguageChoice } from "../components/LanguageChoice";
-import { Button, ErrorNote, Field } from "../components/ui";
+import { Button, ErrorNote, Field, tap } from "../components/ui";
 import { errText, useT } from "../i18n";
+import { openWeb } from "../lib/web";
 import { usePrefs } from "../state/prefs";
 import { useStore } from "../state/store";
 import { useTheme } from "../theme";
@@ -75,6 +77,27 @@ export function ServerScreen() {
   );
 }
 
+/** The terms of a hosted server: never ticked in advance, with the server's own pages to read them (GET /api/me). */
+function Terms({ accepted, onChange, open }: { accepted: boolean; onChange: (on: boolean) => void; open: { terms: () => void; privacy: () => void } }) {
+  const { c } = useTheme();
+  const t = useT();
+  return (
+    <View>
+      <Pressable testID="signin-terms" accessibilityRole="checkbox" accessibilityLabel={t("signin.acceptTerms")} accessibilityState={{ checked: accepted }} onPress={() => { tap(); onChange(!accepted); }} style={styles.terms}>
+        <View style={[styles.box, { borderColor: accepted ? c.ink : c.borderStrong, backgroundColor: accepted ? c.ink : c.surface }]}>
+          {accepted ? <Icon name="check" size={16} color={c.inkFg} /> : null}
+        </View>
+        <Text style={{ color: c.text, flex: 1, fontSize: 15, lineHeight: 21 }}>{t("signin.acceptTerms")}</Text>
+      </Pressable>
+      {([["signin.readTerms", open.terms], ["signin.readPrivacy", open.privacy]] as const).map(([key, onPress]) => (
+        <Pressable key={key} accessibilityRole="link" accessibilityLabel={t(key)} onPress={onPress} style={styles.termsLink}>
+          <Text style={{ color: c.info, fontSize: 14, fontWeight: "600" }}>{t(key)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function SignInScreen() {
   const { c } = useTheme();
   const t = useT();
@@ -90,6 +113,9 @@ export function SignInScreen() {
   const [setupCode, setSetupCode] = useState("");
   const [botName, setBotName] = useState("");
   const [botLabel, setBotLabel] = useState("");
+  // Hosted server: a new account accepts its terms (not the very first one: the owner writes them), as on the website.
+  const terms = creating && !setupCodeRequired ? me?.hosted?.links : undefined;
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pwRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -105,11 +131,12 @@ export function SignInScreen() {
     if (!password) return setError(t("signin.errPassword"));
     if (creating && password.length < 8) return setError(t("signin.errShort"));
     if (creating && setupCodeRequired && !setupCode.trim()) return setError(t("signin.errSetupCode"));
+    if (terms && !accepted) return setError(t("signin.errTerms"));
     setBusy(true);
     setError(null);
     try {
       const s = useStore.getState();
-      if (creating) await s.signUp({ email: mail, password, name: name.trim() || undefined, setupCode: setupCodeRequired ? setupCode.trim() : undefined, botName: botName.trim() || undefined, botLabel: botLabel.trim() || undefined });
+      if (creating) await s.signUp({ email: mail, password, name: name.trim() || undefined, setupCode: setupCodeRequired ? setupCode.trim() : undefined, botName: botName.trim() || undefined, botLabel: botLabel.trim() || undefined, ...(terms && accepted ? { acceptTerms: true as const } : {}) });
       else {
         const r = await s.signIn(mail, password);
         if (r?.twoFactor) { setPending(r.twoFactor); setBusy(false); return; }
@@ -167,6 +194,7 @@ export function SignInScreen() {
             <Field label={t("signin.firstBotLabel")} value={botLabel} onChangeText={setBotLabel} placeholder={me?.firstBot.label} maxLength={60} />
           </View>
         ) : null}
+        {terms && origin ? <Terms accepted={accepted} onChange={setAccepted} open={{ terms: () => void openWeb(origin, terms.terms), privacy: () => void openWeb(origin, terms.privacy) }} /> : null}
         <ErrorNote>{error}</ErrorNote>
         <Button label={t(busy ? (creating ? "signin.creating" : "signin.signingIn") : creating ? "signin.createBtn" : "signin.signIn")} busy={busy} onPress={submit} />
         {!creating ? <Text style={{ color: c.text3, fontSize: 13, lineHeight: 18 }}>{t("signin.passkeyNote")}</Text> : null}{/* L44: passkeys are web-only for now */}
@@ -192,5 +220,8 @@ const styles = StyleSheet.create({
   tagline: { fontSize: 15, lineHeight: 21, textAlign: "center", paddingHorizontal: 12 },
   card: { borderWidth: 1, borderRadius: 20, padding: 18, gap: 14 },
   title: { fontSize: 21, fontWeight: "700" },
+  terms: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 44, paddingVertical: 8 },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  termsLink: { minHeight: 44, justifyContent: "center", paddingStart: 36 },
 });
 

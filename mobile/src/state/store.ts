@@ -49,7 +49,7 @@ interface State {
   verifySecondStep(token: string, code: string): Promise<void>;
   /** Platform item 2: the QR code of the web app (lib/qrSignIn.ts): that server, then its one-time code for a session. */
   qrSignIn(server: string, code: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" | "expired" }>;
-  signUp(fields: { email: string; password: string; name?: string; setupCode?: string; botName?: string; botLabel?: string }): Promise<void>;
+  signUp(fields: { email: string; password: string; name?: string; setupCode?: string; botName?: string; botLabel?: string; /** Hosted servers: the terms were accepted on the form. */ acceptTerms?: true }): Promise<void>;
   signOut(): Promise<void>;
   /** Apple 5.1.1(v): `password` for an account that has one, else `confirm`, its e-mail typed again (server accountdeletion.ts). */
   deleteAccount(proof: { password?: string; confirm?: string }): Promise<void>;
