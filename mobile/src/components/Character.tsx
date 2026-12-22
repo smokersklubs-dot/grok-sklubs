@@ -12,7 +12,7 @@ import { VIEWBOX } from "./character/abstract";
 import { companionUri, type CharacterState } from "./character/model";
 import { useMotionAllowed } from "./character/motionPreferences";
 import { useBodyMotion } from "./character/useCharacterMotion";
-import { companionPlayProfile } from "../../../server/src/clientshared/companionPlayProfile";
+import { companionAmbientReaction, companionAttention, companionPlayProfile } from "../../../server/src/clientshared/companionPlayProfile";
 
 export { stateOf } from "./character/model";
 export { useCharacterState } from "./character/useCharacterState";
@@ -65,20 +65,21 @@ function CharacterImpl({ bot, size = 40, state = "idle", chatHeader = false }: P
   const largeEnough = size >= 44 || (chatHeader && size >= 36);
   const [idleReaction, setIdleReaction] = useState<CompanionMood | null>(null);
   const energy = look.intensity ?? 0.6;
-  const mayPlay = allowed && size >= 80 && state === "idle" && look.idle !== "still" && look.blink !== false;
+  const mayPlay = allowed && (size >= 80 || (chatHeader && size >= 36)) && companionAttention(state) === "play" && look.idle !== "still" && look.blink !== false;
   useEffect(() => {
     setIdleReaction(null);
     const profile = companionPlayProfile(energy, !mayPlay);
-    const options = (ANIMATED_COMPANIONS[id] ?? []).filter(m => ["wave", "curious", "peekaboo", "look_left", "look_right"].includes(m));
-    if (!profile.autonomous || !options.length) return;
+    const options = ANIMATED_COMPANIONS[id] ?? [];
+    if (!profile.autonomous || !companionAmbientReaction(options, null, () => 0)) return;
     let timer: ReturnType<typeof setTimeout>;
     let previous: CompanionMood | null = null;
     const schedule = () => {
       timer = setTimeout(() => {
-        const pool = options.length > 1 ? options.filter(m => m !== previous) : options;
-        previous = pool[Math.floor(Math.random() * pool.length)];
+        const reaction = companionAmbientReaction(options, previous);
+        if (!reaction) return;
+        previous = reaction.mood;
         setIdleReaction(previous);
-        timer = setTimeout(() => { setIdleReaction(null); schedule(); }, 2300);
+        timer = setTimeout(() => { setIdleReaction(null); schedule(); }, reaction.duration);
       }, profile.minDelay + Math.random() * profile.jitter);
     };
     schedule();

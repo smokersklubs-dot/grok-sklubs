@@ -19,6 +19,7 @@ import { useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
 import { ANIMATED_COMPANIONS, CompanionImg, companionIdOf, companionMood, isAnimatedCompanion } from "./character/companion";
 import { useCompanionPlay } from "./character/companionPlay";
+import { companionAttention } from "../../../server/src/clientshared/companionPlayProfile";
 import "../styles/character.css";
 
 export type { CharacterState };
@@ -50,7 +51,6 @@ export interface CharacterProps {
   label?: string | null;
 }
 
-const FOLLOW_STATES: CharacterState[] = ["idle", "listening", "happy"];
 const SMALL = 32;
 /** Bubbles, dots and "z"s only where they can be read. */
 const OVERLAY_MIN = 44;
@@ -93,15 +93,16 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   },[]);
 
   const alive = !calmSystem && inFront;
-  const cls = ["avatar", "chr", "type-companion", interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId) ? "is-play" : "", `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
+  const attention = companionAttention(state);
+  const cls = ["avatar", "chr", "type-companion", interactive && alive && onScreen && size >= OVERLAY_MIN && attention === "play" && isAnimatedCompanion(companionId) ? "is-play" : "", `st-${state}`, `idle-${look.idle}`, small ? "is-small" : "", ring ? "is-ring" : "", className ?? ""].filter(Boolean).join(" ");
   // The CSS motion, replayed as Web Animations whenever what it depends on changes (character/drive.ts).
   useDrive(root, [cls, amp, size, calmSystem, bot.shape, companionId, look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
   const { tx, ty } = EYES[eyes];
   useHandOver(state, { root, face, carry, accent, motion, jelly, squash, amp, vu }, !small && alive, calmSystem);
   const talking = useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking" && alive && onScreen, small ? undefined : levelSource, level);
   // Operational work, waiting and speech always take precedence over playful reactions.
-  const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
-  const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS, look.intensity, look.followCursor, look.idle === "still");
+  const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && attention !== "locked" && isAnimatedCompanion(companionId);
+  const playMood = useCompanionPlay(root, plays, attention !== "play", ANIMATED_COMPANIONS[companionId] ?? NO_MOODS, look.intensity, look.followCursor, look.idle === "still");
   const mood = state === "speaking" && !talking ? "idle" : (plays && playMood) || companionMood(state);
 
   const name = bot.name?.trim() || "";

@@ -10,11 +10,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CompanionMood } from "./companion";
 import { followPointer, pointerMovedAt } from "../../lib/pointer";
-import { companionPlayProfile } from "../../../../server/src/clientshared/companionPlayProfile";
+import { companionAmbientReaction, companionPlayProfile } from "../../../../server/src/clientshared/companionPlayProfile";
 
 const TAP_REACTIONS: CompanionMood[] = ["giggle", "surprised", "wink", "laugh", "shy", "peace", "finger_guns", "heart_hands", "ninja_poof"];
-/** What it does on its own to catch the person's eye: waves, games, street poses and little-ninja tricks. */
-const DESIRES: CompanionMood[] = ["excited", "peekaboo", "wave", "curious", "look_left", "look_right", "rock", "shaka", "dab", "swagger", "ninja_seals", "ninja_zen"];
 const LONG_PRESS_MS = 550;
 const DIZZY_TAPS = 5;
 const TAP_WINDOW_MS = 2600;
@@ -42,17 +40,17 @@ function gazeAt(el: HTMLElement, x: number, y: number, has: ReadonlySet<Companio
  * asleep, so it does not ask for games on its own (it still answers a tap).
  */
 export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean, moods: readonly CompanionMood[], intensity: number, followCursor: boolean, still: boolean): CompanionMood | null {
-  const [override, setOverride] = useState<CompanionMood | null>(null);
+  const [reaction, setReaction] = useState<{ mood: CompanionMood; calm: boolean } | null>(null);
   const calmRef = useRef(calm);
   calmRef.current = calm;
 
   useEffect(() => {
+    const setOverride = (mood: CompanionMood | null) => setReaction(mood ? { mood, calm } : null);
     const el = root.current;
     if (!enabled || !el) { setOverride(null); return; }
     // Only the loops this companion has: a reaction it lacks would leave it frozen.
     const has = new Set(moods);
     const taps = TAP_REACTIONS.filter((m) => has.has(m));
-    const desires = DESIRES.filter((m) => has.has(m));
     const can = (m: CompanionMood) => has.has(m);
     let until = 0; // a reaction holds the stage until then; the gaze never interrupts it
     let clear: number | undefined;
@@ -81,15 +79,16 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     // Now and then, when nobody plays: a wave, a peekaboo, a bounce asking for a game.
     const scheduleDesire = () => {
       window.clearTimeout(desireTimer);
-      if (!profile.autonomous) return;
+      if (!profile.autonomous || calmRef.current) return;
       desireTimer = window.setTimeout(() => {
-        if (!busy() && !calmRef.current && desires.length && document.visibilityState === "visible") play(pick(desires, last), 3200);
+        const reaction = companionAmbientReaction(moods, last);
+        if (!busy() && !calmRef.current && reaction && document.visibilityState === "visible") play(reaction.mood, reaction.duration);
         else scheduleDesire();
       }, profile.minDelay + Math.random() * profile.jitter);
     };
 
     const look = (x: number, y: number, hold: number) => {
-      if (busy() || calmRef.current || !followCursor || document.visibilityState !== "visible") return;
+      if (busy() || !followCursor || document.visibilityState !== "visible") return;
       const g = gazeAt(el, x, y, has);
       setOverride(g);
       window.clearTimeout(gazeTimer);
@@ -161,11 +160,13 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     const onVisibilityChange = () => { if (document.visibilityState !== "visible") onCancel(); };
     // The mouse arriving on it: a curious little tilt (not more than once in a while).
     const onEnter = (e: PointerEvent) => {
-      if (!profile.autonomous || !followCursor || e.pointerType !== "mouse" || !can("curious") || busy() || performance.now() - lastHover < 9000) return;
+      if (calmRef.current || !profile.autonomous || !followCursor || e.pointerType !== "mouse" || busy() || (lastHover && performance.now() - lastHover < 9000)) return;
+      const reaction = can("curious") ? "curious" : can("wink") ? "wink" : null;
+      if (!reaction) return;
       lastHover = performance.now();
-      play("curious", 1600);
+      play(reaction, 1600);
     };
-    const noMenu = (e: Event) => e.preventDefault(); // a long press is a hug, not the system menu
+    const noMenu = (e: Event) => { if (!calmRef.current) e.preventDefault(); }; // a long press is a hug, not the system menu
 
     window.addEventListener("blur", onCancel);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -194,7 +195,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       onCancel();
       setOverride(null);
     };
-  }, [root, enabled, moods, intensity, followCursor, still]);
+  }, [root, enabled, calm, moods, intensity, followCursor, still]);
 
-  return enabled ? override : null;
+  return enabled && reaction?.calm === calm ? reaction.mood : null;
 }
