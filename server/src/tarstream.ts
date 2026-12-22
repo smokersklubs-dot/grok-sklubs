@@ -84,7 +84,7 @@ export function entryHeader(e: TarEntry): Buffer {
   return Buffer.concat([header(`PaxHeaders/${shortName.replace(/\/$/, "").split("/").pop()!.slice(0, 80)}`, "x", { ...common, mode: 0o644, size: body.length }), body, pad(body.length) ?? Buffer.alloc(0), main]);
 }
 
-export interface TarStats { files: number; bytes: number; changed: string[] }
+export interface TarStats { files: number; bytes: number; changed: string[]; /** Not saved: a name that is not valid text, or a path too long to be written. */ missed?: string[] }
 
 /** Opens a listed file; null when what has its name now is no longer a plain file (gone, a link, a folder, a pipe). */
 async function openListed(file: string): Promise<FileHandle | null> {

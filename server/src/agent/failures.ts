@@ -74,7 +74,7 @@ const TIMEOUT = /timed? ?out|timeout|took too long|ETIMEDOUT|UND_ERR_(HEADERS|BO
 /** The service itself (Codex's "stream disconnected before completion", a 5xx page, a dropped connection). */
 const PROVIDER_DOWN = /stream disconnected|error sending request|connection (reset|closed|refused|error)|service unavailable|bad gateway|internal server error|overloaded|api_error|could not be reached/i;
 /** Node / SQLite error codes of this server itself running out of something (nodejs.org/api/errors.html, sqlite.org/rescode.html). */
-const SERVER_CODES = new Set(["ENOMEM", "EMFILE", "ENFILE", "SQLITE_FULL", "SQLITE_NOMEM", "SQLITE_IOERR"]);
+const SERVER_CODES = new Set(["ENOMEM", "ENOSPC", "EDQUOT", "EMFILE", "ENFILE", "SQLITE_FULL", "SQLITE_NOMEM", "SQLITE_IOERR"]);
 const BAD_INPUT = /invalid_request_error|invalid request|bad request|unsupported (image|file|media|format)|could not process (the )?(image|file)|malformed|validation error/i;
 
 /** The HTTP status in an error's words ("API error 503: …", "API Error: 529 {…}", "unexpected status 401"). */

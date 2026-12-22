@@ -64,6 +64,7 @@ const botId = bots.primary(owner.id)!.id;
 const ws = workspaceOf(botId);
 mkdirSync(ws, { recursive: true });
 writeFileSync(path.join(ws, "rapport é.txt"), "contenu de la bibliothèque");
+writeFileSync(Buffer.concat([Buffer.from(`${ws}/caf`), Buffer.from([0xe9]), Buffer.from(".txt")]), "a name from an old computer (Latin-1)"); // not valid UTF-8
 const big = randomBytes(300_000); // incompressible: several multipart parts with the small test part size
 writeFileSync(path.join(ws, "gros.bin"), big);
 mkdirSync(path.join(DATA, "team", owner.id), { recursive: true });
@@ -179,10 +180,13 @@ test("Tester la connexion: write, read, list and delete a tiny object; a wrong s
 
 let firstName = "";
 test("Sauvegarder maintenant: a streamed, encrypted, multipart backup; status for /api/health; history", async () => {
+  const said: string[] = [], warn = console.warn;
+  console.warn = (...a: unknown[]) => { said.push(a.join(" ")); };
   const r = await call("POST", "/settings/backup/run", ownerCookie);
   assert.equal(r.status, 202, r.text);
   assert.equal((await call("POST", "/settings/backup/run", ownerCookie)).status, 409, "one at a time");
-  const run = await ab.currentRun()!;
+  const run = await ab.currentRun()!.finally(() => { console.warn = warn; });
+  assert.match(said.join("\n"), /1 file\(s\) or folder\(s\) NOT saved.*caf/, "a file that cannot be saved is named in the log");
   assert.equal(run.ok, true, run.error ?? "");
   assert.ok(run.name && /^sklubot-auto-\d{8}-\d{6}\.tar\.gz\.age$/.test(run.name));
   firstName = run.name!;

@@ -179,7 +179,7 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
     const { parseRecipient } = await import("./agecrypt.js");
     parseRecipient(recipient);
     const { config } = await import("./config.js");
-    const { objectName, writeAppArchive, MANUAL_STATUS_FILE, TMP_DIR_NAME } = await import("./backuparchive.js");
+    const { missedText, objectName, writeAppArchive, MANUAL_STATUS_FILE, TMP_DIR_NAME } = await import("./backuparchive.js");
     const at = new Date();
     const outArg = flag(argv, "out") ?? argv[0] ?? "-";
     let file: string | null = null;
@@ -202,6 +202,7 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
         rmSync(status, { force: true }); // a file of another user (docker exec -u) is replaced, not written into
         writeFileSync(status, JSON.stringify({ at: Date.now(), ok: true, verified: false, archive: file ? path.basename(file) : null }), { mode: 0o644 });
       } catch (err) { process.stderr.write(`(the health check will not show this backup: ${(err as Error).message})\n`); }
+      if (missedText(r.stats)) process.stderr.write(`[backup] ${missedText(r.stats)}\n`);
       process.stderr.write(`${JSON.stringify({ ok: true, file: file ?? "(stdout)", stamp: r.manifest.stamp, files: r.stats.files, bytes: r.stats.bytes, db: r.manifest.db, durationMs: Date.now() - t0 })}\n`);
       return 0;
     } catch (err) { if (part) rmSync(part, { force: true }); throw err; }

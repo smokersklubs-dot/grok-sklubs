@@ -34,7 +34,7 @@ import path from "node:path";
 import type { Context, Hono } from "hono";
 import { parseRecipient } from "./agecrypt.js";
 import { seal, unseal } from "./auth.js";
-import { nameDate, NAME_RE, objectName, retentionPlan, TMP_DIR_NAME, writeAppArchive } from "./backuparchive.js";
+import { missedText, nameDate, NAME_RE, objectName, retentionPlan, TMP_DIR_NAME, writeAppArchive } from "./backuparchive.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { ownerId } from "./googlelogin.js";
@@ -189,6 +189,7 @@ async function runBackup(r: Row, state: NonNullable<typeof running>): Promise<Ru
     q.run("UPDATE instance_backup SET failures = 0, alerted = 0 WHERE id = 1");
     writeStatus({ at: now(), archive: path.posix.basename(key), ok: true, bytes: upload.bytes, durationMs });
     if (stats.changed.length) console.log(`[backup] ${stats.changed.length} file(s) changed while they were read (kept as they were listed).`);
+    if (missedText(stats)) console.warn(`[backup] ${missedText(stats)}`);
     state.stage = "retention";
     await prune(s3, r).catch((err) => console.error("[backup] old backups not pruned:", failureText(err)));
     console.log(`[backup] ${path.posix.basename(key)} sent (${upload.bytes} bytes, ${stats.files} files, ${Math.round(durationMs / 1000)} s).`);

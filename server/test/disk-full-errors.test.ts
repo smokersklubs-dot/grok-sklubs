@@ -76,4 +76,7 @@ test("a full disk is told as such: 507 disk_full in the reader's language; and a
   const err = new DatabaseSync(":memory:");
   err.exec("PRAGMA max_page_count = 2; CREATE TABLE t (v TEXT)");
   assert.equal(classifyFailure({ err: caught(() => err.prepare("INSERT INTO t VALUES (?)").run("x".repeat(100_000))) }).cls, "server_fault");
+  // A file of the server that cannot be written: its own disk, not the bot's computer.
+  assert.equal(classifyFailure({ err: Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }) }).cls, "server_fault");
+  assert.equal(classifyFailure({ text: "tar: write error: No space left on device" }).cls, "computer_down");
 });
