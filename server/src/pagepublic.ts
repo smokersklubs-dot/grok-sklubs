@@ -8,6 +8,7 @@ import { HttpError } from "./routeinput.js";
 import { pickLocale } from "./lang/index.js";
 import { PAGE_REPORT_REASONS, pageReports, type PageReportReason } from "./pagemoderation.js";
 import { PAGE_PUBLIC_TEXT } from "./pagepublic-text.js";
+import { afterHead } from "./pagewebgl.js";
 
 /**
  * What a visitor sees around a public page in hosted mode: « Page créée par un utilisateur » and « Signaler ».
@@ -59,12 +60,18 @@ document.addEventListener("click",function(e){var a=e.target&&e.target.closest?e
 const NAVIGATE = /(?<![\w$.])(?:(?:(?:window|document|self)\s*\.\s*)?location\s*\.\s*(?:href\s*=(?![=>])|(assign|replace)\s*\()|(?:window|document|self)\s*\.\s*location\s*=(?![=>]))/g;
 const navigating = (code: string) => code.replace(NAVIGATE, (_m, call: string | undefined) => (call ? `skNav.${call}(` : "skNav.href="));
 export const scriptInFrame = (c: Context, file: string, content: string) => (c.req.query(FRAME_PARAM) === "1" && /\.m?js$/i.test(file) ? navigating(content) : content);
+// A script (up to the end of the page when nothing closes it, or its tag) or an on…="…" attribute: each part of the page is
+// read once, whatever it holds. The page's own script files get the parameter too.
+const CODE = /<script\b[^>]*(?:>[\s\S]*?(?:<\/script|$)|$)|\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')/gi;
+const ownScript = (code: string) => {
+  const end = code.indexOf(">") + 1;
+  return /^<script/i.test(code) ? code.slice(0, end).replace(/(\ssrc\s*=\s*)(["'])([^"'?#:/][^"'?#:]*)\2/i, `$1$2$3?${FRAME_PARAM}=1$2`) + code.slice(end) : code;
+};
 /** The creation as the frame above shows it: what opens another site opens it in the whole window. */
 export function inFrame(c: Context, html: string): string {
   if (c.req.query(FRAME_PARAM) !== "1") return html;
-  const out = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>|\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, navigating)
-    .replace(/(<script\b[^>]*\ssrc\s*=\s*)(["'])([^"'?#:/][^"'?#:]*)\2/gi, `$1$2$3?${FRAME_PARAM}=1$2`); // the page's own script files, too
-  return /<head(?:\s[^>]*)?>/i.test(out) ? out.replace(/<head(?:\s[^>]*)?>/i, (h) => h + LINKS) : LINKS + out;
+  const out = html.replace(CODE, (code) => ownScript(navigating(code)));
+  return afterHead(out, LINKS) ?? LINKS + out;
 }
 export function frameHeaders(c: Context, headers: Record<string, string>): Record<string, string> {
   if (c.req.query(FRAME_PARAM) !== "1") return headers;

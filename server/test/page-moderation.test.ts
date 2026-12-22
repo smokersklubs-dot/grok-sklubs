@@ -76,6 +76,27 @@ test("a visitor sees that a user made the page, around it and not inside it", as
   assert.ok(!(await visit(`/p/${mine.token}`)).text.includes("créée par un utilisateur"));
 });
 
+test("a page is shown in its frame as fast whatever its HTML holds, and its scripts are still changed", async () => {
+  const show = async (html: string, more = "?sk-frame=1") => {
+    publishPage({ name: "longue", title: "Longue", html }, { bot: bots.byId(bot.id)!, user: author, thread: 0 });
+    const p = pages.list(author.id, config.publicUrl).find((x) => x.title === "Longue")!, from = Date.now();
+    const text = (await get(`/p/${p.token}/${more}`)).text;
+    return { text, ms: Date.now() - from };
+  };
+  for (const piece of ["<script ", "<script>", "<head ", "<script></script "]) {
+    const html = `<!doctype html><html><body><p>three.min.js</p>${piece.repeat(300_000 / piece.length)}</body></html>`;
+    for (const more of ["?sk-frame=1", ""]) { const r = await show(html, more); assert.ok(r.ms < 1500, `${piece}${more}: ${r.ms} ms`); }
+  }
+  const { text } = await show(`<!doctype html><html lang="fr"><head data-x="1"><script src="js/a.js" defer></script><script src='https://cdn.jsdelivr.net/x.js'></script></head><body onload="location.href='#a'"><a onclick='location.assign("/x")'>x</a><p>location.href = 1</p><script>location.replace("/b")</script></body></html>`);
+  assert.match(text, /^<!doctype html><html lang="fr"><head data-x="1"><script>\(function/);
+  assert.match(text, /<script src="js\/a\.js\?sk-frame=1" defer>/);
+  assert.match(text, /src='https:\/\/cdn\.jsdelivr\.net\/x\.js'/);
+  assert.match(text, /onload="skNav\.href='#a'"/);
+  assert.match(text, /onclick='skNav\.assign\("\/x"\)'/);
+  assert.match(text, /<p>location\.href = 1<\/p><script>skNav\.replace\("\/b"\)<\/script>/, "text is left alone, a script is not");
+  await call(author, "DELETE", `/pages/${pages.list(author.id, config.publicUrl).find((x) => x.title === "Longue")!.token}`);
+});
+
 test("anyone can report a page, a few times; only the operator reads the reports", async () => {
   const at = `/p/${page().token}/~report`;
   const form = await visit(`${at}?l=fr`);
