@@ -209,11 +209,15 @@ function part(raw: string, question: boolean): Said {
 SPOKEN.lastIndex = 0;
 
 const MAIL = /^(?:e ?mail|mail|message|courriel|correo|mensaje|nachricht|messaggio|mensagem|sms)/, OF_WHAT = new RegExp(`( ${NO}) (?!(?:et|and|y|e|und|alors|donc|so|then) )[^ ]+ (?=(?:${LINK} ){0,4}$)`);
+const FLAT = new Map<string, string>();
+/** The lists of verbs are read for every part of every message: each is put in order once. */
+const flatWord = (v: string): string => { let w = FLAT.get(v); if (w === undefined) { w = flat(v.replace(/\$$/, "")).trim(); if (FLAT.size < 5000) FLAT.set(v, w); } return w; };
 /** The first of these words (normalized) in a part of a message, and where it stands. `starts`: they may be only the beginning of a word. */
 function firstOf(part: string, verbs: string[], starts: boolean) {
+  if (part.length < 40 && !/\p{L}{2}|[^\u0000-\u024f]/u.test(part)) return null; // « - », « A »: no word at all
   const n = flat(part).replace(FORGET, " ");
   const found = verbs.flatMap((v) => {
-    const whole = v.endsWith("$") || !starts, w = flat(v.replace(/\$$/, "")).trim();
+    const whole = v.endsWith("$") || !starts, w = flatWord(v);
     const at = FAR_SCRIPT.test(w) ? n.indexOf(w) : n.indexOf(` ${w}${whole ? " " : ""}`) + 1;
     return at < (FAR_SCRIPT.test(w) ? 0 : 1) ? [] : [{ at, to: FAR_SCRIPT.test(w) ? at + w.length : n.indexOf(" ", at + w.length) }];
   }).sort((a, b) => a.at - b.at)[0];
@@ -229,8 +233,12 @@ export function saysNoTo(part: string, verbs: string[], starts = false): boolean
   return governed(before, found.n.slice(found.to), what) || (MAIL.test(what) && governed(before.replace(OF_WHAT, "$1 "), ""));
 }
 const ANY_NO = new RegExp(` (?:${NO}|ne|n'|non) `);
-/** Whether a part of a message holds a « no », of anything. */
-export const hasNo = (part: string): boolean => (FAR_SCRIPT.test(part) ? farNo(part) : ANY_NO.test(flat(part).replace(FORGET, " ")));
+/** Whether a part of a message says no before one of these words, or right at its end (« la page des salaires non »); « la page du menu sans les prix » does not. */
+export function saysNoOf(part: string, words: string[]): boolean {
+  if (FAR_SCRIPT.test(part)) return farNo(part);
+  const n = flat(part).replace(FORGET, " "), at = Math.min(...words.map((w) => n.indexOf(` ${w} `)).filter((i) => i >= 0), n.length);
+  return ANY_NO.test(n.slice(0, at + 1)) || / (?:pas|non|jamais|not|never|no|nicht|nunca|nao|mai) $/.test(n);
+}
 /** « Je n'ai pas le temps alors envoie… »: what comes right after is said on its own. */
 const SO = / (?:alors|donc|du coup|c' est bon|so|then|entonces|quindi|allora|entao|dann)(?: (?:please|just|you can|tu peux|peux tu))? $/;
 /** Whether a « no » stands anywhere before these words, whatever is between the two: nothing sure can be read from them then. */

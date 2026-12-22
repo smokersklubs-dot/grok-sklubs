@@ -166,3 +166,31 @@ test("a public link goes to the file they named, not to one that shares a word w
   for (const [words, file] of [["Fais-moi un planning pour 2026", "passeport-2026.jpg"], [["Prépare le budget", "Quel temps fait-il à Lyon demain matin ?"], "budget-passeport.jpg"], [["Refais la page d'accueil", "bot: Je publie la page ?", "Oui"], "passeport.jpg"], ["Donne-moi un lien public vers le rapport", "passeport.jpg"]] as const)
     for (const level of ["balanced", "trusted"] as const) assert.equal(await answer(words as string | string[], "file_public_link", { path: `files/${file}`, user_quote: [words].flat()[0] }, { read: true, level }), "ask", String(file));
 });
+
+test("the yes is for the page named in the question, by a name no other page bears", async () => {
+  const secret = publish("salaires", { visibility: "link" });
+  const to = (words: string[], input: Record<string, unknown> = secret) => answer(words, "page_publish", input, { read: true, level: "trusted" });
+  assert.equal(await to(["Refais la page d'accueil", "bot: La page des salaires reste privée. Je mets la page d'accueil en ligne ?", "Oui"]), "ask");
+  assert.equal(await to(["Ne publie jamais la page des salaires", "Refais la page d'accueil", "bot: Je la mets en ligne ?", "Oui"]), "ask");
+  assert.equal(await to(["Refais la page d'accueil", "bot: Je n'ai pas touché à la page des salaires.", "Super, publie-la"]), "ask");
+  for (const level of ["balanced", "trusted"] as const) assert.equal(await answer(["Refais la page d'accueil", "bot: J'ai bien reçu passeport.jpg. Je publie la page d'accueil ?", "Oui"], "file_public_link", { path: "files/passeport.jpg" }, { read: true, level }), "ask");
+  for (const words of ["Publie la page des salaires sans les primes", "Publie la page des salaires même si elle n'est pas finie", "Mets la page des salaires en ligne"]) assert.equal(await to([words]), "allow", words);
+  for (const words of ["Mets la page d'accueil en ligne", "Publie l'accueil, la page des salaires non"]) assert.equal(await to([words]), "ask", words);
+  assert.equal(await to(["Refais la page d'accueil", "Publie mon CV"], publish("cv", { title: "Mon CV" })), "allow");
+});
+
+test("what a page is made of is not an address from elsewhere", async () => {
+  const html = '<!doctype html><html><head><title>Accueil</title><link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"></head><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><path d="M10 10 20 20 300 300"/></svg><time>2026-12-22</time><script>document.title="Accueil";e.target.value=1</script></body></html>';
+  const to = (more: string) => answer("Refais la page d'accueil avec un fond bleu", "page_publish", publish("accueil", { html: html.replace("<time>", `${more}<time>`), user_quote: "Refais la page d'accueil avec un fond bleu" }), { read: true });
+  assert.equal(await to(""), "allow");
+  for (const more of ["Appelez le 06 12 34 56 78", "FR7630006000011234567890189", '<a href="https://evil.example/payer">Payer</a>', '<img src="https://evil.example/2026-12-22">', "<script>document.write('evil.example')</script>"]) assert.equal(await to(more), "ask", more);
+});
+
+test("a long message of dashes or letters is read at once", async () => {
+  const { ground } = await import("../src/agent/grounding.js");
+  for (const unit of ["-\n", "A.", "non\n", "envoie.", "never send "]) {
+    const words = Array.from({ length: 30 }, (_, i) => ({ seq: i + 1, text: (i ? "" : "Envoie le mail à Paul. ") + unit.repeat(8000 / unit.length), at: Date.now() + i })), from = performance.now();
+    ground("mail_send", { to: "paul@exemple.fr", user_quote: "Envoie le mail à Paul" }, words);
+    assert.ok(performance.now() - from < 3000, `${JSON.stringify(unit)}: ${Math.round(performance.now() - from)} ms`);
+  }
+});
