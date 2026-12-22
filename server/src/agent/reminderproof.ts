@@ -7,7 +7,7 @@ import type { ToolOutput } from "./tools.js";
 // search or a webhook registration is not a timer. Ignore quotations and examples.
 const reminder = /\b(?:je (?:vais (?:te|vous) (?:le )?rappeler|(?:te|vous) (?:le )?rappellerai|(?:te|vous) ferai un rappel)|j['’]ai (?:bien )?(?:programm[ée]|planifi[ée]|mis|créé) (?:un |le |ce )?rappel|(?:le )?rappel (?:est )?(?:programm[ée]|planifi[ée])|i(?:['’]ll| will| am going to) remind you|i(?:['’]ve| have)? (?:scheduled|set) (?:a |the )?reminder|te recordaré|ti ricorderò|ich werde (?:dich|sie) erinnern|vou te lembrar)(?!\p{L})|我会提醒你|已设置提醒/iu;
 export function claimsReminder(s: string): boolean {
-  const words = s.replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]*\x60|"[^"\n]*"|«[^»\n]*»|“[^”\n]*”/g, " ");
+  const words = s.replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]*\x60|"[^"\n]*"|«[^«»\n]*»|“[^“”\n]*”/g, " ");
   return reminder.test(words.replace(/\s+/g, " "));
 }
 

@@ -52,7 +52,7 @@ function planFormat(count: number): AnswerFormat {
   return {
     instruction: `Write exactly ${count} distinct steps, one per line. Number them consecutively from 1 to ${count} with a period and a space. No other lines.`,
     accepts(reply) {
-      const lines = linesOf(reply);
+      const lines = linesOf(reply).filter(Boolean); // blank lines between the steps are only layout
       if (lines.length !== count) return false;
       const seen = new Set<string>();
       for (const [i, line] of lines.entries()) {
@@ -105,6 +105,9 @@ export function answerFormat(request: string): AnswerFormat | null {
     if ((rule.locale === "it" || rule.locale === "es") && /\bo\b/u.test(tail)) return null;
     if (/\b(?:or|ou|oder|unless|sauf|mais|but|instead|sinon|then|puis|luego|dann|poi|depois|not|pas|nicht|non|não|send|envoie|publish|publie|optional|environ|approximately)\b/u.test(tail)) return null;
     if (/(?<!\p{L})(?:tableau|table|tabla|tabelle|tabella|tabela|json|csv|paragraphe|paragraph|résumé|summary|introduction|conclusion|ignore)(?!\p{L})/u.test(tail)) return null;
+    // Details, explanations or sub-points do not fit on one line per step.
+    if (/(?<!\p{L})(?:d[ée]tail|expli[cq]|expla|sous-|sub-?(?:p|s)|d[ée]velopp|descri|beschreib|detall|detalh|dettagl|erkl[äa]r|ausführ|unter(?:punkt|schritt)|spieg|sotto|bullet)/u.test(tail)) return null;
+    if (/(?:详|细节|解释|说明|子步骤|要点)/u.test(tail)) return null;
     if (/(?:或者|如果|然后|发送|发布|大约|表格|总结)/u.test(tail)) return null;
     return planFormat(count);
   }

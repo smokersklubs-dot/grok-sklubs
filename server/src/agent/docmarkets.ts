@@ -31,8 +31,9 @@ export function countryCode(raw: string): string | null {
   return codes.has(code) ? code : names.get(normalize(raw)) ?? null;
 }
 
-/** Whole country names (longest first), or capitalised codes. Lower-case "de", "in", "us" etc. are words. */
-export function marketHints(raw: string): Set<string> {
+/** Whole country names (longest first), or capitalised codes. Lower-case "de", "in", "us" etc. are words. In a question
+ * (`withCodes` false) two capitals are words too: « HT » is a price without tax, not Haiti; « CA » a turnover. */
+export function marketHints(raw: string, withCodes = true): Set<string> {
   const hints = new Set<string>();
   if (!raw) return hints;
   init();
@@ -53,7 +54,7 @@ export function marketHints(raw: string): Set<string> {
     const folded = normalize(raw);
     for (const [label, code] of hanNames) if (folded.includes(label)) hints.add(code);
   }
-  for (const code of raw.match(/(?<![\p{L}\p{N}])[A-Z]{2}(?![\p{L}\p{N}])/gu) ?? [])
+  if (withCodes) for (const code of raw.match(/(?<![\p{L}\p{N}])[A-Z]{2}(?![\p{L}\p{N}])/gu) ?? [])
     if (codes.has(code)) hints.add(code);
   return hints;
 }

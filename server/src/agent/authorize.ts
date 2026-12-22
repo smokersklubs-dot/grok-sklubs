@@ -21,6 +21,9 @@ import { readOnlyBlock } from "../routinedelivery.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
 import { shareGate } from "./sharegate.js";
+import { lastCopy, sentBefore } from "./sendguard.js";
+import { intlOf } from "../lang/index.js";
+import { userTimezone } from "../usagecaps.js";
 import type { RedactionOffer } from "../sharechecktypes.js";
 
 /**
@@ -87,7 +90,7 @@ export function actionName(turn: Pick<Turn, "remote">, name: string, input: Reco
 }
 
 /** `irreversible`: why the action cannot be undone (translated), when it cannot (irreversible.ts). `conversation`: the card offers "for this conversation". */
-export type Ask = Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean; /** V1-063: what the check before an outside share found, and the redacted version (sharegate.ts) */ redaction?: RedactionOffer };
+export type Ask = Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean; /** V1-063: what the check before an outside share found, and the redacted version (sharegate.ts) */ redaction?: RedactionOffer; /** The same message already went then, and the title says so (sendguard.ts) */ resend?: { at: number } };
 export type Decision = { kind: "allow"; grant?: Grant } | { kind: "block"; reason?: string } | Ask;
 
 export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: string }
@@ -100,7 +103,30 @@ export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: stri
 export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   const reason = memoryBlock(turn, call);
   if (reason) return { kind: "block", reason };
-  return shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
+  return resendGate(turn, call, shareGate(turn, call, await authorizeBase(turn, call))); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
+}
+
+/**
+ * The same message already went to the same person (sendguard.ts, which refuses a second copy): the card's title says to
+ * whom and when — the title is what every channel shows — and the owner's yes there lets one more copy leave. A send that
+ * needed no card gets one when the owner started this work; in work nobody started it stays refused, with no card.
+ */
+function resendGate(turn: Turn, call: ToolUseBlock, d: Decision): Decision {
+  if (d.kind === "block" || (d.kind === "allow" && (d.grant?.by === "retry" || turn.origin !== "user" || workUnattended(turn.bot.id)))) return d;
+  const sent = sentBefore(turn.bot.userId, call, turn.remote.get(call.name)?.remoteName, turn.spendKey);
+  if (!sent) {
+    // A new due time's own send: the card says nothing of the earlier copy, but keeps its date. Answered once the call has
+    // stopped waiting (approval-wait.ts), it runs in another turn, which has no due time: that yes covers this copy only.
+    const earlier = d.kind === "ask" ? lastCopy(turn.bot.userId, call, turn.remote.get(call.name)?.remoteName) : null;
+    return earlier != null && d.kind === "ask" ? { ...d, resend: { at: earlier } } : d;
+  }
+  const loc = turn.user.locale;
+  const irr = irreversibility(turn, call.name, call.input);
+  const date = new Date(sent.at).toLocaleString(intlOf(loc), { timeZone: userTimezone(turn.user.id), dateStyle: "short", timeStyle: "short" });
+  return {
+    ...(d.kind === "ask" ? d : { ...floorAsk(turn, call), ...(irr ? { irreversible: tr(loc, irr.reason) } : {}) }), once: true, fixed: true, conversation: undefined, resend: { at: sent.at },
+    title: tr(loc, "Already sent to {to} on {date}. Allow {bot} to send this same message again?", { to: clip(sent.to, 80), date, bot: turn.bot.name }),
+  };
 }
 
 // Monitoring uses a deliberately narrow native read/prepare path. Arbitrary code,

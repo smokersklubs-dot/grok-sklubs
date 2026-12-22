@@ -8,6 +8,7 @@ import type { Turn } from "./loop.js";
 import type { ToolOutput } from "./tools.js";
 import type { Trigger } from "./turn-request.js";
 import { contradictsRead } from "./reviewproof.js";
+import { parallelSafe } from "./parallel-safe.js";
 import { cleanInvisible } from "./memorysave.js";
 import { looksSecret, MEMORY_SECRET_REFUSAL, refusesMemory } from "./sensitive.js";
 
@@ -27,21 +28,19 @@ const labels = [
   /^(?:esta nota(?: fictícia)?(?: exatamente como está)?)?(?:,? sem aspas)?(?:[.,]? (?:e )?responda (?:apenas )?ok(?: depois de salvar)?)?$/iu,
   /^(?:这条(?:虚构)?笔记)?(?:，?不要加引号)?(?:。?(?:保存后)?只回复 ?ok)?$/iu,
 ];
-const simple = /^(?:que |that |[:：]\s*)(.+)$/iu;
-const additional = /[;<>#{}\[\]“”„"«»「」]|[.!。]\s+\p{L}|(?:^|\s)(?:and|or|but|then|also|et|ou|ensuite|puis|après|ne|supprime|réponds|reply|save|delete|call|please|click|clique)(?!\p{L})|https?:|www\./iu;
 
-/** One explicitly delimited fact, never a document, a conditional instruction or model-generated text. */
+/** One fact between quotes, never a document, a conditional instruction or model-generated text. Without quotes nothing says
+ * where the note ends: "retiens que je préfère le thé, dis-moi aussi la météo" holds two requests, so the model reads it. */
 export function quotedMemory(raw: string): { text: string; brief: boolean } | undefined {
   const request = raw.trim();
   if (request.length > 720 || !asks.test(request) || refusesMemory(request)) return;
   const match = quote.exec(request);
-  const rest = request.replace(asks, "").trim();
-  const prefix = match ? match[1].replace(asks, "").trim().replace(/[.:。！：!]$/u, "").trim() : "";
+  if (!match) return;
+  const prefix = match[1].replace(asks, "").trim().replace(/[.:。！：!]$/u, "").trim();
   if (prefix && !labels.some(label => label.test(prefix))) return;
-  const rawFact = (match ? match.slice(2).find(Boolean) : simple.exec(rest)?.[1])?.trim() ?? "";
+  const rawFact = match.slice(2).find(Boolean)?.trim() ?? "";
   const text = cleanInvisible(rawFact);
   if (!text || text !== rawFact || text.length > 500 || ambiguity.test(text) || looksSecret(text)) return;
-  if (!match && (additional.test(text) || !/\p{L}/u.test(text))) return;
   return { text, brief: /(?:\b|回复)OK\b/iu.test(prefix) };
 }
 
@@ -136,7 +135,10 @@ function unconfirmed(locale: Locale) {
 
 export function memoryReceipt(turn: Turn, id: string, results: ToolResultBlock[]): string {
   const locale = turn.user.locale;
-  if (results.length !== 1 || results[0].toolUseId !== id || results[0].isError || !hasSavedNote(turn, id)) return unconfirmed(locale);
+  const sure = hasSavedNote(turn, id);
+  // The same note with another full stop is already there: the model says so, in its words.
+  if (!sure && results.length === 1 && results[0].toolUseId === id && !results[0].isError && JSON.stringify(results[0].content).includes(ALREADY_KNOWN)) return "";
+  if (results.length !== 1 || results[0].toolUseId !== id || results[0].isError || !sure) return unconfirmed(locale);
   if (turn.memoryRequest?.brief) return "OK";
   return byLocale(locale, { fr: "Note enregistrée.", en: "Note saved.", es: "Nota guardada.", de: "Notiz gespeichert.",
     it: "Nota salvata.", pt: "Nota salva.", zh: "笔记已保存。", ja: "メモを保存しました。", ar: "تم حفظ الملاحظة.", hi: "नोट सहेजा गया।" });
@@ -144,18 +146,43 @@ export function memoryReceipt(turn: Turn, id: string, results: ToolResultBlock[]
 
 const saved = /\b(?:j['’]ai (?:bien )?(?:m[ée]moris[ée]|gard[ée] en m[ée]moire|enregistr[ée] (?:la|cette|ta) note)|(?:la |cette )?note (?:a [ée]t[ée] |est )?(?:bien )?(?:enregistr[ée]e|m[ée]moris[ée]e)|i(?:['’]ve| have)? (?:memorized|(?:saved|stored) (?:it|this|that|the note|your note) (?:to|in) (?:my )?memory)|i(?:['’]ll| will) remember (?:that|this)|(?:note )?saved (?:in|to) (?:my )?memory|note saved)(?!\p{L})|已保存笔记/iu;
 const stated = /\b(?:j['’]ai (?:bien )?(?:retenu|not[ée]|enregistr[ée])|je l['’]ai (?:bien )?(?:enregistr[ée]e?|retenue?)|i(?:['’]ve| have)? (?:saved|stored|remembered) (?:it|this|that))(?!\p{L})/iu;
+/** "Saved in Notion", "enregistrée dans ton Google Drive": the words before what was noted name a place that is not the bot's
+ * memory. Not "sur": "ta note sur Paul" is about Paul. A connected app is recognised by its own name either way. */
+const place = /(?<!\p{L})(?:[Dd]ans|[Ii]n|[Ii]nto|[Tt]o)\s+(?:(?:le|la|les|ton|ta|votre|mon|ma|my|your|the)\s+|l['’])?(\p{Lu}[\p{L}\p{N}]*)/gu;
+const home = /^(?:m[ée]moires?|memory|projets?|projects?|team|[ée]quipe|sklubot|ollobu)$/iu;
+function savedElsewhere(turn: Turn, sentence: string): boolean {
+  const where = sentence.split(/\s(?:que|that)\s|\squ['’]|:/u)[0];
+  if ([...where.matchAll(place)].some(m => !home.test(m[1]))) return true;
+  const lower = where.toLowerCase();
+  return [...(turn.remote?.values() ?? [])].some(r => r.connectorName.trim().length > 2 && lower.includes(r.connectorName.trim().toLowerCase()));
+}
 const short = /^(?:ok(?:ay)?|done|saved|remembered|noted|got it|c['’]est (?:bien )?(?:not[ée]|fait|enregistr[ée])|not[ée]|je m['’]en souviendrai|bien re[çc]u|hecho|guardado|gespeichert|fatto|salvato|salvo|已保存|记住了)[.!\s。✅]*$/iu;
-export function checkedMemoryReply(turn: Turn, text: string): string {
-  if (!text || !turn.user) return text;
-  const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|«[^»]*»|"[^"\n]*"|“[^”]*”/gu, " ").trim();
-  const affirmative = words.split(/(?<=[.!?。])\s+/u).some(sentence =>
+/** The line to add under a reply that claims a save nothing confirms, or "". The reply itself is always kept.
+ * Only when the user asked to remember something: "the note is saved" in a report or about another app is not about Memory. */
+export function memoryReplyNote(turn: Turn, text: string): string {
+  if (!text || !turn.user || !turn.memoryRequest?.requested) return "";
+  const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|«[^«»]*»|"[^"\n]*"|“[^“”]*”/gu, " ").trim();
+  const claims = words.split(/(?<=[.!?。])\s+/u).filter(sentence =>
     !/[?？]/u.test(sentence) && !/\b(?:no|not|never|if|unable|aucune?|non|jamais|si|pas)\b/iu.test(sentence) &&
-    (saved.test(sentence) || (turn.memoryRequest?.requested && (short.test(sentence) || stated.test(sentence)))));
-  if (!affirmative) return text;
-  return hasSavedNote(turn, undefined, text) ? text : unconfirmed(turn.user.locale);
+    (saved.test(sentence) || short.test(sentence) || stated.test(sentence)) && !savedElsewhere(turn, sentence));
+  // The rest of the answer may hold any number: only what is said about the note is compared with it.
+  return !claims.length || hasSavedNote(turn, undefined, claims.join(" ")) ? "" : unconfirmed(turn.user.locale);
 }
 
+/** How memory_save begins its answer when a note says the same already (tools.ts). */
+export const ALREADY_KNOWN = "Already remembered, nothing added";
+
+/** A call whose result may be what the note is about: the note waits for it. An action (a task, a message) is not one. */
+const READS = new Set(["docs_search", "browser_open", "browser_read", "file_read"]);
+export const readsSomething = (turn: Turn, name: string): boolean => {
+  const app = turn.remote.get(name);
+  return READS.has(name) || parallelSafe(turn, name) || (!!app && (!app.native || app.native.risk === "read"));
+};
+
 /** In a single response, a model cannot know what its pending reads are going to return. */
+/** A note's own rule (a credential, the exact words between quotes…), not the owner's refusal: told as what it is, so the note is written again. */
+export const isNoteRule = (turn: Turn, call: ToolUseBlock, reason: string) => reason === MEMORY_SECRET_REFUSAL || reason === memoryBlock(turn, call);
+
 export function memoryBlock(turn: Turn, call: ToolUseBlock, unseenRead = false): string | undefined {
   if (call.name !== "memory_save" && call.name !== "project_memory_save") return;
   if (!maySave(turn)) return "This request does not have permission to save notes.";

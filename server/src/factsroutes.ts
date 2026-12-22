@@ -91,7 +91,8 @@ export function registerFactsRoutes(api: Hono<E>, ownAgent: (c: Context<E>) => B
     }
     if (b.action !== "validate") return no(c, 400, "action must be validate or dismiss.");
     const sectionId = brandSection(bot);
-    if ((card.sectionId ?? null) !== sectionId) return no(c, 409, "This bot changed project. Check the claim again.");
+    // A card asked before projects had their own facts names none: it is still the owner's to answer.
+    if (card.sectionId !== undefined && card.sectionId !== sectionId) return no(c, 409, "This bot changed project. Check the claim again.");
     const i = Number(b.index);
     const claim = Number.isInteger(i) ? card.claims[i] : undefined;
     if (!claim) return no(c, 400, "That claim is not on the card.");

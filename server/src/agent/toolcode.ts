@@ -85,6 +85,7 @@ export async function codeCall(run: CodeRun, name: string, input: Record<string,
   const { DECLINED, runReserved, waitForApproval } = await import("./loop.js");
   const { authorize } = await import("./authorize.js");
   const { bindCall } = await import("./bind.js");
+  const { isNoteRule } = await import("./memoryproof.js");
   const { actionHash } = await import("./executions.js");
   const { approvals } = await import("../store.js");
   const { forgetCall, PARKED, parkedGrant } = await import("./approval-wait.js");
@@ -92,7 +93,7 @@ export async function codeCall(run: CodeRun, name: string, input: Record<string,
   const call: ToolUseBlock = { type: "tool_use", id: `code_${run.id}_${run.calls}`, name, input };
   await bindCall(turn, call);
   const verdict = await authorize(turn, call);
-  if (verdict.kind === "block") return say(verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED);
+  if (verdict.kind === "block") return say(!verdict.reason ? DECLINED : isNoteRule(turn, call, verdict.reason) ? verdict.reason : `${DECLINED} Why: ${verdict.reason}`);
   let grant: Grant | undefined = verdict.kind === "allow" ? verdict.grant : undefined;
   const asked: { approvalId?: string } = {};
   const hash = actionHash(call.name, call.input);

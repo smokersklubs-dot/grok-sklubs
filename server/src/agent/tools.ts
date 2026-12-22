@@ -58,7 +58,7 @@ import { bgTasks, publicTask, startTask, stopTask } from "./bgtasks.js"; import 
 import { findCode, mailAccounts } from "../native/access.js";
 import { hideForAWhile } from "../store.js";
 import { findQuote as findMemoryQuote, typedByUser as ownerMessage } from "./grounding.js";
-import { explicitRemember, memoryVerdict, refusesMemory } from "./sensitive.js";
+import { explicitRemember, memoryVerdict, refusesMemory } from "./sensitive.js"; import { ALREADY_KNOWN } from "./memoryproof.js";
 import { committingKind, probe, seenOf, seenTarget } from "./bind.js"; import { boundClick, browserDownloadTools, browserTabTools, shot, tabLine, typeSecret } from "./tools-browser.js";
 import { elementTools, openInWords } from "./tools-elements.js"; import { browserPlusTools, shrinkShot } from "./tools-browserplus.js"; import { noteShots, sameScreen } from "./screendedup.js"; import { traceClicks } from "./clicktrail.js"; import { appTreeTools } from "./tools-apptree.js"; import { pageAuditTools } from "./tools-pageaudit.js"; // L65/L74/L75/L81: element tools, in words; L65 same screen skipped; L164 app reader; L115 page_audit
 import { cardLabel, cardTools } from "./payments.js";
@@ -96,7 +96,7 @@ import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
 import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js"; import { capLines, noteFilter } from "./memoryfilter.js";
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { askWhichIsRight } from "./memory.js";
-import { opposite, similar } from "./memorycompare.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
+import { isEngineRef } from "./engine.js"; import { opposite, similar } from "./memorycompare.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
 import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { taskPlanTools } from "./tools-taskplan.js"; import { routineTools } from "./tools-routines.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { annotationTools } from "./tools-annotations.js"; import { sshTools } from "./tools-sshexec.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
 import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { attachMission, missionConfig, routineMissionTools } from "../routine-missions.js"; import { missionForCreate, missionTwinResult } from "../routine-mission-create.js"; import { setDelivery } from "../routinedelivery.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
@@ -700,7 +700,7 @@ const memoryTools: BuiltinTool[] = [
       const last = c.origin === "user" ? rows.recentMessages(c.bot.id, c.bot.generation, 12, c.thread ?? 0).filter(ownerMessage).at(-1) : undefined;
       if (last?.body.kind === "message" && (memoryKeep.skipped(c.bot.id, c.bot.generation, last.seq) || refusesMemory(last.body.text)))
         return { content: "Not kept: the owner marked this message as private.", isError: true, summary: "not kept" };
-      const source = last?.body.kind === "message" && !c.tainted
+      const source = last?.body.kind === "message" && (!c.tainted || isEngineRef(c.bot.model))
         ? findMemoryQuote(text, [{ seq: last.seq, text: last.body.text, at: last.createdAt }]) : null;
       const removed = memoryKeep.buried(c.bot.id, text);
       if (removed && !(asked && source)) return { content: "Not kept: the user removed this from your memory before. It is kept again only if they ask you to remember it, in their own words.", isError: true, summary: "not kept" };
@@ -718,7 +718,7 @@ const memoryTools: BuiltinTool[] = [
         if (!removed) askWhichIsRight(c.bot, old, text, text, until);
         return { content: "Conflicting note. Wait for the owner's decision in Memory before relying on either version.", isError: true, summary: "needs confirmation" };
       }
-      if (dup) return { content: `Already remembered, nothing added: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" };
+      if (dup) return { content: `${ALREADY_KNOWN}: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" };
       q.tx(() => {
         if (removed) memoryKeep.unbury(c.bot.id, text);
         const note = memories.add(c.bot.id, text, "chat", { category: v.category, quote: source ? text : "" });

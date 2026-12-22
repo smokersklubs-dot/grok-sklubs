@@ -1,6 +1,5 @@
 import { QWEN_PRIVATE_ID } from "../llm/index.js";
 import type { Turn } from "./loop.js";
-import { prepareAnswer } from "./answerdraft.js";
 import { prepareMemory } from "./memoryproof.js";
 import { requestedPages, trackPages } from "./navigation.js";
 import { randomUUID } from "node:crypto";
@@ -79,7 +78,6 @@ export function cpuReceipt(locale: string, command: { id: string; name: string }
 export function prepareNativeCommand(turn: Turn, trigger: Trigger, eligible: boolean) {
   const { bot } = turn;
   prepareMemory(turn, trigger, eligible && !bot.parentId);
-  if (eligible && !bot.parentId) prepareAnswer(turn, trigger);
   if (eligible && (!turn.tainted || trigger.continuation === "restart") && turn.origin === "user" && turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":")) {
     const pages = cpuPageBatch(trigger);
     if (pages.length && turn.builtin.has("web_fetch") && !bot.disabledTools.includes("web")) {

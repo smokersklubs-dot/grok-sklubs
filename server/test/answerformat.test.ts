@@ -19,6 +19,7 @@ test("explicit numbered plans are checked in seven languages without using the s
     assert.doesNotMatch(format.instruction, /Rose/i);
     assert.ok(format.accepts("1. Research\r\n2) Prototype\r\n**3.** Test"));
     assert.ok(format.accepts("１、调查\n２、设计\n３、测试"));
+    assert.ok(format.accepts("1. Research\n\n2. Prototype\r\n \r\n3. Test\n"), "blank lines between the steps are only layout");
     for (const bad of [
       "3. Test", "1. Design\n3. Test\n4. Release", "1. Research\n2. Test\n2. Publish",
       "1. Test\n2. TEST!\n3. Publish", "1. Design\n2. ** **\n3. Test",
@@ -36,6 +37,19 @@ test("the number comes from the current request and may change between turns", (
     assert.ok(format.accepts(lines.slice(0, count).join("\n")));
     assert.equal(format.accepts(lines.join("\n")), count === 6);
   }
+});
+
+test("a request for details, explanations or sub-points keeps the model's own layout", () => {
+  for (const request of [
+    "Fais-moi un plan numéroté en 3 étapes, avec le détail de chaque étape.", "Donne un plan en 3 étapes numérotées et explique chacune.",
+    "Prépare un plan en 4 étapes numérotées avec des sous-points.", "Rédige un plan en 3 étapes numérotées, avec une courte description.",
+    "Give me a 3-step numbered plan with details for each step.", "Write a plan with 3 numbered steps and explain each one.",
+    "Create a numbered plan with 3 steps, with sub-points.", "Prepara un plan de 3 pasos numerados con detalles.",
+    "Crea un plan de 3 pasos numerados y explica cada paso.", "Erstelle einen Plan mit 3 nummerierten Schritten und erkläre jeden Schritt.",
+    "Erstelle einen Plan mit 3 nummerierten Schritten mit Unterpunkten.", "Crea un piano in 3 passaggi numerati con i dettagli.",
+    "Scrivi un piano in 3 passi numerati e spiega ogni passo.", "Crie um plano em 3 passos numerados com detalhes.",
+    "Crie um plano em 3 passos numerados e explique cada passo.", "请给出一个包含3个编号步骤的计划，并详细说明。",
+  ]) assert.equal(answerFormat(request), null, request);
 });
 
 test("weekday names are distinct and in the requested language, one per line", () => {

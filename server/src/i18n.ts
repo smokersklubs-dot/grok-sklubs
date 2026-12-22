@@ -170,6 +170,7 @@ const FR: Record<string, string> = {
   // Bot API (botapi.ts, agent/authorize.ts).
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "Un programme l'a demandé par l'API du bot : une action irréversible demande ton propre oui.",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "Personne n'a lancé ce travail (une routine, une tâche de fond ou un autre bot) : une action irréversible attend ton propre oui.",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "Déjà envoyé à {to} le {date}. Autoriser {bot} à renvoyer ce même message ?",
   "Allow {bot} to do this while you were away?": "Autoriser {bot} à faire ceci en ton absence ?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "Autoriser {bot} à faire ceci ? Un programme l'a demandé par l'API du bot.",
   "Bot API": "API du bot",

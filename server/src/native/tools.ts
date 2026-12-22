@@ -301,7 +301,7 @@ const MAIL: NativeToolDef[] = [
         if (response.status >= 500) throw new ConnectorOutcomeUnknown("Message status unknown after provider error");
         const s = check(response).json ?? {};
         const proof = await proveGmailSent((u, h) => callApi(acc, "GET", u, { headers: h }), gmail, String(s.id ?? ""), approved, { threadId: m.threadId ? String(m.threadId) : undefined, cc: m.cc, bcc: m.bcc, files: m.files });
-        return { ...out(`Sent (id ${s.id}) to ${m.to.join(", ")}: ${m.subject}${m.note}.${reportProof(ctx.botId, acc.name, proof)}`, proof.state === "verified" ? "sent · checked" : "verification pending"), verificationPending: proof.state !== "verified" };
+        return { ...out(`Sent (id ${s.id}) to ${m.to.join(", ")}: ${m.subject}${m.note}.${reportProof(ctx.botId, acc.name, proof)}`, proof.state === "verified" ? "sent · checked" : "sent"), verificationPending: !s.id }; // Gmail gave an id: it left. What the check found is in the text (reportProof), never « unknown »
       }
       const x = extrasOf(acc, a, ctx.botId);
       if (a.reply_to_id) {

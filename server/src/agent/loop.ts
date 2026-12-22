@@ -16,7 +16,7 @@ import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
 import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, readInstructions, checkReadReport } from "./navigation.js";
 import { MEMORY_SECRET_REFUSAL } from "./sensitive.js";
-import { memoryReceipt, prepareMemory, memoryBlock, type MemoryRequest } from "./memoryproof.js";
+import { memoryReceipt, prepareMemory, memoryBlock, readsSomething, type MemoryRequest } from "./memoryproof.js";
 import { prepareNativeCommand, cpuReceipt, takeNativeCommand } from "./cpucommand.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
@@ -102,7 +102,7 @@ setActorHook(actorOf);
 interface PausedTurn {
   workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
-  memoryRequest?: MemoryRequest;
+  memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   unseenRead?: boolean;
   system: string;
   methodBrief?: string;
@@ -142,7 +142,7 @@ export interface RemoteTool { connectorId: string; connectorName: string; remote
 
 export interface Turn {
   workshop?: WorkshopScope;
-  memoryRequest?: MemoryRequest;
+  memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   cpuCommand?: ToolUseBlock;
   cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
@@ -644,7 +644,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
-      turn.memoryRequest = held.memoryRequest;
+      turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer;
       if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
@@ -658,7 +658,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
         turn.thread = thread;
         if (goalRound) turn.goalId = goalRound.id;
-        turn.origin = originOf(trigger);
+        turn.origin = originOf(trigger); turn.spendKey = spendKeyOf(bot, trigger, thread); // which routine run it is: its due time (sendguard.ts), « read and prepare only »
         if (trigger.kind === "user" && trigger.api) turn.engineCaller = "api/" + trigger.api.keyId;
         if (trigger.kind === "user" && trigger.member) turn.engineCaller = "member/" + trigger.member.id;
         if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
@@ -1096,7 +1096,7 @@ async function modelLoop(turn: Turn) {
     stream.acceptUnstreamedText(result.content);
     if (result.sources?.length) { turn.tainted = true; for (const src of result.sources) { const h = hostOf(src.url); if (h) turn.hosts.add(h); } }
     const calls = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
-    history.append(bot.id, turn.generation, { role: "assistant", content: stream.checkedHistory(result.content) }, turn.thread);
+    history.append(bot.id, turn.generation, { role: "assistant", content: result.content }, turn.thread);
 
     if (requestingReport) {
       const said = stream.finish(result.sources);
@@ -1383,7 +1383,7 @@ export async function execute(turn: Turn, raw: ToolUseBlock, executionId = ""): 
   const seen = (turn.repeats.get(signature) ?? 0) + 1;
   turn.repeats.set(signature, seen);
   if (seen > repeatLimit(call.name)) return { content: `You have made this exact call ${seen} times in this turn. Repeating it will not change the result — try something different or tell the user where you are stuck.`, isError: true, summary: "repeated call skipped" };
-  return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call), executionId, turn.signal);
+  return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call), executionId, turn.signal, turn.spendKey);
 }
 async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
   const builtin = turn.builtin.get(call.name);
@@ -1421,7 +1421,7 @@ async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
  */
 async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "end" | "paused"> {
   const { bot, user } = turn;
-  st.unseenRead ??= st.pending.some(c => c.name !== "memory_save" && c.name !== "project_memory_save");
+  st.unseenRead ??= st.pending.some(c => readsSomething(turn, c.name));
   let decided: "allow" | "deny" | null = null;
   /** The approval the user just answered: it runs only the action it is bound to, and only once. */
   let answered = "";
@@ -1468,11 +1468,11 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     answered = "";
     if (verdict.kind === "ask") {
       const approvalId = newId("apr");
-      const card = rows.append(bot, { kind: "card", card: { type: "approval", approvalId, title: verdict.title, detail: cardDetail(call, verdict), tool: verdict.policyKey, source: verdict.source, status: "pending", ...draftField(call, verdict), ...(verdict.once ? { once: true } : {}), ...(verdict.why ? { why: verdict.why } : {}), ...(verdict.quote ? { quote: clip(verdict.quote, 400) } : {}), ...(verdict.irreversible ? { irreversible: true, irreversibleReason: verdict.irreversible } : {}), ...(verdict.conversation ? { conversation: true } : {}) } });
+      const card = rows.append(bot, { kind: "card", card: { type: "approval", approvalId, title: verdict.title, detail: cardDetail(call, verdict), tool: verdict.policyKey, source: verdict.source, status: "pending", ...draftField(call, verdict), ...(verdict.resend ? { resend: verdict.resend } : {}), ...(verdict.once ? { once: true } : {}), ...(verdict.why ? { why: verdict.why } : {}), ...(verdict.quote ? { quote: clip(verdict.quote, 400) } : {}), ...(verdict.irreversible ? { irreversible: true, irreversibleReason: verdict.irreversible } : {}), ...(verdict.conversation ? { conversation: true } : {}) } });
       approvals.create(bot.id, user.id, st.generation, card.seq, verdict.policyKey, approvalId, hash);
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
-      st.memoryRequest = turn.memoryRequest;
+      st.memoryRequest = turn.memoryRequest; st.askedPeer = turn.askedPeer;
       st.tainted = turn.tainted; st.workshop = turn.workshop;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
@@ -1490,8 +1490,8 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     }
     let out: ToolOutput;
     if (verdict.kind === "block") {
-      // A credential is rejected by policy even with consent. Do not attribute this refusal to the owner.
-      const content = verdict.reason === MEMORY_SECRET_REFUSAL ? MEMORY_SECRET_REFUSAL
+      // A note's own rules (a credential, the exact words between quotes) are the engine's: never told as the owner's refusal.
+      const content = verdict.reason && (verdict.reason === MEMORY_SECRET_REFUSAL || [memoryBlock(turn, call), memoryError].includes(verdict.reason)) ? verdict.reason
         : verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED;
       out = { content, isError: true };
       setStep(turn, st, call, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(user.locale, "not allowed"));
@@ -1809,12 +1809,12 @@ function lapse(approvalId: string) {
  * the user decides, for at most APPROVAL_EXPIRE_MIN (25 minutes by default); after that the request is "parked" — the
  * card stays open and its answer still counts (approval-wait.ts). The engine restarted or the turn stopped: it lapses.
  */
-export async function waitForApproval(turn: Turn, call: ToolUseBlock, verdict: Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean }, out?: { approvalId?: string }): Promise<"allowed" | "always" | "denied" | "expired" | "parked"> {
+export async function waitForApproval(turn: Turn, call: ToolUseBlock, verdict: Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean; resend?: { at: number } }, out?: { approvalId?: string }): Promise<"allowed" | "always" | "denied" | "expired" | "parked"> {
   const { bot, user } = turn;
   const approvalId = newId("apr");
   if (out) out.approvalId = approvalId;
   const hash = actionHash(call.name, call.input);
-  const card = rows.append(bot, { kind: "card", card: { type: "approval", approvalId, title: verdict.title, detail: cardDetail(call, verdict), tool: verdict.policyKey, source: verdict.source, status: "pending", parksAt: Date.now() + config.approvalExpireMs, ...(verdict.once ? { once: true } : {}), ...(verdict.why ? { why: verdict.why } : {}), ...(verdict.quote ? { quote: clip(verdict.quote, 400) } : {}), ...(verdict.irreversible ? { irreversible: true, irreversibleReason: verdict.irreversible } : {}), ...(verdict.conversation ? { conversation: true } : {}) } });
+  const card = rows.append(bot, { kind: "card", card: { type: "approval", approvalId, title: verdict.title, detail: cardDetail(call, verdict), tool: verdict.policyKey, source: verdict.source, status: "pending", parksAt: Date.now() + config.approvalExpireMs, ...(verdict.resend ? { resend: verdict.resend } : {}), ...(verdict.once ? { once: true } : {}), ...(verdict.why ? { why: verdict.why } : {}), ...(verdict.quote ? { quote: clip(verdict.quote, 400) } : {}), ...(verdict.irreversible ? { irreversible: true, irreversibleReason: verdict.irreversible } : {}), ...(verdict.conversation ? { conversation: true } : {}) } });
   approvals.create(bot.id, user.id, bot.generation, card.seq, verdict.policyKey, approvalId, hash); rememberCall(approvalId, turn, call);
   bots.bumpUnread(bot.id);
   setLive(user.id, bot.id, { running: false, activity: { kind: "waiting", since: Date.now() }, awaiting: { reason: verdict.reason, since: Date.now() } });
