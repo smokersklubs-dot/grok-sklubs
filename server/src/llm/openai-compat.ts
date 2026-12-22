@@ -2,7 +2,7 @@ import { cacheLayout } from "./cachelayout.js";
 import { isXaiBaseUrl, xaiConvId, xaiEffort } from "./xai.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
-import { repairJson } from "./jsonrepair.js"; import { ANSWER_BYTES, firstJson, firstText } from "../textdecode.js";
+import { repairJson } from "./jsonrepair.js"; import { ANSWER_BYTES, firstJson, firstText, PAGE_BYTES } from "../textdecode.js";
 import { isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, requestIdOf, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
 interface WireMessage {
@@ -235,12 +235,13 @@ export class OpenAiCompatProvider implements LlmProvider {
     let hasTokenUsage = false;
     let sawChoice = false;
     const decoder = new TextDecoder();
-    let buffer = "", kept = 0; // what the answer already holds in memory, whatever the address the person gave sends
+    // Whatever the address the person gave sends: one event may hold a picture, the words kept stay far below that.
+    let buffer = "", kept = 0;
     for await (const chunk of answerStream as unknown as AsyncIterable<Uint8Array>) {
       req.onActivity?.();
       const more = decoder.decode(chunk, { stream: true });
       buffer += more;
-      if (buffer.length + kept > ANSWER_BYTES) throw new ProviderError(`${this.label}: the answer is too long.`, { transient: false });
+      if (buffer.length > ANSWER_BYTES || kept > PAGE_BYTES) throw new ProviderError(`${this.label}: the answer is too long.`, { transient: false });
       if (!more.includes("\n")) continue;
       let nl: number;
       while ((nl = buffer.indexOf("\n")) >= 0) {

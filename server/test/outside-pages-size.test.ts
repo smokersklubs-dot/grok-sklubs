@@ -113,7 +113,7 @@ test("an app and a model given by their address: an answer without an end is lef
     sent = 0;
     const model = new OpenAiCompatProvider({ id: "essai", label: "Essai", models: ["m"], baseUrl: `${at}/${kind}/sse`, apiKeyEnv: "", apiKey: () => "test-only-key", fetch: (url, init) => guardedFetch(url, init) });
     await assert.rejects(model.runTurn({ model: "m", system: "", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "bonjour" }] }] } as never), /too long/, kind);
-    left(ANSWER_BYTES);
+    left(kind === "long" ? ANSWER_BYTES : PAGE_BYTES);
   }
 });
 
