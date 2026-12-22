@@ -6914,6 +6914,7 @@ export const zh: PartialDict = {
   "claims.dismiss": "忽略",
   "claims.done": "所有说法均已核实。",
   "claims.dismissed": "已忽略。",
+  "proposal.declined": "已忽略",
   "brand.save": "保存",
   "brand.clear": "移除规范",
   "brand.clearConfirm": "确定移除？",

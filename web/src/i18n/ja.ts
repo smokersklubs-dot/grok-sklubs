@@ -8079,6 +8079,7 @@ export const ja: PartialDict = {
   "claims.dismiss": "無視",
   "claims.done": "すべての主張が検証されました。",
   "claims.dismissed": "無視しました。",
+  "proposal.declined": "無視しました",
   "brand.save": "保存",
   "brand.clear": "キットを削除",
   "brand.clearConfirm": "削除しますか？",

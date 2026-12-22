@@ -204,19 +204,41 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   factSettings.setCheckClaims(userId, true);
 });
 
-test("fact_propose proposes (with a notice that opens the facts), claims_check lists backed and unbacked claims", async () => {
+test("fact_propose proposes (with Validate / Ignore in the conversation), claims_check lists backed and unbacked claims", async () => {
   const bot = bots.create(userId, { name: "Studio", autonomy: "balanced" });
   const user = users.byId(userId)!;
   const tool = (name: string) => builtinTools().find((t) => t.spec.name === name)!;
   const ctx: any = { bot, user, depth: 0, signal: new AbortController().signal, thread: 0 };
   const out = await tool("fact_propose").run({ text: "Torréfié à Lyon depuis 2012", category: "history", source: "Kbis" }, ctx);
   assert.equal(out.isError, undefined);
-  assert.match(String(out.content), /waits for the owner's validation/);
+  assert.match(String(out.content), /Validate and Ignore buttons/);
   const f = facts.list(userId).find((x) => x.text === "Torréfié à Lyon depuis 2012")!;
   assert.equal(f.status, "proposed");
   const notice = rows.all(bot.id, bot.generation).find((r) => r.body.kind === "notice")!;
-  assert.deepEqual((notice.body as any).action, { kind: "settings", section: "pages" });
+  assert.deepEqual((notice.body as any).action, { kind: "proposal", target: "fact", id: f.id, sectionId: null, status: "pending" }, "answered in place, never a jump to Réglages");
   assert.match((notice.body as any).text, /Studio propose un fait à valider/);
+  // Validated from the conversation (on other proposals: the first one stays pending for the route tests below).
+  const proposeAndFind = async (text: string) => {
+    await tool("fact_propose").run({ text, category: "award" }, ctx);
+    return { row: rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "notice").at(-1)!, fact: facts.list(userId).find((x) => x.text === text)! };
+  };
+  const a = await proposeAndFind("Prix du meilleur torréfacteur de Lyon 2024");
+  assert.deepEqual((a.row.body as any).action, { kind: "proposal", target: "fact", id: a.fact.id, sectionId: null, status: "pending" });
+  const url = `/bots/${bot.id}/rows/${a.row.seq}/proposal`;
+  assert.equal((await call("POST", url, { choice: "accept" }, other)).status, 404, "not another account's bot");
+  assert.equal((await call("POST", url, { choice: "maybe" })).status, 400);
+  const ok = await call("POST", url, { choice: "accept" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(ok.json.row.action.status, "accepted");
+  assert.equal(facts.byId(userId, a.fact.id)!.status, "validated");
+  assert.equal((rows.all(bot.id, bot.generation).find((r) => r.seq === a.row.seq)!.body as any).action.status, "accepted", "kept after a reload");
+  assert.equal((await call("POST", url, { choice: "decline" })).status, 409, "a validated fact is never deleted from the card");
+  assert.equal(facts.byId(userId, a.fact.id)!.status, "validated");
+  facts.remove(userId, a.fact.id);
+  // Ignored from the conversation: the proposal is deleted, nothing waits in the list.
+  const d = await proposeAndFind("Médaille d'or 2025");
+  assert.equal((await call("POST", `/bots/${bot.id}/rows/${d.row.seq}/proposal`, { choice: "decline" })).json.row.action.status, "declined");
+  assert.equal(facts.byId(userId, d.fact.id), null);
   const check = await tool("claims_check").run({ text: "Garantie 2 ans sur les moulins. Le leader français du café." }, ctx);
   assert.match(String(check.content), /BACKED « Garantie 2 ans sur les moulins\. »/);
   assert.match(String(check.content), /NOT VALIDATED « Le leader français du café\. »/);

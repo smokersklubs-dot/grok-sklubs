@@ -335,7 +335,7 @@ export type RowBody =
    * pick the work back up; `reason: "gone"`, the subscription tool's process ended without finishing the turn.
    * "watch": the turn watch (agent/watch.ts), see WatchNoticeAction.
    */
-  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } | /** OBT-183 native/sendhold.ts */ { kind: "hold"; holdId: string; status: "pending" | "cancelled" | "sent"; expiresAt: number } | /** V1-062 audiencecheck.ts */ AudienceNoticeAction };
+  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } | /** OBT-183 native/sendhold.ts */ { kind: "hold"; holdId: string; status: "pending" | "cancelled" | "sent"; expiresAt: number } | /** V1-062 audiencecheck.ts */ AudienceNoticeAction | ProposalNoticeAction };
 
 /**
  * The turn watch's notice (agent/watch.ts), at most one of each per turn. `watch`: "silent" — the AI has sent nothing yet
@@ -349,6 +349,9 @@ export type RowBody =
  * Under the notice "your subscription is at its limit, your work waits" (agent/sublimit.ts): "Me prévenir à la reprise"
  * (`notify`, on by default: a push when the subscription is back). `status`: "waiting" until `until`, then "back".
  */
+/** A bot's proposal answered in the conversation (AGENTS.md: a decision is taken in place): a fact to validate
+ *  (agent/facttools.ts) or a colour theme to apply (botthemes.ts). POST /bots/:id/rows/:seq/proposal (factsroutes.ts). */
+export interface ProposalNoticeAction { kind: "proposal"; target: "fact" | "theme"; id: string; sectionId?: string | null; status: "pending" | "accepted" | "declined" }
 export interface SubLimitNoticeAction { kind: "sublimit"; engine: Engine; until: number; notify: boolean; status: "waiting" | "back" }
 /** A subscription at its usage limit (agent/sublimit.ts). `source`: "event" (the tool gave the time) or "default" (1 h, looked at again). `account`: another account's e-mail (Surveillance). */
 export interface SubscriptionLimitView { engine: Engine; until: number; since: number; source: "event" | "default"; bots: number; queued: number; account?: string | null }

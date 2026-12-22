@@ -8391,6 +8391,7 @@ export const ar: PartialDict = {
   "claims.dismiss": "تجاهل",
   "claims.done": "تم توثيق كل الادعاءات.",
   "claims.dismissed": "تم التجاهل.",
+  "proposal.declined": "تم التجاهل",
   "brand.save": "حفظ",
   "brand.clear": "احذف الهوية",
   "brand.clearConfirm": "إزالته؟",

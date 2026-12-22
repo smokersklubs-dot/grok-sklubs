@@ -27,7 +27,8 @@ const WEB_CONFIG = {
   "src/components/Transcript.tsx": { app: 1, bot: 1, why: "app : rend les notices du serveur (liste SERVER ci-dessous) ; bot : « Vérifier le moteur » ouvre la connexion du moteur du bot" },
   "src/components/Hosted.tsx": { app: 10, bot: 0, why: "abonnement, crédits, clé personnelle, cerveau, administration du service : paiement ou clé à saisir" },
   "src/components/AiAccounts.tsx": { app: 1, bot: 0, why: "« Autre clé » : saisir une clé API" },
-  "src/components/Incidents.tsx": { app: 1, bot: 0, why: "« Relier un compte » : abonnement ou clé à saisir" },
+  "src/components/Incidents.tsx": { app: 1, bot: 1, why: "app : « Relier un compte » (abonnement ou clé à saisir) ; bot : « Changer de modèle » ouvre le menu au-dessus de la zone de saisie, et ne mène aux réglages du bot que si la conversation n'a pas ce menu (bot partagé)" },
+  "src/components/UsageCaps.tsx": { app: 0, bot: 1, why: "« Changer de modèle » ouvre le menu au-dessus de la zone de saisie ; réglages du bot seulement si la conversation n'a pas ce menu (bot partagé)" },
   "src/components/Passkeys.tsx": { app: 1, bot: 0, why: "changer le mot de passe après une connexion inconnue" },
   "src/components/RecruitCard.tsx": { app: 1, bot: 0, why: "limite du forfait atteinte : changer d'abonnement" },
   "src/components/StepGuide.tsx": { app: 1, bot: 0, why: "étape d'un guide de configuration qui nomme sa section" },
@@ -36,14 +37,9 @@ const WEB_CONFIG = {
 
 /** Décisions qui ouvrent encore des réglages : à faire sur place. Retirer l'entrée quand c'est corrigé. */
 const DECISIONS_A_CORRIGER = {
-  web: {
-    "src/components/Incidents.tsx": { bot: 1, what: "remède « Changer de modèle » d'un échec" },
-    "src/components/UsageCaps.tsx": { bot: 1, what: "« Changer de modèle » quand une limite est atteinte" },
-  },
-  server: {
-    "agent/facttools.ts:pages": { n: 1, what: "« {bot} propose un fait à valider »" },
-    "botthemes.ts:general": { n: 1, what: "« {bot} propose un thème de couleurs »" },
-  },
+  web: {},
+  // 22/12/2026 : le fait proposé et le thème proposé se valident (ou s'ignorent) dans le fil (action « proposal »).
+  server: {},
 };
 
 /** Notices du serveur dans le fil qui ouvrent Réglages, par fichier:section. */

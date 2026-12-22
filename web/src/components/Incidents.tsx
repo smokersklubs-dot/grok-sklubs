@@ -15,6 +15,7 @@ import type { Bot, Card, FailureClass, FailureRemedy, FailureSummary as Summary,
 import { Icon, type IconName } from "./Icon";
 import { ErrorNote, IconButton, Loading } from "./ui";
 import "./Incidents.css";
+import { openModelMenu } from "../lib/slashbuiltins";
 
 type FailureCard = Extract<Card, { type: "failure" }>;
 
@@ -53,7 +54,7 @@ export function FailureCardView({ card, botId }: { card: FailureCard; botId: str
     setError(null);
     // These open the place where it is fixed; the card stays until a turn goes through again.
     if (action === "connect_account") { openAppSettings(hosted ? "subscription" : "keys"); return; }
-    if (action === "switch_model") { openBotSettings(botId, "general"); return; }
+    if (action === "switch_model") { if (!openModelMenu(botId)) openBotSettings(botId, "general"); return; } // the menu above the box, in place
     setBusy(action);
     try {
       const r = await api<{ openViewer?: boolean }>("POST", `/bots/${enc(botId)}/failures/${enc(card.failureId)}`, { action });

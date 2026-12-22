@@ -6965,6 +6965,7 @@ export const es: PartialDict = {
   "claims.dismiss": "Ignorar",
   "claims.done": "Todas las afirmaciones fueron validadas.",
   "claims.dismissed": "Ignorada.",
+  "proposal.declined": "Ignorado",
   "brand.save": "Guardar",
   "brand.clear": "Quitar la identidad",
   "brand.clearConfirm": "¿Quitarla?",

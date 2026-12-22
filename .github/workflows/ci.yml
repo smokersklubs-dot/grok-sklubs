@@ -529,7 +529,7 @@ jobs:
           SKLUBOT_REQUIRE_BROWSER: '1'
           SKLUBOT_UI_AUDIT_SHOTS: ${{ github.workspace }}/qualification-artifacts/ui
         working-directory: web
-        run: node --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/gallery-settings-phone.test.mjs scripts/claims-card-inline.test.mjs scripts/chat-navigation-reliability.test.mjs scripts/usage-keys-responsive.test.mjs
+        run: node --test scripts/ui-controls.test.mjs scripts/settings-recovery.test.mjs scripts/gallery-settings-phone.test.mjs scripts/claims-card-inline.test.mjs scripts/proposal-notice-inline.test.mjs scripts/chat-navigation-reliability.test.mjs scripts/usage-keys-responsive.test.mjs
       - name: Qualification evidence (scripted integration and imported report)
         if: always()
         uses: actions/upload-artifact@v4
