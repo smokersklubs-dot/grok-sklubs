@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { hostedMode } from "./hosted.js";
 import type { Context, Hono } from "hono";
-import { mailConfigured, sendSystemMail } from "./accountmail.js";
+import { mailConfigured, mailedTo, sendSystemMail } from "./accountmail.js";
 import { originAllowed, verifyPasswordAsync } from "./auth.js";
 import { config } from "./config.js";
 import { hasPassword } from "./googlelogin.js";
@@ -102,7 +102,7 @@ export function registerAccountDeletionPages(site: Hono, deps: DeletionDeps) {
       const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
       const email = String(form.email ?? "").trim().toLowerCase().slice(0, 254);
       if (email) {
-        deps.throttle(`deletion-mail:${email}`, 3);
+        deps.throttle(mailedTo(email), 3);
         const u = users.byEmail(email);
         const token = u ? deletionToken(u.id) : null;
         if (u && token && mailConfigured()) {

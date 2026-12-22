@@ -13,6 +13,7 @@ export const ja: Record<string, string> = {
   "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "このブラウザーはこのアカウントにログインしていません。確認するには、アカウントのパスワードを入力してください。心当たりがなければ、このページを閉じてください。何も変わりません。",
   "Choose a password first (above): changing your address needs it.": "先に（上で）パスワードを設定してください。アドレスの変更に必要です。",
   "This is already your address.": "これはすでにあなたのアドレスです。",
+  "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "このアカウントは、確認しないままアドレスを 2 回変更しています。あなたのアドレスに届いたリンクを開くか、正しいアドレスで新しいアカウントを作成してください。",
   "This address is not allowed on this server.": "このアドレスはこのサーバーでは使えません。",
   "This address is already used by another account.": "このアドレスはすでに別のアカウントで使われています。",
   "Only the owner of this server can change this.": "これを変更できるのはこのサーバーのオーナーだけです。",

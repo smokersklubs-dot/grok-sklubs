@@ -121,6 +121,7 @@ export const zh: Record<string, string> = {
   "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "这个浏览器没有登录这个账号。请输入该账号的密码来确认。如果你没有申请，请关闭这个页面：什么都不会改变。",
   "Choose a password first (above): changing your address needs it.": "请先在上面设置密码：更改地址需要密码。",
   "This is already your address.": "这已经是你的地址了。",
+  "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "此账号已两次更改地址但都没有确认。请打开发送到你地址的链接，或使用正确的地址创建新账号。",
   "This address is not allowed on this server.": "这台服务器不允许这个地址。",
   "This address is already used by another account.": "这个地址已被其他账号使用。",
   "Only the owner of this server can change this.": "只有这台服务器的所有者能修改。",

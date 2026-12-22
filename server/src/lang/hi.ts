@@ -13,6 +13,7 @@ export const hi: Record<string, string> = {
   "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "यह ब्राउज़र इस अकाउंट में लॉग इन नहीं है। कन्फ़र्म करने के लिए अकाउंट का पासवर्ड टाइप करें। अगर आपने यह नहीं माँगा, तो यह पेज बंद कर दें: कुछ नहीं बदलेगा।",
   "Choose a password first (above): changing your address needs it.": "पहले एक पासवर्ड चुनें (ऊपर): पता बदलने के लिए इसकी ज़रूरत है।",
   "This is already your address.": "यह पहले से आपका पता है।",
+  "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "इस खाते ने किसी पते की पुष्टि किए बिना दो बार पता बदल लिया है। अपने पते पर भेजा गया लिंक खोलें, या सही पते से नया खाता बनाएँ।",
   "This address is not allowed on this server.": "इस सर्वर पर इस पते की अनुमति नहीं है।",
   "This address is already used by another account.": "यह पता पहले से किसी दूसरे अकाउंट में इस्तेमाल हो रहा है।",
   "Only the owner of this server can change this.": "इसे सिर्फ़ इस सर्वर के मालिक बदल सकते हैं।",

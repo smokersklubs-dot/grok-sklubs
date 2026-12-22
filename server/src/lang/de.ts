@@ -121,6 +121,7 @@ export const de: Record<string, string> = {
   "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "Dieser Browser ist nicht bei diesem Konto angemeldet. Gib zur Bestätigung das Passwort des Kontos ein. Wenn du nichts angefordert hast, schließe diese Seite: Es ändert sich nichts.",
   "Choose a password first (above): changing your address needs it.": "Wähle zuerst ein Passwort (oben): Zum Ändern deiner Adresse wird es gebraucht.",
   "This is already your address.": "Das ist schon deine Adresse.",
+  "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "Dieses Konto hat seine Adresse schon zweimal geändert, ohne eine zu bestätigen. Öffne den Link, der an deine Adresse gesendet wurde, oder erstelle ein neues Konto mit der richtigen Adresse.",
   "This address is not allowed on this server.": "Diese Adresse ist auf diesem Server nicht erlaubt.",
   "This address is already used by another account.": "Diese Adresse wird schon von einem anderen Konto genutzt.",
   "Only the owner of this server can change this.": "Nur der Eigentümer dieses Servers kann das ändern.",

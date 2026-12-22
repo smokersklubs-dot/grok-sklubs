@@ -13,6 +13,7 @@ export const ar: Record<string, string> = {
   "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "هذا المتصفح غير مسجَّل الدخول إلى هذا الحساب. اكتب كلمة مرور الحساب للتأكيد. إذا لم تطلب ذلك، فأغلق هذه الصفحة: لن يتغير شيء.",
   "Choose a password first (above): changing your address needs it.": "اختر كلمة مرور أولًا (في الأعلى): تغيير عنوانك يتطلبها.",
   "This is already your address.": "هذا عنوانك بالفعل.",
+  "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "غيّر هذا الحساب عنوانه مرتين دون تأكيد أي منهما. افتح الرابط المرسل إلى عنوانك، أو أنشئ حسابًا جديدًا بالعنوان الصحيح.",
   "This address is not allowed on this server.": "هذا العنوان غير مسموح به على هذا الخادم.",
   "This address is already used by another account.": "هذا العنوان مستخدم بالفعل من قِبل حساب آخر.",
   "Only the owner of this server can change this.": "مالك هذا الخادم فقط يمكنه تغيير هذا.",
