@@ -9,7 +9,7 @@ import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResp
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { askBrandCopy } from "./brand-copy.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -158,7 +158,7 @@ import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
 import { accountFlags, accountOpened, assertEmailSignupPossible, PublicSignupError, emailGateAllows, emailGateBlocks, emailGateBody, publicSignupGate, publicSignupInfo, registerPublicSignupPrivate, registerPublicSignupPublic, setAccountRemover } from "./publicsignup.js";
-import { blockingCap, answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
+import { blockingCap, answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, checkinTimezone, cleanCapInput, cm } from "./usagecaps.js";
 
 import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } from "./hardening.js";
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
@@ -223,7 +223,7 @@ api.onError((err, c) => {
 });
 
 // accountFlags (publicsignup.ts): `emailUnverified` / `onboarding`, only present when true.
-const publicUser = (u: UserRecord) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, ...accountFlags(u.id) });
+const publicUser = (u: UserRecord) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, ...accountFlags(u.id), ...(askBrandCopy(u.id) ? { brandCopy: true as const } : {}) });
 const ownBot = (c: Context<Env>, id = c.req.param("id")): BotRecord => bots.owned(c.get("user").id, id ?? "") ?? fail(404, "That bot does not exist.");
 const ownAgent = (c: Context<Env>): BotRecord => { const b = ownBot(c); return b.kind === "agent" ? b : fail(400, "A group chat cannot do that."); };
 /**
@@ -2357,7 +2357,7 @@ api.put("/rooms/:id/members", async (c) => {
 });
 
 // ── Check-ins and usage ──────────────────────────────────────────────────────
-const publicCheckins = (userId: string): CheckinSettings => { const s = settings.checkins(userId); return { enabled: s.enabled, times: s.times, timezone: s.timezone }; };
+const publicCheckins = (userId: string): CheckinSettings => { const s = settings.checkins(userId); return { enabled: s.enabled, times: s.times, timezone: checkinTimezone(userId) }; };
 api.get("/checkins", (c) => c.json(publicCheckins(c.get("user").id)));
 api.put("/checkins", async (c) => {
   const user = c.get("user");
@@ -2365,7 +2365,7 @@ api.put("/checkins", async (c) => {
   const cur = settings.checkins(user.id);
   if (b.timezone !== undefined && !isValidTimezone(String(b.timezone))) fail(400, "Unknown timezone. Use a name like Europe/Paris.");
   const times = Array.isArray(b.times) ? b.times.filter((t: unknown) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 6) : cur.times;
-  settings.saveCheckins(user.id, { ...cur, enabled: b.enabled === undefined ? cur.enabled : !!b.enabled, times, timezone: b.timezone === undefined ? cur.timezone : String(b.timezone) });
+  settings.saveCheckins(user.id, { ...cur, enabled: b.enabled === undefined ? cur.enabled : !!b.enabled, times, timezone: b.timezone === undefined ? checkinTimezone(user.id) : String(b.timezone) });
   return c.json(publicCheckins(user.id));
 });
 api.post("/checkins/now", (c) => { fireCheckin(c.get("user").id, 0); return c.json({ ok: true }); });

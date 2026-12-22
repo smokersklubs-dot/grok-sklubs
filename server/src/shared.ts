@@ -160,7 +160,7 @@ import type { Locale } from "./clientshared/locales.js"; export type { Locale };
  * `emailUnverified` / `onboarding` (publicsignup.ts): only present, and true, on a new public account that has them pending.
  * `emailVerifyDeadline`: with `emailUnverified`, when the account is deleted if its address is still not confirmed (ms).
  */
-export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later" }
+export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later"; /** the account's brand may be copied into its projects: asked once (brand-copy.ts) */ brandCopy?: true }
 
 /** A file shown in the chat. `path` is relative to the bot's library; fetch it with GET /bots/:id/files/view?path=. */
 export interface Attachment { name: string; path: string; mime: string; size: number }

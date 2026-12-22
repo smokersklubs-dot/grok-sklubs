@@ -17,6 +17,7 @@
  * instead of DSH's catalog, SQLite cache per account instead of ocr.json, Tesseract fallback on the bot's computer,
  * readings labelled as information, no DSH session events.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { Block, ChatMessage, CutCall, ImageBlock, LlmProvider, TextBlock, TurnRequest } from "./types.js";
 
@@ -104,6 +105,8 @@ let store: Store = (() => { const m = new Map<string, Reading>(); return { get: 
 export const setReadingStore = (s: Store) => { store = s; };
 const failed = new Map<string, number>();
 const pending = new Map<string, Promise<Reading | null>>();
+/** Set while a reader is being asked: a reading never starts another one (see withImageReading). */
+const asking = new AsyncLocalStorage<true>();
 /** For the tests. */
 export const resetReadings = () => { failed.clear(); pending.clear(); };
 
@@ -114,7 +117,7 @@ async function readOnce(userId: string, current: LlmProvider, img: ImageBlock): 
     const r = source!.resolve(ref, userId);
     if (!r || !readsImages(r.provider, r.model)) continue;
     try {
-      const res = await r.provider.runTurn({ model: r.model, system: "You read pictures for an assistant that cannot see them.", tools: [], effort: "low", maxTokens: 4000, signal, onCut: (c) => { if (botId) recordCut(userId, botId, c); }, messages: [{ role: "user", content: [img, { type: "text", text: OCR_PROMPT }] }] });
+      const res = await asking.run(true, () => r.provider.runTurn({ model: r.model, system: "You read pictures for an assistant that cannot see them.", tools: [], effort: "low", maxTokens: 4000, signal, onCut: (c) => { if (botId) recordCut(userId, botId, c); }, messages: [{ role: "user", content: [img, { type: "text", text: OCR_PROMPT }] }] }));
       if (botId) recordUsage(userId, botId, res.model, res.usage);
       const text = res.content.filter((b): b is TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
       if (text) return { text: text.slice(0, READING_MAX), by: ref.includes(":") ? ref.slice(ref.indexOf(":") + 1) : ref };
@@ -158,6 +161,9 @@ export function withImageReading(p: LlmProvider, model: string, userId: string |
   wrapped.runTurn = async (req: TurnRequest) => {
     const imgs = imagesIn(req.messages);
     if (!imgs.length || readsImages(raw, req.model)) return p.runTurn(req);
+    // Asked to read a picture for another model, through a reference that ends here (a group, a replaced provider): the next
+    // reader is tried. Not the reading under way (it waits for this very call), and not a paid answer about an unseen picture.
+    if (asking.getStore()) throw new Error("This model does not read images.");
     const readings = new Map<string, Reading | null>();
     for (const img of imgs) readings.set(digestOf(img), await readingFor(userId, raw, img));
     return p.runTurn({ ...req, messages: withImagesAsText(req.messages, readings) });

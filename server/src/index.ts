@@ -181,6 +181,9 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   });
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
 });
+// The proxy in front keeps its connections for later requests, 90 s for cloudflared: this server must close them after it,
+// never before, or a request sent at that very moment is lost (Node closes them after 5 s by itself).
+Object.assign(server, { keepAliveTimeout: 100_000, headersTimeout: 101_000 });
 
 attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade, phoneUpgrade]); // phoneUpgrade: Twilio Media Streams (telephony/phoneline.ts)
 // The bots' own email addresses (wave 6): the embedded receiver, only when the operator set MAIL_DOMAIN and MAIL_SMTP_PORT.

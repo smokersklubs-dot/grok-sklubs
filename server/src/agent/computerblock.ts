@@ -2,7 +2,7 @@ import { tr } from "../i18n.js";
 import type { Locale } from "../shared.js";
 import { rows, type BotRecord } from "../store.js";
 import type { ToolOutput } from "./tools.js";
-import { accountBusyCard, lendCard, lendWhenFree, resumeWhenFree } from "../accountcomputers.js";
+import { accountBusyCard, lendCard, lendWhenFree, resumeInLine, resumeWhenFree } from "../accountcomputers.js";
 import type { AccountComputerBusyError } from "../linux.js";
 
 /**
@@ -15,7 +15,7 @@ import type { AccountComputerBusyError } from "../linux.js";
 const BLOCKED = new Set(["ComputersBusyError", "ComputerDiskFullError"]);
 export const isComputerBlocked = (err: unknown): boolean => BLOCKED.has(String((err as Error)?.name ?? ""));
 
-export const BUSY_CARD = "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.";
+export const BUSY_CARD = "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.";
 export const DISK_CARD = "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.";
 
 /** D-23 (accountcomputers.ts): the account's own computer is busy with another of its bots (not the whole server). */
@@ -30,8 +30,8 @@ export function blockedSummary(locale: Locale, err: unknown): string | null {
 
 /**
  * The card for a computer that could not start because every one was busy (agent/loop.ts, for a whole turn, and
- * blockedToolOutput, for a tool): the server's, or — D-23 — the account's own, which names the bot using it and goes on
- * by itself once it is free (accountcomputers.ts resumeWhenFree); Continue is there too.
+ * blockedToolOutput, for a tool): the server's, or — D-23 — the account's own, which names the bot using it. Either way
+ * the work goes on by itself once one is free (accountcomputers.ts, one bot per place on the server); Continue is there too.
  */
 export function postBusyNotice(bot: BotRecord, locale: Locale, err: unknown, thread?: number) {
   // A customer held up by the operator's extra computers (linux.ts LendPendingError): one is lent to it once its task ends.
@@ -40,6 +40,7 @@ export function postBusyNotice(bot: BotRecord, locale: Locale, err: unknown, thr
   const row = rows.append(bot, { kind: "notice", tone: "warn", text, action: { kind: "continue", status: "pending", reason: "busy" } }, thread || undefined);
   if (accountBusy(err)) resumeWhenFree(bot, row.seq);
   else if (lend) lendWhenFree(bot, row.seq);
+  else resumeInLine(bot, row.seq);
 }
 
 /** Cards already posted, per turn (one card per turn, however many calls hit it). */

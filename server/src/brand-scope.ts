@@ -7,7 +7,8 @@ import { bots, sections, type BotRecord, type UserRecord } from "./store.js";
  * Settings → Pages. Unassigned bots retain the account's existing rows. A project starts
  * empty and never falls back to another space, even before its owner sets up its kit.
  * Separate additive partitions also keep older servers from mistaking project data for
- * account-wide instructions on rollback. No private records are copied during upgrade.
+ * account-wide instructions on rollback. No private records are copied during upgrade:
+ * the owner is asked which projects take the account's brand over (brand-copy.ts).
  */
 db.exec(`
   CREATE TABLE IF NOT EXISTS project_brand (

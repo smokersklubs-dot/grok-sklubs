@@ -2,8 +2,10 @@ import type { Context, Hono } from "hono";
 import { getLive, setLive } from "./bus.js";
 import { tr } from "./i18n.js";
 import { freeModelFamily } from "./free-model-relay.js";
+import { budgetEur, isHostedStop, stopNotice, type HostedStopError } from "./hosted.js";
 import { defaultModelRef, modelLabel, ProviderError, resolveModel } from "./llm/index.js";
 import { callHooks } from "./llm/timeouts.js";
+import { setKeysHook } from "./providerkeys.js";
 import { bots, rowScope, users, type BotRecord, type UserRecord } from "./store.js";
 
 /**
@@ -20,8 +22,11 @@ import { bots, rowScope, users, type BotRecord, type UserRecord } from "./store.
  *  POST /models/check { ref? , botId? }    one model, checked now (the model picker, the first-run guide)
  */
 export type HealthStatus = "ok" | "reconnect" | "no_credit" | "down" | "none" | "skipped";
-/** `fix`: the page that repairs it — "models" (Settings → Models), "subscription" (credits), "bot" (the bot's own model). */
-export interface ModelHealth { ref: string; label: string; status: HealthStatus; reason: string | null; ms: number | null; checkedAt: number; fix: "models" | "subscription" | "bot" | null }
+/**
+ * `fix`: the page that repairs it — "models" (Settings → Models), "subscription" (credits), "bot" (the bot's own model).
+ * `stop`: the service's plan stopped the call (hosted mode), the model has nothing to do with it: `reason` says it all.
+ */
+export interface ModelHealth { ref: string; label: string; status: HealthStatus; reason: string | null; ms: number | null; checkedAt: number; fix: "models" | "subscription" | "bot" | null; stop?: true }
 
 const OK_TTL = 10 * 60_000;
 const BAD_TTL = 2 * 60_000;
@@ -35,8 +40,23 @@ const keyOf = (userId: string, ref: string) => `${userId}\n${ref}`;
 /** Subscription tools (Claude Code, Codex) run their own sign-in and limits (agent/engine.ts isEngineRef). */
 const isEngine = (ref: string) => /^(claude-code|codex):/.test(ref);
 
+/**
+ * What the account's plan stopped, in the words of the chat's own notice (hosted.ts stopNotice, in the account's language).
+ * No budget at all, or a plan on the person's own keys: nothing is wrong, a model is still to be connected.
+ */
+function classifyStop(err: HostedStopError, locale: UserRecord["locale"]): Classified {
+  const why: string = err.reason;
+  if (why === "byok" || (why === "budget" && budgetEur(err.userId) <= 0)) return { status: "none", reason: tr(locale, "No model is set up yet."), fix: "models" };
+  const said = { reason: (stopNotice(err.userId, err.reason) as { text?: string }).text ?? null, stop: true as const };
+  if (why === "budget") return { ...said, status: "no_credit", fix: "subscription" };
+  if (why === "free") return { ...said, status: "no_credit", fix: "models" };
+  return { ...said, status: "down", fix: why === "suspended" || why === "payment" ? "subscription" : "models" };
+}
+
+type Classified = Pick<ModelHealth, "status" | "reason" | "fix" | "stop">;
 /** What a failed call means for the person, in their language. */
-export function classify(err: unknown, locale: UserRecord["locale"]): Pick<ModelHealth, "status" | "reason" | "fix"> {
+export function classify(err: unknown, locale: UserRecord["locale"]): Classified {
+  if (isHostedStop(err)) return classifyStop(err, locale);
   const msg = String((err as Error)?.message ?? err);
   const status = err instanceof ProviderError ? err.status : undefined;
   if (status === 401 || status === 403 || /rejected the credentials|invalid.{0,12}api.?key|unauthori[sz]ed|authentication/i.test(msg))
@@ -47,7 +67,7 @@ export function classify(err: unknown, locale: UserRecord["locale"]): Pick<Model
   if (err instanceof ProviderError && err.code === "timeout") return { status: "down", reason: tr(locale, "The model did not answer in time."), fix: null };
   // Never the provider's raw words (an API error page or its JSON) in the banner: only its HTTP status, when it has one.
   const code = status ?? Number(/\b(?:api error|status|http)[: ]+(\d{3})\b/i.exec(msg)?.[1] ?? NaN);
-  const detail = Number.isFinite(code) ? `error ${code}` : tr(locale, "no readable answer");
+  const detail = Number.isFinite(code) ? tr(locale, "error {code}", { code }) : tr(locale, "no readable answer");
   return { status: "down", reason: tr(locale, "The model is not answering: {detail}", { detail }), fix: null };
 }
 
@@ -56,7 +76,7 @@ export function checkModel(user: UserRecord, ref: string): Promise<ModelHealth> 
   const key = keyOf(user.id, ref);
   const running = flying.get(key);
   if (running) return running;
-  const job = (async (): Promise<ModelHealth> => {
+  const job: Promise<ModelHealth> = (async (): Promise<ModelHealth> => {
     const label = modelLabel(ref, user.id);
     const base = { ref, label, checkedAt: Date.now() };
     if (isEngine(ref)) return { ...base, status: "skipped", reason: null, ms: null, fix: null };
@@ -68,7 +88,7 @@ export function checkModel(user: UserRecord, ref: string): Promise<ModelHealth> 
     } catch (err) {
       return { ...base, ...classify(err, user.locale), ms: null };
     }
-  })().then((h) => { cache.set(key, h); if (h.status === "ok") replayKept(user.id); return h; }).finally(() => flying.delete(key));
+  })().then((h) => { if (flying.get(key) === job) cache.set(key, h); if (h.status === "ok") replayKept(user.id); return h; }).finally(() => { if (flying.get(key) === job) flying.delete(key); });
   flying.set(key, job);
   return job;
 }
@@ -92,8 +112,13 @@ export async function botHealth(bot: BotRecord, user: UserRecord, fresh = false)
   return (!fresh && cachedHealth(user.id, ref)) || checkModel(user, ref);
 }
 
-/** Forget what is known (tests, or after the user changed a key). */
+/** Forget everything that is known (tests). */
 export const resetModelHealth = () => { cache.clear(); flying.clear(); };
+/** One account saved, changed or removed a key: what is known of ITS models is old, a check under way included. */
+export function forgetModelHealth(userId: string) {
+  for (const m of [cache, flying]) for (const k of m.keys()) if (k.startsWith(`${userId}\n`)) m.delete(k);
+}
+setKeysHook(forgetModelHealth);
 
 /** At start-up: each distinct model the bots use, per account, a few seconds apart (at most `max`). */
 export async function checkAtStartup(max = 20, gapMs = 2000): Promise<number> {

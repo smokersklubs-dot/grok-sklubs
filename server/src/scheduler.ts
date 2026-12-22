@@ -24,7 +24,7 @@ import { mailConfigured, sendSystemMail } from "./accountmail.js";
 import { audit } from "./store.js";
 import { checkNative, setFire, syncSlackSockets } from "./native/triggers.js";
 import { tr } from "./i18n.js";
-import { blockingCap, caps, capHolds, noteSkip, skipText } from "./usagecaps.js";
+import { blockingCap, caps, capHolds, checkinTimezone, noteSkip, skipText } from "./usagecaps.js";
 import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users, type BotRecord } from "./store.js";
 import { carriedOn, CATCHUP_STAGGER_MS, clearPacing, deferForNight, deferForQuota, endTries, planAfterFailure, postponeTry, replayable, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
@@ -74,7 +74,7 @@ export const unschedule = (routineId: string) => { due.delete(routineId); };
 /** « Travail de nuit »: when a heavy routine of a chosen bot may next run, or null when it may run now (no window, or it is open). */
 function nightHold(r: RoutineRecord, bot: BotRecord): number | null {
   if (!routineOptions(r.id).heavy) return null;
-  const night = settings.nightShift(bot.userId), zone = settings.checkins(bot.userId).timezone, t = now();
+  const night = settings.nightShift(bot.userId), zone = checkinTimezone(bot.userId), t = now();
   return nightHolds(night, bot.id, new Date(t), zone) ? nightOpensAt(night, t, zone) : null;
 }
 /** A heavy run held by day: set for the window's opening, and said in the routine's history. */
@@ -82,7 +82,7 @@ function waitForNight(r: RoutineRecord, bot: BotRecord, opensAt: number, event: 
   const once = r.trigger === "once" && !!r.runAt && !r.lastRunAt;
   if (once) due.set(r.id, opensAt); // a one-off routine is not used up
   else if (!event) deferForNight(r.id, bot.userId, opensAt);
-  const p = localParts(opensAt, isValidTimezone(settings.checkins(bot.userId).timezone) ? settings.checkins(bot.userId).timezone : "UTC");
+  const p = localParts(opensAt, isValidTimezone(checkinTimezone(bot.userId)) ? checkinTimezone(bot.userId) : "UTC");
   const note = tr(users.localeOf(bot.userId), "Heavy routine: postponed to {time}, when the night window opens.", { time: `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}` });
   if (!(once || event) || runs.list(r.id)[0]?.note !== note) runs.skipped(r.id, note); // the same wait is said once
   emit(bot.userId, { type: "routines", botId: bot.id });

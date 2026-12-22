@@ -12,6 +12,7 @@ const FR: Record<string, string> = {
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",
   "Too many changes. Wait a minute.": "Trop de modifications. Attends une minute.",
   "Request too large.": "La demande est trop volumineuse.",
+  "An export is already being prepared for your account. Try again when it is done.": "Un export est déjà en préparation pour ton compte. Réessaie quand il est terminé.",
   "JSON is nested too deeply.": "Le JSON contient trop de niveaux imbriqués.",
   "Invalid JSON.": "JSON non valide.",
   "Expected an object.": "Un objet JSON est attendu.",
@@ -295,8 +296,8 @@ const FR: Record<string, string> = {
   "time limit reached": "limite de temps atteinte",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.":
     "J'ai arrêté ce tour au bout de {min} minutes : c'est la durée maximale d'un tour sur un abonnement. Ce que j'ai déjà fait est gardé. Appuie sur Continuer, ou dis-moi simplement de continuer, pour reprendre.",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.":
-    "Tous les ordinateurs de ce serveur sont occupés en ce moment, le mien n'a donc pas pu démarrer. Rien n'a été arrêté. Dis-moi de continuer dans quelques minutes.",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.":
+    "Tous les ordinateurs de ce serveur sont occupés en ce moment, le mien n'a donc pas pu démarrer. Rien n'a été arrêté et rien n'est perdu. Je continuerai tout seul dès qu'un se libère. Tu peux aussi appuyer sur Continuer plus tard.",
   // Wave 7: Agent Reach, credential relay, key health, provider chains, paid tools, temporary links, project import.
   "Searching with Agent Reach": "Cherche avec Agent Reach", "Reading with Agent Reach": "Lit avec Agent Reach", "Checking Agent Reach": "Vérifie Agent Reach",
   "Transcribing a video": "Transcrit une vidéo", "Publishing a temporary link": "Publie un lien temporaire",
@@ -717,6 +718,7 @@ const FR: Record<string, string> = {
   "No model is set up yet.": "Aucun modèle n'est encore configuré.",
   "The model did not answer in time.": "Le modèle n'a pas répondu à temps.",
   "The model is not answering: {detail}": "Le modèle ne répond pas : {detail}",
+  "no readable answer": "aucune réponse lisible", "error {code}": "erreur {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "Mon modèle {model} ne répond pas ({detail}). Je continue avec le modèle de secours {next}.",
   "The quota for {model} is used up. I am continuing with {next}.": "Le quota de {model} est atteint. Je continue avec {next}.",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} est temporairement indisponible. Je continue avec {next}.",
@@ -811,6 +813,7 @@ const FR: Record<string, string> = {
   "This address gives a web page, not a team file. Use the file's raw address.": "Cette adresse donne une page web, pas un fichier d'équipe. Utilise l'adresse brute du fichier (« Raw » sur GitHub).",
   "This is not a Sklubot team file (its format is “{format}”).": "Ce n'est pas un fichier d'équipe Sklubot (son format est « {format} »).",
   "This file has no bot: each bot starts with a line “## Bot: its name”.": "Ce fichier n'a aucun bot : chaque bot commence par une ligne « ## Bot: son nom ».",
+  "This project already has its own brand.": "Ce projet a déjà sa propre marque.",
   "That section does not exist.": "Cette section n'existe pas.", "That bot does not exist.": "Ce bot n'existe pas.",
   "There is no bot to export here.": "Il n'y a aucun bot à exporter ici.", "My team": "Mon équipe", "Your file": "Ton fichier",
   "That is not a full address (it should start with https://).": "Ce n'est pas une adresse complète (elle doit commencer par https://).",

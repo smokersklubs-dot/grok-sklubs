@@ -271,6 +271,28 @@ test("adding from the library: in the account's language, idempotent, on its own
   assert.equal((await A("POST", "/skills-library/nope/add", { target: "all" })).status, 404);
 });
 
+test("opening the gallery: the safety check of a bundled skill runs once per language; how many bots have it is counted every time", async () => {
+  const user = ids.alice ?? Object.values(ids)[0];
+  const first = lib.libraryFor(user, "fr"), again = lib.libraryFor(user, "fr"), english = lib.libraryFor(user, "en");
+  assert.ok(first.length > 50);
+  assert.ok(first.every((s, i) => s.scan === again[i].scan), "the kept result, not a new check");
+  const { scanSkill } = await import("../src/skillscan.js");
+  for (const list of [first, english]) for (const s of list) assert.equal(s.scan.worst, scanSkill({ name: s.title, description: "", body: s.body }).worst, `${s.id}: its own result`);
+  const target = again.find((s) => s.addedTo === 0)!;
+  const bot = bots.list(user).find((b) => b.kind === "agent")!;
+  skills.create(bot.id, target.title, "when", "steps", false);
+  const after = lib.libraryFor(user, "fr").find((s) => s.id === target.id)!;
+  assert.deepEqual([after.addedTo, after.botCount], [1, target.botCount]);
+});
+
+test("the Agents page asks for the installed skills only: their names, no texts", async () => {
+  const r = await A("GET", "/skills-library?installed=1");
+  assert.equal(r.status, 200);
+  const all = (await A("GET", "/skills-library")).json.skills as { id: string; title: string; addedTo: number; botCount: number }[];
+  assert.ok(r.json.skills.length > 0);
+  assert.deepEqual(r.json.skills, all.filter((s) => s.addedTo > 0).map((s) => ({ id: s.id, title: s.title, addedTo: s.addedTo, botCount: s.botCount })));
+});
+
 test("GitHub addresses: only public github.com repositories and their folders", () => {
   assert.deepEqual(gh.parseGithubUrl("https://github.com/anthropics/skills"), { owner: "anthropics", repo: "skills", ref: "", path: "" });
   assert.deepEqual(gh.parseGithubUrl("github.com/o/r.git"), { owner: "o", repo: "r", ref: "", path: "" });
