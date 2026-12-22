@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { createGunzip, inflateRaw, type InputType, type ZlibOptions } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { CloneDeliveryQueue } from "./competitor/delivery-isolation.js";
+import { KEPT_COPY_MAX_BYTES } from "./clientshared/keptfiles.js";
 import { attachmentAt, checkLibraryUpload, openLibraryFile, openLibraryFolder, resolveInWorkspace, setReplacedKeeper } from "./computer.js";
 import { config } from "./config.js";
 import { zipEntryName } from "./filenames.js";
@@ -25,7 +26,8 @@ import { audit, bots, type UserRecord } from "./store.js";
  *    the bot cannot touch it), the last 10 per file, files up to 20 MB: GET …/files/versions, POST …/files/versions/restore.
  *    Hosted mode: within the plan's storage too (keptcopies.ts); what is written in the library follows it like any upload.
  *  - POST …/files/move { from, to } (rename or move), POST …/files/folder { path }, POST …/files/delete { path, confirm }
- *    (asks: confirm must be true; a file is kept as a version first; a folder only when it is empty).
+ *    (asks: confirm must be true; a file is kept as a version first, whose id is answered as `kept` so that the app can
+ *    undo — null for a folder and above versionBytes; a folder only when it is empty).
  *  - POST …/files/extract { path, confirm }: a .zip, .tar, .tar.gz or .tgz into a NEW folder next to it ("name",
  *    "name (2)"…). Guards, all checked before anything lands: names relative and inside the folder (no "/", no "..",
  *    no "\" tricks, no NUL), files and folders only (a link, a device or a hard link refuses the archive), at most 2000
@@ -39,7 +41,7 @@ import { audit, bots, type UserRecord } from "./store.js";
  * Every path goes through resolveInWorkspace (inside the bot's folder, never through a link), then the folder it is in is
  * held open while the operation is done (heldfolder.ts). Owner only (404 otherwise).
  */
-export const LIMITS = { textBytes: 1024 * 1024, versionBytes: 20 * 1024 * 1024, keepVersions: 10, maxEntries: 2000, maxDepth: 100, maxBytes: 200 * 1024 * 1024 };
+export const LIMITS = { textBytes: 1024 * 1024, versionBytes: KEPT_COPY_MAX_BYTES, keepVersions: 10, maxEntries: 2000, maxDepth: 100, maxBytes: 200 * 1024 * 1024 };
 
 class OpError extends Error { constructor(public status: 400 | 404 | 409 | 413 | 415, message: string, public vars: Record<string, number> = {}) { super(message); } }
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
@@ -75,9 +77,10 @@ function openFile(botId: string, rel: string): { fd: number; size: number } {
 // ── Versions (outside the library) ──────────────────────────────────────────────────────────────────────────────
 const versionsDir = (botId: string, rel: string) => path.join(config.dataDir, "file-versions", botId.replace(/[^\w-]/g, "_"), sha(rel).slice(0, 32));
 export interface FileVersion { id: string; at: number; size: number; why: "save" | "restore" | "delete" }
-function keepVersion(botId: string, rel: string, folder: HeldFolder, name: string, why: FileVersion["why"]): void {
+/** Keeps the content a file has now. Its version id, or null when it is too big to be kept. */
+function keepVersion(botId: string, rel: string, folder: HeldFolder, name: string, why: FileVersion["why"]): string | null {
   const st = folder.stat(name);
-  if (!st?.isFile() || st.size > LIMITS.versionBytes) return;
+  if (!st?.isFile() || st.size > LIMITS.versionBytes) return null;
   const data = folder.read(name);
   const dir = versionsDir(botId, rel);
   mkdirSync(dir, { recursive: true });
@@ -88,6 +91,7 @@ function keepVersion(botId: string, rel: string, folder: HeldFolder, name: strin
   for (const old of all.slice(0, Math.max(0, all.length - LIMITS.keepVersions))) rmSync(path.join(dir, old), { force: true });
   const bot = bots.byId(botId);
   if (bot) copyKept(bot, data.length);
+  return id;
 }
 // What the bot saves over a file (file_save) keeps the file's earlier content too, unless it is the same.
 setReplacedKeeper((botId, rel, folder, name, data) => {
@@ -188,18 +192,19 @@ export function makeFolder(botId: string, relIn: unknown) {
     folder.makeDir(name);
   });
 }
-export function deleteEntry(botId: string, relIn: unknown) {
+export function deleteEntry(botId: string, relIn: unknown): { kept: string | null } {
   const { rel } = inLib(botId, relIn);
-  inFolder(botId, rel, NO_FILE, (folder, name) => {
+  return inFolder(botId, rel, NO_FILE, (folder, name) => {
     const st = folder.stat(name);
     if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, NO_FILE);
     if (st.isDirectory()) {
       const inside = folder.enter(name);
       try { if (inside.names().length) throw new OpError(409, "This folder is not empty: delete or move what is inside first."); } finally { inside.close(); }
-      folder.removeDir(name); return;
+      folder.removeDir(name); return { kept: null };
     }
-    keepVersion(botId, rel, folder, name, "delete");
+    const kept = keepVersion(botId, rel, folder, name, "delete");
     folder.remove(name);
+    return { kept };
   });
 }
 
@@ -372,7 +377,7 @@ export function registerBotFileRoutes(api: Hono<any>) {
   api.post("/bots/:id/files/versions/restore", run(async (c, id, u) => { const b = await json(c); restoreVersion(id, b.path, b.id); audit(u.id, "computer", `File restored to an earlier version: ${String(b.path)}`, id); }));
   api.post("/bots/:id/files/move", run(async (c, id, u) => { const b = await json(c); moveEntry(id, b.from, b.to); audit(u.id, "computer", `File moved: ${String(b.from)} → ${String(b.to)}`, id); }));
   api.post("/bots/:id/files/folder", run(async (c, id) => { makeFolder(id, (await json(c)).path); }));
-  api.post("/bots/:id/files/delete", run(async (c, id, u) => { const b = await json(c); asks(b); deleteEntry(id, b.path); audit(u.id, "computer", `File deleted in the app (a copy is kept): ${String(b.path)}`, id); }));
+  api.post("/bots/:id/files/delete", run(async (c, id, u) => { const b = await json(c); asks(b); const r = deleteEntry(id, b.path); audit(u.id, "computer", `File deleted in the app${r.kept ? " (a copy is kept)" : ""}: ${String(b.path)}`, id); return r; }));
   const extractions = new CloneDeliveryQueue(); // by account: a second archive waits for the first
   api.post("/bots/:id/files/extract", run(async (c, id, u) => { const b = await json(c); asks(b); const signal = c.req.raw.signal; const r = await extractions.run(u.id, () => extractArchive(id, b.path, signal)); audit(u.id, "computer", `Archive extracted: ${String(b.path)} → ${r.folder} (${r.files} files)`, id); return r; }));
 }
