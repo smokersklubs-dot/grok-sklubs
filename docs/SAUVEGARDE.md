@@ -113,6 +113,8 @@ et les fichiers des bots, elle ne sort pas du serveur en clair.
 Chaque sauvegarde écrit aussi son résultat dans le volume (`backup-status.json`, avec le chiffrement utilisé, que le
 détail de `/api/health/deep` montre) : `/api/health` passe en
 « degraded » (`backup_old`) si la dernière sauvegarde réussie a plus de 26 h, ou (`backup_failed`) si elle a échoué.
+Une sauvegarde manuelle réussie (`backupcheck.js backup`) compte aussi, notée « envoyée, non vérifiée »
+(`sent_unverified`) : le serveur ne peut pas savoir qu'elle est bien arrivée. Elle ne cache pas l'échec d'une autre.
 **Aucune sauvegarde du tout** : en production (`NODE_ENV=production`, le cas de l'image Docker), `/api/health` passe en
 « degraded » (`no_backup`) dès que l'installation a plus de 26 h (comptées depuis le premier compte) ; avant, le détail
 dit `no_backup_yet`. Si tes sauvegardes se font ailleurs (copie du disque par l'hébergeur…), mets `BACKUP_EXPECTED=0` ;

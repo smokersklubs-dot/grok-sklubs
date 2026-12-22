@@ -5211,6 +5211,7 @@ export const es: PartialDict = {
   "surv.code.scheduler_not_started": "el planificador no ha arrancado",
   "surv.code.scheduler_stalled": "el planificador está atascado",
   "surv.code.secrets_unreadable": "hay secretos que no se abren: la clave del servidor (SESSION_SECRET o DATA_KEYS) no es la de estos datos",
+  "surv.code.sent_unverified": "última copia enviada a mano, sin verificar",
   "surv.settings.intro": "La Sentinelle te avisa cuando se abre o se resuelve un incidente en este servidor. Una alerta por incidente, como mucho 4 por hora; las señales menores llegan en un resumen diario.",
   "surv.settings.channels": "Cómo avisarte",
   "surv.settings.push": "Notificación en tus dispositivos",

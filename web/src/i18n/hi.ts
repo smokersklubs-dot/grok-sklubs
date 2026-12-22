@@ -6392,6 +6392,7 @@ export const hi: PartialDict = {
   "surv.code.scheduler_not_started": "शेड्यूलर शुरू नहीं हुआ",
   "surv.code.scheduler_stalled": "शेड्यूलर अटका है",
   "surv.code.secrets_unreadable": "सेव किए गए सीक्रेट नहीं खुल रहे: सर्वर की कुंजी (SESSION_SECRET या DATA_KEYS) इस डेटा की नहीं है",
+  "surv.code.sent_unverified": "आख़िरी बैकअप हाथ से भेजा गया, जाँचा नहीं गया",
   "surv.settings.intro": "इस सर्वर पर कोई घटना खुलने या हल होने पर Sentinelle आपको बताती है। हर घटना पर एक अलर्ट, एक घंटे में ज़्यादा से ज़्यादा 4; छोटे सिग्नल रोज़ के सार में आते हैं।",
   "surv.settings.channels": "आपको कैसे बताएँ",
   "surv.settings.push": "आपके डिवाइस पर नोटिफ़िकेशन",

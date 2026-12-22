@@ -161,7 +161,7 @@ else ko "secrets de la sauvegarde non ouverts (clé age/phrase de passe absente 
 # ── Restauration dans le volume isolé ────────────────────────────────────────────────────────────────────────────
 DBREL="$(sed -n 's/.*"dbPath":"\([^"]*\)".*/\1/p' "$MANIFEST" 2>/dev/null || true)"; DBREL="${DBREL:-sklubot.db}"
 docker volume create "$VOLD" >/dev/null
-docker run --rm -v "$VOLD":/data -v "$WORK/x":/b:ro "$APP_IMG" sh -c 'tar xzf /b/data.tar.gz -C /data && if [ -f /b/db.sqlite ]; then cp /b/db.sqlite "/data/$1"; fi; rm -f /data/backup-status.json /data/restore-drill-status.json /data/server.lock*' sh "$DBREL"
+docker run --rm -v "$VOLD":/data -v "$WORK/x":/b:ro "$APP_IMG" sh -c 'tar xzf /b/data.tar.gz -C /data && if [ -f /b/db.sqlite ]; then cp /b/db.sqlite "/data/$1"; fi; rm -f /data/backup-status.json /data/manual-backup-status.json /data/restore-drill-status.json /data/server.lock*' sh "$DBREL"
 NH="$(ls "$WORK/x/homes" 2>/dev/null | wc -l | tr -d ' ')"
 HOK=0
 for f in "$WORK"/x/homes/*.tar.gz; do [ -e "$f" ] || continue; gzip -t "$f" && HOK=$((HOK + 1)); done

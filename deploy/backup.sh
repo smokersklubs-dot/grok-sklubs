@@ -158,7 +158,8 @@ echo "Copie des bibliothèques et du dossier d'équipe…"
 docker run --rm -v "$VOL":/data:ro -v "$WORK":/b "$TOOL" sh -c '
   tar czf /b/data.tar.gz -C /data --warning=no-file-changed --warning=no-file-removed --warning=no-file-ignored \
     --exclude="./$1" --exclude="./$1-wal" --exclude="./$1-shm" --exclude="./$1.pre-v*" --exclude="./server.lock*" \
-    --exclude=./.backup-tmp --exclude=./db-snapshots --exclude=./backup-status.json . || [ $? -eq 1 ]
+    --exclude=./.backup-tmp --exclude=./db-snapshots --exclude=./backup-status.json \
+    --exclude=./manual-backup-status.json . || [ $? -eq 1 ]
   cp /data/.backup-tmp/sklubot.db /b/db.sqlite' sh "$DBREL"
 
 # ── 3. Les ordinateurs (bots et partagés), un par un, en pause le temps de leur copie ───────────────────────────────

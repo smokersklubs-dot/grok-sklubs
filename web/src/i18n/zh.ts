@@ -5176,6 +5176,7 @@ export const zh: PartialDict = {
   "surv.code.scheduler_not_started": "调度器未启动",
   "surv.code.scheduler_stalled": "调度器卡住了",
   "surv.code.secrets_unreadable": "已保存的密钥无法打开：服务器的密钥（SESSION_SECRET 或 DATA_KEYS）与这些数据不匹配",
+  "surv.code.sent_unverified": "上次备份为手动发送，未经验证",
   "surv.settings.intro": "当这台服务器上有事件发生或解决时，Sentinelle 会通知你。每个事件一条警报，每小时最多 4 条；次要信号会放进每日摘要。",
   "surv.settings.channels": "如何通知你",
   "surv.settings.push": "在你的设备上发通知",

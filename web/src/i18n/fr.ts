@@ -6463,6 +6463,7 @@ export const fr: Dict = {
   "surv.code.scheduler_not_started": "le planificateur n’a pas démarré",
   "surv.code.scheduler_stalled": "le planificateur est bloqué",
   "surv.code.secrets_unreadable": "des secrets ne s’ouvrent pas : la clé du serveur (SESSION_SECRET ou DATA_KEYS) n’est pas celle de ces données",
+  "surv.code.sent_unverified": "dernière sauvegarde envoyée à la main, non vérifiée",
   "surv.settings.intro": "La Sentinelle te prévient quand un incident s’ouvre ou se résout sur ce serveur. Une seule alerte par incident, au plus 4 par heure ; les petits signaux arrivent dans un résumé quotidien.",
   "surv.settings.channels": "Comment te prévenir",
   "surv.settings.push": "Notification sur tes appareils",

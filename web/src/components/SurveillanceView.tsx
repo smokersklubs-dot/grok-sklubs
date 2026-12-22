@@ -232,7 +232,7 @@ function IncidentCard({ incident: i, now, onAck, busy }: { incident: SentinelInc
 }
 
 /** Audit 72: the health checks' codes (server/src/monitor.ts) said in words; the raw code stays in the tooltip. */
-const CODES = new Set(["backup_failed", "backup_old", "db_readback", "db_write_failed", "disk_full", "disk_low", "disk_unknown", "docker_not_configured", "docker_timeout", "docker_unhealthy", "docker_unreachable", "no_backup", "no_backup_record", "no_backup_yet", "queue_stuck", "scheduler_not_started", "scheduler_stalled", "secrets_unreadable"]);
+const CODES = new Set(["backup_failed", "backup_old", "db_readback", "db_write_failed", "disk_full", "disk_low", "disk_unknown", "docker_not_configured", "docker_timeout", "docker_unhealthy", "docker_unreachable", "no_backup", "no_backup_record", "no_backup_yet", "queue_stuck", "scheduler_not_started", "scheduler_stalled", "secrets_unreadable", "sent_unverified"]);
 
 function HealthBlock({ health }: { health: SentinelHealth | null }) {
   const t = useT();

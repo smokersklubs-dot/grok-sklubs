@@ -6461,6 +6461,7 @@ export const en = {
   "surv.code.scheduler_not_started": "the scheduler has not started",
   "surv.code.scheduler_stalled": "the scheduler is stuck",
   "surv.code.secrets_unreadable": "stored secrets do not open: the server’s key (SESSION_SECRET or DATA_KEYS) is not the one of this data",
+  "surv.code.sent_unverified": "last backup sent by hand, not verified",
   "surv.settings.intro": "The Sentinelle tells you when an incident opens or resolves on this server. One alert per incident, at most 4 an hour; minor signals come in a daily summary.",
   "surv.settings.channels": "How to tell you",
   "surv.settings.push": "Notification on your devices",

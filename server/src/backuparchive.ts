@@ -170,14 +170,17 @@ export async function decryptTo(input: Readable, identityText: string, output: W
 export const TMP_DIR_NAME = ".backup-app-tmp";
 /** monitor.ts BACKUP_STATUS_FILE (not imported: monitor.ts opens the database). */
 const STATUS_FILE = "backup-status.json";
+/** What `backupcheck.js backup` leaves in the data folder once its archive is written out, for /api/health (monitor.ts): a
+ *  file of its own, so it never replaces the record of the scheduled backups. */
+export const MANUAL_STATUS_FILE = "manual-backup-status.json";
 /** Chromium cache folders inside browser profiles (rebuilt by the browser; often the largest part of a profile). */
 const PROFILE_CACHES = new Set(["Cache", "Code Cache", "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "CacheStorage", "ScriptCache", "Crashpad", "component_crx_cache", "optimization_guide_model_store"]);
 /** Top-level entries of the data folder left out (see autobackup.ts). */
-const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", STATUS_FILE, "restore-drill-status.json"]);
+const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", STATUS_FILE, MANUAL_STATUS_FILE, "restore-drill-status.json"]);
 /** The running server's « one server per folder » lock (datalock.ts: server.lock, and its .tmp / .stale-… while it is
  *  rewritten). It tells who is running, now, here: neither saved nor, from an archive that has it, restored. */
 const isLock = (rel: string) => rel === LOCK_FILE || rel.startsWith(`${LOCK_FILE}.`);
-export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", "server.lock", "the bots' computers (Docker volumes sklubot-home-*)"];
+export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", MANUAL_STATUS_FILE, "server.lock", "the bots' computers (Docker volumes sklubot-home-*)"];
 
 function excluded(rel: string, abs: string, isDir: boolean, dbPath: string): boolean {
   const parts = rel.split("/");

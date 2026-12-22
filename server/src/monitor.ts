@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statfsSync } from "node:fs";
 import { request } from "node:http";
 import path from "node:path";
+import { MANUAL_STATUS_FILE } from "./backuparchive.js";
 import { computerKind } from "./computer.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -20,7 +21,10 @@ import { budgetEur, hostedMode, hostedOverBudget, subscriptions } from "./hosted
  *    "openssl" or "none"):
  *    older than 26 h is "degraded". No record at all: "degraded" (no_backup) when backups are expected — in production
  *    (NODE_ENV=production, as in the image) unless BACKUP_EXPECTED=0, or anywhere with BACKUP_EXPECTED=1 — once the
- *    install is older than 26 h (its first account); before that, or when not expected, reported but not counted;
+ *    install is older than 26 h (its first account); before that, or when not expected, reported but not counted. A
+ *    backup made by hand (`backupcheck.js backup`, manual-backup-status.json) newer than that record counts as
+ *    "sent_unverified": written out whole, but only its destination can tell that it arrived. It never hides a scheduled
+ *    backup that failed; once older than 26 h it is counted as old only where backups are expected;
  *  - secrets: a few stored secrets of each kind open with this server's keys (sealedcheck.ts); "degraded" when they do
  *    not: SESSION_SECRET or DATA_KEYS is not the one of this data (a restore), so the vault and connections read as empty;
  *  - queue: the oldest work waiting in a bot's queue (pending for more than 2 h is "degraded").
@@ -115,8 +119,20 @@ function lastDrill(): { at: string; ok: boolean; archive?: string } | null {
 }
 /** Whether this server should have a backup record (D-12): production, unless BACKUP_EXPECTED=0; or BACKUP_EXPECTED=1. */
 const backupExpected = () => process.env.BACKUP_EXPECTED === "1" || (process.env.BACKUP_EXPECTED !== "0" && process.env.NODE_ENV === "production");
+/** The last backup made by hand with `backupcheck.js backup` (not in backupStatus(): it says nothing about the scheduled ones). */
+function manualBackup(): { at: number; archive?: string } | null {
+  try {
+    const v = JSON.parse(readFileSync(path.join(config.dataDir, MANUAL_STATUS_FILE), "utf8"));
+    return v?.ok === true && Number.isFinite(Number(v.at)) ? { at: Number(v.at), archive: typeof v.archive === "string" ? v.archive.slice(0, 200) : undefined } : null;
+  } catch { return null; }
+}
 function checkBackup(): Check {
-  const b = backupStatus();
+  const b = backupStatus(), m = manualBackup();
+  if (m && b?.ok !== false && m.at > (b?.at ?? 0)) {
+    const age = Date.now() - m.at;
+    const detail = { lastAt: new Date(m.at).toISOString(), ageHours: Math.round((age / 3_600_000) * 10) / 10, archive: m.archive, secrets: "included", encrypted: "age", source: "manual", verified: false, lastDrill: lastDrill() };
+    return age <= BACKUP_MAX_AGE_MS ? { state: "ok", code: "sent_unverified", detail } : { state: b || backupExpected() ? "degraded" : "unknown", code: "backup_old", detail };
+  }
   if (!b) {
     if (!backupExpected()) return { state: "unknown", code: "no_backup_record", detail: { lastDrill: lastDrill() } };
     // A new install has the same 26 h as a running one to make its first backup, counted from its first account.

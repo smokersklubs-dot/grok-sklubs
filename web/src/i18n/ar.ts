@@ -6578,6 +6578,7 @@ export const ar: PartialDict = {
   "surv.code.scheduler_not_started": "لم يبدأ المجدول",
   "surv.code.scheduler_stalled": "المجدول عالق",
   "surv.code.secrets_unreadable": "هناك أسرار محفوظة لا تُفتح: مفتاح الخادم (SESSION_SECRET أو DATA_KEYS) ليس مفتاح هذه البيانات",
+  "surv.code.sent_unverified": "آخر نسخة أُرسلت يدويًا، ولم يُتحقق منها",
   "surv.settings.intro": "تخبرك الـ Sentinelle عندما يُفتح حادث أو يُحل على هذا الخادم. تنبيه واحد لكل حادث، 4 في الساعة على الأكثر؛ والإشارات البسيطة تأتي في ملخص يومي.",
   "surv.settings.channels": "كيف نخبرك",
   "surv.settings.push": "إشعار على أجهزتك",

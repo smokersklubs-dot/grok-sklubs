@@ -6330,6 +6330,7 @@ export const ja: PartialDict = {
   "surv.code.scheduler_not_started": "スケジューラーが起動していません",
   "surv.code.scheduler_stalled": "スケジューラーが止まっています",
   "surv.code.secrets_unreadable": "保存された秘密情報を開けません：サーバーの鍵（SESSION_SECRET または DATA_KEYS）がこのデータのものと違います",
+  "surv.code.sent_unverified": "最後のバックアップは手動で送信、未検証",
   "surv.settings.intro": "このサーバーでインシデントが発生または解決すると、Sentinelleが知らせます。アラートはインシデントごとに1回、1時間に最大4回まで。軽い兆候は毎日のまとめで届きます。",
   "surv.settings.channels": "知らせる方法",
   "surv.settings.push": "デバイスへの通知",
