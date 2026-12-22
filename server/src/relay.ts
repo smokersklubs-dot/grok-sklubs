@@ -12,7 +12,7 @@ import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { tr } from "./i18n.js";
-import { clientAddress } from "./net.js";
+import { addressBlock, clientAddress } from "./net.js";
 import { pushLater } from "./push.js";
 import type { AppDownloads, DesktopDownload, Locale, RelayDevice, RelayDownloads } from "./shared.js";
 import { audit, bots, clip, now, randomToken, rows, sha256, users, type UserRecord } from "./store.js";
@@ -37,14 +37,17 @@ const MAX_PAYLOAD = 5 * 1024 * 1024;
 /** Server → relay messages above 256 KiB make the relay close the socket (§2): never send one. */
 const MAX_OUTBOUND = 256 * 1024;
 const HELLO_TIMEOUT_MS = 10_000;
-const PAIR_TTL_MS = 10 * 60_000;
-const PAIR_CODES_PER_CONNECTION = 3;
 const ACK_TIMEOUT_MS = 30_000;
 const PING_EVERY_MS = 30_000;
 const ROTATE_EVERY_MS = 24 * 3600_000;
 const FLOOD_PER_SEC = 200;
-const MAX_UNAUTHENTICATED = 500;
-const MAX_UNAUTHENTICATED_PER_IP = 10;
+/**
+ * Places for connections the server does not know yet, counted apart at each stage: those that have not said hello, and
+ * those showing a pairing code. When they are all taken the newcomer still comes in, and somebody waiting gives a place
+ * back (makeRoom): a linked device, known at its first message, is therefore never kept out. A pairing lasts one code;
+ * the relay then connects again by itself for a new one.
+ */
+export const ROOM = { perAddress: 100, total: 500, pairMs: 10 * 60_000 };
 /** The pairing alphabet has no look-alikes (0/O, 1/I/L) (§4). */
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const RELEASES_URL = "https://github.com/smokersklubs-dot/grok-sklubs/releases";
@@ -117,7 +120,6 @@ class Conn {
   asking: RelayDevice["asking"] = null;
   pending = new Map<string, Pending>();
   code: string | null = null;
-  codesIssued = 0;
   rotating: string | null = null;
   rotatedAt = 0;
   view: { id: string | null; starting: boolean; guarded: boolean; lastSeq: number } | null = null;
@@ -135,7 +137,10 @@ class Conn {
   floodAt = 0;
   floodCount = 0;
   timer: NodeJS.Timeout | null = null;
-  constructor(public ws: WebSocket, public ip: string) {}
+  /** The address it is counted under, and the wider network that gives a place back when every place is taken. */
+  readonly block: string;
+  readonly network: string;
+  constructor(public ws: WebSocket, ip: string) { this.block = addressBlock(ip); this.network = addressBlock(ip, 48); }
 
   send(msg: Json): boolean {
     if (this.ws.readyState !== this.ws.OPEN) return false;
@@ -192,15 +197,29 @@ export function relayUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   return false;
 }
 
+/**
+ * One more connection at this stage: past its address's share, the oldest of that address gives its place back; past the
+ * total, the oldest of the network that holds the most.
+ */
+function makeRoom(conn: Conn) {
+  const waiting = [...connections].filter((c) => c !== conn && c.phase === conn.phase && c.ws.readyState === c.ws.OPEN); // oldest first
+  const here = waiting.filter((c) => c.block === conn.block);
+  let out = here.length >= ROOM.perAddress ? here[0] : undefined;
+  if (!out && waiting.length >= ROOM.total) {
+    const held = new Map<string, number>();
+    for (const c of waiting) held.set(c.network, (held.get(c.network) ?? 0) + 1);
+    const most = Math.max(...held.values());
+    out = waiting.find((c) => held.get(c.network) === most);
+  }
+  out?.close(CLOSE.TRY_LATER, "too many connections");
+}
+
 function onDevice(ws: WebSocket, ip: string) {
   const conn = new Conn(ws, ip);
   connections.add(conn);
   ws.on("error", () => { /* a broken peer: the close handler cleans up */ });
   ws.on("pong", () => { conn.alive = true; });
-  const unauthenticated = [...connections].filter((c) => c.phase === "hello" || c.phase === "pairing" || c.phase === "paired");
-  if (unauthenticated.length > MAX_UNAUTHENTICATED || unauthenticated.filter((c) => c.ip === ip).length > MAX_UNAUTHENTICATED_PER_IP) {
-    conn.close(CLOSE.TRY_LATER, "too many connections");
-  }
+  makeRoom(conn);
   conn.timer = setTimeout(() => { if (conn.phase === "hello") conn.close(CLOSE.INVALID, "hello expected"); }, HELLO_TIMEOUT_MS);
   ws.on("message", (data: RawData, isBinary: boolean) => {
     try { onMessage(conn, data, isBinary); } catch (err) {
@@ -215,7 +234,7 @@ const textOf = (data: RawData) => (Array.isArray(data) ? Buffer.concat(data) : B
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 function onMessage(conn: Conn, data: RawData, isBinary: boolean) {
-  if (conn.phase === "closed" || (conn.phase === "online" && (online.get(conn.deviceId) !== conn || conn.ws.readyState !== conn.ws.OPEN))) return;
+  if (conn.phase === "closed" || conn.ws.readyState !== conn.ws.OPEN || (conn.phase === "online" && online.get(conn.deviceId) !== conn)) return;
   const t = Date.now();
   if (t - conn.floodAt > 1000) { conn.floodAt = t; conn.floodCount = 0; }
   if (++conn.floodCount > FLOOD_PER_SEC) return conn.close(CLOSE.FLOOD, "too many messages");
@@ -313,25 +332,14 @@ function serverName(userId: string): string {
 }
 
 function startPairing(conn: Conn) {
-  const fromHere = [...codes.values()].filter((c) => c.ip === conn.ip).length;
-  if (codes.size >= MAX_UNAUTHENTICATED || fromHere >= 5) return conn.close(CLOSE.TRY_LATER, "too many pairings under way");
   conn.phase = "pairing";
-  issueCode(conn);
-}
-
-function issueCode(conn: Conn) {
-  if (conn.code) codes.delete(conn.code);
-  conn.code = null;
-  if (conn.phase !== "pairing") return;
-  if (conn.codesIssued >= PAIR_CODES_PER_CONNECTION) return conn.close(CLOSE.PAIR_EXPIRED, "pairing code expired");
-  conn.codesIssued++;
+  makeRoom(conn);
   let code = pairingCode();
   while (codes.has(code)) code = pairingCode();
   conn.code = code;
   codes.set(code, conn);
-  conn.send({ type: "pair.code", code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt: new Date(now() + PAIR_TTL_MS).toISOString() });
-  if (conn.timer) clearTimeout(conn.timer);
-  conn.timer = setTimeout(() => issueCode(conn), PAIR_TTL_MS);
+  conn.send({ type: "pair.code", code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt: new Date(now() + ROOM.pairMs).toISOString() });
+  conn.timer = setTimeout(() => { if (conn.phase === "pairing") conn.close(CLOSE.PAIR_EXPIRED, "pairing code expired"); }, ROOM.pairMs);
   conn.timer.unref();
 }
 

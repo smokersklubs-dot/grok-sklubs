@@ -257,9 +257,10 @@ Le serveur **doit** accuser réception de chaque image : `{ "type": "view.ack", 
 |---|---|---|
 | 1000 | les deux | fermeture normale |
 | 1009 | Relais | message serveur trop gros |
+| 1013 | serveur | plus de place parmi les connexions qui attendent (pas encore reliées) → le Relais se reconnecte tout seul ; un appareil déjà relié n'est pas concerné |
 | 4001 | serveur | jeton invalide → le Relais propose de relier à nouveau |
 | 4003 | serveur | appareil révoqué → le Relais efface son jeton |
-| 4004 | serveur | code d'appairage expiré |
+| 4004 | serveur | code d'appairage expiré (un code par connexion) → le Relais se reconnecte tout seul et reçoit un nouveau code |
 | 4008 | Relais | trop de messages |
 | 4009 | les deux | version non supportée → « mets le Relais à jour » |
 | 4010 | serveur | une autre connexion a pris la place de celle‑ci (même appareil) |
