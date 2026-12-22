@@ -9,6 +9,7 @@ import { test } from "node:test";
 //  - measured from outside the computer (a throwaway container, read-only), never with the computer's own programs;
 //  - over the plan's storage, the computer is turned off even while it works, the person and the operator are told, and
 //    it is not started again until there is room; nothing is deleted;
+//  - its container's log is limited, and the few files Docker keeps for it outside its own disk are counted too;
 //  - an existing computer is not started either while the server's own disk is nearly full.
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-cdisk-"));
 process.env.DATA_DIR = path.join(root, "data");
@@ -25,7 +26,7 @@ process.env.DISK_FREE_MIN_MB = "2048";
 process.env.COMPUTER_DISK_MIN_MB = "3072";
 process.env.COMPUTER_WAIT_SEC = "1";
 const S = path.join(root, "docker");
-for (const d of ["on", "made", "vol", "layer"]) mkdirSync(path.join(S, d), { recursive: true });
+for (const d of ["on", "made", "vol", "layer", "etc"]) mkdirSync(path.join(S, d), { recursive: true });
 const bin = path.join(root, "bin");
 mkdirSync(bin, { recursive: true });
 const log = path.join(root, "docker.log");
@@ -36,6 +37,8 @@ S="${S}"
 last() { for a in "$@"; do :; done; echo "$a"; }
 case "$1" in
   version) echo 27.0.0;;
+  info) echo json-file;;
+  cp) f="$S/etc/\${2%%:*}"; case "$2" in *:/etc/hosts) [ -e "$f" ] && cat "$f" && sleep 5;; esac;;
   image) echo "sha256:0123456789abcdef0123";;
   network) echo '{"com.docker.network.bridge.enable_icc":"false"}';;
   ps) for f in "$S"/made/*; do [ -e "$f" ] || continue; n=$(basename "$f"); st=exited; [ -e "$S/on/$n" ] && st=running
@@ -134,6 +137,45 @@ test("what a computer writes outside its home folder counts too: its container i
   assert.ok(existsSync(path.join(S, "vol", `sklubot-home-${bot.id}`)), "never the home volume");
   await shell(bot);
   assert.ok(running(bot.id), "the account is under its storage again: it may go on at once");
+});
+
+test("the files Docker mounts in a container (/etc/hosts…) are on the server's disk too: they count, read by their size only", { skip }, async () => {
+  assert.ok(running(bot.id));
+  // What `docker cp <name>:/etc/hosts -` answers past 8 GB (Docker 29): a tar with the size in an extended header first.
+  const header = Buffer.alloc(1024);
+  header.write("PaxHeaders.0/hosts", 0);
+  header.write("00000000024", 124);
+  header.write("x", 156);
+  header.write("20 size=38000000000\n", 512);
+  writeFileSync(path.join(S, "etc", containerName(bot.id)), Buffer.concat([header, Buffer.alloc(200_000)]));
+  const from = Date.now();
+  await minute();
+  assert.equal(running(bot.id), false);
+  assert.ok(Date.now() - from < 4000, "the content is not read");
+  assert.equal(existsSync(path.join(S, "made", containerName(bot.id))), false, "they go with the container");
+  rmSync(path.join(S, "etc", containerName(bot.id)));
+  await shell(bot);
+  assert.ok(running(bot.id));
+});
+
+test("a container made again is always said, also when the account is still over its storage", { skip }, async () => {
+  writeFileSync(path.join(S, "layer", containerName(bot.id)), "38GB (virtual 41GB)");
+  volume(bot.id, 40 * KB_PER_GB);
+  await minute();
+  assert.equal(existsSync(path.join(S, "made", containerName(bot.id))), false);
+  const told = notices(bot.id).slice(-2);
+  assert.ok(told.some((n) => /hors de son dossier personnel/.test(n.text)), JSON.stringify(told));
+  const full = told.find((n) => n.action?.limit === "storage");
+  assert.ok(full);
+  assert.doesNotMatch(full.text, /Rien n'a été supprimé/, "what was installed elsewhere is gone: not said otherwise");
+  volume(bot.id, 300_000);
+  await shell(bot);
+});
+
+test("a computer's container log is limited: it is on the server's disk and no measure sees it", { skip }, () => {
+  const made = calls().filter((c) => c.startsWith("run -d"));
+  assert.ok(made.length);
+  for (const c of made) assert.match(c, / --log-opt max-size=\d+m /);
 });
 
 test("a sudden loss of room is looked at right away, not at the next round", { skip }, async () => {

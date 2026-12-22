@@ -21,6 +21,8 @@ test("H3: the containers Sklubot really creates (a computer, a throwaway disk ch
   // With a size limit (M2) and gVisor allowed by the operator.
   const b = desktopBody();
   b.HostConfig.StorageOpt = { size: "20G" };
+  // The size of its log (`--log-opt max-size=10m`): the driver stays the host's.
+  b.HostConfig.LogConfig = { Type: "", Config: { "max-size": "10m" } };
   assert.equal(checkCreate(b, q(), policy), null);
   b.HostConfig.Runtime = "runsc";
   assert.match(checkCreate(b, q(), policy)!, /runtime runsc/);

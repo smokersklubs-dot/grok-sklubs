@@ -631,8 +631,24 @@ async function quotaArgs(): Promise<string[]> {
   return quotaSupport ? ["--storage-opt", `size=${config.desktopDiskQuota}`] : [];
 }
 
+/**
+ * A container's log (what is written to its first program's output) is a file of the server that `docker ps --size` leaves
+ * out, and Docker's default driver never cuts it: "max-size: the maximum size of the log before it is rolled … Defaults to
+ * -1 (unlimited)" (docs.docker.com/engine/logging/drivers/json-file/#options). « local » cuts it by itself; the others
+ * write to the host's own journal.
+ */
+let logDriver: string | null = null;
+async function logArgs(): Promise<string[]> {
+  if (logDriver === null) {
+    const r = await docker(["info", "--format", "{{.LoggingDriver}}"], { timeoutMs: 10_000 });
+    if (r.code !== 0) return [];
+    logDriver = r.stdout.toString("utf8").trim();
+  }
+  return logDriver === "json-file" ? ["--log-opt", "max-size=10m"] : [];
+}
+
 /** The docker run arguments of a computer (exported for tests). */
-export function computerRunArgs(key: string, o: { libraries: { dir: string; dst: string }[]; team: string | null; quota: string[] }): string[] {
+export function computerRunArgs(key: string, o: { libraries: { dir: string; dst: string }[]; team: string | null; quota: string[]; log?: string[] }): string[] {
   const lim = runLimitsOf(key) ?? { memory: config.desktopMemory, cpus: config.desktopCpus };
   return [
     "run", "-d", "--name", nameOf(key), "--hostname", "computer", "--init",
@@ -651,7 +667,7 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     // L48: the seccomp profile that lets Chromium's own sandbox start, for an image that uses it (browsersandbox.ts).
     ...sandboxRunArgs(),
     ...(config.desktopRuntime ? ["--runtime", config.desktopRuntime] : []),
-    ...o.quota,
+    ...o.quota, ...(o.log ?? []),
     "-e", `SCREEN_RES=${config.desktopResolution}`,
     "-e", `KEYBOARD=${config.desktopKeyboard}`,
     "-v", `${volumeOf(key)}:/root`,
@@ -724,14 +740,14 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
           // of the bot driving it (pointFilesAt).
           ? allocator.members(key).map((botId) => ({ dir: workspaceOfBot(botId), dst: `/root/libraries/${safeId(botId)}` }))
           : [{ dir: workspace ?? workspaceOfBot(allocator.members(key)[0] ?? key), dst: "/root/files" }];
-        const quota = await quotaArgs();
-        let r = await docker(computerRunArgs(key, { libraries, team, quota }), { timeoutMs: 120_000 });
+        const quota = await quotaArgs(), log = await logArgs();
+        let r = await docker(computerRunArgs(key, { libraries, team, quota, log }), { timeoutMs: 120_000 });
         if (r.code !== 0 && quota.length && /storage.?opt|quota|size/i.test(r.stderr)) {
           // The driver refused the size limit after all (no pquota on the xfs mount…): never tried again.
           quotaSupport = false;
           console.log(`[computers] the storage driver refused --storage-opt size (${r.stderr.trim().slice(0, 200)}): computers are made without a disk limit.`);
           await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
-          r = await docker(computerRunArgs(key, { libraries, team, quota: [] }), { timeoutMs: 120_000 });
+          r = await docker(computerRunArgs(key, { libraries, team, quota: [], log }), { timeoutMs: 120_000 });
         }
         if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
         if (wipedStarting.has(key)) { await eraseComputer(key); throw new ComputerWipedError(); }

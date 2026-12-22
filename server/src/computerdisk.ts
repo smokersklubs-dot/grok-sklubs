@@ -3,7 +3,7 @@ import { config } from "./config.js";
 import { q } from "./db.js";
 import { checkDisk, diskShare } from "./disk.js";
 import { isFreeKey } from "./freecomputers.js";
-import { adminLog, bytesText, computerStorageRefusal, hm, postStopNotice, setComputerStorage, storageBytes, storageFolders, storageLimitOf, storageUncounted } from "./hosted.js";
+import { adminLog, bytesText, computerStorageRefusal, hm, postStopNotice, setComputerStorage, storageBytes, storageFolders, storageFull, storageLimitOf, storageUncounted } from "./hosted.js";
 import { allMachines, checkName, containerOfKey, diskBox, docker, dropContainer, libraryMount, linuxScreen, machineMembers, onComputerErased, parseDockerSize, setWakeGate, volumeOf } from "./linux.js";
 import { noteSignal } from "./sentinel/signals.js";
 import { sharedComputers } from "./sharedcomputers.js";
@@ -16,7 +16,7 @@ import { bots, rows, users, type BotRecord } from "./store.js";
  *
  *  - Each computer that is on is measured every five minutes, at once when the server loses room quickly (diskwatch.ts).
  *    Always from outside: a throwaway container that sees the home volume read-only, and Docker's own count for the
- *    layer. The computer's programs belong to its bot and are not asked.
+ *    layer (plus the few files it mounts there itself). The computer's programs belong to its bot and are not asked.
  *  - Each computer has a free share (COMPUTER_HOME_FREE_MB, 2 GB: browser, tools, sign-ins); only what is past it counts.
  *  - Past the plan's storage (with 10 % of tolerance), the account's computers are turned off, even while they work, and
  *    are not started again until there is room. The bot's chat says it with the list of its biggest files, which can be
@@ -58,13 +58,28 @@ async function outsideBytes(mounts: string[], paths: string[]): Promise<number |
   return sizes.length === paths.length ? sizes.reduce((a, b) => a + b, 0) : null;
 }
 
+/** The files Docker mounts in each container from the server's disk: its own count of the container leaves them out. */
+const MOUNTED = ["/etc/hosts", "/etc/hostname", "/etc/resolv.conf"];
+/** Their size, read where `docker cp` begins its tar (an extended header first past 8 GB); the copy is cut there. */
+async function mountedBytes(name: string): Promise<number> {
+  let total = 0;
+  for (const file of MOUNTED) {
+    let head = Buffer.alloc(0);
+    await docker(["cp", `${name}:${file}`, "-"], { timeoutMs: 8000, output: async (chunk) => { head = Buffer.concat([head, chunk]); if (head.length >= 1024) throw new Error("read"); } });
+    if (head.length < 1024) continue;
+    const size = head[156] === 0x78 ? /^\d+ size=(\d+)$/m.exec(head.toString("latin1", 512, 1024))?.[1] : String(parseInt(head.toString("latin1", 124, 136), 8));
+    total += Number(size) || 0;
+  }
+  return total;
+}
+
 /** Measures one computer and keeps the result; a measure that fails leaves the last one. */
 async function measureComputer(key: string, userId: string, at: number): Promise<void> {
   if ((await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 })).code !== 0) return void forget(key);
   const name = containerOfKey(key);
   const ps = await docker(["ps", "-a", "--size", "--filter", "label=sklubot=desktop", "--filter", `name=${name}`, "--format", "{{.Names}}\t{{.Size}}"], { timeoutMs: 60_000 });
   const line = ps.stdout.toString("utf8").split("\n").map((l) => l.split("\t")).find(([n]) => n === name);
-  const layer = ps.code === 0 ? parseDockerSize(line?.[1] ?? "") : rowOf(key)?.layer ?? 0;
+  const layer = ps.code === 0 ? parseDockerSize(line?.[1] ?? "") + (line ? await mountedBytes(name) : 0) : rowOf(key)?.layer ?? 0;
   const home = await outsideBytes(["--name", checkName(key), "-v", `${volumeOf(key)}:/m/home:ro`], ["/m/home"]);
   const known = rowOf(key);
   if (home === null) console.error(`[computer storage] ${name}: its home folder could not be measured`);
@@ -98,17 +113,19 @@ async function turnOff(userId: string, at: number): Promise<string[]> {
   const limit = storageLimitOf(userId) ?? 0, still = refusal(userId);
   adminLog(null, userId, "storage", `${bytesText(before)} kept for a plan of ${bytesText(limit)}: ${on.length} computer(s) turned off`);
   noteSignal("storage_stop", userId, at);
+  // A container made again is always said: what was installed in it outside the home folder is gone.
+  for (const [key, bytes] of remade) {
+    const bot = botOf(key);
+    if (bot) rows.append(bot, { kind: "notice", tone: "warn", text: hm(users.localeOf(userId), "This computer had written {size} outside its home folder, more than your plan's storage allows: it was turned off and will be made again from the start. Its home folder and its library are kept; what was installed elsewhere is not.", { size: bytesText(bytes) }) });
+  }
+  if (!still) return on;
   // Told where the work was, and where most of the room went (that computer may have been off already).
   const biggest = rowsOf(userId).sort((a, b) => pastFree(b) - pastFree(a))[0];
-  const chats = new Map([...on, ...(still && biggest && pastFree(biggest) > 0 ? [biggest.key] : [])].flatMap((key) => { const b = botOf(key); return b ? [[b.id, { bot: b, key }] as const] : []; }));
+  const chats = new Map([...on, ...(biggest && pastFree(biggest) > 0 ? [biggest.key] : [])].flatMap((key) => { const b = botOf(key); return b ? [[b.id, { bot: b, key }] as const] : []; }));
   for (const { bot, key } of chats.values()) {
-    if (still) {
-      postStopNotice(bot, "limit", { limit: still });
-      // A free computer (freecomputers.ts) is wiped once off: nothing to choose there, and nothing must hold its volume.
-      if (!isFreeKey(key)) void checkDisk(bot, { force: true, share: { limit, used: storageBytes(userId) } }).catch((err) => console.error(`[disk ${bot.id}]`, (err as Error)?.message ?? err));
-    } else if (remade.has(key)) {
-      rows.append(bot, { kind: "notice", tone: "warn", text: hm(users.localeOf(userId), "This computer had written {size} outside its home folder, more than your plan's storage allows: it was turned off and will be made again from the start. Its home folder and its library are kept; what was installed elsewhere is not.", { size: bytesText(remade.get(key)!) }) });
-    }
+    postStopNotice(bot, "limit", { limit: remade.size ? storageFull(limit, storageBytes(userId)) : still });
+    // A free computer (freecomputers.ts) is wiped once off: nothing to choose there, and nothing must hold its volume.
+    if (!isFreeKey(key)) void checkDisk(bot, { force: true, share: { limit, used: storageBytes(userId) } }).catch((err) => console.error(`[disk ${bot.id}]`, (err as Error)?.message ?? err));
   }
   return on;
 }

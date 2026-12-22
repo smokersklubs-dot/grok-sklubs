@@ -830,12 +830,13 @@ export function computerStorageRefusal(userId: string, fresh = false): PlanLimit
   const used = storageBytes(userId, fresh);
   return used > limit ? new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used, with what your computers keep on their disks), so this computer is off. Nothing was deleted. Delete files from your bots' libraries or from the list in this chat, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) }) : null;
 }
+export const storageFull = (limit: number, used: number) => new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) });
 setLibraryWriteGuard((botId, size, checkOnly) => {
   const owner = bots.byId(botId)?.userId;
   const limit = owner ? storageLimitOf(owner) : null;
   if (!owner || limit === null) return;
   const library = libraryBytes(owner), used = library + computerStorage.computers(owner);
-  if (used + size > limit) throw new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) });
+  if (used + size > limit) throw storageFull(limit, used);
   if (!checkOnly) storageCache.set(owner, { at: storageCache.get(owner)?.at ?? now(), bytes: library + size });
 });
 
