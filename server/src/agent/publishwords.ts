@@ -233,11 +233,11 @@ export function saysNoTo(part: string, verbs: string[], starts = false): boolean
   return governed(before, found.n.slice(found.to), what) || (MAIL.test(what) && governed(before.replace(OF_WHAT, "$1 "), ""));
 }
 const ANY_NO = new RegExp(` (?:${NO}|ne|n'|non) `);
-/** Whether a part of a message says no before one of these words, or right at its end (« la page des salaires non »); « la page du menu sans les prix » does not. */
+/** Whether a part of a message says no around one of these words (« la page des salaires n'est pas prête »), or right at its end (« la page des salaires non »); « la page du menu sans les prix » does not. */
 export function saysNoOf(part: string, words: string[]): boolean {
   if (FAR_SCRIPT.test(part)) return farNo(part);
   const n = flat(part).replace(FORGET, " "), at = Math.min(...words.map((w) => n.indexOf(` ${w} `)).filter((i) => i >= 0), n.length);
-  return ANY_NO.test(n.slice(0, at + 1)) || / (?:pas|non|jamais|not|never|no|nicht|nunca|nao|mai) $/.test(n);
+  return ANY_NO.test(n.slice(0, at + 1)) || ANY_NO.test(n.slice(at).split(/ (?:sans|without|meme si|even if|ohne|sin|senza|sem) /)[0]) || / (?:pas|non|jamais|not|never|no|nicht|nunca|nao|mai) $/.test(n);
 }
 /** « Je n'ai pas le temps alors envoie… »: what comes right after is said on its own. */
 const SO = / (?:alors|donc|du coup|c' est bon|so|then|entonces|quindi|allora|entao|dann)(?: (?:please|just|you can|tu peux|peux tu))? $/;

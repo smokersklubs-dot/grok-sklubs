@@ -224,7 +224,9 @@ const shownMarks = (text: string) => new Set([...marksIn(decodeEntities(text.rep
  * What a page is made of, and reaches no one: the numbers of a drawing, a date, a property in its code
  * (« document.title »), the fonts of Google and the names of the standards.
  */
-const DRAWN = /\b(?:viewBox|d|points|transform|gradientTransform|stroke-dasharray|keyTimes|values)\s*=\s*(?:"[^"<>]*"|'[^'<>]*')/gi;
+/** Only in a tag that draws, and only what a drawing is written with: a link, an e-mail or a sentence is never one. */
+const DRAWN = /\s(?:viewBox|d|points|transform|gradientTransform|stroke-dasharray|keyTimes|values)\s*=\s*(?:"(?:[-+\d\s,;()%]|\.(?=\d)|[a-z](?!\.))*"|'(?:[-+\d\s,;()%]|\.(?=\d)|[a-z](?!\.))*')/gi;
+const SHAPE = /<(?:svg|path|polygon|polyline|g|symbol|pattern|animate\w*|(?:linear|radial)gradient)\s[^<>]*>/gi;
 const MADE_OF = /^(?:(?:19|20)\d\d-[01]\d(?:-[0-3]\d)?|[0-3]?\d[-. ][01]?\d[-. ](?:19|20)\d\d|(?:19|20)\d\d ?- ?(?:19|20)\d\d|(?:https?:\/\/)?(?:fonts\.(?:googleapis|gstatic)\.com|(?:www\.)?w3\.org|schema\.org)(?:\/\S*)?|[\w-]+(?:\.[\w-]+)*\.(?:title|value|target|length|floor|random|round|ceil|log|push|join|filter|foreach|classlist|queryselector|queryselectorall|getelementbyid|createelement|addeventlistener|innerhtml|textcontent|innertext|preventdefault|body|dataset|parse|stringify|checked|location|key|keys|state|props|current|entries|slice|split|replace|includes|appendchild|append|width|height|getcontext|requestanimationframe))$/;
 /** The texts a call gives, as they are written (JSON would put a backslash after an address between quotes). */
 const given = (v: unknown): string => (typeof v === "string" ? v : v && typeof v === "object" ? Object.values(v).map(given).join("\n") : String(v ?? ""));
@@ -234,8 +236,8 @@ function foreign(turn: Turn, text: string, there = "", page = false): boolean {
   const own = ownText(turn), kept = there ? shownMarks(there) : new Set<string>();
   let seen: { links: Set<string>; hosts: Set<string> } | undefined;
   const known = () => seen ??= (({ links, hosts }) => ({ links: new Set([...links].map((l) => l.toLowerCase())), hosts: new Set([...hosts, ...[...links].map((l) => hostOf(l))]) }))(seenBy(turn));
-  for (const m of shownMarks(page ? text.replace(DRAWN, " ") : text)) {
-    if (page && MADE_OF.test(m)) continue;
+  for (const m of shownMarks(page ? text.replace(SHAPE, (tag) => tag.replace(DRAWN, " ")) : text)) {
+    if (page && MADE_OF.test(m) && !text.includes(`tel:${m}`)) continue;
     if (own.includes(m) || kept.has(m)) continue;
     if (m.includes("@") || !(/^https?:/.test(m) ? known().links.has(sameAddress(m)) : known().hosts.has(hostOf(m)))) return true;
   }
@@ -357,22 +359,30 @@ const ANY_PAGE = /^(?:pages?|sites?|web|website|webseite|seite|pagina|sitio|sito
 /** The words that name a page: those of its title and of its file, the short ones only in capitals (« CV ») or alone (cv.html). */
 function namesOf(page: { title: string; path: string }): string[] {
   const file = page.path.split("/").at(-1)!.replace(/\.html$/, "");
-  return [...tokens(`${page.title} ${file}`), ...(page.title.match(/(?<!\p{L})\p{Lu}{2,3}(?!\p{L})/gu) ?? []).map(normalize), ...(file.length < 4 ? [normalize(file)] : [])].filter((w) => /\p{L}/u.test(w) && !ANY_PAGE.test(w));
+  return [...tokens(`${page.title} ${file}`), ...(page.title.match(/(?<!\p{L})\p{Lu}{2,3}(?!\p{L})/gu) ?? []), ...(file.length < 4 ? [file.toUpperCase()] : [])].filter((w) => /\p{L}/u.test(w) && !ANY_PAGE.test(w));
 }
 /**
  * A page is spoken of by a word of its name: in the message (« publie la page d'accueil, pas celle des salaires »), else
- * in the owner's last ones (« fais la page du menu » … « publie-la »); the bot's own words name none. When none does, a
- * private page is meant only if it is the newest, and never by a word that another page bears too.
+ * in the owner's last ones (« fais la page du menu » … « publie-la »); what the bot says of a page may only
+ * withhold, never give. When nobody names one, a private page is meant only if it is the newest, and never by a word that another page bears too.
  */
 const aboutPage = (turn: Turn, input: Record<string, unknown>): About => (text) => {
   const page = pageNamed(turn.bot.id, input.name), hidden = page?.visibility === "private";
   const mine = pages.list(turn.user.id, config.publicUrl).filter((p) => p.botId === turn.bot.id), others = mine.filter((p) => p.token !== page?.token).flatMap(namesOf);
   const its = namesOf(page ?? { title: String(input.title ?? ""), path: String(input.name ?? "") }).filter((w) => !hidden || !others.includes(w));
-  const before = rows.recentMessages(turn.bot.id, turn.bot.generation, 12, turn.thread).reverse().filter(typedByUser).map((r) => (r.body.kind === "message" ? r.body.text : ""));
-  for (const said of [text, ...before]) {
-    const speaking = (names: string[]) => parts(said).filter((p) => { const words = new Set(tokens(p, 2)); return names.some((n) => words.has(n)); });
+  const before = rows.recentMessages(turn.bot.id, turn.bot.generation, 12, turn.thread).reverse().map((r) => ({ said: r.body.kind === "message" ? r.body.text : "", typed: typedByUser(r) }));
+  let told = false; // the bot spoke last of this very page: that gives nothing, and what it said of others before no longer counts
+  for (const { said, typed } of [{ said: text, typed: true }, ...before]) {
+    const capitals = /\p{Ll}/u.test(said); // in a message all in capitals, « DE » is no name
+    const speaking = (names: string[]) => parts(said).filter((p) => { const words = new Set([...tokens(p), ...(capitals ? p.match(/(?<!\p{L})\p{Lu}{2,3}(?!\p{L})/gu) ?? [] : [])]); return names.some((n) => words.has(n)); });
+    if (!typed) {
+      if (!hidden || told) continue;
+      told = speaking(its).length > 0;
+      if (!told && speaking(others).length) return null;
+      continue;
+    }
     const here = speaking(its);
-    if (here.length) return here.some((p) => !saysNoOf(p, its)) || (said === text ? false : null);
+    if (here.length) return here.some((p) => !saysNoOf(p, its.map((w) => w.toLowerCase()))) || (said === text ? false : null);
     if ((said === text || hidden) && speaking(others).length) return null;
   }
   return !hidden || mine[0]?.token === page!.token || null;

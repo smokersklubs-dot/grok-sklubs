@@ -182,6 +182,7 @@ test("irreversibility: decided from the tool, the server-read click target and t
     assert.equal(kind("shell_run", { command }), null, command);
   assert.equal(kind("ssh_exec", { action: "exec", target: "PC", command: "sudo rm -rf /srv/data" }), "command", "on an SSH computer too");
   for (const unit of ["-p ", "-pi ", "-p 22 ", "-x "]) { const from = performance.now(); destructiveCommand(`ssh x ${unit.repeat(60)}git rm x`); assert.ok(performance.now() - from < 1000, `options: ${unit}`); }
+  for (const unit of ["ssh -p ", "ssh ", "exec -p exec ", "git rm x "]) { const from = performance.now(); destructiveCommand(unit.repeat(40_000 / unit.length)); assert.ok(performance.now() - from < 2000, `40 kB of « ${unit}»`); }
   // One line full of marks is read once, not once per mark.
   for (const line of ["cat " + "<<A ".repeat(25_000), "cat > a <<Z\nZ\n" + "<<<".repeat(13_000), "timeout 1 ".repeat(40_000)]) { const before = Date.now(); destructiveCommand(line); assert.ok(Date.now() - before < 1500, `${line.slice(0, 12)}: ${Date.now() - before} ms`); }
   assert.equal(kind("ssh_exec", { action: "exec", target: "PC", command: "uptime" }), null);

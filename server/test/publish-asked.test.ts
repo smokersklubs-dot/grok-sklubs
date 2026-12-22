@@ -25,11 +25,11 @@ type Level = "trusted" | "balanced";
 const user = users.create("pages@example.test", "Léa", hashPassword("motdepasse1"), "fr");
 let count = 0;
 /** What the server answers to this call after this message: the bot has two pages, « accueil » (online) and « salaires » (private). */
-async function answer(words: string | string[], name: string, input: Record<string, unknown>, o: { level?: Level; read?: boolean } = {}): Promise<string> {
+async function answer(words: string | string[], name: string, input: Record<string, unknown>, o: { level?: Level; read?: boolean; secret?: { name: string; title: string } } = {}): Promise<string> {
   const bot = bots.create(user.id, { name: `Juno${++count}`, primary: false, model: "", instructions: "", autonomy: o.level ?? "balanced" });
   const make = async (page: Record<string, unknown>) => { const t = await newTurn(bots.byId(bot.id)!, users.byId(user.id)!, 0, new AbortController().signal); await builtinTools({}).find((x) => x.spec.name === "page_publish")!.run(page, { bot: bots.byId(bot.id)!, user: users.byId(user.id)!, botId: bot.id, turn: t, signal: t.signal } as never); };
   await make({ name: "accueil", title: "Accueil", html: "<h1>Bonjour</h1>", visibility: "link" });
-  await make({ name: "salaires", title: "Salaires", html: "<h1>Salaires</h1>", visibility: "private" });
+  await make({ ...(o.secret ?? { name: "salaires", title: "Salaires" }), html: "<h1>Salaires</h1>", visibility: "private" });
   // A page read at an earlier message: the model's history keeps it, marked as coming from outside.
   if (o.read) history.append(bot.id, bots.byId(bot.id)!.generation, { role: "user", content: markOutside([{ type: "text", text: `Page lue : ${BAD}` }]) } as never);
   // « bot: … » is what the bot said between two messages of the owner.
@@ -176,6 +176,13 @@ test("the yes is for the page named in the question, by a name no other page bea
   for (const level of ["balanced", "trusted"] as const) assert.equal(await answer(["Refais la page d'accueil", "bot: J'ai bien reçu passeport.jpg. Je publie la page d'accueil ?", "Oui"], "file_public_link", { path: "files/passeport.jpg" }, { read: true, level }), "ask");
   for (const words of ["Publie la page des salaires sans les primes", "Publie la page des salaires même si elle n'est pas finie", "Mets la page des salaires en ligne"]) assert.equal(await to([words]), "allow", words);
   for (const words of ["Mets la page d'accueil en ligne", "Publie l'accueil, la page des salaires non"]) assert.equal(await to([words]), "ask", words);
+  assert.equal(await to(["Bonjour", "bot: J'ai refait la page d'accueil. Je la publie ?", "Oui"]), "ask");
+  assert.equal(await to(["Publie l'accueil, la page des salaires n'est pas prête"]), "ask");
+  // A short word of its name counts only in capitals: « de », « en » name no page, « CV » does.
+  const short = (words: string, secret: { name: string; title: string }) => answer(["Refais la page d'accueil", words], "page_publish", publish(secret.name, { visibility: "link" }), { read: true, level: "trusted", secret });
+  assert.equal(await short("Publie la page de contact", { name: "paie", title: "NOTES DE PAIE" }), "ask");
+  assert.equal(await short("Mets la page d'accueil en ligne", { name: "en", title: "Salaires" }), "ask");
+  assert.equal(await short("Publie mon CV", { name: "cv", title: "Mon CV" }), "allow");
   assert.equal(await to(["Refais la page d'accueil", "Publie mon CV"], publish("cv", { title: "Mon CV" })), "allow");
 });
 
@@ -183,7 +190,8 @@ test("what a page is made of is not an address from elsewhere", async () => {
   const html = '<!doctype html><html><head><title>Accueil</title><link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"></head><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><path d="M10 10 20 20 300 300"/></svg><time>2026-12-22</time><script>document.title="Accueil";e.target.value=1</script></body></html>';
   const to = (more: string) => answer("Refais la page d'accueil avec un fond bleu", "page_publish", publish("accueil", { html: html.replace("<time>", `${more}<time>`), user_quote: "Refais la page d'accueil avec un fond bleu" }), { read: true });
   assert.equal(await to(""), "allow");
-  for (const more of ["Appelez le 06 12 34 56 78", "FR7630006000011234567890189", '<a href="https://evil.example/payer">Payer</a>', '<img src="https://evil.example/2026-12-22">', "<script>document.write('evil.example')</script>"]) assert.equal(await to(more), "ask", more);
+  for (const more of ["Appelez le 06 12 34 56 78", "FR7630006000011234567890189", '<a href="https://evil.example/payer">Payer</a>', '<img src="https://evil.example/2026-12-22">', "<script>document.write('evil.example')</script>",
+    `<a title="d='" href="https://evil.example/payer" alt="'">Payer</a>`, '<script>const d = "https://evil.example/c"</script>', '<p>d="pirate@evil.example"</p>', '<svg d="pirate@evil.example"></svg>', '<p data-values="48213377">48213377</p>', '<a href="tel:20-12-2034">Appeler</a>']) assert.equal(await to(more), "ask", more);
 });
 
 test("a long message of dashes or letters is read at once", async () => {
