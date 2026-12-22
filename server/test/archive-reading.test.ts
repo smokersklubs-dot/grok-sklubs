@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -162,6 +162,60 @@ test("a file that cannot be written fails the restoration with its reason, witho
   const dest = path.join(work, "taken");
   mkdirSync(path.join(dest, "a"), { recursive: true });
   await assert.rejects(pipeline(Readable.from([await tar([file("data/a", randomBytes(300_000)), file("data/b", "b")])]), tarReader(extractTo(dest, "data/"))), (e: NodeJS.ErrnoException) => e.code === "EISDIR");
+});
+
+// ── Links in an archive ──
+test("nothing is written, made or changed through a link the archive put there before", { skip: linux }, async () => {
+  const mode = (p: string) => statSync(p).mode & 0o7777;
+  const link = (name: string, linkname: string): Entry => ({ name: `data/${name}`, type: "symlink", mode: 0o777, mtime: 0, linkname });
+  const dir = (name: string, rights: number): Entry => ({ name: `data/${name}`, type: "dir", mode: rights, mtime: 0 });
+  const cases: [string, (outside: string) => Entry[], RegExp | null][] = [
+    ["a folder with the name of the link", (o) => [link("a", o), dir("a", 0o777)], null],
+    ["a file with the name of the link", (o) => [link("a", path.join(o, "voisin.txt")), file("data/a", "x")], /Refused to write/],
+    ["a file in it", (o) => [link("a", o), file("data/a/x", "x")], /Refused to write/],
+    ["a folder in it", (o) => [link("a", o), dir("a/x", 0o755)], /Refused to write/],
+    ["a file further down", (o) => [link("a", o), file("data/a/b/c/x", "x")], /Refused to write/],
+    ["a link further down", (o) => [link("a", o), link("a/b/c", "/")], /Refused to write/],
+    ["a link to nothing", (o) => [link("a", path.join(o, "neuf")), dir("a", 0o755), file("data/a/x", "x")], /Refused to write/],
+  ];
+  for (const [name, entries, refused] of cases) {
+    const root = mkdtempSync(path.join(work, "liens-")), outside = path.join(root, "dehors"), dest = path.join(root, "ici");
+    mkdirSync(outside, { mode: 0o711 }); writeFileSync(path.join(outside, "voisin.txt"), "voisin", { mode: 0o600 });
+    const run = pipeline(Readable.from([await tar(entries(outside))]), tarReader(extractTo(dest, "data/")));
+    if (refused) await assert.rejects(run, refused, name); else await run;
+    assert.deepEqual(readdirSync(outside), ["voisin.txt"], name);
+    assert.equal(readFileSync(path.join(outside, "voisin.txt"), "utf8"), "voisin", name);
+    assert.deepEqual([mode(outside), mode(path.join(outside, "voisin.txt"))], [0o711, 0o600], `${name}: the rights outside are not changed`);
+  }
+});
+
+test("a backup's database goes in the folder it is restored to, never through a link", { skip: linux }, async () => {
+  const key = generateIdentity(), outside = path.join(work, "dehors-base");
+  mkdirSync(outside);
+  const link = (name: string, linkname: string): Entry => ({ name, type: "symlink", mode: 0o777, mtime: 0, linkname });
+  for (const [i, entries] of [
+    [file("manifest.json", JSON.stringify({ format: ARCHIVE_FORMAT, dbPath: "a/b/sklubot.db" })), link("data/a", outside), file("db.sqlite", "base")],
+    [file("manifest.json", JSON.stringify({ format: ARCHIVE_FORMAT, dbPath: "sklubot.db" })), link("data/.restore-db.sqlite.part", path.join(outside, "neuf")), file("db.sqlite", "base")],
+  ].entries()) {
+    const parts: Buffer[] = [], dest = path.join(work, `base-${i}`);
+    await pipeline(Readable.from([await tar(entries)]), createGzip(), encryptStream(key.recipient), async function* (s) { for await (const c of s) parts.push(c as Buffer); });
+    const r = await readArchive(Readable.from([Buffer.concat(parts)]), key.file, { dest }).catch((err: Error) => ({ ok: false, problems: [err.message] }));
+    assert.equal(r.ok, false);
+    assert.deepEqual(readdirSync(outside), []);
+    if (i === 0) assert.ok(r.problems.some((p) => /dbPath points outside/.test(p)), r.problems.join()); else assert.equal(readFileSync(path.join(dest, "sklubot.db"), "utf8"), "base");
+  }
+});
+
+test("restored over a folder that is there: its own links are kept, and followed when they stay in it", { skip: linux }, async () => {
+  const dest = path.join(work, "deja");
+  mkdirSync(path.join(dest, "disque/workspaces"), { recursive: true });
+  symlinkSync("disque/workspaces", path.join(dest, "workspaces"));
+  const entries: Entry[] = [{ name: "data/workspaces", type: "dir", mode: 0o755, mtime: 0 }, { name: "data/workspaces/b1", type: "dir", mode: 0o750, mtime: 0 }, file("data/workspaces/b1/note\nà la ligne.txt", "x"), file("data/neuf/sans/dossier.txt", "y")];
+  await pipeline(Readable.from([await tar(entries)]), tarReader(extractTo(dest, "data/")));
+  assert.equal(readlinkSync(path.join(dest, "workspaces")), "disque/workspaces");
+  assert.equal(readFileSync(path.join(dest, "disque/workspaces/b1/note\nà la ligne.txt"), "utf8"), "x");
+  assert.equal(statSync(path.join(dest, "disque/workspaces/b1")).mode & 0o777, 0o750);
+  assert.equal(readFileSync(path.join(dest, "neuf/sans/dossier.txt"), "utf8"), "y");
 });
 
 // ── A healthy backup always comes back ──

@@ -21,7 +21,7 @@
  * deploy/restore-drill.sh compares counts the same way for both.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { lstat, opendir, readlink } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
@@ -31,7 +31,8 @@ import { createGunzip, createGzip } from "node:zlib";
 import { decryptStream, encryptStream } from "./agecrypt.js";
 import { COUNTED_TABLES } from "./backupcheck.js";
 import { LOCK_FILE } from "./datalock.js";
-import { extractTo, fileSink, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
+import { HeldFolder } from "./heldfolder.js";
+import { extractTo, fileSink, makeFoldersTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
 
 export const ARCHIVE_FORMAT = 3;
 export const NAME_RE = /^sklubot-auto-(\d{8})-(\d{6})\.tar\.gz\.age$/;
@@ -107,7 +108,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       const small = e.name === "manifest.json" || e.name === "secrets.env" || e.name === "SHA256SUMS";
       let inner: TarSink | void;
       if (extract && e.name.startsWith("data/")) { if (!isLock(e.name.slice(5))) inner = await extract.entry(e); }
-      else if (dbTmp && e.name === "db.sqlite") inner = fileSink(dbTmp, 0o644);
+      else if (dbTmp && e.name === "db.sqlite") { rmSync(dbTmp, { force: true }); inner = fileSink(dbTmp, 0o644); }
       return {
         async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= (e.name === "SHA256SUMS" ? sumsMax : 4 << 20)) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
         async end() {
@@ -146,8 +147,8 @@ export async function readArchive(input: Readable, identityText: string, opts: {
 
   if (opts.dest && dbTmp && hashes.has("db.sqlite")) {
     const target = path.resolve(opts.dest, dbRel);
-    if (!target.startsWith(path.resolve(opts.dest) + path.sep)) problems.push("the manifest's dbPath points outside the data folder");
-    else { mkdirSync(path.dirname(target), { recursive: true }); for (const s of ["", "-wal", "-shm", "-journal"]) rmSync(target + s, { force: true }); renameSync(dbTmp, target); }
+    if (!target.startsWith(path.resolve(opts.dest) + path.sep) || !makeFoldersTo(realpathSync(opts.dest), target)) problems.push("the manifest's dbPath points outside the data folder");
+    else { for (const s of ["", "-wal", "-shm", "-journal"]) rmSync(target + s, { force: true }); renameSync(dbTmp, target); }
   }
   if (opts.metaDir) {
     if (manifestText) writeFileSync(path.join(opts.metaDir, "manifest.json"), manifestText, { mode: 0o600 });
@@ -191,25 +192,37 @@ function excluded(rel: string, abs: string, isDir: boolean, dbPath: string): boo
   return false;
 }
 
-/** The data folder, depth first, sorted (files with the size they have now; sockets and devices skipped). */
-async function* walkData(root: string, dbPath: string, rel = ""): AsyncGenerator<TarEntry> {
-  const abs = rel ? path.join(root, rel) : root;
-  let dir;
-  try { dir = await opendir(abs); } catch { return; }
-  const names: string[] = [];
-  for await (const d of dir) names.push(d.name);
-  names.sort();
-  for (const name of names) {
-    const r = rel ? `${rel}/${name}` : name;
-    const a = path.join(root, r);
-    let st;
-    try { st = await lstat(a); } catch { continue; } // removed meanwhile
-    if (excluded(r, a, st.isDirectory(), dbPath)) continue;
-    const common = { name: `data/${r}`, mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
-    if (st.isDirectory()) { yield { ...common, type: "dir" }; yield* walkData(root, dbPath, r); }
-    else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: a };
-    else if (st.isSymbolicLink()) { try { yield { ...common, type: "symlink", linkname: await readlink(a) }; } catch { /* gone */ } }
-  }
+/** The longest path the system takes, in bytes: what is deeper could not be restored either. */
+const PATH_MAX = 4095;
+/**
+ * The data folder, depth first, sorted (files with the size they have now; sockets and devices skipped). The bots'
+ * computers write to some of its folders meanwhile: each one stays open while its files are read (heldfolder.ts), so that
+ * only what is in it is saved. Closes `folder`.
+ */
+async function* walkData(folder: HeldFolder, root: string, dbPath: string, rel = ""): AsyncGenerator<TarEntry> {
+  try {
+    const names: string[] = [];
+    let dir;
+    try { dir = await opendir(folder.here); } catch { return; }
+    // Removed meanwhile: nothing to save. A disk that fails to say what is in it stops the backup: it would not be whole.
+    try { for await (const d of dir) names.push(d.name); } catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; return; }
+    names.sort();
+    for (const name of names) {
+      const r = rel ? `${rel}/${name}` : name;
+      const a = path.join(root, r);
+      let st;
+      try { if (Buffer.byteLength(a) > PATH_MAX) continue; st = await lstat(folder.at(name)); } catch { continue; } // removed meanwhile
+      if (excluded(r, a, st.isDirectory(), dbPath)) continue;
+      const common = { name: `data/${r}`, mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
+      if (st.isDirectory()) {
+        yield { ...common, type: "dir" };
+        let inner: HeldFolder;
+        try { inner = folder.enter(name); } catch { continue; } // removed or replaced meanwhile
+        yield* walkData(inner, root, dbPath, r);
+      } else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: folder.at(name) };
+      else if (st.isSymbolicLink()) { try { yield { ...common, type: "symlink", linkname: await readlink(folder.at(name)) }; } catch { /* gone */ } }
+    }
+  } finally { folder.close(); }
 }
 
 /** The container's environment, for restoring SESSION_SECRET, DATA_KEYS (datakey.ts) and the API keys (only ever inside the encrypted archive). */
@@ -284,7 +297,7 @@ export async function writeAppArchive(
       o.onStage?.("files");
       const st = statSync(src.dataDir);
       yield { name: "data", type: "dir", mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
-      yield* walkData(src.dataDir, src.dbPath);
+      yield* walkData(HeldFolder.open(realpathSync(src.dataDir), ""), src.dataDir, src.dbPath);
       yield { name: "SHA256SUMS", type: "file", mode: 0o600, mtime: t, data: Buffer.from(sums.join("")) };
     }
     const output = o.output();

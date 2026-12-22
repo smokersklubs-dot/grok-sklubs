@@ -1,5 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
-import { closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync, writeSync, type Stats } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync, type Stats } from "node:fs";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -8,8 +8,9 @@ import { promisify } from "node:util";
 import { createGunzip, inflateRaw, type InputType, type ZlibOptions } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { CloneDeliveryQueue } from "./competitor/delivery-isolation.js";
-import { checkLibraryUpload, resolveInWorkspace } from "./computer.js";
+import { attachmentAt, checkLibraryUpload, openLibraryFile, openLibraryFolder, resolveInWorkspace } from "./computer.js";
 import { config } from "./config.js";
+import type { HeldFolder } from "./heldfolder.js";
 import { tr } from "./i18n.js";
 import { copyKept } from "./keptcopies.js";
 import { TarError, tarReader } from "./tarstream.js";
@@ -30,16 +31,17 @@ import { audit, bots, type UserRecord } from "./store.js";
  *    entries, five folders per entry (those a file's name asks for count too), LIMITS.maxDepth folders one inside the
  *    other, at most LIMITS.maxBytes in all (each zip entry is inflated with its declared size as the ceiling, so a
  *    lying header cannot expand further; for a .tar.gz, everything that comes out of the decompression counts, used or
- *    not). The archive is unpacked into a hidden temporary folder and moved into place only when complete; any refusal
- *    removes it — nothing half-written is left, no file stays open. One extraction at a time per account; it stops when
- *    the person who asked for it leaves.
- * Every path goes through resolveInWorkspace (inside the bot's folder, never through a link). Owner only (404 otherwise).
+ *    not). The archive is unpacked into a folder of the server's own (DATA_DIR/incoming-archives, as uploads are: the
+ *    bot's computer does not see it) and moved into place only when complete; any refusal removes it — nothing
+ *    half-written is left, no file stays open. One extraction at a time per account; it stops when the person who asked
+ *    for it leaves.
+ * Every path goes through resolveInWorkspace (inside the bot's folder, never through a link), then the folder it is in is
+ * held open while the operation is done (heldfolder.ts). Owner only (404 otherwise).
  */
 export const LIMITS = { textBytes: 1024 * 1024, versionBytes: 20 * 1024 * 1024, keepVersions: 10, maxEntries: 2000, maxDepth: 100, maxBytes: 200 * 1024 * 1024 };
 
 class OpError extends Error { constructor(public status: 400 | 404 | 409 | 413 | 415, message: string, public vars: Record<string, number> = {}) { super(message); } }
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
-const lst = (p: string): Stats | null => { try { return lstatSync(p); } catch { return null; } };
 
 function inLib(botId: string, rel: unknown): { rel: string; full: string } {
   if (typeof rel !== "string" || !rel.trim() || rel.length > 1000) throw new OpError(400, "Give the file's path in the bot's files.");
@@ -48,21 +50,43 @@ function inLib(botId: string, rel: unknown): { rel: string; full: string } {
   try { return { rel: clean, full: resolveInWorkspace(botId, clean) }; } catch (err) { throw new OpError(400, (err as Error).message); }
 }
 
+const NO_FILE = "That file does not exist.", NO_FOLDER = "That folder does not exist.";
+/** What to answer when a file or a folder of the library cannot be opened: `missing` when it is not there. */
+function notOpened(err: unknown, missing: string): unknown {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ENOTDIR") return new OpError(404, missing);
+  return code ? err : new OpError(400, (err as Error).message);
+}
+/** Runs `fn` with the folder an entry is in, held open, and the entry's name there; `missing`: what to say when that folder is not there. */
+function inFolder<T>(botId: string, rel: string, missing: string, fn: (folder: HeldFolder, name: string) => T): T {
+  const folder = folderAt(botId, path.posix.dirname(rel), missing);
+  try { return fn(folder, path.posix.basename(rel)); } finally { folder.close(); }
+}
+function folderAt(botId: string, rel: string, missing: string): HeldFolder {
+  try { return openLibraryFolder(botId, rel); } catch (err) { throw notOpened(err, missing); }
+}
+/** A plain file of the library, opened. The caller closes the descriptor. */
+function openFile(botId: string, rel: string): { fd: number; size: number } {
+  if (!attachmentAt(botId, rel)) throw new OpError(404, NO_FILE); // nothing there, or a folder
+  try { return openLibraryFile(botId, rel); } catch (err) { throw notOpened(err, NO_FILE); }
+}
+
 // ── Versions (outside the library) ──────────────────────────────────────────────────────────────────────────────
 const versionsDir = (botId: string, rel: string) => path.join(config.dataDir, "file-versions", botId.replace(/[^\w-]/g, "_"), sha(rel).slice(0, 32));
 export interface FileVersion { id: string; at: number; size: number; why: "save" | "restore" | "delete" }
-function keepVersion(botId: string, rel: string, full: string, why: FileVersion["why"]): void {
-  const st = lst(full);
+function keepVersion(botId: string, rel: string, folder: HeldFolder, name: string, why: FileVersion["why"]): void {
+  const st = folder.stat(name);
   if (!st?.isFile() || st.size > LIMITS.versionBytes) return;
+  const data = folder.read(name);
   const dir = versionsDir(botId, rel);
   mkdirSync(dir, { recursive: true });
   const id = `${Date.now()}-${randomBytes(4).toString("hex")}-${why}`;
-  copyFileSync(full, path.join(dir, id));
+  writeFileSync(path.join(dir, id), data);
   writeFileSync(path.join(dir, "path.txt"), rel);
   const all = readdirSync(dir).filter((n) => n !== "path.txt").sort();
   for (const old of all.slice(0, Math.max(0, all.length - LIMITS.keepVersions))) rmSync(path.join(dir, old), { force: true });
   const bot = bots.byId(botId);
-  if (bot) copyKept(bot, st.size);
+  if (bot) copyKept(bot, data.length);
 }
 /** Hosted mode: refused when what the file grows by goes past the plan's storage. */
 const checkGrowth = (botId: string, before: Stats | null, after: number) => { const more = after - (before?.size ?? 0); if (more > 0) checkLibraryUpload(botId, more); };
@@ -73,24 +97,19 @@ export function listVersions(botId: string, rel: string): FileVersion[] {
     .map((id) => ({ id, at: Number(id.split("-")[0]), size: statSync(path.join(dir, id)).size, why: id.split("-")[2] as FileVersion["why"] }));
 }
 
-/** Writes beside then renames: a reader never sees half a file. */
-function writeAtomic(full: string, data: Buffer | string) {
-  const tmp = path.join(path.dirname(full), `.sklubot-save-${randomBytes(6).toString("hex")}`);
-  writeFileSync(tmp, data, { flag: "wx" });
-  renameSync(tmp, full);
-}
-
 // ── Text ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function readText(botId: string, relIn: unknown): { path: string; text: string; version: string; size: number } {
-  const { rel, full } = inLib(botId, relIn);
-  const st = lst(full);
-  if (!st?.isFile()) throw new OpError(404, "That file does not exist.");
-  if (st.size > LIMITS.textBytes) throw new OpError(413, "This file is too big to edit here (more than 1 MB). Download it instead.");
-  const buf = readFileSync(full);
+  const { rel } = inLib(botId, relIn);
+  const { fd, size } = openFile(botId, rel);
+  let buf: Buffer;
+  try {
+    if (size > LIMITS.textBytes) throw new OpError(413, "This file is too big to edit here (more than 1 MB). Download it instead.");
+    buf = readFileSync(fd);
+  } finally { closeSync(fd); }
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { throw new OpError(415, "This is not a text file: it can only be downloaded."); }
   if (text.includes("\u0000")) throw new OpError(415, "This is not a text file: it can only be downloaded.");
-  return { path: rel, text, version: sha(buf), size: st.size };
+  return { path: rel, text, version: sha(buf), size };
 }
 /**
  * A text file of the library as a creation's version recorded it (`digest`: the file's SHA-256 then). The current file
@@ -98,12 +117,12 @@ export function readText(botId: string, relIn: unknown): { path: string; text: s
  * else the current text marked not exact. `text` is null when the file is gone or is not text.
  */
 export function textAtDigest(botId: string, relIn: unknown, digest: string | null): { path: string; text: string | null; exact: boolean; libraryVersion: string | null } {
-  const { rel, full } = inLib(botId, relIn);
+  const { rel } = inLib(botId, relIn);
   const decode = (buf: Buffer): string | null => {
     try { const t = new TextDecoder("utf-8", { fatal: true }).decode(buf); return t.includes("\u0000") ? null : t; } catch { return null; }
   };
-  const st = lst(full);
-  const cur = st?.isFile() && st.size <= LIMITS.textBytes ? readFileSync(full) : null;
+  let cur: Buffer | null = null;
+  try { const { fd, size } = openFile(botId, rel); try { if (size <= LIMITS.textBytes) cur = readFileSync(fd); } finally { closeSync(fd); } } catch { /* not there, or not a file */ }
   const libraryVersion = cur ? sha(cur) : null;
   if (cur && (!digest || libraryVersion === digest)) return { path: rel, text: decode(cur), exact: true, libraryVersion };
   if (digest) {
@@ -119,55 +138,63 @@ export function textAtDigest(botId: string, relIn: unknown, digest: string | nul
 export function saveText(botId: string, relIn: unknown, text: unknown, base: unknown) {
   if (typeof text !== "string") throw new OpError(400, "text must be a string.");
   if (Buffer.byteLength(text) > LIMITS.textBytes) throw new OpError(413, "This text is too long to save here (more than 1 MB).");
-  const { rel, full } = inLib(botId, relIn);
-  const st = lst(full);
-  if (st && !st.isFile()) throw new OpError(409, "That name is a folder.");
-  if (st) {
-    if (sha(readFileSync(full)) !== base) throw new OpError(409, "This file changed since you opened it (the bot may have written to it). Reopen it to see the new version.");
-  } else if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
-  checkGrowth(botId, st, Buffer.byteLength(text));
-  if (st) keepVersion(botId, rel, full, "save");
-  writeAtomic(full, text);
-  return { path: rel, version: sha(text), size: Buffer.byteLength(text) };
+  const { rel } = inLib(botId, relIn);
+  return inFolder(botId, rel, NO_FOLDER, (folder, name) => {
+    const st = folder.stat(name);
+    if (st && !st.isFile()) throw new OpError(409, "That name is a folder.");
+    if (st && sha(folder.read(name)) !== base) throw new OpError(409, "This file changed since you opened it (the bot may have written to it). Reopen it to see the new version.");
+    checkGrowth(botId, st, Buffer.byteLength(text));
+    if (st) keepVersion(botId, rel, folder, name, "save");
+    folder.replace(name, text);
+    return { path: rel, version: sha(text), size: Buffer.byteLength(text) };
+  });
 }
 export function restoreVersion(botId: string, relIn: unknown, id: unknown) {
-  const { rel, full } = inLib(botId, relIn);
+  const { rel } = inLib(botId, relIn);
   const version = listVersions(botId, rel).find((v) => v.id === id);
   if (!version) throw new OpError(404, "That version does not exist.");
-  if (lst(full) && !lst(full)!.isFile()) throw new OpError(409, "That name is a folder.");
-  if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
-  checkGrowth(botId, lst(full), version.size);
-  const data = readFileSync(path.join(versionsDir(botId, rel), version.id)); // read first: keeping the current one may let an old one go
-  keepVersion(botId, rel, full, "restore");
-  writeAtomic(full, data);
+  inFolder(botId, rel, NO_FOLDER, (folder, name) => {
+    const st = folder.stat(name);
+    if (st && !st.isFile()) throw new OpError(409, "That name is a folder.");
+    checkGrowth(botId, st, version.size);
+    const data = readFileSync(path.join(versionsDir(botId, rel), version.id)); // read first: keeping the current one may let an old one go
+    keepVersion(botId, rel, folder, name, "restore");
+    folder.replace(name, data);
+  });
 }
 
 // ── Move, new folder, delete ─────────────────────────────────────────────────────────────────────────────────────
 export function moveEntry(botId: string, fromIn: unknown, toIn: unknown) {
   const from = inLib(botId, fromIn), to = inLib(botId, toIn);
-  const st = lst(from.full);
-  if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, "That file does not exist.");
-  if (st.isDirectory() && (to.full === from.full || to.full.startsWith(from.full + path.sep))) throw new OpError(400, "A folder cannot go inside itself.");
-  if (lst(to.full)) throw new OpError(409, "Something already has that name there.");
-  if (!lst(path.dirname(to.full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
-  renameSync(from.full, to.full);
+  inFolder(botId, from.rel, NO_FILE, (source, name) => {
+    const st = source.stat(name);
+    if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, NO_FILE);
+    if (st.isDirectory() && (to.full === from.full || to.full.startsWith(from.full + path.sep))) throw new OpError(400, "A folder cannot go inside itself.");
+    inFolder(botId, to.rel, NO_FOLDER, (target, as) => {
+      if (target.stat(as)) throw new OpError(409, "Something already has that name there.");
+      source.move(name, target, as);
+    });
+  });
 }
 export function makeFolder(botId: string, relIn: unknown) {
-  const { full } = inLib(botId, relIn);
-  if (lst(full)) throw new OpError(409, "Something already has that name there.");
-  if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
-  mkdirSync(full);
+  inFolder(botId, inLib(botId, relIn).rel, NO_FOLDER, (folder, name) => {
+    if (folder.stat(name)) throw new OpError(409, "Something already has that name there.");
+    folder.makeDir(name);
+  });
 }
 export function deleteEntry(botId: string, relIn: unknown) {
-  const { rel, full } = inLib(botId, relIn);
-  const st = lst(full);
-  if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, "That file does not exist.");
-  if (st.isDirectory()) {
-    if (readdirSync(full).length) throw new OpError(409, "This folder is not empty: delete or move what is inside first.");
-    rmdirSync(full); return;
-  }
-  keepVersion(botId, rel, full, "delete");
-  unlinkSync(full);
+  const { rel } = inLib(botId, relIn);
+  inFolder(botId, rel, NO_FILE, (folder, name) => {
+    const st = folder.stat(name);
+    if (!st || !(st.isFile() || st.isDirectory())) throw new OpError(404, NO_FILE);
+    if (st.isDirectory()) {
+      const inside = folder.enter(name);
+      try { if (inside.names().length) throw new OpError(409, "This folder is not empty: delete or move what is inside first."); } finally { inside.close(); }
+      folder.removeDir(name); return;
+    }
+    keepVersion(botId, rel, folder, name, "delete");
+    folder.remove(name);
+  });
 }
 
 // ── Extract ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -220,20 +247,27 @@ function zipEntries(buf: Buffer): ZipEntry[] {
   }
   return out;
 }
-function freeName(dir: string, base: string): string {
+function freeName(folder: HeldFolder, base: string): string {
   let name = base, n = 2;
-  while (lst(path.join(dir, name))) name = `${base} (${n++})`;
+  while (folder.stat(name)) name = `${base} (${n++})`;
   return name;
 }
+/** Where archives are unpacked before their folder goes in the library: on the same disk, but out of the bots' reach. */
+const staging = path.join(config.dataDir, "incoming-archives");
+/** At start-up: nothing is being unpacked yet, what is there was left by a server that stopped in the middle. */
+export function sweepExtractions(): void {
+  let names: string[] = [];
+  try { names = readdirSync(staging); } catch { /* none yet */ }
+  for (const name of names) void rm(path.join(staging, name), { recursive: true, force: true }).catch((err) => console.error("[archive cleanup]", err));
+}
 export async function extractArchive(botId: string, relIn: unknown, signal?: AbortSignal): Promise<{ folder: string; files: number; bytes: number }> {
-  const { rel, full } = inLib(botId, relIn);
-  const st = lst(full);
-  if (!st?.isFile()) throw new OpError(404, "That file does not exist.");
+  const { rel } = inLib(botId, relIn);
+  if (!attachmentAt(botId, rel)) throw new OpError(404, NO_FILE);
   const kind = /\.zip$/i.test(rel) ? "zip" : /\.(tar\.gz|tgz)$/i.test(rel) ? "tgz" : /\.tar$/i.test(rel) ? "tar" : null;
   if (!kind) throw new OpError(415, "Only .zip, .tar, .tar.gz and .tgz archives can be extracted here.");
-  const parent = path.dirname(full);
   const base = path.basename(rel).replace(/\.(zip|tar\.gz|tgz|tar)$/i, "") || "archive";
-  const tmp = path.join(parent, `.sklubot-extract-${randomBytes(6).toString("hex")}`);
+  const tmp = path.join(staging, randomUUID());
+  mkdirSync(staging, { recursive: true, mode: 0o700 });
   mkdirSync(tmp);
   let files = 0, bytes = 0;
   const target = (name: string) => { const p = path.join(tmp, name); if (!p.startsWith(tmp + path.sep)) throw new OpError(400, "This archive puts files outside its folder: refused, nothing was extracted."); return p; };
@@ -249,8 +283,9 @@ export async function extractArchive(botId: string, relIn: unknown, signal?: Abo
   const folderOf = (name: string) => { if (name.includes("/")) folder(path.posix.dirname(name)); };
   try {
     if (kind === "zip") {
-      if (st.size > LIMITS.maxBytes) throw new OpError(413, "This archive is too big to extract here.");
-      const buf = readFileSync(full);
+      const { fd, size } = openFile(botId, rel);
+      let buf: Buffer;
+      try { if (size > LIMITS.maxBytes) throw new OpError(413, "This archive is too big to extract here."); buf = readFileSync(fd); } finally { closeSync(fd); }
       const list = zipEntries(buf);
       // Everything is checked before the first byte is written.
       let declared = 0;
@@ -298,16 +333,17 @@ export async function extractArchive(botId: string, relIn: unknown, signal?: Abo
           return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw tooBig(); writeSync(fd, chunk); }, end: close, abort: close };
         },
       }, { maxBytes: tarBytes() });
-      await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader, { signal }) : pipeline(createReadStream(full), reader, { signal }));
+      const source = createReadStream("", { fd: openFile(botId, rel).fd }); // closes it at the end, whatever the end is
+      await (kind === "tgz" ? pipeline(source, createGunzip(), reader, { signal }) : pipeline(source, reader, { signal }));
     }
     checkLibraryUpload(botId, bytes);
-    const into = freeName(parent, base);
-    renameSync(tmp, path.join(parent, into));
+    const parent = folderAt(botId, path.posix.dirname(rel), NO_FOLDER);
+    let into: string;
+    try { into = freeName(parent, base); await parent.take(tmp, into); } finally { parent.close(); }
     const relDir = path.posix.join(path.posix.dirname(rel), into).replace(/^\.\//, "");
     return { folder: relDir, files, bytes };
-  } catch (err) {
+  } catch (err) { throw refusal(err, signal); } finally {
     await rm(tmp, { recursive: true, force: true }); // not in one go: thousands of files and folders may be there
-    throw refusal(err, signal);
   }
 }
 

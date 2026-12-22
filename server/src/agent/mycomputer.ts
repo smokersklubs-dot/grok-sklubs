@@ -15,7 +15,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 import { commandStops } from "../commandstop.js";
 import { FILE_ACCESS_ALSO, FILE_ACCESS_CARD, fileAccess, fileAccessKey } from "../fileaccess.js";
 import { noteWindows, retryLine, titleOfWindow, windowIdArg } from "./mywindows.js"; import { allBotsControl, botDevice } from "../computershare.js"; import { takeComputer } from "./computerqueue.js"; // one computer for all the bots of the account
-import { mkdirSync, writeFileSync } from "node:fs"; import path from "node:path"; import { resolveInWorkspace } from "../computer.js"; // platform item 11 (mediaResult)
+import path from "node:path"; import { inLibrary } from "../computer.js"; // platform item 11 (mediaResult)
 
 /**
  * "mycomputer": the bot uses one of the user's own computers through Sklubot Relais (relay.ts, protocol in
@@ -296,14 +296,12 @@ export const failed = (c: ToolContext, t: Target, r: RelayResult): ToolOutput =>
 
 /** Takes a screenshot of the computer: the picture for the model, and the scale for later clicks. */
 /** Platform item 11: a picture from the owner's computer is shown to the model; a PDF is copied into the bot's library. */
-function mediaResult(c: ToolContext, name: string, m: { mime?: string; data?: string }): ToolOutput {
+export function mediaResult(c: ToolContext, name: string, m: { mime?: string; data?: string }): ToolOutput {
   const data = typeof m.data === "string" ? m.data : "";
   if (!data || data.length > 4.5 * 1024 * 1024) return { content: "That file could not be read (empty or over 3 MB).", isError: true };
   if (m.mime === "application/pdf") {
     const rel = `from-computer/${path.basename(name).replace(/[^\w. -]+/g, "_").slice(0, 120) || "file.pdf"}`;
-    const full = resolveInWorkspace(c.bot.id, rel);
-    mkdirSync(path.dirname(full), { recursive: true });
-    writeFileSync(full, Buffer.from(data, "base64"));
+    inLibrary(c.bot.id, rel, (folder, file) => folder.write(file, Buffer.from(data, "base64")), true);
     return { content: `${name}: a PDF, copied into your library as ${rel} (open it there with your tools).`, summary: clip(name, 60) };
   }
   if (!/^image\/(png|jpeg|gif|webp)$/.test(String(m.mime))) return { content: "That kind of file cannot be shown.", isError: true };
