@@ -118,6 +118,7 @@ test("a shared team file, a skill's header, an .env file or a claim: a long run 
   assert.deepEqual([f.meta.title, f.bots[0].name, f.bots[0].skills[0].name], ["Mon équipe", "Léa", "Tri # A"]);
   assert.deepEqual(parseEnv("A = b   # c\nB=d#e"), [{ name: "A", value: "b" }, { name: "B", value: "d#e" }]);
   assert.deepEqual(memoryFacts("Note :\n\n  - un fait\n\n\n- deux faits"), ["Note :", "un fait", "deux faits"]);
+  assert.deepEqual(memoryFacts("Note :\n# \n- un fait\n## Titre  \n- deux faits"), ["Note :", "un fait", "deux faits"]);
   assert.equal(normalize("Le « rendez-vous » -- d'Anne... "), "le rendez-vous d'anne");
   assert.deepEqual(sectionsOf("avant\n#  Un # titre ##  \nx\n##### trop bas\n#### b\ny").map((p) => p.title), ["Introduction", "Un # titre", "b"]);
   assert.equal(toTelegramHtml("  ###  Un # titre ##  \n#sans\n# #"), "<b>Un # titre</b>\n#sans\n<b>#</b>");
