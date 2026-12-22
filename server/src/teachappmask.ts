@@ -123,7 +123,7 @@ export async function appSecretBoxes(botId: string, run: typeof docker = docker)
     if (SECRET_WINDOW.test(w.title)) { out.push(whole); continue; }
     try {
       const crop = `${w.w}x${w.h}+${w.x}+${w.y}`;
-      const r = await run(["exec", name, "sh", "-c", `command -v tesseract >/dev/null || exit 40; DISPLAY=:1 import -silent -window root -crop ${crop} png:- 2>/dev/null | tesseract stdin stdout -l fra+eng tsv 2>/dev/null`], { timeoutMs: 12_000 });
+      const r = await run(["exec", name, "sh", "-c", `command -v tesseract >/dev/null || exit 40; DISPLAY=:1 import -silent -window root -crop ${crop} png:- 2>/dev/null | OMP_THREAD_LIMIT=1 timeout -k 2 10 tesseract stdin stdout -l fra+eng tsv 2>/dev/null`], { timeoutMs: 12_000 });
       if (r.code !== 0 || !r.stdout.length) { out.push(whole); continue; }
       out.push(...secretWordBoxes(r.stdout.toString("utf8"), w.x, w.y));
     } catch { out.push(whole); }
