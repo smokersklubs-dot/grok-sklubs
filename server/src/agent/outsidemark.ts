@@ -54,9 +54,9 @@ export function openingOf(t: HistoryTurn): string {
 }
 
 // ── Addresses the conversation already holds ─────────────────────────────────
-/** Addresses given by a page's links, a search, an app, or opened before; what the web's pages said. */
-export interface Seen { links: Set<string>; hosts: Set<string>; texts: string[] }
-export const newSeen = (): Seen => ({ links: new Set(), hosts: new Set(), texts: [] });
+/** Addresses given by a page's links, a search, an app, or opened before; what the web's pages said; hosts a command approved in this turn sent data to. */
+export interface Seen { links: Set<string>; hosts: Set<string>; texts: string[]; sent: Set<string> }
+export const newSeen = (): Seen => ({ links: new Set(), hosts: new Set(), texts: [], sent: new Set() });
 
 /** The same address whatever its fragment, its last slash or its « &amp; ». */
 export function sameAddress(raw: string): string {
@@ -108,6 +108,7 @@ export function seenBy(turn: Pick<Turn, "bot" | "generation" | "thread" | "remot
   const seen = newSeen();
   for (const l of turn.seen?.links ?? []) seen.links.add(l);
   for (const h of turn.seen?.hosts ?? []) seen.hosts.add(h);
+  for (const h of turn.seen?.sent ?? []) seen.sent.add(h);
   seen.texts.push(...(turn.seen?.texts ?? []));
   for (const u of turn.appUrls ?? []) add(seen, u);
   const calls = new Map<string, { name: string; input: Record<string, unknown> }>();

@@ -4,18 +4,19 @@ import { checkShare } from "../sharecheck.js";
 import { clip, pages, policies } from "../store.js";
 import { carriesData } from "./addressdata.js";
 import { findQuote, floorReason, ground, normalize, QUOTE_ARG, targetNamed, userWordsFor } from "./grounding.js";
-import { hostOf } from "./links.js";
+import { hostOf, hostsIn } from "./links.js";
 import type { Turn, Verdict } from "./loop.js";
-import { conversationMarked, openingOf, outsideText, sameAddress, seenBy, type Seen } from "./outsidemark.js";
+import { conversationMarked, marked, newSeen, openingOf, outsideText, sameAddress, seenBy, type Seen } from "./outsidemark.js";
+import { outgoing } from "./shellsend.js";
 
 /**
  * What a bot asks about once it has read outside content, which may be trying to steer it: to send data to an address of
  * its choosing, or to plant instructions where the bot or its teammates will find them later.
  *
  *   in the turn that read it (Turn.tainted)       taintVerdict: opening another site, carrying what it read further, an
- *                                                 address that carries data;
+ *                                                 address or a command that sends data out;
  *   later in the same conversation (outsidemark)  carriedVerdict: only what carries it further, a write to an app, an
- *                                                 address that carries data, and only when the owner's
+ *                                                 address or a command that sends data out, and only when the owner's
  *                                                 own words do not ask for it. Opening a page, looking in the notes and
  *                                                 the rest of the work go on as in a fresh conversation.
  */
@@ -38,6 +39,7 @@ const carryAsk = (turn: Turn, name: string) => {
   return ask(turn, name, tr(loc, "{bot} has read outside content (a page, a search, an app). Allow it to {action}?", { bot: turn.bot.name, action }), action);
 };
 const OPENS = new Set(["web_fetch", "browser_open", "media_save"]);
+const RUNS: Record<string, string> = { shell_run: "command", run_code: "code" };
 
 /** In a turn that read outside content: what must ask, under which permission key. Null: nothing extra to ask. */
 export function taintVerdict(turn: Turn, call: ToolUseBlock): Verdict | null {
@@ -56,6 +58,7 @@ export function taintVerdict(turn: Turn, call: ToolUseBlock): Verdict | null {
   }
   if (call.name === "conversation_search")
     return call.input.scope === "everyone" ? ask(turn, "conversation_search: everyone", tr(loc, "{bot} has read outside content. Allow it to search every bot's conversations?", { bot }), tr(loc, "search every bot's conversations"), { fixed: true }) : null;
+  if (RUNS[call.name]) return commandVerdict(turn, call);
   return CARRIES_FURTHER[call.name] ? carryAsk(turn, call.name) : null;
 }
 
@@ -64,8 +67,9 @@ export function carriedVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   if (v.kind !== "allow" || turn.tainted) return v;
   const remote = turn.remote.get(call.name), builtin = turn.builtin.get(call.name);
   const writes = remote ? (remote.native ? !["read", "safe"].includes(remote.native.risk) : !remote.readOnly) : call.name === "api_send" || !!builtin?.appWrite;
-  if (!writes && !(builtin && (OPENS.has(call.name) || CARRIES_FURTHER[call.name])) || !conversationMarked(turn)) return v;
+  if (!writes && !(builtin && (OPENS.has(call.name) || RUNS[call.name] || CARRIES_FURTHER[call.name])) || !conversationMarked(turn)) return v;
   if (OPENS.has(call.name)) return dataVerdict(turn, String(call.input.url ?? "")) ?? v;
+  if (RUNS[call.name]) return commandVerdict(turn, call) ?? v;
   if (ownerAsked(turn, call)) return v;
   if (!writes) return carryAsk(turn, call.name) ?? v;
   const loc = turn.user.locale;
@@ -79,7 +83,7 @@ export function carriedVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   return ask(turn, remote ? `${remote.connectorName}: ${remote.remoteName}` : call.name === "api_send" ? `api_send: ${app}` : call.name, title, reason, stranger ? { once: true } : {}) ?? v;
 }
 
-// ── Addresses that carry data ────────────────────────────────────────────────────
+// ── Addresses and commands that send data ────────────────────────────────────
 /** What the checks of an address know: what the conversation holds, and the owner's current request. */
 function addressFacts(turn: Turn, seen: Seen, host: string) {
   const said = lastWords(turn);
@@ -94,12 +98,47 @@ function addressFacts(turn: Turn, seen: Seen, host: string) {
   };
 }
 /** An address the bot composed that carries information, as opposed to a link it was given: the card shows it whole. */
-function dataVerdict(turn: Turn, url: string): Verdict | null {
-  const host = hostOf(url), seen = seenBy(turn);
+function dataVerdict(turn: Turn, url: string, seen = seenBy(turn)): Verdict | null {
+  const host = hostOf(url);
   if (!host || seen.links.has(sameAddress(url)) || !carriesData(url, addressFacts(turn, seen, host))) return null;
   const loc = turn.user.locale;
   return ask(turn, `web data: ${host}`, tr(loc, "{bot} has read outside content. Allow it to open an address of {host} that carries information?", { bot: turn.bot.name, host }),
     tr(loc, "open an address of {host} that carries information", { host }), { fixed: true, note: tr(loc, "Full address: {url}", { url: clip(url, 6000) }) });
+}
+
+/** Where a command (or a script) would send something the owner has not settled: "" when it does not say where. Null: nowhere. */
+function sendsTo(turn: Turn, call: ToolUseBlock): { host: string } | { url: string } | null {
+  const o = outgoing(String(call.input[RUNS[call.name]] ?? ""), call.name === "run_code");
+  if (!o.network) return null;
+  const seen = seenBy(turn);
+  const words = userWordsFor(turn.bot, turn.thread).map((w) => w.text).join("\n");
+  const cited = new Set(hostsIn(words));
+  // Named by the owner ("github.com", or just "GitHub"), or read in this conversation.
+  const named = (host: string) => { const brand = host.split(".").at(-2) ?? ""; return cited.has(host) || (brand.length >= 4 && targetNamed(brand, normalize(words))); };
+  const read = (host: string) => turn.hosts.has(host) || seen.hosts.has(host);
+  const asked = (kind: "data" | "push" | "deploy") => kind !== "data" && says(words, kind);
+  const away = o.sends.find((s) => !(s.host ? seen.sent.has(s.host) || named(s.host) || read(s.host) : asked(s.kind)))
+    // To a site it only read, a body is looked at like an address of that site (#3): the site may be the one steering it.
+    ?? o.sends.find((s) => s.host && s.body && !named(s.host) && !seen.sent.has(s.host) && carriesData(`https://${s.host}/?q=${encodeURIComponent(s.body)}`, addressFacts(turn, seen, s.host)));
+  if (away) return { host: away.host };
+  if (o.reads && !(o.sends.length && o.sends.every((s) => !s.host && asked(s.kind)))) return { host: o.sends.find((s) => s.host)?.host ?? hostOf(o.urls[0]) };
+  const url = o.urls.find((u) => dataVerdict(turn, u, seen));
+  return url ? { url } : null;
+}
+/** The card of a command that would send something out: see shellsend.ts. A first barrier, on the command's words. */
+function commandVerdict(turn: Turn, call: ToolUseBlock): Verdict | null {
+  const to = sendsTo(turn, call);
+  if (!to) return null;
+  if ("url" in to) return dataVerdict(turn, to.url);
+  const loc = turn.user.locale, bot = turn.bot.name, host = to.host;
+  return ask(turn, host ? `shell send: ${host}` : "shell send", host ? tr(loc, "{bot} has read outside content. Allow it to run a command that sends something to {host}?", { bot, host }) : tr(loc, "{bot} has read outside content. Allow it to run a command that sends something out?", { bot }),
+    tr(loc, "run a command that sends something out"), { fixed: true, ...(host ? {} : { once: true }), note: clip(String(call.input[RUNS[call.name]] ?? ""), 6000) });
+}
+/** A command that ran although it asks was approved: more of the same to that site needs no new card in this turn. */
+export function noteCommand(turn: Turn, call: ToolUseBlock): void {
+  if (!RUNS[call.name] || !marked(turn)) return;
+  const to = sendsTo(turn, call);
+  if (to && "host" in to && to.host) (turn.seen ??= newSeen()).sent.add(to.host);
 }
 
 // ── The owner's own words ────────────────────────────────────────────────────
@@ -121,7 +160,9 @@ const WORDS = {
   learn: list("competence|skill|methode|procedure|marche a suivre|apprend|method|learn|habilidad|aprend|metodo|fahigkeit|lern|impar|habilidade|技能|学|方法|スキル|手順|覚え|مهارة|تعلم|कौशल|सीख"),
   help: list("delegu|assistant|en parallele|arriere-plan|arriere plan|sous-tache|helper|delegate|background|in parallel|ayudante|segundo plano|en paralelo|delega|helfer|hintergrund|parallel|aiutante|ajudante|助手|后台|并行|アシスタント|バックグラウンド|並行|مساعد|الخلفية|सहायक"),
   send: list("envoie|envoy|send|poste|inscri|enregistre|reserve|register|book|envia|registr|schick|sende|invia|prenota|reserv|发送|登记|预订|送って|登録|予約|أرسل|سجل|احجز|भेज|दर्ज|बुक"),
+  push: list("pousse|push|depot|depose|repo$|commit|github|gitlab|pull request|pr$|issue|gist|release|推送|プッシュ|ادفع|पुश"),
   goOn: list("oui$|ok$|okay$|vas-y$|vas y|go$|continue|poursui|fais-le$|d'accord|yes$|yep$|sure$|go on|go ahead|do it|si$|dale$|vale$|continua|sigue|ja$|weiter|mach weiter|avanti|sim$|继续|好的|可以|是的|はい|続けて|お願い|نعم|تابع|हाँ|जारी"),
+  deploy: list("publi|deploi|deploy|mets en ligne|mettre en ligne|mise en ligne|livre$|release|put online|go live|desplieg|despliega|veroffentlich|pubblic|implant|发布|部署|上线|公開|デプロイ|انشر|प्रकाशित|डिप्लॉय"),
 };
 type WordKey = keyof typeof WORDS;
 const said = (text: string, w: string) => (w.endsWith("$") ? ` ${text} `.includes(` ${w.slice(0, -1)} `) : /^[a-z]/.test(w) ? ` ${text}`.includes(` ${w}`) || text.includes(`'${w}`) : text.includes(w));
