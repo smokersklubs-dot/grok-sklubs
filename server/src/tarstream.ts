@@ -126,10 +126,14 @@ export async function* tarStream(entries: AsyncIterable<TarEntry> | Iterable<Tar
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────
+/** The archive itself is at fault (damaged, cut short): not the disk it is written to. */
+export class TarError extends Error {}
 export interface TarReadEntry { name: string; type: "file" | "dir" | "symlink" | "other"; mode: number; mtime: number; uid: number; gid: number; size: number; linkname: string }
+/** Where the bytes of one entry go. */
+export interface TarSink { write(chunk: Buffer): void | Promise<void>; end(): void | Promise<void> }
 export interface TarHandler {
   /** A new entry. Return a sink for its bytes (files only), or nothing to skip them. */
-  entry(e: TarReadEntry): { write(chunk: Buffer): void | Promise<void>; end(): void | Promise<void> } | void | Promise<{ write(chunk: Buffer): void | Promise<void>; end(): void | Promise<void> } | void>;
+  entry(e: TarReadEntry): TarSink | void | Promise<TarSink | void>;
 }
 
 const readOctal = (b: Buffer, off: number, len: number) => {
@@ -139,30 +143,41 @@ const readOctal = (b: Buffer, off: number, len: number) => {
   return s ? parseInt(s, 8) : 0;
 };
 const cstr = (b: Buffer, off: number, len: number) => { const end = b.indexOf(0, off); return b.toString("utf8", off, end >= 0 && end < off + len ? end : off + len); };
-function parsePax(body: Buffer): Record<string, string> {
-  const out: Record<string, string> = {};
-  let i = 0;
-  while (i < body.length) {
+/** The bytes before a run of `last` at the end (a loop: on a long text, /x+$/ would start over at each x). */
+const without = (b: Buffer, last: number) => { let end = b.length; while (end > 0 && b[end - 1] === last) end--; return b.toString("utf8", 0, end); };
+/** A length the reader will count down: a whole number of bytes, or the archive is refused (the count would have no end). */
+function byteCount(n: number): number {
+  if (!Number.isSafeInteger(n) || n < 0) throw new TarError("This archive is damaged (unreadable size).");
+  return n;
+}
+function headerSize(h: Buffer): number {
+  if (!(h[124] & 0x80) && !/^[0-7]*$/.test(h.toString("ascii", 124, 136).replace(/\0.*$/s, "").trim())) return byteCount(NaN);
+  return byteCount(readOctal(h, 124, 12));
+}
+/** The records we use of a pax header: "<length> <key>=<value>\n", where the length is the whole record's. */
+interface Pax { path?: string; linkpath?: string; size?: string }
+function readPax(body: Buffer, into: Pax): void {
+  for (let i = 0; i < body.length;) {
     const sp = body.indexOf(0x20, i);
-    if (sp < 0) break;
-    const len = parseInt(body.toString("ascii", i, sp), 10);
-    if (!len) break;
+    const digits = sp > i && sp - i <= 10 ? body.toString("ascii", i, sp) : "";
+    const len = /^\d+$/.test(digits) ? Number(digits) : 0;
+    // A record is longer than its own length field and ends inside the header: every turn moves forward.
+    if (len <= digits.length + 1 || i + len > body.length) throw new TarError("This archive is damaged (unreadable extended header).");
     const rec = body.toString("utf8", sp + 1, i + len - 1);
-    const eq = rec.indexOf("=");
-    if (eq > 0) out[rec.slice(0, eq)] = rec.slice(eq + 1);
+    const eq = rec.indexOf("="), key = rec.slice(0, eq);
+    if (eq > 0 && (key === "path" || key === "linkpath" || key === "size")) into[key] = rec.slice(eq + 1);
     i += len;
   }
-  return out;
 }
 
-/** A Writable that parses a tar stream and hands each entry to `handler`. Fails on a bad checksum or a truncated archive. */
+/** A Writable that parses a tar stream and hands each entry to `handler`. Fails on a bad checksum, an unreadable size or a truncated archive. */
 export function tarReader(handler: TarHandler): Writable {
   let buf: Buffer = Buffer.alloc(0);
   let mode: "header" | "body" | "end" = "header";
   let bodyKind: "file" | "pax" | "longname" | "skip" = "skip";
   let left = 0, padAfter = 0, skip = 0, zeroBlocks = 0;
-  let sink: { write(c: Buffer): void | Promise<void>; end(): void | Promise<void> } | void;
-  let pax: Record<string, string> = {};
+  let sink: TarSink | void;
+  let pax: Pax = {};
   let meta: Buffer[] = [];
   let longName: string | null = null;
   const drive = async () => {
@@ -172,8 +187,8 @@ export function tarReader(handler: TarHandler): Writable {
       if (mode === "body") {
         if (left === 0) {
           if (bodyKind === "file" && sink) await sink.end();
-          if (bodyKind === "pax") pax = { ...pax, ...parsePax(Buffer.concat(meta)) };
-          if (bodyKind === "longname") longName = Buffer.concat(meta).toString("utf8").replace(/\0+$/, "");
+          if (bodyKind === "pax") readPax(Buffer.concat(meta), pax);
+          if (bodyKind === "longname") longName = without(Buffer.concat(meta), 0);
           sink = undefined; meta = [];
           mode = "header"; skip = padAfter; padAfter = 0;
           continue;
@@ -193,20 +208,18 @@ export function tarReader(handler: TarHandler): Writable {
       zeroBlocks = 0;
       let sum = 0;
       for (let i = 0; i < BLOCK; i++) sum += i >= 148 && i < 156 ? 0x20 : h[i];
-      if (sum !== readOctal(h, 148, 8)) throw new Error("This archive is damaged (bad tar header checksum).");
+      if (sum !== readOctal(h, 148, 8)) throw new TarError("This archive is damaged (bad tar header checksum).");
       const type = String.fromCharCode(h[156] || 0x30);
-      let size = readOctal(h, 124, 12);
-      const begin = (kind: typeof bodyKind, n: number) => { mode = "body"; bodyKind = kind; left = n; padAfter = n % BLOCK ? BLOCK - (n % BLOCK) : 0; meta = []; };
-      if (type === "x") { begin("pax", size); continue; }
-      if (type === "g") { begin("skip", size); continue; }
-      if (type === "L") { begin("longname", size); continue; }
+      const begin = (kind: typeof bodyKind, n: number) => { mode = "body"; bodyKind = kind; left = byteCount(n); padAfter = n % BLOCK ? BLOCK - (n % BLOCK) : 0; meta = []; };
+      if (type === "x" || type === "L") { begin(type === "x" ? "pax" : "longname", headerSize(h)); continue; }
+      if (type === "g") { begin("skip", headerSize(h)); continue; }
       const prefix = h.subarray(257, 262).toString("ascii") === "ustar" ? cstr(h, 345, 155) : "";
       let name = longName ?? pax.path ?? (prefix ? `${prefix}/${cstr(h, 0, 100)}` : cstr(h, 0, 100));
-      if (pax.size) size = Number(pax.size);
+      const size = pax.size ? byteCount(/^\d+$/.test(pax.size) ? Number(pax.size) : NaN) : headerSize(h);
       const linkname = pax.linkpath ?? cstr(h, 157, 100);
       pax = {}; longName = null;
       const kind = type === "0" || type === "7" ? "file" : type === "5" ? "dir" : type === "2" ? "symlink" : "other";
-      if (kind === "dir") name = name.replace(/\/+$/, "");
+      if (kind === "dir") name = without(Buffer.from(name), 0x2f);
       const dataLen = kind === "file" || kind === "other" ? size : 0;
       sink = await handler.entry({ name, type: kind, mode: readOctal(h, 100, 8), uid: readOctal(h, 108, 8), gid: readOctal(h, 116, 8), mtime: readOctal(h, 136, 12), size: dataLen, linkname });
       begin(kind === "file" ? "file" : "skip", dataLen);
@@ -219,7 +232,7 @@ export function tarReader(handler: TarHandler): Writable {
     async final(cb) {
       try {
         await drive();
-        if (mode !== "end") throw new Error("This archive is truncated (no end marker).");
+        if (mode !== "end") throw new TarError("This archive is truncated (no end marker).");
         cb();
       } catch (err) { cb(err as Error); }
     },
