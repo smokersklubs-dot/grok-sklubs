@@ -3327,6 +3327,7 @@ export const ja: Record<string, string> = {
   "The project folder's git settings contain “{key}”, which Sklubot does not run for safety. Remove it, then retry.": "プロジェクトフォルダーの git 設定に「{key}」があり、安全のため Sklubot は実行しません。削除してから、もう一度試してください。",
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "プロジェクトフォルダーが {repo} を指していません（origin は「{origin}」）。何も送っていません。",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "リポジトリの ID（名前とメール）が設定されていません。タスクかクローンで設定してから、もう一度試してください。",
+  "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "プロジェクトフォルダーに個別の git ファイルが多すぎます。ボットにそのフォルダーで「git gc」を実行するよう頼んでから、もう一度お試しください。",
   "The project folder has no commit yet.": "プロジェクトフォルダーにはまだコミットがありません。",
   "Git is not installed on this server: nothing was changed.": "このサーバーには Git がインストールされていません。何も変更されていません。",
   "Worktrees are not available on this server.": "このサーバーでは worktree を使えません。",

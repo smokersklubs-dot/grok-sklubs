@@ -2585,6 +2585,7 @@ export const es: Record<string, string> = {
   "The project folder's git settings contain “{key}”, which Sklubot does not run for safety. Remove it, then retry.": "Los ajustes de git de la carpeta del proyecto contienen «{key}», que Sklubot no ejecuta por seguridad. Quítalo y vuelve a intentarlo.",
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "La carpeta del proyecto no apunta a {repo} (su origen es «{origin}»): no se ha enviado nada.",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "La identidad del repositorio (nombre y correo) no está definida: defínela en la tarea o en el clon y vuelve a intentarlo.",
+  "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "La carpeta del proyecto guarda demasiados archivos de git sueltos: pide al bot que ejecute «git gc» en ella y vuelve a intentarlo.",
   "The project folder has no commit yet.": "La carpeta del proyecto todavía no tiene ningún commit.",
   "Git is not installed on this server: nothing was changed.": "Git no está instalado en este servidor: no se ha cambiado nada.",
   "Worktrees are not available on this server.": "Los worktrees no están disponibles en este servidor.",

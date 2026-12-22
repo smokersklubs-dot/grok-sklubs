@@ -2585,6 +2585,7 @@ export const zh: Record<string, string> = {
   "The project folder's git settings contain “{key}”, which Sklubot does not run for safety. Remove it, then retry.": "项目文件夹的 git 设置包含“{key}”，出于安全考虑 Sklubot 不会运行它。请移除后重试。",
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "项目文件夹没有指向 {repo}（它的 origin 是“{origin}”）：什么都没发送。",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "仓库身份（名称和邮箱）没有设置：请在任务或克隆中设置，然后重试。",
+  "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "项目文件夹中零散的 git 文件过多：请让机器人在其中运行“git gc”，然后重试。",
   "The project folder has no commit yet.": "项目文件夹还没有提交。",
   "Git is not installed on this server: nothing was changed.": "这台服务器没有安装 Git：没有做任何更改。",
   "Worktrees are not available on this server.": "这台服务器不支持 worktree。",
