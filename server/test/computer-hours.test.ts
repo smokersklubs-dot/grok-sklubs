@@ -12,7 +12,7 @@ process.env.NO_SCHEDULER = "1";
 const ch = await import("../src/computerhours.js");
 const { bots, users, rows } = await import("../src/store.js");
 const { config } = await import("../src/config.js");
-const { installId } = await import("../src/installowner.js");
+const { installId, ownerOf } = await import("../src/installowner.js");
 
 const lea = users.create("hours@example.com", "Léa", "x", "fr");
 const bot = bots.create(lea.id, { name: "Horace", autonomy: "balanced" });
@@ -76,6 +76,12 @@ test("L95: hosted mode — the operator's cap applies to customers (the lower of
     assert.equal(ch.capOf(cust.id), 10);
   } finally { delete process.env.HOSTED_MODE; delete process.env.COMPUTER_HOURS_MONTH; }
   assert.equal(ch.capOf(cust.id), 20, "self-hosted: the owner's own cap only");
+});
+
+test("a computer made before the installation label is told by the folder it mounts, also when Docker Desktop names it by its own path", () => {
+  const library = `${config.workspaceDir}/bot_1`.replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`).replaceAll("\\", "/");
+  for (const before of ["", "/host_mnt", "/run/desktop/mnt/host"]) assert.equal(ownerOf("", `sklubot-home-bot_1,${before}${library}`), "here", before);
+  for (const other of [`/autre${library}`, `/host_mnt/autre${library}`, "sklubot_data"]) assert.equal(ownerOf("", `sklubot-home-bot_1,${other}`), "elsewhere", other);
 });
 
 test("L95: running computers no bot owns are stopped (never removed), after an hour; known and stopped ones are left", async () => {
