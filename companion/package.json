@@ -33,7 +33,7 @@
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win:zip": "electron-builder --win zip --publish never",
     "icons": "electron scripts/make-icons.js",
-    "postinstall": "node scripts/patch-plist-interop.cjs"
+    "postinstall": "node scripts/patch-plist-interop.cjs && node scripts/patch-node-pty-cleanup.cjs"
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",

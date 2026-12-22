@@ -66,10 +66,13 @@ jobs:
           cache-dependency-path: companion/package-lock.json
       - name: Install exact lock with Windows native prebuilds
         run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Apply exact-version native cleanup patch
+        run: node scripts/patch-node-pty-cleanup.cjs
       - name: Real Windows ConPTY (fail if unavailable)
+        timeout-minutes: 5
         env:
           SKLUBOT_WINDOWS_TERMINAL_TEST: '1'
-        run: node --test test/windows-terminal.test.js test/unit/local-windows-pty.test.js
+        run: node --test test/windows-terminal.test.js test/unit/local-windows-pty.test.js test/unit/node-pty-cleanup.test.js
 
   test-linux:
     runs-on: ubuntu-24.04
