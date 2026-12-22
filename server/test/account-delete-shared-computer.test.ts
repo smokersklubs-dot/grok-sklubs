@@ -40,7 +40,11 @@ switch (a[0]) {
     const n = a[a.indexOf("--name") + 1], labels = {};
     a.forEach((x, i) => { if (x === "--label") { const [k, ...v] = a[i + 1].split("="); labels[k] = v.join("="); } });
     for (const x of a) { const m = /(?:^|src=)(sklubot-home-[A-Za-z0-9_-]+)/.exec(x); if (m) fs.writeFileSync(path.join(vols, m[1]), ""); }
-    fs.writeFileSync(path.join(dir, n), JSON.stringify({ labels })); out("id");
+    fs.writeFileSync(path.join(dir, n), JSON.stringify({ labels }));
+    // The bot was deleted meanwhile: Docker 29.9 has made the container and its volume, then cannot start it, its folder being gone.
+    const link = a.find((x) => x.endsWith(":/run/sklubot:ro"))?.split(":")[0];
+    if (link && !fs.existsSync(link)) { process.stderr.write("docker: Error response from daemon: cannot access path " + link + ": no such file or directory\\n"); process.exit(127); }
+    out("id");
   }
   case "rm": fs.rmSync(path.join(dir, a[a.length - 1]), { force: true }); out("");
   case "inspect": { const c = read(a[a.length - 1]); if (!c) { process.stderr.write("No such object\\n"); process.exit(1); } out(a[2].includes("Labels") ? JSON.stringify(c.labels) : "true"); }

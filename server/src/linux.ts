@@ -739,8 +739,9 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
           await leaveLostNetwork(key); // Docker leaves the container it could not start
           r = await docker(computerRunArgs(key, { libraries, team, quota: quotaSupport ? quota : [] }), { timeoutMs: 120_000 });
         }
-        if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
+        // Wiped meanwhile: erased even when it could not start (its folders are gone): Docker leaves the container and volume it had made.
         if (wipedStarting.has(key)) { await eraseComputer(key); throw new ComputerWipedError(); }
+        if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
         madeWith.set(key, spec);
         // Made without the team folder after having had it: the empty folder its mount left in the home volume goes
         // (rmdir only removes an empty one), so the bot does not mistake it for the shared folder.
