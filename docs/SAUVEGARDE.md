@@ -317,7 +317,10 @@ données et écrit `manifest.json` et `secrets.env` (droits 600) dans le dossier
   a besoin de l'ancienne clé : mets-la derrière la nouvelle (`k2:<nouvelle>,k1:<ancienne>`), redémarre, puis
   `rotatekey.js` rechiffre tout sous la nouvelle (docs/DEPLOIEMENT.md, « Clé de données »).
 - Une clé absente ou fausse ne fait rien planter : la valeur concernée se lit comme vide, et le journal dit une fois
-  laquelle manque (« A secret was sealed with the data key "k1", which is no longer in DATA_KEYS… »).
+  laquelle manque (« A secret was sealed with the data key "k1", which is no longer in DATA_KEYS… »). Au démarrage, le
+  serveur essaie quelques valeurs de chaque sorte : si une clé n'en ouvre (presque) aucune, il démarre quand même, l'écrit
+  en gros dans son journal (« ATTENTION : des secrets enregistrés ne s'ouvrent pas… ») et `/api/health` passe en
+  « degraded » (`secrets_unreadable`). Remets la bonne clé **avant** de ressaisir quoi que ce soit.
 
 ## Vérifié
 

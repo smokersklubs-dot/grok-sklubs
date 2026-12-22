@@ -55,9 +55,9 @@ export const JSON_FIELDS: { table: string; column: string; keys: string[]; label
 export interface LocationReport { where: string; label: string; total: number; current: number; resealed: number; unreadable: number; byKey: Record<string, number> }
 export interface RotationReport { dryRun: boolean; newKey: string; keys: string[]; total: number; current: number; resealed: number; unreadable: number; locations: LocationReport[]; problems: string[] }
 
-const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
+export const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
-function sealedColumns(db: DatabaseSync): { table: string; column: string }[] {
+export function sealedColumns(db: DatabaseSync): { table: string; column: string }[] {
   const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
   const out: { table: string; column: string }[] = [];
   for (const t of tables) for (const c of db.prepare(`PRAGMA table_info(${quote(t)})`).all() as { name: string }[]) if (c.name.endsWith("_enc")) out.push({ table: t, column: c.name });

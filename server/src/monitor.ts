@@ -5,6 +5,7 @@ import { computerKind } from "./computer.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { schedulerBeat } from "./scheduler.js";
+import { sealedCheck } from "./sealedcheck.js";
 import { budgetEur, hostedMode, hostedOverBudget, subscriptions } from "./hosted.js";
 
 /**
@@ -20,6 +21,8 @@ import { budgetEur, hostedMode, hostedOverBudget, subscriptions } from "./hosted
  *    older than 26 h is "degraded". No record at all: "degraded" (no_backup) when backups are expected — in production
  *    (NODE_ENV=production, as in the image) unless BACKUP_EXPECTED=0, or anywhere with BACKUP_EXPECTED=1 — once the
  *    install is older than 26 h (its first account); before that, or when not expected, reported but not counted;
+ *  - secrets: a few stored secrets of each kind open with this server's keys (sealedcheck.ts); "degraded" when they do
+ *    not: SESSION_SECRET or DATA_KEYS is not the one of this data (a restore), so the vault and connections read as empty;
  *  - queue: the oldest work waiting in a bot's queue (pending for more than 2 h is "degraded").
  * The public route returns only ok / degraded / down and the first problem's code; the detail is for the server's owner.
  */
@@ -127,6 +130,19 @@ function checkBackup(): Check {
   return Date.now() - b.at > BACKUP_MAX_AGE_MS ? { state: "degraded", code: "backup_old", detail } : { state: "ok", code: "ok", detail };
 }
 
+let sealed: { at: number; check: Check } | null = null;
+/** Names, key ids and counts only. Kept ten minutes: the keys only change with a restart, the values rarely. */
+function checkSecrets(): Check {
+  if (sealed && Date.now() - sealed.at < 600_000) return sealed.check;
+  let check: Check;
+  try {
+    const r = sealedCheck();
+    check = { state: r.problems.length ? "degraded" : "ok", code: r.problems.length ? "secrets_unreadable" : "ok", detail: { ...r } };
+  } catch (err) { check = { state: "unknown", code: "secrets_unknown", detail: { error: String((err as Error).message).slice(0, 120) } }; }
+  sealed = { at: Date.now(), check };
+  return check;
+}
+
 function checkQueue(): Check {
   const r = q.get<{ oldest: number | null; n: number }>("SELECT MIN(created_at) AS oldest, COUNT(*) AS n FROM bot_queue WHERE status = 'pending'");
   const ageMin = r?.oldest ? Math.round((Date.now() - r.oldest) / 60_000) : 0;
@@ -151,8 +167,8 @@ let running: Promise<HealthReport> | null = null;
 export async function healthReport(maxAgeMs = 5000): Promise<HealthReport> {
   if (cached && Date.now() - cached.at < maxAgeMs) return cached.report;
   running ??= (async () => {
-    const checks: Record<string, Check> = { db: checkDb(), docker: await checkDocker(), disk: checkDisk(), scheduler: checkScheduler(), backup: checkBackup(), queue: checkQueue(), ...(hostedMode() ? { hosted: checkHosted() } : {}) };
-    const order = ["db", "disk", "docker", "scheduler", "queue", "backup"];
+    const checks: Record<string, Check> = { db: checkDb(), docker: await checkDocker(), disk: checkDisk(), scheduler: checkScheduler(), secrets: checkSecrets(), backup: checkBackup(), queue: checkQueue(), ...(hostedMode() ? { hosted: checkHosted() } : {}) };
+    const order = ["db", "disk", "docker", "secrets", "scheduler", "queue", "backup"];
     const down = order.find((k) => checks[k].state === "down");
     const degraded = order.find((k) => checks[k].state === "degraded");
     const report: HealthReport = { status: down ? "down" : degraded ? "degraded" : "ok", code: down ? checks[down].code : degraded ? checks[degraded].code : "ok", at: Date.now(), checks };
@@ -162,4 +178,4 @@ export async function healthReport(maxAgeMs = 5000): Promise<HealthReport> {
   return running;
 }
 /** Tests: forget the cached report. */
-export const resetHealthCache = () => { cached = null; };
+export const resetHealthCache = () => { cached = null; sealed = null; };

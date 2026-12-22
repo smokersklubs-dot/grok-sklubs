@@ -63,7 +63,7 @@ test("the detail is for the owner only", async () => {
   const r = await call("a", "GET", "/health/deep");
   assert.equal(r.status, 200);
   assert.equal(r.json.status, "ok");
-  assert.deepEqual(Object.keys(r.json.checks).sort(), ["backup", "db", "disk", "docker", "queue", "scheduler"]);
+  assert.deepEqual(Object.keys(r.json.checks).sort(), ["backup", "db", "disk", "docker", "queue", "scheduler", "secrets"]);
   assert.equal(r.json.checks.db.state, "ok");
   assert.equal(r.json.checks.docker.state, "off");
   assert.equal(r.json.checks.scheduler.state, "off");
