@@ -8,9 +8,9 @@ import { after, test } from "node:test";
 import { mustRun } from "./require-env.js";
 import { assertDrillCleaned } from "./drill-cleanup.js";
 
-// SK-P0-04 with the real Docker of this machine: deploy/backup.sh (online database copy, a computer's home, secrets
-// encrypted with a passphrase, manifest, rotation) then deploy/restore-drill.sh (isolated project without network,
-// /api/health, counts, one sealed value opened). Everything is made under test names and removed afterwards; the real
+// SK-P0-04 with the real Docker of this machine: deploy/backup.sh (online database copy, a computer's home, manifest,
+// rotation; the whole archive encrypted with a passphrase) then deploy/restore-drill.sh (isolated project without network,
+// /api/health, counts, one sealed value opened) and deploy/restore.sh (wrong passphrase, then the right one). Everything is made under test names and removed afterwards; the real
 // install's volumes (sklubot_data, sklubot-home-*) are never touched.
 // Needs Docker and a Sklubot server image (SKLUBOT_TEST_APP_IMAGE, else "sklubot-server"); skipped cleanly without them
 // (CI builds both the bots' computer image and the server image).
@@ -32,6 +32,9 @@ const SECRET = "drill-secret-drill-secret-drill-secret-0123";
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-drill-"));
 const backups = path.join(root, "backups");
 const pass = path.join(root, "pass.txt");
+const wrong = path.join(root, "wrong.txt");
+const clear = path.join(root, "sklubot-sauvegarde-20250301-030000.tar");
+let latest = "";
 const env = {
   ...process.env, SKLUBOT_BACKUP_DIR: backups, SKLUBOT_BACKUP_PASSPHRASE_FILE: pass, SKLUBOT_DATA_VOLUME: VOL,
   SKLUBOT_APP_IMAGE: IMG, SKLUBOT_HOME_PREFIX: HOMEP, SKLUBOT_ENV_FILE: path.join(root, "no.env"),
@@ -43,7 +46,8 @@ const run = (script: string, args: string[] = [], extra: Record<string, string> 
 after(() => {
   if (skip) return;
   docker("rm", "-f", APP);
-  docker("volume", "rm", "-f", VOL, HOME);
+  const aside = [VOL, HOME].flatMap((v) => docker("volume", "ls", "-q", "--filter", `name=^avant-restauration-.*-${v}$`).stdout.trim().split("\n").filter(Boolean));
+  docker("volume", "rm", "-f", VOL, HOME, ...aside);
 });
 
 const SEED = `
@@ -78,25 +82,30 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
   const b = run("backup.sh");
   assert.equal(b.status, 0, b.stdout + b.stderr);
   assert.match(b.stdout, /1 compte\(s\), 2 bot\(s\), 5 ligne\(s\)/);
-  assert.match(b.stdout, /chiffrés avec la phrase de passe/);
-  const archives = readdirSync(backups).filter((f) => f.endsWith(".tar")).sort();
+  assert.match(b.stdout, /Archive entière chiffrée avec la phrase de passe/);
+  const archives = readdirSync(backups).filter((f) => f.startsWith("sklubot-sauvegarde-")).sort();
   assert.equal(archives.length, 3, archives.join(" "));
   assert.deepEqual(archives.slice(0, 2), ["sklubot-sauvegarde-20250110-030000.tar", "sklubot-sauvegarde-20250111-030000.tar"]);
-  const latest = path.join(backups, archives[2]);
-  const list = spawnSync("tar", ["tf", latest], { encoding: "utf8" }).stdout;
+  latest = path.join(backups, archives[2]);
+  assert.match(latest, /\.tar\.enc$/);
+  assert.notEqual(spawnSync("tar", ["tf", latest], { encoding: "utf8" }).status, 0, "nobody reads it without the passphrase");
+  // Opened for the checks below. It is also exactly what this script wrote before: a clear .tar whose secrets only are encrypted.
+  assert.equal(spawnSync("openssl", ["enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-pass", `file:${pass}`, "-in", latest, "-out", clear]).status, 0);
+  const list = spawnSync("tar", ["tf", clear], { encoding: "utf8" }).stdout;
   for (const f of ["./manifest.json", "./SHA256SUMS", "./db.sqlite", "./data.tar.gz", "./secrets.env.enc", `./homes/${HOME}.tar.gz`]) assert.ok(list.includes(f), `${f} in the archive`);
   assert.ok(!list.includes("secrets.env\n"), "no clear secrets in the archive");
   assert.ok(!existsSync(path.join(backups, "secrets")), "nothing clear beside it either");
-  const manifest = JSON.parse(spawnSync("tar", ["xOf", latest, "./manifest.json"], { encoding: "utf8" }).stdout);
-  assert.deepEqual([manifest.db.integrity, manifest.db.counts.users, manifest.db.counts.bots, manifest.db.counts.rows, manifest.secrets, manifest.homes], ["ok", 1, 2, 5, "openssl", 1]);
+  const manifest = JSON.parse(spawnSync("tar", ["xOf", clear, "./manifest.json"], { encoding: "utf8" }).stdout);
+  assert.deepEqual([manifest.db.integrity, manifest.db.counts.users, manifest.db.counts.bots, manifest.db.counts.rows, manifest.secrets, manifest.homes, manifest.encrypted], ["ok", 1, 2, 5, "openssl", 1, "openssl"]);
   // The live database is not in the data archive: its consistent copy is db.sqlite.
-  const inner = spawnSync("sh", ["-c", `tar xOf "${latest}" ./data.tar.gz | tar tzf -`], { encoding: "utf8" }).stdout;
+  const inner = spawnSync("sh", ["-c", `tar xOf "${clear}" ./data.tar.gz | tar tzf -`], { encoding: "utf8" }).stdout;
   assert.ok(inner.includes("./workspaces/b1/rapport.txt"));
   assert.ok(!/\.\/sklubot\.db(-wal|-shm)?\n/.test(inner));
   // /api/health reads this.
   const status = JSON.parse(docker("run", "--rm", "-v", `${VOL}:/data`, IMG, "cat", "/data/backup-status.json").stdout);
   assert.equal(status.ok, true);
   assert.equal(status.secrets, "openssl");
+  assert.equal(status.encrypted, "openssl");
   assert.equal(docker("inspect", "-f", "{{.State.Running}} {{.State.Paused}}", APP).stdout.trim(), "true false", "the app kept running");
 
   const d = run("restore-drill.sh");
@@ -108,12 +117,41 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
   assert.ok(readFileSync(path.join(backups, "restore-drill-dernier.txt"), "utf8").includes("RESTAURATION VÉRIFIÉE"));
   assertDrillCleaned(d.stdout, docker);
 
-  // A wrong passphrase: the drill says the key cannot be checked, and fails.
-  const wrong = path.join(root, "wrong.txt");
+  // A wrong passphrase: the archive does not open, the drill says so and fails.
   writeFileSync(wrong, "pas la bonne\n");
   const w = run("restore-drill.sh", [latest], { SKLUBOT_BACKUP_PASSPHRASE_FILE: wrong });
   assert.equal(w.status, 1, w.stdout + w.stderr);
-  assert.match(w.stdout, /secrets de la sauvegarde non ouverts/);
-  assert.match(w.stdout, /NE s'ouvre PAS/);
+  assert.match(w.stdout, /l'archive chiffrée ne s'ouvre pas/);
   assertDrillCleaned(w.stdout, docker);
+});
+
+// An archive made before the whole of it was encrypted (clear .tar, encrypted secrets): still accepted. With a wrong
+// passphrase its secrets stay closed: the drill says the key cannot be checked, and fails.
+test("an older, clear archive still passes the drill", { skip: mustRun("docker", skip) }, () => {
+  const o = run("restore-drill.sh", [clear]);
+  assert.equal(o.status, 0, o.stdout + o.stderr);
+  assert.match(o.stdout, /RESTAURATION VÉRIFIÉE/);
+  assertDrillCleaned(o.stdout, docker);
+  const ow = run("restore-drill.sh", [clear], { SKLUBOT_BACKUP_PASSPHRASE_FILE: wrong });
+  assert.equal(ow.status, 1, ow.stdout + ow.stderr);
+  assert.match(ow.stdout, /secrets de la sauvegarde non ouverts/);
+  assert.match(ow.stdout, /NE s'ouvre PAS/);
+  assertDrillCleaned(ow.stdout, docker);
+});
+
+test("the encrypted archive restores over an install in place; a wrong passphrase moves nothing", { skip: mustRun("docker", skip) }, () => {
+  docker("rm", "-f", APP);
+  const inData = (cmd: string) => docker("run", "--rm", "-v", `${VOL}:/data`, "-v", `${HOME}:/h`, IMG, "sh", "-c", cmd).stdout.trim();
+  inData("echo changé > /data/workspaces/b1/rapport.txt; echo perdu > /h/.config/login; echo depuis > /data/depuis.txt");
+  const asides = () => docker("volume", "ls", "-q", "--filter", `name=^avant-restauration-.*-${VOL}$`).stdout.trim();
+  const rw = run("restore.sh", [latest], { SKLUBOT_BACKUP_PASSPHRASE_FILE: wrong, SKLUBOT_RESTORE_YES: "OUI" });
+  assert.notEqual(rw.status, 0, rw.stdout + rw.stderr);
+  assert.match(rw.stderr, /phrase de passe/);
+  assert.match(rw.stderr, /Rien n'a été changé/);
+  assert.equal(inData("cat /data/workspaces/b1/rapport.txt /h/.config/login /data/depuis.txt"), "changé\nperdu\ndepuis");
+  assert.equal(asides(), "", "nothing was even set aside");
+  const back = run("restore.sh", [latest], { SKLUBOT_RESTORE_YES: "OUI" });
+  assert.equal(back.status, 0, back.stdout + back.stderr);
+  assert.equal(inData("cat /data/workspaces/b1/rapport.txt; echo; cat /h/.config/login; ls /data/depuis.txt 2>/dev/null"), "contenu de la bibliothèque\nconnecté");
+  assert.ok(asides(), "the replaced data is kept aside");
 });

@@ -45,7 +45,7 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   sert que leurs outils (`/mcp/…`) et le relais d'identifiants (`/egress/…`) : ni le port 3000, ni le courrier, ni le
   proxy Docker, ni la voix, ni les autres ordinateurs. Le port web n'a plus du tout `/mcp/` ni `/egress/`.
 - Toutes les données sont dans le volume `sklubot_data` (base, fichiers des bots), plus un volume `sklubot-home-*` par
-  ordinateur. **Sauvegarde** : `deploy/backup.sh` en SSH sur le serveur (copie en ligne, secrets chiffrés, rotation,
+  ordinateur. **Sauvegarde** : `deploy/backup.sh` en SSH sur le serveur (copie en ligne, archive chiffrée, rotation,
   copie distante), exercice de restauration `deploy/restore-drill.sh`, et une tâche planifiée Coolify en complément :
   voir [SAUVEGARDE.md](SAUVEGARDE.md#coolify).
 - Surveillance : `/api/health` (public, rapide) répond `{"ok":true,"status":"ok"|"degraded","code":"…","version":"…","commit":"…","builtAt":"…"}` — `degraded`

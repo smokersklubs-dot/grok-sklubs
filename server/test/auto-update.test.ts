@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,6 +132,28 @@ test("rollback still unhealthy → the backup taken before is restored", { skip:
   assert.match(readFileSync(log, "utf8"), /restore .*sklubot-sauvegarde-\d+\.tar yes=OUI/);
   assert.equal(r.status.result, "error", "still unhealthy after the restore: says so");
   writeFileSync(path.join(root, "bad"), "");
+});
+
+// deploy/backup.sh with an age key: this server cannot open its own archive (….tar.age, the private key is elsewhere), so
+// it hands over a local copy (--copie-locale) that the rollback puts back by itself, and that does not outlive the update.
+test("an archive this server cannot open: the rollback uses the local copy, removed afterwards", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+  const script = path.join(install, "deploy", "backup.sh"), plain = readFileSync(script, "utf8");
+  const dir = path.join(install, "sauvegardes");
+  try {
+    writeFileSync(script, `#!/usr/bin/env bash\nmkdir -p sauvegardes; echo x > sauvegardes/sklubot-sauvegarde-$(date +%s%N).tar.age\n[ "$1" = --copie-locale ] && echo clair > "$2"; echo "backup $(cat VERSION)" >> "${log}"\n`);
+    writeFileSync(path.join(dir, ".avant-mise-a-jour-1.tar"), "left by a power cut");
+    commitAndTag("v1.5.5");
+    writeFileSync(path.join(root, "bad"), "v1.5.5\nv1.3.0\n");
+    writeFileSync(log, "");
+    run();
+    const restored = /restore (\S+) yes=OUI/.exec(readFileSync(log, "utf8"))?.[1] ?? "";
+    assert.match(restored, /\/\.avant-mise-a-jour-\d+\.tar$/, readFileSync(log, "utf8"));
+    assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), [], "no clear copy stays");
+    writeFileSync(path.join(root, "bad"), "");
+    const ok = run();
+    assert.match(ok.status.message, /sklubot-sauvegarde-\d+\.tar\.age/, "the encrypted archive is the one kept and named");
+    assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), []);
+  } finally { writeFileSync(script, plain); writeFileSync(path.join(root, "bad"), ""); }
 });
 
 test("hosted mode: never applied without the operator, only announced", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {

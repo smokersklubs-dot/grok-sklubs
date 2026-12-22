@@ -4,13 +4,13 @@
 #      (modèle de démonstration, ni planificateur, ni courrier, ni ordinateurs Docker) ;
 #   2. données synthétiques (scripts/release/drill-data.mjs) : 3 comptes, 9 bots, messages, souvenirs, compétences,
 #      fichiers envoyés, coffre, 2 pages publiques ; plus 2 « ordinateurs de bot » (volumes relq-home-*) remplis ;
-#   3. sauvegarde avec deploy/backup.sh tel quel, serveur EN MARCHE (secrets chiffrés pour une clé age jetable) ;
+#   3. sauvegarde avec deploy/backup.sh tel quel, serveur EN MARCHE (archive chiffrée en entier pour une clé age jetable) ;
 #   4. perte simulée (serveur arrêté), puis restauration dans une installation VIDE avec deploy/restore.sh TEL QUEL,
 #      réglé sur les noms de l'essai (SKLUBOT_DATA_VOLUME, SKLUBOT_HOME_PREFIX, comme backup.sh) ;
 #   5. démarrage du code actuel sur les données restaurées avec le SESSION_SECRET relu dans l'archive, et contrôles :
 #      nombre de lignes de chaque table, empreinte de chaque fichier, connexion de chaque compte (et refus d'un mauvais
 #      mot de passe), pages publiques, valeurs du coffre déchiffrées, ordinateurs des bots identiques ;
-#   6. essais négatifs : archive abîmée (un octet changé) refusée sans rien toucher ; mauvaise clé age refusée ;
+#   6. essais négatifs : archive abîmée (un octet changé) et mauvaise clé age, refusées sans rien toucher ;
 #   7. restauration PAR-DESSUS une installation en place : l'ancien contenu est gardé de côté (volumes
 #      « avant-restauration-… »), identique à ce qu'il était ; les volumes sklubot-home-* de la machine ne bougent pas.
 # Tout est créé sous RELQ_WORK (dossier jetable) et effacé à la fin (sauf le rapport). Ne touche à AUCUN volume
@@ -100,7 +100,9 @@ t0=$(ms)
 SKLUBOT_ENV_FILE="$W/app.env" SKLUBOT_DATA_VOLUME=relq_src_data SKLUBOT_HOME_PREFIX=relq-home- SKLUBOT_APP_IMAGE="$TOOL" \
   SKLUBOT_BACKUP_AGE_RECIPIENT="$RCPT" bash "$ROOT/deploy/backup.sh" "$W/backups" >"$W/backup.log" 2>&1 || { drill_fail "Le script de sauvegarde a échoué"; cat "$W/backup.log" >&2; exit 1; }
 t1=$(ms)
-ARCH="$(ls -1 "$W"/backups/sklubot-sauvegarde-*.tar | tail -n1)"
+ARCH="$(ls -1 "$W"/backups/sklubot-sauvegarde-*.tar.age | tail -n1)"
+if tar tf "$ARCH" >/dev/null 2>&1; then drill_fail "L'archive s'ouvre sans la clé"; fi
+CLEAR="$W/archive-en-clair.tar"; age -d -i "$W/cle-age.txt" -o "$CLEAR" "$ARCH"   # pour les contrôles ci-dessous seulement
 say "Sauvegarde : $(basename "$ARCH"), $(du -h "$ARCH" | cut -f1), en $(( (t1 - t0) )) ms — $(tail -n2 "$W/backup.log" | head -n1)"
 if grep -q '"ok":true' "$W/src/backup-status.json"; then say "  backup-status.json : ok (lu par /api/health)"
 else drill_fail "backup-status.json ne confirme pas une sauvegarde réussie"; fi
@@ -108,9 +110,9 @@ stop_server
 
 # ── 4. Perte simulée, restauration dans une installation vide ────────────────────────────────────────────────────
 # deploy/restore.sh tel quel, réglé comme backup.sh sur les noms de l'essai (aucune copie modifiée du script).
-restore() { # $1 volume de données, $2 archive
+restore() { # $1 volume de données, $2 archive, $3 clé privée (celle de l'essai par défaut)
   SKLUBOT_ENV_FILE="$W/app.env" SKLUBOT_DATA_VOLUME="$1" SKLUBOT_HOME_PREFIX=relq-home- SKLUBOT_TOOL_IMAGE="$TOOL" \
-    SKLUBOT_APP_IMAGE="$TOOL" SKLUBOT_RESTORE_YES=OUI bash "$ROOT/deploy/restore.sh" "$2"
+    SKLUBOT_APP_IMAGE="$TOOL" SKLUBOT_RESTORE_YES=OUI SKLUBOT_BACKUP_AGE_IDENTITY="${3:-$W/cle-age.txt}" bash "$ROOT/deploy/restore.sh" "$2"
 }
 MACHINE_HOMES="$(docker volume ls -q --filter name=^sklubot-home- | sort | sha256sum | cut -c1-16) ($(docker volume ls -q --filter name=^sklubot-home- | wc -l) volumes)"
 say "Script : deploy/restore.sh tel quel (SKLUBOT_DATA_VOLUME=relq_dst_data, SKLUBOT_HOME_PREFIX=relq-home-)"
@@ -119,7 +121,7 @@ bind_volume relq_dst_data "$W/dst"
 t2=$(ms)
 restore relq_dst_data "$ARCH" >"$W/restore.log" 2>&1 || { drill_fail "La restauration dans l'installation vide a échoué"; cat "$W/restore.log" >&2; exit 1; }
 t3=$(ms)
-RSECRET="$(tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/cle-age.txt" | sed -n 's/^SESSION_SECRET=//p' | tail -n1)"
+RSECRET="$(tar xOf "$CLEAR" ./secrets.env.age | age -d -i "$W/cle-age.txt" | sed -n 's/^SESSION_SECRET=//p' | tail -n1)"
 if [ "$RSECRET" = "$SECRET" ]; then say "Secrets : SESSION_SECRET relu dans l'archive (age) = celui d'origine"
 else drill_fail "Le secret relu dans l'archive ne correspond pas à celui d'origine"; fi
 DATA_DIR="$W/dst" node "$DD" snapshot - "$W/seed.json" "$W/restaure-froid.json" | tail -n1 | sed 's/^/Restauré (avant démarrage) : /' | tee -a "$REPORT"
@@ -146,7 +148,7 @@ stop_server
 # ── 6. Essais négatifs ───────────────────────────────────────────────────────────────────────────────────────────
 CORRUPT_DIR="$W/corrupted-archive"
 mkdir -p "$CORRUPT_DIR"
-tar xf "$ARCH" -C "$CORRUPT_DIR"
+tar xf "$CLEAR" -C "$CORRUPT_DIR"
 if [ ! -f "$CORRUPT_DIR/db.sqlite" ] || ! grep -Eq '^[[:xdigit:]]{64} [ *](\./)?db\.sqlite$' "$CORRUPT_DIR/SHA256SUMS"; then
   drill_fail "L'archive synthétique ne contient pas db.sqlite couvert par SHA256SUMS"; exit 1
 fi
@@ -165,8 +167,9 @@ else
   else drill_fail "Le refus de l'archive abîmée a altéré les données déjà présentes"; fi
 fi
 age-keygen -o "$W/autre-cle.txt" 2>/dev/null
-if tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/autre-cle.txt" >/dev/null 2>&1; then drill_fail "Une autre clé age ouvre les secrets"
-else say "Mauvaise clé age : les secrets ne s'ouvrent pas (attendu)"; fi
+if restore relq_neg_data "$ARCH" "$W/autre-cle.txt" >"$W/neg2.log" 2>&1; then drill_fail "Une autre clé age ouvre l'archive"
+elif [ "$(home_hash relq_neg_data)" = "$NEGATIVE_BEFORE" ]; then say "Mauvaise clé age : refusée, données en place intactes — « $(tail -n1 "$W/neg2.log") »"
+else drill_fail "Le refus de la mauvaise clé a altéré les données déjà présentes"; fi
 
 # ── 7. Restauration par-dessus une installation en place : l'ancien contenu est gardé de côté ───────────────────────
 before="$(home_hash relq_dst_data)"

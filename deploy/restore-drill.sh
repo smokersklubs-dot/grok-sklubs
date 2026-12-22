@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercice de restauration (SK-P0-04) : prouve qu'une sauvegarde se restaure, SANS toucher à l'installation en service.
-#  1. prend la dernière archive (ou celle donnée), vérifie ses empreintes (SHA256SUMS) ;
+#  1. prend la dernière archive (ou celle donnée), l'ouvre si elle est chiffrée, vérifie ses empreintes (SHA256SUMS) ;
 #  2. déchiffre ses secrets (age ou openssl) pour retrouver SESSION_SECRET ;
 #  3. restaure tout dans un projet Docker Compose ISOLÉ (« sklubot-drill-… », son propre volume, AUCUN réseau :
 #     network_mode none — il ne peut ni joindre Internet, ni les bots, ni l'installation en service ; planificateur,
@@ -12,7 +12,8 @@
 #     de données (restore-drill-status.json). Code de sortie 0 seulement si tout est vert.
 #
 # Utilisation : deploy/restore-drill.sh [ARCHIVE | DOSSIER]
-# Archives acceptées : celles de deploy/backup.sh (sklubot-sauvegarde-….tar) et celles de la sauvegarde automatique de
+# Archives acceptées : celles de deploy/backup.sh (sklubot-sauvegarde-….tar ; chiffrées en entier : ….tar.age avec la clé
+# privée age, ….tar.enc avec la phrase de passe) et celles de la sauvegarde automatique de
 # l'application vers un stockage S3 (sklubot-auto-….tar.gz.age, entièrement chiffrées avec age ; à télécharger avec
 # « node server/dist/backupcheck.js restore-from-s3 », voir docs/SAUVEGARDE.md). Pour ces dernières, la clé privée age
 # (SKLUBOT_BACKUP_AGE_IDENTITY) est obligatoire, et c'est l'image testée qui déchiffre, vérifie et restaure
@@ -32,7 +33,7 @@ ARG="${1:-$(setting SKLUBOT_BACKUP_DIR)}"; ARG="${ARG:-$ROOT/sauvegardes}"
 if [ -d "$ARG" ]; then
   DIR="$(cd "$ARG" && pwd)"
   # La plus récente des deux sortes, d'après la date de son nom.
-  LAST="$(ls -1 "$DIR" | sed -nE 's/^sklubot-(sauvegarde|auto)-([0-9]{8}-[0-9]{6})\.(tar|tar\.gz\.age)$/\2 &/p' | sort | tail -n1 | cut -d' ' -f2 || true)"
+  LAST="$(ls -1 "$DIR" | sed -nE 's/^sklubot-(sauvegarde|auto)-([0-9]{8}-[0-9]{6})\.(tar|tar\.age|tar\.enc|tar\.gz\.age)$/\2 &/p' | sort | tail -n1 | cut -d' ' -f2 || true)"
   [ -n "$LAST" ] || { echo "Aucune sauvegarde dans $DIR." >&2; exit 1; }
   ARCHIVE="$DIR/$LAST"
 else
@@ -40,7 +41,9 @@ else
   ARCHIVE="$(cd "$(dirname "$ARG")" && pwd)/$(basename "$ARG")"; DIR="$(dirname "$ARCHIVE")"
 fi
 STAMP="$(basename "$ARCHIVE")"; STAMP="$(printf '%s' "$STAMP" | sed -nE 's/^sklubot-(sauvegarde|auto)-([0-9]{8}-[0-9]{6}).*/\2/p')"
-case "$ARCHIVE" in *.age) FORMAT=3 ;; *) FORMAT=2 ;; esac
+# FORMAT 3 : archive de l'application. FORMAT 2 : archive de deploy/backup.sh, CRYPT dit si elle est chiffrée en entier.
+CRYPT=""
+case "$ARCHIVE" in *.tar.age) FORMAT=2; CRYPT=age ;; *.tar.enc) FORMAT=2; CRYPT=openssl ;; *.age) FORMAT=3 ;; *) FORMAT=2 ;; esac
 P="sklubot-drill-$(date +%s)-$$"
 VOLD="${P}_data"
 WORK="$(mktemp -d "$DIR/.exercice-XXXXXX")" # à côté des archives : /tmp est parfois en mémoire (tmpfs)
@@ -106,7 +109,31 @@ if [ "$FORMAT" = 3 ]; then
   line "  [—]     sauvegarde de l'application : sans les ordinateurs des bots (installations et connexions à refaire après une vraie restauration)"
 else
 mkdir -p "$WORK/x"
-tar xf "$ARCHIVE" -C "$WORK/x"
+open_age() { # déchiffre le fichier $1 vers la sortie ; sans « age » sur la machine, l'image testée sait lire ce format
+  local id f
+  id="$(setting SKLUBOT_BACKUP_AGE_IDENTITY)"; [ -n "$id" ] && [ -r "$id" ] || return 1
+  if command -v age >/dev/null; then age -d -i "$id" "$1"; return; fi
+  id="$(cd "$(dirname "$id")" && pwd)/$(basename "$id")"; f="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+  docker run --rm --network none -v "$f":/b/archive.age:ro -v "$id":/b/key:ro "$APP_IMG" node --no-warnings server/dist/backupcheck.js decrypt --identity /b/key /b/archive.age
+}
+if [ "$CRYPT" = age ]; then
+  ID="$(setting SKLUBOT_BACKUP_AGE_IDENTITY)"
+  [ -n "$ID" ] && [ -r "$ID" ] || { ko "archive chiffrée : indique la clé privée age avec SKLUBOT_BACKUP_AGE_IDENTITY=<fichier>"; exit 1; }
+  open_archive() { open_age "$ARCHIVE"; }
+elif [ "$CRYPT" = openssl ]; then
+  PF="$(setting SKLUBOT_BACKUP_PASSPHRASE_FILE)"
+  if [ -z "$PF" ]; then
+    [ -t 0 ] || { ko "archive chiffrée : indique le fichier de la phrase de passe avec SKLUBOT_BACKUP_PASSPHRASE_FILE=<fichier>"; exit 1; }
+    # Tapée une seule fois (elle ouvre l'archive puis ses secrets) ; $WORK est effacé à la fin.
+    printf 'Phrase de passe de la sauvegarde : ' >&2; IFS= read -rs PHRASE || true; echo >&2
+    PF="$WORK/phrase"; printf '%s\n' "$PHRASE" > "$PF"; export SKLUBOT_BACKUP_PASSPHRASE_FILE="$PF"
+  fi
+  open_archive() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$PF" -in "$ARCHIVE"; }
+fi
+if [ -n "$CRYPT" ]; then
+  if open_archive 2>/dev/null | tar xf - -C "$WORK/x" 2>/dev/null && [ -f "$WORK/x/SHA256SUMS" ]; then ok "archive entière déchiffrée ($CRYPT)"
+  else ko "l'archive chiffrée ne s'ouvre pas : mauvaise clé ou phrase de passe, ou fichier abîmé (ou incomplet)"; exit 1; fi
+else tar xf "$ARCHIVE" -C "$WORK/x"; fi
 if [ -f "$WORK/x/SHA256SUMS" ]; then
   if (cd "$WORK/x" && sha256sum --quiet -c SHA256SUMS); then ok "empreintes SHA256SUMS de l'archive"; else ko "empreintes SHA256SUMS de l'archive"; fi
 else line "  [—]     archive d'avant le manifeste : pas d'empreintes à vérifier"; fi
@@ -116,8 +143,7 @@ else line "  [—]     archive d'avant le manifeste : pas d'empreintes à vérif
 SECRETS=""
 SECRET_SRC=""
 if [ -f "$WORK/x/secrets.env.age" ]; then
-  ID="$(setting SKLUBOT_BACKUP_AGE_IDENTITY)"
-  if [ -n "$ID" ] && command -v age >/dev/null && age -d -i "$ID" -o "$WORK/secrets.env" "$WORK/x/secrets.env.age" 2>/dev/null; then SECRETS="$WORK/secrets.env"; SECRET_SRC="archive (age)"; fi
+  if open_age "$WORK/x/secrets.env.age" > "$WORK/secrets.env" 2>/dev/null; then SECRETS="$WORK/secrets.env"; SECRET_SRC="archive (age)"; fi
 elif [ -f "$WORK/x/secrets.env.enc" ]; then
   PF="$(setting SKLUBOT_BACKUP_PASSPHRASE_FILE)"
   if [ -n "$PF" ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$PF" -in "$WORK/x/secrets.env.enc" -out "$WORK/secrets.env" 2>/dev/null; then SECRETS="$WORK/secrets.env"; SECRET_SRC="archive (openssl)"

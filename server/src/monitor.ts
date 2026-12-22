@@ -15,7 +15,8 @@ import { budgetEur, hostedMode, hostedOverBudget, subscriptions } from "./hosted
  *  - disk: free space of the data folder (statfs) against DISK_FREE_MIN_MB (and a hard floor of 256 MB);
  *  - scheduler: its routine tick (every 15 s) ran in the last 2 minutes, unless the scheduler is switched off;
  *  - backup: age of the last backup deploy/backup.sh or the in-app backup (autobackup.ts, "source": "app") recorded in
- *    the data folder (backup-status.json), when there is one:
+ *    the data folder (backup-status.json), when there is one (its detail says how the whole archive is encrypted: "age",
+ *    "openssl" or "none"):
  *    older than 26 h is "degraded". No record at all: "degraded" (no_backup) when backups are expected — in production
  *    (NODE_ENV=production, as in the image) unless BACKUP_EXPECTED=0, or anywhere with BACKUP_EXPECTED=1 — once the
  *    install is older than 26 h (its first account); before that, or when not expected, reported but not counted;
@@ -94,12 +95,12 @@ function checkScheduler(): Check {
 }
 
 /** What deploy/backup.sh wrote after its last run (in the data folder, so the server sees it on VPS and Coolify alike). */
-export function backupStatus(): { at: number; archive?: string; ok?: boolean; secrets?: string; source?: string } | null {
+export function backupStatus(): { at: number; archive?: string; ok?: boolean; secrets?: string; encrypted?: string; source?: string } | null {
   const file = path.join(config.dataDir, BACKUP_STATUS_FILE);
   try {
     const v = JSON.parse(readFileSync(file, "utf8"));
     // source "app": written by the in-app backup to S3 (autobackup.ts); absent: deploy/backup.sh.
-    return v && Number.isFinite(Number(v.at)) ? { at: Number(v.at), archive: typeof v.archive === "string" ? v.archive.slice(0, 200) : undefined, ok: v.ok !== false, secrets: typeof v.secrets === "string" ? v.secrets.slice(0, 40) : undefined, source: v.source === "app" ? "app" : "script" } : null;
+    return v && Number.isFinite(Number(v.at)) ? { at: Number(v.at), archive: typeof v.archive === "string" ? v.archive.slice(0, 200) : undefined, ok: v.ok !== false, secrets: typeof v.secrets === "string" ? v.secrets.slice(0, 40) : undefined, encrypted: typeof v.encrypted === "string" ? v.encrypted.slice(0, 40) : undefined, source: v.source === "app" ? "app" : "script" } : null;
   } catch { return null; }
 }
 /** The last restore drill (deploy/restore-drill.sh), shown with the backup; it does not change the status. */
@@ -121,7 +122,7 @@ function checkBackup(): Check {
     return first && Date.now() - first > BACKUP_MAX_AGE_MS ? { state: "degraded", code: "no_backup", detail } : { state: "unknown", code: "no_backup_yet", detail };
   }
   const ageH = Math.round(((Date.now() - b.at) / 3_600_000) * 10) / 10;
-  const detail = { lastAt: new Date(b.at).toISOString(), ageHours: ageH, archive: b.archive, secrets: b.secrets, source: b.source, lastDrill: lastDrill() };
+  const detail = { lastAt: new Date(b.at).toISOString(), ageHours: ageH, archive: b.archive, secrets: b.secrets, encrypted: b.encrypted, source: b.source, lastDrill: lastDrill() };
   if (b.ok === false) return { state: "degraded", code: "backup_failed", detail };
   return Date.now() - b.at > BACKUP_MAX_AGE_MS ? { state: "degraded", code: "backup_old", detail } : { state: "ok", code: "ok", detail };
 }

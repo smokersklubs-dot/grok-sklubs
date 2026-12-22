@@ -30,6 +30,8 @@
 #  6. Vérification de santé : GET /api/health doit répondre 200 (6 essais sur 3 minutes).
 #  7. Si la santé échoue : retour automatique à la version d'avant (même reconstruction) ; si la santé échoue encore, la
 #     sauvegarde de l'étape 4 est remise (deploy/restore.sh, SKLUBOT_RESTORE_YES=OUI). L'état dit ce qui s'est passé.
+#     Avec une clé age, ce serveur ne sait pas ouvrir sa propre archive (la clé privée est ailleurs) : le temps de la mise
+#     à jour, une copie qu'il peut remettre seul est gardée à côté (droits 600), puis effacée quoi qu'il arrive.
 # Journal : /var/log/sklubot-auto-update.log (ou ./auto-update.log sans droits root) ; état : ./auto-update-status.json.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -112,10 +114,13 @@ run() {
 
   log "Sauvegarde avant la mise à jour vers $target…"
   local before; before="$(date +%s)"
-  deploy/backup.sh || { state error "La sauvegarde a échoué : rien n'a changé." "$target"; return 1; }
-  local dir archive
+  local dir archive undo
   dir="$(envval SKLUBOT_BACKUP_DIR)"; dir="${dir:-$ROOT/sauvegardes}"
-  archive="$(ls -t "$dir"/sklubot-sauvegarde-*.tar 2>/dev/null | head -1 || true)"
+  rm -f "$dir"/.avant-mise-a-jour-*.tar # celle d'un essai coupé net (panne de courant)
+  UNDO_COPY="$dir/.avant-mise-a-jour-$$.tar"; trap 'rm -f "$UNDO_COPY"' EXIT
+  deploy/backup.sh --copie-locale "$UNDO_COPY" || { state error "La sauvegarde a échoué : rien n'a changé." "$target"; return 1; }
+  archive="$(ls -t "$dir"/sklubot-sauvegarde-*.tar "$dir"/sklubot-sauvegarde-*.tar.age "$dir"/sklubot-sauvegarde-*.tar.enc 2>/dev/null | head -1 || true)"
+  undo="$archive"; if [ -f "$UNDO_COPY" ]; then undo="$UNDO_COPY"; fi
   [ -n "$archive" ] && [ "$(stat -c %Y "$archive")" -ge "$((before - 5))" ] || { state error "Sauvegarde introuvable après deploy/backup.sh : rien n'a changé." "$target"; return 1; }
 
   log "Passage à $target ($tc)…"
@@ -126,7 +131,7 @@ run() {
   git -c advice.detachedHead=false checkout --quiet --detach "$current"
   if rebuild && healthy; then state rolled_back "La version $target ne démarrait pas : retour automatique à la version d'avant. Rien n'est perdu." "$target"; return 1; fi
   log "Toujours pas de santé : remise de la sauvegarde $(basename "$archive")."
-  if SKLUBOT_RESTORE_YES=OUI deploy/restore.sh "$archive" && rebuild && healthy; then state restored "La version $target ne démarrait pas : version d'avant et sauvegarde $(basename "$archive") remises." "$target"; return 1; fi
+  if SKLUBOT_RESTORE_YES=OUI deploy/restore.sh "$undo" && rebuild && healthy; then state restored "La version $target ne démarrait pas : version d'avant et sauvegarde $(basename "$archive") remises." "$target"; return 1; fi
   state error "La version $target ne démarrait pas et le retour arrière a échoué : intervention nécessaire (deploy/restore.sh $archive)." "$target"
   return 1
 }
