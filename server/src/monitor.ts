@@ -120,7 +120,7 @@ function lastDrill(): { at: string; ok: boolean; archive?: string } | null {
 /** Whether this server should have a backup record (D-12): production, unless BACKUP_EXPECTED=0; or BACKUP_EXPECTED=1. */
 const backupExpected = () => process.env.BACKUP_EXPECTED === "1" || (process.env.BACKUP_EXPECTED !== "0" && process.env.NODE_ENV === "production");
 /** The last backup made by hand with `backupcheck.js backup` (not in backupStatus(): it says nothing about the scheduled ones). */
-function manualBackup(): { at: number; archive?: string } | null {
+export function manualBackup(): { at: number; archive?: string } | null {
   try {
     const v = JSON.parse(readFileSync(path.join(config.dataDir, MANUAL_STATUS_FILE), "utf8"));
     return v?.ok === true && Number.isFinite(Number(v.at)) ? { at: Number(v.at), archive: typeof v.archive === "string" ? v.archive.slice(0, 200) : undefined } : null;
