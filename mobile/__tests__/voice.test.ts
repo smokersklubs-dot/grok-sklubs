@@ -26,7 +26,7 @@ class FakeWs implements WsLike {
   json() { return this.sent.filter((s): s is string => typeof s === "string").map((s) => JSON.parse(s)); }
 }
 
-function serverSetup(over: Partial<ServerCallDeps> = {}) {
+function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false) {
   const sockets: FakeWs[] = [];
   const state: CallPatch = {};
   let lines: CallLine[] = [];
@@ -37,6 +37,10 @@ function serverSetup(over: Partial<ServerCallDeps> = {}) {
     play(id: number, b: string) { this.played.push([id, b]); }, stopPlayback() { this.stops++; }, setVolume(v: number) { this.volume = v; },
     onPcm(fn: (d: string, l: number) => void) { this.pcm = fn; return () => { this.pcm = null; }; },
     onPlayed(fn: (id: number) => void) { this.done = fn; return () => { this.done = null; }; },
+    output: null as null | ((id: number, level: number) => void),
+    onPlaybackLevel: meter ? (fn: (id: number, level: number) => void) => {
+      audio.output = fn; return () => { audio.output = null; };
+    } : undefined,
   };
   const timers: (() => void)[] = [];
   const failures: string[] = [];
@@ -57,6 +61,57 @@ function serverSetup(over: Partial<ServerCallDeps> = {}) {
 }
 
 describe("server voice call (same protocol as the web)", () => {
+  it("uses only rendered output for the talking expression, including silence, stale events and reconnects", () => {
+    const s = serverSetup({}, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    const play = (socket: FakeWs) => {
+      socket.msg({ type: "audio", id: 1, text: "bonjour" });
+      socket.msg(new Uint8Array([1]).buffer);
+      return s.audio.played.at(-1)![0];
+    };
+    const first = play(ws);
+    expect(s.state).toMatchObject({ speaking: true, outputAudible: false });
+    s.audio.pcm!(toBase64(new Uint8Array(640)), 0.5);
+    s.audio.output!(first, 0);
+    expect(s.state.outputAudible).toBe(false);
+    s.audio.output!(first, 0.2);
+    expect(s.state.outputAudible).toBe(true);
+    s.audio.output!(first, 0);
+    expect(s.state.outputAudible).toBe(true);
+    s.audio.output!(first, 0);
+    expect(s.state.outputAudible).toBe(false);
+    s.audio.output!(first, Number.NaN);
+    expect(s.state.outputAudible).toBe(false);
+    s.audio.done!(first);
+    expect(ws.json().at(-1)).toEqual({ type: "played", id: 1 });
+    expect(s.state.speaking).toBe(false);
+    const previous = play(ws);
+    ws.drop(); s.timers[0]();
+    const next = s.sockets[1];
+    next.open(); next.msg({ type: "ready" });
+    const current = play(next);
+    expect(current).not.toBe(previous);
+    s.audio.output!(previous, 0.8);
+    s.audio.done!(previous);
+    expect(s.state).toMatchObject({ speaking: true, outputAudible: false });
+    s.audio.output!(current, 0.1);
+    expect(s.state.outputAudible).toBe(true);
+    s.call.bargeIn();
+    s.audio.output!(current, 0.8);
+    expect(s.state).toMatchObject({ speaking: false, outputAudible: false });
+    s.call.stop();
+    expect(s.audio.output).toBeNull();
+  });
+
+  it("explicitly identifies a legacy player without output measurement", () => {
+    const s = serverSetup();
+    s.call.start();
+    expect(s.state.outputAudible).toBeNull();
+    s.call.stop();
+  });
+
   it.each([4401, 4403, 4029, 4010, 4011, 1008])("does not reconnect or switch engines after refusal %i", (code) => {
     const s = serverSetup();
     s.call.start();

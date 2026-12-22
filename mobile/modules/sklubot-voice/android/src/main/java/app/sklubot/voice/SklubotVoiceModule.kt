@@ -22,6 +22,7 @@ class SklubotVoiceModule : Module() {
     private fun engine(): AudioEngine = engine ?: AudioEngine(context, object : AudioEngine.Events {
         override fun pcm(bytes: ByteArray, level: Double) = sendEvent("onPcm", mapOf("data" to Base64.encodeToString(bytes, Base64.NO_WRAP), "level" to level))
         override fun played(id: Int) = sendEvent("onPlayed", mapOf("id" to id))
+        override fun outputLevel(id: Int, level: Double) = sendEvent("onPlaybackLevel", mapOf("id" to id, "level" to level))
         override fun focus(state: String) = sendEvent("onFocus", mapOf("state" to state))
         override fun error(where: String, message: String) = sendEvent("onError", mapOf("where" to where, "message" to message))
     }).also { engine = it }
@@ -33,7 +34,8 @@ class SklubotVoiceModule : Module() {
 
     override fun definition() = ModuleDefinition {
         Name("SklubotVoice")
-        Events("onPcm", "onPlayed", "onFocus", "onError", "onSpeech", "onTts", "onHangUp")
+        Constants("playbackLevelAvailable" to true)
+        Events("onPcm", "onPlayed", "onPlaybackLevel", "onFocus", "onError", "onSpeech", "onTts", "onHangUp")
 
         OnCreate {
             VoiceHub.onHangUp = { sendEvent("onHangUp", mapOf<String, Any>()) }

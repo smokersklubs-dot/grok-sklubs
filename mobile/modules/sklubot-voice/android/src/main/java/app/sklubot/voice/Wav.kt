@@ -51,6 +51,17 @@ object Wav {
         return Math.sqrt(e / n)
     }
 
+    /** RMS of the PCM window at the playback head, not the microphone or queued bytes. */
+    fun playbackLevel(p: Pcm, frame: Long): Double {
+        val frames = p.samples.size / p.channels
+        if (frame < 0 || frame >= frames) return 0.0
+        val start = frame.toInt() * p.channels
+        val end = minOf(frames, frame.toInt() + maxOf(1, p.sampleRate / 25)) * p.channels
+        var energy = 0.0
+        for (i in start until end) { val v = p.samples[i] / 32768.0; energy += v * v }
+        return Math.sqrt(energy / (end - start))
+    }
+
     /** Little-endian bytes of 16-bit samples (what the server reads: Int16 LE). */
     fun bytes(s: ShortArray, n: Int = s.size): ByteArray {
         val out = ByteArray(n * 2)

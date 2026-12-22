@@ -20,6 +20,9 @@ describe("the same bot on a phone", () => {
     const busy = { running: true, awaiting: null, activity: { kind: "searching" as const, since: 1 } };
     expect(stateOf({ ...busy, awaiting: { reason: "Approve", since: 2 } }, speaking)).toBe("waiting");
     expect(stateOf(busy, speaking)).toBe("speaking");
+    expect(stateOf(busy, { ...speaking, outputAudible: true })).toBe("speaking");
+    expect(stateOf(busy, { ...speaking, outputAudible: false })).toBe("listening");
+    expect(stateOf(busy, { ...speaking, outputAudible: false, muted: true })).toBe("idle");
     expect(stateOf(busy)).toBe("working");
     expect(stateOf({ ...busy, activity: { kind: "thinking", since: 1 } })).toBe("thinking");
     expect(stateOf({ ...busy, activity: null })).toBe("thinking");

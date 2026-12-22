@@ -24,6 +24,8 @@ export interface CallState {
   muted: boolean;
   speaker: boolean;
   speaking: boolean;
+  /** Null = legacy native/device TTS without a playback meter. */
+  outputAudible?: boolean | null;
   listening: boolean;
   hearing: boolean;
   lines: CallLine[];
@@ -163,6 +165,9 @@ function startServer(scope: CallScope) {
       setVolume: (v) => native.setVolume(v),
       onPcm: (fn) => { const sub = native.addListener("onPcm", (e) => fn(e.data, e.level)); return () => sub.remove(); },
       onPlayed: (fn) => { const sub = native.addListener("onPlayed", (e) => fn(e.id)); return () => sub.remove(); },
+      onPlaybackLevel: native.playbackLevelAvailable === true
+        ? (fn) => { const sub = native.addListener("onPlaybackLevel", (e) => fn(e.id, e.level)); return () => sub.remove(); }
+        : undefined,
     },
     lang: recognitionLang(bots[botId]?.voice, getLocale()),
     patch: (p) => { fromSession(p); if (p.status === "live" && !get()?.startedAt) patch({ startedAt: Date.now() }); },
@@ -188,7 +193,7 @@ function startDevice({ botId, active, authorized }: CallScope) {
   const { client, bots } = useStore.getState();
   if (Platform.OS !== "android" || !client || !native.recognitionAvailable()) { fail(t("call.noSpeech")); return; }
   const bot = bots[botId];
-  patch({ pipeline: "device", status: "connecting" });
+  patch({ pipeline: "device", status: "connecting", outputAudible: null });
   const enc = encodeURIComponent(botId);
   let revoked = false;
   const d = new DeviceCall({

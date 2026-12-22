@@ -22,6 +22,14 @@ final class VoiceAudioEngine {
   private var playbackGeneration: UInt64 = 0
   private var pending: [Int: AVAudioFrameCount] = [:]
   private var pendingFrames = 0
+  private struct Segment {
+    let start: Int64
+    let envelope: VoicePlaybackEnvelope
+  }
+  private var segments: [Int: Segment] = [:]
+  private var scheduledFrames: Int64 = 0
+  private var meter: Timer?
+
   private var resampler: VoiceResampler?
   private var volume: Float = 1
 
@@ -127,7 +135,16 @@ final class VoiceAudioEngine {
       guard pending.count < 128, pendingFrames + Int(buffer.frameLength) <= 48_000 * 20 else {
         throw VoiceAudioError.playbackQueueFull
       }
+      guard let samples = buffer.floatChannelData?[0] else { throw VoiceAudioError.conversion }
+      if pending.isEmpty {
+        // Start a new explicit sample timeline after the previous device playback drained.
+        player.stop()
+        scheduledFrames = 0
+      }
       let generation = playbackGeneration
+      let envelope = VoicePlaybackEnvelope(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
+      segments[id] = Segment(start: scheduledFrames, envelope: envelope)
+      scheduledFrames += Int64(buffer.frameLength)
       pending[id] = buffer.frameLength
       pendingFrames += Int(buffer.frameLength)
       // dataPlayedBack accounts for downstream/device latency. dataConsumed would acknowledge too early.
@@ -136,18 +153,52 @@ final class VoiceAudioEngine {
           guard let self, self.active, !self.suspended, self.playbackGeneration == generation,
             let frames = self.pending.removeValue(forKey: id) else { return }
           self.pendingFrames -= Int(frames)
+          self.segments.removeValue(forKey: id)
+          if self.pending.isEmpty { self.stopMeter() }
           self.emit("onPlayed", ["id": id])
         }
       }
       if !player.isPlaying { player.play() }
+      startMeter()
     } catch {
       stopPlayback()
       emit("onError", ["where": "playback", "message": "Invalid or unavailable voice playback"])
     }
   }
 
+  private func startMeter() {
+    guard meter == nil else { return }
+    // Main-queue sampling; the player's rendered frame clock determines which PCM window is heard.
+    let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in self?.samplePlayback() }
+    RunLoop.main.add(timer, forMode: .common)
+    meter = timer
+  }
+
+  private func stopMeter() {
+    meter?.invalidate()
+    meter = nil
+    segments.removeAll()
+    scheduledFrames = 0
+  }
+
+  private func samplePlayback() {
+    guard active, !suspended, let player, player.isPlaying,
+      let time = player.lastRenderTime, let clock = player.playerTime(forNodeTime: time),
+      clock.isSampleTimeValid else { return }
+    for (id, segment) in segments {
+      let frame = clock.sampleTime - segment.start
+      if frame >= 0, frame < Int64(segment.envelope.frameCount) {
+        emit("onPlaybackLevel", ["id": id, "level": segment.envelope.level(at: frame) * Double(volume)])
+        return
+      }
+    }
+    // No PCM is currently rendered (e.g. device tail latency). Keep the mouth neutral.
+    if let id = pending.keys.first { emit("onPlaybackLevel", ["id": id, "level": 0.0]) }
+  }
+
   func stopPlayback() {
     playbackGeneration &+= 1 // stop() can fire completion handlers: those must never emit a late played event.
+    stopMeter()
     pending.removeAll()
     pendingFrames = 0
     resampler = nil

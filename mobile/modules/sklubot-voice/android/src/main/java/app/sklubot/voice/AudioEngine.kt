@@ -33,6 +33,7 @@ class AudioEngine(context: Context, private val events: Events) {
     interface Events {
         fun pcm(bytes: ByteArray, level: Double)
         fun played(id: Int)
+        fun outputLevel(id: Int, level: Double)
         fun focus(state: String)
         fun error(where: String, message: String)
     }
@@ -218,26 +219,38 @@ class AudioEngine(context: Context, private val events: Events) {
             trackRate = p.sampleRate
             trackChannels = p.channels
         }
-        t.setVolume(volume)
-        val startHead = t.playbackHeadPosition.toLong() and 0xffffffffL
-        t.play()
+        val player = t ?: return
+        player.setVolume(volume)
+        val startHead = player.playbackHeadPosition.toLong() and 0xffffffffL
+        player.play()
         var off = 0
-        val chunk = p.sampleRate / 10 * p.channels
+        val chunk = maxOf(1, p.sampleRate / 25) * p.channels
+        var lastMeter = 0L
+        fun head(): Long = ((player.playbackHeadPosition.toLong() and 0xffffffffL) - startHead) and 0xffffffffL
+        fun meter() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (item.gen != generation.get() || now - lastMeter < 60) return
+            lastMeter = now
+            val frame = head()
+            val level = if (frame == 0L) 0.0 else Wav.playbackLevel(p, frame - 1) * volume
+            if (item.gen == generation.get()) events.outputLevel(item.id, level)
+        }
         while (off < p.samples.size) {
             if (item.gen != generation.get()) return
-            val n = t.write(p.samples, off, minOf(chunk, p.samples.size - off))
+            val n = player.write(p.samples, off, minOf(chunk, p.samples.size - off))
             if (n < 0) { events.error("playback", "write $n"); break }
             off += n
+            meter()
         }
         // Wait until the last frame was heard (the head position counts frames played since play()).
         val frames = (p.samples.size / p.channels).toLong()
         val deadline = System.currentTimeMillis() + frames * 1000 / p.sampleRate + 1500
         while (item.gen == generation.get() && System.currentTimeMillis() < deadline) {
-            val head = (t.playbackHeadPosition.toLong() and 0xffffffffL) - startHead
-            if (head >= frames) break
+            if (head() >= frames) break
+            meter()
             try { Thread.sleep(20) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return }
         }
-        if (item.gen == generation.get()) events.played(item.id)
+        if (item.gen == generation.get()) { events.outputLevel(item.id, 0.0); events.played(item.id) }
     }
 
     companion object {

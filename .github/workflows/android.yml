@@ -119,7 +119,7 @@ jobs:
         run: |
           npx expo prebuild -p android --clean --no-install
           cd android
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          ./gradlew :sklubot-voice:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
           mkdir -p ../e2e-out
           cp app/build/outputs/apk/release/app-release.apk ../e2e-out/sklubot-android-test.apk
           ls -la ../e2e-out

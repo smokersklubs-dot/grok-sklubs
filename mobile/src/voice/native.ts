@@ -10,6 +10,7 @@ export interface Sub { remove(): void }
 export interface VoiceEvents {
   onPcm: (e: { data: string; level: number }) => void;
   onPlayed: (e: { id: number }) => void;
+  onPlaybackLevel: (e: { id: number; level: number }) => void;
   onFocus: (e: { state: "gain" | "loss" | "transient" }) => void;
   onError: (e: { where: string; message: string }) => void;
   onSpeech: (e: { type: "ready" | "start" | "stop" | "partial" | "final" | "error"; text: string | null; code: number | null }) => void;
@@ -20,6 +21,7 @@ export interface VoiceEvents {
 export interface VoiceNative {
   /** iOS-only native build flag. Never true in store/default builds. */
   readonly iosPreviewEnabled?: boolean;
+  readonly playbackLevelAvailable?: boolean;
   requestMicrophonePermission?(): Promise<"granted" | "denied" | "blocked">;
   resumeAudio?(): void;
   begin(speaker: boolean, title: string, text: string, hangUp: string): void;
