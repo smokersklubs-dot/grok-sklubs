@@ -91,7 +91,7 @@ export function noteAddress(seen: Seen, url: unknown): void {
 
 /** The same, for a tool the turn has just run (a script's own calls never reach the history) and for a search made by the model's provider. */
 export function noteTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): void {
-  if (out.isError) return;
+  if (out.isError && !out.outside) return;
   const seen = (turn.seen ??= newSeen());
   if (call.name === "web_fetch" || call.name === "browser_open") noteAddress(seen, call.input.url);
   const text = typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
@@ -119,7 +119,7 @@ export function seenBy(turn: Pick<Turn, "bot" | "generation" | "thread" | "remot
     if (b.type !== "tool_result") continue;
     const c = calls.get(b.toolUseId);
     const text = b.content.map((x) => (x.type === "text" ? x.text : "")).join("\n");
-    if (!c || b.isError) continue;
+    if (!c || (b.isError && !text.startsWith(OUTSIDE_NOTE))) continue;
     if (c.name === "web_fetch" || c.name === "browser_open") noteAddress(seen, c.input.url);
     if (text.startsWith(OUTSIDE_NOTE)) noteResult(seen, c.name, c.input, text, turn.remote.has(c.name) || c.name === "api_get");
   }

@@ -1624,7 +1624,7 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
   if (WAITS_FOR_USER.has(call.name) && !out.isError && (call.name !== "ask_user" || out.endTurn)) turn.waitsUser = true; // L25: a question another bot answered does not wait for the user
   if (call.name === "ask_user" && !out.isError && out.endTurn) tell({ type: "waiting", bot: turn.bot, text: [String(call.input.question ?? ""), ...(Array.isArray(call.input.options) ? call.input.options.map((o, i) => `${i + 1}. ${o}`) : [])].join("\n") });
   // Hosts read in this turn: going back to them later in the turn needs no new permission.
-  if (!out.isError && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites
+  if ((!out.isError || out.outside) && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); if (!out.isError) noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites, an error page of theirs too
   if (call.name === "search_web" && !out.isError && typeof out.content === "string") for (const m of out.content.matchAll(/https?:\/\/\S+/g)) { const h = hostOf(m[0]); if (h) turn.hosts.add(h); }
   if (remote && !out.isError && typeof out.content === "string") for (const u of urlsIn(out.content)) turn.appUrls.add(u);
   noteCommand(turn, call); noteTool(turn, call, out);
