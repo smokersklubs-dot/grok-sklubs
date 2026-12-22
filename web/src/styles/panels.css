@@ -569,6 +569,9 @@ a.btn { text-decoration: none; }
 .memory-text.is-contested { color: var(--warn); }
 .memory-status.is-contested { background: var(--warn-soft); color: var(--warn); }
 .memory-status-select { width: auto; align-self: center; }
+/* The note first, on the whole line beside its box; what can be done with it goes under. */
+.memory-row { flex-wrap: wrap; }
+.memory-row > .list-row-text { flex: 1 1 calc(100% - 40px); }
 .memory-edit { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .memory-edit textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; }
 .memory-edit-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

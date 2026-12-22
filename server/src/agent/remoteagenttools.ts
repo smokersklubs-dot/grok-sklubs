@@ -50,7 +50,7 @@ export const remoteAgentTools: BuiltinTool[] = [
         const answer = await remoteAgents.ask({ id: c.bot.id, userId: c.user.id }, agent, message, c.signal);
         return { content: `Answer from the agent ${agent.name}:\n${answer}`, summary: clip(agent.name, 40) };
       } catch (e) {
-        if (e instanceof RemoteAgentError) return { content: `${e.message} Do not retry in a loop.`, isError: true, summary: "agent error" };
+        if (e instanceof RemoteAgentError) return { content: `${e.message} Do not retry in a loop.`, isError: true, outside: true, summary: "agent error" };
         throw e;
       }
     },

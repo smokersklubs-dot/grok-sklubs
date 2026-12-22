@@ -108,7 +108,7 @@ export const setScriptAvailable = (fn: (() => boolean) | null) => { scriptHere =
 
 /** Reads a script's result by the convention (last non-empty line). */
 export function readScript(res: { code: number | null; output: string; timedOut: boolean }, loc?: string): Verdict {
-  const output = res.output.replace(/\s+$/, "");
+  const output = res.output.trimEnd();
   const last = output.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
   if (res.timedOut) return { skip: false, why: tr(loc, "the script took too long: the run happens"), output };
   if (res.code !== 0) return { skip: false, why: tr(loc, "the script ended with code {code}: the run happens", { code: String(res.code) }), output };

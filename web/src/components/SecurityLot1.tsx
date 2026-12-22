@@ -41,7 +41,7 @@ export function useFloorCode(card: Extract<Card, { type: "approval" }>): boolean
   return on && card.status === "pending" && needsFloorCode(card);
 }
 
-/** The approver's code, or (L44) a passkey proof for `purpose` ("floor:<approval id>", "floor-off") when they have a passkey. */
+/** The approver's code, or (L44) a passkey proof for `purpose` ("floor:<approval id>", "floor-off", "floor-link") when they have a passkey. */
 export function FloorCodeField({ value, onChange, purpose }: { value: string; onChange: (v: string) => void; purpose?: string }) {
   const t = useT();
   const passkey = useHasPasskey(!!purpose);
@@ -58,6 +58,23 @@ export function FloorCodeField({ value, onChange, purpose }: { value: string; on
       <input className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={14} value={value.startsWith("em:") ? value.slice(3) : value} onChange={(e) => onChange(byMail && e.target.value ? `em:${e.target.value.replace(/\s+/g, "")}` : e.target.value)} placeholder="123 456" />
     </label>
   </>);
+}
+
+/**
+ * The same code to link a messaging service, or to change the number that is called, while the option is on (server:
+ * floorapproval.ts checkFloorLink). `field` goes in the form, `body` with the request, `clear` after it (a code works once).
+ */
+export function useLinkCode(needed = true) {
+  const t = useT();
+  const [on, setOn] = useState(false);
+  const [code, setCode] = useState("");
+  useEffect(() => { let dead = false; void loadSettings().then((s) => !dead && setOn(!!s?.floorSecondFactor)); return () => { dead = true; }; }, []);
+  const asks = on && needed;
+  return {
+    body: asks ? { code: code.trim() } : {},
+    clear: () => setCode(""),
+    field: asks ? <div className="link-code"><p className="field-hint">{t("security.linkHint")}</p><FloorCodeField value={code} onChange={setCode} purpose="floor-link" /></div> : null,
+  };
 }
 
 /** Settings → Permissions → « Sécurité » : the two switches; the server's owner also sees the bots' browser freshness. */

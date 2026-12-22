@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { SocialError } from "./social-store.js";
+import { blocks, replaceTo, upToLast } from "./htmlscan.js";
 
 type Db = DatabaseSync;
 export interface Signature { id: string; name: string; text: string; isDefault: boolean; updatedAt: number }
@@ -49,19 +50,18 @@ export function decodeEntities(s: string): string {
     return ENTITIES[e.toLowerCase()] ?? m;
   });
 }
-const cdata = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+const cdata = (s: string) => replaceTo(s, "]]>", /<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
 /** Plain text from an element's content: CDATA unwrapped, tags removed, entities decoded, spaces collapsed. */
 export function plain(s: string): string {
-  const once = decodeEntities(cdata(s).replace(/<[^>]*>/g, " "));
+  const once = decodeEntities(replaceTo(cdata(s), ">", /<[^>]*>/g, " "));
   // Feeds often escape their HTML (&lt;p&gt;): one more pass removes the tags that decoding revealed.
-  return decodeEntities(once.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  return decodeEntities(replaceTo(once, ">", /<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
 function inner(block: string, tag: string): string | null {
-  const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i").exec(block);
-  return m ? m[1] : null;
+  return blocks(block, new RegExp(`<(${tag})(?=[\\s>])`), { tag: true }).next().value?.body ?? null;
 }
 function atomLink(block: string): string {
-  const links = [...block.matchAll(/<link\b([^>]*?)\/?>/gi)].map((m) => m[1]);
+  const links = [...upToLast(block, ">").matchAll(/<link\b([^>]*?)\/?>/gi)].map((m) => m[1]);
   const attr = (a: string, n: string) => new RegExp(`\\b${n}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i").exec(a)?.slice(2).find((x) => x !== undefined) ?? "";
   const alt = links.find((a) => !/\brel\s*=/.test(a) || /\brel\s*=\s*["']alternate["']/i.test(a));
   return decodeEntities(attr(alt ?? links[0] ?? "", "href"));
@@ -71,9 +71,9 @@ const shorten = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).repl
 
 /** The articles of an RSS 2.0 or Atom document, newest first as the feed lists them. Unknown formats give []. */
 export function parseFeed(xml: string): FeedItem[] {
-  const isAtom = /<feed\b[^>]*>/i.test(xml) && !/<rss\b/i.test(xml);
-  const blocks = [...xml.matchAll(isAtom ? /<entry\b[^>]*>([\s\S]*?)<\/entry>/gi : /<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map((m) => m[1]);
-  return blocks.slice(0, 100).map((b) => {
+  const isAtom = /<feed\b[^>]*>/i.test(upToLast(xml, ">")) && !/<rss\b/i.test(xml);
+  const articles = [...blocks(xml, isAtom ? /<(entry)\b/ : /<(item)\b/, { tag: true })].map((b) => b.body);
+  return articles.slice(0, 100).map((b) => {
     const title = shorten(plain(inner(b, "title") ?? ""), 300);
     const link = safeLink(isAtom ? atomLink(b) : plain(inner(b, "link") ?? ""));
     const summary = shorten(plain(inner(b, isAtom ? "summary" : "description") ?? inner(b, "content") ?? ""), 600);

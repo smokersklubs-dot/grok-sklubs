@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
  * Docker through it (DOCKER_HOST=tcp://docker-proxy:2375) and may only do what the bots' computers need. Unlike a proxy
  * that filters paths (tecnativa/docker-socket-proxy), it reads the bodies too: a container is only created from the
  * desktop image, unprivileged, with the computer's reduced capabilities, on the bots' network, with no host folder, no
- * host namespace and no device; every other call only reaches containers that carry Sklubot's label.
+ * host namespace and no device; every other call only reaches containers that carry Sklubot's label and are not another
+ * installation's (two Sklubots on one Docker).
  *
  * It runs as a mode of the server image (node server/dist/dockerproxy.js), alone in its container: no data volume, no
  * secret, no capability, read-only, on an internal network that only the server joins. It imports nothing from the app.
@@ -35,6 +36,8 @@ export interface ProxyPolicy {
   runtimes: string[];
   /** The label every container of Sklubot carries (its value says which kind). */
   label: string;
+  /** The label that names the installation a container belongs to: its data volume (installowner.ts INSTALL_LABEL). */
+  installLabel: string;
   /** Names a new container may be given. */
   names: RegExp;
   /**
@@ -68,6 +71,7 @@ export function policyFromEnv(env: NodeJS.ProcessEnv = process.env): ProxyPolicy
     homeVolumes: /^sklubot-home-[A-Za-z0-9_-]{1,128}$/,
     runtimes: list(env.PROXY_RUNTIMES ?? env.DESKTOP_RUNTIME, []),
     label: "sklubot",
+    installLabel: "sklubot.install",
     names: /^sklubot-[A-Za-z0-9_-]{1,128}$/,
     seccompProfiles: loadSeccompProfiles(list(env.PROXY_SECCOMP_PROFILES, [SHIPPED_SECCOMP])),
   };
@@ -107,6 +111,7 @@ export function checkCreate(body: any, query: URLSearchParams, p: ProxyPolicy): 
   if (typeof body.Image !== "string" || !p.images.map(normImage).includes(normImage(body.Image))) return `image ${body.Image} is not the desktop image`;
   const labels = body.Labels ?? {};
   if (typeof labels !== "object" || typeof labels[p.label] !== "string" || !labels[p.label]) return `the container must carry the label ${p.label}`;
+  if (labels[p.installLabel] && labels[p.installLabel] !== p.dataVolume) return `the label ${p.installLabel} names another installation`;
   const h = body.HostConfig ?? {};
   if (typeof h !== "object" || Array.isArray(h)) return "HostConfig is not an object";
   for (const [k, v] of Object.entries(h)) if (!HOST_FIELDS.has(k) && !empty(v)) return `HostConfig.${k} is not allowed`;
@@ -196,6 +201,18 @@ export function checkVolumeCreate(body: any, p: ProxyPolicy): string | null {
   if (body.Driver && body.Driver !== "local") return "only the local driver is allowed";
   if (!empty(body.DriverOpts)) return "driver options are not allowed";
   return null;
+}
+
+/**
+ * Whether a container belongs to another installation of Sklubot on the same Docker: its label names another data volume
+ * or, made before that label, it mounts another installation's data and not this one's. `mounts`: the Mounts of Docker's
+ * inspect and list answers (Type, Name). When neither says anything, it is taken as this installation's, as before.
+ */
+export function elsewhere(labels: Record<string, string> | null | undefined, mounts: unknown, p: ProxyPolicy): boolean {
+  const label = labels?.[p.installLabel];
+  if (label) return label !== p.dataVolume;
+  const data = (Array.isArray(mounts) ? mounts : []).map((m) => String(m?.Name || m?.Source || "")).filter((n) => n && !p.homeVolumes.test(n));
+  return data.length > 0 && !data.includes(p.dataVolume);
 }
 
 /** containers/json: the list is always narrowed to Sklubot's containers (the CLI's own filters are kept). */
@@ -308,12 +325,15 @@ export function createDockerProxy(o: ProxyOptions) {
       r.end(body);
     });
 
-  /** Whether the container exists and is Sklubot's (by name or id). */
+  /** Whether the container exists and is this Sklubot's (by name or id). */
   async function ours(id: string): Promise<"yes" | "absent" | "foreign"> {
     const r = await upstream("GET", `/containers/${encodeURIComponent(id)}/json`, { host: "docker" });
     if (r.status === 404) return "absent";
     if (r.status !== 200) return "foreign";
-    try { const j = JSON.parse(r.body.toString("utf8")); return j?.Config?.Labels?.[o.policy.label] ? "yes" : "foreign"; } catch { return "foreign"; }
+    try {
+      const j = JSON.parse(r.body.toString("utf8"));
+      return j?.Config?.Labels?.[o.policy.label] && !elsewhere(j.Config.Labels, j.Mounts, o.policy) ? "yes" : "foreign";
+    } catch { return "foreign"; }
   }
 
   const send = (res: ServerResponse, status: number, message: string, close = false) => {
@@ -336,8 +356,11 @@ export function createDockerProxy(o: ProxyOptions) {
     req.on("error", () => resolve(null));
   });
 
-  /** Sends the request on to Docker and streams the answer back (headers at once: `wait` answers only when it is over). */
-  function forward(req: IncomingMessage, res: ServerResponse, path: string, body: Buffer | null, onJson?: (j: any) => void) {
+  /**
+   * Sends the request on to Docker and streams the answer back (headers at once: `wait` answers only when it is over).
+   * `onJson`: reads the whole answer first; what it returns, if anything, is sent instead.
+   */
+  function forward(req: IncomingMessage, res: ServerResponse, path: string, body: Buffer | null, onJson?: (j: any) => unknown) {
     const headers = { ...req.headers };
     if (body) headers["content-length"] = String(body.length);
     const up = http.request({ socketPath: o.socketPath, method: req.method, path, headers }, (r) => {
@@ -357,9 +380,13 @@ export function createDockerProxy(o: ProxyOptions) {
         });
         r.on("end", () => {
           if (over) return;
-          const buf = Buffer.concat(chunks);
-          try { onJson(JSON.parse(buf.toString("utf8"))); } catch { /* not JSON */ }
-          res.writeHead(r.statusCode ?? 502, r.headers);
+          let buf = Buffer.concat(chunks);
+          const headers = { ...r.headers };
+          try {
+            const instead = onJson(JSON.parse(buf.toString("utf8")));
+            if (instead !== undefined) { buf = Buffer.from(JSON.stringify(instead)); delete headers["transfer-encoding"]; headers["content-length"] = String(buf.length); }
+          } catch { /* not JSON */ }
+          res.writeHead(r.statusCode ?? 502, headers);
           res.end(buf);
         });
         return;
@@ -387,7 +414,7 @@ export function createDockerProxy(o: ProxyOptions) {
       switch (r.kind) {
         case "deny": return refuse(r.status, r.reason);
         case "pass": return forward(req, res, url, null);
-        case "list": return forward(req, res, `${url.split("?")[0]}?${r.query.toString()}`, null);
+        case "list": return forward(req, res, `${url.split("?")[0]}?${r.query.toString()}`, null, (l) => (Array.isArray(l) ? l.filter((c) => !elsewhere(c?.Labels, c?.Mounts, o.policy)) : undefined));
         case "create": {
           const body = await readBody(req);
           if (!body) return tooLarge();
@@ -418,7 +445,7 @@ export function createDockerProxy(o: ProxyOptions) {
             try { j = JSON.parse(body.toString("utf8")); } catch { return refuse(400, "the body is not JSON"); }
             const why = checkExecCreate(j);
             if (why) return refuse(403, why);
-            return forward(req, res, url, body, (out) => { if (typeof out?.Id === "string") rememberExec(out.Id); });
+            return forward(req, res, url, body, (out) => { if (typeof out?.Id === "string") rememberExec(out.Id); return undefined; });
           }
           // A start never carries settings of its own (old API versions took a HostConfig there).
           if (method === "POST" && /\/start(\?|$)/.test(url)) { req.resume(); return forward(req, res, url, Buffer.alloc(0)); }

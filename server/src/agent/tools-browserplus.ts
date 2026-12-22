@@ -1,8 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
-import path from "node:path";
 import sharp from "sharp";
-import { noteReportedUrl, workspaceOf } from "../computer.js";
+import { attachmentAt, inLibrary, noteReportedUrl, readLibraryFile, resolveInWorkspace, workspaceOf } from "../computer.js";
 import { dialogWords } from "../browser-cdp.js";
 import type { ToolSpec } from "../llm/types.js";
 import { linuxScreen } from "../linux.js";
@@ -44,8 +42,10 @@ export const helper = {
 const slug = (s: unknown, fallback = "page") => (String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || fallback);
 const stamp = () => new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
 const sizeText = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-/** A path the helper wrote (/root/files/…) → the same file on the server (the bot's workspace). */
-const hostPath = (c: ToolContext, p: string) => { const rel = String(p).replace(/^\/root\/files\/?/, ""); const full = path.resolve(workspaceOf(c.bot.id), rel); if (!full.startsWith(path.resolve(workspaceOf(c.bot.id)) + path.sep)) throw new Error("outside the files"); return { rel, full }; };
+/** A path the helper wrote (/root/files/…) → the same file, named from the bot's library. */
+const libraryPath = (c: ToolContext, p: string) => { const rel = String(p).replace(/^\/root\/files\/?/, ""); resolveInWorkspace(c.bot.id, rel); return rel; };
+/** Makes the folders of a library path: by the server, so a non-root server can write in them and remove what the computer writes there. */
+const makeFolders = (c: ToolContext, rel: string) => inLibrary(c.bot.id, rel, () => {}, true);
 
 /** A picture for the model: at most 1280 wide and 7800 high (the top part kept), JPEG. */
 export async function forModel(png: Buffer, maxWidth = 1280, quality = 72): Promise<{ data: string; width: number; height: number; cut: boolean }> {
@@ -87,7 +87,6 @@ function pageAfter(c: ToolContext, a: ElementAnswer, caption: string, summary: s
 
 // ── Saved versions of a page (page_version) ──────────────────────────────────────────────────────────────────────
 interface PageState { url: string; title: string; text: string; controls: [string, string][]; shot: string }
-const versionDir = (c: ToolContext, name: string) => path.join(workspaceOf(c.bot.id), "page-versions", slug(name, "version"));
 
 /** Lines and controls added / removed, and the share of the picture that changed (and its box), between two versions. */
 export async function compareStates(before: PageState, now: PageState, beforePng: Buffer, nowPng: Buffer) {
@@ -136,17 +135,17 @@ export const browserPlusTools: BuiltinTool[] = [
         req = { ...req, ...found.req, mode: "element" };
       }
       const rel = keep ? `screenshots/${slug(a.name ?? "", "page")}-${stamp()}.png` : `.sklubot-tmp/${randomBytes(6).toString("hex")}.png`;
-      mkdirSync(path.dirname(path.join(workspaceOf(c.bot.id), rel)), { recursive: true }); // made by the server, so a non-root server can remove what the computer writes in it
+      makeFolders(c, rel);
       const r = await helper.op<ElementAnswer & { path?: string; bytes?: number; width?: number; height?: number; cut?: boolean; title?: string; url?: string }>(c, { ...req, path: rel }, 90_000);
       if (!r.ok || !r.path) return answerError(c, r, "picture");
-      const file = hostPath(c, r.path);
+      const file = libraryPath(c, r.path);
       try {
-        const pic = await forModel(readFileSync(file.full));
+        const pic = await forModel(readLibraryFile(c.bot.id, file));
         const what = req.mode === "element" ? "One element" : req.mode === "page" ? `The whole page (${r.width}×${r.height})` : "What shows";
         const how = [a.dark === true ? "in dark mode" : "", a.phone === true ? "at a phone's size" : ""].filter(Boolean).join(", ");
-        const text = `${what} of ${clip(r.title || "(untitled)", 80)} — ${clip(r.url ?? "", 160)}${how ? ` (${how}; the tab is back to normal)` : ""}.${r.cut || pic.cut ? " The page is very long: only its top part is shown." : ""}${keep ? ` Saved in your files as ${file.rel} (${sizeText(r.bytes ?? 0)}).` : ""} For looking only: to click, use element_click or screen_view.`;
+        const text = `${what} of ${clip(r.title || "(untitled)", 80)} — ${clip(r.url ?? "", 160)}${how ? ` (${how}; the tab is back to normal)` : ""}.${r.cut || pic.cut ? " The page is very long: only its top part is shown." : ""}${keep ? ` Saved in your files as ${file} (${sizeText(r.bytes ?? 0)}).` : ""} For looking only: to click, use element_click or screen_view.`;
         return { content: [{ type: "text", text }, { type: "image", mediaType: "image/jpeg", data: pic.data }], summary: clip(r.title || r.url || "page", 60) };
-      } finally { if (!keep) rmSync(file.full, { force: true }); }
+      } finally { if (!keep) inLibrary(c.bot.id, file, (folder, name) => folder.remove(name)); }
     },
   }),
   tool("browser_pdf", "Save the page in front of your browser as a PDF into your library (files/pages), with its backgrounds, to keep or send it.", obj({ name: str("A name for the file (default: the page's title)") }), {
@@ -155,8 +154,8 @@ export const browserPlusTools: BuiltinTool[] = [
       const rel = `pages/${slug(a.name ?? "", "page")}-${stamp()}.pdf`;
       const r = await helper.op<ElementAnswer & { path?: string; bytes?: number; title?: string; url?: string }>(c, { op: "pdf", path: rel }, 90_000);
       if (!r.ok || !r.path) return answerError(c, r, "PDF");
-      const file = hostPath(c, r.path);
-      return { content: `Saved “${clip(r.title || "(untitled)", 80)}” (${clip(r.url ?? "", 160)}) as ${file.rel} in your files (${sizeText(r.bytes ?? 0)}). Send it with file_send if the user wants it.`, summary: file.rel };
+      const file = libraryPath(c, r.path);
+      return { content: `Saved “${clip(r.title || "(untitled)", 80)}” (${clip(r.url ?? "", 160)}) as ${file} in your files (${sizeText(r.bytes ?? 0)}). Send it with file_send if the user wants it.`, summary: file };
     },
   }),
   tool("page_version", "Keep a version of the page in front (action \"save\", with a name), and later compare the page with it (action \"compare\"): which lines of text and which controls appeared or went away, and how much of the picture changed (and where).", obj({ action: { type: "string", enum: ["save", "compare"] }, name: str("The version's name, e.g. \"pricing before\"") }, ["action", "name"]), {
@@ -164,19 +163,19 @@ export const browserPlusTools: BuiltinTool[] = [
     run: async (a, c) => {
       const name = String(a.name ?? "").trim();
       if (!name) return { content: "Give the version a name.", isError: true };
-      const dir = versionDir(c, name), rel = `page-versions/${slug(name, "version")}`;
+      const rel = `page-versions/${slug(name, "version")}`, saved = `${rel}/page.json`;
       const compare = a.action === "compare";
-      if (compare && !existsSync(path.join(dir, "page.json"))) return { content: `No saved version is called “${clip(name, 60)}”. Save one first with page_version (action "save").`, isError: true };
-      mkdirSync(dir, { recursive: true }); // before the computer writes its picture: the folder stays the server's to write page.json in
+      if (compare && !attachmentAt(c.bot.id, saved)) return { content: `No saved version is called “${clip(name, 60)}”. Save one first with page_version (action "save").`, isError: true };
+      makeFolders(c, saved); // before the computer writes its picture: the folder stays the server's to write page.json in
       const r = await helper.op<ElementAnswer & Partial<PageState>>(c, { op: "page_state", path: `${rel}/${compare ? "now" : "shot"}.png` }, 90_000);
       if (!r.ok || !r.shot) return answerError(c, r, "reading");
       const state: PageState = { url: String(r.url ?? ""), title: String(r.title ?? ""), text: maskSecrets(redactSecrets(c.user.id, String(r.text ?? "")), "[secret]").text, controls: (Array.isArray(r.controls) ? r.controls : []).slice(0, 300).map((x) => [String(x?.[0] ?? ""), String(x?.[1] ?? "")] as [string, string]), shot: "" };
       if (!compare) {
-        writeFileSync(path.join(dir, "page.json"), JSON.stringify({ ...state, savedAt: new Date().toISOString() }));
+        inLibrary(c.bot.id, saved, (folder, file) => folder.write(file, JSON.stringify({ ...state, savedAt: new Date().toISOString() })));
         return { content: `Saved the version “${clip(name, 60)}” of ${clip(state.title || state.url, 100)}: ${state.text.split("\n").filter(Boolean).length} lines of text, ${state.controls.length} controls, and a picture (in your files: ${rel}). Compare later with page_version (action "compare").`, summary: clip(name, 40) };
       }
-      const before = JSON.parse(readFileSync(path.join(dir, "page.json"), "utf8")) as PageState & { savedAt?: string };
-      const d = await compareStates(before, state, readFileSync(path.join(dir, "shot.png")), readFileSync(path.join(dir, "now.png")));
+      const before = JSON.parse(readLibraryFile(c.bot.id, saved).toString("utf8")) as PageState & { savedAt?: string };
+      const d = await compareStates(before, state, readLibraryFile(c.bot.id, `${rel}/shot.png`), readLibraryFile(c.bot.id, `${rel}/now.png`));
       const where = d.box ? ` mostly between ${d.box.left}% and ${d.box.right}% across and ${d.box.top}% and ${d.box.bottom}% down` : "";
       const text = [
         `Compared ${clip(state.title || state.url, 100)} with the version “${clip(name, 60)}”${before.savedAt ? ` (saved ${before.savedAt.slice(0, 16).replace("T", " ")} UTC)` : ""}.${d.sameUrl ? "" : ` The address changed: ${clip(before.url, 120)} → ${clip(state.url, 120)}.`}`,

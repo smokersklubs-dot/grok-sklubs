@@ -30,9 +30,13 @@ publiques), `server/src/billing/provider.ts` (paiement), `server/src/migrations/
      abonnements Claude Code / Codex des clients, estimations des services sans prix, **informations légales**.
    - **Clés prêtées** : prête un de tes fournisseurs d'API (par exemple DeepSeek, ajouté dans Réglages → Modèles) aux
      comptes « Gratuit » / « Tout inclus ».
-5. Ouvre `/tarifs`, `/cgu` et `/mentions-legales` pour relire. **Les pages légales sont des modèles** marqués
-   « Brouillon — à faire valider par un professionnel » : remplis les champs [À COMPLÉTER] et fais-les relire avant
-   d'encaisser quoi que ce soit.
+5. Sur le serveur, pose le **pare-feu des ordinateurs des bots** (obligatoire en mode hébergé, à faire en SSH : Coolify ne
+   le pose pas) : [DEPLOIEMENT.md](DEPLOIEMENT.md), « Isoler les ordinateurs des bots du serveur ». Réglages → Docteur le
+   vérifie.
+6. Ouvre `/tarifs`, `/cgu` et `/mentions-legales` pour relire. **Les pages légales sont des modèles** marqués
+   « Brouillon — à faire valider par un professionnel » : remplis les informations légales et fais-les relire avant
+   d'encaisser quoi que ce soit. Une information manquante n'apparaît jamais comme un trou : la page dit qu'elle n'est
+   pas encore publiée, et la liste de ce qui manque s'affiche en haut de l'Administration et au démarrage du serveur.
 
 Pour ouvrir le service à tout le monde (page d'accueil publique, vérification des adresses e-mail, Turnstile, ordinateurs
 gratuits de l'offre « Gratuit », première prise en main), voir [OUVERTURE-PUBLIQUE.md](OUVERTURE-PUBLIQUE.md).
@@ -66,7 +70,7 @@ défaut** (`signupDefaultPlan`, « Gratuit ») ; un lien `?plan=` ou une invitat
 La case **CGU** reste obligatoire (refusée côté serveur sans elle) ; avec Google, si elle n'a pas été cochée, **le compte
 n'est pas créé** au retour de Google : une étape (prénom repris de Google + case CGU) le crée
 (`/api/auth/google/pending`, `/api/auth/google/finish`). Une offre payante démarre en **essai** (`trialDays`, budget
-IA plafonné à `trialBudgetEur`). « Le premier bot » se nomme pendant la première prise en main, plus à l'inscription.
+IA plafonné à `trialBudgetEur`, plafond gardé après l'essai tant qu'aucun paiement n'a été enregistré). « Le premier bot » se nomme pendant la première prise en main, plus à l'inscription.
 Pas de connexion par SMS ni par Apple pour l'instant.
 
 ### Crédits (Réglages → Crédits)
@@ -96,22 +100,49 @@ Cerveau ; mets `FREE_PLAN_COMPUTER=personal` pour que la connexion reste), **sa 
 ### Statuts (le planificateur les fait avancer toutes les 10 minutes)
 `trial` → fin de l'essai : `active` si un paiement couvre la suite, sinon `past_due` → après `graceDays` (7 par défaut)
 sans paiement : `suspended`. `active` avec une date de fin payée → `past_due` à cette date. « Gratuit » n'expire jamais.
+
+**Tant que rien ne peut être payé** (abonnement Paddle non branché) : les offres payantes restent affichées, sans essai ni
+bouton d'inscription (« Nous contacter » si l'adresse de contact est remplie, sinon « Bientôt disponible »), l'inscription
+sur ces offres est refusée, et « Gratuit » reste ouvert. Une invitation d'offre faite par un opérateur marche toujours.
+Un client en essai qui n'a aucun moyen de régler (ni paiement en ligne, ni paiement passé ; une adresse de contact seule
+n'en est pas un) n'est ni relancé ni suspendu : son essai continue, avec le budget IA de l'essai. Quand le paiement ouvre,
+il reçoit d'abord ses `graceDays` jours de délai. Une suspension faite par un opérateur n'est jamais levée toute seule.
+**Paiement à la main** (virement, facture) : passe toi-même le client en « Paiement en retard » (Administration → Clients → Gérer) pour
+lui demander de régler ; il a alors `graceDays` jours, puis il est suspendu. « Enregistrer le paiement » le remet en « Actif ».
 Chaque changement : une ligne au journal d'administration, une au journal du compte, une notice dans son chat.
 
 **Suspendu = lecture seule** : connexion, consultation, export, changement de mot de passe / adresse, suppression du
 compte restent possibles ; tout le reste est refusé (403 clair) ; aucun bot ne tourne, les routines sont sautées
 (notées « skipped »), les objectifs se mettent en pause.
+Les tours en cours s'arrêtent, les ordinateurs du compte se mettent en veille et rien ne les rallume (`suspension.ts`).
+Quand c'est l'opérateur qui a suspendu (Administration → Clients), les pages et les liens publics du compte répondent
+aussi 410 ; un retard de paiement ne les coupe pas. Rien n'est supprimé : lever la suspension rend tout.
+
+### Pages publiques des clients (Administration → Pages)
+- Un visiteur qui ouvre la page d'un client dans une fenêtre la voit dans un cadre du service : « Page créée par un
+  utilisateur » et « Signaler » (formulaire `/p/<jeton>/~report`, 5 envois par connexion et par quart d'heure). Pas de
+  cadre pour son auteur connecté, les aperçus de l'application et les pages d'un opérateur (`pagepublic.ts`).
+- Les signalements se lisent dans Administration → Pages ; Surveillance prévient qu'il y en a. Gardés 12 mois au plus.
+- « Retirer la page » coupe toutes ses adresses (410), même après un nouveau lien ou une nouvelle version ; son contenu
+  est gardé, son auteur est prévenu, et « Remettre la page » l'annule. Chaque geste est au journal (`pagemoderation.ts`).
 
 ### Budget IA et coupure
 - Chaque ligne de consommation dit qui paie (`usage.payer`) : `operator` (clés du service, fournisseurs prêtés,
   images, vidéos, voix et outils tiers payants faits avec les clés du serveur), `own` (clé du client), `subscription`
   (abonnement Claude / ChatGPT du client).
+- Une réponse interrompue avant la fin (arrêt, changement d'IA, coupure) laisse aussi une ligne, dès qu'un morceau en a
+  été reçu : le compte donné par le fournisseur s'il est déjà connu, sinon une estimation (contexte envoyé, texte et
+  réflexion reçus) au prix du modèle, marquée `estimated`. Un modèle gratuit reste à 0.
 - Le budget du mois civil (UTC) = budget de l'offre + recharges du mois. Les dépenses `operator` sont converties avec
   le taux USD → EUR ; un prix inconnu compte à son estimation prudente (`est_cost_usd`), comme partout dans Sklubot.
-  Images, vidéos sans prix annoncé et voix comptent aux **estimations de l'opérateur** (Réglages), qui ne sont pas des
-  prix de fournisseur.
+  Images, vidéos sans prix annoncé, voix et recherches (X, Brave) comptent aux **estimations de l'opérateur**
+  (Réglages), qui ne sont pas des prix de fournisseur. Quand l'offre arrête les clés du service, la recherche X est
+  refusée et la recherche web passe à la source suivante ; une offre « clé du client » n'a pas ces clés. Le jeton X et
+  la clé Brave du client ne sont ni comptés ni arrêtés.
 - **Coupure nette** : quand le budget est atteint, l'appel suivant sur les clés du service n'a pas lieu (même au milieu
-  d'un tour). Le tour s'arrête avec une carte : « Recharger / changer d'offre », « Utiliser ma propre clé », ou
+  d'un tour). Les appels encore en cours sur ces clés comptent dès leur départ, à une estimation (contexte envoyé et
+  réponse ordinaire) : plusieurs bots ensemble ne dépassent pas le budget chacun de leur côté. Rien n'est retenu pour
+  la clé du client ni pour un modèle gratuit. Le tour s'arrête avec une carte : « Recharger / changer d'offre », « Utiliser ma propre clé », ou
   attendre le 1er du mois suivant (date affichée). Si la chaîne de modèles du bot contient une clé du client, elle
   prend le relais. Le travail de fond (routines, objectifs, mémoire, points quotidiens, titres) s'arrête de la même
   façon, avec une seule notice par jour.
@@ -131,6 +162,12 @@ Bots, routines actives, ordinateurs allumés en même temps (**1 par client quel
 tous » : le champ de l'offre est plafonné à 1, 0 = sans ordinateur ; l'ordinateur inactif du compte se met en veille d'abord) et
 stockage (bibliothèques des bots et dossier d'équipe sur le serveur). Au-delà : refus clair en français ou en anglais
 (`code: "plan_limit"`, `limit`), avec la façon d'avancer (supprimer, mettre en pause, changer d'offre).
+Les copies gardées hors des bibliothèques (versions précédentes d'un fichier, rendus d'une création) ne comptent pas dans
+ce stockage, mais ne prennent jamais plus de place que lui : au-delà, les plus anciennes partent (`keptcopies.ts`).
+
+Offre Gratuite avec un ordinateur personnel (`FREE_PLAN_COMPUTER=personal`) : ses comptes ensemble ne prennent qu'une part
+des places du serveur (`FREE_PLAN_DESKTOPS`, la moitié de `MAX_DESKTOPS` par défaut), le reste est gardé aux comptes
+payants, qui passent d'abord. Une tâche de fond y dure 1 h au plus (`FREE_PLAN_JOB_HOURS`). Code : `server/src/freeshare.ts`.
 
 Deux interrupteurs par offre (Réglages → Administration → Offres ; colonnes `shared_agents` et `meetings`, migration 34) :
 **Bots partagés avec une équipe** (activé par défaut) et **Réunions** (les bots rejoignent une visio ; **désactivé par
@@ -214,11 +251,21 @@ Le mode manuel reste disponible pour les comptes qui n'ont pas de facturation en
 
 Activation explicite après recette sandbox : `SKLUBOT_PADDLE_SUBSCRIPTIONS=1` et `SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID=pro_…`, en plus des cinq paramètres Paddle existants. Utiliser un produit adapté à l'abonnement, pas implicitement celui des crédits. En lancement direct Node, enlever le préfixe `SKLUBOT_`. Le mode est désactivé par défaut ; aucune clé ni aucun paiement réel ne fait partie du dépôt.
 
-La clé demande `transaction.write` pour créer/annuler un checkout, `transaction.read` pour rapprocher une réponse d'annulation perdue et `subscription.read` pour obtenir les liens de gestion. Ne pas accorder `Customer portal session (Write)` à cette intégration. Les URLs de gestion sont reconstruites sans token : Paddle vérifie lui-même l'identité de son client avant de montrer sa facturation. L'adresse e-mail saisie au checkout n'est pas considérée comme preuve d'accès à ses autres achats.
+La clé demande `transaction.write` pour créer/annuler un checkout, `transaction.read` pour rapprocher une réponse d'annulation perdue ou une demande sans réponse et `subscription.read` pour obtenir les liens de gestion. Ne pas accorder `Customer portal session (Write)` à cette intégration. Les URLs de gestion sont reconstruites sans token : Paddle vérifie lui-même l'identité de son client avant de montrer sa facturation. L'adresse e-mail saisie au checkout n'est pas considérée comme preuve d'accès à ses autres achats.
 
 Ajouter à la destination existante `subscription.created` et `subscription.updated` (les événements de cycle de vie activated/trialing/past_due/paused/resumed/canceled sont également compris). Le serveur vérifie la transaction initiale créée par lui, le compte, le produit, le prix mensuel en EUR, la quantité et l'environnement. Les événements sont ordonnés à la microseconde et dédupliqués. Les changements de droits, la liaison et le journal obligatoire sont dans la même transaction SQLite. Un événement non réconciliable reçoit 503 pour permettre sa relivraison ; il ne valide pas un abonnement.
 
 Dans Réglages → Mon abonnement, le client choisit l'offre et confirme le montant récurrent avant d'ouvrir Paddle. Le retour navigateur ne donne aucun droit : seul le webhook signé le fait. Le choix crée un checkout durable réutilisable ; une requête au résultat incertain ne peut pas être rejouée automatiquement. Un checkout non payé peut être annulé depuis cette vue ; sa liaison n'est libérée qu'après confirmation de Paddle. Une demande incertaine sans identifiant fournisseur nécessite un rapprochement opérateur, jamais une suppression aveugle de la ligne.
+
+**Demande refusée ou sans réponse.** Un refus net de Paddle (400, 401, 403, 404, 422 ou 429, avec sa réponse d'erreur) ferme la demande : rien n'existe chez lui et le client peut recommencer (10 demandes au plus par quart d'heure). Le refus est inscrit au journal (`subscription-checkout-refused`) avec son code : un 401 ou un 403 répété désigne la clé ou ses permissions. Un délai dépassé, une coupure, un 408, un 5xx ou une réponse illisible laisse la demande en attente de vérification. Si la transaction a été créée avec un lien inutilisable, son identifiant est gardé et le client peut l'annuler. Une demande coupée par un arrêt du serveur passe elle aussi en attente de vérification, au démarrage puis toutes les dix minutes (`subscription-checkout-cut`).
+
+**Vérifier avec Paddle** (Administration → Clients → Gérer, ou `POST /api/admin/customers/:uid/reconcile-checkout`) : le serveur lit chez Paddle les transactions créées dix minutes autour de la demande et reconnaît la sienne à `custom_data.sklubot_checkout`. Aucune transaction (et une demande de plus de dix minutes) ou transaction annulée : la demande est fermée. Transaction non payée : elle est annulée chez Paddle, puis la demande est fermée. Transaction payée ou en cours : elle est rattachée à la demande, qui reste ; renvoyer ses notifications depuis Paddle ouvre l'offre. Liste incomplète ou absence de réponse : rien ne change. Chaque conclusion est inscrite au journal (`subscription-checkout-check`).
+
+**Remboursements et contestations d'un abonnement** (`adjustment.created` et `adjustment.updated`, `server/src/billing/subscription-refunds.ts`). Le paiement est reconnu par l'abonnement ou par la transaction du premier paiement. Chaque ajustement laisse une ligne au journal d'administration, une seule fois par état : `subscription-refund`, `subscription-dispute` ou `subscription-adjustment`, avec le montant, « total » ou « partial », l'état chez Paddle et ce qui a été fait.
+- Remboursement **total et approuvé de la période en cours** (ou plusieurs remboursements partiels qui atteignent le montant payé) : le budget IA de l'offre s'arrête à ce qui était déjà dépensé, et ne revient qu'à la prochaine période payée. Le compte reste ouvert, les crédits achetés à part restent utilisables.
+- Remboursement partiel, en attente ou refusé, contestation bancaire, période déjà finie ou inconnue : rien ne change tout seul. À toi de décider, par exemple avec « Changer le statut ».
+- Le remboursement seul ne résilie pas l'abonnement : sans résiliation chez Paddle, il se renouvelle.
+La période d'un renouvellement vient de sa transaction (`transaction.paid` ou `transaction.completed`, déjà demandés pour les crédits). Un remboursement reçu avant son abonnement répond 503, et Paddle le renvoie.
 
 Une annulation prévue en fin de période préserve l'accès payé. L'annulation effective ou la pause suspend l'offre. Les impayés gardent la même échéance de grâce, même après suspension ; un nouvel événement impayé ne repart pas de zéro. Une suspension décidée par l'administrateur reste active jusqu'à sa levée explicite. Le paiement manuel, le changement manuel d'offre et la promotion opérateur sont refusés tant que cette facturation est ouverte. La suppression de compte est protégée dans l'API et dans SQLite jusqu'à clôture ou rapprochement de la facturation, pour ne pas effacer une liaison encore prélevée.
 
@@ -226,15 +273,21 @@ Migration additive 050 : métadonnées des checkouts/abonnements Paddle, protect
 
 Recette obligatoire avant ouverture commerciale : achat sandbox, renouvellement, impayé, paiement régularisé, résiliation programmée/effective, jetons de gestion absents, compte suspendu, duplication et ordre des notifications, redémarrage, isolation et suppression. Les tests de `server/test/paddle-subscriptions.test.ts` utilisent les vraies routes et une vraie base, avec un fournisseur simulé. Ils ne constituent pas une recette du compte Paddle réel. Les documents légaux et l'offre publiée doivent être renseignés et vérifiés avant activation.
 
-Sources officielles : [création de transaction](https://developer.paddle.com/api-reference/transactions/create-transaction/), [annulation d'une transaction](https://developer.paddle.com/api-reference/transactions/update-transaction/), [provisionnement](https://developer.paddle.com/build/subscriptions/provision-access-webhooks/), [lecture d'abonnement](https://developer.paddle.com/api-reference/subscriptions/get-subscription/), [liens de gestion sans token](https://developer.paddle.com/changelog/2025/subscription-management-links-customer-portal/).
+Sources officielles : [création de transaction](https://developer.paddle.com/api-reference/transactions/create-transaction/), [annulation d'une transaction](https://developer.paddle.com/api-reference/transactions/update-transaction/), [liste des transactions](https://developer.paddle.com/api-reference/transactions/list-transactions), [pagination](https://developer.paddle.com/api-reference/about/pagination), [ajustements](https://developer.paddle.com/webhooks/adjustments/adjustment-created), [paiement d'un renouvellement](https://developer.paddle.com/webhooks/transactions/transaction-completed), [provisionnement](https://developer.paddle.com/build/subscriptions/provision-access-webhooks/), [lecture d'abonnement](https://developer.paddle.com/api-reference/subscriptions/get-subscription/), [liens de gestion sans token](https://developer.paddle.com/changelog/2025/subscription-management-links-customer-portal/).
 
 ## Décisions qui restent à la propriétaire / au propriétaire
 - **Prix** et contenu des offres (les valeurs par défaut sont des exemples), taux USD → EUR, estimations.
 - **Informations légales** : raison sociale, forme, capital, adresse, SIREN/SIRET/RCS, TVA, directeur·rice de la
-  publication, hébergeur, médiateur de la consommation, conditions de résiliation, TVA (TTC/HT), et **relecture
-  juridique** des CGU / CGV et des mentions légales. La politique de confidentialité (`/confidentialite`) décrit
-  encore une installation personnelle : à compléter pour le service (sous-traitants : fournisseurs de modèles,
-  hébergeur, paiement : Paddle).
+  publication, e-mail, téléphone, hébergeur, médiateur de la consommation, et **relecture juridique** des CGU / CGV, des
+  mentions légales et de la politique de confidentialité. Les pages ne disent que ce que fait le logiciel ; un
+  professionnel doit décider s'il faut y ajouter : âge minimal et usage professionnel (CGU 3), dénomination de l'entité
+  Paddle (CGU 4), formulaire et modalités de remboursement (CGU 6), engagement et préavis (CGU 7 et 14), usages interdits
+  précis (CGU 8), limites de responsabilité et disponibilité (CGU 10), propriété des contenus (CGU 12), juridiction
+  (CGU 15) ; pour la confidentialité : bases légales, contrats de sous-traitance, transferts hors UE, durées. Le bandeau
+  « Brouillon » (`server/src/hostedpages.ts`) ne se retire qu'après cette relecture.
+- **Confidentialité** : en mode hébergé, `/confidentialite` et `/privacy` décrivent le service (`privacyhosted.ts`) : elles
+  nomment l'éditeur et l'hébergeur des informations légales, et les services réellement configurés (fournisseurs d'IA des
+  clés du service, Paddle, Turnstile, Google, e-mail, sauvegarde). Un service ajouté au code doit y être ajouté aussi.
 - **Paddle** : ouvrir les comptes (test puis réel), vérification de l'entreprise, choix de la catégorie de taxe du
   produit, montant des packs (prix TTC), prix mensuels et recette réelle des abonnements avant leur activation explicite.
 - Vérifier les **conditions d'utilisation commerciale** des fournisseurs de modèles et des outils Claude Code / Codex.
@@ -245,7 +298,7 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 | `GET /api/plans` | public | offres proposées (formulaire d'inscription) |
 | `GET /api/plan-invites/:token` | public (le jeton est le secret) | offre d'une invitation |
 | `POST /api/billing/webhook/:provider` | public | `paddle` : le webhook Paddle une fois configuré (501 avant) ; `stripe` → 501 |
-| `POST /api/billing/paddle/webhook` | public (signature Paddle) | crédite les transactions, rapproche les remboursements de crédits et les cycles des abonnements mensuels ; 503 sans les variables |
+| `POST /api/billing/paddle/webhook` | public (signature Paddle) | crédite les transactions, rapproche les remboursements (crédits et abonnements) et les cycles des abonnements mensuels ; 503 sans les variables |
 | `GET /paiement` | public | page de paiement (Paddle.js ouvre la transaction `?_ptxn=…`) ; seulement quand Paddle est configuré |
 | `GET /api/billing/credits`, `POST /api/billing/credits/checkout` | compte connecté | Réglages → Crédits ; `{ pack }` → `{ url }` (503 `payments_off` sans Paddle) |
 | `GET /api/billing` | compte connecté | « Mon abonnement » |
@@ -258,8 +311,15 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 | `POST /api/admin/plans`, `PUT /api/admin/plans/:planId`, `PUT /api/admin/settings` | opérateurs | offres et réglages |
 | `POST /api/admin/invites`, `DELETE /api/admin/invites/:inviteId` | opérateurs | liens d'invitation avec offre |
 | `PUT /api/admin/providers/:pid/lend` | opérateurs | prêter un de ses fournisseurs d'API |
+| `POST /api/admin/customers/:uid/reconcile-checkout` | opérateurs | vérifie auprès de Paddle une demande d'abonnement sans réponse connue, puis la ferme ou la garde (journalisé) |
+| `GET /api/admin/pages`, `POST /api/admin/pages/block`, `DELETE /api/admin/pages/block/:id`, `POST /api/admin/pages/reports/:id/done` | opérateurs | pages publiques signalées ou retirées (journalisé) |
 | `GET`, `PUT /api/admin/customers/:uid/caps` | opérateurs | plafonds d'usage du client (journalisés) |
+| `GET`, `POST /p/:token/~report` | public | « Signaler » une page publique d'un client |
 | `/tarifs`, `/pricing`, `/cgu`, `/terms`, `/mentions-legales`, `/legal-notice` | public | pages sans script, CSP stricte |
+| `/sitemap.xml` (et sa ligne dans `/robots.txt`) | public | pages publiques pour les moteurs de recherche, seulement une fois les informations légales remplies |
 
 Inscription : `POST /api/auth/signup` accepte en plus `plan`, `planInvite` et `acceptTerms` (obligatoire en mode
 hébergé, sauf pour le tout premier compte) ; `POST /api/auth/google/start` les transmet de la même façon.
+L'activité du compte et le journal d'administration gardent la version des CGU acceptées, leur langue et l'empreinte
+SHA-256 de la page servie à ce moment ; chaque texte accepté est gardé dans `DATA_DIR/terms`. À chaque changement du
+texte, changer aussi `TERMS_VERSION` (`server/src/termsversion.ts`).

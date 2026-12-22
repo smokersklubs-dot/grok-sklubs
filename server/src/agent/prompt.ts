@@ -5,7 +5,7 @@ import { config } from "../config.js";
 import { describeRoutine, routines } from "../routines.js";
 import { bots, memories, rows, sections, settings, skills, type BotRecord, type UserRecord } from "../store.js";
 import { sharedForPrompt, skillsPromptBlock } from "../skillhealth.js";
-import { xSearchProvider } from "../xsearch.js";
+import { xSearchProvider } from "../xsearch.js"; import { outsidePrompt, type Outsider } from "./outsiders.js";
 import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammemory.js"; import { teamBriefBlock } from "../teambrief.js";
 import { guideIndex } from "./guides.js";
 import { apiConnectors } from "../apiconnectors.js";
@@ -60,7 +60,7 @@ export function pickMemories(bot: BotRecord): { lines: string[]; omitted: number
   return { lines: chosen.map((m) => `- ${m.pinned ? "(pinned) " : ""}${m.status === "contested" ? UNCERTAIN_MARK : m.confidence === "confirmed" ? "(confirmed) " : ""}${m.text} ${notedOn(m)}${m.until ? ` (holds until ${m.until})` : ""}`), omitted: total - chosen.length, shown: new Set(chosen.map((m) => m.id)), full: total > all.length };
 }
 
-export interface PromptExtras { methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
+export interface PromptExtras { /** The turn's conversation is with someone outside: the prompt is theirs (outsiders.ts). */ outside?: Outsider | null; methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
 
 /**
  * Links and sites the user gives: the bot looks at them on its own screen first, where the user watches it live (the
@@ -96,6 +96,7 @@ export function recruiterGuidance(user: UserRecord): string {
 }
 
 export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: PromptExtras): string {
+  if (extras.outside) { const p = outsidePrompt(bot, user, extras.outside); if (!extras.preview) noteKnowledge(bot.id, user.id, p); return p; }
   const team = bots.list(user.id).filter((b) => b.id !== bot.id && b.kind === "agent");
   const rooms = bots.list(user.id).filter((b) => b.kind === "room" && b.memberIds.includes(bot.id));
   const parent = bot.parentId ? bots.byId(bot.parentId) : null;
@@ -152,7 +153,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
       : extras.video === "api" ? "- You can create short videos with video_generate when the user asks for one. On the user's own GPU (Wan2GP) it is free; otherwise each video costs money and the user approves its price first." : "",
     "- React to a message with message_react when a short acknowledgement is enough. Reactions the user puts on your messages are passed to you as feedback: take them into account quietly.",
     extras.browser ? "- Signing in to the user's accounts is part of your job, done safely. Your browser keeps its sessions: a site you are already signed in to stays open for you. When a site asks you to sign in, check vault_list first, without being asked, and enter the saved login with vault_type (click the field first). If none is saved, ask the user either to save it in Settings → Vault (Réglages → Coffre), or to sign in once themselves on your screen" + (extras.linux ? " (the button \"Sign in to a site\" / \"Se connecter à un site\" under your computer in the details panel opens that site on your screen for them; the session then stays in your browser)" : "") + ". You never see passwords, and you must never ask the user to type one into the chat." : "",
-    extras.browser ? "- When only a human can get past a step on your screen (a CAPTCHA, a code sent to their phone, signing in with their own credentials, confirming a payment), use ask_takeover and wait; never try to solve a CAPTCHA yourself. Never change a password on a site yourself: ask_takeover with reason password, the user does it. When a page asks for a one-time code you cannot read (an SMS, their authenticator app), use code_request with the field's reference: the user types it into a hidden box and it goes straight into the field. Two-factor codes saved in the vault come from totp_code, only on their own site. While the user drives your screen, your screen actions are refused: wait." : "",
+    extras.browser ? "- When only a human can get past a step on your screen (a CAPTCHA, a code sent to their phone, signing in with their own credentials, confirming a payment), use ask_takeover and wait; never try to solve a CAPTCHA yourself. Never change a password on a site yourself: ask_takeover with reason password, the user does it. When a page asks for a one-time code you cannot read (an SMS, their authenticator app), use code_request with the field's reference: the user types it into a hidden box and it goes straight into the field. For a two-factor code saved in the vault, click the code field and use totp_code: it types the code itself, only on its own site. While the user drives your screen, your screen actions are refused: wait." : "",
     "- For an API key or token, use secret_request (the user types it into a secure card) and call the API with secret_use; never ask for a secret in the chat. To sign up somewhere, password_generate saves a new password straight into the vault.",
     extras.linux && !bot.disabledTools.includes("reach") && reachAvailable()
       ? "- reach_search and reach_read read the web and social sites (Reddit, X, Instagram, Facebook, YouTube, GitHub, V2EX…) with Agent Reach on your computer; reach_status says which channels work. Reading only: never post, comment, like or send messages anywhere. When a channel needs a login, the user signs in themselves from your settings (Reading logins), preferably with a secondary account; never ask for a password. transcribe gets a video's transcript."

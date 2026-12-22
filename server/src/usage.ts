@@ -236,7 +236,9 @@ const told = (userId: string, botId: string) => { try { afterUsage(userId, botId
 export function record(userId: string, botId: string, model: string, u: TurnUsage, costUsd?: number) {
   // A cost the provider reported for this very call (OpenRouter's usage.cost) wins over the listed token prices.
   const reported = costUsd ?? (typeof u.costUsd === "number" && Number.isFinite(u.costUsd) && u.costUsd >= 0 ? u.costUsd : undefined);
-  const e = reported !== undefined ? { cost: reported, status: "reported" as const, estimate: 0 } : costEstimate(model, u, userId);
+  const base = reported !== undefined ? { cost: reported, status: "reported" as const, estimate: 0 } : costEstimate(model, u, userId);
+  // A call that ended before its result (agent/cutcalls.ts): its counts are not final, whatever the price.
+  const e = u.partial && base.status !== "unknown" ? { ...base, status: "estimated" as const } : base;
   const payer = payerHook(userId, model, u, e.status);
   // actor_id (wave 6): the workspace member whose message started the turn, for per-member usage (null: the owner).
   const inserted = payer ? q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, actor_id, price_status, est_cost_usd, payer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -253,7 +255,7 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
   addSpend(botId, e.cost + e.estimate);
   noteCost(botId, e.cost);
   emit(userId, { type: "usage" });
-  if (e.status === "unknown") warnUnknown(userId, model, !!u.unavailable);
+  if (e.status === "unknown" && !u.partial) warnUnknown(userId, model, !!u.unavailable); // a cut call may only lack the price its end would have given
   if (budgetJustNeared(userId)) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "warn", text: tr(users.localeOf(userId), "You have used 80% of this month's budget.") });

@@ -102,11 +102,18 @@ test("R3: a routine's opening ends with its report language: the conversation's,
 test("audit 14: a routine's stop reason is a sentence in the reader's language with a remedy; raw errors go to a technical line", async () => {
   for (const [raw, fr] of [["timed out", /dépassé son temps limite/], ["stalled", /n'avançait plus/], ["stopped", /a été arrêtée/], ["not started", /Réglages → Modèles/],
     ["No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.", /aucun modèle d'IA n'est branché/], ["429 Too Many Requests: rate limit", /limite d'usage/],
+    ["This account has no AI model it may use yet: connect a key or an account in Settings → Models.", /n'a pas encore d'IA .*service gratuit/],
+    ["database or disk is full", /serveur n'a plus de place/], ["ENOSPC: no space left on device, write", /^le disque est plein/], ["no space left on device in the bot's computer", /disque de l'ordinateur du bot/],
     ["The t’hing exploded in an unknown way", /erreur inattendue/]] as const) {
     const r = stopReasonText("fr", raw);
     assert.match(r.text, fr, raw);
     assert.ok(!r.text.includes(raw), "never the raw English");
   }
+  for (const [raw, whose] of [
+    ["the bot's computer disk is full", /disque de l'ordinateur du bot/], ["not enough space on the bot's computer", /disque de l'ordinateur du bot/],
+    ["could not create the computer: failed to copy files: /var/lib/docker/overlay2: no space left on device", /serveur n'a plus de place/],
+    ["could not wake the computer: mkdir /data/workspaces/b1: permission denied", /^(?!.*disque)/s], ["the computer lost its namespace", /^(?!.*disque)/s],
+  ] as const) assert.match(stopReasonText("fr", raw).text, whose, raw);
   assert.equal(stopReasonText("fr", "timed out").detail, "");
   assert.match(stopReasonText("es", "timed out").text, /tiempo límite/);
   assert.match(stopReasonText("en", "stalled").text, /stopped making progress/);

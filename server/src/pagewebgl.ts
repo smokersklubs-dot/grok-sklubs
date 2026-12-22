@@ -27,11 +27,16 @@ export const FALLBACK_MARK = "data-sklubot-webgl-fallback";
  */
 export const WEBGL_FALLBACK_JS = String.raw`(function(){var d=document;function msg(){if(d.querySelector('[${FALLBACK_MARK}]'))return;var fr=/^fr/i.test(d.documentElement.lang||navigator.language||'');var b=d.createElement('div');b.setAttribute('${FALLBACK_MARK}','');b.setAttribute('role','alert');b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483647;max-width:560px;margin:0 auto;padding:14px 16px;border-radius:12px;background:#111827;color:#fff;font:15px/1.45 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)';b.textContent=fr?'Cette page affiche de la 3D (WebGL) que ce navigateur ne peut pas afficher. Essaie avec un navigateur à jour (Chrome, Firefox, Safari ou Edge) et l’accélération graphique activée.':'This page shows 3D (WebGL) that this browser cannot display. Try an up-to-date browser (Chrome, Firefox, Safari or Edge) with hardware acceleration turned on.';(d.body||d.documentElement).appendChild(b);}var ok=false;try{var c=d.createElement('canvas');ok=!!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl')));}catch(e){ok=false;}if(!ok){if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',msg);else msg();}d.addEventListener('webglcontextlost',function(e){var x=e.target;setTimeout(function(){try{var g=x&&x.getContext&&(x.getContext('webgl2')||x.getContext('webgl')||x.getContext('experimental-webgl'));if(g&&g.isContextLost())msg();}catch(err){}},1500);},true);})();`;
 
+/** `tag` at the start of the page's <head> (null when it has none): its first « > » ends it, read once whatever the page holds. */
+export function afterHead(html: string, tag: string): string | null {
+  const at = html.search(/<head[\s>]/i), end = at < 0 ? -1 : html.indexOf(">", at);
+  return end < 0 ? null : html.slice(0, end + 1) + tag + html.slice(end + 1);
+}
 /** The page with the fallback script, at the start of <head> (or of the document); unchanged when it does not use WebGL. */
 export function withWebglFallback(html: string, files: { path?: string; file?: string; content: string }[] = []): string {
   if (!usesWebgl(html, files) || html.includes(`${FALLBACK_MARK}-script`)) return html;
   const tag = `<script ${FALLBACK_MARK}-script>${WEBGL_FALLBACK_JS}</script>`;
-  return /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, (h) => h + tag) : tag + html;
+  return afterHead(html, tag) ?? tag + html;
 }
 
 /**

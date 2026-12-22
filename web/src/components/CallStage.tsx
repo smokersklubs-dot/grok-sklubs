@@ -9,7 +9,7 @@ import { getMicLevel, getVoiceLevel } from "../lib/voiceLevel";
 import type { Bot } from "../types";
 import { BotAvatar } from "./Avatar";
 import { MicPicker } from "./MicPicker";
-import { IconButton } from "./ui";
+import { IconButton, useDialogFocus } from "./ui";
 
 /**
  * The call in full screen (« mode appel »): the companion in large, its halo showing whether it listens, thinks or
@@ -41,7 +41,7 @@ export function CallStage({ bot, status, shimmer, halo, barged, now, canInterrup
 }) {
   const t = useT();
   const call = useStore((s) => s.call);
-  const close = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const aura = useRef<HTMLDivElement>(null);
   const captions = useRef<HTMLDivElement>(null);
   const lastText = useStore((s) => s.call?.lines.at(-1)?.text ?? "");
@@ -49,8 +49,8 @@ export function CallStage({ bot, status, shimmer, halo, barged, now, canInterrup
   useEffect(() => { const el = captions.current; if (el) el.scrollTop = el.scrollHeight; }, [lastText]);
   const mode = halo === "is-speaking" ? "speak" : halo === "is-working" ? "think" : halo === "is-listening" ? "listen" : "idle";
   useAuraLevel(aura, mode);
+  useDialogFocus(root); // once, on « Réduire »: the clock renders this again every second
   useEffect(() => {
-    close.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -59,10 +59,10 @@ export function CallStage({ bot, status, shimmer, halo, barged, now, canInterrup
   const isLive = call.status === "live";
   const tail = call.lines.slice(-3);
   return (
-    <div className={`call-stage is-${mode}`} style={accentStyle(bot.color, bot.character?.customColor)} role="dialog" aria-modal="true" aria-label={t("call.stage.aria", { name: bot.name })}>
+    <div ref={root} className={`call-stage is-${mode}`} style={accentStyle(bot.color, bot.character?.customColor)} role="dialog" aria-modal="true" tabIndex={-1} aria-label={t("call.stage.aria", { name: bot.name })}>
       <header className="call-stage-head">
         <span className="call-stage-clock">{isLive && call.startedAt ? callClock(now - call.startedAt) : ""}</span>
-        <button ref={close} type="button" className="btn btn-small btn-ghost" onClick={onClose}>{t("call.stage.close")}</button>
+        <button type="button" data-autofocus className="btn btn-small btn-ghost" onClick={onClose}>{t("call.stage.close")}</button>
       </header>
       <div className="call-stage-body">
         <div ref={aura} className={`call-aura ${halo}`}>

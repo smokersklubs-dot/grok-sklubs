@@ -59,7 +59,7 @@ export function PageVersions({ page, defaultOpen = false }: { page: SharedPage; 
         </button>
         <ConfirmButton className="btn btn-small" label={t("pages.rotate")} confirmLabel={t("pages.rotateConfirm")} busyLabel="…" onConfirm={rotate} />
       </div>
-      <PageExports token={page.token} title={page.title} />
+      <PageExports token={page.token} title={page.title} capture={!!page.capture} />
       <PageSafety token={page.token} />
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       {open && !list && <Loading />}

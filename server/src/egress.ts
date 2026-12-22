@@ -7,7 +7,7 @@ import { q } from "./db.js";
 import { tr } from "./i18n.js";
 import { addJournal } from "./journal.js"; import { reservedLine, vaultAccess } from "./vaultaccess.js"; import { noteHost } from "./netjournal.js"; import { netRefusal } from "./netpolicy.js";
 import { botBaseUrl, writeComputerFile } from "./linux.js";
-import { fetchProblem, guardedFetch } from "./net.js";
+import { fetchProblem, guardedFetch } from "./net.js"; import { firstBytes } from "./textdecode.js";
 import { scrubSecret } from "./apiconnectors.js";
 import { audit, bots, clip, now, policies, users, vault, type BotRecord } from "./store.js";
 
@@ -194,7 +194,7 @@ export async function handleEgress(c: Context): Promise<Response> {
   let res: Response;
   try { res = await guardedFetch(url, { method, headers, body: body ? new Uint8Array(body) : undefined, redirect: "manual", signal: AbortSignal.timeout(120_000) }); }
   catch (err) { const why = fetchProblem(err) ?? "the request failed"; journal("failed", decision, why); return json(502, `Could not reach ${host}: ${why}`); }
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await firstBytes(res, MAX_RESPONSE + 1);
   if (buf.length > MAX_RESPONSE) { journal("failed", decision, "response too large"); return json(502, "The response is too large to pass on (50 MB at most)."); }
   const type = res.headers.get("content-type") ?? "";
   const textual = !type || /text|json|xml|javascript|html|form-urlencoded/.test(type);

@@ -230,8 +230,14 @@ réveil, note vocale envoyée par le bot, choix du micro.
   `felt` = silence de fin de tour + premier son : ce que l'utilisateur ressent. L'appli reçoit aussi l'événement `latency`.
 - **Fin de tour** : `VOICE_END_SILENCE_MS` (défaut 800, de 300 à 2000). Plus bas = réponse plus rapide mais risque de
   couper sur une petite pause.
-- **Appels simultanés** (`server/src/voice/callslots.ts`) : `VOICE_MAX_CALLS` (défaut 8 au total) et
+- **Appels simultanés** (`server/src/voice/callslots.ts`) : `VOICE_MAX_CALLS` (défaut 3 au total) et
   `VOICE_MAX_CALLS_PER_USER` (défaut 2). Au-delà, l'appel est fermé (code 4429) et l'appli dit « Trop d'appels en cours ».
+  Pourquoi 3 : une seule reconnaissance vocale sert tout le monde. En simulation (vraie classe d'appel, faux whisper aux
+  vitesses mesurées ci-dessus, une phrase de 3 s toutes les 12 s), 3 appels gardent toutes les phrases même en contexte
+  complet (3,6 s par phrase) ; à 4, la plupart sont perdues. Ne monter la limite qu'après un essai réel à 3 ou 4 appels.
+- **Une seule file pour la reconnaissance** (`server/src/voice/sttqueue.ts`) : appels, dictée, vocaux et réunions passent
+  un par un ; les phrases d'un appel passent avant le reste, et l'aperçu en direct n'est fait que si personne n'attend.
+  Même simulation, 6 appels en français (1,6 s par phrase) : 11 phrases comprises sur 30 sans la file, 30 sur 30 avec.
 - **Mode plein écran** (`web/src/components/CallStage.tsx`) : bouton plein écran dans la barre d'appel ; le compagnon en
   grand avec son halo (écoute, réfléchit, parle), les trois dernières lignes de sous-titres, Interrompre, micro, raccrocher.
   Échap ou « Réduire » revient à la barre.

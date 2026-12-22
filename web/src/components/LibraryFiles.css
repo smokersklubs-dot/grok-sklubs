@@ -1,9 +1,13 @@
 /* Platform item 7 (LibraryFiles.tsx): the bot's files — actions per row and the viewer / editor. */
 .lib-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
-.lib-row { display: flex; align-items: center; gap: 4px; }
+.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lib-row > .list-row-btn { flex: 1; min-width: 0; }
 .lib-menu-wrap { position: relative; flex: none; }
 .lib-del { flex: none; }
+/* Asking: under the name, on its own line, as long as the file's name needs. */
+.btn.lib-del.is-armed { flex: 1 0 100%; height: auto; min-height: 30px; padding-block: 6px; white-space: normal; overflow-wrap: anywhere; }
+.lib-gone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; }
+.lib-gone > span { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; }
 .lib-rename { display: grid; gap: 4px; padding: 6px 0; }
 .lib-rename .input { min-width: 0; flex: 1; }
 .lib-viewer .lightbox-stage { overflow: auto; }

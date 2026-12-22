@@ -38,6 +38,10 @@
 .ds-empty-hero strong { font-family: var(--font-display); font-size: 20px; color: var(--text); text-wrap: balance; }
 .ds-empty-hero .btn { margin-top: 10px; pointer-events: auto; }
 .ds-empty-hero span { font-size: var(--fs-meta); color: var(--text-2); text-wrap: pretty; max-width: 34ch; }
+/* The page is light in both themes: on it, these words keep the light theme's inks. On a phone the title is half beside the page: there it carries its own background. */
+:root[data-theme="dark"] .ds-empty-hero strong { color: #1e1c22; } :root[data-theme="dark"] .ds-empty-hero span { color: #4c4852; }
+@media (max-width: 720px) { :root[data-theme="dark"] .ds-empty-hero strong { color: var(--text); background: var(--surface); box-shadow: 0 0 0 4px var(--surface); border-radius: 4px; } }
+@media (min-width: 721px) { :root[data-theme="dark"] .ds-empty-hero :is(strong, span) { max-width: min(34ch, var(--page-w)); } } /* a narrow page: the words wrap instead of leaving it */
 @media (prefers-reduced-motion: reduce) { .ds-tool, .ds-ico, .ds-sw button, .ds-layers li { transition: none; } }
 .ds-zoom { position: absolute; inset-inline-end: 14px; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--e-2); }
 .ds-zoom .ds-ico { width: 36px; height: 36px; }
@@ -76,11 +80,16 @@
 
 @media (max-width: 720px) {
   .modal.ds-modal { height: 100%; max-width: 100vw; border-radius: 0; }
-  .modal.ds-modal .ds { padding: 8px 10px 0; gap: 8px; }
+  /* The editor is taller than a phone: it scrolls, the drawing keeps a real height and the tools stay at the bottom. The
+     finger moves the layers on the drawing itself, and scrolls everywhere else, the band around it included. */
+  .modal.ds-modal .ds { padding: 8px 10px 0; gap: 8px; overflow-y: auto; }
+  .ds-top { flex: none; flex-wrap: nowrap; overflow-x: auto; margin: -3px; padding: 3px; } .ds-top > * { flex: none; }
+  .ds-nav { flex: none; }
+  .ds-body .ds-center .ds-stage { flex: none; height: 45dvh; touch-action: pan-y; } .ds-canvas { touch-action: none; }
   .ds-top .btn { padding-inline: 12px; }
   .ds-top .btn { font-size: 0; gap: 0; } .ds-top .btn svg { margin: 0; } .ds-top .btn-accent { font-size: var(--fs-ui); gap: 8px; }
-  .ds-body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 34%); }
-  .ds-rail { order: 3; flex-direction: row; justify-content: space-around; align-self: stretch; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; }
+  .ds-body { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .ds-rail { order: 3; flex-direction: row; justify-content: space-around; align-self: stretch; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; z-index: 1; }
   .ds-tool { flex: 1; min-height: 52px; }
   .ds-body > .ds-center { grid-row: 1; } .ds-body > .ds-side { grid-row: 2; }
   .ds-canvas { margin: 12px; }
@@ -174,7 +183,7 @@
 .ds-brand-colors code { margin-inline-start: auto; color: var(--text-2); font-size: var(--fs-meta); }
 .ds-chipcolor { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(43, 33, 48, .2); flex: none; }
 .ds-panel input[type="color"] { width: 44px; height: 40px; padding: 2px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-@media (max-width: 720px) { .ds-pages { gap: 6px; } .ds-pagename { width: 100px; } .ds-pages .btn.compact { font-size: var(--fs-meta); } .ds-top .btn { font-size: 0; } .ds-pages .ds-row { flex-wrap: wrap; } .ds-zoom { position: static; justify-self: flex-end; margin-block-start: 6px; } .ds-empty-hero { inset: 4px 10px auto 10px; padding: 0; grid-template-columns: auto 1fr; column-gap: 10px; justify-items: start; text-align: start; } .ds-empty-hero img { width: 32px; height: 32px; grid-row: span 2; align-self: center; } .ds-empty-hero strong { font-size: 14px; line-height: 1.15; } .ds-empty-hero span { display: none; } .ds-empty-hero .btn { grid-column: 1 / -1; justify-self: stretch; margin-top: 2px; min-height: 40px; } }
+@media (max-width: 720px) { .ds-pages { gap: 6px; } .ds-pagename { width: 100px; } .ds-pages .btn.compact { font-size: var(--fs-meta); } .ds-top .btn { font-size: 0; } .ds-pages .ds-row { flex-wrap: wrap; } .ds-zoom { position: sticky; grid-area: 1 / 1; place-self: end; margin: 4px; } .ds-canvas { grid-area: 1 / 1; align-self: start; } .ds-empty-hero { inset: 4px 10px auto 10px; padding: 0; grid-template-columns: auto 1fr; column-gap: 10px; justify-items: start; text-align: start; } .ds-empty-hero img { width: 32px; height: 32px; grid-row: span 2; align-self: center; } .ds-empty-hero strong { font-size: 14px; line-height: 1.15; } .ds-empty-hero span { display: none; } .ds-empty-hero .btn { grid-column: 1 / -1; justify-self: stretch; margin-top: 2px; min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .ds-nav button { transition: none; } }
 
 .ds-field { display: grid; gap: 6px; font-size: var(--fs-ui); color: var(--text-2); max-width: 560px; }

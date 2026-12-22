@@ -669,6 +669,10 @@ jobs:
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
           age --version
+      # What the image really holds, against this repository: ready-made bots, skills, templates, help pages, git.
+      - name: Check what the server image holds
+        timeout-minutes: 2
+        run: node scripts/check-server-image.mjs sklubot-server
       - name: Check the packaged voice and Relay server on a disposable empty database
         timeout-minutes: 2
         run: |

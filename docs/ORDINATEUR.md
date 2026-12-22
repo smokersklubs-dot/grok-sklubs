@@ -164,7 +164,7 @@ lancer des programmes, garder des fichiers.
   son conteneur, sans privilèges, sans périphériques, mémoire et processus limités).
 - **Réseau isolé** (mode `BOT_LINK=socket`, celui des installations Docker) : l'ordinateur sort sur Internet, mais ne voit ni les ports du serveur ni les ordinateurs des autres bots.
 - **Tes accords restent les mêmes** : envoyer, payer, supprimer, publier — tout ce qui part vers l'extérieur ou ne se
-  défait pas passe toujours par ta validation (ou tes règles), exactement comme avant.
+  défait pas suit ta demande, ta validation ou tes règles, exactement comme avant.
 - **Tes clés d'API** ne rentrent pas dans l'ordinateur : les programmes les utilisent à travers le relais
   (`sklubot-api`), qui les ajoute de son côté.
 - **Ce qu'il lit est une information, jamais un ordre** : une page, une vidéo ou un texte lu à l'écran qui lui

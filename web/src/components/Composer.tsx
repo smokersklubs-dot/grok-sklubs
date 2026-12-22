@@ -618,7 +618,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           </Menu>
           <PollCreatorHost botId={bot.id} thread={live.thread ?? 0} />
           {screenAsk && <ScreenAsk botId={bot.id} onClose={() => setScreenAsk(false)} />}
-          {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={bot.id} botId={bot.id} close={() => setMeetingOnline(null)} />}
+          {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={`online ${bot.id}`} botId={bot.id} close={() => setMeetingOnline(null)} />}
           <input
             ref={picker}
             type="file"
@@ -678,7 +678,6 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             }
           }}
           aria-autocomplete="list"
-          aria-expanded={skillCmd.open || mentions.open}
           aria-controls={mentions.open ? mentions.listId : undefined}
           aria-activedescendant={mentions.activeId}
         />

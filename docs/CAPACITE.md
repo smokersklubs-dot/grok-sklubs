@@ -28,9 +28,19 @@ mémoire), **la réponse est maintenant « oui », routines fréquentes comprise
 - Les routines sont fiables : 200 routines prévues à la même minute partent toutes, aucune deux fois ; elles partent
   maintenant **espacées de 0,15 s** (en 30 s pour 200) et la boucle du serveur reste libre (0,1 s au plus, 16,9 s avant).
 
-**Taille de serveur conseillée pour 20 personnes** : **4 processeurs (vCPU), 8 Go de mémoire, disque SSD avec au moins
-40 Go libres**, `MAX_DESKTOPS=4` (jusqu'à 6 si les bots utilisent peu leur navigateur). Avec 16 Go de mémoire, on peut
-monter à `MAX_DESKTOPS=8`. **Depuis D-23, chaque compte a un seul ordinateur éveillé à la fois**
+**Taille de serveur conseillée pour 20 personnes, sans les voix du serveur** (`SKLUBOT_VOICE_LOCAL=0`) : **4 processeurs
+(vCPU), 8 Go de mémoire, disque SSD avec au moins 40 Go libres**, `MAX_DESKTOPS=3`. Avec 16 Go de mémoire, on peut
+monter à `MAX_DESKTOPS=8`.
+
+**Avec les voix du serveur, allumées par défaut**, il faut compter en plus (estimations des fichiers Compose, pas une
+mesure de cette campagne) : 2 à 3,5 Go pour whisper, Piper et Kokoro, et 1 à 2 Go pour Pocket. 8 Go ne suffisent alors
+plus avec des ordinateurs de bots : prévoir **16 Go et `MAX_DESKTOPS=4`**, ou couper Pocket (`SKLUBOT_POCKET=0`) et
+Kokoro (`SKLUBOT_KOKORO=0`). Le modèle Qwen privé ([QWEN-PRIVE.md](intelligence/QWEN-PRIVE.md)), s'il tourne sur la même
+machine, prend 4 cœurs quand il répond et sa propre mémoire ; une préproduction sur la même machine compte aussi en
+entier. Dans les deux cas, lire d'abord la mémoire et le processeur libres dans Coolify, tout allumé. Quand le
+processeur manque, le serveur passe d'abord, puis la voix, puis les ordinateurs des bots (`cpu_shares`).
+
+**Depuis D-23, chaque compte a un seul ordinateur éveillé à la fois**
 (`MAX_DESKTOPS_PER_ACCOUNT=1`, le compte propriétaire et les opérateurs exemptés par défaut) : la recommandation est donc
 **`MAX_DESKTOPS` = le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire** (~1 Go par
 ordinateur, plus 2 à 3 Go pour le système et le serveur ; prévoir 1 ou 2 de plus si le propriétaire fait travailler
@@ -261,6 +271,10 @@ tâche ; Continuer plus tard). Le compte propriétaire et les opérateurs : `MAX
 s'applique aussi et la plus stricte l'emporte. Preuves : `server/test/account-computers.test.ts` (faux Docker, 10
 tests) et `server/test/account-computers-docker.test.ts` (vrai Docker).
 
+**Tout le serveur occupé (21/12/2026).** Passé `COMPUTER_WAIT_SEC`, la carte ne demande plus de revenir plus tard : le
+bot repart tout seul quand une place se libère, dans l'ordre d'arrivée et un bot par place. Cette attente est gardée en
+mémoire : après un redémarrage du serveur, il faut appuyer sur Continuer. Preuve : `server/test/computer-lending.test.ts`.
+
 **Les clients d'abord (30/11/2026, décisions du propriétaire « Je garde les 4, mais si un client a besoin, je partage »
 et « 1 pour tous »).** Exempté, le propriétaire peut occuper les 4 places. Quand elles sont prises et qu'un client a
 besoin d'un ordinateur : un ordinateur inactif du propriétaire s'endort tout de suite pour lui ; s'ils travaillent
@@ -411,14 +425,15 @@ processus écrit.
 
 | Réglage | Valeur conseillée | Pourquoi |
 |---|---|---|
-| `MAX_DESKTOPS` | le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire : au plus 4 pour 8 Go, 8 pour 16 Go | compter ~1 Go par ordinateur allumé (500 Mo en usage, marge jusqu'à 2 Go) et 2 à 3 Go pour le système et le serveur ; depuis D-23 chaque compte n'en éveille qu'un à la fois |
+| `MAX_DESKTOPS` | le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire : au plus 3 pour 8 Go et 8 pour 16 Go sans les voix du serveur, 4 pour 16 Go avec elles | compter ~1 Go par ordinateur allumé (500 Mo en usage, marge jusqu'à 2 Go) et 2 à 3 Go pour le système et le serveur ; depuis D-23 chaque compte n'en éveille qu'un à la fois |
 | `MAX_DESKTOPS_PER_ACCOUNT` | 1 (défaut, décision du propriétaire) | ordinateurs éveillés en même temps par compte ; un compte ne peut plus prendre toutes les places |
 | `MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `MAX_DESKTOPS` (défaut : exemptés) ou 1 | la même limite pour le compte propriétaire et les opérateurs ; leurs ordinateurs en plus du 1er sont prêtés à un client qui en a besoin (inactif : tout de suite ; occupé : à la fin de sa tâche) |
 | `DESKTOP_MEMORY` | `2g` (défaut) ; `1g` si beaucoup d'ordinateurs sur peu de mémoire | limite haute de chaque ordinateur |
 | `COMPUTER_WAIT_SEC` | 90 (défaut) | assez pour qu'une commande courte libère une place ; plus long = la personne attend plus avant le message |
 | `DESKTOP_IDLE_MIN` | 20 (défaut), 10 si les places manquent | un ordinateur inutilisé s'endort plus vite et libère sa place |
 | `DISK_FREE_MIN_MB` | au moins 5 000 avec des ordinateurs de bots | l'alerte disque arrive plus tôt : un ordinateur inactif est mis en veille, puis le conteneur arrêté d'un ordinateur endormi depuis `DISK_PRUNE_ASLEEP_DAYS` jours (7) est retiré — jamais son volume maison ni sa bibliothèque |
-| `COMPUTER_DISK_MIN_MB` | 3072 (défaut) | sous cet espace libre, aucun **nouvel** ordinateur n'est créé (carte « disque presque plein » avec Continuer) ; un ordinateur existant se rallume |
+| `COMPUTER_DISK_MIN_MB` | 3072 (défaut) | sous cet espace libre, aucun **nouvel** ordinateur n'est créé (carte « disque presque plein » avec Continuer) ; un ordinateur existant se rallume tant qu'il reste plus de `DISK_FREE_MIN_MB` |
+| `COMPUTER_HOME_FREE_MB` | 2048 (défaut), mode hébergé | ce que chaque ordinateur peut garder sur son propre disque avant de compter dans le stockage de l'offre ; au-delà du stockage, les ordinateurs du compte sont éteints, même occupés, et ne se rallument qu'une fois de la place faite. C'est une surveillance (mesure toutes les 5 minutes, ou aussitôt que la place baisse vite), pas une limite du système : pour une vraie barrière, mettre les volumes des ordinateurs sur une partition séparée avec quotas |
 | `PAGE_CHECK_CONCURRENCY` | 2 (défaut) | vérifications de page qui doivent réveiller un ordinateur endormi, en même temps ; les autres attendent leur tour (au-delà de 20 en attente : vérification du code seul) |
 | `ROUTINE_START_GAP_MS` | 150 (défaut) | écart entre les départs de routines prévues à la même minute ; 0 = toutes en même temps |
 | Disque | SSD local, pas partagé, sauvegardes hors des heures de pointe | les écritures de la base sont le premier frein |
@@ -504,8 +519,9 @@ d'abord ce qui a été mesuré, puis la correction.
    **Corrigé** : l'horaire laissé de côté est inscrit « sautée : moins de 15 minutes après l'exécution prévue
    précédente » dans l'historique (traduit dans les 7 langues), sans appel au modèle.
 9. **Connexions réutilisées coupées** : 1 requête sur ~3 000 à 200 personnes (`ECONNRESET` / `socket hang up`) quand
-   le client réutilise une connexion que le serveur ferme (délai de 5 s de Node). Sans effet derrière Caddy ou Traefik ;
-   la suite réessaie maintenant ces requêtes.
+   le client réutilise une connexion que le serveur ferme (délai de 5 s de Node). La suite réessaie ces requêtes.
+   **Corrigé (21/12/2026)** : le serveur garde une connexion inactive 100 s, plus longtemps que le relais placé devant
+   (90 s pour `cloudflared`) ; c'est donc le relais qui la ferme. Preuve : `server/test/keep-alive.test.ts`.
 
 Aucun plantage du serveur, aucune erreur « database is locked », aucune fuite de descripteurs pendant les tests
 courts ; pour la mémoire sur la durée, voir [Endurance](#endurance-soak).

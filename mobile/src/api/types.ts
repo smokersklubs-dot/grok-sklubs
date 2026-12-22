@@ -22,4 +22,6 @@ export interface MeResponse {
   signupOpen: boolean;
   setupCodeRequired: boolean;
   firstBot: { name: string; label: string };
+  /** Only on a hosted server (server/src/hosted.ts): its public pages, in the visitor's language. */
+  hosted?: { links: { terms: string; privacy: string } };
 }

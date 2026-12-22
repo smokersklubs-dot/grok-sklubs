@@ -1,7 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
-import { closeSync, constants as FS, existsSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { resolveInTeam, teamDirOf } from "./computer.js";
+import { inTeamFolder, openTeamFile, resolveInTeam } from "./computer.js";
+import { lstatOrNull } from "./heldfolder.js";
 
 /**
  * L161 « verrou d'écriture sur le dossier d'équipe » (audit CLI-Anything n° 8; idea from its `_locked_save_json`, our own
@@ -40,7 +41,7 @@ export function teamRel(raw: unknown): string | null {
   if (!s || /[\0-\x1f]/.test(s)) return null;
   const n = path.posix.normalize(s);
   if (!n || n === "." || n === ".." || n.startsWith("../") || n === LOCKS_FILE) return null;
-  return n.replace(/\/+$/, "");
+  return n.replace(/(?<!\/)\/+$/, "");
 }
 
 export const fingerprint = (data: string | Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 16);
@@ -60,9 +61,10 @@ export function locksOf(userId: string, t = Date.now()): TeamLock[] {
 function mirror(userId: string) {
   try {
     const list = [...locks.values()].filter((l) => l.userId === userId && l.until > Date.now()).map((l) => ({ fichier: l.path, bot: l.botName, depuis: new Date(l.since).toISOString(), jusqua: new Date(l.until).toISOString() }));
-    const file = path.join(teamDirOf(userId), LOCKS_FILE);
-    if (!list.length) { rmSync(file, { force: true }); return; }
-    writeFileSync(file, JSON.stringify({ note: "Fichiers du dossier d'équipe verrouillés par un bot (team_lock). N'écris pas ces fichiers avant la fin du verrou.", verrous: list }, null, 2));
+    inTeamFolder(userId, LOCKS_FILE, (folder, name) => {
+      if (!list.length) return folder.remove(name);
+      folder.replace(name, JSON.stringify({ note: "Fichiers du dossier d'équipe verrouillés par un bot (team_lock). N'écris pas ces fichiers avant la fin du verrou.", verrous: list }, null, 2));
+    });
   } catch { /* the folder may not exist on this server */ }
 }
 
@@ -113,15 +115,22 @@ export function readTeamText(bot: Bot, raw: unknown): { path: string; content: s
   if (!rel) return { error: "Give the path of a file inside the team folder." };
   let full: string;
   try { full = resolveInTeam(bot.userId, rel); } catch (err) { return { error: (err as Error).message }; }
-  if (!existsSync(full)) return { error: `There is no file "${rel}" in the team folder yet.` };
-  const fd = openSync(full, FS.O_RDONLY | (FS.O_NOFOLLOW ?? 0) | (FS.O_NONBLOCK ?? 0));
+  const st = lstatOrNull(full);
+  if (!st) return { error: `There is no file "${rel}" in the team folder yet.` };
+  if (!st.isFile()) return { error: `"${rel}" is a folder, not a file.` };
+  const { fd, size } = openTeamFile(bot.userId, rel);
   try {
-    const st = fstatSync(fd);
-    if (!st.isFile()) return { error: `"${rel}" is a folder, not a file.` };
-    if (st.size > MAX_WRITE) return { error: `"${rel}" is too big to read here (${Math.round(st.size / 1e6)} MB); read the part you need with a command.` };
+    if (size > MAX_WRITE) return { error: `"${rel}" is too big to read here (${Math.round(size / 1e6)} MB); read the part you need with a command.` };
     const data = readFileSync(fd);
     return { path: rel, content: data.toString("utf8"), version: fingerprint(data), lock: lockOn(bot.userId, rel) };
   } finally { closeSync(fd); }
+}
+
+/** What the file holds now; null when there is none. */
+function currentContent(userId: string, rel: string): Buffer | null {
+  if (!lstatOrNull(resolveInTeam(userId, rel))) return null;
+  const { fd } = openTeamFile(userId, rel);
+  try { return readFileSync(fd); } finally { closeSync(fd); }
 }
 
 export interface WriteResult { path: string; version: string; bytes: number; waitedMs: number }
@@ -140,9 +149,8 @@ export async function writeTeamText(bot: Bot, raw: unknown, content: unknown, o:
     const t = Date.now();
     const held = lockOn(bot.userId, rel, t);
     if (held && held.botId !== bot.id) return { error: heldText(held, t) };
-    let full: string;
-    try { full = resolveInTeam(bot.userId, rel); } catch (err) { return { error: (err as Error).message }; }
-    const before = existsSync(full) ? readFileSync(full) : null;
+    let before: Buffer | null;
+    try { before = currentContent(bot.userId, rel); } catch (err) { return { error: (err as Error).message }; }
     if (o.expected !== undefined && o.expected !== null && o.expected !== "") {
       const now = before ? fingerprint(before) : "absent";
       if (now !== String(o.expected)) {
@@ -151,10 +159,8 @@ export async function writeTeamText(bot: Bot, raw: unknown, content: unknown, o:
       }
     }
     const data = o.append && before ? Buffer.concat([before, Buffer.from(text)]) : Buffer.from(text);
-    mkdirSync(path.dirname(full), { recursive: true });
     // Atomic: a temporary file in the same folder, then a rename over the old one.
-    const tmp = path.join(path.dirname(full), `.${path.basename(full)}.${randomBytes(4).toString("hex")}.tmp`);
-    try { writeFileSync(tmp, data, { flag: "wx" }); renameSync(tmp, full); } catch (err) { rmSync(tmp, { force: true }); return { error: `Could not write "${rel}": ${(err as Error).message}` }; }
+    try { inTeamFolder(bot.userId, rel, (folder, name) => folder.replace(name, data), true); } catch (err) { return { error: `Could not write "${rel}": ${(err as Error).message}` }; }
     lastWriter.set(keyOf(bot.userId, rel), { botId: bot.id, botName: bot.name, at: t });
     return { path: rel, version: fingerprint(data), bytes: data.length, waitedMs: t - queuedAt };
   });

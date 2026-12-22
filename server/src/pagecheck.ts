@@ -15,7 +15,7 @@
  */
 import { browserAvailable, computerKind, screen } from "./computer.js";
 import { PAGE_CHECK_MAX_WAITING, pageCheckQueue } from "./computerguard.js"; import { powerOfQuick } from "./linux.js";
-import { composeSheet } from "./contactsheet.js";
+import { composeSheet } from "./contactsheet.js"; import { blocks, hasTag, replaceBlocks, replaceTo, upToLast } from "./htmlscan.js";
 import { pageHeaders } from "./pagefiles.js"; import { rulesFor, usesWebgl, webglLine, withWebglFallback } from "./pagewebgl.js";
 import { clip } from "./store.js";
 import { userDriving } from "./takeover.js";
@@ -86,11 +86,11 @@ export const PAGE_RULES_JS = String.raw`(() => {
 })()`;
 
 // ── Static rules (the HTML and CSS the bot wrote; work without a browser too) ─────────────────────────────────────────
-const styleOf = (html: string, files: CheckFile[]) => [
-  ...[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]),
+const styleOf = (html: string, files: CheckFile[]) => replaceTo([
+  ...[...blocks(html, /<(style)/, { tag: true })].map((b) => b.body),
   ...[...html.matchAll(/\sstyle\s*=\s*"([^"]*)"/gi)].map((m) => `x{${m[1]}}`),
   ...files.filter((f) => /\.css$/i.test(f.path)).map((f) => f.content),
-].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+].join("\n"), "*/", /\/\*[\s\S]*?\*\//g, "");
 
 export interface StaticFinding { rule: string; text: string }
 /** The rules read in the page's own code (Hallmark gates 10a, 34, 26a, 27 adapted, and ours). */
@@ -98,9 +98,9 @@ export function staticFindings(html: string, files: CheckFile[]): StaticFinding[
   const out: StaticFinding[] = [];
   const css = styleOf(html, files);
   const push = (rule: string, text: string) => out.push({ rule, text });
-  if (!/<meta[^>]+name\s*=\s*["']?viewport/i.test(html)) push("viewport", "no <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">: phones show the page zoomed out, tiny");
-  if (!/<html[^>]*\slang\s*=/i.test(html)) push("lang", "no lang on <html> (e.g. <html lang=\"fr\">): screen readers may read it in the wrong language");
-  const noAlt = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).filter((t) => !/\salt\s*=/i.test(t));
+  if (!hasTag(html, /<meta/, /<meta[^>]+name\s*=\s*["']?viewport/)) push("viewport", "no <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">: phones show the page zoomed out, tiny");
+  if (!hasTag(html, /<html/, /<html[^>]*\slang\s*=/)) push("lang", "no lang on <html> (e.g. <html lang=\"fr\">): screen readers may read it in the wrong language");
+  const noAlt = [...upToLast(html, ">").matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).filter((t) => !/\salt\s*=/i.test(t));
   if (noAlt.length) push("alt", `${noAlt.length} image${noAlt.length > 1 ? "s" : ""} without alt text (${clip(noAlt[0].match(/src\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? "<img>", 60)}${noAlt.length > 1 ? "…" : ""}): add alt="what it shows" (alt="" for a decorative one)`);
   const all = (css.match(/transition(?:-property)?\s*:\s*all\b/gi) ?? []).length;
   if (all) push("transition-all", `transition: all (${all}×): list the properties that move instead`);
@@ -111,12 +111,13 @@ export function staticFindings(html: string, files: CheckFile[]): StaticFinding[
   const motion = /@keyframes|animation\s*:|transition\s*:\s*(?!none)/i.test(css) || /\.animate\(/.test(html);
   const prm = /prefers-reduced-motion/i.test(css) || /prefers-reduced-motion/i.test(html);
   if (motion && !prm) push("motion", "motion without a @media (prefers-reduced-motion: reduce) fallback");
-  const literal = css.split("\n").filter((l) => !/^\s*--[\w-]+\s*:/.test(l)).join("\n").match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/gi) ?? [];
+  const used = css.split("\n").filter((l) => !/^\s*--[\w-]+\s*:/.test(l)).join("\n"), closed = upToLast(used, ")");
+  const literal = [...(closed.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/gi) ?? []), ...(used.slice(closed.length).match(/#[0-9a-f]{3,8}\b/gi) ?? [])];
   if (literal.length > 8) push("colors", `${literal.length} colours written directly in the CSS: put them in :root variables (--ink, --paper…) so light/dark and changes stay coherent`);
-  [...html.matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].forEach((m, i) => {
-    try { JSON.parse(m[1]); } catch { push("json-ld", `JSON-LD block ${i + 1} is not valid JSON: search engines ignore it`); }
+  [...blocks(html, /<(script)/, { tag: /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>/ })].forEach((b, i) => {
+    try { JSON.parse(b.body); } catch { push("json-ld", `JSON-LD block ${i + 1} is not valid JSON: search engines ignore it`); }
   });
-  const text = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "");
+  const text = replaceBlocks(replaceBlocks(html, /<(script)/, ""), /<(style)/, "");
   const invisible = text.match(/[​-‏⁠﻿‪-‮⁦-⁩]/g) ?? [];
   if (invisible.length) push("invisible", `${invisible.length} invisible character${invisible.length > 1 ? "s" : ""} (${[...new Set(invisible)].map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`).join(", ")}) in the text: remove them`);
   return out;

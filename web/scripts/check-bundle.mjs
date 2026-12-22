@@ -47,4 +47,15 @@ if (leaks.length) {
   console.error(`Language dictionaries must be loaded on demand:\n${leaks.join("\n")}\nRegister them with import() in web/src/i18n/index.ts (docs/LANGUES.md).`);
   process.exit(1);
 }
-console.log(`Production build clean: ${files.length} files, no dev gallery code; ${lazy.length} language(s) loaded on demand (${lazy.join(", ") || "none"}).`);
+// What every visitor downloads before the first real screen, on a phone too: the files index.html asks for itself. The
+// limit is just above today's weight: a big screen belongs in a lazy() import (web/src/App.tsx), not in this list. It is
+// lowered when the weight goes down.
+const ENTRY_LIMIT_KB = 1720;
+const { gzipSync } = await import("node:zlib");
+const first = [...new Set([...indexHtml.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]))];
+const weightKb = Math.round(first.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length, 0) / 1024);
+if (weightKb > ENTRY_LIMIT_KB) {
+  console.error(`The first load weighs ${weightKb} KB compressed (${first.length} files), over its limit of ${ENTRY_LIMIT_KB} KB: load the new screen on demand, with lazy() (web/src/App.tsx).`);
+  process.exit(1);
+}
+console.log(`Production build clean: ${files.length} files, no dev gallery code; ${lazy.length} language(s) loaded on demand (${lazy.join(", ") || "none"}); first load ${weightKb} KB compressed (limit ${ENTRY_LIMIT_KB}).`);

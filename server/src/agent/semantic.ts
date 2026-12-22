@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { db, q } from "../db.js";
-import { hostedMode } from "../hosted.js";
+import { hostedMode, operatorBlock, operatorPaid, runningUsd } from "../hosted.js";
 import { listProviders, userProvidersOf, type LlmProvider } from "../llm/index.js";
 import type { Memory } from "../shared.js";
 import { memories, type BotRecord } from "../store.js";
@@ -42,6 +42,9 @@ export function embedderFor(userId: string): { provider: Embedder; model: string
   return p ? { provider: p, model: EMBEDDING_MODELS[hostOf(p.baseUrl)], label: p.label } : null;
 }
 
+/** Hosted mode: a provider lent by the operator answers within the plan's budget; the account's own is its own business. */
+const mayUse = (userId: string, p: Embedder) => !hostedMode() || !operatorPaid(userId, p.id) || !operatorBlock(userId, runningUsd(userId));
+
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 const toBlob = (v: number[]) => Buffer.from(new Float32Array(v).buffer);
 const fromBlob = (b: Uint8Array) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -65,11 +68,11 @@ async function vectorsOf(bot: BotRecord, e: NonNullable<ReturnType<typeof embedd
     AND status != 'archived' AND (until_day IS NULL OR until_day >= date('now'))`);
   const stillUsable = (m: Memory) => !!current.get(m.id, bot.id, m.text);
   for (let i = 0; i < todo.length; i += EMBED_BATCH) {
-    if (!memoryPrefs.semantic(bot.userId)) break;
+    if (!memoryPrefs.semantic(bot.userId) || !mayUse(bot.userId, e.provider)) break;
     const part = todo.slice(i, i + EMBED_BATCH).filter(stillUsable);
     if (!part.length) continue;
     const r = await e.provider.embed(e.model, part.map((m) => m.text));
-    record(bot.userId, bot.id, e.model, { inputTokens: r.inputTokens, outputTokens: 0, cachedTokens: 0 });
+    record(bot.userId, bot.id, e.model, { inputTokens: r.inputTokens, outputTokens: 0, cachedTokens: 0, via: e.provider.id });
     if (!memoryPrefs.semantic(bot.userId)) break;
     part.forEach((m, j) => {
       if (!stillUsable(m)) return;
@@ -88,9 +91,9 @@ export async function semanticRank(bot: BotRecord, query: string, notes: Memory[
   if (!e) return [];
   const pool = notes.filter((m) => m.botId === bot.id).slice(0, EMBED_MAX_NOTES);
   const vecs = await vectorsOf(bot, e, pool);
-  if (!vecs.size || !memoryPrefs.semantic(bot.userId)) return [];
+  if (!vecs.size || !memoryPrefs.semantic(bot.userId) || !mayUse(bot.userId, e.provider)) return [];
   const qv = await e.provider.embed(e.model, [query.slice(0, 2000)]);
-  record(bot.userId, bot.id, e.model, { inputTokens: qv.inputTokens, outputTokens: 0, cachedTokens: 0 });
+  record(bot.userId, bot.id, e.model, { inputTokens: qv.inputTokens, outputTokens: 0, cachedTokens: 0, via: e.provider.id });
   if (!memoryPrefs.semantic(bot.userId)) return [];
   // Applies to the automatic turn recall as well as an explicit memory_search.
   const valid = new Map(memories.usable(bot.id, RECALL_POOL).map((m) => [m.id, m.text]));

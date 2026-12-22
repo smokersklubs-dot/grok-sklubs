@@ -160,7 +160,7 @@ import type { Locale } from "./clientshared/locales.js"; export type { Locale };
  * `emailUnverified` / `onboarding` (publicsignup.ts): only present, and true, on a new public account that has them pending.
  * `emailVerifyDeadline`: with `emailUnverified`, when the account is deleted if its address is still not confirmed (ms).
  */
-export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later" }
+export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later"; /** the account's brand may be copied into its projects: asked once (brand-copy.ts) */ brandCopy?: true }
 
 /** A file shown in the chat. `path` is relative to the bot's library; fetch it with GET /bots/:id/files/view?path=. */
 export interface Attachment { name: string; path: string; mime: string; size: number }
@@ -361,7 +361,7 @@ export interface WatchNoticeAction { kind: "watch"; watch: "silent" | "stalled";
  * subscription bot that this person may not run; "limit": a plan limit (`limit` says which); "payment": the trial or the
  * paid period is over (grace period before suspension).
  */
-export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean }
+export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean; /** the external free services this card names and offers to agree to (freeservice.ts) */ freeServices?: string[] }
 
 /** One file a turn changed (see the "files" card). */
 export interface FileChange { path: string; change: "added" | "modified" | "deleted"; added: number | null; removed: number | null; binary: boolean; oldSize: number | null; newSize: number | null }
@@ -516,7 +516,8 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[] }
+export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
+  /** When the account agreed to each external free service, which may keep and reuse messages, by its name (freeservice.ts); absent: never, or taken back. */ freeServicesAccepted: Record<string, number>; /** The external free services this server offers to the account. */ freeServices?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
 /** Which official API x_search uses: the X API v2 recent search (X_BEARER_TOKEN), xAI's x_search tool (XAI_API_KEY), or none. */
@@ -565,7 +566,7 @@ export interface TelegramStatus { connected: boolean; username: string | null; l
 
 /** A page a bot published at a public address. */
 /** `visibility`: "link" — anyone with the address; "private" — only the owner, signed in to this Sklubot. */
-export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private"; /** Made in the workshop (artifacts/…): it opens there. */ artifact?: boolean }
+export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private"; /** Made in the workshop (artifacts/…): it opens there. */ artifact?: boolean; /** This server has a browser to picture it (pageextras.ts). */ capture?: boolean }
 
 export interface SearchHit { botId: string; botName: string; generation: number; current: boolean; seq: number; at: number; role: "user" | "assistant"; snippet: string; /** A thread reply: the seq of the message the thread hangs on. */ thread?: number }
 
@@ -1180,7 +1181,7 @@ export { findSecrets, maskSecrets, countExportSecretMatches, type SecretFound } 
 // ── Hosted mode (hosted.ts; only when HOSTED_MODE=1) ─────────────────────────────────────────────────────────────────
 export type PlanKind = "free" | "included" | "byok";
 export type SubscriptionStatus = "trial" | "active" | "past_due" | "suspended";
-export type HostedStopReason = "budget" | "suspended" | "byok" | "engines" | "limit" | "payment" | /** the free models' daily share (freemodels.ts) */ "free";
+export type HostedStopReason = "budget" | "suspended" | "byok" | "engines" | "limit" | "payment" | /** the free models' daily share (freemodels.ts) */ "free" | /** no AI the account may use yet (freeservice.ts) */ "no_ai";
 export type PlanLimitKind = "bots" | "routines" | "computers" | "storage";
 /** A plan as the instance owner edits it. Limits: null = no limit. Prices and budgets in euros, per month. */
 export interface HostedPlan {
@@ -1189,8 +1190,8 @@ export interface HostedPlan {
   public: boolean; position: number; archived: boolean; /** V1-002 switches */ sharedAgents: boolean; meetings: boolean;
 }
 /** The operator's estimates for paid services without a price per call (USD). They are estimates, not provider prices. */
-export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number }
-/** Details printed in the legal templates; empty fields show as [À COMPLÉTER]. */
+export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number; /** One search on X, one web search (Brave). */ xSearchUsd: number; webSearchUsd: number }
+/** Details printed in the legal pages; an empty one is left out and listed for the operator (clientshared/legalDetails.ts). */
 export interface HostedLegal { company: string; legalForm: string; capital: string; address: string; siret: string; vat: string; director: string; email: string; phone: string; host: string; mediator: string }
 export interface HostedSettings {
   usdToEur: number; trialDays: number; graceDays: number; trialBudgetEur: number; contactUrl: string; signupDefaultPlan: string;
@@ -1212,6 +1213,8 @@ export interface AdminCustomer {
   id: string; name: string; email: string; createdAt: number; operator: boolean; owner: boolean;
   planId: string | null; status: SubscriptionStatus | null; trialEndsAt: number | null; periodEnd: number | null; graceEndsAt: number | null;
   spentEur: number; budgetEur: number; creditEur: number; prepaidEur?: number; lastActivity: number | null; bots: number; computers: number; awake: number;
+  /** An online payment request waits for a check with the payment service (billing/subscriptions.ts). */
+  checkoutToCheck?: boolean;
 }
 export interface AdminAuditEntry { id: number; at: number; actorLabel: string; targetId: string | null; targetEmail: string | null; action: string; detail: string }
 export type * from "./credittypes.js";

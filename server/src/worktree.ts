@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
-import { lstatSync, mkdirSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { resolveInWorkspace, workspaceOf } from "./computer.js";
+import { computerKind, resolveInWorkspace, workspaceOf } from "./computer.js";
+import { config } from "./config.js";
+import { programAvailable } from "./programs.js";
 import { DeliveryError, gitEnv, localConfig, projectDir, validBranch } from "./workboardpr.js";
 import { audit, clip, type BotRecord } from "./store.js";
 
@@ -15,14 +17,30 @@ import { audit, clip, type BotRecord } from "./store.js";
  * hooks désactivés et aucun programme du clone autorisé à tourner. Les opérations sont bornées (sorties
  * tronquées) et confinées au dossier du bot (resolveInWorkspace). La livraison depuis un worktree rejoue le
  * chemin existant (le clone de livraison reste préparé par workboardpr) : ici on crée, on montre, on retire.
+ *
+ * Un worktree lié garde des chemins absolus du serveur : sur l'ordinateur Linux du bot, qui voit ses fichiers à un
+ * autre endroit, git ne peut pas s'en servir, et le serveur ne lance pas git dans des dossiers que cet ordinateur
+ * modifie. Rien n'est donc proposé ni exécuté que hors de ce mode, et si git est installé.
  */
+export const worktreesOffered = () => config.computer !== "linux" && computerKind() !== "linux" && programAvailable("git");
+/** The project's clone, for every operation of this file: refused as a whole where worktrees are not offered. */
+function offeredClone(bot: BotRecord, folder: unknown): string {
+  if (!worktreesOffered()) throw new DeliveryError(409, "Worktrees are not available on this server.");
+  return projectDir(bot.id, typeof folder === "string" ? folder : "");
+}
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 const MAX_DIFF_CHARS = 192 * 1024;
 
-function wtGit(dir: string, args: string[]): Promise<string> {
-  const hard = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "credential.helper=", "-c", "http.followRedirects=false", "-c", "protocol.ext.allow=never", "-c", "core.askPass=/bin/false", "-c", `safe.directory=${dir}`, "-c", "core.pager=cat"];
+/**
+ * `at`: the clone itself, or one of its worktrees. Git is told where its folder is, so that it takes its settings from
+ * the clone's own file (the one localConfig has just read) and never follows a pointer written in the files.
+ */
+async function wtGit(dir: string, args: string[], at = dir): Promise<string> {
+  const common = path.join(dir, ".git");
+  const own = at === dir ? { GIT_DIR: common } : { GIT_DIR: path.join(common, "worktrees", path.basename(readFileSync(path.join(at, ".git"), "utf8").trim())), GIT_WORK_TREE: at };
+  const hard = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "credential.helper=", "-c", "http.followRedirects=false", "-c", "protocol.ext.allow=never", "-c", "core.askPass=/bin/false", "-c", "diff.ignoreSubmodules=all", "-c", "core.pager=cat"];
   return new Promise((resolve, reject) => {
-    execFile("git", [...hard, ...args], { cwd: dir, env: { ...gitEnv("", ""), GIT_CEILING_DIRECTORIES: path.dirname(dir) }, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile("git", [...hard, ...args], { cwd: at, env: { ...gitEnv("", ""), GIT_COMMON_DIR: common, ...own }, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error(clip(String(stderr || err.message).replace(/Authorization:[^\n]*/gi, "Authorization: ***").trim(), 400)));
       else resolve(String(stdout));
     });
@@ -40,7 +58,7 @@ function targetAbs(bot: BotRecord, cloneDir: string, name: string): string {
 export interface WorktreeInfo { name: string; branch: string; folder: string; path: string; main: boolean }
 
 export async function createWorktree(bot: BotRecord, folder: unknown, name: unknown, branchRaw?: unknown): Promise<WorktreeInfo> {
-  const dir = projectDir(bot.id, typeof folder === "string" ? folder : "");
+  const dir = offeredClone(bot, folder);
   await localConfig(dir);
   const nm = typeof name === "string" ? name.trim() : "";
   if (!NAME_RE.test(nm)) throw new DeliveryError(400, "Give the worktree a short name (letters, digits, dashes, 50 characters at most).");
@@ -57,7 +75,7 @@ export async function createWorktree(bot: BotRecord, folder: unknown, name: unkn
 }
 
 export async function listWorktrees(bot: BotRecord, folder: unknown): Promise<WorktreeInfo[]> {
-  const dir = projectDir(bot.id, typeof folder === "string" ? folder : "");
+  const dir = offeredClone(bot, folder);
   await localConfig(dir);
   const out = await wtGit(dir, ["worktree", "list", "--porcelain"]).catch(() => "");
   const items: WorktreeInfo[] = [];
@@ -73,7 +91,7 @@ export async function listWorktrees(bot: BotRecord, folder: unknown): Promise<Wo
 }
 
 async function worktreeDir(bot: BotRecord, folder: unknown, name: unknown): Promise<{ dir: string; target: string }> {
-  const dir = projectDir(bot.id, typeof folder === "string" ? folder : "");
+  const dir = offeredClone(bot, folder);
   const nm = typeof name === "string" ? name.trim() : "";
   if (!NAME_RE.test(nm)) throw new DeliveryError(404, "That worktree does not exist.");
   let target: string;
@@ -88,10 +106,10 @@ export async function worktreeDiff(bot: BotRecord, folder: unknown, name: unknow
   const { dir, target } = await worktreeDir(bot, folder, name);
   await localConfig(dir);
   const [status, stat, full, branch] = await Promise.all([
-    wtGit(target, ["status", "--porcelain"]),
-    wtGit(target, ["diff", "--stat", "HEAD"]).catch(() => ""),
-    wtGit(target, ["diff", "HEAD"]).catch(() => ""),
-    wtGit(target, ["rev-parse", "--abbrev-ref", "HEAD"]).catch(() => ""),
+    wtGit(dir, ["status", "--porcelain"], target),
+    wtGit(dir, ["diff", "--stat", "HEAD"], target).catch(() => ""),
+    wtGit(dir, ["diff", "HEAD"], target).catch(() => ""),
+    wtGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"], target).catch(() => ""),
   ]);
   const truncated = full.length > MAX_DIFF_CHARS;
   return {
@@ -104,9 +122,9 @@ export async function worktreeDiff(bot: BotRecord, folder: unknown, name: unknow
 export async function removeWorktree(bot: BotRecord, folder: unknown, name: unknown): Promise<{ removed: string; branchKept: string }> {
   const { dir, target } = await worktreeDir(bot, folder, name);
   await localConfig(dir);
-  const status = await wtGit(target, ["status", "--porcelain"]).catch(() => " ");
+  const status = await wtGit(dir, ["status", "--porcelain"], target).catch(() => " ");
   if (status.trim()) throw new DeliveryError(409, "This worktree has uncommitted changes: commit them (or discard them in the worktree) before removing it.");
-  const branch = (await wtGit(target, ["rev-parse", "--abbrev-ref", "HEAD"]).catch(() => "")).trim();
+  const branch = (await wtGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"], target).catch(() => "")).trim();
   try { await wtGit(dir, ["worktree", "remove", target]); }
   catch (e) { throw new DeliveryError(409, "The worktree could not be removed: {detail}", { detail: clip(String((e as Error).message), 200) }); }
   audit(bot.userId, "system", `${bot.name}: worktree ${path.basename(target)} removed (branch ${branch || "?"} kept)`, bot.id);

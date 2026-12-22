@@ -3,6 +3,7 @@ import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { originAllowed, parseCookies, SESSION_COOKIE, userForToken } from "./auth.js";
 import { emailGateBlocks } from "./publicsignup.js";
+import { suspended } from "./hosted.js";
 import { pagesOrigin } from "./pagesorigin.js";
 import { bots } from "./store.js";
 import { nativeTerminal, nativeTerminalEnabled } from "./native-terminal.js";
@@ -23,7 +24,7 @@ export function terminalUpgrade(req:IncomingMessage,socket:Duplex,head:Buffer):b
      (pages && (new URL(pages).host===req.headers.host || req.headers.origin===new URL(pages).origin))) {refuse(socket,403);return true;}
   const token=parseCookies(req.headers.cookie)[SESSION_COOKIE];
   const user=userForToken(token);
-  if(!user || emailGateBlocks(user.id)){refuse(socket,403);return true;}
+  if(!user || emailGateBlocks(user.id) || suspended(user.id)){refuse(socket,403);return true;}
   let botId:string,id:string;
   try{botId=decodeURIComponent(match[1]);id=decodeURIComponent(match[2]);}catch{refuse(socket,400);return true;}
   const bot=bots.owned(user.id,botId);
@@ -38,7 +39,7 @@ function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
   const gate = terminalStreamGate();
   const cleanup=()=>{if(closed)return;closed=true;clearInterval(timer);clearInterval(heartbeat);open.delete(botId);};
   const close=(code=1008)=>{cleanup();ws.close(code);};
-  const authorized=()=>{const u=userForToken(token);const b=u?.id===uid&&!emailGateBlocks(uid)?bots.owned(uid,botId):null;return b&&nativeTerminalEnabled(b)?b:null;};
+  const authorized=()=>{const u=userForToken(token);const b=u?.id===uid&&!emailGateBlocks(uid)&&!suspended(uid)?bots.owned(uid,botId):null;return b&&nativeTerminalEnabled(b)?b:null;};
   const send=(data:unknown)=>{if(closed||ws.readyState!==ws.OPEN)return;if(ws.bufferedAmount>128*1024){close(1013);return;}ws.send(JSON.stringify(data));};
   const capture=()=>gate.read(async()=>{if(closed)return;const b=authorized();if(!b){close();return;}
     try{const r=await nativeTerminal(b,"capture",id);if(!authorized()){close();return;}

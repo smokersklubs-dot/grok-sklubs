@@ -3,6 +3,7 @@ import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { compactNumber, shortDate } from "../lib/format";
 import { NO_LEARN_EVENT } from "../lib/memoryindicator";
+import { promptPartTitle } from "../lib/promptparts";
 import type { Bot, ConversationSummary, Memory, PromptView, SemanticSetting } from "../types";
 import { ErrorNote, Loading, Toggle } from "./ui";
 
@@ -98,7 +99,6 @@ export function PromptInspector({ bot, tick, onView }: { bot: Bot; tick: number;
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id, tick]);
-  const title = (s: string) => (s === "Who the bot is" ? t("memx.partIntro") : s === "For this message" ? t("memx.partTurn") : s);
   return (
     <section className="memx-inspect" aria-labelledby={`memx-${bot.id}`}>
       <h3 className="pane-heading" id={`memx-${bot.id}`}>{t("memx.inspect")}</h3>
@@ -118,7 +118,7 @@ export function PromptInspector({ bot, tick, onView }: { bot: Bot; tick: number;
             <li key={i}>
               <details>
                 <summary>
-                  <span className="memx-part-title">{title(p.title)}</span>
+                  <span className="memx-part-title">{promptPartTitle(p.title, t)}</span>
                   <span className={`chip ${p.kind === "turn" ? "" : "chip-quiet"}`}>{t(p.kind === "turn" ? "memx.turn" : "memx.fixed")}</span>
                   <span className="muted small memx-part-size">{t("memx.part", { tokens: compactNumber(p.tokens) })}</span>
                 </summary>

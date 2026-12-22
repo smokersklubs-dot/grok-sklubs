@@ -24,7 +24,7 @@ import { config } from "./config.js";
  * Read at each call (not once at start), so tests can switch it.
  */
 export function pagesOrigin(): string {
-  const raw = (process.env.PAGES_ORIGIN ?? "").trim().replace(/\/+$/, "");
+  const raw = (process.env.PAGES_ORIGIN ?? "").trim().replace(/(?<!\/)\/+$/, "");
   if (!raw) return "";
   try {
     const u = new URL(raw);

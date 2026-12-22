@@ -189,6 +189,15 @@ test("a stranger sees none of A's bots; a viewer sees the shared bot without cos
   assert.equal(b.v.kpis.usage.usd, 0);
 
   ins("INSERT INTO bot_failures (id, user_id, bot_id, class, detail, status, first_at, last_at) VALUES ('f4', ?, ?, 'tool_error', 'x', 'waiting', ?, ?)", userA, id.ada, t, t);
+  // Private conversations (the default): the owner's goal is in the owner's chat, which V does not read.
+  // (Resuming the bots above woke this goal, which ends without a model: it is put back as it was for each view.)
+  const open = () => ins("UPDATE bot_goals SET status = 'active' WHERE id = 'g1'");
+  open();
+  const apart = await view("v");
+  assert.deepEqual([apart.v.cards[0].mission, apart.v.cards[0].lastResult], [null, null]);
+  assert.ok(!apart.text.includes("Find three suppliers"));
+  assert.equal((await call("a", "PUT", `/bots/${id.ada}/member-chats`, { mode: "shared" })).status, 200);
+  open();
   const v = await view("v");
   assert.deepEqual(v.v.cards.map((c) => c.botId), [id.ada], "only the shared bot");
   const ada = v.v.cards[0];
@@ -200,7 +209,7 @@ test("a stranger sees none of A's bots; a viewer sees the shared bot without cos
   assert.equal(ada.model, null, "the owner's model choice stays the owner's");
   assert.deepEqual(ada.can, { pause: false, stop: false, chat: true, computer: false, incidents: false });
   assert.equal(ada.state, "working", "an incident of the owner does not make it « en erreur » for the viewer");
-  assert.equal(ada.mission?.title, "Find three suppliers", "a goal is what the chat shows");
+  assert.equal(ada.mission?.title, "Find three suppliers", "a goal is what the common chat shows");
   assert.equal(v.v.links.length, 0, "no link to a bot V cannot see");
   for (const s of [id.bea, id.cid, "Weekly report", "War room", "supplier list"]) assert.ok(!v.text.includes(s), `V saw ${s}`);
   assert.equal(v.v.kpis.incidents, 0);

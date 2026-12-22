@@ -19,7 +19,7 @@ process.env.EMAIL_VERIFICATION = "0";
 process.env.TELEGRAM_RETRY_MS = "30";
 for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "DATA_KEYS", "DATA_KEY"]) delete process.env[k];
 
-const sent: { method: string; body: any }[] = [];
+const sent: { method: string; body: any; id?: number }[] = [];
 const updates: any[] = [];
 let updateId = 1, messageId = 100;
 const local = createServer(async (req, res) => {
@@ -36,7 +36,7 @@ const local = createServer(async (req, res) => {
     for (let i = 0; i < 15 && !updates.some((u) => u.update_id >= body.offset); i++) await new Promise((r) => setTimeout(r, 20));
     return ok(updates.filter((u) => u.update_id >= body.offset));
   }
-  sent.push({ method: tg[2], body });
+  sent.push({ method: tg[2], body, id: messageId + 1 });
   if (tg[2] === "getMe") return ok({ id: 1, is_bot: true, username: "channels_test_bot" });
   return ok({ message_id: ++messageId });
 });
@@ -44,6 +44,9 @@ await new Promise<void>((r) => local.listen(0, "127.0.0.1", () => r()));
 process.env.TELEGRAM_API_URL = `http://127.0.0.1:${(local.address() as { port: number }).port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel, waitingCard } = await import("./floor-channel-checks.js");
+const { securitySettings } = await import("../src/securitysettings.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { telegram } = await import("../src/telegram.js");
@@ -57,7 +60,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    return { content: [{ type: "text", text: "Bonjour, je transmets à mon propriétaire." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    return { content: [{ type: "text", text: outsideAnswer(req) ?? "Bonjour, je transmets à mon propriétaire." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
 const cookies: Record<string, string> = {};
@@ -140,6 +143,10 @@ test("an approved person talks as a member in their own thread; the reply goes t
   assert.ok(!sent.some((s) => s.method === "getFile"));
 });
 
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => sent, ask: () => push({ message: { message_id: 15, text: ASK, chat: { id: 77, type: "private" }, from: { id: 77, first_name: "Camille" } } }) });
+});
+
 test("approvals stay the owner's: an approved person's button press is refused", async () => {
   const bot = bots.byId(botId)!;
   const a = approvals.create(bot.id, bot.userId, bot.generation, 1, "app_mail__send", undefined, "hx");
@@ -147,6 +154,27 @@ test("approvals stay the owner's: an approved person's button press is refused",
   const ans = await until(() => sent.find((s) => s.method === "answerCallbackQuery" && s.body.callback_query_id === "cbx"), "press answered");
   assert.equal(ans.body.text, "🔒");
   assert.equal(approvals.byId(a.id)!.status, "pending");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Telegram", async () => {
+  let cb = 0;
+  const press = (id: string, asked: any, yn = "y") => push({ callback_query: { id: `f${++cb}`, data: `ap:${id}:${yn}`, from: { id: 42 }, message: { message_id: asked.id, chat: { id: 42, type: "private" } } } });
+  const wire = () => sent.filter((s) => s.method === "sendMessage");
+  await checkFloorOnChannel({ botId, wire, yes: (id, asked) => press(id, asked) });
+  await checkFloorOnChannel({ botId, wire, yes: (_id, asked) => push({ message_reaction: { chat: { id: 42, type: "private" }, message_id: asked.id, new_reaction: [{ type: "emoji", emoji: "👍" }], old_reaction: [] } }) });
+  // Asked with its buttons before the option was turned on: a yes is sent to the app, a no needs no code.
+  const old = waitingCard(botId, "Vider la corbeille", { once: true, irreversible: "ce qui est supprimé ne revient pas." });
+  const asked = await said(42, /Vider la corbeille/);
+  assert.ok(asked.body.reply_markup);
+  const owner = bots.byId(botId)!.userId;
+  securitySettings.set(owner, { floorSecondFactor: true });
+  press(old, asked);
+  const answer = await until(() => sent.find((s) => s.method === "answerCallbackQuery" && s.body.callback_query_id === `f${cb}`), "press answered");
+  assert.match(answer.body.text, /se valide dans l'appli/);
+  assert.equal(approvals.byId(old)!.status, "pending");
+  press(old, asked, "n");
+  await until(() => approvals.byId(old)!.status !== "pending", "refused without a code");
+  securitySettings.set(owner, { floorSecondFactor: false });
 });
 
 test("refuse, block and revoke: a blocked person gets nothing; a revoked one has to ask again", async () => {

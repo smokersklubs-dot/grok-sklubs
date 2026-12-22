@@ -2,10 +2,10 @@ import { voiceNoteText } from "./telegramvoice.js";
 import { noteChannel } from "./shortreplies.js"; import { cardLinkLine, failedNotice, withRetry } from "./telegramsend.js";
 import { seal, unseal } from "./auth.js";
 import { getLive } from "./bus.js";
-import { decideApproval, interrupt, isPaused, onTurnEvent, runningThreads, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
+import { decideApproval, interrupt, isPaused, onTurnEvent, runningThreads, submitUserMessage } from "./agent/loop.js"; import { stopRetriedGoals } from "./agent/goals.js"; import { relayToHelpers } from "./agent/helperrelay.js"; import { floorHeld } from "./floorrule.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { config } from "./config.js";
-import { q } from "./db.js";
+import { q } from "./db.js"; import { endRetriesOf } from "./agent/failures.js"; import { endTriesOf } from "./routinepacing.js";
 import { tr } from "./i18n.js";
 import type { ReactionEmoji, TelegramStatus } from "./shared.js";
 import { REACTIONS } from "./shared.js";
@@ -95,6 +95,8 @@ export async function send(bot: BotRecord, text: string, meaning?: Meaning, live
 
 /** Approvals a phone channel never answers: payments, and files or control of the user's own computer. */
 export const privateApproval = (tool: string) => /^(card:|myfiles:|mycomputer:|vault:|secret:|totp:|email code:)/.test(tool);
+/** Whether a question goes out without buttons, « answer in the app »: those, and a card whose yes needs the owner's code (floorapproval.ts). */
+export const onlyInApp = (approvalId: string, tool: string) => privateApproval(tool) || floorHeld(approvalId);
 
 const polls = new Map<string, AbortController>();
 
@@ -268,7 +270,7 @@ async function pressed(botId: string, cb: NonNullable<Update["callback_query"]>,
   const a = approvals.byId(parsed.approvalId);
   const clear = () => call(token, "editMessageReplyMarkup", { chat_id: chatId, message_id: cb.message!.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
   if (!a || a.status !== "pending" || a.botId !== bot.id) { await answer(tgText(loc, "This request was already answered.")); await clear(); return; }
-  if (privateApproval(a.tool)) { await answer(tgText(loc, "🔒 This one must be answered in the app.")); return; }
+  if (privateApproval(a.tool) || (parsed.allow && floorHeld(a))) { await answer(tgText(loc, "🔒 This one must be answered in the app.")); return; }
   decideApproval(bot.userId, a.id, parsed.allow ? "allow" : "deny");
   audit(bot.userId, "channel", `${bot.name}: approval answered from Telegram (${parsed.allow ? "button yes" : "button no"})`, bot.id);
   await answer(tgText(loc, parsed.allow ? "✅ Allowed" : "❌ Refused"));
@@ -300,7 +302,8 @@ export function commandAnswer(bot: BotRecord, cmd: "tasks" | "status" | "stop" |
   const loc = users.localeOf(bot.userId);
   if (cmd === "help") return tr(loc, "Commands: /taches (tasks under way), /etat (what {bot} is doing), /stop (stop its work), /usage (this month's spend), /memoire (what it remembers). Anything else is a message to {bot}.", { bot: bot.name });
   if (cmd === "stop") {
-    interrupt(bot.id);
+    interrupt(bot.id); stopRetriedGoals(bot); // the goals first: they are found by the try that is planned for them
+    endTriesOf(bot.id); endRetriesOf(bot); // what was to be tried again is stopped too (stopcommand.ts)
     let n = 0;
     for (const t of q.all<{ helper_id: string | null }>("SELECT helper_id FROM bg_tasks WHERE bot_id = ? AND state IN ('running','waiting')", bot.id)) if (t.helper_id) { interrupt(t.helper_id); n++; }
     q.run("UPDATE bg_tasks SET state = 'stopped', updated_at = ? WHERE bot_id = ? AND state IN ('running','waiting')", now(), bot.id);
@@ -345,7 +348,7 @@ async function reacted(botId: string, chatId: string, r: NonNullable<Update["mes
     if (emoji !== "👍" && emoji !== "👎") return;
     const a = approvals.byId(meaning.approvalId);
     if (!a || a.status !== "pending") return;
-    if (privateApproval(a.tool)) { await call(token, "sendMessage", { chat_id: chatId, text: tr(loc, "🔒 This one must be answered in the app.") }).catch(() => {}); return; }
+    if (privateApproval(a.tool) || (emoji === "👍" && floorHeld(a))) { await call(token, "sendMessage", { chat_id: chatId, text: tr(loc, "🔒 This one must be answered in the app.") }).catch(() => {}); return; }
     decideApproval(bot.userId, a.id, emoji === "👍" ? "allow" : "deny");
     audit(bot.userId, "channel", `${bot.name}: approval answered from Telegram (${emoji})`, bot.id);
     return;
@@ -425,7 +428,7 @@ export const telegram = {
       const loc = users.localeOf(e.bot.userId);
       const prefix = target.id === e.bot.id ? "" : `[${e.bot.name}] `;
       if (e.type === "waiting") {
-        const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+        const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
         const hint = (e.approvalId ? (answerable ? `\n${tr(loc, "👍 = yes · 👎 = no")}` : `\n${tr(loc, "🔒 Answer in the app.")}`) : "") + `\n${cardLinkLine(e.bot.id, loc)}`; // L76 link to the card
         void send(target, `⏳ ${prefix}${e.text}${hint}`, answerable ? { kind: "approval", approvalId: e.approvalId! } : undefined);
         return;

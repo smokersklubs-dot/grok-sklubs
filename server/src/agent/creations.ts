@@ -14,12 +14,13 @@
  * DELETE CASCADE). Additive tables created at module load (house pattern, no numbered migration).
  */
 import { createHash } from "node:crypto";
-import { closeSync, copyFileSync, mkdirSync, readSync, rmSync } from "node:fs";
+import { closeSync, mkdirSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { config } from "../config.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "../computer.js";
 import { CREATION_STAGES, STALL_AFTER, TRAJECTORY_SHOWN, type CreationStage, type RenderKind, type TrajectoryCard, type TrajectoryRender } from "../creationtypes.js";
 import { q } from "../db.js";
+import { copyKept } from "../keptcopies.js";
 import { pageVersions } from "../pagefiles.js";
 import { PAGE_RENDER_LIMIT } from "../pagehistory.js";
 import { clip, newId, now, pages, rows, type BotRecord } from "../store.js";
@@ -104,8 +105,11 @@ export function recordRender(bot: Pick<BotRecord, "id" | "userId">, a: RenderInp
   if (!rel) return { error: "Give the path of the render in your library (for example renders/poster-v2.png, or the page's HTML file)." };
   let f: { fd: number; full: string; size: number };
   try { f = openLibraryFile(bot.id, rel); } catch (err) { return { error: `That file cannot be read in your library (${(err as Error).message}). Save the render there first.` }; }
-  let print: { digest: string; bytes: number };
-  try { print = fingerprint(f.fd); } finally { closeSync(f.fd); }
+  let print: { digest: string; bytes: number }, content: Buffer | null = null;
+  try { // read once: the copy kept below is what was fingerprinted
+    if (f.size <= RENDER_COPY_MAX) { content = readFileSync(f.fd); print = { digest: createHash("sha256").update(content).digest("hex"), bytes: content.length }; }
+    else print = fingerprint(f.fd);
+  } finally { closeSync(f.fd); }
   const page = pages.forPath(bot.id, rel, config.publicUrl);
   const kind = kindOf(rel, !!page);
   let pageVersion: number | null = null;
@@ -131,14 +135,15 @@ export function recordRender(bot: Pick<BotRecord, "id" | "userId">, a: RenderInp
   const unchanged = !!prev && prev.digest === print.digest;
   const n = (prev?.n ?? 0) + 1;
   let copy: string | null = null;
-  if (kind !== "page" && print.bytes <= RENDER_COPY_MAX) {
+  if (kind !== "page" && content && print.bytes <= RENDER_COPY_MAX) {
     copy = `${c.id}-${n}${path.extname(rel).toLowerCase().replace(/[^.\w]/g, "").slice(0, 8)}`;
-    try { mkdirSync(copyDir(bot.id), { recursive: true }); copyFileSync(f.full, path.join(copyDir(bot.id), copy)); } catch { copy = null; }
+    try { mkdirSync(copyDir(bot.id), { recursive: true }); writeFileSync(path.join(copyDir(bot.id), copy), content); } catch { copy = null; }
   }
   const note = clip(String(a.note ?? "").replace(/\s+/g, " ").trim(), 200);
   q.run("INSERT INTO creation_renders (creation_id, n, stage, kind, name, path, page_token, page_version, copy, digest, bytes, note, unchanged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     c.id, n, a.stage, kind, clip(path.basename(rel), 120), rel, page?.token ?? null, pageVersion, copy, print.digest, print.bytes, note, unchanged ? 1 : 0, now());
   q.run("UPDATE creations SET stage = ?, title = ?, updated_at = ? WHERE id = ?", a.stage, title, now(), c.id);
+  if (copy) copyKept(bot, print.bytes);
   // Past RENDERS_KEPT, the oldest renders and their copies go.
   for (const old of creations.renders(c.id).slice(0, -RENDERS_KEPT)) {
     const p = creations.copyPath(bot.id, old);

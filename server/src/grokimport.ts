@@ -124,7 +124,7 @@ function repairJson(src: string): string {
   }
   if (inStr) out += '"';
   // Cut off: drop a dangling comma or key, then close what is still open.
-  if (stack.length) out = out.replace(/,\s*$/, "").replace(/,\s*"[^"]*"\s*:?\s*$/, "") + stack.reverse().join("");
+  if (stack.length) out = out.replace(/,\s*$/, "").replace(/,\s*"[^"]*"\s*(?::\s*)?$/, "") + stack.reverse().join("");
   return out;
 }
 
@@ -148,7 +148,7 @@ export const CREDENTIAL_KEY = /pass(word|wd|phrase)?$|^pwd$|mot.?de.?passe|api.?
 /** Formats findSecrets does not cover, worth catching here: cookies, bearer values, card numbers (Luhn-checked). */
 const EXTRA: { kind: GrokImportStripped["kind"]; re: RegExp; group?: number; check?: (v: string) => boolean }[] = [
   // "mot de passe Gmail : …", "password for the bank is …": a few words may sit between the word and the value.
-  { kind: "password", re: /(?<![\p{L}\p{N}_])(?:password|passwd|passcode|mot de passe|mdp|code pin|code secret)(?:[ \t]+[\p{L}\p{N}'’.-]+){0,3}[ \t]*(?:[:=]|\best\b|\bis\b)[ \t]*["'«]?[ \t]*([^\s"'»]{4,200})/giu, group: 1, check: (v) => !/^\[|^\*+$/.test(v) },
+  { kind: "password", re: /(?<![\p{L}\p{N}_])(?:password|passwd|passcode|mot de passe|mdp|code pin|code secret)(?:[ \t]+[\p{L}\p{N}'’.-]+){0,3}[ \t]*(?:[:=]|\best\b|\bis\b)[ \t]*(?:["'«][ \t]*)?([^\s"'»]{4,200})/giu, group: 1, check: (v) => !/^\[|^\*+$/.test(v) },
   { kind: "cookie", re: /\b(?:set-)?cookie\s*[:=]\s*([^\n"]{8,})/gi, group: 1 },
   { kind: "token", re: /\bbearer\s+([A-Za-z0-9._~+/=-]{16,})/gi, group: 1 },
   { kind: "card", re: /\b(?:\d[ -]?){13,19}\b/g, check: (v) => luhn(v.replace(/\D/g, "")) },
@@ -316,7 +316,7 @@ export function parseGrokExport(raw: string, opts: { locale?: Locale; timezone?:
     const apps: string[] = [];
     for (const a of appList) {
       // By name only: addresses, links and anything after them are dropped.
-      const n = tidy(a.replace(/https?:\/\/\S+/g, "").replace(/[^\s()]+@[^\s()]+/g, "").replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " "), 60);
+      const n = tidy(a.replace(/https?:\/\/\S+/g, "").replace(/(?<![^\s()])[^\s()]+@[^\s()]+/g, "").replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " "), 60);
       if (n && !apps.some((x) => x.toLowerCase() === n.toLowerCase()) && !scrub(n, `${name} › ${label("app", locale)}`, cx).found) apps.push(n);
       if (apps.length >= MAX_APPS) break;
     }

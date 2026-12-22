@@ -50,3 +50,23 @@ test("the dialogs of the V1 screens keep role, aria-modal, a name and the focus 
   assert.match(settings, /role="dialog" aria-modal="true" aria-label=\{t\("settings\.title"\)\}/);
   assert.match(settings, /useDialogFocus\(root\)/);
 });
+
+test("names and states only where screen readers accept them: the message field, the days of the agenda", () => {
+  // aria-expanded is not allowed on a textbox: the list of suggestions is announced by aria-controls and aria-activedescendant.
+  const field = read("Composer.tsx").match(/<textarea\b[\s\S]*?\n\s*\/>/g)?.find((tag) => tag.includes("aria-autocomplete"));
+  assert.ok(field, "the message field");
+  assert.doesNotMatch(field, /aria-expanded|role="combobox"/);
+  for (const attr of ["aria-autocomplete", "aria-controls", "aria-activedescendant"]) assert.ok(field.includes(attr), attr);
+  const bare = [...read("AgendaView.tsx").matchAll(/<div\b[^>]*\baria-label=[^>]*>/g)].map((m) => m[0]).filter((tag) => !/\brole=/.test(tag));
+  assert.deepEqual(bare, [], "a day's column has a role, so that its name is read");
+});
+
+test("the small grey titles of the illustrations are readable on their two backgrounds", () => {
+  const css = readFileSync(new URL("../src/styles/lx-base.css", import.meta.url), "utf8");
+  const soft = css.match(/--lx-soft:\s*(#[0-9a-f]{6})/i)[1];
+  const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (const back of ["#faf7f3", css.match(/--lx-pearl2:\s*(#[0-9a-f]{6})/i)[1]]) {
+    const ratio = (lum(back) + 0.05) / (lum(soft) + 0.05);
+    assert.ok(ratio >= 4.5, `${soft} on ${back}: ${ratio.toFixed(2)}`);
+  }
+});

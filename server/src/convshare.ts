@@ -1,12 +1,10 @@
-import { readdirSync, rmSync } from "node:fs";
-import path from "node:path";
-import { workspaceOf } from "./computer.js";
+import { openLibraryFolder } from "./computer.js";
 import { q } from "./db.js";
 import { config } from "./config.js";
 import { ConvError } from "./convs.js";
 import { audit, bots, now, randomToken, users, type BotRecord } from "./store.js";
 import { tr } from "./i18n.js";
-import { textDir } from "./clientshared/locales.js";
+import { textDir } from "./clientshared/locales.js"; import { operatorHeld } from "./hosted.js";
 
 /**
  * Sweep reports (Hermes / Agent Zero / Timon T29 « gérer une conversation à la main »): one conversation of a bot can be
@@ -67,8 +65,8 @@ export function eraseHistory(bot: BotRecord, files: boolean): { messages: number
   });
   let gone = 0;
   if (files) {
-    const dir = workspaceOf(bot.id);
-    for (const name of readdirSync(dir)) { try { rmSync(path.join(dir, name), { recursive: true, force: true }); gone++; } catch { /* a file in use stays: the count says so */ } }
+    const folder = openLibraryFolder(bot.id, "");
+    try { for (const name of folder.rawNames()) { try { folder.removeTree(name); gone++; } catch { /* a file in use stays: the count says so */ } } } finally { folder.close(); }
   }
   audit(bot.userId, "system", `${bot.name}: whole history erased by hand (${n.m} messages in ${n.c} conversations${files ? `, ${gone} files or folders` : ""})`, bot.id);
   return { messages: n.m, conversations: n.c, files: gone };
@@ -113,10 +111,12 @@ export function revokeShare(bot: BotRecord, id: string): boolean {
 export interface SharedConversation { bot: string; title: string; locale: string; messages: { role: "user" | "assistant"; text: string; at: number; files: string[] }[] }
 
 /** What a link shows, or null when it does not exist, has ended or was stopped (all the same to the visitor). */
+/** The link exists, but the operator suspended its owner's account: 410 rather than 404. */
+export const convShareHeld = (token: string) => { const s = q.get<{ user_id: string }>("SELECT user_id FROM conv_shares WHERE token = ?", token); return !!s && operatorHeld(s.user_id); };
 export function sharedConversation(token: string, at = now()): SharedConversation | null {
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return null;
   const s = q.get<ShareRow>("SELECT * FROM conv_shares WHERE token = ?", token);
-  if (!s || s.revoked_at || s.expires_at <= at) return null;
+  if (!s || s.revoked_at || s.expires_at <= at || operatorHeld(s.user_id)) return null;
   const bot = bots.byId(s.bot_id);
   if (!bot || bot.userId !== s.user_id) return null;
   const list = q.all<{ body: string; created_at: number }>(

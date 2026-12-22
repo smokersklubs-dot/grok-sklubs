@@ -98,7 +98,7 @@ export function AgendaView() {
               <div className="agenda-hours" aria-hidden="true">{hours.slice(0, -1).map((h) => <span key={h}>{h} h</span>)}</div>
               <div className="agenda-cols">
                 {days.map((d, i) => (
-                  <div key={i} className={"agenda-col" + (off[i] ? " is-off" : "")} aria-label={fmtDay.format(d)}>
+                  <div key={i} className={"agenda-col" + (off[i] ? " is-off" : "")} role="group" aria-label={fmtDay.format(d)}>
                     {off[i] && <span className="agenda-off-tag" style={{ top: Math.max(0, (hours.length - 2) * ROW / 2) }}>{t("agenda.unavailable")}</span>}
                     {slots.filter((s) => dayIndex(s.start!) === i).map((s) => {
                       const y = Math.max(0, top(s.start!, i)), h = Math.max(ROW - 4, Math.min(top(s.end!, i), (hours.length - 1) * ROW) - y - 4);

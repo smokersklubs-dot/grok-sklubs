@@ -168,7 +168,7 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   info "Pare-feu : ports 80 et 443 ouverts."
 fi
 
-# Facultatif (revue de sécurité H2) : les ordinateurs des bots ne joignent ni l'hôte, ni le service de métadonnées du
+# Recommandé, obligatoire si les inscriptions sont ouvertes (revue de sécurité H2) : les ordinateurs des bots ne joignent ni l'hôte, ni le service de métadonnées du
 # fournisseur (169.254.169.254), ni les réseaux privés ; Internet et le DNS restent ouverts. Détails : deploy/bots-firewall.sh.
 # Non interactif : seulement avec SKLUBOT_BOTS_FIREWALL=1. Désactivable plus tard : sudo bash deploy/bots-firewall.sh off
 if command -v iptables >/dev/null 2>&1; then

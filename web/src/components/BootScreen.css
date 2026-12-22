@@ -1,0 +1,3 @@
+/* The box and the logo are styled in index.html: they show before any style sheet of the app. */
+.first-screen-title { margin-top: 18px; font-size: 17px; text-align: center; color: var(--text); }
+.first-screen-text { margin: 6px 0 0; max-width: 44ch; text-align: center; text-wrap: balance; color: var(--text-2); }

@@ -37,3 +37,18 @@ test("no French text keeps a « (s) » plural (the studio's « Durée (s) » mea
   const left = fr.split("\n").filter((l) => /[\p{L}]\((s|es|e)\)/u.test(l));
   assert.deepEqual(left, []);
 });
+
+test("a value that ends with a full stop does not give two at the end of the sentence", () => {
+  assert.equal(fill("Dernier résumé : {date}.", { date: "22 déc." }, "fr"), "Dernier résumé : 22 déc.");
+  assert.equal(fill("Dernier résumé : {date}. Suite.", { date: "22 déc." }, "fr"), "Dernier résumé : 22 déc. Suite.");
+  assert.equal(fill("Dernier résumé : {date}.", { date: "6 mai" }, "fr"), "Dernier résumé : 6 mai.");
+  assert.equal(fill("{date} : {n} notes.", { date: "22 déc.", n: 3 }, "fr"), "22 déc. : 3 notes.");
+  assert.equal(fill("Envoi de {name}...", { name: "Sklubs S.A." }, "fr"), "Envoi de Sklubs S.A....", "three dots are not a full stop");
+});
+
+test("« Ce que reçoit ce bot »: one note is singular, in every language that has the two forms", async () => {
+  for (const [lang, one, two] of [["fr", "1 note : 1 montrée ", "2 notes : 2 montrées "], ["en", "1 note: 1 shown ", "2 notes: 2 shown "], ["de", "1 Notiz: 1 ", "2 Notizen: 2 "], ["es", "1 nota: 1 mostrada ", "2 notas: 2 mostradas "], ["it", "1 nota: 1 mostrata ", "2 note: 2 mostrate "], ["pt", "1 nota: 1 mostrada ", "2 notas: 2 mostradas "], ["hi", "1 नोट: ", "2 नोट्स: "]]) {
+    const line = (await import(`../src/i18n/${lang}.ts`))[lang]["memx.memLine"];
+    for (const [n, start] of [[1, one], [2, two]]) assert(fill(line, { total: n, shown: n, hidden: 0, tokens: "13" }, lang).startsWith(start), `${lang}: ${fill(line, { total: n, shown: n, hidden: 0, tokens: "13" }, lang)}`);
+  }
+});

@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
 import { tr } from "./i18n.js";
-import type { Row, ServerEvent } from "./shared.js";
+import type { Live, Row, ServerEvent } from "./shared.js";
 import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./store.js";
 
 /**
@@ -13,7 +13,7 @@ import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./sto
  *    answers them stays in it. The bot's history (what its model sees) is per thread, so one member's turn never carries
  *    another's words.
  *  - Members, viewers AND workspace admins see only their own conversation: the rows route, the live events, the bot
- *    list's preview and the workspace export never hold another person's private messages. A thread number they pass is
+ *    list's preview, the team pages (Aujourd'hui, Centre de commande, recap) and the workspace export never hold another person's private messages. A thread number they pass is
  *    ignored (their own is used).
  *  - The bot's OWNER sees every conversation (each marker message in the main chat opens it): the bot, its memory, its
  *    budget and its approvals are theirs, and the members are told so on the bot.
@@ -45,13 +45,40 @@ export function privateViewOf(bot: BotRecord, userId: string, owner: boolean): n
   if (owner || bot.kind !== "agent" || memberChatMode(bot.id) !== "private") return null;
   return threadOf(bot.id, bot.generation, userId) ?? 0;
 }
+/**
+ * Where a person finds something a conversation holds (a goal, a card, a message) on the pages that gather the work of
+ * several bots: its thread; 0 when it is their own private conversation (their main chat); null when it is not theirs to see.
+ */
+export function threadSeenBy(userId: string, bot: BotRecord, generation: number, thread: number): number | null {
+  if (bot.userId === userId || bot.kind !== "agent" || memberChatMode(bot.id) !== "private") return thread;
+  return thread && threadOf(bot.id, generation, userId) === thread ? 0 : null;
+}
 /** Their rows, shown as their main chat (thread 0 in the reply), the marker left out. */
 export function memberRows(bot: BotRecord, own: number, limit: number, before?: number): Row[] {
   if (!own) return [];
   return rows.list(bot.id, bot.generation, limit, before, own).map((r) => ({ ...r, thread: undefined }) as Row);
 }
-/** A live event as a person of the workspace sees it: in private mode, only the rows of their own conversation. */
+/**
+ * What the bot is doing, as a person of the workspace sees it (live events and GET /bots). In private mode: the state of
+ * their own conversation, shown as their main chat; for anyone else's, only whether the bot is busy.
+ */
+export function memberLiveView(userId: string, bot: BotRecord, live: Live): Live {
+  const own = privateViewOf(bot, userId, bot.userId === userId);
+  if (own === null) return live;
+  const { tasks, thread, ...state } = live;
+  if (own && thread === own) return state;
+  const lane = own ? tasks?.find((x) => x.thread === own) : undefined; // several tasks at once: theirs is not the front one
+  if (lane) return { running: lane.running, activity: lane.activity, awaiting: lane.awaiting, startedAt: lane.startedAt, queued: 0 };
+  return { running: live.running, activity: null, awaiting: null, startedAt: null, queued: 0 };
+}
+/** A live event as a person of the workspace sees it: in private mode, only what belongs to their own conversation. */
 export function memberEventView(userId: string, event: ServerEvent): ServerEvent | null {
+  if (event.type === "live" || event.type === "cheer") {
+    const bot = bots.byId(event.botId);
+    if (!bot) return null;
+    if (event.type === "live") return { ...event, live: memberLiveView(userId, bot, event.live) };
+    return privateViewOf(bot, userId, bot.userId === userId) === null ? event : null; // it says what was found, in no conversation of theirs
+  }
   if (event.type !== "rows") return event;
   const bot = bots.byId(event.botId);
   if (!bot || bot.userId === userId || memberChatMode(bot.id) !== "private") return event;

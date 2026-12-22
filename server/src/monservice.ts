@@ -2,7 +2,7 @@ import { unseal } from "./auth.js";
 import { apiProviders, cleanBaseUrl, cleanModels } from "./apimodels.js";
 import { q } from "./db.js";
 import { listProviders, MON_SERVICE, setMonServiceSource } from "./llm/index.js";
-import { assertPublicUrl, BlockedAddressError, fetchProblem, guardedFetch } from "./net.js";
+import { assertPublicUrl, BlockedAddressError, fetchProblem, guardedFetch } from "./net.js"; import { firstJson, firstText } from "./textdecode.js";
 import type { ApiProviderModel } from "./shared.js";
 
 /**
@@ -94,7 +94,7 @@ async function target(userId: string, typedBase: unknown, typedKey: string | nul
 
 /** A failed answer in words: its status and, when the service says why in the OpenAI error format, its own message. */
 async function answerProblem(res: Response, key: string): Promise<{ status: number; message: string }> {
-  const text = await res.text().catch(() => "");
+  const text = await firstText(res).catch(() => "");
   let message = "";
   try { const j = JSON.parse(text) as { error?: { message?: unknown } | string; message?: unknown }; message = String((typeof j.error === "string" ? j.error : j.error?.message) ?? j.message ?? ""); } catch { /* not JSON: no text from the remote page */ }
   message = message.replace(/[\u0000-\u001f]+/g, " ").split(key).join("***").trim().slice(0, 200);
@@ -109,7 +109,7 @@ export async function listMonServiceModels(userId: string, typedBase: unknown, t
     const { base, key } = await target(userId, typedBase, typedKey);
     const res = await guardedFetch(`${base}/models`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return { ok: false, ...(await answerProblem(res, key)) };
-    const j = (await res.json().catch(() => null)) as { data?: { id?: unknown }[] } | null;
+    const j = (await firstJson(res).catch(() => null)) as { data?: { id?: unknown }[] } | null;
     if (!Array.isArray(j?.data)) return { ok: false, problem: "The service sent no model list: type the model names." };
     return { ok: true, models: cleanModelNames(j!.data.map((m) => ({ id: m?.id }))) };
   } catch (err) { return failed(err); }

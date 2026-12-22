@@ -7,7 +7,7 @@ import { PluginError, plugins } from "./plugins.js";
 import { RemoteAgentError, remoteAgents } from "./remoteagents.js";
 import { body, fail } from "./routeinput.js";
 import { bots, type UserRecord } from "./store.js";
-import { LIVE_PROVIDERS, linkLive, listLive, liveLinks, liveStatus, removeLiveConfig, saveLiveConfig, type LiveProvider } from "./vaultlive.js";
+import { LIVE_PROVIDERS, linkLive, listLive, liveInstalled, liveLinks, liveStatus, removeLiveConfig, saveLiveConfig, type LiveProvider } from "./vaultlive.js";
 
 /**
  * Wave 7 extensions (registered after the session check, except registerPhonePublic):
@@ -47,7 +47,7 @@ export function registerExtensionRoutes(api: Hono<any>) {
   const provider = (c: Context, raw: unknown): LiveProvider => { const p = raw as LiveProvider; if (!LIVE_PROVIDERS.includes(p)) fail(400, tr(user(c).locale, "Unknown vault.")); return p; };
   const unreachable = (c: Context, e: unknown) => (e as Error).message === "not connected" ? fail(404, tr(user(c).locale, "This vault is not connected.")) : fail(502, tr(user(c).locale, "The vault could not be read: {why}", { why: (e as Error).message }));
   api.get("/vault-live", (c) => c.json({ providers: liveStatus(user(c).id), links: liveLinks(user(c).id) }));
-  api.put("/vault-live", async (c) => { const u = user(c); const b = await body(c); const problem = saveLiveConfig(u.id, provider(c, b.provider), b); if (problem) fail(400, tr(u.locale, problem)); return c.json({ providers: liveStatus(u.id) }); });
+  api.put("/vault-live", async (c) => { const u = user(c); const b = await body(c); const p = provider(c, b.provider); if (!liveInstalled(p)) fail(409, tr(u.locale, "This vault's program is not installed on this server. You can still disconnect it.")); const problem = saveLiveConfig(u.id, p, b); if (problem) fail(400, tr(u.locale, problem)); return c.json({ providers: liveStatus(u.id) }); });
   api.delete("/vault-live", (c) => { const u = user(c); removeLiveConfig(u.id, provider(c, c.req.query("provider"))); return c.json({ providers: liveStatus(u.id) }); });
   api.get("/vault-live/items", async (c) => {
     const u = user(c);

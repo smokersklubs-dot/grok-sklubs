@@ -13,7 +13,7 @@
  * - L92 the line "you run on model X" (dynamic part of the prompt: it changes with a fallback, so it stays out of the
  *   cached part).
  */
-import { modelLabel } from "../llm/index.js";
+import { defaultModelRef, modelLabel } from "../llm/index.js";
 
 export const METHOD_BLOCK = [
   "## Method",
@@ -65,7 +65,7 @@ export const CLOSING_RULES = [
   "7. What you hand to a teammate or a helper is still yours: check what comes back before you pass it on.",
 ].join("\n");
 
-/** L92: one line for the dynamic part of the prompt, naming the model this turn runs on. */
+/** L92: one line for the dynamic part of the prompt, naming the model this turn runs on (the default one when the bot has none of its own). */
 export function modelLine(modelRef: string, userId?: string | null): string {
-  return `- You run on the model ${modelLabel(modelRef, userId)}. Say so plainly if asked; never claim to be another model.`;
+  return `- You run on the model ${modelLabel(modelRef || defaultModelRef(), userId)}. Say so plainly if asked; never claim to be another model.`;
 }

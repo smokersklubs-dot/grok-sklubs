@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MicPicker } from "./MicPicker"; // L154
 import { useT } from "../i18n";
 import { IDLE_LIVE, useStore } from "../store";
 import { bargeIn, endCall, relayCanInterrupt, setMuted } from "../lib/call";
+import { cardWaiting } from "../lib/cardKeys";
 import { callClock } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { activityPhrase } from "./Transcript";
@@ -22,7 +23,13 @@ export function CallBar({ botId }: { botId: string }) {
   const [stage, setStage] = useState(false);
   // A call that starts opens in full screen, like a phone call; « Réduire » brings it back to the bar.
   const ours = !!call && call.botId === botId;
-  useEffect(() => { setStage(ours); }, [ours]);
+  // A card that arrives during the call (a question, an approval) is answered in the chat: the full screen gives way to
+  // it once, and opens again only when the person asks. One that was already there when they called is no surprise.
+  const waiting = cardWaiting(rows ?? []);
+  const seen = useRef<number | null>(null);
+  useEffect(() => { setStage(ours); seen.current = cardWaiting(useStore.getState().threads[botId]?.rows ?? []); }, [ours, botId]);
+  useEffect(() => { if (waiting !== null && waiting !== seen.current) { seen.current = waiting; setStage(false); } }, [waiting]);
+  const reduce = useCallback(() => setStage(false), []);
   const t = useT();
   const now = useTick(call?.bargedAt ? 250 : 1000, !!call && call.status === "live");
   const log = useRef<HTMLDivElement>(null);
@@ -38,7 +45,7 @@ export function CallBar({ botId }: { botId: string }) {
   const { status, shimmer, barged, halo } = callView(call, live, rows ?? [], now, t, bot.name);
   if (stage && call.status !== "error") {
     return <CallStage bot={bot} status={status} shimmer={shimmer} halo={halo} barged={barged} now={now}
-      canInterrupt={call.speaking || (isLive && call.pipeline === "server" && (live.running || controlling))} onClose={() => setStage(false)} />;
+      canInterrupt={call.speaking || (isLive && call.pipeline === "server" && (live.running || controlling))} onClose={reduce} />;
   }
   const finals = call.lines;
   const tail = finals.slice(-2);
@@ -118,6 +125,8 @@ export function callView(call: CallState, live: Live, rows: Row[], now: number, 
   if (call.status === "connecting") status = t("common.connecting");
   else if (call.status === "error") status = call.error ?? t("call.ended");
   else if (call.speaking) status = t("call.speaking");
+  else if (cardWaiting(rows) !== null) status = t("thinking.waitingDot");
+  else if (live.awaiting && !live.thread) status = t("sidebar.waitingReason", { reason: live.awaiting.reason });
   else if (live.running) {
     status = `${activityPhrase(live, rows, now)}…`;
     shimmer = true;

@@ -65,7 +65,7 @@ bon fichier pour l'appareil du visiteur :
 | Appareil | Quoi | Où |
 |---|---|---|
 | Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
-| macOS 12+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
+| macOS 13+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
 | Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
 | Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub contient sa variante standard (`sklubot-android-<version>.apk`) ; sinon l'appli web (écran d'accueil). L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 | `/telecharger` (l'ancien lien `/download/sklubot.apk` y renvoie) |
 | iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |
@@ -155,7 +155,7 @@ n'est plus tuée : elle continue en **commande en arrière-plan** sur l'ordinate
 `job_output` (qui peut attendre sa fin), l'arrête avec `job_stop`, et reçoit **un seul** message quand elle se termine —
 jamais pendant qu'il attend ton accord ou un point de contrôle des dépenses (il arrive ensuite). Elles apparaissent dans
 le panneau Ordinateur, avec un bouton Arrêter. L'ordinateur n'est jamais endormi pendant qu'une commande tourne ; au plus
-`JOBS_PER_BOT` (4) à la fois, et chacune est arrêtée après `JOB_MAX_HOURS` (6 h). Effacer ou endormir l'ordinateur les
+`JOBS_PER_BOT` (4) à la fois, et chacune est arrêtée après `JOB_MAX_HOURS` (6 h ; 1 h pour l'offre Gratuite d'un service hébergé). Effacer ou endormir l'ordinateur les
 arrête. Les bots sur abonnement (Claude Code, Codex) gardent leurs propres moyens de lancer des commandes longues :
 Sklubot ne les change pas. Une sortie longue (plus de `SPILL_CHARS`, 20 000 caractères) de `shell_run`, `web_fetch` ou
 `page_read` est gardée en entier dans `~/.sklubot/outputs/` ; le modèle en reçoit le début, la fin et le chemin.
@@ -245,15 +245,16 @@ d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont é
   jamais un lien ni un fichier spécial de la bibliothèque, ni pour servir, ni pour lire, ni pour écrire.
 - **Contenu extérieur** : dès qu'un bot a lu une page, une recherche ou une application (ou qu'un tour démarre
   d'un webhook, d'un message d'un bot qui en avait lu, d'un abonnement Claude/ChatGPT), il demande avant de
-  publier une page, créer ou modifier une routine, enregistrer une compétence ou un souvenir, écrire à un autre
-  bot ou dans un groupe, chercher dans les conversations de tous les bots, ou ouvrir un site qu'il n'a pas
-  encore lu pendant ce tour.
+  publier une page, modifier une page que d'autres peuvent ouvrir (la carte montre le texte avant et après ; une page
+  privée se modifie librement), créer ou modifier une routine, enregistrer une compétence ou un souvenir, écrire à un
+  autre bot, dans un groupe, dans ses notes ou dans un document partagé, garder une note sur un site qu'il n'a pas
+  ouvert, chercher dans les conversations de tous les bots, ou ouvrir un site qu'il n'a pas encore lu pendant ce tour.
 - **Réseau privé** : les lectures de pages (`web_fetch`), les pages surveillées, les applications connectées
   et leurs connexions OAuth ne joignent jamais une adresse locale ou privée (127.0.0.1, 10.x, 192.168.x,
   169.254.169.254…), redirections comprises. Pour tester avec des serveurs locaux : `ALLOW_PRIVATE_FETCH=1`.
-- Trois niveaux d'autonomie par bot : **prudent** (demande avant les commandes et les écritures dans les
-  applications), **équilibré** (demande seulement avant les écritures dans les applications), **confiance**
-  (ne demande jamais). Un nouveau bot est **équilibré** par défaut (le choix est proposé à la création) ; les bots
+- Trois niveaux d'autonomie par bot : **prudent** (demande avant les écritures dans les applications et avant d'agir sur
+  ton ordinateur ; dans son propre ordinateur Linux, il ne demande pas à chaque commande), **équilibré** (demande
+  seulement avant les écritures dans les applications), **confiance** (ne demande jamais). Un nouveau bot est **équilibré** par défaut (le choix est proposé à la création) ; les bots
   existants gardent leur réglage, et payer, supprimer ou envoyer quelque chose d'irréversible demande toujours.
 - **Répondre à une demande d'un bot** : « Autoriser » (cette fois), « Toujours autoriser » (une règle, visible dans
   Réglages → Autorisations) ou **« Autoriser pour cette conversation »**. Cette troisième réponse vaut pour ce bot,

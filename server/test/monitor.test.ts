@@ -50,7 +50,7 @@ test("an old or failed backup makes it degraded (still 200 and ok: true for the 
   const r = await call("none", "GET", "/health");
   assert.equal(r.status, 200);
   assert.deepEqual(state(r.json), { ok: true, status: "degraded", code: "backup_failed" });
-  writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 3_600_000, archive: "sklubot-sauvegarde-1.tar", ok: true, secrets: "age" }));
+  writeFileSync(statusFile, JSON.stringify({ at: Date.now() - 3_600_000, archive: "sklubot-sauvegarde-1.tar", ok: true, secrets: "age", encrypted: "age" }));
   resetHealthCache();
   assert.deepEqual(state((await call("none", "GET", "/health")).json), { ok: true, status: "ok", code: "ok" });
 });
@@ -63,12 +63,13 @@ test("the detail is for the owner only", async () => {
   const r = await call("a", "GET", "/health/deep");
   assert.equal(r.status, 200);
   assert.equal(r.json.status, "ok");
-  assert.deepEqual(Object.keys(r.json.checks).sort(), ["backup", "db", "disk", "docker", "queue", "scheduler"]);
+  assert.deepEqual(Object.keys(r.json.checks).sort(), ["backup", "db", "disk", "docker", "queue", "scheduler", "secrets"]);
   assert.equal(r.json.checks.db.state, "ok");
   assert.equal(r.json.checks.docker.state, "off");
   assert.equal(r.json.checks.scheduler.state, "off");
   assert.ok(r.json.checks.disk.detail.freeMb > 0);
   assert.equal(r.json.checks.backup.detail.secrets, "age");
+  assert.equal(r.json.checks.backup.detail.encrypted, "age", "how the whole archive is protected, not only its secrets");
   rmSync(statusFile);
 });
 

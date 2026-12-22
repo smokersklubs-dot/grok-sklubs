@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -139,6 +139,10 @@ test("internal references: found in commit messages and stripped from what Sklub
   assert.match(pr.internalRef("idea #4 done"), /idea #4/);
   assert.equal(pr.internalRef("Fix #12: header overlaps on phones"), "", "a GitHub issue reference is not internal");
   assert.equal(pr.withoutInternalRefs("Le bouton est ajouté. Tâche n° 7 terminée.\nCo-Authored-By: Bot <b@x>"), "Le bouton est ajouté. terminée.");
+  assert.equal(pr.withoutInternalRefs("Un\n\n  Co-Authored-By: Bot <b@x>\nDeux   \n"), "Un\n\nDeux");
+  const at = Date.now(); // a commit message may hold 200 000 blank lines (git commit --cleanup=verbatim)
+  for (const long of ["\n", " ", "\r\n", "\u00a0", "( "]) { pr.internalRef(`a${long.repeat(200_000)}b`); pr.withoutInternalRefs(`a${long.repeat(200_000)}b`); }
+  assert.ok(Date.now() - at < 3000, `${Date.now() - at} ms`);
   assert.equal(pr.remoteRepo("git@github.com:Acme/Site.git"), "acme/site");
   assert.equal(pr.remoteRepo("https://github.com/acme/site"), "acme/site");
   assert.equal(pr.remoteRepo("https://evil.example/acme/site.git"), "");
@@ -285,6 +289,148 @@ test("unsafe clone settings (a program to run, a rewritten address) or another o
   await call("a", "POST", `/board/tasks/${t}/delivery/retry`);
   assert.match(task(t).note, /ne pointe pas vers acme\/site/);
   assert.equal(remoteHead("logo"), "");
+});
+
+test("only the commits of the clone are read: its git folder never chooses what this server runs, nor receives anything", async () => {
+  const dir = cloneFor("projets/site8"), dotGit = path.join(dir, ".git"), mark = path.join(WORK, "ran");
+  const own = readFileSync(path.join(dotGit, "config"), "utf8");
+  // Settings kept somewhere else than the file that is checked.
+  mkdirSync(path.join(dir, "aside"));
+  for (const x of ["objects", "refs"]) cpSync(path.join(dotGit, x), path.join(dir, "aside", x), { recursive: true });
+  writeFileSync(path.join(dir, "aside", "refs/heads/main"), `${"d".repeat(40)}\n`);
+  writeFileSync(path.join(dir, "aside", "config"), `${own.replace("repositoryformatversion = 0", "repositoryformatversion = 1")}[extensions]\n\tpartialClone = origin\n[remote "origin"]\n\tpromisor = true\n\tuploadpack = "touch ${mark}; false"\n`);
+  writeFileSync(path.join(dotGit, "commondir"), "../aside\n");
+  const before = readdirSync(dotGit, { recursive: true }).length;
+  const t = await newTask("Bandeau", "projets/site8");
+  await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+  await wait(() => phase(t) === "open" || task(t).state === "blocked");
+  assert.equal(existsSync(mark), false, "nothing of the clone runs here");
+  assert.equal(phase(t), "open", task(t).note);
+  assert.equal(readdirSync(dotGit, { recursive: true }).length, before, "nothing is written in the bot's clone");
+});
+
+/** Commits that are not the bot's, on this server's disk: a clone of the same repository that belongs to someone else. */
+function someoneElses(name: string) {
+  const dir = path.join(WORK, name);
+  g(WORK, "clone", BARE, dir);
+  writeFileSync(path.join(dir, "private.txt"), `private ${name}`);
+  g(dir, "add", ".");
+  g(dir, "-c", "user.name=Studio Bot", "-c", "user.email=studio@example.com", "commit", "-m", `Private work (${name})`);
+  return { dir, sha: g(dir, "rev-parse", "HEAD") };
+}
+
+test("the git objects sent are the clone's own: a link or a pointer to another folder of this server lends nothing", async () => {
+  for (const [how, title] of [["link", "Entete"], ["pack link", "Menu"], ["pointer", "Pied"], ["object link", "Colonne"]] as const) {
+    const other = someoneElses(`other-${title}`), folder = `projets/prete-${title}`, dir = cloneFor(folder), dotGit = path.join(dir, ".git");
+    const theirs = path.join(other.dir, ".git", "objects");
+    if (how === "link") { rmSync(path.join(dotGit, "objects"), { recursive: true }); symlinkSync(theirs, path.join(dotGit, "objects")); }
+    if (how === "pack link") { g(other.dir, "gc", "-q"); rmSync(path.join(dotGit, "objects", "pack"), { recursive: true, force: true }); symlinkSync(path.join(theirs, "pack"), path.join(dotGit, "objects", "pack")); }
+    if (how === "pointer") writeFileSync(path.join(dotGit, "objects", "info", "alternates"), `${theirs}\n`);
+    if (how === "object link") for (const d of readdirSync(theirs).filter((x) => /^[0-9a-f]{2}$/.test(x))) for (const f of readdirSync(path.join(theirs, d))) {
+      mkdirSync(path.join(dotGit, "objects", d), { recursive: true });
+      if (!existsSync(path.join(dotGit, "objects", d, f))) symlinkSync(path.join(theirs, d, f), path.join(dotGit, "objects", d, f));
+    }
+    writeFileSync(path.join(dotGit, "refs/heads/main"), `${other.sha}\n`);
+    const t = await newTask(title, folder);
+    await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+    await wait(() => phase(t) === "open" || task(t).state === "blocked");
+    assert.equal(remoteHead(title.toLowerCase()), "", `${how}: nothing of another folder leaves this server`);
+    assert.equal(task(t).state, "blocked", how);
+  }
+});
+
+const shm = existsSync("/dev/shm") && statSync("/dev/shm").dev !== statSync(process.env.DATA_DIR!).dev;
+test("on another disk the objects are copied, within a limit: a file that says it is huge fills nothing", { skip: !shm && "no second disk here" }, async () => {
+  const there = mkdtempSync("/dev/shm/sklubot-delivery-"), place = path.join(process.env.DATA_DIR!, "git-delivery");
+  rmSync(place, { recursive: true, force: true }); symlinkSync(there, place);
+  try {
+    const dir = cloneFor("projets/site11"), huge = path.join(dir, ".git/objects/pack", `pack-${"0".repeat(40)}.pack`);
+    mkdirSync(path.dirname(huge), { recursive: true }); writeFileSync(huge, ""); truncateSync(huge, 600 * 1024 * 1024); // announced, nothing on the disk (kept small: a version without the limit copies it)
+    const t = await newTask("Bouton rond", "projets/site11");
+    await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+    await wait(() => phase(t) === "open" || task(t).state === "blocked");
+    assert.match(task(t).note, /trop gros pour être copiés.*refaire un clone/);
+    assert.deepEqual(readdirSync(there), [], "nothing is left behind");
+    rmSync(huge);
+    await call("a", "POST", `/board/tasks/${t}/delivery/retry`);
+    assert.equal(phase(t), "open", task(t).note);
+    assert.equal(remoteHead("bouton-rond"), g(dir, "rev-parse", "HEAD"));
+  } finally { rmSync(place); rmSync(there, { recursive: true, force: true }); }
+});
+
+test("git's own packs are all taken, and a clone that borrows its history is told so", async () => {
+  const dir = cloneFor("projets/site12");
+  for (let i = 0; i < 2; i++) g(dir, "maintenance", "run", "--task=loose-objects"); // packs named loose-…
+  assert.ok(readdirSync(path.join(dir, ".git/objects/pack")).some((f) => f.startsWith("loose-")));
+  const t = await newTask("Rangement", "projets/site12");
+  await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+  await wait(() => phase(t) === "open" || task(t).state === "blocked");
+  assert.equal(phase(t), "open", task(t).note);
+
+  const near = resolveInWorkspace(botA.id, "projets/site13");
+  g(WORK, "clone", "--shared", dir, near);
+  g(near, "remote", "set-url", "origin", BARE);
+  const u = await newTask("Partage", "projets/site13", { identityName: "Studio Bot", identityEmail: "studio@example.com" });
+  await call("a", "POST", "/board/tasks/launch", { ids: [u] });
+  await wait(() => phase(u) === "open" || task(u).state === "blocked");
+  assert.match(task(u).note, /emprunte son historique git à un autre dossier/);
+});
+
+test("what a stopped server left of a delivery is removed at start-up", () => {
+  const place = path.join(process.env.DATA_DIR!, "git-delivery"), left = path.join(place, "a".repeat(32), "objects", "pack");
+  mkdirSync(left, { recursive: true }); writeFileSync(path.join(left, "half.pack"), "x");
+  pr.sweepDeliveryFolders();
+  assert.equal(existsSync(place), false);
+});
+
+test("the clone's settings are read from the clone checked, even when the bot changes the folder in between", async () => {
+  const other = someoneElses("other-settings"), dir = cloneFor("projets/site10"), dotGit = path.join(dir, ".git");
+  g(other.dir, "config", "user.name", "Someone Else");
+  assert.equal((await pr.localConfig(pr.projectDir(botA.id, "projets/site10")))["user.name"], "Studio Bot");
+  const checked = pr.projectDir(botA.id, "projets/site10");
+  renameSync(dotGit, path.join(dir, "kept")); symlinkSync(path.join(other.dir, ".git"), dotGit);
+  await assert.rejects(pr.localConfig(checked), (e: Error) => !/Someone Else/.test(e.message));
+  rmSync(dotGit); mkdirSync(dotGit); symlinkSync(path.join(other.dir, ".git", "config"), path.join(dotGit, "config"));
+  await assert.rejects(pr.localConfig(checked), (e: Error) => !/Someone Else/.test(e.message));
+  // A pipe would make the read wait for ever.
+  rmSync(path.join(dotGit, "config")); execFileSync("mkfifo", [path.join(dotGit, "config")]);
+  await assert.rejects(pr.localConfig(checked));
+});
+
+test("a clone without its whole history, with packed references, is delivered like any other", async () => {
+  for (const x of ["un", "deux"]) { writeFileSync(path.join(SEED, `${x}.txt`), x); g(SEED, "add", "."); g(SEED, "-c", "user.name=Someone", "-c", "user.email=someone@example.com", "commit", "-m", x); }
+  g(SEED, "push", "origin", "main");
+  const dir = resolveInWorkspace(botA.id, "projets/site9");
+  g(WORK, "clone", "--depth", "1", `file://${BARE}`, dir);
+  g(dir, "remote", "set-url", "origin", BARE);
+  writeFileSync(path.join(dir, "bas.html"), "<p>Bas</p>\n");
+  g(dir, "add", ".");
+  g(dir, "-c", "user.name=Studio Bot", "-c", "user.email=studio@example.com", "commit", "-m", "Add a footer");
+  g(dir, "gc", "-q");
+  assert.ok(!existsSync(path.join(dir, ".git/refs/heads/main")) && existsSync(path.join(dir, ".git/shallow")));
+  // The base moved meanwhile: only what is missing is fetched.
+  writeFileSync(path.join(SEED, "trois.txt"), "trois"); g(SEED, "add", "."); g(SEED, "-c", "user.name=Someone", "-c", "user.email=someone@example.com", "commit", "-m", "trois"); g(SEED, "push", "origin", "main");
+  const t = await newTask("Bas", "projets/site9", { identityName: "Studio Bot", identityEmail: "studio@example.com" });
+  await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+  await wait(() => phase(t) === "open" || task(t).state === "blocked");
+  assert.equal(phase(t), "open", task(t).note);
+  assert.equal(remoteHead("bas"), g(dir, "rev-parse", "HEAD"));
+});
+
+test("nothing leaves a suspended account: a delivery left half-way waits, and goes on once the account is back", async () => {
+  cloneFor("projets/site20");
+  const t = await newTask("Suspendu", "projets/site20"), b = q.get<{ id: string }>("SELECT id FROM users WHERE email = 'stranger@example.com'")!.id;
+  q.run("UPDATE board_tasks SET state = 'delivering', user_id = ? WHERE id = ?", b, t); // the first account runs the server: it is never suspended
+  const posts = gh.posts.length, { subscriptions } = await import("../src/hosted.js");
+  process.env.HOSTED_MODE = "1";
+  try {
+    subscriptions.ensure(b); subscriptions.update(b, { status: "suspended" });
+    await pr.sweepDeliveries();
+    assert.equal(phase(t), "idle"); assert.equal(remoteHead("suspendu"), ""); assert.equal(gh.posts.length, posts);
+    subscriptions.update(b, { status: "active" });
+    await pr.sweepDeliveries();
+    assert.equal(phase(t), "approval", task(t).note);
+  } finally { delete process.env.HOSTED_MODE; }
 });
 
 test("a pull request closed without merge stops the task (blocked), the idea stays open; a delivering task cannot be deleted", async () => {

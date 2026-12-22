@@ -6,15 +6,18 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { isWorkPath } from "./clientshared/workpaths.js";
+import { missingLegal, sellsSomething } from "./clientshared/legalDetails.js";
+import { hostedMode, hostedSettings, plans } from "./hosted.js";
 import { Hono } from "hono";
 import { closeAllDesktops, computerKind, initComputer } from "./computer.js";
 import { startFreeComputers } from "./freecomputers.js";
 import { setLookSource, setTaskRunning } from "./linux.js"; import { setAccountResume } from "./accountcomputers.js";
 import { bots, users } from "./store.js";
 import { assertConfig, config } from "./config.js";
-import { checkDataKeys } from "./datakey.js";
+import { checkDataKeys } from "./datakey.js"; import { sealedCheck, sealedWarning } from "./sealedcheck.js";
 import { startSessionSweep } from "./twofactor.js";
 import { startUploadSweep } from "./uploadparts.js";
+import { sweepExtractions } from "./botfileops.js"; import { sweepDeliveryFolders } from "./workboardpr.js";
 import { connectors } from "./connectors.js";
 import { localTools } from "./localtools.js";
 import { defaultModelRef, listProviders } from "./llm/index.js";
@@ -42,6 +45,9 @@ import { recoverUnconfirmedAsks } from "./agent/team.js";
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
 import { gracefulStop } from "./agent/restartguard.js";
+import { startFreezeGuard } from "./freezeguard.js";
+import { startApart } from "./startapart.js";
+import { stopEnginesForShutdown } from "./agent/engine.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
 import { startLimitWatch } from "./agent/sublimit.js";
@@ -52,7 +58,7 @@ import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
 import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js"; import { phoneUpgrade, startTelephony } from "./telephony/index.js";
 import { turnstileKeys } from "./publicsignup.js";
-import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
+import { appCsp, hashedAssets, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
 import { forgetStoredCvc } from "./agent/payments.js";
@@ -61,6 +67,8 @@ import { registerCompanionAnimRoute } from "./companions-r2.js";
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
 try { assertConfig(); checkDataKeys(); const p = pagesOriginProblem(); if (p) throw new Error(p); } catch (err) { console.error(`\nCannot start: ${(err as Error).message}\n`); process.exit(1); }
+// The keys are well formed; are they the ones this data was sealed with (a restore with another SESSION_SECRET)? Said, never blocking.
+try { const w = sealedWarning(sealedCheck()); if (w) console.error(w); } catch (err) { console.error("[data-key] check not made:", (err as Error).message); }
 // M6: a fresh install open to others needs its setup code; one that already has accounts always starts.
 {
   const problem = openSetupProblem({ users: users.all().length, setupCode: config.setupCode, publicUrl: config.publicUrl });
@@ -99,11 +107,12 @@ if (builtIndex) {
   app.use("/fonts/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=2592000, stale-while-revalidate=86400"); });
   // « Compagnons » (web/public/companions): the bots' pictures change only with a release; a week in the browser's cache.
   app.use("/companions/*", async (c, next) => { await next(); if (c.res.ok) c.header("cache-control", "public, max-age=604800"); });
+  app.use("/assets/*", hashedAssets());
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
   // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
-  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) || isWorkPath(c.req.path) ? 200 : 404));
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/(?<!\/)\/+$/, "")) || isWorkPath(c.req.path) ? 200 : 404));
 }
 
 setLookSource((key) => {
@@ -125,7 +134,7 @@ initBotLinks(botLinkRoutes, membersOf);
 let computerNote: string;
 try {
   const owners = new Map(users.all().flatMap((u) => bots.list(u.id, true).map((b) => [b.id, u.id] as [string, string])));
-  computerNote = await initComputer(owners);
+  computerNote = await initComputer(owners, { retryMs: 15_000 });
 } catch (err) { console.error(`\nCannot start: ${(err as Error).message}\n`); process.exit(1); }
 // Hosted mode: the free plan's disposable computers (freecomputers.ts) — leftovers wiped, then swept every 30 s.
 if (computerKind() === "linux") await startFreeComputers().catch((err) => console.error("[free computers]", (err as Error).message));
@@ -147,7 +156,7 @@ startNativeTerminalWatch();
 startScheduler();
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.
 startSessionSweep();
-startUploadSweep();
+startUploadSweep(); sweepExtractions(); sweepDeliveryFolders();
 if (process.env.NO_SCHEDULER !== "1") startGithubIssueWorker();
 if (computerKind() === "linux") startStudioExports();
 startAutoBackup();
@@ -161,13 +170,12 @@ startDiskWatchdog();
 // « Coût équivalent » (equivcost.ts): the public OpenRouter catalog (no account, no user data sent) gives the paid price
 // of the free and open models used here; read once at start, kept in memory (openrouter.ts).
 if (!config.schedulerOff) void openRouterCatalog().catch(() => undefined);
-if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
-if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
   console.log(`Sklubot is running at ${config.publicUrl}`);
   console.log(ready.length ? `Model providers: ${ready.join(", ")} (default ${defaultModelRef()})` : "No API key configured: bots can run on your Claude or ChatGPT subscription (bot settings → Brain), or add ANTHROPIC_API_KEY to .env.");
   console.log(computerNote);
+  if (hostedMode()) { const s = hostedSettings.get(), missing = missingLegal(s.legal, sellsSomething(plans.list(), s.creditsForSale)); if (missing.length) console.warn(`[hosted] The legal pages are incomplete (${missing.join(", ")}): fill them in at Settings → Administration → Legal details.`); }
   // From here on the server is up: one bad request or a stray failure in the background is logged, never
   // allowed to stop the whole server. Start-up failures above still stop it, as they should.
   // An error raised from inside a bot's turn (a timer or an event callback of one of its tools) stops that turn only: it
@@ -178,7 +186,16 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
     try { const botId = crashedTurn(err); if (botId) interrupt(botId, new TurnCrashed(err)); } catch (e) { console.error("[uncaught] turn", e); }
   });
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
+  startFreezeGuard(); // started only now: a start, a migration or safe mode may take as long as they need (freezeguard.ts)
+  // Then the bots' own work: what a restart cut off is picked up under the guard's eye, never before it.
+  // Each on its own: one that cannot start (an unreadable line in the database) is told to the operator (the Sentinelle
+  // reads this signal) and leaves the others to start.
+  if (!config.schedulerOff) for (const start of [recoverUnconfirmedAsks, () => telegram.start(), () => channels.start(), startTelephony, recoverInterruptedTurns, startJobWatch, startLimitWatch, startSocial, startResearchWorker])
+    startApart(start);
 });
+// The proxy in front keeps its connections for later requests, 90 s for cloudflared: this server must close them after it,
+// never before, or a request sent at that very moment is lost (Node closes them after 5 s by itself).
+Object.assign(server, { keepAliveTimeout: 100_000, headersTimeout: 101_000 });
 
 attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade, phoneUpgrade]); // phoneUpgrade: Twilio Media Streams (telephony/phoneline.ts)
 // The bots' own email addresses (wave 6): the embedded receiver, only when the operator set MAIL_DOMAIN and MAIL_SMTP_PORT.
@@ -191,6 +208,8 @@ async function shutdown() {
   // so the restart picks them up cleanly instead of cutting an action in half (agent/restartguard.ts).
   const left = await gracefulStop().catch(() => -1);
   if (left > 0) console.log(`${left} turn(s) were still in the middle of a step when the server stopped.`);
+  // A subscription tool still at work stops too (5 s at most); one that could not be reached is stopped at the next start.
+  await Promise.race([stopEnginesForShutdown().catch(() => 0), new Promise((r) => setTimeout(r, 5000))]);
   server.close();
   telegram.stopAll(); channels.stopAll();
   closeSlackSockets();

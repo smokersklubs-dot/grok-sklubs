@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { libraryFileName } from "./filenames.js";
 
 type Entry={name:string;size:number;dir:boolean};
 export type TransferIO={
@@ -10,7 +11,8 @@ export type TransferBudget={files:number;bytes:number;entries:number};
 export type TransferReceipt={files:number;bytes:number;manifestHash:string};
 export const newTransferBudget=():TransferBudget=>({files:0,bytes:0,entries:0});
 const hash=(data:Buffer|string)=>createHash("sha256").update(data).digest("hex");
-function segment(name:string){return /^[a-zA-Z0-9._ -]{1,100}$/.test(name)&&!name.startsWith(".");}
+/** Only a name the library writes back as it is (computer.ts storeBytes): the copy must stand at the path announced. */
+function segment(name:string){return !!name&&libraryFileName(name)===name&&!name.startsWith(".");}
 
 /** Verified transfer of the regular, visible files enumerated by the existing library.
  * Caller owns authorization and supplies a fresh isolated destination for this batch.

@@ -29,11 +29,13 @@ RUN node -e 'const c=process.env.SOURCE_COMMIT||"unknown",b=process.env.SKLUBOT_
 FROM ${NODE_IMAGE}
 # The Docker command-line client only: the engine is the host's, reached through its socket.
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
-RUN apt-get update && apt-get install -y --no-install-recommends curl tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
+# git and the certificates it needs for https: « Livrer par demande d'intégration » (server/src/workboardpr.ts). Keep
+# --no-install-recommends: git recommends an SSH client, and SSH from this server stays off (server/src/sshcomputers.ts).
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
-# Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts). 0 turns them off.
-ENV FREELLMAPI_ENABLED=1
+# Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts): off unless the operator sets 1.
+ENV FREELLMAPI_ENABLED=0
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/package.json /app/build-info.json ./
 COPY --from=build /app/server/package.json server/
@@ -48,10 +50,22 @@ COPY docker/desktop/install-craft.sh docker/desktop/install-craft.sh
 COPY docker/desktop/seccomp-chromium.json docker/desktop/seccomp-chromium.json
 # The bundled skills library (server/src/skillslibrary.ts), with each skill's LICENSE.txt and NOTICE.
 COPY --from=build /app/server/skills-library server/skills-library
+# The catalogue of ready-made bots (server/src/botcatalogue.ts), read next to dist like the templates.
+COPY --from=build /app/server/catalogue server/catalogue
 # Require a loadable renderer in the final image, without access to the build tree.
 RUN --network=none node --input-type=module -e "import { studioCanvasSource } from './server/dist/studiocanvassource.js'; import assert from 'node:assert/strict'; const m = await import('data:text/javascript;base64,' + Buffer.from(studioCanvasSource()).toString('base64')); assert.equal(typeof m.drawFrame, 'function'); assert.equal(typeof m.validStory, 'function')"
 COPY --from=build /app/web/dist web/dist
-# L161 docs_read (server/src/agent/caretools.ts): the bots read Sklubot's own pages, the Markdown files at the top of docs/.
-COPY docs/*.md docs/AMETHYST-LICENSE.txt docs/
+# L161 docs_read (server/src/agent/caretools.ts): the help pages the bots read to answer their owner, named one by one.
+# Working notes and server guides stay in the repository. A new help page is added here.
+COPY docs/API-BOT.md docs/ARTEFACTS.md docs/ARTEFACTS-REACT.md docs/AUTONOMIE-NAVIGATION.md docs/CANAUX.md \
+     docs/CATALOGUE.md docs/CHANTIER.md docs/CODE-OUTILS.md docs/COMMUNAUTE.md docs/COMPETENCES.md \
+     docs/CONTINUITE-MISSIONS.md docs/EXTENSIONS.md docs/FAITS-VALIDES.md docs/FORMAT-EQUIPE.md docs/GRAPHIQUES.md \
+     docs/IMPORT-CHATGPT-DOT.md docs/IMPORT-GROK.md docs/MEMOIRE.md docs/MODELES-EQUIPE.md docs/ORDINATEUR.md \
+     docs/PLAFONDS.md docs/ROUTINES-ECONOMES.md docs/SECURITE.md docs/SOCIAL-RESEAUX.md docs/STRIPE-ROUTINE.md \
+     docs/STUDIO-VIDEO.md docs/TABLEAU.md docs/TABLEAU-DE-BORD.md docs/TELEPHONIE.md docs/VOIX.md \
+     docs/WORKFLOW-DONNEES.md docs/WORKFLOW-GUIDE-UTILISATEUR.md docs/recherche-approfondie.md \
+     docs/AMETHYST-LICENSE.txt docs/
+# The third-party credits (voices, models, libraries), served at /licences (server/src/licences.ts).
+COPY THIRD_PARTY_NOTICES.md ./
 EXPOSE 3000
 CMD ["node", "server/dist/index.js"]

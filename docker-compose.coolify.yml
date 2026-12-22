@@ -10,19 +10,34 @@ services:
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
+    # À l'arrêt, le serveur laisse jusqu'à 20 s aux réponses en cours pour finir leur étape (GRACEFUL_STOP_SEC), puis rend
+    # le dossier de données. Sans cette ligne, Docker Compose le coupe au bout de 10 s et le suivant attend une minute.
+    stop_grace_period: 30s
     # L95 : plafond de mémoire du serveur (les ordinateurs des bots ont le leur : DESKTOP_MEMORY). Voir docs/DEPLOIEMENT.md.
     mem_limit: "${SKLUBOT_MEM_LIMIT:-3g}"
     depends_on:
       desktop-image:
         condition: service_completed_successfully
+      # Pas « service_healthy » : si Docker ou son proxy est en panne, le site s'ouvre quand même, sans les ordinateurs
+      # des bots, et les retrouve dès que Docker répond.
       docker-proxy:
         condition: service_started
     environment:
       PORT: "3000"
+      # Serveur figé (il ne répond plus du tout) : arrêté puis relancé au bout de ce délai, en secondes. 0 : jamais.
+      FREEZE_RESTART_SEC: "${SKLUBOT_FREEZE_RESTART_SEC:-180}"
+      # Alerte « aucune sauvegarde » de /api/health : 0 si les sauvegardes se font ailleurs (docs/SAUVEGARDE.md).
+      BACKUP_EXPECTED: "${BACKUP_EXPECTED:-}"
       # Optional music engine on this server's loopback. Empty disables composition.
       STUDIO_ACESTEP_PORT: "${STUDIO_ACESTEP_PORT:-}"
       STUDIO_ACESTEP_KEY: "${STUDIO_ACESTEP_KEY:-}"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
+      # Facultatif : autres noms d'hôte acceptés par l'API en plus de PUBLIC_URL, sans « https:// », séparés par des virgules
+      # (l'ancien domaine, avant d'en changer). Vide : seulement PUBLIC_URL, comme avant.
+      SKLUBOT_HOST_ALLOWLIST: "${SKLUBOT_HOST_ALLOWLIST:-}"
+      # Facultatif : téléphone entrant (SMS, appels) → message au bot routé ; éteint sans le secret (.env.example).
+      AGENTPHONE_WEBHOOK_SECRET: "${AGENTPHONE_WEBHOOK_SECRET:-}"
+      SKLUBOT_PHONE_ROUTES: "${SKLUBOT_PHONE_ROUTES:-}"
       # Facultatif : une autre adresse pour les pages des bots (par ex. https://pages.exemple.fr), docs/DEPLOIEMENT.md.
       PAGES_ORIGIN: "${SKLUBOT_PAGES_ORIGIN:-}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
@@ -72,6 +87,8 @@ services:
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       FREE_MODELS: "${SKLUBOT_FREE_MODELS:-}"
       FREE_DAILY_REQUESTS_PER_ACCOUNT: "${SKLUBOT_FREE_DAILY_REQUESTS_PER_ACCOUNT:-}"
+      # Modèle gratuit sans clé (Kilo) et clés gratuites reliées par la carte FreeLLMAPI : éteints par défaut, 1 pour les allumer.
+      FREELLMAPI_ENABLED: "${SKLUBOT_FREELLMAPI_ENABLED:-0}"
       DEFAULT_MODEL: "${SKLUBOT_DEFAULT_MODEL:-}"
       DEMO_MODE: "${SKLUBOT_DEMO_MODE:-0}"
       FALLBACK_MODEL: "${SKLUBOT_FALLBACK_MODEL:-}"
@@ -140,6 +157,12 @@ services:
       FREE_COMPUTER_IDLE_MIN: "${SKLUBOT_FREE_COMPUTER_IDLE_MIN:-}"
       FREE_COMPUTER_MEMORY: "${SKLUBOT_FREE_COMPUTER_MEMORY:-}"
       FREE_COMPUTER_CPUS: "${SKLUBOT_FREE_COMPUTER_CPUS:-}"
+      # Offre Gratuite avec un ordinateur personnel (« personal ») : places de MAX_DESKTOPS qu'elle peut prendre en tout (défaut :
+      # la moitié, au moins 1). Pour tous ses comptes : durée max d'une tâche de fond (défaut 1 h) et heures d'ordinateur par
+      # mois (vide = pas de limite). Les comptes payants ne sont pas concernés.
+      FREE_PLAN_DESKTOPS: "${SKLUBOT_FREE_PLAN_DESKTOPS:-}"
+      FREE_PLAN_JOB_HOURS: "${SKLUBOT_FREE_PLAN_JOB_HOURS:-}"
+      FREE_PLAN_HOURS_MONTH: "${SKLUBOT_FREE_PLAN_HOURS_MONTH:-}"
       # « Continuer avec Google » : identifiants OAuth (console Google Cloud), ou à saisir dans Réglages → Compte.
       GOOGLE_LOGIN_CLIENT_ID: "${SKLUBOT_GOOGLE_LOGIN_CLIENT_ID:-}"
       GOOGLE_LOGIN_CLIENT_SECRET: "${SKLUBOT_GOOGLE_LOGIN_CLIENT_SECRET:-}"
@@ -163,6 +186,11 @@ services:
       # Ordinateurs éveillés en même temps par compte (D-23) ; le compte propriétaire et les opérateurs : MAX_DESKTOPS (exemptés).
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
+      # Tâches de fond : durée max (heures) et nombre à la fois par bot. Heures d'ordinateur par mois et par client, payants
+      # compris (vide = pas de limite ; un ordinateur qui travaille finit sa tâche).
+      JOB_MAX_HOURS: "${SKLUBOT_JOB_MAX_HOURS:-6}"
+      JOBS_PER_BOT: "${SKLUBOT_JOBS_PER_BOT:-4}"
+      COMPUTER_HOURS_MONTH: "${SKLUBOT_COMPUTER_HOURS_MONTH:-}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
       ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
       DESKTOP_MEMORY: "${SKLUBOT_DESKTOP_MEMORY:-2g}"
@@ -175,6 +203,8 @@ services:
       DISK_FREE_MIN_MB: "${SKLUBOT_DISK_FREE_MIN_MB:-2048}"
       # Sous cet espace libre (Mo), aucun NOUVEL ordinateur de bot n'est créé (une carte le dit ; 0 = jamais).
       COMPUTER_DISK_MIN_MB: "${SKLUBOT_COMPUTER_DISK_MIN_MB:-3072}"
+      # Mode hébergé : ce que chaque ordinateur peut garder sur son propre disque (Mo) avant de compter dans le stockage de l'offre.
+      COMPUTER_HOME_FREE_MB: "${SKLUBOT_COMPUTER_HOME_FREE_MB:-2048}"
       # Ordinateurs partagés entre les bots d'un compte : au plus ce nombre par compte.
       MAX_SHARED_COMPUTERS: "${SKLUBOT_MAX_SHARED_COMPUTERS:-3}"
       DESKTOP_CPUS: "${SKLUBOT_DESKTOP_CPUS:-2}"
@@ -205,7 +235,7 @@ services:
       # (voice/latency.ts, voice/callslots.ts). Latence de chaque tour dans les journaux : « [voice] latency … felt=… ».
       VOICE_END_SILENCE_MS: "${SKLUBOT_VOICE_END_SILENCE_MS:-800}"
       SKLUBOT_FAST_VOICE_STT: "${SKLUBOT_FAST_VOICE_STT:-1}"
-      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-8}"
+      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-3}"
       VOICE_MAX_CALLS_PER_USER: "${SKLUBOT_VOICE_MAX_CALLS_PER_USER:-2}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
@@ -230,6 +260,9 @@ services:
     volumes:
       - sklubot_data:/data
       - sklubot_crm:/run/sklubot-crm:ro
+    # Le serveur n'est pas le premier processus du conteneur : s'il se fige, son gardien (server/src/freezeguard.ts) peut
+    # l'arrêter, et Docker le relance. Un conteneur seulement « unhealthy » n'est jamais relancé par Docker.
+    init: true
     # Aucun privilège Linux, système de fichiers en lecture seule (seules /data et /tmp s'écrivent).
     read_only: true
     tmpfs:
@@ -510,7 +543,7 @@ services:
       # (voice/latency.ts, voice/callslots.ts). Latence de chaque tour dans les journaux : « [voice] latency … felt=… ».
       VOICE_END_SILENCE_MS: "${SKLUBOT_VOICE_END_SILENCE_MS:-800}"
       SKLUBOT_FAST_VOICE_STT: "${SKLUBOT_FAST_VOICE_STT:-1}"
-      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-8}"
+      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-3}"
       VOICE_MAX_CALLS_PER_USER: "${SKLUBOT_VOICE_MAX_CALLS_PER_USER:-2}"
       HF_HOME: /data/hf-cache
       HF_TOKEN: "${POCKET_HF_TOKEN:-}"

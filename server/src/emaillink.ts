@@ -7,7 +7,7 @@
  *    (no enumeration). An account that uses the address gets a sign-in link; an unknown address gets a "create your
  *    account" link when an account could be created for it right now (sign-ups open or a plan invitation for it, not
  *    the very first account, ALLOWED_EMAILS), else nothing. The checks that can refuse depend only on the request and
- *    the server, never on the account: rate limits per address (3 per quarter hour) and per IP (10), the server's SMTP
+ *    the server, never on the account: rate limits per address (3 per quarter hour, shared with the other e-mails sent to a typed address) and per IP (10), the server's SMTP
  *    (409), and on open servers the disposable-domain block and Turnstile when configured (publicsignup.ts).
  *  - The link is `${PUBLIC_URL}/?email_link=<token>`: 32 random bytes, valid 15 minutes, single use, only its SHA-256
  *    stored (sign_in_links for an account — the same table as the command-line link of sign-in-link.ts — or
@@ -23,14 +23,14 @@
  */
 import { randomBytes } from "node:crypto"; import { localize } from "./lang/index.js"; import { isLocale } from "./clientshared/locales.js";
 import type { Context, Hono } from "hono";
-import { mailConfigured, sendLinkMail } from "./accountmail.js";
+import { mailConfigured, mailedTo, sendLinkMail } from "./accountmail.js";
 import { originAllowed, setupCodeRequired, signupOpen } from "./auth.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { NO_PASSWORD_PREFIX, type GoogleDeps } from "./googlelogin.js";
 import { accountCreated, HostedError, hostedMode, planInviteOpens, signupChoice } from "./hosted.js";
 import { pickLocale, tr } from "./i18n.js";
-import { accountOpened, checkTurnstile, disposableEmail, markVerified, PublicSignupError } from "./publicsignup.js";
+import { accountOpened, checkTurnstile, claimAddress, disposableEmail, PublicSignupError } from "./publicsignup.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users } from "./store.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
@@ -71,7 +71,7 @@ export function registerEmailLinkPublic(api: Hono<any>, deps: GoogleDeps) {
       deps.throttle(`email-link-ip:${deps.clientIp(c)}`, 10);
       const email = str(b.email, 200).toLowerCase();
       if (!EMAIL_RE.test(email)) throw new LinkError(400, "Enter a valid email address.");
-      deps.throttle(`email-link:${email}`, 3);
+      deps.throttle(mailedTo(email), 3);
       if (!mailConfigured()) throw new LinkError(409, "This server cannot send e-mails yet (no SMTP account).");
       const pending: Pending = { locale: loc, plan: str(b.plan, 40) || undefined, planInvite: str(b.planInvite, 200) || undefined };
       // Open servers (publicsignup.ts): the same anti-robot checks for every address, so they say nothing about accounts.
@@ -153,8 +153,8 @@ export function registerEmailLinkPublic(api: Hono<any>, deps: GoogleDeps) {
 }
 
 function signIn(c: Context, deps: GoogleDeps, userId: string, line: string | null): Response {
-  // The address answered: an account still waiting for its confirmation is let in.
-  markVerified(userId);
+  // The address answered: an account still waiting for its confirmation starts from that proof (publicsignup.ts).
+  claimAddress(userId, "sign-in link");
   const second = deps.startSession(c, userId, "e-mail link");
   if (second) return c.json(second);
   if (line) audit(userId, "account", line);

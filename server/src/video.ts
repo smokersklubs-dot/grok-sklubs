@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstBytes } from "./textdecode.js";
 import { labelAiVideo } from "./aivideo.js";
 import { KIE_BASE, KieSkip, kieDownload, kieKey, kieRun } from "./kie.js";
 
@@ -100,7 +100,7 @@ async function download(url: string, signal: AbortSignal | undefined, headers: R
   if (!res.ok) throw new Error(`could not download the video (${res.status})`);
   const size = Number(res.headers.get("content-length") ?? 0);
   if (size > MAX_BYTES) throw new Error("the video is too large to keep");
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_BYTES + 1);
   if (bytes.length > MAX_BYTES) throw new Error("the video is too large to keep");
   return bytes;
 }

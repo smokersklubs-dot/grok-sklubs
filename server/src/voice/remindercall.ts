@@ -37,7 +37,7 @@ export const MAX_MESSAGE = 300;
 export const PHONE = /^\+[1-9]\d{6,14}$/;
 export const ACCOUNT = /^AC[0-9a-fA-F]{32}$/;
 export const USERNAME = /^(AC|SK)[0-9a-fA-F]{32}$/;
-export const twilioBase = () => (process.env.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/+$/, "");
+export const twilioBase = () => (process.env.TWILIO_API_BASE || "https://api.twilio.com").replace(/(?<!\/)\/+$/, "");
 
 export class ReminderError extends Error { constructor(public status: 400 | 404 | 409 | 429 | 502, message: string) { super(message); } }
 export interface ReminderSettingsView { configured: boolean; enabled: boolean; accountSid: string; username: string; from: string; to: string; hasSecret: boolean; callsToday: number; lastCallAt: number | null }

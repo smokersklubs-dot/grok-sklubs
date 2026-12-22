@@ -15,6 +15,7 @@
  * Retryable refusals (429, 5xx before sending) back off 1, 5, 15, 60 minutes; five tries at most.
  */
 import { config } from "./config.js";
+import { suspended } from "./hosted.js";
 import { socialHttp } from "./social-http.js";
 import { NETWORKS, rateOf } from "./social-registry.js";
 import { blocking } from "./social-text.js";
@@ -39,6 +40,8 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const owner = d.owner_id, target = `${d.post_id}/${d.account_id}`;
     const fail = (error: string, status: "failed" | "needs_check" | "draft" = "failed") => { pub.set(d, { status, lease_until: null, next_try_at: null, last_error: error }); pub.audit(owner, "publisher", `publish.${status}`, target, error); return status; };
 
+    // Nothing leaves a suspended account; the post waits as a draft rather than going out weeks later.
+    if (suspended(owner)) return fail("Not sent: the account was suspended at that time. Approve it again.", "draft");
     if (!pub.approval(p, d)) return fail("No owner approval for this exact content, account and time: approve it again.", "draft");
     let acct;
     try { acct = store.accounts.ctx(owner, d.account_id); } catch (e) { return fail(msg(e)); }

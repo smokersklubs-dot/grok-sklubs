@@ -2,6 +2,7 @@ import {createHash,randomBytes,timingSafeEqual} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
 import type {WorkerOffer} from "./creative-compute-queue.js";
 import type {AdmissionFacts,CreativeEngine,VisionFacts,VisionRequest} from "./creative-compute-policy.js";
+import { rollback } from "./sqltx.js";
 
 type Profile={id:string;privateTenant:string|null;capacity:WorkerOffer["capacity"];engines:readonly CreativeEngine[]};
 export type VisionCpuObservation={worker:string;generation:string;tenantId:string;inputDigest:string;engine:"vision-cpu";qualified:boolean;guardianGreen:boolean;paid:boolean;observedAt:number;cpu:number;ramMiB:number;storageMiB:number};
@@ -30,7 +31,7 @@ export function createCreativeWorkerRegistry(db:DatabaseSync,clock:()=>number=Da
  db.exec(`CREATE TABLE IF NOT EXISTS cm07_worker_registry(
  id TEXT PRIMARY KEY,profile TEXT NOT NULL,secretHash TEXT NOT NULL,enabled INTEGER NOT NULL,
  session TEXT,seq INTEGER NOT NULL DEFAULT 0,seen INTEGER,ready INTEGER NOT NULL DEFAULT 0)`);
- const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const result=fn();db.exec("COMMIT");return result;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const result=fn();db.exec("COMMIT");return result;}catch(e){rollback(db);throw e;}};
  const get=(id:string)=>db.prepare("SELECT * FROM cm07_worker_registry WHERE id=?").get(id) as RecordRow|undefined;
  const authenticated=(id:string,key:string)=>{
   if(!ident(id)||!secret(key))return fail();const row=get(id);

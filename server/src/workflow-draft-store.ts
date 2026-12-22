@@ -5,6 +5,7 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft } from "./workflow-draft.js";
+import { rollback } from "./sqltx.js";
 
 export class WorkflowStorageError extends Error {
   constructor(public readonly status: 400 | 404 | 409 | 413, message: string) { super(message); }
@@ -36,7 +37,7 @@ export function createWorkflowDraftStore(db: Database) {
   function transaction<T>(callback: () => T): T {
     db.exec("BEGIN IMMEDIATE");
     try { const result = callback(); db.exec("COMMIT"); return result; }
-    catch (error) { db.exec("ROLLBACK"); throw error; }
+    catch (error) { rollback(db); throw error; }
   }
   const parse = (r: WorkflowRow): StoredWorkflowDraft => ({
     draft: JSON.parse(r.json) as WorkflowDraft,

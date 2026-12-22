@@ -11,7 +11,7 @@ Les fichiers sont sur la page **Télécharger Sklubot** de ton serveur (`https:/
 | Système | Fichier | Remarques |
 |---|---|---|
 | Windows 10/11 | `Sklubot-…-win.exe` (installateur) ou `Sklubot-…-win.zip` (sans installation : décompresse, puis lance `Sklubot.exe`) | voir « Windows » plus bas |
-| macOS 11 ou plus récent (Intel et Apple Silicon) | `Sklubot-…-mac.dmg` | ouvre-le et glisse Sklubot dans Applications ; voir « macOS » plus bas |
+| macOS 13 ou plus récent (Intel et Apple Silicon, un seul fichier) | `Sklubot-…-mac.dmg` | ouvre-le et glisse Sklubot dans Applications ; voir « macOS » plus bas |
 | Linux (Ubuntu, Debian…) | `Sklubot-…-linux.deb` (conseillé) | `sudo apt install ./Sklubot-…-linux.deb` |
 | Linux (autres) | `Sklubot-…-linux.AppImage` | `chmod +x Sklubot-…-linux.AppImage`, puis double‑clic |
 

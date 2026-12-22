@@ -1,4 +1,4 @@
-import { guardedFetch } from "../net.js";
+import { guardedFetch } from "../net.js"; import { ANSWER_BYTES, firstBytes, firstJson } from "../textdecode.js";
 import type { PiperVoiceInfo } from "../shared.js";
 
 /**
@@ -146,7 +146,7 @@ const go = (e: PiperEndpoint, url: string, init: RequestInit) => (e.trusted ? fe
 export async function piperTts(e: PiperEndpoint, r: PiperRequest, signal?: AbortSignal): Promise<Buffer> {
   const res = await go(e, `${e.url}/synthesize`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(piperBody(r)), signal: signal ?? AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`text-to-speech answered ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+  return await firstBytes(res, ANSWER_BYTES);
 }
 
 /**
@@ -162,7 +162,7 @@ export function piperModels(e: PiperEndpoint, now = Date.now()): Set<string> | n
     const entry = h;
     entry.busy = true;
     go(e, `${e.url}/voices`, { signal: AbortSignal.timeout(5000) })
-      .then(async (r) => { if (!r.ok) return; const j = (await r.json()) as unknown; if (j && typeof j === "object" && !Array.isArray(j)) entry.models = new Set(Object.keys(j).filter((k) => validPiperVoice(k))); })
+      .then(async (r) => { if (!r.ok) return; const j = (await firstJson(r)) as unknown; if (j && typeof j === "object" && !Array.isArray(j)) entry.models = new Set(Object.keys(j).filter((k) => validPiperVoice(k))); })
       .catch(() => undefined)
       .finally(() => { entry.at = Date.now(); entry.busy = false; });
   }

@@ -16,6 +16,7 @@ import { openValue, sealValue } from "./datakey.js";
 import { NETWORKS } from "./social-registry.js";
 import { blocking, validatePost, type Issue } from "./social-text.js";
 import { isNetworkId, type AccountCtx, type Identity, type MediaRef, type NetworkId, type PostPayload } from "./social-types.js";
+import { rollback } from "./sqltx.js";
 
 type Db = Pick<DatabaseSync, "exec" | "prepare">;
 export class SocialError extends Error {
@@ -62,7 +63,7 @@ export function sharedAppKeys(network: NetworkId, env: Record<string, string | u
 export const sharedAppEnvNames = (network: NetworkId) => NETWORKS[network].appFields.map((f) => envName(network, f.key));
 
 export function createSocialStore(db: Db) {
-  const tx = <T>(fn: () => T): T => { db.exec("BEGIN IMMEDIATE"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } };
+  const tx = <T>(fn: () => T): T => { db.exec("BEGIN IMMEDIATE"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { rollback(db); throw e; } };
   const get = <T>(sql: string, ...a: (string | number | null)[]) => db.prepare(sql).get(...a) as T | undefined;
   const all = <T>(sql: string, ...a: (string | number | null)[]) => db.prepare(sql).all(...a) as T[];
   const run = (sql: string, ...a: (string | number | null)[]) => db.prepare(sql).run(...a);
