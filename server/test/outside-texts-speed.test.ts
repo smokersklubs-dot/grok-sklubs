@@ -59,6 +59,10 @@ for (const [who, read] of Object.entries(READERS)) test(`${who}: 200 000 charact
 
 test("a long key and a phone number are still seen, wherever they begin", () => {
   for (const s of ["aB3-aB3-aB3-aB3-aB3-aB3-aB3", "--aB3-aB3-aB3-aB3-aB3-aB3-aB3", "x-! aB3_aB3_aB3_aB3_aB3_aB3_aB3.", "(abcdefghijklmnopqrstuvwX1)"]) assert.equal(looksSecret(s), true, s);
+  // Read run by run: a page of long words without a space is still read once.
+  const words = "abcdefghijklmnopqrstuvwx!".repeat(40_000), from = performance.now();
+  assert.deepEqual([looksSecret(words), looksSecret(`${words}B3`), looksSecret(`${words} B3`)], [false, true, false]);
+  assert.ok(performance.now() - from < 1_000, `${Math.round(performance.now() - from)} ms`);
   for (const s of ["aB3-aB3-aB3", "abcdefghijklmnopqrstuvwxyzabcd", "un-mot-compose-tres-long-sans-chiffre-ni-majuscule"]) assert.equal(looksSecret(s), false, s);
   for (const s of ["06 12 34 56 78", "+33 6 12 34 56 78", "0612345678"]) assert.match(anonymise(`appelle le ${s} demain`), /^appelle le \{(?:phone|number)\} demain$/, s);
 });
