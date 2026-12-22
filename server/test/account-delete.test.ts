@@ -66,6 +66,7 @@ test("every table of the schema is reached by the deletion, or knowingly kept", 
   for (let grew = true; grew;) { grew = false; for (const t of tables) if (!reach.has(t) && fks.get(t)!.some((f) => reach.has(f.table) && f.on_delete === "CASCADE")) { reach.add(t); grew = true; } }
   const purged = new Set(lists.map(([t]) => t));
   // Instance-wide tables (operator settings, logs of operators), rows removed by a trigger, or children of purged rows.
+  // plan_invites and admin_audit stay without the person's address: account-delete-admin-log.test.ts.
   const kept = new Set(["instance_smtp", "plans", "plan_invites", "admin_audit", "announcements", "announcement_log", "work_events", "rows_fts_map",
     "team_notes", "team_guests", "live_doc_ops", "workflow_draft_revisions"]);
   const missing = tables.filter((t) => !reach.has(t) && !purged.has(t) && !kept.has(t)

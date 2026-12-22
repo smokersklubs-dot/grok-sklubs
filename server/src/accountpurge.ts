@@ -128,6 +128,31 @@ export function purgeImmutableTrails(a: Pick<AccountIds, "missions" | "creations
   });
 }
 
+/**
+ * The administration log keeps its lines when an account goes (dates, plans, amounts, payment numbers), without the
+ * person's address: the log's edit guard is lifted, the address replaced by the account's id in the lines this account
+ * wrote and taken out of the others' details, and the identical guard put back, in one transaction. Same for the plan
+ * invitations sent to that address: a used one loses it, an unused one is removed (without an address it would open to
+ * whoever has the link).
+ */
+export function forgetAccountAddress(userId: string, email: string): void {
+  if (!email || !exists("admin_audit")) return;
+  const guard = q.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'admin_audit_no_update'");
+  const address = new RegExp(`(?<![\\w.+-])${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-]|\\.\\w)`, "gi");
+  q.tx(() => {
+    if (guard?.sql) db.exec("DROP TRIGGER admin_audit_no_update");
+    try {
+      q.run("UPDATE admin_audit SET actor_label = actor_id WHERE actor_id = ? AND actor_label <> actor_id", userId);
+      for (const r of q.all<{ id: number; detail: string }>("SELECT id, detail FROM admin_audit WHERE instr(lower(detail), lower(?)) > 0", email))
+        q.run("UPDATE admin_audit SET detail = ? WHERE id = ?", r.detail.replace(address, "(address erased)"), r.id);
+    } finally {
+      if (guard?.sql) db.exec(guard.sql);
+    }
+    q.run("DELETE FROM plan_invites WHERE email = ? AND used_at IS NULL", email);
+    q.run("UPDATE plan_invites SET email = '' WHERE email = ?", email);
+  });
+}
+
 /** Deleting a single bot (retire.ts) needs the same exception for the trails of its creations. */
 export function purgeBotTrails(botId: string): void {
   purgeImmutableTrails({ missions: [], creations: ids("creations", "id", "bot_id", [botId]) });

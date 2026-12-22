@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { hostedMode } from "./hosted.js";
 import type { Context, Hono } from "hono";
 import { mailConfigured, sendSystemMail } from "./accountmail.js";
 import { originAllowed, verifyPasswordAsync } from "./auth.js";
@@ -51,7 +52,7 @@ function steps(l: Locale, path: string, note = ""): string {
   const form = mailConfigured()
     ? `<p>${esc(t.mailLead)}</p><form method="post" action="${action}"><label>${esc(t.email)}<input type="email" name="email" required autocomplete="email" maxlength="254"></label><button type="submit">${esc(t.send)}</button></form>`
     : `<p>${esc(t.noMail)}</p>`;
-  return `<h1>${esc(t.title)}</h1><p>${esc(t.lead)}</p><ol><li>${esc(t.app)}</li><li>${esc(t.web)}</li></ol>${note ? `<p class="note" role="status">${esc(note)}</p>` : ""}<h2>${esc(t.mailHead)}</h2>${form}<p class="muted">${esc(t.kept)}</p>`;
+  return `<h1>${esc(t.title)}</h1><p>${esc(t.lead)}</p><ol><li>${esc(t.app)}</li><li>${esc(t.web)}</li></ol>${note ? `<p class="note" role="status">${esc(note)}</p>` : ""}<h2>${esc(t.mailHead)}</h2>${form}<p class="muted">${esc(hostedMode() ? t.keptHosted : t.kept)}</p>`;
 }
 
 const key = () => createHmac("sha256", config.sessionSecret || "dev").update("sklubot account deletion v1").digest();

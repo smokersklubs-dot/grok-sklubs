@@ -349,6 +349,8 @@ function statusChanged(userId: string, from: SubscriptionStatus, to: Subscriptio
 }
 
 // ── The administration log ───────────────────────────────────────────────────────────────────────────────────────
+/** A customer acting on their own account is written by id: the log outlives the account, the address must not (adminLogList shows it). */
+export const customerActor = (userId: string) => ({ id: userId, label: userId });
 export function adminLog(actor: { id: string; label: string } | null, targetId: string | null, action: string, detail: string, strict = false) {
   try { q.run("INSERT INTO admin_audit (at, actor_id, actor_label, target_id, action, detail) VALUES (?, ?, ?, ?, ?, ?)", now(), actor?.id ?? "system", actor?.label ?? "scheduler", targetId, action, clip(detail, 500)); }
   catch (error) { if (strict) throw error; /* legacy actions keep their best-effort log */ }
@@ -356,9 +358,9 @@ export function adminLog(actor: { id: string; label: string } | null, targetId: 
 export function adminLogList(limit = 200, targetId?: string): AdminAuditEntry[] {
   const lim = Math.min(Math.max(1, limit), 500);
   const found = targetId
-    ? q.all<any>("SELECT a.*, u.email FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id WHERE a.target_id = ? ORDER BY a.id DESC LIMIT ?", targetId, lim)
-    : q.all<any>("SELECT a.*, u.email FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id ORDER BY a.id DESC LIMIT ?", lim);
-  return found.map((r) => ({ id: r.id, at: r.at, actorLabel: r.actor_label, targetId: r.target_id, targetEmail: r.email ?? null, action: r.action, detail: r.detail }));
+    ? q.all<any>("SELECT a.*, u.email, w.email AS by FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id LEFT JOIN users w ON w.id = a.actor_label WHERE a.target_id = ? ORDER BY a.id DESC LIMIT ?", targetId, lim)
+    : q.all<any>("SELECT a.*, u.email, w.email AS by FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id LEFT JOIN users w ON w.id = a.actor_label ORDER BY a.id DESC LIMIT ?", lim);
+  return found.map((r) => ({ id: r.id, at: r.at, actorLabel: r.by ?? r.actor_label, targetId: r.target_id, targetEmail: r.email ?? null, action: r.action, detail: r.detail }));
 }
 
 // ── Money ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -785,7 +787,7 @@ export function accountCreated(userId: string, choice: SignupChoice | null) {
   if (!choice) return;
   if (choice.inviteId) planInvites.use(choice.inviteId, userId);
   const sub = subscriptions.start(userId, choice.planId);
-  adminLog({ id: userId, label: users.byId(userId)?.email ?? userId }, userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}`);
+  adminLog(customerActor(userId), userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}`);
   audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted`);
   if (sub.status === "trial" && sub.trialEndsAt) {
     const main = bots.primary(userId);
