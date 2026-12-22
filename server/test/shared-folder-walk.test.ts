@@ -181,6 +181,27 @@ test("a backup: a file replaced by a link, by a folder or by a pipe just before 
   untouched();
 });
 
+test("a backup stops when the disk fails to say what a folder holds; a folder removed meanwhile is only left out", LINUX, async () => {
+  const opendir = fs.promises.opendir;
+  /** Listing `docs` fails with this code, once it is open. */
+  const failing = (code: string) => {
+    (fs.promises as any).opendir = async (p: string) => {
+      const dir = await opendir(p);
+      if (where(p) !== lib("docs")) return dir;
+      await dir.close();
+      return { async *[Symbol.asyncIterator]() { throw Object.assign(new Error(code), { code }); } };
+    };
+    syncBuiltinESMExports();
+  };
+  try {
+    failing("EIO");
+    await assert.rejects(backedUp("disque-malade"), /EIO/);
+    failing("ENOENT");
+    const r = await backedUp("retire");
+    assert.deepEqual([existsSync(r.at("docs")), existsSync(r.at("docs/a.md"))], [true, false]);
+  } finally { (fs.promises as any).opendir = opendir; syncBuiltinESMExports(); }
+});
+
 test("a backup of folders nobody touches: names, rights, dates and links as they are", LINUX, async () => {
   symlinkSync("a.md", lib("docs/lien")); symlinkSync("/nulle/part", lib("docs/mort"));
   fs.chmodSync(lib("docs/a.md"), 0o640); fs.chmodSync(lib("docs/dossier"), 0o700); fs.utimesSync(lib("docs/a.md"), 1_700_000_000, 1_700_000_000);

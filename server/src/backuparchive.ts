@@ -202,7 +202,10 @@ const PATH_MAX = 4095;
 async function* walkData(folder: HeldFolder, root: string, dbPath: string, rel = ""): AsyncGenerator<TarEntry> {
   try {
     const names: string[] = [];
-    try { for await (const d of await opendir(folder.here)) names.push(d.name); } catch { return; }
+    let dir;
+    try { dir = await opendir(folder.here); } catch { return; }
+    // Removed meanwhile: nothing to save. A disk that fails to say what is in it stops the backup: it would not be whole.
+    try { for await (const d of dir) names.push(d.name); } catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; return; }
     names.sort();
     for (const name of names) {
       const r = rel ? `${rel}/${name}` : name;
