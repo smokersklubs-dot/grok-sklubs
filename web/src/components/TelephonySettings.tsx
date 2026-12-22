@@ -4,6 +4,7 @@ import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { ErrorNote, Loading } from "./ui";
 import { CallLog } from "./TelephonyLog";
+import { useLinkCode } from "./SecurityLot1";
 import "./TelephonySettings.css";
 
 /**
@@ -84,7 +85,8 @@ function RulesForm({ v, act }: { v: TelView; act: Act }) {
   useEffect(() => setR(v.rules), [v.rules]);
   const num = (k: keyof Rules, scale = 1) => (e: React.ChangeEvent<HTMLInputElement>) => setR((x) => ({ ...x, [k]: Math.round(Number(e.target.value) * scale) }));
   const flag = (k: "transfer" | "approvalCalls" | "ownerSmsCommands") => (e: React.ChangeEvent<HTMLInputElement>) => setR((x) => ({ ...x, [k]: e.target.checked }));
-  const save = async () => { setSaved(false); const { ownerNumberShown: _s, ...rest } = r; if (await act("PUT", "/telephony/rules", rest)) setSaved(true); };
+  const link = useLinkCode(r.ownerNumber !== v.rules.ownerNumber);
+  const save = async () => { setSaved(false); const { ownerNumberShown: _s, ...rest } = r; if (await act("PUT", "/telephony/rules", { ...rest, ...link.body })) setSaved(true); link.clear(); };
   return (
     <section className="tel-block" aria-labelledby={`${id}-rules`}>
       <h3 id={`${id}-rules`}>{t("tel.rules")}</h3>
@@ -94,6 +96,7 @@ function RulesForm({ v, act }: { v: TelView; act: Act }) {
           <input className="input" type="tel" inputMode="tel" placeholder={v.rules.ownerNumberShown || "+33612345678"} value={r.ownerNumber} onChange={(e) => setR((x) => ({ ...x, ownerNumber: e.target.value }))} />
           <span className="field-hint">{t("tel.ownerNumberHint")}</span>
         </label>
+        {link.field}
         <fieldset className="tel-days"><legend className="field-label">{t("tel.days")}</legend>
           {DAYS.map((d) => (
             <label key={d} className="check-row small"><input type="checkbox" checked={r.days.includes(d)} onChange={(e) => setR((x) => ({ ...x, days: e.target.checked ? [...x.days, d].sort() : x.days.filter((y) => y !== d) }))} /><span>{t(`tel.day${d}` as Key)}</span></label>

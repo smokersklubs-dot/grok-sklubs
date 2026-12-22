@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
+import { shownVaults } from "../lib/serverOffers";
 import { useStore } from "../store";
 import type { Bot } from "../types";
 import { Icon } from "./Icon";
@@ -14,7 +15,8 @@ import "./LiveDocs.css";
  *  - RemoteAgentsPanel (bot → Local tools): other agents by A2A or ACP (server remoteagents.ts, L172).
  */
 type Provider = "1password" | "bitwarden";
-interface LiveStatus { providers: { provider: Provider; connected: boolean; links: number }[] }
+/** `installed`: the vendor's program is on this server; without it a vault can only be disconnected. */
+interface LiveStatus { providers: { provider: Provider; installed?: boolean; connected: boolean; links: number }[] }
 interface LiveItem { ref: string; name: string; site: string; username: string; vault: string }
 
 export function VaultLivePanel() {
@@ -25,22 +27,23 @@ export function VaultLivePanel() {
   const load = useCallback(async () => { try { setStatus(await api<LiveStatus>("GET", "/vault-live")); } catch (e) { setError(errText(e)); } }, []);
   useEffect(() => { void load(); }, [load]);
   const label = (p: Provider) => (p === "1password" ? "1Password" : "Bitwarden");
+  const shown = shownVaults(status?.providers ?? []);
+  if (!shown.length && !error) return null;
   return (
     <section className="ext-panel" aria-labelledby="vault-live-h">
       <h3 id="vault-live-h">{t("vaultLive.title")}</h3>
-      <p className="muted">{t("vaultLive.intro")}</p>
+      <p className="muted">{t(shown.length > 0 && !shown.some((p) => p.installed) ? "vaultLive.off" : "vaultLive.intro")}</p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
-      {!status && !error && <Loading />}
       {status && (
         <ul className="list">
-          {status.providers.map((p) => (
+          {shown.map((p) => (
             <li key={p.provider} className="list-row is-card ext-row">
               <span className="logo-tile is-vault" aria-hidden="true"><Icon name="lock" size={17} /></span>
               <div className="list-row-text">
                 <span className="list-row-title">{label(p.provider)} <span className={`chip ${p.connected ? "state-ready" : ""}`}>{p.connected ? t("vaultLive.connected") : t("vaultLive.notConnected")}</span></span>
                 <span className="list-row-sub">{t("vaultLive.links", { n: p.links })}</span>
               </div>
-              <button type="button" className="btn btn-small" onClick={() => setOpen(open === p.provider ? null : p.provider)} aria-expanded={open === p.provider}>{p.connected ? t("vaultLive.pick") : t("vaultLive.connect")}</button>
+              {p.installed && <button type="button" className="btn btn-small" onClick={() => setOpen(open === p.provider ? null : p.provider)} aria-expanded={open === p.provider}>{p.connected ? t("vaultLive.pick") : t("vaultLive.connect")}</button>}
               {p.connected && <ConfirmButton className="btn btn-small btn-ghost-danger" label={t("vaultLive.disconnect")} confirmLabel={t("common.confirmDelete")} busyLabel={t("common.deleting")} onConfirm={async () => { await api("DELETE", `/vault-live?provider=${p.provider}`); await load(); }} />}
             </li>
           ))}

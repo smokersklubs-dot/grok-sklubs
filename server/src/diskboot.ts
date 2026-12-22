@@ -15,7 +15,8 @@ import { config } from "./config.js";
  * card on its usual port — every page shows what is wrong in plain words, the free space and what to do; every /api
  * call answers 503 with the same facts — and looks again every DISK_BOOT_RETRY_SEC seconds. One line in the log when
  * the problem starts or changes, none at each look. When the disk is fine again, the card goes and the server starts
- * as usual (the data-folder lock, then the database). Nothing is ever deleted or rewritten here.
+ * as usual (the data-folder lock, then the database). Nothing is ever deleted or rewritten here. Asked to stop while it
+ * waits (docker stop, a new deployment), it closes the page and ends with code 0: index.ts listens only once it started.
  *
  * Only the real server (datalockboot.ts sets boot.takeLock); tests and command-line tools open the database directly.
  */
@@ -73,8 +74,8 @@ const TEXT: Record<DiskProblemKind, { fr: [string, string]; en: [string, string]
     en: ["The data folder cannot be reached", "The data folder (DATA_DIR) cannot be opened: a disk unplugged, a missing Docker volume or a wrong path. Plug it in or fix the path; it then starts again by itself."],
   },
   database: {
-    fr: ["La base de données ne se lit pas", "Le fichier de la base est abîmé ou illisible. Sklubot n'y touche pas. Remets la dernière sauvegarde (docs/SAUVEGARDES.md), puis il repart tout seul."],
-    en: ["The database cannot be read", "The database file is damaged or unreadable. Sklubot does not touch it. Put back the latest backup (docs/SAUVEGARDES.md); it then starts again by itself."],
+    fr: ["La base de données ne se lit pas", "Le fichier de la base est abîmé ou illisible. Sklubot n'y touche pas. Remets la dernière sauvegarde (docs/SAUVEGARDE.md), puis il repart tout seul."],
+    en: ["The database cannot be read", "The database file is damaged or unreadable. Sklubot does not touch it. Put back the latest backup (docs/SAUVEGARDE.md); it then starts again by itself."],
   },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -124,6 +125,12 @@ export async function holdWhileDiskFails(o: { probe?: () => DiskProblem | null; 
     res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", "x-content-type-options": "nosniff" });
     res.end(safeModePage(p, retryMs / 1000));
   });
+  const stop = (signal: NodeJS.Signals) => {
+    log(`[safe mode] ${signal}: stopping. Nothing was written.`);
+    server.close(() => process.exit(0));
+    server.closeAllConnections();
+  };
+  process.on("SIGTERM", stop); process.on("SIGINT", stop);
   await new Promise<void>((resolve) => {
     server.once("error", (err) => { log(`[safe mode] the page could not open on port ${o.port ?? config.port}: ${(err as Error).message}`); resolve(); });
     server.listen(o.port ?? config.port, () => { const a = server.address(); log(`[safe mode] page at http://localhost:${typeof a === "object" && a ? a.port : o.port ?? config.port}/`); resolve(); });
@@ -138,6 +145,7 @@ export async function holdWhileDiskFails(o: { probe?: () => DiskProblem | null; 
   }
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  process.off("SIGTERM", stop); process.off("SIGINT", stop);
   log(`[safe mode] The disk is fine again after ${Math.round((Date.now() - since) / 1000)} s: starting.`);
   return { waitedMs: Date.now() - since, problems };
 }

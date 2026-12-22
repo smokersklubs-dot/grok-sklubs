@@ -18,7 +18,7 @@ export function Mobile({ go }: { go: (id: string) => void }) {
         <div>
           <Heading id="lx-mob-t" eyebrow={t("lx.mob.eyebrow")} title={t("lx.mob.title")} grad={t("lx.mob.grad")} lead={t("lx.mob.lead")} center={false} />
           <ul className="lx-ul">{[1, 2, 3, 4].map((i) => <li key={i}><i aria-hidden="true">✓</i>{t(`lx.mob.l${i}` as Key)}</li>)}</ul>
-          <div className="lx-ctas is-left"><a className="lx-btn" href="#download" onClick={toDl}>App Store</a><a className="lx-btn is-o" href="#download" onClick={toDl}>Google Play</a></div>
+          <div className="lx-ctas is-left"><a className="lx-btn" href="#download" onClick={toDl}>iPhone (Safari)</a><a className="lx-btn is-o" href="#download" onClick={toDl}>Android (APK)</a></div>
         </div>
         <div className="lx-phones ln-reveal" aria-hidden="true">
           <div className="lx-phone"><div className="lx-lockscr">

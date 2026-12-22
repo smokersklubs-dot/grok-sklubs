@@ -36,7 +36,7 @@ export function DeleteAccount() {
     <div className="danger-box">
       <div>
         <p className="action-title">{t("account.delete")}</p>
-        <p className="muted small">{t("account.deleteHint")}</p>
+        <p className="muted small">{t("account.deleteHint")} {t("account.deleteFiles")}</p>
       </div>
       <div className="field">
         <label className="field-label" htmlFor={`${uid}p`}>{t(needsPassword ? "account.deletePassword" : "account.deleteEmail")}</label>

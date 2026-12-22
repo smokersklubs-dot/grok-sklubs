@@ -15,7 +15,7 @@ import { hasPasskey } from "./passkeys.js";
  * the server to send e-mails and the account's address to be confirmed. Weaker than the two others (whoever reads the
  * mailbox can approve), so it is opt-in and the page says so.
  *
- * A code is 6 digits, made for ONE purpose ("floor:<approval id>" or "floor-off"), valid 10 minutes, at most 5 tries,
+ * A code is 6 digits, made for ONE purpose ("floor:<approval id>", "floor-off" or "floor-link"), valid 10 minutes, at most 5 tries,
  * used once; only its SHA-256 is kept. At most 3 codes per account per 10 minutes. Sent by the approver, on demand, to
  * the approver's own address. The answer carries it as "em:123456" in place of a TOTP code or a "pk:…" passkey proof.
  */
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS floor_email_codes (
 export const CODE_MS = 10 * 60_000;
 export const MAX_TRIES = 5;
 export const SENDS_PER_10_MIN = 3;
-const PURPOSE = /^floor(-off|:[A-Za-z0-9_-]{1,80})$/;
+const PURPOSE = /^floor(-off|-link|:[A-Za-z0-9_-]{1,80})$/;
 
 type Mailer = (to: string, subject: string, text: string) => Promise<void>;
 let mailer: Mailer = sendSystemMail;
@@ -58,7 +58,7 @@ export function consumeEmailCode(userId: string, purpose: string, code: string):
 const sends = new Map<string, number[]>();
 /** Makes and mails a code for `purpose` to the account's own address. Returns when it expires. */
 export async function sendEmailCode(user: UserRecord, purpose: string): Promise<number> {
-  if (!PURPOSE.test(purpose)) fail(400, "purpose must be floor-off or floor:<approval id>.");
+  if (!PURPOSE.test(purpose)) fail(400, "purpose must be floor-off, floor-link or floor:<approval id>.");
   const L = (en: string) => tr(user.locale, en);
   if (!emailFloorOn(user.id)) fail(409, L("E-mail codes are not on for this account (Settings → Security), or this server cannot send e-mails."));
   const t = now();
@@ -70,10 +70,10 @@ export async function sendEmailCode(user: UserRecord, purpose: string): Promise<
   const expires = t + CODE_MS;
   q.run("INSERT OR REPLACE INTO floor_email_codes (user_id, purpose, code_hash, expires_at, tries, sent_at) VALUES (?, ?, ?, ?, 0, ?)", user.id, purpose, sha256(`floor-email:${user.id}:${purpose}:${digits}`), expires, t);
   const loc = user.locale;
-  const what = purpose === "floor-off" ? tr(loc, "turn off the second factor before sensitive approvals") : tr(loc, "approve an action of your bot that cannot be undone");
+  const what = purpose === "floor-off" ? tr(loc, "turn off the second factor before sensitive approvals") : purpose === "floor-link" ? tr(loc, "link a messaging service or a phone number to your bots") : tr(loc, "approve an action of your bot that cannot be undone");
   const text = [tr(loc, "Your Sklubot code: {code}", { code: digits }), "", tr(loc, "It is to {what}. It works once, for 10 minutes.", { what }), "", tr(loc, "If you did not ask for it, do not give it to anyone, and change your password.")].join("\n");
   await mailer(user.email, tr(loc, "Your Sklubot code: {code}", { code: digits }), text);
-  audit(user.id, "account", `E-mail code sent for ${purpose === "floor-off" ? "turning off the floor second factor" : "a floor approval"}`);
+  audit(user.id, "account", `E-mail code sent for ${purpose === "floor-off" ? "turning off the floor second factor" : purpose === "floor-link" ? "linking a service" : "a floor approval"}`);
   return expires;
 }
 

@@ -194,7 +194,8 @@ export const hookLimits = { perAddress: new RateWindow(60, 60_000), perHook: new
  * install does not rewrite them. Cloudflare honours it and then does not inject its analytics beacon, which our CSP
  * would block (a console error on every page): https://developers.cloudflare.com/web-analytics/get-started/ ("If you
  * have a Cache-Control header set to public, no-transform, Cloudflare proxy will not be able to modify the original
- * payload") and RFC 9111 §5.2.2.6 (no-transform). A route that already chose its own Cache-Control keeps it.
+ * payload") and RFC 9111 §5.2.2.6 (no-transform). A route that already chose its own Cache-Control keeps it: the public
+ * pages (hostedroutes.ts, privacy, account deletion) say no-transform themselves.
  */
 export function htmlNoTransform(): MiddlewareHandler {
   return async (c, next) => {
@@ -203,4 +204,12 @@ export function htmlNoTransform(): MiddlewareHandler {
       c.header("cache-control", "no-cache, no-transform");
     }
   };
+}
+
+/**
+ * The web app's /assets files carry a hash of their content in their name (Vite): a year, never asked again (RFC 8246
+ * immutable). Only a file that exists: the page shown for a missing one must not be kept.
+ */
+export function hashedAssets(): MiddlewareHandler {
+  return async (c, next) => { await next(); if (c.res.ok) c.header("cache-control", "public, max-age=31536000, immutable"); };
 }

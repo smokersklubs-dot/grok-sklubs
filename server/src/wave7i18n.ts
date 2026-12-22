@@ -42,6 +42,7 @@ export const WAVE7_FR: Record<string, string> = {
   "The client_id of a Bitwarden personal API key looks like user.xxxxxxxx-….": "Le client_id d'une clé d'API personnelle Bitwarden ressemble à user.xxxxxxxx-….",
   "Give the client_secret and the master password.": "Donne le client_secret et le mot de passe principal.",
   "The vault could not be read: {why}": "Le coffre n'a pas pu être lu : {why}",
+  "This vault's program is not installed on this server. You can still disconnect it.": "Le programme de ce coffre n'est pas installé sur ce serveur. Tu peux toujours le déconnecter.",
   "Unknown vault.": "Coffre inconnu.", "This vault is not connected.": "Ce coffre n'est pas connecté.", "Not found.": "Introuvable.",
   "live vault unreachable": "coffre en direct injoignable",
   // Tool labels (the live activity line)

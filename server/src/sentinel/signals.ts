@@ -8,7 +8,7 @@
  * disk: after a restart the counts start again from zero (an open incident then simply resolves once quiet). Only a
  * short key is kept (a provider and an error class, a client address, a tool's name) — never a message's text.
  */
-export type SignalKind = "turn_failure" | "engine_silent" | "engine_stalled" | "engine_gone" | "login_failure" | "error_log" | "uncaught" | "docker_error";
+export type SignalKind = "turn_failure" | "engine_silent" | "engine_stalled" | "engine_gone" | "login_failure" | "error_log" | "uncaught" | "docker_error" | "storage_stop";
 
 const KEEP_MS = 24 * 3_600_000;
 const MAX_PER_KEY = 5_000;

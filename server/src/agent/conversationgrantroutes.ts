@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { approvals, type UserRecord } from "../store.js";
 import { conversationGrants } from "./conversationgrants.js";
 import { decideApproval } from "./loop.js";
+import type { FloorPass } from "../floorrule.js";
 
 /**
  * « Autoriser pour cette conversation » (conversationgrants.ts), the owner's side. Behind the session like every /api
@@ -28,11 +29,11 @@ export function registerConversationGrantRoutes(api: Hono<Env>) {
  * (decideApproval, as "once"); then, if the server had offered it on that card, the grant for the rest of the
  * conversation. A card that never offered it (a payment, a deletion, a routine's card…) just counts as once.
  */
-export function decideForConversation(userId: string, approvalId: string): boolean {
+export function decideForConversation(userId: string, approvalId: string, pass?: FloorPass): boolean {
   const before = approvals.byId(approvalId);
   if (!before || before.userId !== userId) return false;
   const wasPending = before.status === "pending";
-  if (!decideApproval(userId, approvalId, "allow")) return false;
+  if (!decideApproval(userId, approvalId, "allow", undefined, pass)) return false;
   // Only when this very answer allowed it (not a card that lapsed, or one answered earlier).
   if (wasPending && approvals.byId(approvalId)?.status === "allowed") conversationGrants.fromApproval(before);
   return true;

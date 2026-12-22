@@ -4,8 +4,10 @@
  * length, robots, canonical, hreflang, Open Graph / Twitter, viewport, language, headings (H1-H3), JSON-LD types,
  * images without a text alternative, links counted. Read-only parsing of text already fetched: nothing is run.
  */
+import { blocks, dropComments, replaceBlocks, replaceTo, upToLast } from "./htmlscan.js";
+
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, " ");
-const clean = (s: string) => decode(s.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+const clean = (s: string) => decode(replaceTo(s, ">", /<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 const attr = (tag: string, name: string) => {
   const m = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
   return m ? decode(m[2] ?? m[3] ?? m[4] ?? "").trim() : null;
@@ -18,39 +20,41 @@ export interface SeoTags {
 }
 
 export function extractSeoTags(html: string, pageUrl: string): SeoTags {
-  const src = html.replace(/<!--[\s\S]*?-->/g, "");
-  const head = /<head[\s\S]*?<\/head>/i.exec(src)?.[0] ?? src;
-  const metas = [...head.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
+  const src = dropComments(html, "");
+  const head = blocks(src, /<(head)/).next().value?.all ?? src;
+  const headTags = upToLast(head, ">");
+  const metas = [...headTags.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
   const meta = (key: string) => { const t = metas.find((m) => (attr(m, "name") ?? attr(m, "property") ?? "").toLowerCase() === key); return t ? attr(t, "content") : null; };
-  const links = [...head.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
+  const links = [...headTags.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
   const social: Record<string, string> = {};
   for (const m of metas) { const k = (attr(m, "property") ?? attr(m, "name") ?? "").toLowerCase(); if (/^(og|twitter):/.test(k) && Object.keys(social).length < 20) social[k] = (attr(m, "content") ?? "").slice(0, 300); }
   const jsonLd: string[] = []; let jsonLdErrors = 0;
-  for (const m of src.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const b of blocks(src, /<(script)\b/, { tag: /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>/ })) {
     try {
-      const v = JSON.parse(m[1]);
+      const v = JSON.parse(b.body);
       const walk = (x: any) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object") { if (x["@type"]) jsonLd.push(String(x["@type"])); if (Array.isArray(x["@graph"])) x["@graph"].forEach(walk); } };
       walk(v);
     } catch { jsonLdErrors++; }
   }
-  const body = src.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "");
-  const imgs = [...body.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
+  const body = replaceBlocks(src, /<(script|style)/, "");
+  const bodyTags = upToLast(body, ">");
+  const imgs = [...bodyTags.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
   let host = "";
   try { host = new URL(pageUrl).host; } catch { /* relative */ }
   const out = { internal: 0, external: 0, nofollow: 0 };
-  for (const m of body.matchAll(/<a\b[^>]*>/gi)) {
+  for (const m of bodyTags.matchAll(/<a\b[^>]*>/gi)) {
     const href = attr(m[0], "href"); if (!href || /^(#|javascript:|mailto:|tel:)/i.test(href)) continue;
     let h = host; try { h = new URL(href, pageUrl).host; } catch { /* keep */ }
     if (h === host) out.internal++; else out.external++;
     if (/nofollow/i.test(attr(m[0], "rel") ?? "")) out.nofollow++;
   }
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1];
+  const title = blocks(head, /<(title)/, { tag: true }).next().value?.body;
   return {
     title: title !== undefined ? clean(title) : null, description: meta("description"), robots: meta("robots"), viewport: meta("viewport"),
     canonical: links.map((l) => ((attr(l, "rel") ?? "").toLowerCase() === "canonical" ? attr(l, "href") : null)).find(Boolean) ?? null,
-    lang: attr(/<html\b[^>]*>/i.exec(src)?.[0] ?? "", "lang"),
+    lang: attr(/<html\b[^>]*>/i.exec(upToLast(src, ">"))?.[0] ?? "", "lang"),
     hreflang: links.filter((l) => (attr(l, "rel") ?? "").toLowerCase() === "alternate" && attr(l, "hreflang")).slice(0, 20).map((l) => ({ lang: attr(l, "hreflang")!, href: attr(l, "href") ?? "" })),
-    social, headings: [...body.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].slice(0, 40).map((m) => ({ level: Number(m[1]), text: clean(m[2]).slice(0, 160) })),
+    social, headings: [...blocks(body, /<(h[1-3])\b/, { tag: true })].slice(0, 40).map((b) => ({ level: Number(b.name[1]), text: clean(b.body).slice(0, 160) })),
     jsonLd: [...new Set(jsonLd)].slice(0, 20), jsonLdErrors, images: imgs.length, imagesWithoutAlt: imgs.filter((t) => attr(t, "alt") === null).length, links: out,
   };
 }

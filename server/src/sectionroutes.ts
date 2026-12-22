@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { setPause } from "./agent/pause.js";
+import { projectContents } from "./brand-scope.js";
 import { emit } from "./bus.js";
 import { body, fail } from "./routeinput.js";
 import { sections, type UserRecord } from "./store.js";
@@ -32,6 +33,7 @@ export function registerSectionRoutes(api: Hono<{ Variables: { user: UserRecord 
     emit(user.id, { type: "sections" });
     return c.json({ section: sections.owned(user.id, cur.id) });
   });
+  api.get("/sections/:id/contents", (c) => c.json(projectContents(c.get("user").id, c.req.param("id"))));
   api.delete("/sections/:id", (c) => {
     const user = c.get("user");
     const cur = sections.owned(user.id, c.req.param("id")) ?? fail(404, "That section does not exist.");

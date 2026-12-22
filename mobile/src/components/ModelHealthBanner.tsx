@@ -13,7 +13,7 @@ import { radius, useTheme } from "../theme";
 import { Icon } from "./Icon";
 import { Button } from "./ui";
 
-interface ModelHealth { label: string; status: "ok" | "reconnect" | "no_credit" | "down" | "none" | "skipped"; reason: string | null; fix: "models" | "subscription" | "bot" | null }
+interface ModelHealth { label: string; status: "ok" | "reconnect" | "no_credit" | "down" | "none" | "skipped"; reason: string | null; fix: "models" | "subscription" | "bot" | null; /** the service's plan stopped the call: `reason` alone says it */ stop?: true }
 const BAD = new Set(["reconnect", "no_credit", "down", "none"]);
 
 export function ModelHealthBanner({ bot }: { bot: Bot }) {
@@ -34,13 +34,15 @@ export function ModelHealthBanner({ bot }: { bot: Bot }) {
   }, [bot.id, bot.model, bot.kind, bot.access, nonce]);
   if (!health || !BAD.has(health.status)) return null;
   const reconnect = health.status === "reconnect";
+  // No model connected yet, or a call the service's plan stopped: the model is not out of order, its name is not shown.
+  const plain = health.stop || health.status === "none" ? health.reason : null;
   return (
     <View style={[styles.box, { backgroundColor: reconnect || health.status === "none" ? c.dangerSoft : c.warnSoft, borderColor: c.border }]} accessibilityRole="alert">
       <View style={styles.head}>
         <Icon name="alert" size={16} color={reconnect ? c.danger : c.warn} />
-        <Text style={[styles.title, { color: c.text }]}>{t(reconnect ? "modelHealth.toReconnect" : health.status === "no_credit" ? "modelHealth.noCredit" : "modelHealth.notAnswering", { model: health.label })}</Text>
+        <Text style={[styles.title, { color: c.text }]}>{plain ?? t(reconnect ? "modelHealth.toReconnect" : health.status === "no_credit" ? "modelHealth.noCredit" : "modelHealth.notAnswering", { model: health.label })}</Text>
       </View>
-      {health.reason ? <Text style={{ color: c.text2, fontSize: 13 }}>{health.reason}</Text> : null}
+      {health.reason && !plain ? <Text style={{ color: c.text2, fontSize: 13 }}>{health.reason}</Text> : null}
       <View style={styles.actions}>
         {/* Store builds: no « Ajouter du crédit » (Apple 3.1.1, Google Play Payments; lib/storeRules.ts). */}
         {health.fix && origin && (health.fix !== "subscription" || PURCHASE_UI) ? <Button small label={t(reconnect ? "modelHealth.reconnect" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")} onPress={() => void openWeb(origin)} /> : null}

@@ -1,4 +1,5 @@
-import { BlockedAddressError, fetchProblem, guardedFetch } from "../net.js";
+import { BlockedAddressError, fetchProblem, guardedFetch } from "../net.js"; import { firstText } from "../textdecode.js";
+import { blocks, dropTags, replaceBlocks } from "../htmlscan.js";
 import { clip } from "../store.js";
 
 /**
@@ -22,7 +23,7 @@ const MAX_BYTES = 400_000;
 export function deliverableUrls(report: string): string[] {
   const out: string[] = [];
   for (const m of String(report ?? "").matchAll(/https?:\/\/[^\s<>"'`)\]]+/gi)) {
-    const u = m[0].replace(/[.,;:!?»]+$/u, "");
+    const u = m[0].replace(/(?<![.,;:!?»])[.,;:!?»]+$/u, "");
     try { new URL(u); } catch { continue; }
     if (!out.includes(u)) out.push(u);
     if (out.length >= MAX_URLS) break;
@@ -37,7 +38,7 @@ const BROKEN_TEXT = /\[object Object\]|\bundefined\b.{0,20}\bundefined\b|\bNaN\b
 
 /** The visible text of an HTML page, roughly (scripts and styles left out). */
 export function pageText(html: string): string {
-  return String(html ?? "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  return dropTags(replaceBlocks(replaceBlocks(String(html ?? ""), /<(script)/, " "), /<(style)/, " ")).replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** What is wrong with one fetched answer; null when it looks alive. Exported for the tests. */
@@ -45,7 +46,7 @@ export function judgePage(url: string, status: number, contentType: string, body
   if (status >= 400) return `${url} answers with error ${status}`;
   if (!/html|text|json/i.test(contentType)) return null; // a file (picture, PDF, archive): answering is enough
   const text = /html/i.test(contentType) ? pageText(body) : body.trim();
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1]?.trim() ?? "";
+  const title = blocks(body, /<(title)/, { tag: true }).next().value?.body.trim() ?? "";
   if (ERROR_PAGE.test(title) || (text.length < 400 && ERROR_PAGE.test(text))) return `${url} shows an error page (${clip(title || text, 80)})`;
   if (text.length < 20 && !/<(?:canvas|svg|img|video|iframe)\b/i.test(body)) return `${url} is empty (no visible content)`;
   if (BROKEN_TEXT.test(text)) return `${url} shows broken values (like "undefined", "NaN" or "[object Object]")`;
@@ -70,7 +71,7 @@ export async function liveCheck(urls: string[], fetcher: typeof guardedFetch = g
     }
     out.tested.push(url);
     let body = "";
-    try { body = (await res.text()).slice(0, MAX_BYTES); } catch { /* unreadable body: judged on its status */ }
+    try { body = (await firstText(res, 3 * MAX_BYTES)).slice(0, MAX_BYTES); } catch { /* unreadable body: judged on its status */ }
     const problem = judgePage(url, res.status, res.headers.get("content-type") ?? "", body);
     if (problem) out.problems.push(problem);
   }

@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { ConvError } from "./convs.js";
 import { q } from "./db.js";
 import { sealValue, unsealValue } from "./datakey.js";
+import { programAvailable } from "./programs.js";
 import { audit, bots, clip, newId, now, type BotRecord, type UserRecord } from "./store.js";
 
 /**
@@ -16,7 +17,11 @@ import { audit, bots, clip, newId, now, type BotRecord, type UserRecord } from "
  * serveur), puis supprimée. L'hôte est vérifié au premier contact (accept-new) et épinglé ensuite dans un
  * known_hosts par cible (StrictHostKeyChecking=yes) : un changement de clé d'hôte fait échouer la connexion.
  * Le bot agit dessus par l'outil ssh_exec (tools-sshexec.ts), borné en durée et en sortie, comme le shell.
+ * Sans le programme ssh sur le serveur (l'image hébergée ne l'a pas), la fonction n'est pas proposée et aucune clé
+ * n'est acceptée ; les machines déjà enregistrées restent visibles et se retirent.
  */
+export const sshAvailable = () => programAvailable("ssh");
+const SSH_OFF = "SSH computers are not available on this server. You can still remove the ones already saved.";
 q.run(`CREATE TABLE IF NOT EXISTS bot_ssh_targets (
   id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, user_id TEXT NOT NULL,
   label TEXT NOT NULL, host TEXT NOT NULL, port INTEGER NOT NULL, ssh_user TEXT NOT NULL,
@@ -39,6 +44,7 @@ const str = (v: unknown, max: number) => clip(String(typeof v === "string" ? v :
 export function addSshTarget(user: UserRecord, bot: BotRecord, input: SshInput): SshTargetView {
   if (bot.kind !== "agent") throw new ConvError(400, "An SSH computer belongs to a bot, not a group chat.");
   if (bot.userId !== user.id) throw new ConvError(404, "That bot does not exist.");
+  if (!sshAvailable()) throw new ConvError(409, SSH_OFF);
   const count = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM bot_ssh_targets WHERE bot_id = ?", bot.id)?.n ?? 0;
   if (count >= SSH_LIMIT) throw new ConvError(400, `This bot already has ${SSH_LIMIT} SSH computers: remove one first.`);
   const label = str(input.label, 80) || "SSH";
@@ -91,6 +97,7 @@ export interface SshRunResult { ok: boolean; stdout: string; stderr: string; cod
 
 /** Runs one command on the target through a closed argv `ssh` call. The key material touches disk only here. */
 export async function runSsh(row: Row, command: string, timeoutSec = 60): Promise<SshRunResult> {
+  if (!sshAvailable()) throw new ConvError(409, SSH_OFF);
   const key = unsealValue(row.key_sealed);
   if (!key) throw new ConvError(409, "This SSH computer's key can no longer be opened on the server: remove it and add it again.");
   const timeoutMs = Math.min(120_000, Math.max(5_000, Math.floor(timeoutSec * 1000) || 60_000));

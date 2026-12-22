@@ -1,12 +1,13 @@
 import { q } from "../db.js";
 import { config } from "../config.js";
 import { seal, unseal } from "../auth.js";
-import { guardedFetch } from "../net.js";
+import { guardedFetch } from "../net.js"; import { ANSWER_BYTES, firstBytes, firstJson } from "../textdecode.js";
 import { hostedMode, meterOperatorUse, operatorBlock, unitEstimate } from "../hosted.js";
 import { bots, users } from "../store.js";
 import { recordServiceCost } from "../usage.js";
 import { turnAttended } from "../usagecaps.js";
 import { assertVoiceBudget } from "./budget.js";
+import { inSttLine } from "./sttqueue.js";
 import { whisperFields, whisperText } from "./whisper-context.js";
 import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, type SttProvider, type TtsProvider, type VoiceSettings, type VoiceStatus } from "../shared.js";
 import { assignVoices, type AutoVoice } from "./autovoice.js";
@@ -15,7 +16,7 @@ import { fishAsr, fishAsrCost, fishBase, fishSttModel, fishTts, fishTtsCost, fis
 import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsModel, elevenTtsStream, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
 import { kokoroEnvUrl, kokoroTts, kokoroTtsStream, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
 import { omnivoiceEnvUrl, omnivoiceTts, omniOwnerTag, omniVoiceAllowed, type OmniVoiceEndpoint } from "./omnivoice.js";
-import { pocketDefaultVoice, pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
+import { allowedPocketVoice, pocketDefaultVoice, pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
 import { PIPER_VARIANTS, piperModels, piperTts, piperVoice, type PiperEndpoint } from "./piper.js";
 import type { Tts } from "./speechqueue.js";
 export type { Tts } from "./speechqueue.js";
@@ -75,7 +76,7 @@ export function voiceSettings(userId: string): VoiceSettings {
   return {
     mode: s.mode === "server" || s.mode === "browser" ? s.mode : "auto",
     stt: { provider: (STT_PROVIDERS as readonly string[]).includes(stt.provider as string) ? stt.provider as SttProvider : DEFAULT_VOICE.stt.provider, url: cleanUrl(stt.url), model: str(stt.model, 80), language: str(stt.language, 10, "auto") || "auto", hasKey: !!s.sttKeyEnc },
-    tts: { provider: (TTS_PROVIDERS as readonly string[]).includes(tts.provider as string) ? tts.provider as TtsProvider : DEFAULT_VOICE.tts.provider, url: cleanUrl(tts.url), model: str(tts.model, 80), voice: str(tts.voice, 180), hasKey: !!s.ttsKeyEnc },
+    tts: { provider: (TTS_PROVIDERS as readonly string[]).includes(tts.provider as string) ? tts.provider as TtsProvider : DEFAULT_VOICE.tts.provider, url: cleanUrl(tts.url), model: str(tts.model, 80), voice: tts.provider === "pocket" ? allowedPocketVoice(str(tts.voice, 180)) : str(tts.voice, 180), hasKey: !!s.ttsKeyEnc },
     bargeIn: { enabled: s.bargeIn?.enabled !== false, minSpeechMs: Number.isFinite(ms) ? Math.min(1500, Math.max(100, Math.round(ms))) : DEFAULT_VOICE.bargeIn.minSpeechMs },
     fish: { hasKey: !!s.fishKeyEnc },
     elevenlabs: { hasKey: !!s.elevenKeyEnc },
@@ -306,7 +307,8 @@ function multipart(fields: Record<string, string>, file: { name: string; field: 
   return { body: Buffer.concat(parts), type: `multipart/form-data; boundary=${boundary}` };
 }
 
-export type Stt = (wav: Buffer, signal?: AbortSignal) => Promise<string>;
+/** `preview`: words shown while the person is still talking, skipped ("") when the speech service is busy. */
+export type Stt = (wav: Buffer, signal?: AbortSignal, preview?: boolean) => Promise<string>;
 
 /** Length of a WAV recording in seconds, from its header (byte rate at offset 28); 0 when it is not a WAV. */
 function wavSeconds(wav: Buffer): number {
@@ -320,7 +322,7 @@ export function sttFor(userId: string, lang?: string, botId?: string | null, pur
   const e = endpoint(userId, "stt");
   if (!e) return null;
   const language = (s.stt.language !== "auto" ? s.stt.language : lang && lang !== "auto" ? lang : "").slice(0, 2);
-  return async (wav, signal) => {
+  return async (wav, signal, preview) => {
     assertVoiceBudget(userId, botId);
     if (s.stt.provider === "fish") {
       const model = fishSttModel(s.stt.model);
@@ -334,15 +336,18 @@ export function sttFor(userId: string, lang?: string, botId?: string | null, pur
     }
     if (s.stt.provider === "whisper-cpp") {
       const form = multipart(whisperFields(wav, language, e.trusted, purpose === "call"), { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
-      const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
-      return whisperText(((await res.json()) as { text?: string }).text);
+      const until = signal ?? AbortSignal.timeout(30_000);
+      return await inSttLine(e.url, preview ? "preview" : purpose === "call" ? "call" : "other", until, async () => {
+        const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: until });
+        if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
+        return whisperText(((await firstJson(res)) as { text?: string }).text);
+      }) ?? "";
     }
     const form = multipart({ model: s.stt.model || "gpt-4o-mini-transcribe", response_format: "json", ...(language ? { language } : {}) }, { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
     const res = await go(e, `${e.url}/v1/audio/transcriptions`, { method: "POST", headers: { "content-type": form.type, ...(e.key ? { authorization: `Bearer ${e.key}` } : {}) }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
     if (e.operatorKey) meterOperatorUse(userId, botId ?? null, "voice:speech-to-text", (wavSeconds(wav) / 60) * unitEstimate("sttUsdPerMinute"));
-    return String(((await res.json()) as { text?: string }).text ?? "").trim();
+    return String(((await firstJson(res)) as { text?: string }).text ?? "").trim();
   };
 }
 
@@ -445,7 +450,7 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     const res = await go(e, req.url, { method: "POST", headers: { "content-type": "application/json", ...(e.key ? { authorization: `Bearer ${e.key}` } : {}) }, body: JSON.stringify(req.body), signal: signal ?? AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`text-to-speech answered ${res.status}`);
     if (e.operatorKey) meterOperatorUse(userId, opts.botId ?? null, "voice:text-to-speech", (text.length / 1000) * unitEstimate("ttsUsdPer1kChars"));
-    return Buffer.from(await res.arrayBuffer());
+    return await firstBytes(res, ANSWER_BYTES);
   };
 }
 

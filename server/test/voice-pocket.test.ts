@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,6 +38,9 @@ const sidecar = createServer(async (req: IncomingMessage, res: ServerResponse) =
       { id: "estelle", name: "Estelle", language: "fr", gender: "female", kind: "catalog" },
       { id: "daan", name: "Daan", language: "nl", gender: "male", kind: "catalog" },
       { id: "alba", name: "Alba", language: "en", gender: "female", kind: "catalog" },
+      // An image built before these two were taken out still lists them.
+      { id: "cosette", name: "Cosette", language: "en", gender: "female", kind: "catalog" },
+      { id: "jean", name: "Jean", language: "en", gender: "male", kind: "catalog" },
       { id: "clone:aaaaaaaaaaaaaaaa", name: "Mine", language: "fr", gender: "", kind: "clone", owner: ownerTag },
       { id: "clone:bbbbbbbbbbbbbbbb", name: "Someone else's", language: "fr", gender: "", kind: "clone", owner: "u-stranger" },
     ] });
@@ -112,6 +116,66 @@ test("voices list, per-bot choice and preview reach the sidecar with language an
   assert.equal(sent[0].voice, "estelle");
   assert.equal(sent[0].language, "fr");
   assert.equal(sent[0].owner, ownerTag);
+});
+
+// Kyutai's page of voices marks its expresso/ (cosette) and ears/ (jean) folders « Non-commercial use only ».
+test("the voices licensed for non-commercial use only are neither offered nor spoken; a bot set on one speaks with Alba", async () => {
+  const { POCKET_CATALOG } = await import("../src/voice/pocket.js");
+  const { voiceSettings, ttsFor } = await import("../src/voice/providers.js");
+  const { q } = await import("../src/db.js");
+  for (const name of ["cosette", "jean"]) {
+    assert.equal(validPocketVoice(`en:${name}`), false, name);
+    assert.equal(validPocketVoice(`fr:${name}`), false, name);
+    assert.ok(!POCKET_CATALOG.some((v) => v.id === name), name);
+    assert.equal((await call("PUT", `/bots/${bot.id}/voice/choice`, owner, { provider: "pocket", voiceId: `en:${name}` })).status, 400);
+  }
+  const ids = (await call("GET", "/voice/pocket/voices", owner)).json.voices.map((v: any) => v.id);
+  assert.ok(ids.includes("en:alba") && !ids.includes("en:cosette") && !ids.includes("en:jean"), ids.join());
+
+  const set = bots.create(owner.id, { name: "Déjà réglé" });
+  q.run("INSERT INTO bot_voices (bot_id, provider, voice_id, name, author, language, updated_at) VALUES (?, 'pocket', 'en:cosette', 'Cosette', '', 'en', 1)", set.id);
+  const choice = (await call("GET", `/bots/${set.id}/voice/choice`, owner)).json.choice;
+  assert.deepEqual([choice.voiceId, choice.name], ["en:alba", "Alba"]);
+  const before = speechBodies().length;
+  await ttsFor(owner.id, { botId: set.id })!("Hello.");
+  assert.deepEqual(speechBodies().slice(before).map((b) => b.voice), ["alba"]);
+
+  const saved = q.get<{ voice: string }>("SELECT voice FROM settings WHERE user_id = ?", stranger.id)?.voice;
+  q.run("UPDATE settings SET voice = ? WHERE user_id = ?", JSON.stringify({ tts: { provider: "pocket", voice: "en:jean" } }), stranger.id);
+  assert.equal(voiceSettings(stranger.id).tts.voice, "en:alba");
+  q.run("UPDATE settings SET voice = ? WHERE user_id = ?", saved ?? "{}", stranger.id);
+});
+
+test("the sidecar lists the same voices as the server and refuses any other name", { skip: spawnSync("python3", ["--version"]).status !== 0 && "python3 is not installed" }, async () => {
+  const { POCKET_CATALOG } = await import("../src/voice/pocket.js");
+  // server.py with its web framework and its engine replaced: only its own catalog and its /v1/audio/speech check run.
+  const script = `
+import importlib.util, json, sys, types
+class HTTPException(Exception):
+    def __init__(self, status, detail=""): self.status_code = status
+class App:
+    def __init__(self, **k): pass
+    def __getattr__(self, _): return lambda *a, **k: (lambda f: f)
+stub = types.ModuleType("fastapi"); stub.FastAPI = App; stub.HTTPException = HTTPException; stub.UploadFile = object
+stub.File = stub.Form = lambda *a, **k: None
+answers = types.ModuleType("fastapi.responses"); answers.Response = object
+sys.modules["fastapi"] = stub; sys.modules["fastapi.responses"] = answers
+spec = importlib.util.spec_from_file_location("sidecar", sys.argv[1]); s = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)
+def engine(language): raise RuntimeError("engine")
+s._serve_for = engine
+def ask(voice):
+    try: s.speech({"input": "hello", "voice": voice, "language": "en"})
+    except HTTPException as e: return e.status_code
+    except RuntimeError as e: return str(e)
+names = [v["id"] for v in s.CATALOG]
+print(json.dumps({"names": names, "ask": {v: ask(v) for v in ["alba", "cosette", "jean", "hf://kyutai/tts-voices/expresso/x.wav", ""]}}))
+`;
+  const file = path.join(import.meta.dirname, "..", "..", "docker", "pocket", "server.py");
+  const r = spawnSync("python3", ["-I", "-B", "-c", script, file], { encoding: "utf8", timeout: 30_000 });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout) as { names: string[]; ask: Record<string, unknown> };
+  assert.deepEqual(out.names, POCKET_CATALOG.map((v) => v.id));
+  assert.deepEqual(out.ask, { alba: "engine", cosette: 400, jean: 400, "hf://kyutai/tts-voices/expresso/x.wav": 400, "": 400 });
 });
 
 test("clone create/delete round-trip and studio take with a Pocket voice", async () => {

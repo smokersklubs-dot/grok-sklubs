@@ -2,10 +2,11 @@ import { patchReactProject } from "../reactartifact-patch.js";
 import { config } from "../config.js";
 import { pages } from "../store.js";
 import { pathOf } from "./pagetools.js";
+import { pageChangeGate, type PageChange } from "./onlinewrites.js";
 import { db } from "../db.js";
 import { savedDataNote } from "../artifacts/data-store.js";
 import { checkReactArtifactDraft, readReactProject, saveReactArtifact } from "../reactartifacts.js";
-import { REACT_PROJECT_FORMAT, ReactArtifactError } from "../reactartifact-compiler.js";
+import { REACT_PROJECT_FILE, REACT_PROJECT_FORMAT, ReactArtifactError } from "../reactartifact-compiler.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
 
 const sources = { type: "array", description: "Complete source files [{path, content}], max 20; .tsx/.ts/.jsx/.js/.css/.json. Relative imports and installed React/ReactDOM only. No npm installs, remote imports or backend.", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } };
@@ -49,6 +50,18 @@ const runPatch = async (a: Record<string, unknown>, ctx: ToolContext, preview: b
     throw error;
   }
 };
+/** After outside content, on an artifact others can open: the sources before and after, whole project or operations. */
+const sourceGate = pageChangeGate((botId, a) => pathOf(botId, a.name), (a, current) => {
+  let old: { path: string; content: string }[] = [];
+  try { old = JSON.parse(current(REACT_PROJECT_FILE) ?? "{}").files ?? []; } catch { /* no source: the tool refuses */ }
+  const was = (path: string) => old.find((f) => f.path === path)?.content ?? "";
+  const change = (path: unknown, after: unknown): PageChange => ({ file: String(path ?? ""), before: was(String(path ?? "")), after: String(after ?? "") });
+  if (Array.isArray(a.operations)) return a.operations.slice(0, 20).map((o: any) => change(o?.path, o?.kind === "entry" ? was(String(o?.path)) : o?.content));
+  const files: any[] = Array.isArray(a.files) ? a.files.slice(0, 20) : [];
+  const gone = old.filter((f) => !files.some((n) => n?.path === f.path)).map((f) => change(f.path, ""));
+  const title = typeof a.title === "string" ? [{ file: "", before: "", after: a.title }] : [];
+  return [...title, ...files.map((f) => change(f?.path, f?.content)).filter((c) => c.before !== c.after), ...gone];
+});
 export const reactArtifactTools: BuiltinTool[] = [
   {
     spec: { name: "artifact_react_check", description: "Compile a complete draft against the current version of an existing private React artifact without saving or executing it. Returns bounded diagnostics or build size/time metrics; not a browser test. Read the source first and preserve unchanged files.", inputSchema: { type: "object", properties: { name: { type: "string" }, expectedVersionId: { type: "integer", minimum: 1 }, ...projectFields }, required: ["name", "expectedVersionId", "files"] } },
@@ -72,7 +85,7 @@ export const reactArtifactTools: BuiltinTool[] = [
   },
   {
     spec: { name: "artifact_react_patch", description: "Apply bounded add/replace/remove/entry file changes to a private React artifact, preserving untouched sources. Only use for an explicitly requested edit; preview and review changes first, and use the exact current version. Uses the existing compiler and version conflict protection; no shell or server execution.", inputSchema: { type: "object", properties: patchFields, required: ["name", "expectedVersionId", "operations"] } },
-    activity: "saving", group: "pages", audited: true, label: "Compiling React source changes", run: (a, ctx) => runPatch(a, ctx, false),
+    gate: sourceGate, activity: "saving", group: "pages", audited: true, label: "Compiling React source changes", run: (a, ctx) => runPatch(a, ctx, false),
   },
   {
     spec: { name: "artifact_react_create", description: "Create a private interactive React/TypeScript artifact in the chat, with compiled preview, editable sources and saved versions. Supply a default React component and its local files; code runs only inside the browser sandbox.", inputSchema: { type: "object", properties: { title: { type: "string" }, ...projectFields }, required: ["title", "files"] } },
@@ -94,6 +107,6 @@ export const reactArtifactTools: BuiltinTool[] = [
   },
   {
     spec: { name: "artifact_react_update", description: "Recompile an existing React artifact at the same address. Read its source first, preserve unchanged files and pass the full source project plus expectedVersionId. A failed build or version conflict leaves the working preview unchanged.", inputSchema: { type: "object", properties: { name: { type: "string" }, title: { type: "string" }, expectedVersionId: { type: "integer" }, ...projectFields }, required: ["name", "expectedVersionId", "files"] } },
-    activity: "saving", group: "pages", audited: true, label: "Updating a React artifact", run: (a, ctx) => runSave(a, ctx, true),
+    gate: sourceGate, activity: "saving", group: "pages", audited: true, label: "Updating a React artifact", run: (a, ctx) => runSave(a, ctx, true),
   },
 ];

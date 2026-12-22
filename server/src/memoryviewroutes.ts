@@ -4,7 +4,7 @@ import { messagesAround } from "./convsearch.js";
 import { memoryPrefs, summaries } from "./agent/memoryprefs.js";
 import { memoryFocus, setMemoryFocus } from "./agent/memorysave.js";
 import { whyEntry } from "./agent/turnknow.js";
-import { addDoc, addSiteNote, listDocs, listSiteNotes, ownScope, PlaceError, removeDoc, removeSiteNote } from "./agent/memoryplaces.js";
+import { addDoc, addSiteNote, listDocs, listSiteNotes, ownScope, PlaceError, removeDoc, removeSiteNote, useDocHere } from "./agent/memoryplaces.js";
 import { promptView } from "./agent/promptview.js";
 import { embedderFor } from "./agent/semantic.js";
 import { looksSecret } from "./agent/sensitive.js";
@@ -41,6 +41,7 @@ export function registerMemoryViewRoutes(api: Hono<any>) {
   api.delete("/site-notes/:id", (c) => removeSiteNote(user(c).id, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "Cette note n'existe pas." }, 404));
   api.get("/docbase", (c) => { try { return c.json({ docs: listDocs(user(c).id, ownScope(user(c).id, c.req.query("kind"), c.req.query("id")), true) }); } catch (e) { return placeErr(c, e); } });
   api.post("/docbase", async (c) => { try { const b = await body(c); return c.json({ doc: addDoc(user(c).id, ownScope(user(c).id, b.kind, b.id), b.name, b.text, { version: b.version, validFrom: b.validFrom, validUntil: b.validUntil, appliesTo: b.appliesTo, market: b.market }) }); } catch (e) { return placeErr(c, e); } });
+  api.post("/docbase/:id/here", (c) => useDocHere(user(c).id, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "Ce document n'existe pas." }, 404));
   api.delete("/docbase/:id", (c) => removeDoc(user(c).id, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "Ce document n'existe pas." }, 404));
   // L137 « Pourquoi ? » on a line of the detailed journal: what allowed it, the user's last words, what the bot knew (turnknow.ts)
   api.get("/journal/:id/why", (c) => { const w = whyEntry(user(c).id, Number(c.req.param("id"))); return w ? c.json(w) : c.json({ error: "Cette ligne du journal n'existe pas." }, 404); });

@@ -4,7 +4,7 @@ import type { ToolSpec } from "../llm/types.js";
 import type { Locale, NativeAppId } from "../shared.js";
 import { bots, clip, users } from "../store.js";
 import { maskIfAccess } from "./access.js";
-import { fetchProblem } from "../net.js"; import { HOLD_CANCELLED, holdSend } from "./sendhold.js";
+import { angled, dropTags, replaceBlocks } from "../htmlscan.js"; import { fetchProblem } from "../net.js"; import { HOLD_CANCELLED, holdSend } from "./sendhold.js";
 import { accounts, apiProblem, callApi, labelKey, type AccountRecord, type ApiAnswer } from "./accounts.js";
 import { ConnectorOutcomeUnknown } from "../connector-structured-result.js";
 import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./searchconsole.js"; import { addrSet, mailFingerprint, proveGmailSent, proveOutlookSent, readRaw, reportProof } from "./mailproof.js"; import { attachmentsOf, extrasLine, mimeMessage, outlookExtras, withSignature } from "./mailextras.js"; // L83 files, Bcc, signature
@@ -49,7 +49,7 @@ function when(v: unknown, field: string): Date {
   if (!v || Number.isNaN(d.getTime())) throw new Error(`${field} must be an ISO 8601 date and time, e.g. 2030-01-31T09:00:00+01:00`);
   return d;
 }
-const html2text = (h: string) => h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
+export const html2text = (h: string) => dropTags(replaceBlocks(h, /<(script|style)/, "").replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n")).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
 
 // ── Gmail (https://developers.google.com/workspace/gmail/api/reference/rest) ────────────────────────────────────
 const gmail = (path: string) => vendorUrl("google", `https://gmail.googleapis.com/gmail/v1/users/me${path}`);
@@ -95,7 +95,7 @@ async function gmailCompose(acc: AccountRecord, a: Record<string, any>, botId: s
     const m = await gmailMeta(acc, String(a.reply_to_id));
     threadId = m.threadId; inReplyTo = header(m, "Message-ID") || undefined; references = header(m, "References") || undefined;
     if (!subject) subject = /^re:/i.test(header(m, "Subject")) ? header(m, "Subject") : `Re: ${header(m, "Subject")}`;
-    if (!to.length) to.push(...addresses(header(m, "From").match(/<([^>]+)>/)?.[1] ?? header(m, "From"), "to", true));
+    if (!to.length) to.push(...addresses(angled(header(m, "From")) ?? header(m, "From"), "to", true));
   }
   return { raw: mimeMessage({ to, cc, bcc: x.bcc, subject, body: x.body, inReplyTo, references, attachments: x.files }), threadId, to, cc, bcc: x.bcc, files: x.files, subject, body: x.body, note: extrasNote(acc, a, x) };
 }

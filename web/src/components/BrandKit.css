@@ -12,3 +12,4 @@
 .brand-preview-body { font-size: 14px; line-height: 1.5; }
 .brand-preview-cta { padding: 7px 14px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; }
 .brand-preview-rule { width: 48px; height: 3px; border-radius: 2px; }
+.brand-copy-list { border: 0; padding: 0; margin: 8px 0; min-width: 0; }

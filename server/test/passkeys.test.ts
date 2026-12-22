@@ -260,7 +260,7 @@ test("floor approvals: a passkey proof bound to that card works once, instead of
   assert.equal((await call("POST", "/account/passkey-proof/options", { purpose: "anything" }, lea)).status, 400);
   assert.equal((await call("POST", "/account/passkey-proof/options", { purpose: "floor-off" }, marc)).status, 409);
   // Turning the option off needs a proof made for that.
-  assert.equal((await call("PUT", "/security/settings", { floorSecondFactor: false, code: await proofFor(`floor:${a2.id}`) }, lea)).status, 401);
+  assert.equal((await call("PUT", "/security/settings", { floorSecondFactor: false, code: await proofFor(`floor:${a2.id}`) }, lea)).status, 403);
   const off = await call("PUT", "/security/settings", { floorSecondFactor: false, code: await proofFor("floor-off") }, lea);
   assert.equal(off.status, 200);
   assert.equal(securitySettings.get(leaUser.id).floorSecondFactor, false);

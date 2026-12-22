@@ -1,7 +1,8 @@
+import { getLive } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { tr } from "./i18n.js"; import { intlOf } from "./lang/index.js";
-import { accountHasRoom, claimPlace, dropClaim, serverHasRoomFor, setAccountCap, setAccountWaitNotice, setLentNotice, setOperatorCheck, type AccountWait } from "./linux.js";
+import { accountHasRoom, claimPlace, dropClaim, linuxScreen, serverPlacesFor, setAccountCap, setAccountWaitNotice, setLentNotice, setOperatorCheck, type AccountWait } from "./linux.js";
 import type { Locale } from "./shared.js";
 import { bots, rows, users, type BotRecord } from "./store.js";
 
@@ -95,18 +96,29 @@ export const setAccountResume = (fn: typeof resume) => { resume = fn; };
 export const resumeTiming = { stepMs: 3_000, maxMs: 12 * 3_600_000 };
 const watching = new Map<string, ReturnType<typeof setInterval>>();
 
+const threadOf = (bot: BotRecord, seq: number) => rows.get(bot.id, bot.generation, seq)?.thread ?? 0;
+/** The bot is at work in this conversation: the person wrote again, or pressed Continue on another card. */
+function atWork(botId: string, thread: number): boolean {
+  const l = getLive(botId);
+  return l.tasks ? l.tasks.some((t) => t.running && t.thread === thread) : l.running && (l.thread ?? 0) === thread;
+}
+/** It got its computer that way and worked in this conversation since the card: doing it again would do (and cost) it twice. */
+const wentOn = (bot: BotRecord, seq: number, thread: number) => linuxScreen.isOpen(bot.id)
+  && !!q.get("SELECT 1 FROM rows WHERE bot_id = ? AND generation = ? AND thread = ? AND seq > ? AND kind = 'step' AND json_extract(body, '$.status') = 'done' LIMIT 1", bot.id, bot.generation, thread, seq);
+
 /**
  * After the card (row `seq`): the bot's work goes on by itself once `ready` (by default: its account has room), unless
- * Continue was pressed. `ended` is told once, with whether the work went on. False when this card is already watched.
+ * Continue was pressed or it went on otherwise. `ended` is told once, with whether the work went on. False when this card
+ * is already watched.
  */
 export function resumeWhenFree(bot: BotRecord, seq: number, ready = () => accountHasRoom(bot.userId), ended?: (resumed: boolean) => void): boolean {
   const id = `${bot.id}:${seq}`;
   if (watching.has(id)) return false;
-  const until = Date.now() + resumeTiming.maxMs;
+  const until = Date.now() + resumeTiming.maxMs, thread = threadOf(bot, seq);
   const timer = setInterval(() => {
     try {
-      if (Date.now() > until || !bots.byId(bot.id)) { stop(false); return; }
-      if (!ready()) return;
+      if (Date.now() > until || !bots.byId(bot.id) || wentOn(bot, seq, thread)) { stop(false); return; }
+      if (atWork(bot.id, thread) || !ready()) return;
       const live = bots.byId(bot.id);
       stop(!!live && resume(live, seq));
     } catch (err) { stop(false); console.error("[account computer]", err); }
@@ -118,6 +130,32 @@ export function resumeWhenFree(bot: BotRecord, seq: number, ready = () => accoun
 }
 /** For tests: the cards still waiting to go on by themselves. */
 export const resumeWatches = () => watching.size;
+
+// ── Every computer of the server busy: the cards go on one at a time ─────────────────────────────────────────────
+/** The bots whose card waits for a place on the server, in the order they came. */
+const line = new Map<string, { bot: BotRecord; thread: number }>();
+/** The ones that just went on, by bot: a place is kept for each until its computer is awake (or `until`). */
+const goingOn = new Map<string, { userId: string; until: number }>();
+/** The card allowed to go on now: the first in line whose account has room, one per free place (never all of them for one place). */
+function nextInLine(): string | null {
+  for (const [botId, g] of goingOn) if (g.until < Date.now() || linuxScreen.isOpen(botId)) goingOn.delete(botId);
+  for (const [id, { bot, thread }] of line) {
+    if (atWork(bot.id, thread) || [...goingOn.values()].some((g) => g.userId === bot.userId) || !accountHasRoom(bot.userId)) continue;
+    if (serverPlacesFor(bot.userId) > goingOn.size) return id;
+  }
+  return null;
+}
+/** After the card (row `seq`) of a computer that found no place on the server: its work goes on by itself, in its turn. */
+export function resumeInLine(bot: BotRecord, seq: number, ended?: (resumed: boolean) => void): boolean {
+  const id = `${bot.id}:${seq}`;
+  if (line.has(id)) return false;
+  line.set(id, { bot, thread: threadOf(bot, seq) });
+  return resumeWhenFree(bot, seq, () => nextInLine() === id, (resumed) => {
+    line.delete(id);
+    if (resumed) goingOn.set(bot.id, { userId: bot.userId, until: Date.now() + lendTiming.graceMs });
+    ended?.(resumed);
+  });
+}
 
 // ── Owner's decision « Je garde les 4, mais si un client a besoin, je partage » (linux.ts serverRoom) ─────────────────
 /** The operator's line when one of its idle computers was put to sleep for a customer: nothing about that customer. */
@@ -137,7 +175,6 @@ export const lendTiming = { graceMs: 120_000 };
 export function lendWhenFree(bot: BotRecord, seq: number) {
   const id = `lend:${bot.id}:${seq}`;
   claimPlace(id, bot.userId);
-  const started = resumeWhenFree(bot, seq, () => accountHasRoom(bot.userId) && serverHasRoomFor(bot.userId),
-    (resumed) => (resumed ? claimPlace(id, bot.userId, Date.now() + lendTiming.graceMs) : dropClaim(id)));
+  const started = resumeInLine(bot, seq, (resumed) => (resumed ? claimPlace(id, bot.userId, Date.now() + lendTiming.graceMs) : dropClaim(id)));
   if (!started) dropClaim(id);
 }

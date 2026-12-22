@@ -102,6 +102,8 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
   const agent = acpAgentOf(bot.model);
   const fail = (text: string) => { t.notice(text); t.fatal = true; };
   if (!agent) { fail(tr(turn.user.locale, "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.")); return; }
+  // Its own tools cannot be taken from it: it does not answer someone outside (outsiders.ts); the backup model does.
+  if (turn.outside) { fail(tr(turn.user.locale, "An ACP agent keeps its own access to my computer, so it does not answer people from outside. Choose another model for me, or a backup model.")); return; }
   if (!launch) { fail(tr(turn.user.locale, "This computer cannot run an ACP agent yet.")); return; }
 
   let seq = 0;

@@ -17,7 +17,7 @@ export function landingData(empty: boolean): LandingData {
         { id: "included", kind: "included", nameFr: "Tout inclus", nameEn: "All included", descriptionFr: "Les clés d'IA du service et un budget IA mensuel compris dans le prix.", descriptionEn: "The service's AI keys and a monthly AI budget included in the price.", priceEur: 39, aiBudgetEur: 20, maxBots: 10, maxAwakeComputers: 1, storageGb: 10, maxRoutines: 30, public: true, position: 1, archived: false, sharedAgents: true, meetings: true },
         { id: "byok", kind: "byok", nameFr: "J'apporte ma clé", nameEn: "Bring your own key", descriptionFr: "Tes propres clés d'API (DeepSeek, OpenAI…) : tu paies ton fournisseur directement.", descriptionEn: "Your own API keys (DeepSeek, OpenAI…): you pay your provider directly.", priceEur: 15, aiBudgetEur: 0, maxBots: 10, maxAwakeComputers: 1, storageGb: 10, maxRoutines: 30, public: true, position: 2, archived: false, sharedAgents: true, meetings: false },
       ],
-      trialDays: 7, freeComputers: "pool",
+      trialDays: 7, freeComputers: "pool", payable: false, contactUrl: "", trialBudgetEur: 2, freeModels: false, media: false,
       links: { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" },
     },
     verification: true,

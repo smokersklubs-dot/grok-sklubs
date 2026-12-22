@@ -1,3 +1,4 @@
+import { mentionedPaths } from "../lib/fileMentions";
 import { Fragment, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { OFFICE_FILE, OfficeView, SheetTable } from "./OfficeView";
 import { JournalAsk, JournalWhy, WhyButton } from "./JournalWhy"; // L137
@@ -357,9 +358,8 @@ export const previewable = (mime: string, name: string) => /^image\//.test(mime)
 /** Library files a message mentions as ~/files/<path>, as attachments the panel can open. */
 export function mentionedFiles(text: string): Attachment[] {
   const out: Attachment[] = [];
-  for (const m of text.matchAll(/~\/files\/([\w./-]+?\.([a-z0-9]{2,5}))(?=[.!?]?(?:[\s)`"',;:]|$))/gi)) {
-    const path = m[1].trim();
-    const mime = EXT_MIME[m[2].toLowerCase()];
+  for (const { path, ext } of mentionedPaths(text)) {
+    const mime = EXT_MIME[ext];
     if (!mime || out.some((a) => a.path === path)) continue;
     out.push({ name: path.split("/").pop() ?? path, path, mime, size: 0 });
   }

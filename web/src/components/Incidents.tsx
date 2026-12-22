@@ -20,6 +20,8 @@ type FailureCard = Extract<Card, { type: "failure" }>;
 
 /** The provider's request id written into a failure's detail (server llm/types.ts withRequestId). */
 const requestIdIn = (detail: string | undefined) => (detail ? /\[request id: ([A-Za-z0-9_.-]{1,80})\]/.exec(detail)?.[1] ?? null : null);
+/** What the card's words are about: the server's own disk being full is told apart from its other faults (failures.ts SERVER_DISK). */
+const kindOf = (x: { cls: FailureClass; tool?: string }) => (x.cls === "server_fault" && x.tool === "disk" ? "server_full" : x.cls);
 const CLASS_ICON: Record<FailureClass, IconName> = {
   provider_down: "globe", rate_limited: "clock", subscription_limit: "clock", auth_expired: "key", out_of_budget: "chart",
   tool_error: "wrench", computer_down: "monitor", timeout: "clock", loop_detected: "refresh", bad_input: "info", content_filtered: "shield", server_fault: "alert", unknown: "alert",
@@ -68,11 +70,11 @@ export function FailureCardView({ card, botId }: { card: FailureCard; botId: str
       <div className="card-head">
         <span className={`logo-tile ${open ? "is-warn" : "is-ok"}`} aria-hidden="true"><Icon name={CLASS_ICON[card.cls]} size={18} /></span>
         <div className="card-head-text">
-          <p className="card-title">{t(`failure.class.${card.cls}` as Key, { tool: card.tool ?? "", brand })}</p>
+          <p className="card-title">{t(`failure.class.${kindOf(card)}` as Key, { tool: card.tool ?? "", brand })}</p>
           <p className="card-sub">{t(`failure.status.${card.status}` as Key, { name: card.teammate?.name ?? "" })}{card.count > 1 && <> · <span className="failure-count">{tn("failure.count", card.count)}</span></>}</p>
         </div>
       </div>
-      <p className="card-reason">{t(`failure.explain.${card.cls}` as Key, { tool: card.tool ?? "", brand })}</p>
+      <p className="card-reason">{t(`failure.explain.${kindOf(card)}` as Key, { tool: card.tool ?? "", brand })}</p>
       {/* The raw provider detail (an API error page or its JSON) stays in the Incidents log, never in the chat card. */}
       {requestIdIn(card.detail) && <p className="card-note small">{t("failure.requestId", { id: requestIdIn(card.detail)! })}</p>}
       {card.tried.length > 0 && (
@@ -132,7 +134,7 @@ export function IncidentsSection({ bot }: { bot: Bot }) {
             <li key={x.id} className={`incident-row is-${RESULT_TONE[x.status]}`}>
               <span className="incident-icon" aria-hidden="true"><Icon name={CLASS_ICON[x.cls]} size={15} /></span>
               <div className="incident-text">
-                <span className="incident-title">{t(`failure.class.${x.cls}` as Key, { tool: x.tool, brand: x.provider === "codex" ? "ChatGPT" : "Claude" })}{x.count > 1 && <span className="muted"> ×{x.count}</span>}</span>
+                <span className="incident-title">{t(`failure.class.${kindOf(x)}` as Key, { tool: x.tool, brand: x.provider === "codex" ? "ChatGPT" : "Claude" })}{x.count > 1 && <span className="muted"> ×{x.count}</span>}</span>
                 <span className="incident-sub">
                   {relTime(x.lastAt)} · {x.tried.length ? x.tried.map((y) => t(`failure.auto.${y.action}` as Key, { note: y.note ?? "" })).join(", ") : t("incidents.nothingTried")}
                 </span>

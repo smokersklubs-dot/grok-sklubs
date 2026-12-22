@@ -88,7 +88,7 @@ export function youtubeBlocked(env: Envelope, channel: string): boolean {
   return channel === "youtube" && (env.error?.code === "PLATFORM_BLOCKED" || /sign in to confirm|not a bot/i.test(msg));
 }
 
-const one = (v: unknown, max: number) => clip(String(v ?? "").replace(/\s+\n/g, "\n").trim(), max);
+const one = (v: unknown, max: number) => clip(String(v ?? "").replace(/(?<!\s)\s+\n/g, "\n").trim(), max);
 
 /** Items → numbered text for the model, trimmed (each item and the whole). */
 export function formatItems(items: any[], perItem = 1500, total = 15_000): string {

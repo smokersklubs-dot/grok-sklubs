@@ -14,7 +14,7 @@
   --lx-pearl2: #efeae4;
   --lx-ivory: #fffdfb;
   --lx-muted: #5a5560;
-  --lx-soft: #77717d;
+  --lx-soft: #6d6773;
   --lx-line: rgba(29, 26, 34, 0.1);
   --lx-gold: #f7c12c;
   --lx-ok: #0f8b4f;
@@ -69,6 +69,7 @@
 .lx a.lx-btn { color: var(--lx-ivory); }
 .lx a.lx-btn.is-o, .lx a.lx-btn.is-light { color: var(--lx-ink); }
 .lx-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(29, 26, 34, 0.25); }
+.lx-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
 .lx-btn.is-o { background: var(--lx-ivory); color: var(--lx-ink); box-shadow: 0 0 0 1px var(--lx-line), 0 6px 20px rgba(29, 26, 34, 0.07); }
 .lx-btn.is-light { background: var(--lx-ivory); color: var(--lx-ink); }
 .lx-btn.is-sm { min-height: 40px; padding: 8px 16px; font-size: 14px; }

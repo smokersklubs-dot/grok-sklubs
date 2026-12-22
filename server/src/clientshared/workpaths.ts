@@ -18,9 +18,12 @@ const part = (s: string | undefined): string | null => {
 };
 const int = (s: string | undefined): number | null => (s && /^\d{1,9}$/.test(s) ? Number(s) : null);
 
+/** Read once, from the end: an address may be thousands of slashes (no lookbehind here, older iPhones refuse the whole file). */
+const noEndSlash = (path: string) => { let end = path.length; while (end && path[end - 1] === "/") end--; return path.slice(0, end); };
+
 /** What a resolver path opens, or null for any other path. A trailing slash is accepted. */
 export function parseWorkPath(path: string): WorkPath | null {
-  const p = path.replace(/\/+$/, "").split("/").slice(1);
+  const p = noEndSlash(path).split("/").slice(1);
   if (p[0] === "missions" && p.length === 2) { const id = part(p[1]); return id ? { kind: "mission", missionId: id } : null; }
   if (p[0] === "creations" && (p.length === 2 || (p.length === 4 && p[2] === "versions"))) {
     const id = part(p[1]), v = p.length === 4 ? part(p[3]) : null;

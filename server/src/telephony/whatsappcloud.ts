@@ -9,10 +9,10 @@ import type { WhatsappCloudChannelStatus } from "../channeltypes.js";
 import { storeBytes } from "../computer.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
-import { fetchProblem, guardedFetch } from "../net.js";
+import { fetchProblem, guardedFetch } from "../net.js"; import { firstBytes } from "../textdecode.js";
 import { phonesWanted } from "../routinedelivery.js";
 import { audit, bots, clip, now, users, type BotRecord } from "../store.js";
-import { commandAnswer, privateApproval } from "../telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "../telegram.js";
 import { voiceTextDeps } from "../telegramvoice.js";
 import type { Attachment } from "../shared.js";
 import { optOuts, phoneLog, START_WORDS, STOP_WORDS } from "./phonestore.js";
@@ -50,7 +50,7 @@ export interface Info {
 type Loaded = { secret: Secret; info: Info };
 
 export const WINDOW_MS = 24 * 60 * 60_000;
-const graphBase = () => (process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v23.0").replace(/\/+$/, "");
+const graphBase = () => (process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v23.0").replace(/(?<!\/)\/+$/, "");
 const load = (botId: string) => channelStore.get<Secret, Info>(botId, "whatsapp_cloud");
 const infoOf = (botId: string) => channelStore.info<Info>(botId, "whatsapp_cloud");
 const patchInfo = (botId: string, change: Partial<Info>) => channelStore.patch<Info>(botId, "whatsapp_cloud", (cur) => ({ ...cur, ...change }));
@@ -183,7 +183,7 @@ async function media(token: string, mediaId: string): Promise<Buffer | null> {
   if (!meta.url || (meta.file_size ?? 0) > 16 * 1024 * 1024) return null;
   const res = await guardedFetch(meta.url, { headers: { authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(60_000) });
   if (!res.ok) return null;
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, 16 * 1024 * 1024 + 1);
   return bytes.length > 16 * 1024 * 1024 ? null : bytes;
 }
 
@@ -216,7 +216,7 @@ async function one(botId: string, m: WaMessage, profileName: string) {
   noteIn(botId, from);
   const text = String(m.text?.body ?? m.button?.text ?? "").trim();
   phoneLog.add(userId, { botId, channel: "whatsapp_cloud", direction: "in", kind: m.type ?? "message", peer: `+${from}`, line: c.info.displayNumber, status: "received", sid: m.id, purpose: clip(text || `(${m.type ?? "?"})`, 120) });
-  const word = text.toLowerCase().replace(/[.!]+$/, "");
+  const word = text.toLowerCase().replace(/(?<![.!])[.!]+$/, "");
   if (STOP_WORDS.has(word)) { optOuts.add(userId, "whatsapp_cloud", from); audit(userId, "channel", `WhatsApp Business opt-out (STOP) from +${from}`); return; }
   if (START_WORDS.has(word) && optOuts.has(userId, "whatsapp_cloud", from)) { optOuts.remove(userId, "whatsapp_cloud", from); return; }
   const reply = (t: string) => sendWhatsAppCloud(botId, from, { type: "text", text: t }, "reply").catch((err) => console.error("[whatsapp cloud reply]", (err as Error).message));
@@ -279,7 +279,7 @@ export function startWhatsAppCloud() {
     if (e.type === "reply" && !phonesWanted(e.runId)) return;
     const loc = users.localeOf(e.bot.userId);
     if (e.type === "waiting") {
-      const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+      const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
       const text = `⏳ ${e.text}${e.approvalId && !answerable ? `\n${tr(loc, "🔒 Answer in the app.")}` : ""}`;
       void toOwner(e.bot.id, text, answerable ? [{ id: `apr:allow:${e.approvalId}`, title: tr(loc, "✅ Yes") }, { id: `apr:deny:${e.approvalId}`, title: tr(loc, "❌ No") }] : undefined).catch((err) => console.error("[whatsapp cloud notify]", (err as Error).message));
       return;

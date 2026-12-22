@@ -42,9 +42,12 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled):not([typ
 
 /** Focus the first field on mount, keep Tab inside, and restore focus on unmount. */
 export function useDialogFocus(ref: { current: HTMLElement | null }): void {
+  // A field with autoFocus takes the focus before the effect below runs: what had it is then read from the first render.
+  const [opener] = useState(() => document.activeElement);
   useEffect(() => {
     const root = ref.current;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = root?.contains(document.activeElement) ? opener : document.activeElement;
+    const previous = active instanceof HTMLElement ? active : null;
     const items = () => [...(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((el) =>
       el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible" && !el.closest("[inert]"));
     if (root) {
@@ -79,7 +82,7 @@ export function useDialogFocus(ref: { current: HTMLElement | null }): void {
       root?.removeEventListener("keydown", onKey);
       if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
     };
-  }, [ref]);
+  }, [ref, opener]);
 }
 
 /**

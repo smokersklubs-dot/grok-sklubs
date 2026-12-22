@@ -1,10 +1,12 @@
 import { connectors } from "./connectors.js";
 import { computerKind, workspaceOf } from "./computer.js";
 import { q } from "./db.js";
+import { meterOperatorUse, operatorBlock, operatorKeysAllowed, runningUsd, unitEstimate } from "./hosted.js";
+import { dropTags } from "./htmlscan.js";
 import { tr } from "./i18n.js";
 import { linuxExec } from "./linux.js";
 import { nativeRoute, nativeSearch } from "./nativesearch.js";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { reachAvailable, reachSubtitles, reachWebSearch } from "./reach.js";
 import { unseal } from "./auth.js";
 import type { Connector, Locale, ProviderAttempt } from "./shared.js";
@@ -142,8 +144,8 @@ async function brave(query: string, token: string, signal?: AbortSignal): Promis
   const res = await guardedFetch(`${braveBase()}/res/v1/web/search?q=${encodeURIComponent(query)}&count=8`, { headers: { accept: "application/json", "x-subscription-token": token }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000) });
   if (res.status === 422 || res.status === 400) throw new ProviderFailure(`Brave refused the query (${res.status})`, true);
   if (!res.ok) throw new ProviderFailure(`Brave answered ${res.status}`);
-  const data = (await res.json()) as { web?: { results?: { title?: string; url?: string; description?: string }[] } };
-  return (data.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.description ?? "").replace(/<[^>]+>/g, "") }));
+  const data = (await firstJson(res)) as { web?: { results?: { title?: string; url?: string; description?: string }[] } };
+  return (data.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: dropTags(r.description ?? "", "") }));
 }
 /** The user's own Brave key, saved in the vault and bound to the Brave API host. */
 function braveVaultKey(userId: string): string | null {
@@ -161,7 +163,12 @@ export function searchProviders(): Provider<SearchArgs, WebHit[]>[] {
   const hits = (r: WebHit[]) => r.length === 0;
   return [
     { id: "brave-mine", label: "Brave (ta clé)", tier: "owned", estimateUsd: () => 0, available: (c) => !!braveVaultKey(c.bot.userId), run: (a, c) => brave(a.query, braveVaultKey(c.bot.userId)!, c.signal), empty: hits },
-    { id: "brave", label: "Brave", tier: "owned", estimateUsd: () => 0, available: () => !!process.env.BRAVE_API_KEY, run: (a, c) => brave(a.query, process.env.BRAVE_API_KEY!, c.signal), empty: hits },
+    // The server's own key. Hosted mode: counted for the account at the operator's estimate; once its plan stops the service's
+    // keys, this one is passed over and the free ones answer.
+    {
+      id: "brave", label: "Brave", tier: "owned", estimateUsd: () => 0, empty: hits, available: (c) => !!process.env.BRAVE_API_KEY && !operatorBlock(c.bot.userId, runningUsd(c.bot.userId)),
+      run: async (a, c) => { const found = await brave(a.query, process.env.BRAVE_API_KEY!, c.signal); meterOperatorUse(c.bot.userId, c.bot.id, "search:brave", unitEstimate("webSearchUsd")); return found; },
+    },
     // Audit DS-Bot #146: the documented search of the bot's own model provider, with its own key (nativesearch.ts).
     { id: "model-search", label: "Recherche du modèle du bot", tier: "owned", estimateUsd: () => 0, available: (c) => !!nativeRoute(c.bot) && !c.bot.disabledTools.includes("web"), run: (a, c) => nativeSearch(c.bot, a.query, c.signal), empty: hits },
     {
@@ -170,7 +177,7 @@ export function searchProviders(): Provider<SearchArgs, WebHit[]>[] {
         // SearXNG's JSON API: GET /search?q=…&format=json (https://docs.searxng.org/dev/search_api.html).
         const res = await guardedFetch(`${process.env.SEARXNG_URL!.replace(/\/$/, "")}/search?q=${encodeURIComponent(a.query)}&format=json`, { headers: { accept: "application/json" }, signal: c.signal ? AbortSignal.any([c.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000) });
         if (!res.ok) throw new ProviderFailure(`SearXNG answered ${res.status}`);
-        const data = (await res.json()) as { results?: { title?: string; url?: string; content?: string }[] };
+        const data = (await firstJson(res)) as { results?: { title?: string; url?: string; content?: string }[] };
         return (data.results ?? []).filter((r) => r.url).slice(0, 8).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: r.content ?? "" }));
       },
     },
@@ -187,7 +194,7 @@ export function searchProviders(): Provider<SearchArgs, WebHit[]>[] {
     },
   ];
 }
-export const searchChainAvailable = () => !!(process.env.BRAVE_API_KEY || process.env.SEARXNG_URL) || reachAvailable();
+export const searchChainAvailable = (owner?: string) => !!((process.env.BRAVE_API_KEY && (!owner || operatorKeysAllowed(owner))) || process.env.SEARXNG_URL) || reachAvailable();
 
 // ── Transcription ───────────────────────────────────────────────────────────
 interface TranscribeArgs { url: string; lang?: string }

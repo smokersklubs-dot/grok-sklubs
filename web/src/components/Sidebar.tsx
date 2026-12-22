@@ -7,8 +7,8 @@ import { createPortal } from "react-dom";
 import { api, errText } from "../api";
 import { IDLE_LIVE, primaryBot, sortedBots, useStore } from "../store";
 import type { Bot, BotSection, Live } from "../types";
-import { tn, useT, t as tt } from "../i18n";
-import { botTitle, initials } from "../lib/format";
+import { intlLocale, tn, useT, t as tt } from "../i18n";
+import { botTitle, initials } from "../lib/format"; import { sectionDeleteQuestion, type ProjectContents } from "../lib/sectiondelete";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { IconButton, Menu, MenuItem, Modal, modKey, useDialogFocus, useEscape } from "./ui";
@@ -198,7 +198,10 @@ function SectionActions({ section }: { section: BotSection }) {
   };
   const remove = async () => {
     setOpen(false);
-    if (!(await askConfirm(t("sections.deleteConfirm", { name: section.name }), { danger: true }))) return;
+    // Without knowing what the project holds, nothing is asked nor deleted: the error says why.
+    let contents: ProjectContents;
+    try { contents = await api<ProjectContents>("GET", `/sections/${section.id}/contents`); } catch (e) { showToast(errText(e)); return; }
+    if (!(await askConfirm(sectionDeleteQuestion(t, intlLocale(), section.name, contents), { danger: true }))) return;
     try { await api("DELETE", `/sections/${section.id}`); await loadSections(); } catch (e) { showToast(errText(e)); }
   };
   const saveInstructions = async () => {

@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { emit } from "./bus.js";
 import type { Locale } from "./shared.js"; import { LOCALES } from "./clientshared/locales.js";
-import { scanSkill } from "./skillscan.js";
+import { scanSkill } from "./skillscan.js"; import type { SkillScan } from "./skillscantypes.js";
 import { LIBRARY_CATEGORIES, type LibraryAddReport, type LibraryCategory, type LibraryOrigin, type LibrarySkill } from "./skillstypes.js";
 import { skillMeta } from "./skillhealth.js"; import { keepCompanions, skillFiles, type CompanionFile } from "./skillfiles.js";
 import { audit, bots, sha256, skills, type BotRecord } from "./store.js";
@@ -145,17 +145,36 @@ const hasIt = (botId: string, e: Entry) => {
   return skills.list(botId).some((k) => names.has(k.name.toLowerCase()));
 };
 
+/** Of these bots, how many already have each skill. The bots' skills are read once, not once per library skill. */
+function countIn(agents: BotRecord[]): (e: Entry) => number {
+  const has = agents.map((b) => new Set(skills.list(b.id).map((k) => k.name.toLowerCase())));
+  return (e) => { const names = Object.values(e.title).filter((n): n is string => !!n).map((n) => n.toLowerCase()); return has.filter((own) => names.some((n) => own.has(n))).length; };
+}
+/** The safety check of each bundled skill as shown in a language: the texts do not change while the server runs, and checking them all takes a quarter of a second. */
+const scans = new Map<string, SkillScan>();
+function scanOf(e: Entry, locale: Locale): SkillScan {
+  const key = `${e.id}|${locale}`, t = textFor(e, locale);
+  let scan = scans.get(key);
+  if (!scan) scans.set(key, scan = scanSkill({ name: byLocale(locale, e.title), description: t.description || byLocale(locale, e.summary), body: t.body }));
+  return scan;
+}
+
 /** The gallery: every bundled skill, in the account's language, with how many of its bots already have it. */
 export function libraryFor(userId: string, locale: Locale): LibrarySkill[] {
-  const agents = agentsOf(userId);
+  const agents = agentsOf(userId), count = countIn(agents);
   return libraryEntries().filter(e => !e.studioOnly).map((e) => {
     const t = textFor(e, locale);
     return {
       id: e.id, origin: e.origin, category: e.category, licence: e.licence, source: e.source, title: byLocale(locale, e.title), summary: byLocale(locale, e.summary),
-      body: t.body, language: t.language, notice: e.notice, scan: scanSkill({ name: byLocale(locale, e.title), description: t.description || byLocale(locale, e.summary), body: t.body }), addedTo: agents.filter((b) => hasIt(b.id, e)).length, botCount: agents.length,
+      body: t.body, language: t.language, notice: e.notice, scan: scanOf(e, locale), addedTo: count(e), botCount: agents.length,
       ...(e.starter ? { starter: true } : {}), ...(e.needs.length ? { needs: e.needs } : {}),
     };
   });
+}
+/** Only the ones at least one bot has, without their texts (the Agents page, which reads them again at each change of the team). */
+export function installedFromLibrary(userId: string, locale: Locale): Pick<LibrarySkill, "id" | "title" | "addedTo" | "botCount">[] {
+  const agents = agentsOf(userId), count = countIn(agents);
+  return libraryEntries().filter((e) => !e.studioOnly).map((e) => ({ id: e.id, title: byLocale(locale, e.title), addedTo: count(e), botCount: agents.length })).filter((s) => s.addedTo > 0);
 }
 
 export class LibraryError extends Error { constructor(public status: 400 | 404, message: string) { super(message); } }

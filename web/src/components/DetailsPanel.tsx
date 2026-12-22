@@ -575,7 +575,7 @@ export function LibraryTab({ bot }: { bot: Bot }) {
           {path ? t("library.emptyFolder") : t("library.emptyRoot", { name: bot.name })}
         </Empty>
       )}
-      {!error && entries && entries.length > 0 && <LibraryList bot={bot} path={path} entries={entries} onOpenDir={setPath} reload={() => setTick((n) => n + 1)} />}{/* platform item 7 (LibraryFiles.tsx) */}
+      {!error && entries && <LibraryList bot={bot} path={path} entries={entries} onOpenDir={setPath} reload={() => setTick((n) => n + 1)} />}{/* platform item 7 (LibraryFiles.tsx) */}
       <TeamFolderSection />
     </section>
   );

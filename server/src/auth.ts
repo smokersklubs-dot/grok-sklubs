@@ -53,6 +53,17 @@ export function userForToken(token: string | undefined): UserRecord | null {
   return users.byId(s.user_id);
 }
 
+/** How long an open stream (live events, live screen) may go on before the session it was opened with is checked again. */
+export const STREAM_RECHECK = { ms: 10_000 };
+/** `check`, asked at most every STREAM_RECHECK.ms (or at once with `now`); a stream refused once stays refused. */
+export function streamGuard(check: () => boolean): (now?: boolean) => boolean {
+  let ok = true, at = Date.now();
+  return (now = false) => {
+    if (ok && (now || Date.now() - at >= STREAM_RECHECK.ms)) { at = Date.now(); ok = check(); }
+    return ok;
+  };
+}
+
 export function dropSession(token: string | undefined) {
   if (token) q.run("DELETE FROM sessions WHERE token_hash = ?", sha256(token));
 }

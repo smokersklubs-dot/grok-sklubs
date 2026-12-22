@@ -27,7 +27,7 @@ const open = async (ctx) => { const p = await ctx.newPage(); await p.goto(`${bas
 const reached = async (ctx, did, v) => { for (let i = 0; i < 60; i++) { if ((await api(ctx, "GET", `/designs/${did}`)).json.design.version >= v) return; await new Promise((r) => setTimeout(r, 500)); } throw new Error(`design never reached version ${v}`); };
 const ds = (p) => p.locator('[data-testid="design-studio"]');
 const status = (p) => p.locator('[role=status].ds-chip').innerText();
-const waitSaved = (p) => p.waitForFunction(() => /Enregistré sur votre compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""), null, { timeout: 15000 });
+const waitSaved = (p) => p.waitForFunction(() => /Enregistré sur ton compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""), null, { timeout: 15000 });
 const api = async (ctx, method, path, data) => { const r = await ctx.request.fetch(`${base}/api${path}`, { method, data, headers: { origin: base } }); let j = null; try { j = await r.json(); } catch {} return { status: r.status(), json: j }; };
 try {
   const A = await session("alice"), B = await session("bob");
@@ -203,7 +203,7 @@ try {
   await A.clearCookies();
   await A.addCookies(await B.cookies());
   const bob = await open(A);
-  await bob.waitForFunction(() => /Brouillon local|Enregistré sur votre compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""));
+  await bob.waitForFunction(() => /Brouillon local|Enregistré sur ton compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""));
   check("switching accounts in the same browser never opens Alice's local draft for Bob", await bob.locator(".ds-layers li:not(.ds-empty)").count() === 0);
   await bob.waitForTimeout(2000); // longer than the autosave delay
   check("Alice's local draft was not uploaded to Bob", (await api(B, "GET", "/designs")).json.designs.length === 0);

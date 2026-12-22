@@ -21,8 +21,7 @@
  * deploy/restore-drill.sh compares counts the same way for both.
  */
 import { createHash } from "node:crypto";
-import { once } from "node:events";
-import { createWriteStream, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { lstat, opendir, readlink } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
@@ -31,7 +30,9 @@ import { Worker } from "node:worker_threads";
 import { createGunzip, createGzip } from "node:zlib";
 import { decryptStream, encryptStream } from "./agecrypt.js";
 import { COUNTED_TABLES } from "./backupcheck.js";
-import { extractTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarStats } from "./tarstream.js";
+import { LOCK_FILE } from "./datalock.js";
+import { HeldFolder } from "./heldfolder.js";
+import { extractTo, fileSink, makeFoldersTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
 
 export const ARCHIVE_FORMAT = 3;
 export const NAME_RE = /^sklubot-auto-(\d{8})-(\d{6})\.tar\.gz\.age$/;
@@ -94,6 +95,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
   let manifestText = "";
   let secretsText = "";
   let dbRel = "sklubot.db";
+  let sumsMax = 4 << 20; // SHA256SUMS holds one line per file (its hash, its name written out): room for every file seen so far
   const extract = opts.dest ? extractTo(opts.dest, "data/", { keepOwner: opts.keepOwner }) : null;
   const dbTmp = opts.dest ? path.join(opts.dest, ".restore-db.sqlite.part") : null;
   if (opts.metaDir) mkdirSync(opts.metaDir, { recursive: true, mode: 0o700 });
@@ -104,21 +106,19 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       let size = 0;
       const text: Buffer[] = [];
       const small = e.name === "manifest.json" || e.name === "secrets.env" || e.name === "SHA256SUMS";
-      let inner: { write(c: Buffer): void | Promise<void>; end(): void | Promise<void> } | void;
-      if (extract && e.name.startsWith("data/")) inner = await extract.entry(e);
-      else if (dbTmp && e.name === "db.sqlite") {
-        const ws = createWriteStream(dbTmp, { mode: 0o644 });
-        inner = { async write(c: Buffer) { if (!ws.write(c)) await once(ws, "drain"); }, async end() { ws.end(); await once(ws, "finish"); } };
-      }
+      let inner: TarSink | void;
+      if (extract && e.name.startsWith("data/")) { if (!isLock(e.name.slice(5))) inner = await extract.entry(e); }
+      else if (dbTmp && e.name === "db.sqlite") { rmSync(dbTmp, { force: true }); inner = fileSink(dbTmp, 0o644); }
       return {
-        async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= 4 << 20) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
+        async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= (e.name === "SHA256SUMS" ? sumsMax : 4 << 20)) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
         async end() {
           if (inner) await inner.end();
           if (e.name === "SHA256SUMS") { sums = Buffer.concat(text).toString("utf8"); return; }
-          hashes.set(e.name, h.digest("hex")); sizes.set(e.name, size);
+          hashes.set(e.name, h.digest("hex")); sizes.set(e.name, size); sumsMax += 80 + 2 * Buffer.byteLength(e.name);
           if (e.name === "manifest.json") { manifestText = Buffer.concat(text).toString("utf8"); try { const m = JSON.parse(manifestText); if (typeof m.dbPath === "string") dbRel = m.dbPath; } catch { /* reported below */ } }
           if (e.name === "secrets.env") secretsText = Buffer.concat(text).toString("utf8");
         },
+        abort() { return inner?.abort?.(); },
       };
     },
   };
@@ -147,8 +147,8 @@ export async function readArchive(input: Readable, identityText: string, opts: {
 
   if (opts.dest && dbTmp && hashes.has("db.sqlite")) {
     const target = path.resolve(opts.dest, dbRel);
-    if (!target.startsWith(path.resolve(opts.dest) + path.sep)) problems.push("the manifest's dbPath points outside the data folder");
-    else { mkdirSync(path.dirname(target), { recursive: true }); for (const s of ["", "-wal", "-shm", "-journal"]) rmSync(target + s, { force: true }); renameSync(dbTmp, target); }
+    if (!target.startsWith(path.resolve(opts.dest) + path.sep) || !makeFoldersTo(realpathSync(opts.dest), target)) problems.push("the manifest's dbPath points outside the data folder");
+    else { for (const s of ["", "-wal", "-shm", "-journal"]) rmSync(target + s, { force: true }); renameSync(dbTmp, target); }
   }
   if (opts.metaDir) {
     if (manifestText) writeFileSync(path.join(opts.metaDir, "manifest.json"), manifestText, { mode: 0o600 });
@@ -169,16 +169,22 @@ export async function decryptTo(input: Readable, identityText: string, output: W
 export const TMP_DIR_NAME = ".backup-app-tmp";
 /** monitor.ts BACKUP_STATUS_FILE (not imported: monitor.ts opens the database). */
 const STATUS_FILE = "backup-status.json";
+/** What `backupcheck.js backup` leaves in the data folder once its archive is written out, for /api/health (monitor.ts): a
+ *  file of its own, so it never replaces the record of the scheduled backups. */
+export const MANUAL_STATUS_FILE = "manual-backup-status.json";
 /** Chromium cache folders inside browser profiles (rebuilt by the browser; often the largest part of a profile). */
 const PROFILE_CACHES = new Set(["Cache", "Code Cache", "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "CacheStorage", "ScriptCache", "Crashpad", "component_crx_cache", "optimization_guide_model_store"]);
 /** Top-level entries of the data folder left out (see autobackup.ts). */
-const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", STATUS_FILE, "restore-drill-status.json"]);
-export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", "the bots' computers (Docker volumes sklubot-home-*)"];
+const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", "git-delivery", "incoming-archives", STATUS_FILE, MANUAL_STATUS_FILE, "restore-drill-status.json"]);
+/** The running server's « one server per folder » lock (datalock.ts: server.lock, and its .tmp / .stale-… while it is
+ *  rewritten). It tells who is running, now, here: neither saved nor, from an archive that has it, restored. */
+const isLock = (rel: string) => rel === LOCK_FILE || rel.startsWith(`${LOCK_FILE}.`);
+export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "git-delivery/", "incoming-archives/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", MANUAL_STATUS_FILE, "server.lock", "the bots' computers (Docker volumes sklubot-home-*)"];
 
 function excluded(rel: string, abs: string, isDir: boolean, dbPath: string): boolean {
   const parts = rel.split("/");
   // Manual runs (`backupcheck.js backup`) each have their own folder, .backup-app-tmp-manual-<pid>: never in an archive.
-  if (parts.length === 1 && (TOP_EXCLUDED.has(parts[0]) || parts[0].startsWith(`${TMP_DIR_NAME}-manual`))) return true;
+  if (parts.length === 1 && (TOP_EXCLUDED.has(parts[0]) || parts[0].startsWith(`${TMP_DIR_NAME}-manual`) || isLock(rel))) return true;
   const db = path.resolve(dbPath);
   if (!isDir && (abs === db || abs === `${db}-wal` || abs === `${db}-shm` || abs === `${db}-journal`)) return true;
   if (!isDir && path.dirname(abs) === path.dirname(db) && parts[parts.length - 1].startsWith(`${path.basename(db)}.pre-v`) && abs.endsWith(".bak")) return true;
@@ -186,26 +192,50 @@ function excluded(rel: string, abs: string, isDir: boolean, dbPath: string): boo
   return false;
 }
 
-/** The data folder, depth first, sorted (files with the size they have now; sockets and devices skipped). */
-async function* walkData(root: string, dbPath: string, rel = ""): AsyncGenerator<TarEntry> {
-  const abs = rel ? path.join(root, rel) : root;
-  let dir;
-  try { dir = await opendir(abs); } catch { return; }
-  const names: string[] = [];
-  for await (const d of dir) names.push(d.name);
-  names.sort();
-  for (const name of names) {
-    const r = rel ? `${rel}/${name}` : name;
-    const a = path.join(root, r);
-    let st;
-    try { st = await lstat(a); } catch { continue; } // removed meanwhile
-    if (excluded(r, a, st.isDirectory(), dbPath)) continue;
-    const common = { name: `data/${r}`, mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
-    if (st.isDirectory()) { yield { ...common, type: "dir" }; yield* walkData(root, dbPath, r); }
-    else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: a };
-    else if (st.isSymbolicLink()) { try { yield { ...common, type: "symlink", linkname: await readlink(a) }; } catch { /* gone */ } }
-  }
+/** The longest path the system takes, in bytes: what is deeper could not be restored either. */
+const PATH_MAX = 4095;
+/**
+ * The data folder, depth first, sorted (files with the size they have now; sockets and devices skipped). The bots'
+ * computers write to some of its folders meanwhile: each one stays open while its files are read (heldfolder.ts), so that
+ * only what is in it is saved. What a bot made unreadable for this server is left out and told (missedText), never a reason
+ * to save nothing. Closes `folder`.
+ */
+async function* walkData(folder: HeldFolder, root: string, dbPath: string, stats: TarStats, rel = ""): AsyncGenerator<TarEntry> {
+  // Removed or replaced meanwhile: nothing to save. No right to open it: told. A disk that fails stops the backup.
+  const leftOut = (err: unknown, what: string) => {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "EACCES" || code === "EPERM") (stats.missed ??= []).push(`data/${what}`);
+    else if (code && !["ENOENT", "ENOTDIR", "ELOOP"].includes(code)) throw Object.assign(new Error(`${code}: data/${what}`, { cause: err }), { code });
+  };
+  try {
+    const names: string[] = [];
+    let dir;
+    try { dir = await opendir(folder.here); } catch (err) { leftOut(err, rel); return; }
+    // Removed meanwhile: nothing to save. A disk that fails to say what is in it stops the backup: it would not be whole.
+    try { for await (const d of dir) names.push(d.name); } catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; return; }
+    names.sort();
+    for (const name of names) {
+      const r = rel ? `${rel}/${name}` : name;
+      const a = path.join(root, r);
+      let st;
+      if (Buffer.byteLength(a) > PATH_MAX) { (stats.missed ??= []).push(`data/${r}`); continue; }
+      try { st = await lstat(folder.at(name)); } catch (err) { if (name.includes("\ufffd")) (stats.missed ??= []).push(`data/${r}`); else leftOut(err, r); continue; } // removed meanwhile, or a name that is not valid text
+      if (excluded(r, a, st.isDirectory(), dbPath)) continue;
+      const common = { name: `data/${r}`, mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
+      if (st.isDirectory()) {
+        yield { ...common, type: "dir" };
+        let inner: HeldFolder;
+        try { inner = folder.enter(name); } catch (err) { leftOut(err, r); continue; }
+        yield* walkData(inner, root, dbPath, stats, r);
+      } else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: folder.at(name), mayMiss: true };
+      else if (st.isSymbolicLink()) { try { yield { ...common, type: "symlink", linkname: await readlink(folder.at(name)) }; } catch { /* gone */ } }
+    }
+  } finally { folder.close(); }
 }
+
+/** What a backup could not save, for its log: "" when it took everything. */
+export const missedText = (stats: TarStats): string => (stats.missed?.length
+  ? `${stats.missed.length} file(s) or folder(s) NOT saved (this server has no right to read them, their name is not valid text or their path is too long): ${stats.missed.slice(0, 5).map((n) => JSON.stringify(n.slice(-200))).join(", ")}${stats.missed.length > 5 ? "…" : ""}` : "");
 
 /** The container's environment, for restoring SESSION_SECRET, DATA_KEYS (datakey.ts) and the API keys (only ever inside the encrypted archive). */
 function secretsFile(stamp: string, env: NodeJS.ProcessEnv): string {
@@ -255,7 +285,7 @@ export async function writeAppArchive(
   src: { dataDir: string; dbPath: string; publicUrl?: string; tmpDir: string; env?: NodeJS.ProcessEnv },
   o: { at: Date; recipient: string; output: () => Writable; stats?: TarStats; signal?: AbortSignal; onStage?: (stage: string) => void },
 ): Promise<{ manifest: Record<string, any>; stats: TarStats }> {
-  const stats = o.stats ?? { files: 0, bytes: 0, changed: [] };
+  const stats: TarStats = o.stats ?? { files: 0, bytes: 0, changed: [] };
   rmSync(src.tmpDir, { recursive: true, force: true });
   mkdirSync(src.tmpDir, { recursive: true, mode: 0o700 });
   try {
@@ -279,7 +309,7 @@ export async function writeAppArchive(
       o.onStage?.("files");
       const st = statSync(src.dataDir);
       yield { name: "data", type: "dir", mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
-      yield* walkData(src.dataDir, src.dbPath);
+      yield* walkData(HeldFolder.open(realpathSync(src.dataDir), ""), src.dataDir, src.dbPath, stats);
       yield { name: "SHA256SUMS", type: "file", mode: 0o600, mtime: t, data: Buffer.from(sums.join("")) };
     }
     const output = o.output();

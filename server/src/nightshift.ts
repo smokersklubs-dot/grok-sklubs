@@ -1,10 +1,11 @@
 /**
  * Night shift (Réglages → Points quotidiens, profil Agent → Limites): when enabled, the HEAVY routines
  * of the chosen bots (every bot when botIds is empty) do not start outside the [start, end) night window
- * in the account's timezone — they simply stay due and fire when the window opens (the scheduler re-checks
- * every tick, quietly, like the demo-model skip). A manual "run now" always bypasses it, and the window
- * may span midnight (start > end). start === end means no restriction (always open).
+ * in the account's timezone: a due run is set for the opening (routinepacing.ts deferForNight) and its history says so;
+ * what starts a routine from outside (a call, an e-mail…) waits for it too. A manual "run now" always bypasses it, and
+ * the window may span midnight (start > end). start === end means no restriction (always open).
  */
+import { isValidTimezone, nextRun } from "./cron.js";
 import type { NightShiftState } from "./store.js";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -42,4 +43,10 @@ export function nightHolds(state: NightShiftState, botId: string, at: Date, time
   if (!state.enabled || !state.heavy) return false;
   if (state.botIds.length > 0 && !state.botIds.includes(botId)) return false;
   return !nightWindowOpenAt(state, at, timezone);
+}
+
+/** When the window next opens after `at` (the account's timezone; UTC when the name is unknown, as above). */
+export function nightOpensAt(state: Pick<NightShiftState, "start">, at: number, timezone: string): number {
+  const [h, m] = state.start.split(":").map(Number);
+  return nextRun(`${m} ${h} * * *`, isValidTimezone(timezone) ? timezone : "UTC", at) ?? at + 3600_000;
 }

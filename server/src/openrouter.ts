@@ -43,8 +43,8 @@ export const OPENROUTER_PRESET = {
 export const OPENROUTER_HEADERS: Record<string, string> = { "HTTP-Referer": "https://github.com/smokersklubs-dot/grok-sklubs", "X-OpenRouter-Title": "Sklubot" };
 
 /** The base URL (OPENROUTER_BASE_URL only for tests with a fake OpenRouter). */
-export const openRouterBase = () => (process.env.OPENROUTER_BASE_URL || OPENROUTER_PRESET.baseUrl).replace(/\/+$/, "");
-export const isOpenRouterUrl = (base: string) => base.replace(/\/+$/, "") === openRouterBase();
+export const openRouterBase = () => (process.env.OPENROUTER_BASE_URL || OPENROUTER_PRESET.baseUrl).replace(/(?<!\/)\/+$/, "");
+export const isOpenRouterUrl = (base: string) => base.replace(/(?<!\/)\/+$/, "") === openRouterBase();
 
 export interface OpenRouterModel { id: string; name: string; contextWindow: number | null; input: number; output: number; cached: number | null; images: boolean; free: boolean; created: number }
 export interface OpenRouterCatalog { models: OpenRouterModel[]; recommended: string[]; fetchedAt: number }

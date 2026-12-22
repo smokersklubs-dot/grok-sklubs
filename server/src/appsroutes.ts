@@ -46,7 +46,7 @@ function journalFor(userId: string, prefixes: string[], names: Map<string, strin
 
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent" && !b.hidden);
 const appsOn = (b: BotRecord) => !(b.disabledTools ?? []).includes("apps");
-const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/\/+$/, ""); } catch { return ""; } };
+const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/(?<!\/)\/+$/, ""); } catch { return ""; } };
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return null; } };
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 

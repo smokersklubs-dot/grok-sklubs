@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { mustRun } from "./require-env.js";
 
 // L40 (second part): secrets in the windows of apps are blacked out of the « Montre-moi » pictures, and every box is
@@ -11,7 +12,7 @@ process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-appmask-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 process.env.DESKTOP_RESOLUTION = "1280x800x24";
-const { parseWindows, secretWordBoxes, scaleBoxes, SECRET_WINDOW, appSecretBoxes, screenWidth } = await import("../src/teachappmask.js");
+const { parseWindows, secretWordBoxes, scaleBoxes, SECRET_WINDOW, appSecretBoxes, screenHeight, screenWidth } = await import("../src/teachappmask.js");
 
 /** One OCR word: [line, left, top, width, text]. */
 const word = (line: number, left: number, text: string) => `5\t1\t1\t1\t${line}\t1\t${left}\t${line * 30}\t${text.length * 10}\t20\t95\t${text}`;
@@ -112,6 +113,26 @@ test("L40: a window that cannot be read is hidden whole; a secret store's window
   assert.equal(calls.filter((c) => c.includes("tesseract")).length, 1, "OCR tried for the editor only (not the browser, not KeePassXC)");
 });
 
+test("when the windows cannot be listed, the whole screen is hidden", async () => {
+  const whole = [[0, 0, screenWidth(), screenHeight()]];
+  type Run = Parameters<typeof appSecretBoxes>[1];
+  assert.deepEqual(await appSecretBoxes("bot-x", (async () => { throw new Error("docker does not answer"); }) as unknown as Run), whole);
+  assert.deepEqual(await appSecretBoxes("bot-x", (async () => ({ code: 137, stdout: Buffer.alloc(0), stderr: "" })) as unknown as Run), whole);
+  assert.deepEqual(await appSecretBoxes("bot-x", (async () => ({ code: 0, stdout: Buffer.alloc(0), stderr: "" })) as unknown as Run), [], "no window open");
+});
+
+test("every reading of a picture on a bot's computer runs on one thread and ends on its own", () => {
+  // Several at once, each with as many threads as the server has processors, never end on the few a computer is given;
+  // and stopping « docker exec » leaves the program running in the computer.
+  const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
+  const runs = ["teachappmask.ts", "media.ts", "agent/imageocr.ts"].map((f) => {
+    const lines = readFileSync(path.join(src, f), "utf8").split("\n").filter((l) => /tesseract (?:stdin|"\$tmp)/.test(l) && !/^\s*\*/.test(l));
+    assert.equal(lines.length, 1, f);
+    return lines[0];
+  });
+  for (const line of runs) assert.match(line, /OMP_THREAD_LIMIT=1 timeout --foreground -k 2 \d+ tesseract /, "in the group of the tool's own time limit, which must stop it too");
+});
+
 // On a real bot computer (Docker and the desktop image), when available.
 const { docker } = await import("../src/linux.js");
 const dockerUp = (await docker(["info"], { timeoutMs: 8000 }).catch(() => ({ code: 1 }))).code === 0;
@@ -141,7 +162,7 @@ test("L40: on the bot's computer, a terminal showing a password and a key gets t
     return result;
   };
   for (let i = 0; i < 20 && (ocr ? boxes.length < 2 : !boxes.length); i++) { await new Promise((r) => setTimeout(r, 700)); boxes = await appSecretBoxes(bot.id, traceOcr); }
-  const seen = ocr ? (await docker(["exec", n, "sh", "-c", "DISPLAY=:1 import -silent -window root png:- | tesseract stdin stdout -l fra+eng 2>/dev/null"])).stdout.toString().replace(/\s+/g, " ").slice(0, 300) : "";
+  const seen = ocr ? (await docker(["exec", n, "sh", "-c", "DISPLAY=:1 import -silent -window root png:- | OMP_THREAD_LIMIT=1 timeout -k 2 60 tesseract stdin stdout -l fra+eng 2>/dev/null"])).stdout.toString().replace(/\s+/g, " ").slice(0, 300) : "";
   // When it fails, say what the window list held (wmctrl -lG): the mask only reads inside listed windows.
   const wins = boxes.length >= 2 ? "" : (await docker(["exec", n, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>&1; echo wm=$(pgrep -c openbox); tail -c 300 /tmp/openbox.log 2>/dev/null"])).stdout.toString().replace(/\s+/g, " ").slice(0, 400);
   if (ocr) assert.ok(boxes.length >= 2 && boxes.length <= 6 && boxes.every((b) => b[2] < 500), `the password and the key, word by word: ${JSON.stringify(boxes)} (OCR read: ${seen}) (windows: ${wins}) (cropped OCR TSV: ${cropOcr})`);

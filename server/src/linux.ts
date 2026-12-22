@@ -9,7 +9,8 @@ import type { ElementAnswer, ElementRequest, ElementSnapshot } from "./screen-el
 import type { HeldDownload } from "./browser-downloads.js";
 import { BROWSER_PY, browserTrouble, dialogWords, tabNote, type BrowserAnswer, type GuardedClick } from "./browser-cdp.js";
 import { refreshImageSandbox, sandboxRunArgs, sandboxSpec } from "./browsersandbox.js";
-import { assertDiskRoomForComputer } from "./computerguard.js";
+import { assertDiskRoomForComputer, assertDiskRoomToWake } from "./computerguard.js";
+import { INSTALL_LABEL, installId, OWNER_COLUMNS, ownerOf } from "./installowner.js";
 
 /**
  * A real Linux computer per bot: one container each, with a graphical desktop, a browser, a terminal
@@ -74,7 +75,7 @@ const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
  * (sharedcomputers.ts). Container and home volume are named after the key.
  */
 const nameOf = (key: string) => `sklubot-${safeId(key)}`;
-const volumeOf = (key: string) => `sklubot-home-${safeId(key)}`;
+export const volumeOf = (key: string) => `sklubot-home-${safeId(key)}`;
 
 // ── Which computer a bot uses (Part B: shared computers) ─────────────────────
 export interface ComputerAllocator {
@@ -128,7 +129,7 @@ export async function linuxReady(): Promise<{ ok: boolean; reason: string }> {
  * When Sklubot runs in a container, that folder only exists inside a Docker volume, so the same
  * sub-folder of that volume is mounted instead.
  */
-function libraryMount(workspace: string, dst = "/root/files", readonly = false): string[] {
+export function libraryMount(workspace: string, dst = "/root/files", readonly = false): string[] {
   if (!config.dataVolume) return ["-v", `${workspace}:${dst}${readonly ? ":ro" : ""}`];
   const sub = path.relative(config.dataDir, workspace).split(path.sep).join("/");
   return ["--mount", `type=volume,src=${config.dataVolume},dst=${dst},volume-subpath=${sub}${readonly ? ",readonly" : ""}`];
@@ -159,9 +160,14 @@ const startForwarder = (key: string) => config.botLink !== "socket" ? Promise.re
  * The computers' network in "socket" mode: a bridge whose containers cannot reach each other
  * (`com.docker.network.bridge.enable_icc=false`), with a fixed interface name so the optional host firewall rules of
  * deploy/install.sh can name it (`com.docker.network.bridge.name`) — both are documented bridge driver options:
- * https://docs.docker.com/engine/network/drivers/bridge/#options. Sklubot's server is not on it. Made once if missing.
+ * https://docs.docker.com/engine/network/drivers/bridge/#options. Sklubot's server is not on it. Made if missing: at
+ * start-up, and when a computer finds it gone (wake). Callers at the same moment share one attempt.
  */
-export async function ensureBotsNetwork(): Promise<string | null> {
+let ensuringNetwork: Promise<string | null> | null = null;
+export const ensureBotsNetwork = (): Promise<string | null> => (ensuringNetwork ??= makeBotsNetwork().finally(() => { ensuringNetwork = null; }));
+/** Docker's words when a container's network was removed since (a clean-up): a container keeps the id of the network it was made on. */
+const networkGone = (stderr: string) => /\bnetwork \S+ not found\b/.test(stderr);
+async function makeBotsNetwork(): Promise<string | null> {
   if (config.botLink !== "socket") return null;
   const name = config.botsNetwork;
   const r = await docker(["network", "inspect", name, "--format", "{{json .Options}}"], { timeoutMs: 10_000 });
@@ -169,7 +175,7 @@ export async function ensureBotsNetwork(): Promise<string | null> {
     let opts: Record<string, string> = {};
     try { opts = JSON.parse(r.stdout.toString("utf8")) ?? {}; } catch { /* unreadable */ }
     return opts["com.docker.network.bridge.enable_icc"] === "false" ? null
-      : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs, and Sklubot makes it again.`;
+      : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs: Sklubot makes it again, and puts each computer back on it at its next start, its files kept.`;
   }
   const made = await docker(["network", "create", "--driver", "bridge", "-o", "com.docker.network.bridge.enable_icc=false", "-o", "com.docker.network.bridge.name=sklubot-bots", "--label", "sklubot=bots", name], { timeoutMs: 20_000 });
   if (made.code !== 0) throw new Error(`could not create the bots' network ${name}: ${made.stderr.trim().slice(0, 300)}`);
@@ -343,7 +349,7 @@ function note(key: string, userId: string, power: Power): Machine {
 /** Computers being put to sleep right now: they no longer count as awake, and nobody picks them twice. */
 const stopping = new Set<string>();
 /** Computers allowed to wake (room was made for them) that are still starting: they count as awake already. */
-const reserved = new Set<string>();
+const reserved = new Map<string, string>(); // key → its account
 
 /** Told just before a computer goes to sleep or is wiped: what runs in it stops (local tool servers, localtools.ts), per bot. */
 const stoppingListeners: ((botId: string) => void)[] = [];
@@ -364,9 +370,10 @@ async function sleepMachine(key: string) {
 /** Hosted mode (hosted.ts): how many computers an account may keep awake, and the error when they are all busy. */
 let awakeLimitOf: (userId: string) => { max: number; error: () => Error } | null = () => null;
 export const setAwakeLimit = (fn: typeof awakeLimitOf) => { awakeLimitOf = fn; };
-/** L95 (computerhours.ts): an account past its computer hours gets this error instead of a computer that is asleep. */
-let wakeGate: (userId: string) => Error | null = () => null;
-export const setWakeGate = (fn: typeof wakeGate) => { wakeGate = fn; };
+/** Why an account may not start a computer that is asleep, asked in turn: its hours of the month (L95, computerhours.ts), its storage (computerdisk.ts). */
+type WakeGate = (userId: string) => Error | null | Promise<Error | null>;
+const wakeGates = new Map<string, WakeGate>();
+export const setWakeGate = (name: string, fn: WakeGate) => { wakeGates.set(name, fn); };
 /** Computers allowed to start under an account's own limit, not running yet (key → account). */
 const accountReserved = new Map<string, string>();
 
@@ -486,10 +493,10 @@ const claimed = () => { for (const [id, c] of claims) if (c.until < Date.now()) 
 /** For tests: how often a computer waiting for a place on the server looks again. */
 export const serverTiming = { stepMs: 1000 };
 
-type Awake = { key: string; busy: number; lastUsedAt: number; userId?: string };
+type Awake = { key: string; busy: number; lastUsedAt: number; userId?: string; startingFor?: string };
 const serverAwake = (key: string): Awake[] => [
   ...[...machines.values()].filter((m) => m.power === "running" && !stopping.has(m.key) && m.key !== key),
-  ...[...reserved].filter((id) => id !== key).map((id) => ({ key: id, busy: 1, lastUsedAt: 0 })),
+  ...[...reserved].filter(([id]) => id !== key).map(([id, startingFor]) => ({ key: id, busy: 1, lastUsedAt: 0, startingFor })),
 ];
 const operatorPc = (m: Awake) => !!m.userId && operatorOf(m.userId);
 /** Busy for the server: a call or a hold in it, or a task running for one of the bots it serves (never interrupted, even between two calls). */
@@ -499,8 +506,34 @@ const countOf = (userId: string, list: Awake[]) => list.filter((m) => m.userId =
 const lendable = (list: Awake[]) => list
   .filter((m) => !serverBusy(m) && !(operatorPc(m) && countOf(m.userId!, list) <= 1))
   .sort((x, y) => Number(operatorPc(y)) - Number(operatorPc(x)) || x.lastUsedAt - y.lastUsedAt);
-/** Whether a computer of this customer could get a place on the server now (accountcomputers.ts: its card goes on by itself). */
-export const serverHasRoomFor = (_userId: string) => { const list = serverAwake(""); return list.length < config.maxDesktops || lendable(list).length > 0; };
+/** Hosted mode: the accounts on the free plan with a computer of their own, and how many places they may take together (freeshare.ts). */
+let freeShare: { on: (userId: string) => boolean; max: () => number } = { on: () => false, max: () => Infinity };
+export const setFreeShare = (s: typeof freeShare) => { freeShare = s; };
+const freePc = (m: Awake) => freeShare.on(m.userId ?? m.startingFor ?? "");
+/** The free plan's places are all taken, for an account on it: only an idle computer of the free plan can make room. */
+const freeFull = (userId: string, list: Awake[]) => freeShare.on(userId) && list.filter(freePc).length >= freeShare.max();
+const lendableTo = (userId: string, list: Awake[]) => { const full = freeFull(userId, list); return lendable(list).filter((m) => !full || freePc(m)); };
+/** The paying accounts' computers waiting for a place: one of the free plan lets them go first. */
+const payingWaiting = new Set<string>();
+/**
+ * How many computers of this account could get a place on the server now, as serverRoom decides (accountcomputers.ts: its
+ * card goes on by itself). An account on the free plan: never past the free plan's own share, and after the paying ones.
+ */
+export function serverPlacesFor(userId: string): number {
+  const list = serverAwake(""), first = !operatorOf(userId) || countOf(userId, list) === 0;
+  if (!first && (firstWaiting.size > 0 || claimed())) return 0; // an operator's extra computer: after the customers
+  const places = Math.max(0, config.maxDesktops - list.length) + (first ? lendable(list) : list.filter((m) => !serverBusy(m))).length;
+  if (!freeShare.on(userId)) return places;
+  if (payingWaiting.size > 0) return 0;
+  return Math.min(places, Math.max(0, freeShare.max() - list.filter(freePc).length) + lendable(list).filter(freePc).length);
+}
+export class FreePlanBusyError extends ComputersBusyError {
+  readonly freePlan = true;
+  constructor(max: number) {
+    super(max);
+    this.message = `The computers this service keeps for the free plan (${max} at a time) are all busy right now, and a busy computer is never put to sleep. Nothing was done on the computer. Try again in a few minutes.`;
+  }
+}
 
 /** Every computer is busy, an operator's extra one among them: it is lent to this customer as soon as its task ends. */
 export class LendPendingError extends ComputersBusyError {
@@ -518,19 +551,24 @@ export class LendPendingError extends ComputersBusyError {
  * waits first in line, and an operator's extra request waits behind it, so the operator's 2nd..Nth computer goes to the
  * customer as soon as its task ends. The operator always keeps one. Past the wait, a customer gets LendPendingError when
  * an operator's extra computer is what holds it up (its card keeps its place and goes on by itself), else the usual one.
+ * In hosted mode the free plan's accounts take part of the places only (freeshare.ts), after the paying ones.
  */
 async function serverRoom(key: string, userId: string) {
   const customer = !operatorOf(userId);
   const first = customer || countOf(userId, serverAwake(key)) === 0;
-  if (first) firstWaiting.add(key);
+  const free = freeShare.on(userId);
+  // Held up by the free plan's own share, it does not hold the operators' extra computers up.
+  if (first && !freeFull(userId, serverAwake(key))) firstWaiting.add(key);
+  if (customer && !free) payingWaiting.add(key);
   try {
     await makeRoom<Awake>({
       max: config.maxDesktops, waitMs: config.computerWaitMs, stepMs: serverTiming.stepMs,
       awake: () => serverAwake(key),
-      myTurn: () => first || (firstWaiting.size === 0 && !claimed()),
+      myTurn: () => (first || (firstWaiting.size === 0 && !claimed())) && !(free && payingWaiting.size),
+      full: (list) => freeFull(userId, list),
       isBusy: serverBusy,
-      victims: first ? lendable : undefined,
-      take: () => { reserved.add(key); if (customer) for (const [id, c] of claims) if (c.userId === userId) claims.delete(id); },
+      victims: first ? (list) => lendableTo(userId, list) : undefined,
+      take: () => { reserved.set(key, userId); if (customer) for (const [id, c] of claims) if (c.userId === userId) claims.delete(id); },
       pick: (m) => {
         stopping.add(m.key);
         if (customer && operatorPc(m)) { try { lentNotice(allocator.members(m.key), m.userId!); } catch (err) { console.error("[computer lent]", err); } }
@@ -539,9 +577,10 @@ async function serverRoom(key: string, userId: string) {
     });
   } catch (err) {
     const list = serverAwake(key);
+    if (err instanceof ComputersBusyError && freeFull(userId, list)) throw new FreePlanBusyError(freeShare.max());
     if (err instanceof ComputersBusyError && customer && list.some((m) => operatorPc(m) && countOf(m.userId!, list) > 1)) throw new LendPendingError(config.maxDesktops, userId);
     throw err;
-  } finally { firstWaiting.delete(key); }
+  } finally { firstWaiting.delete(key); payingWaiting.delete(key); }
 }
 
 /**
@@ -558,6 +597,8 @@ export async function makeRoom<T extends { busy: number; lastUsedAt: number }>(o
   max: number; awake: () => T[]; take: () => void; pick: (victim: T) => void; free: (victim: T) => Promise<void>; waitMs: number; stepMs?: number;
   /** D-23: a caller in a line waits while it is not its turn (never takes or evicts before the ones ahead of it). */
   myTurn?: () => boolean;
+  /** No place for this caller although the limit is not reached: it can only take the place of a victim. */
+  full?: (awake: T[]) => boolean;
   /** D-23: what counts as busy (default: `busy > 0`); a busy one is never put to sleep. */
   isBusy?: (m: T) => boolean;
   /** D-23: told at each look while the caller waits (the awake ones). */
@@ -569,7 +610,7 @@ export async function makeRoom<T extends { busy: number; lastUsedAt: number }>(o
   for (;;) {
     const awake = o.awake();
     const turn = o.myTurn?.() ?? true;
-    if (turn && awake.length < o.max) { o.take(); return; }
+    if (turn && awake.length < o.max && !o.full?.(awake)) { o.take(); return; }
     const victim = !turn ? undefined : o.victims ? o.victims(awake)[0] : [...awake].sort((a, b) => a.lastUsedAt - b.lastUsedAt).find((m) => !(o.isBusy ? o.isBusy(m) : m.busy > 0));
     if (victim) { o.pick(victim); o.take(); await o.free(victim); return; }
     if (Date.now() >= deadline) throw new ComputersBusyError(o.max);
@@ -605,8 +646,24 @@ async function quotaArgs(): Promise<string[]> {
   return quotaSupport ? ["--storage-opt", `size=${config.desktopDiskQuota}`] : [];
 }
 
+/**
+ * A container's log (what is written to its first program's output) is a file of the server that `docker ps --size` leaves
+ * out, and Docker's default driver never cuts it: "max-size: the maximum size of the log before it is rolled … Defaults to
+ * -1 (unlimited)" (docs.docker.com/engine/logging/drivers/json-file/#options). « local » cuts it by itself; the others
+ * write to the host's own journal.
+ */
+let logDriver: string | null = null;
+async function logArgs(): Promise<string[]> {
+  if (logDriver === null) {
+    const r = await docker(["info", "--format", "{{.LoggingDriver}}"], { timeoutMs: 10_000 });
+    if (r.code !== 0) return [];
+    logDriver = r.stdout.toString("utf8").trim();
+  }
+  return logDriver === "json-file" ? ["--log-opt", "max-size=10m"] : [];
+}
+
 /** The docker run arguments of a computer (exported for tests). */
-export function computerRunArgs(key: string, o: { libraries: { dir: string; dst: string }[]; team: string | null; quota: string[] }): string[] {
+export function computerRunArgs(key: string, o: { libraries: { dir: string; dst: string }[]; team: string | null; quota: string[]; log?: string[] }): string[] {
   const lim = runLimitsOf(key) ?? { memory: config.desktopMemory, cpus: config.desktopCpus };
   return [
     "run", "-d", "--name", nameOf(key), "--hostname", "computer", "--init",
@@ -617,7 +674,9 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     ...(config.botLink === "socket" ? ["--network", config.botsNetwork] : config.desktopNetwork ? ["--network", config.desktopNetwork] : ["--add-host", "host.docker.internal:host-gateway"]),
     // L10: --memory-swap equal to --memory: no swap on top of the memory limit ("If --memory-swap is set to the same
     // value as --memory … the container does not have access to swap", docs.docker.com/engine/containers/resource_constraints/).
-    "--memory", lim.memory, "--memory-swap", lim.memory, "--cpus", String(lim.cpus), "--shm-size", "1g", "--pids-limit", "2048",
+    // --cpu-shares (same page): only when the processor is short, a computer comes after the server (1024, the default)
+    // and the voice (512 in the Compose files), so a build in a computer does not cut a call. Computers made before keep theirs.
+    "--memory", lim.memory, "--memory-swap", lim.memory, "--cpus", String(lim.cpus), "--cpu-shares", "256", "--shm-size", "1g", "--pids-limit", "2048",
     // Only the privileges a desktop, a browser and package installs need (checked one by one: Xvfb,
     // Chromium, x11vnc, apt-get, sudo, su all work with these). No device nodes, raw sockets, chroot or
     // file capabilities, and no way to gain privileges through setuid programs.
@@ -625,17 +684,27 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     // L48: the seccomp profile that lets Chromium's own sandbox start, for an image that uses it (browsersandbox.ts).
     ...sandboxRunArgs(),
     ...(config.desktopRuntime ? ["--runtime", config.desktopRuntime] : []),
-    ...o.quota,
+    ...o.quota, ...(o.log ?? []),
     "-e", `SCREEN_RES=${config.desktopResolution}`,
     "-e", `KEYBOARD=${config.desktopKeyboard}`,
     "-v", `${volumeOf(key)}:/root`,
     ...o.libraries.flatMap((l) => libraryMount(l.dir, l.dst)),
     ...(o.team ? libraryMount(o.team, "/root/team") : []),
     ...linkMount(key),
-    "--label", "sklubot=desktop", "--label", `${TEAM_LABEL}=${o.team ? "1" : "0"}`, "--label", `${SPEC_LABEL}=${specOf(key)}`,
+    "--label", "sklubot=desktop", "--label", `${TEAM_LABEL}=${o.team ? "1" : "0"}`, "--label", `${SPEC_LABEL}=${specOf(key)}`, "--label", `${INSTALL_LABEL}=${installId()}`,
     ...(allocator.isShared(key) ? ["--label", "sklubot.shared=1"] : []),
     config.desktopImage,
   ];
+}
+
+/** The bots' network is there again and the stopped container tied to the lost one goes: never its volumes (no -v), never one that runs (no -f). */
+async function leaveLostNetwork(key: string) {
+  const problem = await ensureBotsNetwork();
+  if (problem) console.error(`[computers] ${problem}`);
+  const rm = await docker(["rm", nameOf(key)], { timeoutMs: 30_000 });
+  if (rm.code !== 0 && !/No such container/i.test(rm.stderr)) throw new Error(`could not put the computer back on the bots' network: ${rm.stderr.trim().slice(0, 300)}`);
+  dressedWith.delete(key);
+  console.log(`[computers] ${nameOf(key)}: its network was gone, the computer is made again on the new one (home folder kept)`);
 }
 
 /** Makes sure the computer is on. Only a few may run at once; the least recently used idle one goes to sleep. */
@@ -681,31 +750,46 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
       if (power !== "running") {
         // Load fix 3: a NEW computer (no container, no home volume yet) is not made when the disk is nearly full.
         if (power === "absent" && (await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 })).code !== 0) assertDiskRoomForComputer();
-        const refused = wakeGate(userId);
-        if (refused) throw refused;
+        else assertDiskRoomToWake(); // an existing one goes on writing as soon as it is on
+        for (const gate of wakeGates.values()) { const refused = await gate(userId); if (refused) throw refused; }
         // The account's own share first (D-23, see accountRoom), then the server's limit.
         await accountRoom(key, userId);
         // The server's limit (awake: running and not being put to sleep, plus the others already allowed to start), customers first (serverRoom).
         await serverRoom(key, userId);
       }
+      if (wipedStarting.has(key)) throw new ComputerWipedError();
       if (power === "asleep") {
         const r = await docker(["start", nameOf(key)], { timeoutMs: 60_000 });
-        if (r.code !== 0) throw new Error(`could not wake the computer: ${r.stderr.trim().slice(0, 300)}`);
-      } else if (power === "absent") {
+        if (r.code !== 0) {
+          if (!networkGone(r.stderr)) throw new Error(`could not wake the computer: ${r.stderr.trim().slice(0, 300)}`);
+          // Its network was removed while it slept: this container can never start again, even once a network of the same
+          // name is back. Made again below on the network of now: its home volume (/root) and its library are kept.
+          await leaveLostNetwork(key);
+          note(key, userId, "absent");
+          power = "absent";
+        }
+      }
+      if (power === "absent") {
         const libraries = allocator.isShared(key)
           // A shared computer mounts the library of each bot that uses it, side by side; /root/files points at the one
           // of the bot driving it (pointFilesAt).
           ? allocator.members(key).map((botId) => ({ dir: workspaceOfBot(botId), dst: `/root/libraries/${safeId(botId)}` }))
           : [{ dir: workspace ?? workspaceOfBot(allocator.members(key)[0] ?? key), dst: "/root/files" }];
-        const quota = await quotaArgs();
-        let r = await docker(computerRunArgs(key, { libraries, team, quota }), { timeoutMs: 120_000 });
+        const quota = await quotaArgs(), log = await logArgs();
+        let r = await docker(computerRunArgs(key, { libraries, team, quota, log }), { timeoutMs: 120_000 });
         if (r.code !== 0 && quota.length && /storage.?opt|quota|size/i.test(r.stderr)) {
           // The driver refused the size limit after all (no pquota on the xfs mount…): never tried again.
           quotaSupport = false;
           console.log(`[computers] the storage driver refused --storage-opt size (${r.stderr.trim().slice(0, 200)}): computers are made without a disk limit.`);
           await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
-          r = await docker(computerRunArgs(key, { libraries, team, quota: [] }), { timeoutMs: 120_000 });
+          r = await docker(computerRunArgs(key, { libraries, team, quota: [], log }), { timeoutMs: 120_000 });
         }
+        if (r.code !== 0 && networkGone(r.stderr)) {
+          await leaveLostNetwork(key); // Docker leaves the container it could not start
+          r = await docker(computerRunArgs(key, { libraries, team, quota: quotaSupport ? quota : [], log }), { timeoutMs: 120_000 });
+        }
+        // Wiped meanwhile: erased even when it could not start (its folders are gone): Docker leaves the container and volume it had made.
+        if (wipedStarting.has(key)) { await eraseComputer(key); throw new ComputerWipedError(); }
         if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
         madeWith.set(key, spec);
         // Made without the team folder after having had it: the empty folder its mount left in the home volume goes
@@ -727,7 +811,7 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
       throw new Error("the computer started but its screen did not come up");
     })();
     starting.set(key, pending);
-    pending.finally(() => { starting.delete(key); reserved.delete(key); accountReserved.delete(key); }).catch(() => {});
+    pending.finally(() => { starting.delete(key); wipedStarting.delete(key); reserved.delete(key); accountReserved.delete(key); }).catch(() => {});
   }
   await pending;
   const m = note(key, userId, "running");
@@ -1119,12 +1203,31 @@ export class SharedComputerInUseError extends Error {
   constructor() { super("This shared computer is being used by another bot right now. Try again when it has finished."); this.name = "SharedComputerInUseError"; }
 }
 
+/** Computers wiped while their start was still under way (waiting for room, or being made): that start gives up. */
+const wipedStarting = new Set<string>();
+class ComputerWipedError extends Error {
+  constructor() { super("This computer was wiped while it was starting. Try again: a fresh one is made."); this.name = "ComputerWipedError"; }
+}
+
+/** Told once a computer's home volume is deleted (computerdisk.ts: it takes no room any more). */
+let erased: (key: string) => void = () => {};
+export const onComputerErased = (fn: typeof erased) => { erased = fn; };
+/** Deletes a computer's container and home volume. */
+async function eraseComputer(key: string) {
+  await docker(["rm", "-f", checkName(key), nameOf(key)], { timeoutMs: 30_000 }); // a measure under way would keep the volume in use
+  const gone = await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
+  // Said in the server's log, so that a home volume Docker did not delete can still be found and removed by hand.
+  if (gone.code !== 0) console.error(`[computers] the volume ${volumeOf(key)} was not deleted: ${gone.stderr.trim().slice(0, 200) || "no answer from Docker"}`);
+  else erased(key);
+}
+
 async function destroyKey(key: string) {
   const m = machines.get(key);
   if (allocator.isShared(key) && (m?.busy ?? 0) > 0) throw new SharedComputerInUseError();
+  // A start under way would otherwise make the computer again behind this, for a bot or an account that may be gone.
+  if (starting.has(key)) wipedStarting.add(key);
   tellStopping(key);
-  await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
-  await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
+  await eraseComputer(key);
   machines.delete(key);
   powerSeen.delete(key);
   dressedWith.delete(key);
@@ -1172,13 +1275,16 @@ export async function diskScript(botId: string, workspace: string, script: strin
   if ((await powerOfKey(key)) === "running") return docker(["exec", nameOf(key), "sh", "-c", script, "sh", ...args], { timeoutMs, maxBytes: 2_000_000 });
   const vol = await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 });
   if (vol.code !== 0) return null;
-  return docker([
-    "run", "--rm", "--network", "none", "--memory", "256m", "--pids-limit", "256",
-    "--cap-drop", "ALL", ...COMPUTER_CAPS.flatMap((cap) => ["--cap-add", cap]), "--security-opt", "no-new-privileges",
-    "-v", `${volumeOf(key)}:/root`, ...libraryMount(workspace), "--label", "sklubot=disk-check",
-    "--entrypoint", "sh", config.desktopImage, "-c", script, "sh", ...args,
-  ], { timeoutMs, maxBytes: 2_000_000 });
+  return diskBox(["-v", `${volumeOf(key)}:/root`, ...libraryMount(workspace)], "sh", ["-c", script, "sh", ...args], timeoutMs);
 }
+/** The container that measures a computer's home volume (computerdisk.ts): named, so that a wipe can end it. */
+export const checkName = (key: string) => `sklubot-check-${safeId(key)}`;
+/** One program of the desktop image in a throwaway container that only sees `mounts` (no network, a computer's reduced privileges). */
+export const diskBox = (mounts: string[], entrypoint: string, args: string[], timeoutMs = 120_000): Promise<Exec> => docker([
+  "run", "--rm", "--network", "none", "--memory", "256m", "--pids-limit", "256",
+  "--cap-drop", "ALL", ...COMPUTER_CAPS.flatMap((cap) => ["--cap-add", cap]), "--security-opt", "no-new-privileges",
+  ...mounts, "--label", "sklubot=disk-check", "--entrypoint", entrypoint, config.desktopImage, ...args,
+], { timeoutMs, maxBytes: 2_000_000 });
 
 /** See linuxScreen.hold. A computer not known yet (never woken by this server) has nothing to hold. */
 export function holdMachine(botId: string): () => void {
@@ -1199,19 +1305,21 @@ export const machineInfo = (key: string) => machines.get(key) ?? null;
 /**
  * After a restart, find the computers that already exist so the app shows them correctly. `owners`: each computer's key
  * (a bot's id, or a shared computer's id) and its account. Their sockets are opened again (H2): a running computer's
- * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake).
+ * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake). False when Docker
+ * did not give the list.
  */
-export async function adoptMachines(owners: Map<string, string>) {
-  const r = await docker(["ps", "-a", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}\t{{.State}}"], { timeoutMs: 10_000 });
+export async function adoptMachines(owners: Map<string, string>): Promise<boolean> {
+  const r = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
   const byName = new Map([...owners.keys()].map((key) => [nameOf(key), key]));
   for (const line of r.stdout.toString("utf8").split("\n")) {
-    const [name, state] = line.split("\t");
+    const [name, state, label, mounts] = line.split("\t");
     const key = byName.get(name);
-    if (!key) continue;
+    if (!key || ownerOf(label, mounts) === "elsewhere") continue; // a copy of another installation's database knows its bots too
     note(key, owners.get(key)!, state === "running" ? "running" : "asleep");
     if (state === "running") await ensureLink(key).catch((err) => console.error(`[bot link ${key}]`, (err as Error).message));
   }
-  if (r.code === 0) adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
+  if (r.code !== 0) return false;
+  return adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
 }
 
 export function sweepIdleMachines() {
@@ -1249,14 +1357,20 @@ export async function pruneLongAsleep(days: number, max = 3): Promise<{ key: str
   }
   const out: { key: string; userId: string }[] = [];
   for (const { m } of aged.sort((a, b) => a.at - b.at).slice(0, max)) {
-    if (m.busy > 0 || starting.has(m.key)) continue;
-    const rm = await docker(["rm", nameOf(m.key)], { timeoutMs: 30_000 }); // no -f, no -v: a running one is refused, volumes stay
-    if (rm.code !== 0) continue;
-    dressedWith.delete(m.key);
-    note(m.key, m.userId, "absent");
+    if (m.busy > 0 || !(await dropContainer(m.key))) continue;
     out.push({ key: m.key, userId: m.userId });
   }
   return out;
+}
+/** Removes a stopped computer's container; its home volume and library stay, and it is made again from the image on its next use. */
+export async function dropContainer(key: string): Promise<boolean> {
+  const m = machines.get(key);
+  if (!m || starting.has(key)) return false;
+  const rm = await docker(["rm", nameOf(key)], { timeoutMs: 30_000 }); // no -f, no -v: a running one is refused, volumes stay
+  if (rm.code !== 0) return false;
+  dressedWith.delete(key);
+  note(key, m.userId, "absent");
+  return true;
 }
 
 export async function sleepBiggestIdle(): Promise<{ key: string; userId: string; bytes: number } | null> {

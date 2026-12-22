@@ -71,13 +71,25 @@ export function paddleKeys(): PaddleKeys | null {
   return { env: env("PADDLE_ENV") as PaddleEnv, apiKey: env("PADDLE_API_KEY"), webhookSecret: env("PADDLE_WEBHOOK_SECRET"), clientToken: env("PADDLE_CLIENT_TOKEN"), productId: env("PADDLE_PRODUCT_ID") };
 }
 
+/** Monthly plans (subscriptions.ts): their own Paddle product, and whether they can be paid online on this server. */
+export const subscriptionProductId = () => /^pro_[a-z\d]{26}$/.test(process.env.PADDLE_SUBSCRIPTION_PRODUCT_ID ?? "") ? process.env.PADDLE_SUBSCRIPTION_PRODUCT_ID! : "";
+export const subscriptionsOn = () => process.env.PADDLE_SUBSCRIPTIONS === "1" && !!paddleKeys() && !!subscriptionProductId();
+
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 let fetcher: Fetch = (url, init) => fetch(url, init);
 /** Tests: a fake Paddle (null puts the real fetch back). */
 export const _setPaddleFetch = (fn: Fetch | null) => { fetcher = fn ?? ((url, init) => fetch(url, init)); };
 
-export interface PaddleTransaction { id: string; status?: string; checkout?: { url: string | null } | null; custom_data?: Record<string, unknown> | null; currency_code?: string; details?: { totals?: { total?: string; currency_code?: string } } }
-export class PaddleError extends Error { constructor(public status: number, message: string) { super(message); this.name = "PaddleError"; } }
+export interface PaddleTransaction { id: string; status?: string; subscription_id?: string | null; checkout?: { url: string | null } | null; custom_data?: Record<string, unknown> | null; currency_code?: string; details?: { totals?: { total?: string; currency_code?: string } } }
+/** `answered`: the HTTP status of Paddle's own error answer. `transactionId`: a transaction that exists all the same. */
+export class PaddleError extends Error {
+  constructor(public status: number, message: string, public readonly known: { answered?: number; transactionId?: string } = {}) { super(message); this.name = "PaddleError"; }
+}
+/** The answers that say Paddle refused the request and created nothing (https://developer.paddle.com/api-reference/about/errors).
+ *  Anything else — no answer, 408, 5xx, an unreadable answer — leaves open whether the request was handled. */
+const REFUSALS = new Set([400, 401, 403, 404, 422, 429]);
+export const refusedBy = (error: unknown): number | null =>
+  error instanceof PaddleError && !error.known.transactionId && REFUSALS.has(error.known.answered ?? 0) ? error.known.answered! : null;
 
 /** Cancel only our initial unpaid checkout; no refund or subscription cancellation is performed.
  * https://developer.paddle.com/api-reference/transactions/update-transaction/
@@ -100,6 +112,34 @@ export async function cancelUnpaidTransaction(transactionId: string): Promise<vo
   try { if (await confirmed(await fetcher(url, { method: "GET", headers, signal: AbortSignal.timeout(15_000) }))) return; }
   catch { /* Keep the local binding when the provider's final state is unknown. */ }
   throw new PaddleError(502, "Payment cancellation is not confirmed.");
+}
+
+/**
+ * The transactions created between two moments, every page read. Used to find what became of a payment request whose
+ * answer was lost: an incomplete list throws, so that "not in the list" always means "does not exist".
+ * https://developer.paddle.com/api-reference/transactions/list-transactions — GET /transactions, `created_at[GTE]` and
+ *   `created_at[LTE]` (RFC 3339), `per_page` (30 at most); each transaction carries `custom_data`, `status` and
+ *   `subscription_id`. API key permission: `transaction.read`.
+ * https://developer.paddle.com/api-reference/about/pagination — `meta.pagination.has_more`, and `next`: the address of the
+ *   next page, with the same filters (given on the last page too).
+ */
+export async function transactionsCreatedBetween(from: number, to: number): Promise<PaddleTransaction[]> {
+  const keys = paddleKeys();
+  if (!keys) throw new PaddleError(503, "Paddle is not configured.");
+  const base = `${PADDLE_API[keys.env]}/transactions`, found: PaddleTransaction[] = [];
+  let url = `${base}?${new URLSearchParams({ "created_at[GTE]": new Date(from).toISOString(), "created_at[LTE]": new Date(to).toISOString(), per_page: "30" })}`;
+  for (let page = 0; page < 20; page++) {
+    const res = await fetcher(url, { method: "GET", headers: { authorization: `Bearer ${keys.apiKey}`, accept: "application/json", "paddle-version": "1" }, signal: AbortSignal.timeout(15_000) });
+    const json = await res.json().catch(() => null) as { data?: PaddleTransaction[]; meta?: { pagination?: { has_more?: boolean; next?: string } } } | null;
+    const paging = json?.meta?.pagination;
+    if (!res.ok || !Array.isArray(json?.data) || typeof paging?.has_more !== "boolean") throw new PaddleError(502, `Paddle answered ${res.status} to the list of transactions.`);
+    found.push(...json.data);
+    if (!paging.has_more) return found;
+    // The key goes to Paddle's API and nowhere else.
+    if (typeof paging.next !== "string" || !paging.next.startsWith(`${base}?`)) break;
+    url = paging.next;
+  }
+  throw new PaddleError(502, "Paddle's list of transactions could not be read to the end.");
 }
 
 /** Official API: GET /subscriptions/{subscription_id}; links require Paddle's own email sign-in.
@@ -132,7 +172,8 @@ export async function subscriptionManagementLink(customerId: string, subscriptio
   return url.href;
 }
 
-/** POST /transactions. Throws PaddleError on any answer that is not a transaction with a checkout link. */
+/** POST /transactions. Throws PaddleError on any answer that is not a transaction with a checkout link; the error keeps what
+ *  the answer said: refused (`answered`), or created without a usable link (`transactionId`). */
 export async function createTransaction(body: Record<string, unknown>): Promise<PaddleTransaction> {
   const keys = paddleKeys();
   if (!keys) throw new PaddleError(503, "Paddle is not configured.");
@@ -144,9 +185,11 @@ export async function createTransaction(body: Record<string, unknown>): Promise<
   });
   const json = (await res.json().catch(() => null)) as { data?: PaddleTransaction; error?: { code?: string; detail?: string } } | null;
   const txn = json?.data;
-  if (!res.ok || !txn || typeof txn.id !== "string" || !/^txn_[a-z\d]{26}$/.test(txn.id) || !txn.checkout?.url) {
+  const created = res.ok && typeof txn?.id === "string" && /^txn_[a-z\d]{26}$/.test(txn.id);
+  if (!created || !txn.checkout?.url) {
     // Paddle's error code and detail are about our request (never a secret); kept for the server's log only.
-    throw new PaddleError(502, `Paddle answered ${res.status}${json?.error ? `: ${json.error.code ?? ""} ${json.error.detail ?? ""}`.trimEnd() : ""}`);
+    throw new PaddleError(502, `Paddle answered ${res.status}${json?.error ? `: ${json.error.code ?? ""} ${json.error.detail ?? ""}`.trimEnd() : ""}`,
+      created ? { transactionId: txn.id } : !res.ok && json?.error && typeof json.error === "object" ? { answered: res.status } : {});
   }
   return txn;
 }

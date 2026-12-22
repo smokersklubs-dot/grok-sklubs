@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { MailPresetPicker } from "./MailPresetPicker"; import { presetById, presetFor, type MailPreset } from "../../../server/src/clientshared/mailpresets";
+import { useLinkCode } from "./SecurityLot1"; import { MailPresetPicker } from "./MailPresetPicker"; import { presetById, presetFor, type MailPreset } from "../../../server/src/clientshared/mailpresets";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { relTime } from "../lib/format";
@@ -35,16 +35,18 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, bot.id]);
 
+  const link = useLinkCode();
   const act: Act = async (method, path, body) => {
     setError(null);
+    const linking = method === "PUT" && path.startsWith("/channels/") && path !== "/channels/imap"; // a mailbox is listened to, never the owner's voice
     try {
-      const r = await api<BotChannels | { channels: BotChannels }>(method, `/bots/${enc(bot.id)}${path}`, body);
+      const r = await api<BotChannels | { channels: BotChannels }>(method, `/bots/${enc(bot.id)}${path}`, linking ? { ...(body as object), ...link.body } : body);
       if (alive.current) setView("channels" in r ? r.channels : r);
       return true;
     } catch (err) {
       if (alive.current) setError(errText(err));
       return false;
-    }
+    } finally { if (linking && alive.current) link.clear(); }
   };
 
   return (
@@ -57,6 +59,7 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
           <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
           <Contacts contacts={view.contacts} act={act} />
           <ChannelGroups groups={view.groups ?? []} act={act} botId={bot.id} />
+          {link.field}
           <SlackCard view={view} act={act} botId={bot.id} />
           <DiscordCard view={view} act={act} />
           <MatrixCard view={view} act={act} />

@@ -1,5 +1,6 @@
 import { config } from "./config.js";
 import { q } from "./db.js";
+import { jobMaxMsOf } from "./freeshare.js";
 import { tr } from "./i18n.js";
 import { computerReady, containerName, docker, holdMachine, onComputerStopping } from "./linux.js";
 import type { BotJob } from "./shared.js";
@@ -14,7 +15,7 @@ import { bots, clip, newId, now, paused, users } from "./store.js";
  * rewritten here for a command inside a container.
  *
  * While a job runs its computer is held busy (never put to sleep, linux.ts holdMachine), a job is stopped past
- * JOB_MAX_HOURS, and all of a bot's jobs end when its computer is put to sleep or reset. When a job ends, the bot gets
+ * JOB_MAX_HOURS (sooner on the free plan, freeshare.ts), and all of a bot's jobs end when its computer is put to sleep or reset. When a job ends, the bot gets
  * one message about it (a durable system notice in its queue) — never while it waits on the user's approval or on a
  * spend checkpoint (it is sent once that is settled), and not at all when the bot already read the end with job_output
  * or stopped the job itself.
@@ -222,9 +223,9 @@ export async function pollJobs() {
         const st = states.get(j.id) ?? ["gone"];
         if (st[0] === "exit") { const code = Number(st[1]); jobs.end(j.id, code === 0 ? "done" : "failed", Number.isFinite(code) ? code : null); }
         else if (st[0] === "gone") jobs.end(j.id, "lost", null, "its process ended without an exit code");
-        else if (now() - j.started_at > config.jobMaxMs) {
+        else if (now() - j.started_at > jobMaxMsOf(j.user_id)) {
           await docker(["exec", containerName(botId), "sh", "-c", KILL_SCRIPT, "sh", j.id], { timeoutMs: 15_000 });
-          jobs.end(j.id, "stopped", null, `time limit (${Math.round(config.jobMaxMs / 3_600_000 * 10) / 10} h)`);
+          jobs.end(j.id, "stopped", null, `time limit (${Math.round(jobMaxMsOf(j.user_id) / 3_600_000 * 10) / 10} h)`);
         }
       }
     }

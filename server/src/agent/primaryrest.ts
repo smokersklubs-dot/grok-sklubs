@@ -112,6 +112,26 @@ export function switchLine(locale: Locale | undefined, cause: RestCause, name: s
 }
 export const backLine = (locale: Locale | undefined, name: string, model: string) => fill(byLocale(locale, BACK), { name, model });
 
+type Cause = RestCause | "key" | "slow" | "refused" | "other";
+const CAUSE: LocaleTexts<Record<Cause, string>> = {
+  fr: { limit: "trop de demandes", credit: "plus de crédit", down: "service en panne", key: "clé ou compte refusé", slow: "pas de réponse à temps", refused: "demande refusée", other: "erreur inattendue" },
+  en: { limit: "too many requests", credit: "no credit left", down: "service down", key: "key or account refused", slow: "no answer in time", refused: "request refused", other: "unexpected error" },
+  es: { limit: "demasiadas solicitudes", credit: "sin crédito", down: "servicio caído", key: "clave o cuenta rechazada", slow: "sin respuesta a tiempo", refused: "solicitud rechazada", other: "error inesperado" },
+  de: { limit: "zu viele Anfragen", credit: "kein Guthaben mehr", down: "Dienst ausgefallen", key: "Schlüssel oder Konto abgelehnt", slow: "keine Antwort in der vorgesehenen Zeit", refused: "Anfrage abgelehnt", other: "unerwarteter Fehler" },
+  it: { limit: "troppe richieste", credit: "credito esaurito", down: "servizio non disponibile", key: "chiave o account rifiutato", slow: "nessuna risposta in tempo", refused: "richiesta rifiutata", other: "errore imprevisto" },
+  pt: { limit: "pedidos demais", credit: "sem crédito", down: "serviço fora do ar", key: "chave ou conta recusada", slow: "sem resposta a tempo", refused: "pedido recusado", other: "erro inesperado" },
+  zh: { limit: "请求过多", credit: "余额已用完", down: "服务故障", key: "密钥或账户被拒绝", slow: "未及时响应", refused: "请求被拒绝", other: "意外错误" },
+  ja: { limit: "リクエストが多すぎます", credit: "クレジット切れ", down: "サービス停止中", key: "キーまたはアカウントが拒否されました", slow: "時間内に応答なし", refused: "リクエストが拒否されました", other: "予期しないエラー" },
+  ar: { limit: "طلبات كثيرة جدًا", credit: "نفد الرصيد", down: "الخدمة معطلة", key: "رُفض المفتاح أو الحساب", slow: "لا رد في الوقت المحدد", refused: "رُفض الطلب", other: "خطأ غير متوقع" },
+  hi: { limit: "बहुत ज़्यादा अनुरोध", credit: "क्रेडिट ख़त्म", down: "सेवा बंद है", key: "कुंजी या खाता अस्वीकार हुआ", slow: "समय पर जवाब नहीं मिला", refused: "अनुरोध अस्वीकार हुआ", other: "अनपेक्षित त्रुटि" },
+};
+/** Why a model call failed, in a few plain words for the chat. The provider's own words stay in the activity log. */
+export function simpleCause(locale: Locale | undefined, err: unknown): string {
+  const { cls } = classifyFailure({ err });
+  const cause: Cause = cls === "timeout" ? "slow" : cls === "auth_expired" ? "key" : cls === "bad_input" || cls === "content_filtered" ? "refused" : restCauseOf(err) ?? "other";
+  return byLocale(locale, CAUSE)[cause];
+}
+
 /** Says the switch in the chat, once: the same switch already told is not said again at the next turn. */
 export function tellSwitch(bot: BotRecord, thread: number, locale: Locale | undefined, from: string, to: string, cause: RestCause): void {
   const prev = told.get(bot.id);

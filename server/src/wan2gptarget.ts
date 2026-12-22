@@ -41,7 +41,7 @@ export async function checkWan2gpUrl(raw: string, userId: string): Promise<strin
   if (!ips.length) throw new Wan2gpSetupError(400, "This address cannot be found.");
   if (ips.some(refusedAddress)) throw new Wan2gpSetupError(400, "This address is refused (link-local or cloud metadata).");
   if (!isOperator(userId)) await assertPublicUrl(u.toString()).catch(() => { throw new Wan2gpSetupError(400, "Only the owner of this server can use a Wan2GP address on a private network. Use a public address, or your own computer through the Sklubot Relais."); });
-  return u.toString().replace(/\/+$/, "");
+  return u.toString().replace(/(?<!\/)\/+$/, "");
 }
 
 /** fetch for the "url" mode: the address is checked at every call; no redirect is followed. */

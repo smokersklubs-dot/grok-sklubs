@@ -3,7 +3,7 @@ import { q } from "./db.js";
 import type { ThirdPartySpend } from "./shared.js";
 import { bots, newId, now, settings } from "./store.js";
 import { record as recordUsage, recordServiceCost, spentThisMonth } from "./usage.js";
-import { hostedMode, operatorBlock, toolRefusal } from "./hosted.js";
+import { hostedMode, operatorBlock, runningUsd, toolRefusal } from "./hosted.js";
 import { capName, moneyLeft, turnAttended } from "./usagecaps.js";
 import { outcomeUnknown } from "./agent/executions.js";
 
@@ -91,8 +91,8 @@ export function reserve(f: { userId: string; botId: string; tool: string; provid
       };
     }
     // Hosted mode: paid third-party calls run on the service's keys; the plan's monthly AI budget must cover the most this
-    // call can cost on top of what is spent and reserved (nothing for an operator, or with hosted mode off).
-    const held = max > 0 && !f.ownKey ? operatorBlock(f.userId, fromMicros(reservedForUser(f.userId) + max)) : null;
+    // call can cost on top of what is spent, reserved and under way in model calls (nothing for an operator, or with hosted mode off).
+    const held = max > 0 && !f.ownKey ? operatorBlock(f.userId, fromMicros(reservedForUser(f.userId) + max) + runningUsd(f.userId)) : null;
     if (held) return { kind: "refused", reason: "budget", message: toolRefusal(held) };
     if (prev) {
       q.run("UPDATE tool_spend SET status = 'reserved', reserved_micros = ?, actual_micros = 0, result = NULL, created_at = ?, settled_at = NULL, tool = ?, provider = ? WHERE id = ?", max, now(), f.tool, f.provider, prev.id);

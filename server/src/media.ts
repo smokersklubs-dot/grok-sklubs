@@ -87,6 +87,7 @@ while [ "$i" -lt "$count" ]; do
 done
 echo "DURATION $dur"`;
 
+/** One thread for Tesseract: with one per processor of the server, several readings at once on the few a computer is given never end. */
 export const OCR_SCRIPT = `set -u
 src="$1"; lang="$2"; geo="$3"; page="$4"
 command -v tesseract >/dev/null 2>&1 || { echo "Tesseract (OCR) is not installed on this computer: the server's desktop image must be rebuilt, or install it: sklubot-install tesseract-ocr tesseract-ocr-fra" >&2; exit 40; }
@@ -106,7 +107,7 @@ else
   fi
   [ -n "$geo" ] && { convert "$tmp/a.png" -crop "$geo" +repage "png:$tmp/a.png" || exit 42; }
 fi
-tesseract "$tmp/a.png" stdout -l "$lang" 2>"$tmp/err" || { tail -c 400 "$tmp/err" >&2; exit 44; }`;
+OMP_THREAD_LIMIT=1 timeout --foreground -k 2 110 tesseract "$tmp/a.png" stdout -l "$lang" 2>"$tmp/err" || { tail -c 400 "$tmp/err" >&2; exit 44; }`;
 
 export const DOWNLOAD_SCRIPT = `set -u
 url="$1"; max="$2"; mode="$3"; dir="$4"

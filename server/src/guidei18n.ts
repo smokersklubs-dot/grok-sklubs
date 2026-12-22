@@ -59,6 +59,12 @@ export const GUIDE_FR: Record<string, string> = {
   "Put it in the .env file as SESSION_SECRET": "Le mettre dans le fichier .env comme SESSION_SECRET",
   "Open the .env file of Sklubot and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.":
     "Ouvre le fichier .env de Sklubot et remplace la ligne SESSION_SECRET=… par le secret que tu viens de créer. Ne le colle pas dans la discussion.",
+  "Copy the firewall script to the server": "Copier le script du pare-feu sur le serveur",
+  "Copy deploy/bots-firewall.sh into a folder of the server that stays there, for example /opt/sklubot-firewall/deploy: it is read again at every start.": "Copie deploy/bots-firewall.sh dans un dossier du serveur qui reste là, par exemple /opt/sklubot-firewall/deploy : il est relu à chaque démarrage.",
+  "Put the firewall in place": "Mettre le pare-feu en place",
+  "On the server itself (not in a container), as administrator, in the folder that holds « deploy »:": "Sur le serveur lui-même (pas dans un conteneur), en administrateur, dans le dossier qui contient « deploy » :",
+  "Switch on a bot's computer": "Allumer l'ordinateur d'un bot",
+  "Open the screen of one of your bots, or ask it to open a web page: the check looks from a computer that is on.": "Ouvre l'écran d'un de tes bots, ou demande-lui d'ouvrir une page web : la vérification regarde depuis un ordinateur allumé.",
   "Free some disk space": "Libérer de la place sur le disque",
   "Delete old files you no longer need, or empty the bots' trash in Settings.": "Supprime de vieux fichiers dont tu n'as plus besoin, ou vide la corbeille des bots dans Réglages.",
   "Install an authenticator app": "Installer une appli d'authentification",

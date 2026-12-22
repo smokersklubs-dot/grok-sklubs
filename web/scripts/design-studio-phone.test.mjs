@@ -1,0 +1,145 @@
+// Design Studio on a phone: the drawing has a real height, nothing covers the page buttons, and the finger can always
+// scroll from the drawing to the pages and the layers. On a computer nothing scrolls, as before.
+// And in both themes, the words written on a blank page are readable. The real component and style sheets in Chromium.
+//
+//   cd web && node --experimental-strip-types --no-warnings --test scripts/design-studio-phone.test.mjs
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { mustRun } from "./require-env.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+let chromium = null;
+try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
+let browser = null, server = null, base = "", why = chromium ? "" : "Playwright is not installed";
+if (chromium) {
+  try { browser = await chromium.launch({ executablePath: process.env.SKLUBOT_CHROMIUM_EXECUTABLE }); } catch (e) { why = `Chromium did not start (${String(e.message).split("\n")[0]})`; }
+}
+const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why);
+
+before(async () => {
+  if (skip) return;
+  const { createServer } = await import("vite");
+  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
+  await server.listen();
+  base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
+});
+after(async () => { await browser?.close(); await server?.close(); });
+
+const HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React from "react";
+import { createRoot } from "react-dom/client";
+import DesignStudio from "/src/components/DesignStudio.tsx";
+import "/src/styles/tokens.css"; import "/src/styles/base.css"; import "/src/styles/shell.css"; import "/src/styles/panels.css"; import "/src/styles/adaptive.css"; import "/src/styles/atelier.css";
+import { localeReady } from "/src/i18n/index.ts";
+await localeReady;
+createRoot(document.getElementById("root")).render(React.createElement(DesignStudio, { onClose() {} }));
+</script></body></html>`;
+
+async function open(width, height, phone = true, theme = "light") {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "fr-FR", hasTouch: phone, isMobile: phone });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/**", (r) => r.fulfill({ status: 404, json: { error: "test" } }));
+  const url = `${base}design-phone.html`;
+  const body = await server.transformIndexHtml("/design-phone.html", HTML.replace('lang="fr"', `lang="fr" data-theme="${theme}"`));
+  await page.route(url, (r) => r.fulfill({ contentType: "text/html", body }));
+  await page.goto(url);
+  await page.locator(".ds-canvas canvas").first().waitFor({ state: "attached", timeout: 45_000 });
+  await page.waitForTimeout(400);
+  return { page, ctx, errors };
+}
+const box = (page, sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, bottom: r.bottom }; });
+/** What is under the middle of an element once it is scrolled into view: itself, or what covers it. */
+const reach = (loc) => loc.evaluate((e) => {
+  e.scrollIntoView({ block: "center", behavior: "instant" });
+  const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return hit === e || e.contains(hit) ? "ok" : `covered by ${hit?.className || hit?.tagName || "nothing"}`;
+});
+
+for (const [w, h] of [[390, 664], [390, 844], [430, 932]]) {
+  test(`phone ${w}x${h}: the drawing is there, and every button can be reached`, { skip, timeout: 120_000 }, async () => {
+    const { page, ctx, errors } = await open(w, h);
+    try {
+      const stage = await box(page, ".ds-stage"), rail = await box(page, ".ds-rail");
+      assert.ok(stage.h >= h * 0.4, `drawing area ${Math.round(stage.w)}x${Math.round(stage.h)}`);
+      assert.ok(stage.y + stage.h <= rail.y + 1, `the whole drawing area shows on opening, above the tools (${Math.round(stage.bottom)} > ${Math.round(rail.y)})`);
+      await page.locator(".ds-tool", { hasText: "Rectangle" }).click();
+      const canvas = await box(page, ".ds-canvas canvas");
+      assert.ok(canvas.w >= 200 && canvas.h >= 200, `the drawing is ${Math.round(canvas.w)}x${Math.round(canvas.h)}`);
+      // The zoom bar sits under the drawing, whole, and stays there once zoomed in: the finger could not bring it back.
+      const zoomBar = async () => { const s = await box(page, ".ds-stage"), z = await box(page, ".ds-zoom"); return { z, out: Math.round(Math.max(0, z.bottom - s.bottom, s.y - z.y)) }; };
+      const rest = await zoomBar();
+      assert.equal(rest.out, 0, "the zoom bar is whole inside the drawing area");
+      assert.ok(rest.z.y >= canvas.bottom, `the zoom bar is below the drawing (${rest.z.y} < ${canvas.bottom})`);
+      for (let i = 0; i < 4; i++) await page.locator(".ds-zoom .ds-ico").nth(1).click();
+      assert.ok((await box(page, ".ds-canvas canvas")).h > stage.h, "zoomed in");
+      assert.equal((await zoomBar()).out, 0, "and still there once zoomed in");
+      await page.locator(".ds-zval").click();
+      for (const name of ["Dupliquer la page", "Retirer la page", /^Voir l.animation/]) assert.equal(await reach(page.getByRole("button", { name })), "ok", String(name));
+      assert.equal(await reach(page.locator(".ds-layers li").first()), "ok", "the new layer's line");
+      for (const name of ["Annuler", "Exporter en JSON"]) assert.equal(await reach(page.locator(`.ds-top [title="${name}"], .ds-top [aria-label="${name}"]`).first()), "ok", name);
+      assert.equal(await reach(page.locator(".ds-tool", { hasText: "Texte" })), "ok", "the tools stay at hand");
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll of the page");
+      // The finger: on the drawing it moves the layers, beside it and on the panels it scrolls.
+      const touch = (sel) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).touchAction);
+      assert.equal(await touch(".ds-canvas"), "none");
+      assert.notEqual(await touch(".ds-stage"), "none");
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+}
+
+test("the other screens still scroll on a phone, and the computer layout does not", { skip, timeout: 120_000 }, async () => {
+  const phone = await open(390, 664);
+  try {
+    await phone.page.getByRole("button", { name: "Formats et modèles" }).click();
+    const last = phone.page.locator(".ds button:visible").last();
+    assert.equal(await reach(last), "ok");
+    assert.deepEqual(phone.errors, []);
+  } finally { await phone.ctx.close(); }
+  const pc = await open(1280, 800, false);
+  try {
+    const m = await pc.page.locator(".ds").evaluate((e) => ({ over: e.scrollHeight - e.clientHeight, y: getComputedStyle(e).overflowY }));
+    assert.deepEqual(m, { over: 0, y: "visible" });
+    assert.ok((await box(pc.page, ".ds-stage")).h > 400);
+    assert.deepEqual(pc.errors, []);
+  } finally { await pc.ctx.close(); }
+});
+
+/** The contrast between the darkest and the lightest pixel of what the screen really shows there. */
+async function contrast(page, clip) {
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (src) => {
+    const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data, lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    let lo = 1, hi = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]); lo = Math.min(lo, l); hi = Math.max(hi, l); }
+    return (hi + 0.05) / (lo + 0.05);
+  }, png);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`the words of a blank page are readable (${theme})`, { skip, timeout: 120_000 }, async () => {
+    for (const [w, h, phone, format] of [[390, 664, true, ""], [390, 844, true, ""], [1366, 820, false, ""], [1366, 820, false, "1080x1920"]]) {
+      const { page, ctx } = await open(w, h, phone, theme);
+      try {
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme);
+        if (format) { await page.locator(`.ds-format:has(option[value="${format}"])`).selectOption(format); await page.waitForTimeout(300); }
+        const paper = await box(page, ".ds-canvas canvas");
+        for (const sel of phone ? ["strong"] : ["strong", "span"]) {
+          const r = await box(page, `.ds-empty-hero ${sel}`);
+          // Only what is written on the page itself: beside it, the words have the studio's background, dark or light like them.
+          const x = Math.max(r.x, paper.x), y = Math.max(r.y, paper.y), right = Math.min(r.x + r.w, paper.x + paper.w), bottom = Math.min(r.bottom, paper.bottom);
+          const got = await contrast(page, { x, y, width: right - x, height: bottom - y });
+          assert.ok(got >= 4.5, `${sel} ${w}x${h} ${format}: ${got.toFixed(2)}`);
+          if (theme === "dark" && !phone) assert.ok(r.x >= paper.x && r.x + r.w <= paper.x + paper.w, `${sel} ${format}: dark words stay on the light page`);
+        }
+      } finally { await ctx.close(); }
+    }
+  });
+}

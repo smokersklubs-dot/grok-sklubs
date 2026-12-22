@@ -2,6 +2,7 @@ import {randomUUID,randomBytes,createHash} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
 import type {CreativeOperation,CreativeEngine,VisionRequest,VisionFacts} from "./creative-compute-policy.js";
 import {authorizeVisionHold,canonicalVisionInput} from "./creative-compute-vision-hold.js";
+import {rollback} from "./sqltx.js";
 
 // CM07.3: internal queue core, no public API or worker launch. One durable SQLite authority.
 // Callers must authenticate user/project and worker identities before invoking these methods.
@@ -57,7 +58,7 @@ export function createCreativeQueue(db:DatabaseSync,limits:QueueLimits,admit:Adm
  CREATE TABLE IF NOT EXISTS cm07_input_quota_config(id INTEGER PRIMARY KEY CHECK(id=1),byte_limit INTEGER NOT NULL CHECK(byte_limit>=0));
  CREATE TABLE IF NOT EXISTS cm07_output_quota_config(id INTEGER PRIMARY KEY CHECK(id=1),tenant_limit INTEGER NOT NULL,global_limit INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS cm07_output_holds(job_id TEXT PRIMARY KEY,bytes INTEGER NOT NULL CHECK(bytes>0),created INTEGER NOT NULL);`);
- const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){rollback(db);throw e;}};
  // All dispatchers sharing the journal must agree on limits; configuration changes need a drained migration.
  const fingerprint=JSON.stringify([limits.globalJobs,limits.tenantJobs,limits.tenantActive,limits.maxRecords,limits.capacity.cpu,limits.capacity.ramMiB,limits.capacity.gpu,limits.capacity.vramMiB]);
  tx(()=>{db.prepare("INSERT OR IGNORE INTO cm07_config VALUES(1,?)").run(fingerprint);

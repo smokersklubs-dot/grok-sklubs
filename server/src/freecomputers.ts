@@ -2,6 +2,7 @@ import { config } from "./config.js";
 import { freeComputerPlan, hostedMode } from "./hosted.js";
 import { allMachines, docker, linuxScreen, machineInfo, setComputerAllocator, setRunLimits, type ComputerAllocator } from "./linux.js";
 import { sharedAllocator } from "./sharedcomputers.js";
+import { OWNER_COLUMNS, ownerOf } from "./installowner.js";
 import { bots, now } from "./store.js";
 
 /**
@@ -73,6 +74,14 @@ function evictable(key: string): number | null {
 
 const wipe = async (key: string) => { slots.delete(key); try { await linuxScreen.destroyKey(key); } catch (err) { console.error(`[free computers] wipe ${key}: ${(err as Error).message}`); } };
 
+/** The bot was deleted: its free computer goes now, and its slot with it. Returns its key. */
+export async function dropFreeComputer(botId: string): Promise<string> {
+  const key = keyOf(botId);
+  if (slots.has(key) || machineInfo(key)) await wipe(key);
+  botOfKey.delete(key);
+  return key;
+}
+
 /** Takes a slot of the pool for this bot's free computer (re-entrant), waiting while all are busy. */
 export async function acquireFree(botId: string, userId: string): Promise<string> {
   const key = keyOf(botId);
@@ -131,15 +140,28 @@ setComputerAllocator(freeAllocator(sharedAllocator));
 setRunLimits((key) => (isFreeKey(key) ? { memory: /^\d+(\.\d+)?[kmg]?$/i.test(env("FREE_COMPUTER_MEMORY")) ? env("FREE_COMPUTER_MEMORY") : "1g", cpus: numEnv("FREE_COMPUTER_CPUS", 1, 0.1, 64) } : null));
 
 let timer: NodeJS.Timeout | null = null;
-/** At start-up (hosted mode, Linux computers): free computers left by the previous run are wiped, then swept every 30 s. */
-export async function startFreeComputers(): Promise<void> {
-  if (!hostedMode() || timer) return;
-  const r = await docker(["ps", "-a", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}"], { timeoutMs: 10_000 });
-  for (const name of r.stdout.toString("utf8").split("\n").map((s) => s.trim()).filter((s) => s.startsWith(`sklubot-${PREFIX}`))) {
+/**
+ * Wipes the free computers left by the previous run (false when Docker did not list them: to be asked again). Only this
+ * installation's: its label says so or, for one made before the label, this database knows its bot (and its mounts do
+ * not name another installation's data). Another installation's, on the same Docker, is never touched.
+ */
+async function wipeLeftovers(): Promise<boolean> {
+  const r = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
+  if (r.code !== 0) return false;
+  for (const [name, label = "", mounts] of r.stdout.toString("utf8").split("\n").map((s) => s.split("\t"))) {
+    if (!name.startsWith(`sklubot-${PREFIX}`) || slots.has(name.slice("sklubot-".length))) continue; // in use again since
+    const owner = ownerOf(label, mounts);
+    if (label ? owner !== "here" : owner === "elsewhere" || !bots.byId(name.slice(`sklubot-${PREFIX}`.length))) continue;
     await docker(["rm", "-f", name], { timeoutMs: 30_000 });
     await docker(["volume", "rm", "-f", name.replace(/^sklubot-/, "sklubot-home-")], { timeoutMs: 30_000 });
   }
-  timer = setInterval(() => { void sweepFreeComputers().catch((err) => console.error("[free computers]", err)); }, 30_000);
+  return true;
+}
+/** At start-up (hosted mode, Linux computers): the leftovers are wiped (as soon as Docker answers), then a sweep every 30 s. */
+export async function startFreeComputers(everyMs = 30_000): Promise<void> {
+  if (!hostedMode() || timer) return;
+  let wiped = await wipeLeftovers();
+  timer = setInterval(() => { void (async () => { wiped ||= await wipeLeftovers(); await sweepFreeComputers(); })().catch((err) => console.error("[free computers]", err)); }, everyMs);
   timer.unref();
 }
 

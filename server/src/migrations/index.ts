@@ -54,6 +54,7 @@ import { paddleSubscriptions } from "./050-paddle-subscriptions.js";
 import { subscriptionAccountUsage } from "./051-subscription-account-usage.js";
 import { telephony } from "./052-telephony.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
+import { rollback } from "../sqltx.js";
 
 /**
  * Versioned migrations (SK-P0-05). The database's version is SQLite's own `PRAGMA user_version` (0 on a database made
@@ -187,7 +188,7 @@ export function migrate(db: DatabaseSync, dbPath: string, steps: Migration[] = M
       db.exec(`PRAGMA user_version = ${step.version}`);
       db.exec("COMMIT");
     } catch (err) {
-      db.exec("ROLLBACK");
+      rollback(db);
       throw new Error(`Database migration ${step.version} (${step.name}) failed and was rolled back; the database stays at version ${version(db)}. ${(err as Error).message}`);
     }
     if (existing) log(`Database migration ${step.version} (${step.name}) applied.`);
