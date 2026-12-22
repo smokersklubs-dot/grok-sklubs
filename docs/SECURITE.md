@@ -19,8 +19,26 @@ ligne de la liste `docs/audits/A-FAIRE.md` et au fichier qui le fait.
 - Un **clic** qui emmène le bot vers un autre site après avoir lu du contenu extérieur est **signalé** (à toi et au bot).
 - Après du contenu extérieur, fouiller **tes notes, tes conversations, ton coffre ou tes fichiers** demande ton accord,
   sauf si tes propres mots le demandaient.
-- Un **banc de tests** (`server/test/injection-bench.test.ts`) prouve à chaque modification, en CI, qu'un bot qui obéit
-  aux pièges ne peut rien faire sans ton accord : envoi, publication, mémoire, routine, sortie vers un autre site.
+- La prudence **dure autant que le contenu lu reste dans la conversation** : au message suivant, avec « Continuer » et dans
+  une routine créée à ce moment-là, publier, retenir une note, créer une routine, écrire à un autre bot ou dans une appli
+  demande ton accord, sauf si tes propres mots le demandaient. Une nouvelle conversation l'efface ; un résumé automatique
+  qui remplace ce contenu aussi. À ces messages suivants, regarder dans tes notes et ouvrir un site restent libres : ils ne
+  demandent que dans le tour qui a lu ce contenu. (`server/src/agent/outsidemark.ts`)
+- **Adresses qui portent des données** : après du contenu extérieur, une adresse composée par le bot (ni un lien reçu, ni
+  tes mots) qui contient un long texte, une chaîne illisible, des coordonnées ou une ligne de tes notes demande ton accord,
+  même sur un site déjà lu. La carte montre l'adresse entière. (`server/src/agent/addressdata.ts`)
+- **Ordinateur Linux du bot** : après du contenu extérieur, une commande demande ton accord si elle lit ses fichiers, le
+  dossier de l'équipe ou des identifiants puis contacte Internet, ou si elle envoie des données vers un site que ni lui ni
+  toi n'avez cité ou ouvert. Installer, cloner, télécharger ne demandent rien. (`server/src/agent/shellsend.ts`)
+- **Ce que cela ne couvre pas.** Pour les commandes, c'est une lecture des mots de la commande : un programme écrit par le bot
+  peut encore envoyer des données sans carte, et la règle « Seulement une liste » ne s'applique pas à ces programmes (voir
+  « Accès à Internet par bot »). Les bots par abonnement (Claude Code, Codex) ont leur propre terminal, que ces cartes ne
+  voient pas. Tant qu'un vrai mur réseau n'entoure pas l'ordinateur, n'y laisse rien que tu ne voudrais pas voir sortir.
+- Des **bancs de tests** jouent, à chaque modification, un bot qui obéit à tous les pièges : `injection-bench.test.ts` (envoi,
+  publication, mémoire, routine, autre site), le même sur un ordinateur Linux avec des commandes
+  (`injection-bench-linux.test.ts`), et sur plusieurs messages ou un même site (`injection-carry.test.ts`, dans
+  `server/test/`). Ils prouvent que **ces cas-là** attendent ton accord, pas que tout piège est impossible ; ils comptent
+  aussi les cartes d'un usage courant (aucune).
 
 ## Le service lui-même (L37)
 - Changer de mot de passe déconnecte les autres appareils ; essais limités par adresse IP ; aucun fichier `.map` publié ;
