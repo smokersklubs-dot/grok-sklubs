@@ -8,8 +8,9 @@ import { after, test } from "node:test";
 // opens no other (freeservice.ts). And an account that connected a model of its own is answered by it, instead of being
 // told to connect one while the free service still waits for an agreement (llm/index.ts).
 const DATA = mkdtempSync(path.join(tmpdir(), "sklubot-free-by-name-"));
+process.env.DATA_DIR = DATA;
 Object.assign(process.env, {
-  DATA_DIR: DATA, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
+  SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
   EMAIL_VERIFICATION: "0", SIGNUP_PER_IP: "100", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test", DEFAULT_MODEL: "opx:op-1",
   RETRY_BASE_MS: "5", FIRST_REPLY_RESCUE_SEC: "0", STALL_NOTICE_MIN: "0", FREELLMAPI_ENABLED: "1", OPENROUTER_API_KEY: "fake-shared-key",
 });
