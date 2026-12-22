@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -285,6 +285,44 @@ test("unsafe clone settings (a program to run, a rewritten address) or another o
   await call("a", "POST", `/board/tasks/${t}/delivery/retry`);
   assert.match(task(t).note, /ne pointe pas vers acme\/site/);
   assert.equal(remoteHead("logo"), "");
+});
+
+test("only the commits of the clone are read: its git folder never chooses what this server runs, nor receives anything", async () => {
+  const dir = cloneFor("projets/site8"), dotGit = path.join(dir, ".git"), mark = path.join(WORK, "ran");
+  const own = readFileSync(path.join(dotGit, "config"), "utf8");
+  // Settings kept somewhere else than the file that is checked.
+  mkdirSync(path.join(dir, "aside"));
+  for (const x of ["objects", "refs"]) cpSync(path.join(dotGit, x), path.join(dir, "aside", x), { recursive: true });
+  writeFileSync(path.join(dir, "aside", "refs/heads/main"), `${"d".repeat(40)}\n`);
+  writeFileSync(path.join(dir, "aside", "config"), `${own.replace("repositoryformatversion = 0", "repositoryformatversion = 1")}[extensions]\n\tpartialClone = origin\n[remote "origin"]\n\tpromisor = true\n\tuploadpack = "touch ${mark}; false"\n`);
+  writeFileSync(path.join(dotGit, "commondir"), "../aside\n");
+  const before = readdirSync(dotGit, { recursive: true }).length;
+  const t = await newTask("Bandeau", "projets/site8");
+  await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+  await wait(() => phase(t) === "open" || task(t).state === "blocked");
+  assert.equal(existsSync(mark), false, "nothing of the clone runs here");
+  assert.equal(phase(t), "open", task(t).note);
+  assert.equal(readdirSync(dotGit, { recursive: true }).length, before, "nothing is written in the bot's clone");
+});
+
+test("a clone without its whole history, with packed references, is delivered like any other", async () => {
+  for (const x of ["un", "deux"]) { writeFileSync(path.join(SEED, `${x}.txt`), x); g(SEED, "add", "."); g(SEED, "-c", "user.name=Someone", "-c", "user.email=someone@example.com", "commit", "-m", x); }
+  g(SEED, "push", "origin", "main");
+  const dir = resolveInWorkspace(botA.id, "projets/site9");
+  g(WORK, "clone", "--depth", "1", `file://${BARE}`, dir);
+  g(dir, "remote", "set-url", "origin", BARE);
+  writeFileSync(path.join(dir, "bas.html"), "<p>Bas</p>\n");
+  g(dir, "add", ".");
+  g(dir, "-c", "user.name=Studio Bot", "-c", "user.email=studio@example.com", "commit", "-m", "Add a footer");
+  g(dir, "gc", "-q");
+  assert.ok(!existsSync(path.join(dir, ".git/refs/heads/main")) && existsSync(path.join(dir, ".git/shallow")));
+  // The base moved meanwhile: only what is missing is fetched.
+  writeFileSync(path.join(SEED, "trois.txt"), "trois"); g(SEED, "add", "."); g(SEED, "-c", "user.name=Someone", "-c", "user.email=someone@example.com", "commit", "-m", "trois"); g(SEED, "push", "origin", "main");
+  const t = await newTask("Bas", "projets/site9", { identityName: "Studio Bot", identityEmail: "studio@example.com" });
+  await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+  await wait(() => phase(t) === "open" || task(t).state === "blocked");
+  assert.equal(phase(t), "open", task(t).note);
+  assert.equal(remoteHead("bas"), g(dir, "rev-parse", "HEAD"));
 });
 
 test("a pull request closed without merge stops the task (blocked), the idea stays open; a delivering task cannot be deleted", async () => {

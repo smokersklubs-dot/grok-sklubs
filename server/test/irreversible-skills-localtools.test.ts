@@ -118,6 +118,7 @@ test("setup: an account (French)", async () => {
 test("irreversibility: decided from the tool, the server-read click target and the arguments", () => {
   const builtin = new Map<string, any>(builtinTools().map((b) => [b.spec.name, b]));
   builtin.set("shell_run", {}); // offered only where commands can run; here it only needs to be a known built-in
+  builtin.set("ssh_exec", {}); // offered only where the ssh program exists
   const remote = new Map<string, any>([
     ["gm_send", { connectorId: "", connectorName: "Gmail — perso", remoteName: "mail_send", readOnly: false, native: { accountId: "a", risk: "write", label: "" } }],
     ["gm_draft", { connectorId: "", connectorName: "Gmail — perso", remoteName: "mail_draft", readOnly: false, native: { accountId: "a", risk: "safe", label: "" } }],
@@ -165,6 +166,8 @@ test("irreversibility: decided from the tool, the server-read click target and t
   // Commands.
   assert.equal(kind("shell_run", { command: "ls -la && rm -rf build" }), "command");
   assert.equal(kind("shell_run", { command: "npm run format --check" }), null);
+  assert.equal(kind("ssh_exec", { action: "exec", target: "PC", command: "sudo rm -rf /srv/data" }), "command", "on an SSH computer too");
+  assert.equal(kind("ssh_exec", { action: "exec", target: "PC", command: "uptime" }), null);
   assert.ok(destructiveCommand("git push --force origin main"));
   assert.ok(destructiveCommand("psql -c 'DROP TABLE users'"));
   assert.ok(destructiveCommand("find . -name '*.tmp' -delete"));

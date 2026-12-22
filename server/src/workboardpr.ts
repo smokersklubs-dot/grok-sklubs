@@ -33,14 +33,17 @@
  * Isolation: every entry point takes the owner's id and reads the task with it (another account's task: 404). Tables at load.
  */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { CloneDeliveryQueue, deliveryBaseRef, isDeliveryBranch } from "./competitor/delivery-isolation.js";
-import { lstatSync, mkdtempSync } from "node:fs";
+import { closeSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { config } from "./config.js";
 import { q } from "./db.js";
-import { resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
+import { openLibraryFile, resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
 import { linuxExec } from "./linux.js";
 import { workspaceIdentity, workspaceCanPrepare, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
+import { programAvailable } from "./programs.js";
 import { bots, clip, now, rows, users } from "./store.js";
 import { dt } from "./workboardpri18n.js";
 import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase } from "./workboardtypes.js";
@@ -240,7 +243,7 @@ export function withoutInternalRefs(text: string): string {
   return s.replace(/\(\s*\)|\[\s*\]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
 }
 
-// ── Git, run by the server on the bot's clone, with nothing of that clone allowed to run a program ──────────────────
+// ── Git, run by the server in a folder of its own: of the bot's clone it only gets the stored commits ───────────────
 /** Repository settings allowed in the clone: anything else (aliases, hooks path, helpers, url rewrites, proxies, filters, includes…) refuses. */
 const SAFE_KEYS = [
   /^core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|autocrlf|symlinks|eol|quotepath)$/,
@@ -259,16 +262,47 @@ export function gitEnv(token: string, remote: string): NodeJS.ProcessEnv {
   }
   return env;
 }
-function git(dir: string, args: string[], token = "", remote = ""): Promise<string> {
-  const hard = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "credential.helper=", "-c", "http.followRedirects=false", "-c", "protocol.ext.allow=never", "-c", "core.askPass=/bin/false", "-c", `safe.directory=${dir}`, "-c", "core.pager=cat"];
+/** `own`: the server's own bare folder (borrowCommits), never the bot's clone. */
+function git(own: string, args: string[], token = "", remote = ""): Promise<string> {
+  const hard = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "credential.helper=", "-c", "http.followRedirects=false", "-c", "protocol.ext.allow=never", "-c", "core.askPass=/bin/false", "-c", "core.alternateRefsCommand=true", "-c", "maintenance.auto=false", "-c", "core.pager=cat"];
   return new Promise((resolve, reject) => {
-    execFile("git", [...hard, ...args], { cwd: dir, env: { ...gitEnv(token, remote), GIT_DIR: path.join(dir, ".git"), GIT_CEILING_DIRECTORIES: path.dirname(dir) }, timeout: 120_000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile("git", [...hard, ...args], { cwd: own, env: { ...gitEnv(token, remote), GIT_DIR: own }, timeout: 120_000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error(clip(String(stderr || err.message).replace(/Authorization:[^\n]*/gi, "Authorization: ***").trim(), 400)));
       else resolve(String(stdout));
     });
   });
 }
 const SHA = /^[0-9a-f]{40}$/;
+
+/**
+ * The git folder a delivery works in: ours, bare, with our settings, emptied at each step. The clone's stored objects are
+ * lent to it (read only); its HEAD is read as plain files. The bot can change its clone at any moment: git here never
+ * takes a setting, a reference or a hook from it, and writes nothing in it. Returns the commit to deliver, "" if none.
+ */
+function borrowCommits(own: string, botId: string, folder: string, dir: string): string {
+  const read = (p: string): string => {
+    try {
+      const { fd, size } = openLibraryFile(botId, `${folder}/.git/${p}`);
+      try { return size <= 16 * 1024 * 1024 ? readFileSync(fd, "utf8") : ""; } finally { closeSync(fd); }
+    } catch { return ""; }
+  };
+  let head = read("HEAD").trim();
+  const ref = /^ref: (refs\/heads\/\S+)$/.exec(head)?.[1];
+  if (ref) {
+    head = read(ref).trim();
+    if (!head) head = read("packed-refs").split("\n").find((l) => l.slice(41) === ref)?.slice(0, 40) ?? "";
+  }
+  if (!SHA.test(head)) return "";
+  mkdirSync(path.join(own, "objects", "info"), { recursive: true });
+  mkdirSync(path.join(own, "refs", "sklubot"), { recursive: true });
+  writeFileSync(path.join(own, "HEAD"), "ref: refs/heads/none\n");
+  writeFileSync(path.join(own, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = true\n");
+  writeFileSync(path.join(own, "objects", "info", "alternates"), `${path.join(dir, ".git", "objects")}\n`);
+  writeFileSync(path.join(own, "refs", "sklubot", "head"), `${head}\n`); // what is already here: a fetch asks only for the rest
+  const shallow = read("shallow").split("\n").filter((l) => SHA.test(l)); // a clone made without its whole history
+  if (shallow.length) writeFileSync(path.join(own, "shallow"), `${shallow.join("\n")}\n`);
+  return head;
+}
 
 /** The clone in the bot's files: a real folder with a real .git folder (no link, no "gitdir:" pointer elsewhere). */
 export function projectDir(botId: string, folder: string): string {
@@ -281,6 +315,7 @@ export function projectDir(botId: string, folder: string): string {
 }
 /** The clone's own settings, read as a file (nothing runs); refused when one is not on the safe list. */
 export async function localConfig(dir: string): Promise<Record<string, string>> {
+  if (!programAvailable("git")) throw new DeliveryError(409, "Git is not installed on this server: nothing was changed.");
   const out = await new Promise<string>((resolve, reject) => execFile("git", ["config", "--file", path.join(dir, ".git", "config"), "--no-includes", "--list", "-z"], { env: gitEnv("", ""), timeout: 20_000 }, (e, so) => (e ? reject(e) : resolve(String(so)))));
   const cfg: Record<string, string> = {};
   for (const item of out.split("\0").filter(Boolean)) {
@@ -358,7 +393,14 @@ function stopDelivery(t: TaskLite, note: string) {
 
 const slug = (title: string) => (title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "") || "changement");
 
+/** One step at a time per task (deliver): its folder is emptied first (a restart may have left one), and removed after. */
 async function step(taskId: string) {
+  const own = path.join(config.dataDir, "git-delivery", createHash("sha256").update(taskId).digest("hex").slice(0, 32));
+  rmSync(own, { recursive: true, force: true });
+  try { await advance(taskId, own); } finally { rmSync(own, { recursive: true, force: true }); }
+}
+
+async function advance(taskId: string, own: string) {
   const d = prRow(taskId);
   const t = taskLite(taskId);
   if (!d || !t || t.state !== "delivering") return;
@@ -374,9 +416,8 @@ async function step(taskId: string) {
   if (!origin || !sameRemote(origin, d.repo)) throw new DeliveryError(400, "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.", { repo: d.repo, origin: clip(origin.replace(/\/\/[^@/]+@/, "//"), 120) || "—" });
   const ident = { name: d.ident_name || cfg["user.name"] || "", email: d.ident_email || cfg["user.email"] || "" };
   if (!ident.name || !ident.email) throw new DeliveryError(400, "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.");
-  let head: string;
-  try { head = (await git(dir, ["rev-parse", "--verify", "HEAD^{commit}"])).trim(); } catch { throw new DeliveryError(400, "The project folder has no commit yet."); }
-  if (!SHA.test(head)) throw new DeliveryError(400, "The project folder has no commit yet.");
+  const head = borrowCommits(own, t.bot_id, d.folder, dir);
+  if (!head || (await git(own, ["cat-file", "-t", head]).catch(() => "")).trim() !== "commit") throw new DeliveryError(400, "The project folder has no commit yet.");
 
   // 2. The account and its right on the repository.
   const token = await deps.token(t.user_id, d.connector);
@@ -397,7 +438,7 @@ async function step(taskId: string) {
     for (let i = 1; i <= 20 && !branch; i++) {
       const name = i === 1 ? root : `${root}-${i}`;
       if (isDeliveryBranch(name, base, String(info.json.default_branch ?? "")) && !branchInUse(d.repo, name, taskId) &&
-          !(await lsRemote(dir, remote, name, token))) branch = name;
+          !(await lsRemote(own, remote, name, token))) branch = name;
     }
     if (!branch) throw new DeliveryError(400, "That branch name is not valid.");
   }
@@ -422,14 +463,14 @@ async function step(taskId: string) {
   // 4. What GitHub has: the base (to know what is new) and our branch (never overwritten if it moved on its own).
   setPr(taskId, { phase: "pushing", note: "" });
   const baseRef = deliveryBaseRef(taskId);
-  await git(dir, ["fetch", "--no-tags", "--no-write-fetch-head", remote, `+refs/heads/${base}:${baseRef}`], token, remote);
-  const remoteSha = await lsRemote(dir, remote, branch, token);
+  await git(own, ["fetch", "--no-tags", "--no-write-fetch-head", remote, `+refs/heads/${base}:${baseRef}`], token, remote);
+  const remoteSha = await lsRemote(own, remote, branch, token);
   // The same commit as ours is not a move (a restart between the push and its record).
   if (remoteSha && remoteSha !== d.pushed_sha && remoteSha !== head) throw new DeliveryError(409, "The branch “{branch}” on GitHub moved without Sklubot (now {sha}): nothing was overwritten. Look at it on GitHub, then retry or choose another branch.", { branch, sha: remoteSha.slice(0, 8) });
 
   // 5. Every commit sent: the repository identity, no internal reference.
   const excl = [`^${baseRef}`, ...(remoteSha ? [`^${remoteSha}`] : [])];
-  const log = remoteSha === head ? "" : await git(dir, ["log", "-z", `--max-count=${MAX_COMMITS + 1}`, "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B", head, ...excl]);
+  const log = remoteSha === head ? "" : await git(own, ["log", "-z", `--max-count=${MAX_COMMITS + 1}`, "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B", head, ...excl]);
   const commits = log.split("\0").filter((x) => x.trim()).map((x) => { const [sha, an, ae, cn, ce, msg] = x.split("\x1f"); return { sha: sha.trim(), an, ae, cn, ce, msg: msg ?? "" }; });
   if (!commits.length && remoteSha !== head) throw new DeliveryError(400, "There is nothing new to deliver: the project folder has no commit that {base} does not already have.", { base });
   if (commits.length > MAX_COMMITS) throw new DeliveryError(400, "More than 200 commits to send: deliver in smaller parts.");
@@ -445,7 +486,7 @@ async function step(taskId: string) {
   // 6. Push one branch — never "+", never --force: git itself refuses a push that would not be a fast-forward.
   if (taskLite(taskId)?.state !== "delivering" || prRow(taskId)?.phase !== "pushing") return;
   if (remoteSha !== head) {
-    try { await git(dir, ["push", "--no-verify", "--porcelain", remote, `${head}:refs/heads/${branch}`], token, remote); }
+    try { await git(own, ["push", "--no-verify", "--porcelain", remote, `${head}:refs/heads/${branch}`], token, remote); }
     catch (e) { throw new DeliveryError(409, "GitHub refused the push (the branch may have moved): nothing was overwritten. {detail}", { detail: clip((e as Error).message, 200) }); }
   }
   setPr(taskId, { pushed_sha: head });
@@ -475,8 +516,8 @@ function branchInUse(repo: string, branch: string, taskId: string): boolean {
   return !!q.get("SELECT p.task_id FROM board_pr p JOIN board_tasks t ON t.id = p.task_id WHERE p.repo = ? AND p.branch = ? AND p.task_id <> ? AND (p.phase = 'open' OR (t.state = 'delivering' AND p.phase IN ('idle','approval','pushing'))) LIMIT 1", repo, branch, taskId);
 }
 
-async function lsRemote(dir: string, remote: string, branch: string, token: string): Promise<string> {
-  const out = await git(dir, ["ls-remote", "--heads", remote, `refs/heads/${branch}`], token, remote);
+async function lsRemote(own: string, remote: string, branch: string, token: string): Promise<string> {
+  const out = await git(own, ["ls-remote", "--heads", remote, `refs/heads/${branch}`], token, remote);
   const line = out.split("\n").find((l) => l.endsWith(`\trefs/heads/${branch}`));
   const sha = line?.split("\t")[0] ?? "";
   return SHA.test(sha) ? sha : "";

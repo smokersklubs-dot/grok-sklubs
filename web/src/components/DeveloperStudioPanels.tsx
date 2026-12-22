@@ -19,7 +19,7 @@ export interface DeveloperStatus {
   computer: string; shell: boolean;
   terminal: { on: boolean; off: string | null };
   livePreview: { on: false; off: "origin" };
-  runningJobs: number; sshComputers: number;
+  runningJobs: number; sshComputers: number; ssh?: boolean; worktrees?: boolean;
   export: { maxFiles: number; maxBytes: number; maxDepth: number };
 }
 

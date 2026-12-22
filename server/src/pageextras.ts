@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { PageFile } from "./pagefiles.js";
 
@@ -105,11 +106,16 @@ const BASE = "http://sklubot-capture.invalid/";
 const TYPES: Record<string, string> = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", svg: "image/svg+xml", json: "application/json" };
 export class CaptureError extends Error { constructor(public status: 400 | 404 | 409, message: string) { super(message); } }
 
-type Chromium = { launch(opts: Record<string, unknown>): Promise<any> };
+type Chromium = { launch(opts: Record<string, unknown>): Promise<any>; executablePath(): string };
 function chromium(): Chromium | null {
   const require = createRequire(import.meta.url);
   for (const name of ["playwright", "playwright-core"]) { try { return (require(name) as { chromium: Chromium }).chromium; } catch { /* next */ } }
   return null;
+}
+
+/** Whether this server has the browser a capture needs: the « Capture » button is offered only then. */
+export function captureAvailable(): boolean {
+  try { const file = chromium()?.executablePath(); return !!file && existsSync(file); } catch { return false; }
 }
 
 /** A PNG of the page (full page) or of the first element matching `selector`, at `width` CSS pixels. */

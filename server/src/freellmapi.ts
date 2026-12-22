@@ -52,8 +52,8 @@ export const _setFreeLlmFetch = (fn: Fetch | null) => { outbound = fn ?? guarded
 const directFetch: Fetch = (url, init) => outbound(url, { ...init, redirect: "error" });
 
 /**
- * On where the server says so: FREELLMAPI_ENABLED=1, set in the production image (Dockerfile.production), as the bundled
- * runtime made it before. Off elsewhere (development, tests), so an account never finds a free model it did not ask for.
+ * On where the operator says so: FREELLMAPI_ENABLED=1 (SKLUBOT_FREELLMAPI_ENABLED in the compose files). Off everywhere by
+ * default, the production image included, so an account never finds a free model it did not ask for.
  */
 export const freeLlmEnabled = () => process.env.FREELLMAPI_ENABLED === "1";
 const KILO_FREE = "kilo-auto/free";

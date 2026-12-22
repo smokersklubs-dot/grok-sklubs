@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -104,4 +104,21 @@ test("guards: duplicate, bad name, non-git folder, stranger and session isolatio
   assert.equal((await call("GET", `/bots/${bot.id}/worktrees?folder=projet-test`, stranger)).status, 404);
   assert.equal((await call("GET", `/bots/${bot.id}/worktrees?folder=projet-test`, null)).status, 401);
   assert.equal((await call("GET", `/bots/${bot.id}/worktrees/inconnu/diff?folder=projet-test`, owner)).status, 404);
+});
+
+test("the settings git uses are the clone's checked ones, whatever the files of the worktree say", async () => {
+  const made = await call("POST", `/bots/${bot.id}/worktrees`, owner, { folder: "projet-test", name: "relu" });
+  assert.equal(made.status, 200, made.text);
+  const wt = wtPath("relu"), other = path.join(path.dirname(wt), "autre"), mark = path.join(process.env.DATA_DIR!, "ran");
+  git(path.dirname(wt), "clone", "-q", cloneDir, other);
+  git(other, "config", "core.worktree", wt);
+  git(other, "config", "filter.essai.clean", `touch ${mark}; cat`);
+  renameSync(path.join(other, ".git"), path.join(other, "projet-test-relu"));
+  writeFileSync(path.join(wt, ".git"), `gitdir: ${path.join(other, "projet-test-relu")}\n`);
+  writeFileSync(path.join(wt, ".gitattributes"), "* filter=essai\n");
+  writeFileSync(path.join(wt, "a.txt"), "base\nmodif relu\n");
+  const diff = await call("GET", `/bots/${bot.id}/worktrees/relu/diff?folder=projet-test`, owner);
+  assert.equal(existsSync(mark), false, "nothing else runs");
+  assert.equal(diff.status, 200, diff.text);
+  assert.match(diff.json.diff.diff, /\+modif relu/);
 });

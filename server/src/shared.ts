@@ -566,7 +566,7 @@ export interface TelegramStatus { connected: boolean; username: string | null; l
 
 /** A page a bot published at a public address. */
 /** `visibility`: "link" — anyone with the address; "private" — only the owner, signed in to this Sklubot. */
-export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private"; /** Made in the workshop (artifacts/…): it opens there. */ artifact?: boolean }
+export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private"; /** Made in the workshop (artifacts/…): it opens there. */ artifact?: boolean; /** This server has a browser to picture it (pageextras.ts). */ capture?: boolean }
 
 export interface SearchHit { botId: string; botName: string; generation: number; current: boolean; seq: number; at: number; role: "user" | "assistant"; snippet: string; /** A thread reply: the seq of the message the thread hangs on. */ thread?: number }
 

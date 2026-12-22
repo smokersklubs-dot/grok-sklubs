@@ -66,6 +66,8 @@ services:
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       FREE_MODELS: "${SKLUBOT_FREE_MODELS:-}"
       FREE_DAILY_REQUESTS_PER_ACCOUNT: "${SKLUBOT_FREE_DAILY_REQUESTS_PER_ACCOUNT:-}"
+      # Modèle gratuit sans clé (Kilo) et clés gratuites reliées par la carte FreeLLMAPI : éteints par défaut, 1 pour les allumer.
+      FREELLMAPI_ENABLED: "${SKLUBOT_FREELLMAPI_ENABLED:-0}"
       DEFAULT_MODEL: "${SKLUBOT_DEFAULT_MODEL:-}"
       DEMO_MODE: "${SKLUBOT_DEMO_MODE:-0}"
       FALLBACK_MODEL: "${SKLUBOT_FALLBACK_MODEL:-}"

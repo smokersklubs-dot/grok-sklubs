@@ -8,8 +8,9 @@ import { config } from "./config.js";
 import { tr } from "./i18n.js";
 import { publicJobs } from "./jobs.js";
 import { nativeTerminalOff } from "./native-terminal.js";
-import { listSshTargets } from "./sshcomputers.js";
+import { listSshTargets, sshAvailable } from "./sshcomputers.js";
 import { audit, bots, type BotRecord, type UserRecord } from "./store.js";
+import { worktreesOffered } from "./worktree.js";
 import { writeZipAsync, type ZipFile } from "./zipwrite.js";
 
 /**
@@ -43,6 +44,9 @@ export interface DeveloperStatus {
   livePreview: { on: false; off: "origin" };
   runningJobs: number;
   sshComputers: number;
+  /** Whether this server can really open an SSH connection, or make a worktree the bot can use. */
+  ssh: boolean;
+  worktrees: boolean;
   export: typeof EXPORT_LIMITS;
 }
 
@@ -55,6 +59,8 @@ export function developerStatus(bot: BotRecord): DeveloperStatus {
     livePreview: { on: false, off: "origin" },
     runningJobs: publicJobs(bot.id).filter((j) => j.status === "running").length,
     sshComputers: listSshTargets(bot).length,
+    ssh: sshAvailable(),
+    worktrees: worktreesOffered(),
     export: EXPORT_LIMITS,
   };
 }

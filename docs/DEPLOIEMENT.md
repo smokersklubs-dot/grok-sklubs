@@ -97,6 +97,11 @@ tout autre nom est ignoré). Jamais un modèle payant, même en secours. Elle ne
 qui n'ont pas connecté leur propre OpenRouter (en auto-hébergé sans mode hébergé : à tous les comptes, quand ils n'ont
 pas d'autre modèle). Elle n'est jamais montrée ni écrite dans un journal. Code : `server/src/freemodels.ts`.
 
+Le modèle gratuit **sans clé** (Kilo) est **éteint par défaut**, image de production comprise, parce que ce service peut
+garder et réutiliser les messages. `SKLUBOT_FREELLMAPI_ENABLED=1` l'allume (Coolify ou `.env`, puis redéploie) ; avec les
+fichiers compose du dépôt, c'est ce nom-là qui compte, pas `FREELLMAPI_ENABLED`. Éteint, les clés gratuites Gemini ou
+OpenRouter reliées par la carte FreeLLMAPI ne répondent plus non plus : prévois un autre modèle pour ces comptes.
+
 **2. Une seule réserve pour tout le monde.** OpenRouter compte les requêtes gratuites **par compte OpenRouter**, pas par
 clé (« créer d'autres comptes ou clés ne change pas les limites ») : tous les comptes Sklubot qui passent par la clé du
 serveur se partagent **une seule réserve** : 20 requêtes par minute, et **50 par jour** tant que le compte OpenRouter de

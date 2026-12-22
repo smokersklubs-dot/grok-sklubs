@@ -9,6 +9,7 @@ export const ERRORS_FR: Record<string, string> = {
   "Native terminal is not enabled for this computer.": "Le terminal natif n’est pas activé pour cet ordinateur.",
   "Terminal does not exist.": "Ce terminal n’existe pas.",
   "SSH profile does not exist.": "Ce profil SSH n’existe pas.",
+  "SSH computers are not available on this server. You can still remove the ones already saved.": "Les ordinateurs SSH ne sont pas disponibles sur ce serveur. Tu peux toujours retirer ceux déjà enregistrés.",
   "Send one supported key or up to 4096 bytes of plain text.": "Envoie une touche prise en charge ou jusqu’à 4096 octets de texte brut.",
   "A terminal operation is active or awaiting operator recovery.": "Une opération du terminal est en cours ou attend une vérification par l’opérateur.",
   "SSH profile changed before launch.": "Le profil SSH a changé avant le lancement.",

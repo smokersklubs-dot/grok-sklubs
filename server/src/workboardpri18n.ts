@@ -31,6 +31,8 @@ export const DELIVERY_FR: Record<string, string> = {
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "Le dossier de projet ne pointe pas vers {repo} (son origine est « {origin} ») : rien n'a été envoyé.",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "L'identité du dépôt (nom et e-mail) n'est pas réglée : règle-la sur la tâche ou dans le clone, puis relance.",
   "The project folder has no commit yet.": "Le dossier de projet n'a encore aucun enregistrement.",
+  "Git is not installed on this server: nothing was changed.": "Git n'est pas installé sur ce serveur : rien n'a été modifié.",
+  "Worktrees are not available on this server.": "Les worktrees ne sont pas disponibles sur ce serveur.", // worktree.ts
   "GitHub did not accept this account (HTTP {status}): reconnect it in the apps.": "GitHub n'a pas accepté ce compte (HTTP {status}) : reconnecte-le dans les applis.",
   "This GitHub account cannot push to {repo} (or the repository is archived).": "Ce compte GitHub ne peut pas pousser dans {repo} (ou le dépôt est archivé).",
   "First delivery to {repo}: your go-ahead is needed before anything is pushed.": "Première livraison vers {repo} : ton accord est nécessaire avant toute poussée.",

@@ -13,7 +13,7 @@ Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secre
   HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test" });
 const PADDLE = { PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret", PADDLE_CLIENT_TOKEN: "test_fixture",
   PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002", PADDLE_SUBSCRIPTIONS: "1" };
-for (const k of [...Object.keys(PADDLE), "OPENROUTER_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "BRAVE_API_KEY", "FREE_DATA_COLLECTION", "SMTP_HOST", "SMTP_FROM",
+for (const k of [...Object.keys(PADDLE), "OPENROUTER_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "BRAVE_API_KEY", "FREE_DATA_COLLECTION", "FREE_ZDR", "FREELLMAPI_ENABLED", "SMTP_HOST", "SMTP_FROM",
   "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "GOOGLE_LOGIN_CLIENT_ID", "GOOGLE_LOGIN_CLIENT_SECRET"]) delete process.env[k];
 
 const { site } = await import("../src/routes.js");
@@ -86,6 +86,16 @@ test("the hosted privacy policy: our servers, who receives the data, how long, y
   const on = await pageOf("/confidentialite");
   for (const k of [...Object.keys(PADDLE), "OPENROUTER_API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "BRAVE_API_KEY", "XAI_API_KEY"]) delete process.env[k];
   for (const name of ["Paddle", "OpenRouter", "Cloudflare", "Brave", "xAI"]) assert.ok(on.includes(name), name);
+});
+
+test("the hosted privacy policy names Kilo while this server lends its free model, with the warning about free models", async () => {
+  const WARN = [/n'y mets rien de sensible/, /do not put anything sensitive there/];
+  for (const p of ["/confidentialite", "/privacy"]) { const html = await pageOf(p); assert.ok(!html.includes("Kilo"), p); for (const w of WARN) assert.doesNotMatch(html, w); }
+  // The OpenRouter settings against data collection say nothing about Kilo: they never hide its warning.
+  Object.assign(process.env, { FREELLMAPI_ENABLED: "1", FREE_DATA_COLLECTION: "deny", FREE_ZDR: "1" });
+  try {
+    for (const [i, p] of ["/confidentialite", "/privacy"].entries()) { const html = await pageOf(p); assert.ok(html.includes("Kilo"), p); assert.match(html, WARN[i], p); }
+  } finally { for (const k of ["FREELLMAPI_ENABLED", "FREE_DATA_COLLECTION", "FREE_ZDR"]) delete process.env[k]; }
 });
 
 test("the hosted privacy policy names the web search and reading services, and says where the voice goes", async () => {
