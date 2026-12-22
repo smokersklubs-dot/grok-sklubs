@@ -106,14 +106,22 @@ test("git: worktrees are not offered and a delivery says what is missing, never 
     assert.match(made.json.error, /Les worktrees ne sont pas disponibles sur ce serveur/);
     const listed = await call("GET", `/bots/${bot.id}/worktrees?folder=projet`);
     assert.equal(listed.status, 409, listed.text);
-    assert.match(listed.json.error, /Git n'est pas installé sur ce serveur/);
+    assert.match(listed.json.error, /Les worktrees ne sont pas disponibles sur ce serveur/);
     await assert.rejects(localConfig(dir), (e: unknown) => e instanceof DeliveryError && /Git n'est pas installé/.test(dt("fr", e.message, e.vars)));
   });
   assert.equal((await call("GET", `/bots/${bot.id}/developer`)).json.worktrees, true, "outside the Linux computers mode, with git, they work");
   // A server set for the Linux computers whose Docker does not answer for now: still not offered.
   const was = config.computer;
   config.computer = "linux";
-  try { assert.equal((await call("GET", `/bots/${bot.id}/developer`)).json.worktrees, false); } finally { config.computer = was; }
+  try {
+    assert.equal((await call("GET", `/bots/${bot.id}/developer`)).json.worktrees, false);
+    // Every operation is refused, not only the creation: the server runs no git in the files of a Linux computer.
+    for (const [method, url] of [["POST", "worktrees"], ["GET", "worktrees?folder=projet"], ["GET", "worktrees/essai/diff?folder=projet"], ["DELETE", "worktrees/essai?folder=projet"]]) {
+      const r = await call(method, `/bots/${bot.id}/${url}`, method === "POST" ? { folder: "projet", name: "essai" } : undefined);
+      assert.equal(r.status, 409, `${method} ${url}: ${r.text}`);
+      assert.match(r.json.error, /Les worktrees ne sont pas disponibles sur ce serveur/);
+    }
+  } finally { config.computer = was; }
 });
 
 test("page captures: the browser is told missing until this server has one", async () => {
