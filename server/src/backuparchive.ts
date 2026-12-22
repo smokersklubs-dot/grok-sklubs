@@ -21,8 +21,7 @@
  * deploy/restore-drill.sh compares counts the same way for both.
  */
 import { createHash } from "node:crypto";
-import { once } from "node:events";
-import { createWriteStream, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { lstat, opendir, readlink } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
@@ -32,7 +31,7 @@ import { createGunzip, createGzip } from "node:zlib";
 import { decryptStream, encryptStream } from "./agecrypt.js";
 import { COUNTED_TABLES } from "./backupcheck.js";
 import { LOCK_FILE } from "./datalock.js";
-import { extractTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarStats } from "./tarstream.js";
+import { extractTo, fileSink, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
 
 export const ARCHIVE_FORMAT = 3;
 export const NAME_RE = /^sklubot-auto-(\d{8})-(\d{6})\.tar\.gz\.age$/;
@@ -95,6 +94,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
   let manifestText = "";
   let secretsText = "";
   let dbRel = "sklubot.db";
+  let sumsMax = 4 << 20; // SHA256SUMS holds one line per file (its hash, its name written out): room for every file seen so far
   const extract = opts.dest ? extractTo(opts.dest, "data/", { keepOwner: opts.keepOwner }) : null;
   const dbTmp = opts.dest ? path.join(opts.dest, ".restore-db.sqlite.part") : null;
   if (opts.metaDir) mkdirSync(opts.metaDir, { recursive: true, mode: 0o700 });
@@ -105,21 +105,19 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       let size = 0;
       const text: Buffer[] = [];
       const small = e.name === "manifest.json" || e.name === "secrets.env" || e.name === "SHA256SUMS";
-      let inner: { write(c: Buffer): void | Promise<void>; end(): void | Promise<void> } | void;
+      let inner: TarSink | void;
       if (extract && e.name.startsWith("data/")) { if (!isLock(e.name.slice(5))) inner = await extract.entry(e); }
-      else if (dbTmp && e.name === "db.sqlite") {
-        const ws = createWriteStream(dbTmp, { mode: 0o644 });
-        inner = { async write(c: Buffer) { if (!ws.write(c)) await once(ws, "drain"); }, async end() { ws.end(); await once(ws, "finish"); } };
-      }
+      else if (dbTmp && e.name === "db.sqlite") inner = fileSink(dbTmp, 0o644);
       return {
-        async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= 4 << 20) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
+        async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= (e.name === "SHA256SUMS" ? sumsMax : 4 << 20)) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
         async end() {
           if (inner) await inner.end();
           if (e.name === "SHA256SUMS") { sums = Buffer.concat(text).toString("utf8"); return; }
-          hashes.set(e.name, h.digest("hex")); sizes.set(e.name, size);
+          hashes.set(e.name, h.digest("hex")); sizes.set(e.name, size); sumsMax += 80 + 2 * Buffer.byteLength(e.name);
           if (e.name === "manifest.json") { manifestText = Buffer.concat(text).toString("utf8"); try { const m = JSON.parse(manifestText); if (typeof m.dbPath === "string") dbRel = m.dbPath; } catch { /* reported below */ } }
           if (e.name === "secrets.env") secretsText = Buffer.concat(text).toString("utf8");
         },
+        abort() { return inner?.abort?.(); },
       };
     },
   };

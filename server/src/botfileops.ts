@@ -1,15 +1,18 @@
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync, writeSync, type Stats } from "node:fs";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { createGunzip, inflateRawSync } from "node:zlib";
+import { setImmediate as breathe } from "node:timers/promises";
+import { promisify } from "node:util";
+import { createGunzip, inflateRaw, type InputType, type ZlibOptions } from "node:zlib";
 import type { Context, Hono } from "hono";
+import { CloneDeliveryQueue } from "./competitor/delivery-isolation.js";
 import { checkLibraryUpload, resolveInWorkspace } from "./computer.js";
 import { config } from "./config.js";
-import { isPlanLimit } from "./hosted.js";
 import { tr } from "./i18n.js";
 import { copyKept } from "./keptcopies.js";
-import { tarReader } from "./tarstream.js";
+import { TarError, tarReader } from "./tarstream.js";
 import { audit, bots, type UserRecord } from "./store.js";
 
 /**
@@ -24,14 +27,17 @@ import { audit, bots, type UserRecord } from "./store.js";
  *  - POST …/files/extract { path, confirm }: a .zip, .tar, .tar.gz or .tgz into a NEW folder next to it ("name",
  *    "name (2)"…). Guards, all checked before anything lands: names relative and inside the folder (no "/", no "..",
  *    no "\" tricks, no NUL), files and folders only (a link, a device or a hard link refuses the archive), at most 2000
- *    entries, at most LIMITS.maxBytes in all (each zip entry is inflated with its declared size as the ceiling, so a
- *    lying header cannot expand further). The archive is unpacked into a hidden temporary folder and moved into place
- *    only when complete; any refusal removes it — nothing half-written is left.
+ *    entries, five folders per entry (those a file's name asks for count too), LIMITS.maxDepth folders one inside the
+ *    other, at most LIMITS.maxBytes in all (each zip entry is inflated with its declared size as the ceiling, so a
+ *    lying header cannot expand further; for a .tar.gz, everything that comes out of the decompression counts, used or
+ *    not). The archive is unpacked into a hidden temporary folder and moved into place only when complete; any refusal
+ *    removes it — nothing half-written is left, no file stays open. One extraction at a time per account; it stops when
+ *    the person who asked for it leaves.
  * Every path goes through resolveInWorkspace (inside the bot's folder, never through a link). Owner only (404 otherwise).
  */
-export const LIMITS = { textBytes: 1024 * 1024, versionBytes: 20 * 1024 * 1024, keepVersions: 10, maxEntries: 2000, maxBytes: 200 * 1024 * 1024 };
+export const LIMITS = { textBytes: 1024 * 1024, versionBytes: 20 * 1024 * 1024, keepVersions: 10, maxEntries: 2000, maxDepth: 100, maxBytes: 200 * 1024 * 1024 };
 
-class OpError extends Error { constructor(public status: 400 | 404 | 409 | 413 | 415, message: string) { super(message); } }
+class OpError extends Error { constructor(public status: 400 | 404 | 409 | 413 | 415, message: string, public vars: Record<string, number> = {}) { super(message); } }
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 const lst = (p: string): Stats | null => { try { return lstatSync(p); } catch { return null; } };
 
@@ -174,18 +180,37 @@ export function safeEntryName(name: string): string | null {
   if (parts.some((p) => p === "..")) throw new OpError(400, "This archive puts files outside its folder (« .. »): refused, nothing was extracted.");
   return parts.length ? parts.join("/") : null;
 }
+const inflateOff = promisify<InputType, ZlibOptions, Buffer>(inflateRaw);
+const damaged = () => new OpError(400, "This archive is damaged or incomplete: nothing was extracted.");
+const tooBig = () => new OpError(413, "Once extracted this archive would take more than {mb} MB: refused.", { mb: Math.round(LIMITS.maxBytes / 1024 / 1024) });
+const tooMany = () => new OpError(413, "This archive has more than {n} files.", { n: LIMITS.maxEntries });
+const tooManyFolders = () => new OpError(413, "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.");
+/** What a .tar may hold in all: the files, and room for the headers, the long names and the padding around them. */
+const tarBytes = () => LIMITS.maxBytes + LIMITS.maxEntries * 16 * 1024;
+/** The names of the archive cannot all exist here: twice the same one, a file where a folder is needed, a name too long. */
+const NAME_ERRORS = new Set(["EEXIST", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL", "EILSEQ"]);
+/** What to answer when an extraction fails: never a path of this server. A failure of the server's own disk stays a server error. */
+function refusal(err: unknown, signal?: AbortSignal): unknown {
+  if (err instanceof OpError) return err;
+  if (signal?.aborted) return new OpError(400, "Stopped."); // the person left: nobody reads this
+  if (err instanceof TarError) return err.reason === "too_big" ? tooBig() : damaged();
+  const code = String((err as NodeJS.ErrnoException)?.code ?? "");
+  if (code.startsWith("Z_")) return damaged();
+  if (NAME_ERRORS.has(code)) return new OpError(400, "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.");
+  return err;
+}
 interface ZipEntry { name: string; method: number; packed: number; size: number; offset: number; dir: boolean; link: boolean; flags: number }
 function zipEntries(buf: Buffer): ZipEntry[] {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new OpError(400, "This zip file is damaged (no directory at its end).");
+  if (eocd < 0) throw damaged();
   const count = buf.readUInt16LE(eocd + 10);
   if (count === 0xffff || buf.readUInt32LE(eocd + 16) === 0xffffffff) throw new OpError(400, "This zip uses the 64-bit format, which is not handled here.");
-  if (count > LIMITS.maxEntries) throw new OpError(413, `This archive has more than ${LIMITS.maxEntries} files.`);
+  if (count > LIMITS.maxEntries) throw tooMany();
   let p = buf.readUInt32LE(eocd + 16);
   const out: ZipEntry[] = [];
   for (let i = 0; i < count; i++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new OpError(400, "This zip file is damaged.");
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw damaged();
     const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), packed = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
     const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), mode = buf.readUInt32LE(p + 38) >>> 16, offset = buf.readUInt32LE(p + 42);
     const name = buf.toString(flags & 0x0800 ? "utf8" : "latin1", p + 46, p + 46 + nl);
@@ -200,7 +225,7 @@ function freeName(dir: string, base: string): string {
   while (lst(path.join(dir, name))) name = `${base} (${n++})`;
   return name;
 }
-export async function extractArchive(botId: string, relIn: unknown): Promise<{ folder: string; files: number; bytes: number }> {
+export async function extractArchive(botId: string, relIn: unknown, signal?: AbortSignal): Promise<{ folder: string; files: number; bytes: number }> {
   const { rel, full } = inLib(botId, relIn);
   const st = lst(full);
   if (!st?.isFile()) throw new OpError(404, "That file does not exist.");
@@ -212,6 +237,16 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
   mkdirSync(tmp);
   let files = 0, bytes = 0;
   const target = (name: string) => { const p = path.join(tmp, name); if (!p.startsWith(tmp + path.sep)) throw new OpError(400, "This archive puts files outside its folder: refused, nothing was extracted."); return p; };
+  const made = new Set<string>();
+  /** Makes a folder of the archive and the ones above it. All count: a single name can ask for a thousand of them. */
+  const folder = (name: string) => {
+    const parts = name.split("/");
+    if (parts.length > LIMITS.maxDepth) throw tooManyFolders();
+    for (let n = parts.length, dir = name; n > 0 && !made.has(dir); dir = parts.slice(0, --n).join("/")) made.add(dir);
+    if (made.size > LIMITS.maxEntries * 5) throw tooManyFolders();
+    mkdirSync(target(name), { recursive: true });
+  };
+  const folderOf = (name: string) => { if (name.includes("/")) folder(path.posix.dirname(name)); };
   try {
     if (kind === "zip") {
       if (st.size > LIMITS.maxBytes) throw new OpError(413, "This archive is too big to extract here.");
@@ -226,20 +261,21 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
         if (!e.dir && e.method !== 0 && e.method !== 8) throw new OpError(415, "This zip uses a compression method that is not handled here.");
         declared += e.size;
       }
-      if (declared > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
+      if (declared > LIMITS.maxBytes) throw tooBig();
       checkLibraryUpload(botId, declared, true);
       for (const e of list) {
+        await breathe(undefined, { signal }); // the server answers the others between two files
         const name = safeEntryName(e.name);
         if (!name) continue;
-        if (e.dir) { mkdirSync(target(name), { recursive: true }); continue; }
+        if (e.dir) { folder(name); continue; }
         const lh = e.offset;
-        if (buf.readUInt32LE(lh) !== 0x04034b50) throw new OpError(400, "This zip file is damaged.");
+        if (lh + 30 > buf.length || buf.readUInt32LE(lh) !== 0x04034b50) throw damaged();
         const start = lh + 30 + buf.readUInt16LE(lh + 26) + buf.readUInt16LE(lh + 28);
         const raw = buf.subarray(start, start + e.packed);
         let data: Buffer;
-        try { data = e.method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: Math.max(1, e.size) }); } catch { throw new OpError(400, "This zip file is damaged, or an entry is bigger than it says."); }
+        try { data = e.method === 0 ? raw : await inflateOff(raw, { maxOutputLength: Math.max(1, e.size) }); } catch { throw new OpError(400, "This zip file is damaged, or an entry is bigger than it says."); }
         if (data.length !== e.size) throw new OpError(400, "This zip file is damaged, or an entry is bigger than it says.");
-        mkdirSync(path.dirname(target(name)), { recursive: true });
+        folderOf(name);
         writeFileSync(target(name), data, { flag: "wx" });
         files++; bytes += data.length;
       }
@@ -247,30 +283,31 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
       let entries = 0;
       const reader = tarReader({
         entry(e) {
-          if (++entries > LIMITS.maxEntries) throw new OpError(413, `This archive has more than ${LIMITS.maxEntries} files.`);
+          if (++entries > LIMITS.maxEntries) throw tooMany();
           const name = safeEntryName(e.name);
           if (e.type !== "file" && e.type !== "dir") throw new OpError(400, "This archive holds a link or a special file: refused, nothing was extracted.");
           if (!name) return;
-          if (e.type === "dir") { mkdirSync(target(name), { recursive: true }); return; }
-          if (bytes + e.size > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
+          if (e.type === "dir") { folder(name); return; }
+          if (bytes + e.size > LIMITS.maxBytes) throw tooBig();
           checkLibraryUpload(botId, bytes + e.size, true);
-          mkdirSync(path.dirname(target(name)), { recursive: true });
+          folderOf(name);
           const fd = openSync(target(name), "wx");
+          let open = true;
+          const close = () => { if (open) { open = false; closeSync(fd); } };
           files++;
-          return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw new OpError(413, "Once extracted this archive would be too big: refused."); writeSync(fd, chunk); }, end() { closeSync(fd); } };
+          return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw tooBig(); writeSync(fd, chunk); }, end: close, abort: close };
         },
-      });
-      try { await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader) : pipeline(createReadStream(full), reader)); }
-      catch (err) { if (err instanceof OpError || isPlanLimit(err)) throw err; throw new OpError(400, (err as Error).message || "This archive is damaged."); }
+      }, { maxBytes: tarBytes() });
+      await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader, { signal }) : pipeline(createReadStream(full), reader, { signal }));
     }
     checkLibraryUpload(botId, bytes);
-    const folder = freeName(parent, base);
-    renameSync(tmp, path.join(parent, folder));
-    const relDir = path.posix.join(path.posix.dirname(rel), folder).replace(/^\.\//, "");
+    const into = freeName(parent, base);
+    renameSync(tmp, path.join(parent, into));
+    const relDir = path.posix.join(path.posix.dirname(rel), into).replace(/^\.\//, "");
     return { folder: relDir, files, bytes };
   } catch (err) {
-    rmSync(tmp, { recursive: true, force: true });
-    throw err;
+    await rm(tmp, { recursive: true, force: true }); // not in one go: thousands of files and folders may be there
+    throw refusal(err, signal);
   }
 }
 
@@ -281,7 +318,7 @@ export function registerBotFileRoutes(api: Hono<any>) {
     const bot = bots.byId(c.req.param("id") ?? "");
     if (!bot || bot.userId !== user.id || bot.kind !== "agent") return c.json({ error: tr(user.locale, "That bot does not exist.") }, 404);
     try { return c.json((await fn(c, bot.id, user)) ?? { ok: true }); } catch (err) {
-      if (err instanceof OpError) return c.json({ error: tr(user.locale, err.message) }, err.status);
+      if (err instanceof OpError) return c.json({ error: tr(user.locale, err.message, err.vars) }, err.status);
       throw err;
     }
   };
@@ -294,5 +331,6 @@ export function registerBotFileRoutes(api: Hono<any>) {
   api.post("/bots/:id/files/move", run(async (c, id, u) => { const b = await json(c); moveEntry(id, b.from, b.to); audit(u.id, "computer", `File moved: ${String(b.from)} → ${String(b.to)}`, id); }));
   api.post("/bots/:id/files/folder", run(async (c, id) => { makeFolder(id, (await json(c)).path); }));
   api.post("/bots/:id/files/delete", run(async (c, id, u) => { const b = await json(c); asks(b); deleteEntry(id, b.path); audit(u.id, "computer", `File deleted in the app (a copy is kept): ${String(b.path)}`, id); }));
-  api.post("/bots/:id/files/extract", run(async (c, id, u) => { const b = await json(c); asks(b); const r = await extractArchive(id, b.path); audit(u.id, "computer", `Archive extracted: ${String(b.path)} → ${r.folder} (${r.files} files)`, id); return r; }));
+  const extractions = new CloneDeliveryQueue(); // by account: a second archive waits for the first
+  api.post("/bots/:id/files/extract", run(async (c, id, u) => { const b = await json(c); asks(b); const signal = c.req.raw.signal; const r = await extractions.run(u.id, () => extractArchive(id, b.path, signal)); audit(u.id, "computer", `Archive extracted: ${String(b.path)} → ${r.folder} (${r.files} files)`, id); return r; }));
 }

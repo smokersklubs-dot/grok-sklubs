@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
 
 // Platform item 7: the bot's files in the app — edit a text file (save keeps the previous version), rename / move /
 // new folder / delete (asks, and keeps a copy), extract a zip or tar with size and path guards.
@@ -18,6 +24,7 @@ const { api } = await import("../src/routes.js");
 const { config } = await import("../src/config.js");
 const { writeZip } = await import("../src/zipwrite.js");
 const { tarStream } = await import("../src/tarstream.js");
+const { tr } = await import("../src/i18n.js");
 const ops = await import("../src/botfileops.js");
 
 let jar = "";
@@ -122,4 +129,120 @@ test("extract a tar: files and folders only; a link or an absolute path refuses 
   writeFileSync(lib("l.tar"), await tar([{ name: "evil", type: "symlink", mode: 0o777, mtime: 0, linkname: "/etc/passwd" }]));
   assert.equal((await call("POST", `/bots/${bot}/files/extract`, { path: "l.tar", confirm: true })).status, 400);
   assert.ok(!existsSync(lib("l")));
+});
+
+// ── Archives that are not well made, and what stays behind them ──
+const extract = (p: string) => call("POST", `/bots/${bot}/files/extract`, { path: p, confirm: true });
+const tarOf = async (entries: any[]) => { const parts: Buffer[] = []; for await (const b of tarStream(entries, { files: 0, bytes: 0, changed: [] })) parts.push(b); return Buffer.concat(parts); };
+const tarFile = (name: string, data: Buffer | string) => ({ name, type: "file", mode: 0o644, mtime: 0, data: Buffer.from(data as any) });
+const leftovers = () => readdirSync(root).filter((n) => n.startsWith(".sklubot-extract-"));
+/** The limit in use, for the time of a test (the tests above work with a small one). */
+async function withLimit<T>(maxBytes: number, run: () => Promise<T>): Promise<T> { const was = ops.LIMITS.maxBytes; ops.LIMITS.maxBytes = maxBytes; try { return await run(); } finally { ops.LIMITS.maxBytes = was; } }
+
+test("a refused archive leaves nothing behind: no folder, and no file kept open", { skip: process.platform !== "linux" ? "Linux only: reads /proc" : false }, async () => {
+  const whole = await tarOf([tarFile("gros.bin", randomBytes(700_000))]);
+  writeFileSync(lib("coupee.tar"), whole.subarray(0, 400_000));
+  writeFileSync(lib("coupee.tgz"), gzipSync(whole).subarray(0, 400_000));
+  writeFileSync(lib("abimee.tgz"), gzipSync(Buffer.concat([whole.subarray(0, 701_440), Buffer.alloc(512, "x"), Buffer.alloc(1024)])));
+  for (const name of ["coupee.tar", "coupee.tgz", "abimee.tgz"]) {
+    const r = await extract(name);
+    assert.equal(r.status, 400, `${name}: ${JSON.stringify(r.json)}`);
+  }
+  assert.deepEqual(leftovers(), []);
+  const open = readdirSync("/proc/self/fd").map((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`); } catch { return ""; } }).filter((p) => p.includes(".sklubot-extract-"));
+  assert.deepEqual(open, []);
+});
+
+test("everything that comes out of the decompression counts, even after the archive's end", async () => {
+  const zeros = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+  writeFileSync(lib("suite.tgz"), Buffer.concat([gzipSync(await tarOf([tarFile("a.txt", "abc")])), ...Array.from({ length: 6 }, () => zeros)]));
+  const r = await extract("suite.tgz");
+  assert.equal(r.status, 413, JSON.stringify(r.json));
+  assert.ok(!existsSync(lib("suite")) && !leftovers().length);
+});
+
+test("an archive whose names cannot exist here, or whose directory is wrong: a refusal that can be read, without a path of the server", async () => {
+  const twice = [{ name: "a.txt", data: "un" }, { name: "a.txt", data: "deux" }], under = [{ name: "a", data: "un" }, { name: "a/b.txt", data: "deux" }];
+  writeFileSync(lib("doublon.zip"), writeZip(twice));
+  writeFileSync(lib("doublon.tar"), await tarOf(twice.map((f) => tarFile(f.name, f.data))));
+  writeFileSync(lib("dessous.zip"), writeZip(under));
+  writeFileSync(lib("dessous.tar"), await tarOf(under.map((f) => tarFile(f.name, f.data))));
+  writeFileSync(lib("long.zip"), writeZip([{ name: `${"n".repeat(300)}.txt`, data: "x" }]));
+  writeFileSync(lib("long.tar"), await tarOf([tarFile(`${"n".repeat(300)}.txt`, "x")]));
+  writeFileSync(lib("chemin.zip"), writeZip([{ name: `${"d/".repeat(30_000)}x.txt`, data: "x" }]));
+  const wrong = writeZip([{ name: "a.txt", data: "un" }]), at = wrong.indexOf(Buffer.from([0x50, 0x4b, 1, 2]));
+  wrong.writeUInt32LE(0x7ffffff0, at + 42);
+  writeFileSync(lib("decalage.zip"), wrong);
+  for (const name of ["doublon.zip", "doublon.tar", "dessous.zip", "dessous.tar", "long.zip", "long.tar", "chemin.zip", "decalage.zip"]) {
+    const r = await extract(name);
+    assert.equal(r.status, name === "chemin.zip" ? 413 : 400, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
+    assert.match(r.json.error, name === "decalage.zip" ? /damaged or incomplete/ : name === "chemin.zip" ? /too many folders/ : /same name, or a name is too long/, name);
+    assert.ok(!existsSync(lib(name.replace(/\..*/, ""))), name);
+  }
+  writeFileSync(lib("coupee.tgz"), gzipSync(await tarOf([tarFile("a.txt", randomBytes(5000))])).subarray(0, 3000));
+  writeFileSync(lib("coupee.tar"), (await tarOf([tarFile("a.txt", "abc")])).subarray(0, 700));
+  for (const name of ["coupee.tgz", "coupee.tar"]) assert.equal((await extract(name)).json.error, "This archive is damaged or incomplete: nothing was extracted.", name);
+  for (const text of ["This archive is damaged or incomplete: nothing was extracted.", "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.", "Once extracted this archive would take more than {mb} MB: refused.", "This archive has more than {n} files."])
+    for (const lang of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(lang, text, { mb: 200, n: 2000 }), tr("en", text, { mb: 200, n: 2000 }), `${lang}: ${text}`);
+  assert.equal(tr("fr", "Once extracted this archive would take more than {mb} MB: refused.", { mb: 200 }), "Une fois extraite, cette archive prendrait plus de 200 Mo : refusée.");
+  assert.deepEqual(leftovers(), []);
+});
+
+test("the folders that names alone ask for are counted too, and cannot be nested without end", async () => {
+  const under = (n: number, depth: number) => Array.from({ length: n }, (_, i) => `f${i}/${"d/".repeat(depth - 1)}a.txt`);
+  const both = async (name: string, names: string[]) => { writeFileSync(lib(`${name}.zip`), writeZip(names.map((n) => ({ name: n, data: "x" })))); writeFileSync(lib(`${name}.tar`), await tarOf(names.map((n) => tarFile(n, "x")))); };
+  const was = ops.LIMITS.maxEntries;
+  await both("profond", under(2, 300)); await both("dossiers", under(20, 15)); await both("projet-java", under(20, 5));
+  try {
+    for (const name of ["profond.zip", "profond.tar", "dossiers.zip", "dossiers.tar"]) {
+      ops.LIMITS.maxEntries = name.startsWith("dossiers") ? 20 : was;
+      const r = await extract(name);
+      assert.equal(r.status, 413, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
+      assert.match(r.json.error, /too many folders/, name);
+      assert.ok(!existsSync(lib(name.replace(/\..*/, ""))), name);
+    }
+    ops.LIMITS.maxEntries = 20;
+    for (const name of ["projet-java.zip", "projet-java.tar"]) assert.equal((await extract(name)).json.files, 20, name);
+  } finally { ops.LIMITS.maxEntries = was; }
+  const text = "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.";
+  for (const lang of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(lang, text), text, lang);
+  assert.deepEqual(leftovers(), []);
+});
+
+test("the extraction stops when the person who asked for it leaves", { timeout: 60_000 }, async () => {
+  const zeros = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+  writeFileSync(lib("longue.tgz"), Buffer.concat([gzipSync(await tarOf([tarFile("a.txt", "abc")])), ...Array.from({ length: 768 }, () => zeros)]));
+  const app = new Hono().route("/api", api as any);
+  const http = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
+  await new Promise<void>((r) => { if ((http as any).listening) r(); else http.once("listening", r); });
+  try {
+    await withLimit(64 * 1024 ** 3, async () => {
+      const leave = new AbortController();
+      const asked = fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/api/bots/${bot}/files/extract`, { method: "POST", headers: { "content-type": "application/json", cookie: jar }, body: JSON.stringify({ path: "longue.tgz", confirm: true }), signal: leave.signal });
+      for (let i = 0; i < 100 && !leftovers().length; i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(leftovers().length, 1, "the extraction is under way");
+      leave.abort();
+      await assert.rejects(asked);
+      await new Promise((r) => setTimeout(r, 1000));
+      assert.deepEqual(leftovers(), [], "its folder is gone one second later");
+      assert.ok(!existsSync(lib("longue")));
+    });
+  } finally { http.close(); (http as any).closeAllConnections?.(); }
+});
+
+test("ordinary archives give the same files: a project's .tar.gz, a .zip of photos; two at once wait for each other", { skip: spawnSync("tar", ["--version"]).status !== 0 ? "no tar here" : false }, async () => {
+  const src = mkdtempSync(path.join(tmpdir(), "sklubot-projet-"));
+  const files: Record<string, Buffer> = { "projet/package.json": Buffer.from('{"name":"x"}'), "projet/src/été.ts": Buffer.from("export {};\n"), "projet/vide.txt": Buffer.alloc(0), [`projet/${"dossier-au-nom-assez-long/".repeat(6)}lisez-moi.md`]: Buffer.from("# loin"), "projet/build.bin": randomBytes(2_000_000) };
+  for (const [name, data] of Object.entries(files)) { mkdirSync(path.dirname(path.join(src, name)), { recursive: true }); writeFileSync(path.join(src, name), data); }
+  assert.equal(spawnSync("tar", ["-czf", lib("projet.tar.gz"), "-C", src, "projet"]).status, 0);
+  const photos = Array.from({ length: 12 }, (_, i) => ({ name: `vacances/IMG_${i}.jpg`, data: randomBytes(500_000 + i) }));
+  writeFileSync(lib("photos.zip"), writeZip([...photos, { name: "vacances/liste.txt", data: "photo ".repeat(50_000) }]));
+  await withLimit(200 * 1024 * 1024, async () => {
+    const [t, z] = await Promise.all([extract("projet.tar.gz"), extract("photos.zip")]);
+    assert.deepEqual(t.json, { folder: "projet", files: 5, bytes: Object.values(files).reduce((n, b) => n + b.length, 0) });
+    assert.deepEqual(z.json, { folder: "photos", files: 13, bytes: photos.reduce((n, p) => n + p.data.length, 0) + 300_000 });
+  });
+  for (const [name, data] of Object.entries(files)) assert.ok(readFileSync(lib(`projet/${name}`)).equals(data), name);
+  for (const p of photos) assert.ok(readFileSync(lib(`photos/${p.name}`)).equals(p.data), p.name);
+  assert.deepEqual(leftovers(), []);
 });
