@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,6 +98,33 @@ test("B-11: the backup is offered first and runs before anything is removed", ()
   const kept = readdirSync(path.join(t.root, "backups"));
   assert.ok(kept.some((f) => /^sklubot-sauvegarde-.*\.tar$/.test(f)), "the archive is kept outside the install folder");
   assert.ok(kept.some((f) => f.startsWith("sklubot-env-")), "with a copy of .env");
+});
+
+test("B-11: the passphrase that opens the backup is kept when its file goes with the install folder", () => {
+  // deploy/backup.sh encrypts the whole archive: without that file, the backup made just before could never be opened.
+  const opens = (t: ReturnType<typeof setup>) => {
+    const dir = path.join(t.root, "backups"), kept = readdirSync(dir);
+    const archive = kept.find((f) => /^sklubot-sauvegarde-.*\.tar\.enc$/.test(f));
+    assert.ok(archive, kept.join(" "));
+    return kept.filter((f) => f !== archive && spawnSync("bash", ["-c", 'set -o pipefail; openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$1" -in "$2" 2>/dev/null | tar tf - >/dev/null 2>&1', "sh", path.join(dir, f), path.join(dir, archive)]).status === 0);
+  };
+  const inside = setup();
+  const pass = path.join(inside.install, "phrase-de-passe");
+  writeFileSync(pass, "une phrase de passe d'essai\n");
+  const r = inside.run([], "", { SKLUBOT_BACKUP: "1", SKLUBOT_CONFIRM: "OUI", SKLUBOT_BACKUP_PASSPHRASE_FILE: pass });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(existsSync(pass), false, "the install folder is gone");
+  const kept = opens(inside);
+  assert.equal(kept.length, 1, "one file kept beside the archive opens it");
+  assert.equal(statSync(path.join(inside.root, "backups", kept[0])).mode & 0o777, 0o600);
+  assert.ok(r.stdout.includes(kept[0]), "and its name is said");
+  // Kept elsewhere by its owner: not copied beside the archive.
+  const outside = setup();
+  const own = path.join(outside.root, "phrase-ailleurs");
+  writeFileSync(own, "une phrase de passe d'essai\n");
+  assert.equal(outside.run([], "", { SKLUBOT_BACKUP: "1", SKLUBOT_CONFIRM: "OUI", SKLUBOT_BACKUP_PASSPHRASE_FILE: own }).status, 0);
+  assert.deepEqual(opens(outside), []);
+  assert.ok(existsSync(own));
 });
 
 test("docker-compose.vps.yml gives the server longer to stop than it takes to park its turns (Compose's default is 10 s)", () => {

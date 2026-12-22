@@ -94,6 +94,17 @@ if [ "$BACKUP_OFFER" = 1 ] && printf '%s\n' "$VOLUMES" | grep -qx sklubot_data; 
       mkdir -p "$BACKUP_DIR"
       bash "$HERE/backup.sh" "$BACKUP_DIR" || die "la sauvegarde a échoué : rien n'a été supprimé."
       [ -f "$DIR/.env" ] && { cp "$DIR/.env" "$BACKUP_DIR/sklubot-env-$(date +%Y%m%d-%H%M%S)"; chmod 600 "$BACKUP_DIR"/sklubot-env-* 2>/dev/null; info "Copie du fichier .env gardée dans $BACKUP_DIR (il déchiffre le coffre)."; }
+      # La phrase de passe de l'archive, si son fichier est dans le dossier qui va être effacé : sans elle, rien ne se restaure.
+      pass="${SKLUBOT_BACKUP_PASSPHRASE_FILE:-$(sed -n 's/^[[:space:]]*SKLUBOT_BACKUP_PASSPHRASE_FILE[[:space:]]*=[[:space:]]*//p' "$DIR/.env" 2>/dev/null | tail -n1 | tr -d "\"'")}"
+      case "$pass" in ""|/*) ;; *) pass="$DIR/$pass" ;; esac
+      if [ -n "$pass" ] && [ -f "$pass" ]; then
+        case "$(realpath "$pass")" in
+          "$(realpath "$DIR")"/*)
+            keep="$BACKUP_DIR/sklubot-phrase-de-passe-$(date +%Y%m%d-%H%M%S)"
+            (umask 077; cp "$pass" "$keep") && chmod 600 "$keep" || die "la phrase de passe de la sauvegarde n'a pas pu être copiée dans $BACKUP_DIR : rien n'a été supprimé."
+            info "Phrase de passe de la sauvegarde gardée dans $keep (sans elle, l'archive ne s'ouvre pas : range-la ailleurs)." ;;
+        esac
+      fi
       ;;
   esac
 fi
