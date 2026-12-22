@@ -2,7 +2,7 @@ import { verifiedPreview } from "./artifacts/invited-view.js";
 import { registerArtifactData } from "./artifactdata.js";
 import { withArtifactSDK } from "./artifacts/sdk.js";
 import { registerRichReportRoutes } from "./rich-report-routes.js";
-import type { Context, Hono } from "hono"; import { tr } from "./i18n.js";
+import type { Context, Hono } from "hono"; import { tr, trPlain } from "./i18n.js"; import { callerLocale } from "./apierrors.js";
 import { getCookie } from "hono/cookie";
 import { SESSION_COOKIE, userForToken } from "./auth.js";
 import { emit } from "./bus.js";
@@ -51,6 +51,8 @@ import { PAGE_COMMENT_PARAM, withCommentLayer } from "./clientshared/pagecomment
  */
 type PageRow = NonNullable<ReturnType<typeof pages.byToken>>;
 const NOT_SHARED = "This page is no longer shared.";
+/** A link that opens nothing, in the reader's language (their browser's: they may have no account). */
+const gone = (c: Context, text: string, headers = pageHeaders()) => c.text(trPlain(callerLocale(c), text), 404, headers);
 const owns = (c: Context, page: PageRow) => userForToken(getCookie(c, SESSION_COOKIE))?.id === page.userId;
 const artifactName = (page: PageRow) => page.path.split("/").pop()!.replace(/\.html$/, "");
 const isArtifact = (page: PageRow) => page.path.startsWith("artifacts/");
@@ -103,18 +105,18 @@ export function registerPageSite(site: Hono<any>) {
   const away = (c: Context) => !!pagesOrigin() && !onPagesHost(c);
   const top = (c: Context, slash: boolean) => {
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
-    if (!page) return c.text(NOT_SHARED, 404, pageHeaders());
+    if (!page) return gone(c, NOT_SHARED);
     // The pages host never sees the session cookie: a private page's owner is recognised on the app's host.
     if (page.visibility === "private" && onPagesHost(c)) return c.redirect(toAppHost(c), 302);
     if (away(c) && page.visibility !== "private") return c.redirect(toPagesHost(c), 302);
     // A private page is only for its owner, signed in to this Sklubot (the session cookie); anyone else gets a 404.
-    if (page.visibility === "private" && !owns(c, page)) return c.text("This page is private. Sign in to Sklubot as its owner to open it.", 404, { "cache-control": "no-store", "x-robots-tag": "noindex" });
+    if (page.visibility === "private" && !owns(c, page)) return gone(c, "This page is private. Sign in to Sklubot as its owner to open it.", { "cache-control": "no-store", "x-robots-tag": "noindex" });
     const hasFiles = pageFiles.names(page.botId, page.path).length > 0;
     const keep = commenting(c) ? `?${PAGE_COMMENT_PARAM}=1` : "";
     if ((hasFiles || away(c)) && page.visibility === "private") return c.redirect(`${away(c) ? pagesOrigin() : ""}/p/${page.token}/s/${signPage(page.token, undefined, page.userId)}/${keep}`, 302);
     if (hasFiles && !slash) return c.redirect(`/p/${page.token}/${keep}`, 302);
     const body = readHtml(page);
-    return body === null ? c.text(NOT_SHARED, 404, pageHeaders()) : html(c, page, body);
+    return body === null ? gone(c, NOT_SHARED) : html(c, page, body);
   };
   site.get("/p/:token", (c) => top(c, false));
   site.get("/p/:token/", (c) => top(c, true));
@@ -122,9 +124,9 @@ export function registerPageSite(site: Hono<any>) {
     if (away(c)) return c.redirect(toPagesHost(c), 302);
     const { token, id, sig } = c.req.param();
     const page = pages.byToken(token, config.publicUrl);
-    if (!page || !verifiedPreview(page, id, sig)) return c.text(NOT_SHARED, 404, pageHeaders());
+    if (!page || !verifiedPreview(page, id, sig)) return gone(c, NOT_SHARED);
     const snapshot = pageVersions.get(page.botId, page.path, Number(id));
-    if (!snapshot) return c.text(NOT_SHARED, 404, pageHeaders());
+    if (!snapshot) return gone(c, NOT_SHARED);
     const dir = `/p/${token}/v/${id}/${sig}/`;
     const rest = c.req.path.slice(dir.length);
     const file = rest ? snapshot.files.find((f) => f.file === cleanFileName(rest)) : null;
@@ -138,9 +140,9 @@ export function registerPageSite(site: Hono<any>) {
   site.get("/p/:token/s/:sig/*", (c) => {
     if (away(c)) return c.redirect(toPagesHost(c), 302);
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
-    if (!page || !verifySigned(page.token, c.req.param("sig")!)) return c.text("This address has expired. Open the page again from Sklubot.", 404, pageHeaders());
+    if (!page || !verifySigned(page.token, c.req.param("sig")!)) return gone(c, "This address has expired. Open the page again from Sklubot.");
     const rest = decodeURIComponent(c.req.path.split("/").slice(5).join("/"));
-    if (!rest) { const body = readHtml(page); return body === null ? c.text(NOT_SHARED, 404, pageHeaders()) : html(c, page, body); }
+    if (!rest) { const body = readHtml(page); return body === null ? gone(c, NOT_SHARED) : html(c, page, body); }
     return serveFile(c, page, rest);
   });
   site.get("/p/:token/*", (c) => {

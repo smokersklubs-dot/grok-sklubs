@@ -3574,4 +3574,9 @@ export const hi: Record<string, string> = {
   "This bot already has a skill with that name.": "इस बॉट में उस नाम की स्किल पहले से है।",
   "You cannot report your own item.": "तुम अपने ही आइटम की रिपोर्ट नहीं कर सकते।",
   "Too many reports. Try again in a while.": "बहुत सारी रिपोर्ट। थोड़ी देर बाद फिर कोशिश करो।",
+  "This page is no longer shared.": "यह पेज अब साझा नहीं है।",
+  "This page is private. Sign in to Sklubot as its owner to open it.": "यह पेज निजी है। इसे खोलने के लिए इसके मालिक के खाते से Sklubot में साइन इन करें।",
+  "This address has expired. Open the page again from Sklubot.": "इस पते की अवधि समाप्त हो गई है। Sklubot से पेज फिर से खोलें।",
+  "This link does not exist or is no longer shared.": "यह लिंक मौजूद नहीं है या अब साझा नहीं है।",
+  "This link has expired. Ask for a new one.": "इस लिंक की अवधि समाप्त हो गई है। नया लिंक माँगें।",
 };

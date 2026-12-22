@@ -9,7 +9,7 @@
  * approves what cannot be undone or looks like a payment, nor a card that needs a two-factor code: those take a click.
  * "Always allow" is never given by a key.
  */
-import type { Card } from "../types";
+import type { Card, Row } from "../types";
 
 export type CardKeyAction = { kind: "accept" } | { kind: "refuse" } | { kind: "option"; index: number } | null;
 export interface KeyPress { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }
@@ -21,6 +21,21 @@ export const PAYMENT_WORDS = /pay(?:ment|out)?\b|paiement|payer|checkout|purchas
 export function waitingApproval(card: Card): { approvalId: string; title: string; tool: string; irreversible: boolean } | null {
   if (card.type === "approval") return card.status === "pending" ? { approvalId: card.approvalId, title: card.title, tool: card.tool, irreversible: !!card.irreversible } : null;
   if (card.type === "task" && card.state === "waiting" && card.approval) return { approvalId: card.approval.approvalId, title: card.approval.title, tool: "", irreversible: !!card.approval.irreversible };
+  return null;
+}
+
+/**
+ * The card of the main chat the bot waits on, the last thing that happened there: its row, or null. Which cards wait is
+ * the « À valider » list's rule (server/src/inboxroutes.ts inboxKind); once the person wrote or said something after it,
+ * that is their answer.
+ */
+export function cardWaiting(rows: readonly Row[]): number | null {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const { body, seq, thread } = rows[i];
+    if (thread) continue;
+    if (body.kind === "message" && body.role === "user") return null;
+    if (body.kind === "card" && (body.card.type === "task" ? body.card.state === "waiting" : "status" in body.card && body.card.status === "pending")) return seq;
+  }
   return null;
 }
 

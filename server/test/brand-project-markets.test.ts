@@ -206,3 +206,19 @@ test("project notes require explicit project sharing in the user's own latest re
     assert.match(String((await tool.run({ text: note }, context(agent))).content), /Saved in the memory/);
   }
 });
+
+test("what a project holds is known before it is deleted: each kind of content, only the owner's, and an empty project holds nothing", async () => {
+  const empty = { brand: false, facts: false, journal: false, instructions: false };
+  const id = sections.create(owner.id, "À ranger").id, url = `/sections/${id}/contents`;
+  assert.deepEqual((await call("a", "GET", url)).json, empty);
+  assert.equal((await call("a", "PATCH", `/sections/${id}`, { instructions: "Toujours vouvoyer" })).status, 200);
+  assert.deepEqual((await call("a", "GET", url)).json, { ...empty, instructions: true });
+  assert.equal((await call("a", "PUT", "/brand" + scope(id), kit("Brume", "#654321"))).status, 200);
+  assert.equal((await call("a", "POST", "/facts", { sectionId: id, text: "Livraison en 48 h", category: "other" })).status, 200);
+  assert.equal((await call("a", "POST", "/design-journal" + scope(id), { decision: "Titres en Inter", topic: "fonts" })).status, 200);
+  assert.deepEqual((await call("a", "GET", url)).json, { brand: true, facts: true, journal: true, instructions: true });
+  assert.equal((await call("b", "GET", url)).status, 404, "someone else's project does not exist");
+  assert.equal((await call("a", "DELETE", `/sections/${id}`)).status, 200);
+  assert.equal((await call("a", "GET", url)).status, 404);
+  for (const table of ["project_brand", "project_facts", "project_design_journal"]) assert.equal(q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE section_id = ?`, id)!.n, 0, "that content does go with the project");
+});

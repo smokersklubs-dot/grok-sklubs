@@ -3574,4 +3574,9 @@ export const ar: Record<string, string> = {
   "This bot already has a skill with that name.": "لدى هذا الروبوت مهارة بهذا الاسم بالفعل.",
   "You cannot report your own item.": "لا يمكنك الإبلاغ عن عنصرك.",
   "Too many reports. Try again in a while.": "عدد كبير جدًا من البلاغات. حاول مجددًا بعد قليل.",
+  "This page is no longer shared.": "لم تعد هذه الصفحة مشتركة.",
+  "This page is private. Sign in to Sklubot as its owner to open it.": "هذه الصفحة خاصة. سجّل الدخول إلى Sklubot بحساب مالكها لفتحها.",
+  "This address has expired. Open the page again from Sklubot.": "انتهت صلاحية هذا العنوان. افتح الصفحة من جديد من Sklubot.",
+  "This link does not exist or is no longer shared.": "هذا الرابط غير موجود أو لم يعد مشتركًا.",
+  "This link has expired. Ask for a new one.": "انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا.",
 };

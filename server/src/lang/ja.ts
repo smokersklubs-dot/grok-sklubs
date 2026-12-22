@@ -3574,4 +3574,9 @@ export const ja: Record<string, string> = {
   "This bot already has a skill with that name.": "このボットには同じ名前のスキルがすでにあります。",
   "You cannot report your own item.": "自分の項目は報告できません。",
   "Too many reports. Try again in a while.": "報告が多すぎます。しばらくしてからもう一度お試しください。",
+  "This page is no longer shared.": "このページは現在共有されていません。",
+  "This page is private. Sign in to Sklubot as its owner to open it.": "このページは非公開です。開くには所有者のアカウントで Sklubot にログインしてください。",
+  "This address has expired. Open the page again from Sklubot.": "このアドレスは期限切れです。Sklubot からページを開き直してください。",
+  "This link does not exist or is no longer shared.": "このリンクは存在しないか、共有が終了しています。",
+  "This link has expired. Ask for a new one.": "このリンクは期限切れです。新しいリンクを依頼してください。",
 };

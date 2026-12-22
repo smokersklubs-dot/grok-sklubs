@@ -377,7 +377,8 @@ so it cannot be bound to a host.
 | GET | `/sections` | – | `{ sections: BotSection[] }` |
 | POST | `/sections` | `{ name }` | `{ section }` |
 | PATCH | `/sections/:id` | `{ name?, position? }` | `{ section }` |
-| DELETE | `/sections/:id` | – | `{ ok }` — its bots go back to the default list |
+| GET | `/sections/:id/contents` | – | `{ brand, facts, journal, instructions }` — booleans: what the project holds, deleted with it |
+| DELETE | `/sections/:id` | – | `{ ok }` — its bots go back to the default list, its contents are deleted |
 | POST | `/bots/:id/unread` | – | `{ bot }` — mark as unread |
 | POST | `/bots/:id/duplicate` | `{ name?, memories?: boolean, conversation?: boolean }` | `{ bot }` — copies settings, look, instructions, tools, skills; memories and the current conversation only when asked |
 

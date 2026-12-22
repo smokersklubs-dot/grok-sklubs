@@ -3437,4 +3437,9 @@ export const zh: Record<string, string> = {
   "This bot already has a skill with that name.": "此机器人已有同名技能。",
   "You cannot report your own item.": "你不能举报自己的项目。",
   "Too many reports. Try again in a while.": "举报次数过多。请稍后再试。",
+  "This page is no longer shared.": "此页面已不再共享。",
+  "This page is private. Sign in to Sklubot as its owner to open it.": "此页面为私密页面。请用其所有者的账号登录 Sklubot 后打开。",
+  "This address has expired. Open the page again from Sklubot.": "此地址已过期。请从 Sklubot 重新打开该页面。",
+  "This link does not exist or is no longer shared.": "此链接不存在或已不再共享。",
+  "This link has expired. Ask for a new one.": "此链接已过期。请索取新链接。",
 };

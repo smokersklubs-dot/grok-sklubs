@@ -9,7 +9,8 @@ import { isXaiModel, openUpstream, RealtimeBridge, realtimeKeyFor, realtimeStatu
  * L167 — a call over the real-time voice model (voice/realtime.ts), wired to the bot: `post` writes the delegated request in
  * the bot's chat (the same function as the classic call's, so secrets spoken aloud are masked and a workspace member's
  * words are theirs), and the bot's next finished answer in the main chat is handed back to the voice model. An approval
- * card the bot asks for meanwhile is announced (answered on the screen only: a voice model never answers an approval).
+ * card the bot asks for meanwhile is announced (answered on the screen only: a voice model never answers an approval). A
+ * question card ends the bot's turn: it is the answer to the delegated request, and the person's next words answer it.
  */
 export const DELEGATE_TIMEOUT_MS = () => (Number(process.env.REALTIME_DELEGATE_MS) > 0 ? Number(process.env.REALTIME_DELEGATE_MS) : 4 * 60_000);
 
@@ -65,6 +66,15 @@ export function startRealtimeCall(o: {
       if (r.body.kind === "card" && r.body.card.type === "approval" && r.body.card.status === "pending" && !announced.has(r.body.card.approvalId)) {
         announced.add(r.body.card.approvalId);
         bridge.tell("The teammate needs the user's approval on screen. Ask them to review the card there.");
+        continue;
+      }
+      if (r.body.kind === "card" && r.body.card.type === "question" && r.body.card.status === "pending" && r.createdAt >= startedAt && !announced.has(`q${r.seq}`)) {
+        const c = r.body.card, w = waiting.find((x) => r.seq > x.after);
+        announced.add(`q${r.seq}`);
+        const onScreen = "The teammate has a question to read and answer on the screen. Ask them to look at the card there.";
+        if (!w) { bridge.tell(onScreen); continue; }
+        waiting.splice(waiting.indexOf(w), 1);
+        w.done(c.irreversible || c.plan || c.questions?.length ? onScreen : `The teammate asks the user: ${c.question}${c.options.length ? ` Choices: ${c.options.join(", ")}.` : ""} Ask them, then pass on their answer.`);
         continue;
       }
       if (r.body.kind !== "message" || r.body.role !== "assistant" || r.body.streaming || !r.body.text.trim()) continue;

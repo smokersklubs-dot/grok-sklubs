@@ -42,6 +42,16 @@ export function brandTable(name: keyof typeof tables, userId: string, sectionId:
   return { table: tables[name], where: "user_id = ? AND section_id = ?", columns: "user_id, section_id", marks: "?, ?", args: [userId, sectionId] };
 }
 
+/** What goes for good with a project (the tables above cascade, its instructions are its own column): said before it is deleted. */
+export function projectContents(userId: string, sectionId: string) {
+  const section = sections.owned(userId, sectionId) ?? fail(404, "That section does not exist.");
+  const has = (sql: string) => !!q.get(`SELECT 1 FROM ${sql} user_id = ? AND section_id = ? LIMIT 1`, userId, sectionId);
+  return {
+    brand: has("project_brand WHERE"), facts: has("project_facts WHERE retracted_at IS NULL AND"),
+    journal: has("project_design_journal WHERE"), instructions: !!section.instructions,
+  };
+}
+
 /** A temporary helper has no sidebar entry. Resolve its own parent's project without changing its permissions. */
 export function brandSection(bot: Pick<BotRecord, "id" | "userId" | "sectionId" | "parentId">): BrandSection {
   // A turn may still hold the old bot record while its owner moves it. Do not mix brands in that turn.

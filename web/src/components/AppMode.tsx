@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { useT } from "../i18n";
 import { ArtifactFrame } from "./ArtifactFrame";
 import { Icon } from "./Icon";
+import { BootScreen } from "./BootScreen";
 import { Loading } from "./ui";
 
 /**
@@ -73,6 +74,7 @@ export function AppMode({ token }: { token: string }) {
   const title = state.kind === "ready" ? state.app.title || t("appMode.untitled") : t("appMode.untitled");
   useEffect(() => { document.title = title; }, [title]);
 
+  if (boot === "unreachable") return <BootScreen lost />;
   if (boot === "loading" || (boot === "ready" && state.kind === "loading")) return <div className="app-mode app-mode-center"><Loading /></div>;
   if (boot === "signedOut") {
     return (

@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Context } from "hono";
+import { callerLocale } from "./apierrors.js"; import { trPlain } from "./i18n.js";
 import { attachmentAt, readLibraryFile } from "./computer.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -64,13 +65,13 @@ export const publicLinks = {
 export function servePublicLink(c: Context): Response {
   const token = c.req.param("token") ?? "";
   const [id, sig] = token.split(".");
-  const notFound = () => new Response("This link does not exist or is no longer shared.", { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  const notFound = () => new Response(trPlain(callerLocale(c), "This link does not exist or is no longer shared."), { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
   if (!id || !sig || !/^[a-zA-Z0-9]{8,64}$/.test(id)) return notFound();
   const r = q.get<any>("SELECT * FROM public_links WHERE id = ? AND token_hash = ?", id, hashToken(token));
   if (!r) return notFound();
   const want = Buffer.from(sign(id, r.expires_at)), got = Buffer.from(sig);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return notFound();
-  if (r.revoked_at || r.expires_at <= now()) return new Response("This link has expired. Ask for a new one.", { status: 410, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  if (r.revoked_at || r.expires_at <= now()) return new Response(trPlain(callerLocale(c), "This link has expired. Ask for a new one."), { status: 410, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
   // Links made before SVG was refused stay unusable rather than serving script on this domain.
   if (!LINK_TYPES.test(String(r.mime))) return notFound();
   let data: Buffer;
