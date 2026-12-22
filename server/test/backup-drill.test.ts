@@ -72,6 +72,7 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
   docker("run", "--rm", "-v", `${HOME}:/h`, IMG, "sh", "-c", "mkdir -p /h/.config && echo connecté > /h/.config/login");
   // Stands for the running app (compose service "sklubot", as on the VPS and under Coolify): the copy is made online, and
   // the secrets come from its environment (Coolify keeps them there, not in a .env).
+  docker("run", "--rm", "-v", `${VOL}:/data`, IMG, "sh", "-c", "echo verrou > /data/server.lock");
   const app = docker("run", "-d", "--name", APP, "--label", "com.docker.compose.service=sklubot", "--label", "com.docker.compose.project=sklubot-test",
     "-v", `${VOL}:/data`, "-e", `SESSION_SECRET=${SECRET}`, "-e", "DATA_DIR=/data", IMG, "sleep", "600");
   assert.equal(app.status, 0, app.stderr);
@@ -97,10 +98,11 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
   assert.ok(!existsSync(path.join(backups, "secrets")), "nothing clear beside it either");
   const manifest = JSON.parse(spawnSync("tar", ["xOf", clear, "./manifest.json"], { encoding: "utf8" }).stdout);
   assert.deepEqual([manifest.db.integrity, manifest.db.counts.users, manifest.db.counts.bots, manifest.db.counts.rows, manifest.secrets, manifest.homes, manifest.encrypted], ["ok", 1, 2, 5, "openssl", 1, "openssl"]);
-  // The live database is not in the data archive: its consistent copy is db.sqlite.
+  // The live database is not in the data archive: its consistent copy is db.sqlite. Nor is the running server's lock.
   const inner = spawnSync("sh", ["-c", `tar xOf "${clear}" ./data.tar.gz | tar tzf -`], { encoding: "utf8" }).stdout;
   assert.ok(inner.includes("./workspaces/b1/rapport.txt"));
   assert.ok(!/\.\/sklubot\.db(-wal|-shm)?\n/.test(inner));
+  assert.ok(!/server\.lock/.test(inner), inner);
   // /api/health reads this.
   const status = JSON.parse(docker("run", "--rm", "-v", `${VOL}:/data`, IMG, "cat", "/data/backup-status.json").stdout);
   assert.equal(status.ok, true);
@@ -128,6 +130,13 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
 // An archive made before the whole of it was encrypted (clear .tar, encrypted secrets): still accepted. With a wrong
 // passphrase its secrets stay closed: the drill says the key cannot be checked, and fails.
 test("an older, clear archive still passes the drill", { skip: mustRun("docker", skip) }, () => {
+  // Those archives also carried the lock of the server that was running (datalock.ts), written seconds before.
+  const old = path.join(root, "old");
+  mkdirSync(path.join(old, "data"), { recursive: true });
+  const sh = spawnSync("bash", ["-euc", `cd "${old}"; mkdir x; tar xf "${clear}" -C x; tar xzf x/data.tar.gz -C data
+    printf '{"pid":1,"host":"0a1b2c3d4e5f","startedAt":1,"heartbeatAt":%s000,"token":"abc","procStart":null}' "$(($(date +%s) + 40))" > data/server.lock
+    tar czf x/data.tar.gz -C data .; cd x; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; tar cf "${clear}" .`], { encoding: "utf8" });
+  assert.equal(sh.status, 0, sh.stderr);
   const o = run("restore-drill.sh", [clear]);
   assert.equal(o.status, 0, o.stdout + o.stderr);
   assert.match(o.stdout, /RESTAURATION VÉRIFIÉE/);
@@ -154,4 +163,7 @@ test("the encrypted archive restores over an install in place; a wrong passphras
   assert.equal(back.status, 0, back.stdout + back.stderr);
   assert.equal(inData("cat /data/workspaces/b1/rapport.txt; echo; cat /h/.config/login; ls /data/depuis.txt 2>/dev/null"), "contenu de la bibliothèque\nconnecté");
   assert.ok(asides(), "the replaced data is kept aside");
+  const old = run("restore.sh", [clear], { SKLUBOT_RESTORE_YES: "OUI" });
+  assert.equal(old.status, 0, old.stdout + old.stderr);
+  assert.equal(inData("cat /data/workspaces/b1/rapport.txt; ls /data/server.lock 2>/dev/null"), "contenu de la bibliothèque", "restored without the lock of the server of that time");
 });

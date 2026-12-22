@@ -38,7 +38,8 @@ Elle contient :
 - `manifest.json` (date, intégrité de la base, nombre de comptes / bots / messages…, version du schéma) et
   `SHA256SUMS` (empreintes de chaque fichier, vérifiées à la restauration).
 
-Ne sont pas sauvegardés : les certificats HTTPS (`caddy_data`, réémis seuls) et les modèles de voix (retéléchargés).
+Ne sont pas sauvegardés : les certificats HTTPS (`caddy_data`, réémis seuls), les modèles de voix (retéléchargés) et
+`server.lock` (le verrou du serveur en marche ; une archive d'avant qui l'a encore se restaure sans lui).
 
 ## Chiffrer les sauvegardes (à faire une fois)
 
@@ -222,7 +223,7 @@ entière aussi (`AUTO_BACKUP_TIMEOUT_HOURS`, 6 h). Taille des morceaux : `AUTO_B
 lignes comme celles de `backup.sh`), `secrets.env`, `db.sqlite`, `data/…` (bibliothèques des bots, dossiers d'équipe,
 profils de navigateur sans leurs caches, enregistrements…), puis `SHA256SUMS`. Laissés de côté : les fichiers vivants
 de la base (remplacés par la copie), les copies `db-snapshots/` et d'avant migration, `botlink/` (prises des bots),
-`desk-test/`, les caches des navigateurs.
+`server.lock` (verrou du serveur en marche), `desk-test/`, les caches des navigateurs.
 
 **Pas dedans : les ordinateurs des bots** (volumes `sklubot-home-*`). Le conteneur de l'application ne les voit pas, et
 ne doit pas les voir (il n'a accès à Docker qu'à travers le proxy filtrant). Après une restauration, les installations

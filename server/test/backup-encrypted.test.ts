@@ -180,10 +180,11 @@ test("without a key the archive stays a plain .tar, said clearly, and still rest
   const b = backupWith({});
   assert.match(b.name, /\.tar$/);
   assert.match(b.r.stdout, /N'EST PAS chiffrée/);
+  assert.match(b.r.calls, /tar czf \/b\/data\.tar\.gz .*--exclude="\.\/server\.lock\*"/, "the running server's lock is not data (datalock.ts)");
   assert.equal(saved().encrypted, "none");
   const good = run("restore.sh", [b.file], { SKLUBOT_RESTORE_YES: "OUI" });
   assert.equal(good.status, 0, good.out);
-  assert.match(good.calls, /essai_data:\/data .*tar xzf \/b\/data\.tar\.gz/);
+  assert.match(good.calls, /essai_data:\/data .*tar xzf \/b\/data\.tar\.gz.*rm -f \/data\/server\.lock\*/, "nor is the one of an archive made before");
 });
 
 test("the rotation counts the clear and the encrypted archives together", { skip: posix }, () => {

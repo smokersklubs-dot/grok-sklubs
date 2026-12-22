@@ -169,11 +169,12 @@ PHASE=replace
 if [ "$VPS" = 1 ]; then "${COMPOSE[@]}" stop sklubot >/dev/null 2>&1 || true; fi
 [ -z "$COMPUTERS" ] || docker rm -f $COMPUTERS >/dev/null
 docker volume create "$VOL" >/dev/null
+# server.lock (dans les archives d'avant) : le verrou du serveur sauvegardé, qui ferait refuser le démarrage de celui-ci.
 if [ "$AUTO" = 1 ]; then
   mkdir -p "$WORK/meta"
-  "${BC[@]}" -v "$VOL":/data -v "$WORK/meta":/meta "$APP_IMG" sh -c 'find /data -mindepth 1 -delete && node --no-warnings server/dist/backupcheck.js extract --identity /b/key /b/archive.age /data --meta /meta' >/dev/null
+  "${BC[@]}" -v "$VOL":/data -v "$WORK/meta":/meta "$APP_IMG" sh -c 'find /data -mindepth 1 -delete && node --no-warnings server/dist/backupcheck.js extract --identity /b/key /b/archive.age /data --meta /meta && rm -f /data/server.lock*' >/dev/null
 else
-  docker run --rm --network none -v "$VOL":/data -v "$WORK":/b "$IMG" sh -c 'find /data -mindepth 1 -delete && tar xzf /b/data.tar.gz -C /data && if [ -f /b/db.sqlite ]; then cp /b/db.sqlite "/data/$1"; fi' sh "$DBREL"
+  docker run --rm --network none -v "$VOL":/data -v "$WORK":/b "$IMG" sh -c 'find /data -mindepth 1 -delete && tar xzf /b/data.tar.gz -C /data && if [ -f /b/db.sqlite ]; then cp /b/db.sqlite "/data/$1"; fi && rm -f /data/server.lock*' sh "$DBREL"
   for v in $HOMES; do
     docker volume create "$v" >/dev/null
     docker run --rm --network none -v "$v":/h -v "$WORK/homes":/b "$IMG" sh -c 'find /h -mindepth 1 -delete && tar xzf "/b/$1.tar.gz" -C /h' sh "$v"

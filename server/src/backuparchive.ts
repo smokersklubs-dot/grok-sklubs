@@ -31,6 +31,7 @@ import { Worker } from "node:worker_threads";
 import { createGunzip, createGzip } from "node:zlib";
 import { decryptStream, encryptStream } from "./agecrypt.js";
 import { COUNTED_TABLES } from "./backupcheck.js";
+import { LOCK_FILE } from "./datalock.js";
 import { extractTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarStats } from "./tarstream.js";
 
 export const ARCHIVE_FORMAT = 3;
@@ -105,7 +106,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       const text: Buffer[] = [];
       const small = e.name === "manifest.json" || e.name === "secrets.env" || e.name === "SHA256SUMS";
       let inner: { write(c: Buffer): void | Promise<void>; end(): void | Promise<void> } | void;
-      if (extract && e.name.startsWith("data/")) inner = await extract.entry(e);
+      if (extract && e.name.startsWith("data/")) { if (!isLock(e.name.slice(5))) inner = await extract.entry(e); }
       else if (dbTmp && e.name === "db.sqlite") {
         const ws = createWriteStream(dbTmp, { mode: 0o644 });
         inner = { async write(c: Buffer) { if (!ws.write(c)) await once(ws, "drain"); }, async end() { ws.end(); await once(ws, "finish"); } };
@@ -173,12 +174,15 @@ const STATUS_FILE = "backup-status.json";
 const PROFILE_CACHES = new Set(["Cache", "Code Cache", "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "CacheStorage", "ScriptCache", "Crashpad", "component_crx_cache", "optimization_guide_model_store"]);
 /** Top-level entries of the data folder left out (see autobackup.ts). */
 const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", STATUS_FILE, "restore-drill-status.json"]);
-export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", "the bots' computers (Docker volumes sklubot-home-*)"];
+/** The running server's « one server per folder » lock (datalock.ts: server.lock, and its .tmp / .stale-… while it is
+ *  rewritten). It tells who is running, now, here: neither saved nor, from an archive that has it, restored. */
+const isLock = (rel: string) => rel === LOCK_FILE || rel.startsWith(`${LOCK_FILE}.`);
+export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", "server.lock", "the bots' computers (Docker volumes sklubot-home-*)"];
 
 function excluded(rel: string, abs: string, isDir: boolean, dbPath: string): boolean {
   const parts = rel.split("/");
   // Manual runs (`backupcheck.js backup`) each have their own folder, .backup-app-tmp-manual-<pid>: never in an archive.
-  if (parts.length === 1 && (TOP_EXCLUDED.has(parts[0]) || parts[0].startsWith(`${TMP_DIR_NAME}-manual`))) return true;
+  if (parts.length === 1 && (TOP_EXCLUDED.has(parts[0]) || parts[0].startsWith(`${TMP_DIR_NAME}-manual`) || isLock(rel))) return true;
   const db = path.resolve(dbPath);
   if (!isDir && (abs === db || abs === `${db}-wal` || abs === `${db}-shm` || abs === `${db}-journal`)) return true;
   if (!isDir && path.dirname(abs) === path.dirname(db) && parts[parts.length - 1].startsWith(`${path.basename(db)}.pre-v`) && abs.endsWith(".bak")) return true;
