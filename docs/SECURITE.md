@@ -69,7 +69,11 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
 
 ## Accords au plus juste (L43, L44)
 - « Toujours » et « pour cette conversation » sur une commande ne couvrent **que cette commande exacte** (approuver
-  `npm test` n'approuve pas `npm test && rm -rf ~`) ; sur un fichier, que ce fichier.
+  `npm test` n'approuve pas `npm test && rm -rf ~`) ; sur un fichier, que ce fichier ; sur une API
+  connectée, que ce point d'accès de ce connecteur.
+- **Une API connectée se comporte comme une appli** : créer ou modifier demande ton accord à un bot Prudent ou Équilibré,
+  sauf si tes mots le demandent ; un paiement ou une suppression demande toujours, même à un bot De confiance. Après du
+  contenu extérieur, tout changement demande, sauf si chaque mot envoyé vient de toi. La carte montre ce qui sera envoyé.
 - **Option (désactivée par défaut)** : « Code à double facteur avant les accords sensibles ». Activée, accepter un
   paiement, une suppression définitive, un envoi à quelqu'un de nouveau demande le code de ton appli. La désactiver
   demande aussi le code (ou la clé d'accès, voir plus bas).

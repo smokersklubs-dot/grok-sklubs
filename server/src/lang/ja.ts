@@ -1666,6 +1666,8 @@ export const ja: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "外部のコンテンツを読んだあと、自分のパソコンでの操作は毎回確認します。",
   "After outside content, writing to someone you never named always asks ({names}).": "外部のコンテンツを読んだあと、あなたが名前を挙げていない相手への送信は毎回確認します（{names}）。",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "外部のコンテンツを読んだあとで、Sklubot には送り先がわからないため確認します。",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "外部コンテンツを読んだ後は、連携サービスへの変更は、すべての言葉があなたのものでない限り、必ず確認します。",
+  "Your words do not say which item this is about.": "あなたの言葉からは、どの項目のことか分かりません。",
   "This bot is set to always ask.": "このボットは毎回確認するよう設定されています。",
   "The automatic reviewer is not available, so I ask.": "自動レビュアーが使えないため確認します。",
   "Reviewer: {reason}": "レビュアー：{reason}",

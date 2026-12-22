@@ -1666,6 +1666,8 @@ export const hi: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "बाहरी कंटेंट के बाद, आपके अपने कंप्यूटर पर एक्शन हमेशा पूछते हैं।",
   "After outside content, writing to someone you never named always asks ({names}).": "बाहरी कंटेंट के बाद, किसी ऐसे को लिखना जिसका आपने कभी नाम नहीं लिया, हमेशा पूछता है ({names})।",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "बाहरी कंटेंट के बाद, Sklubot नहीं देख पा रहा कि यह किसे जा रहा है, इसलिए यह पूछता है।",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "बाहरी सामग्री पढ़ने के बाद, जुड़ी हुई सेवा में कोई भी बदलाव हमेशा पूछता है, जब तक उसका हर शब्द आपका न हो।",
+  "Your words do not say which item this is about.": "आपके शब्द नहीं बताते कि यह किस आइटम के बारे में है।",
   "This bot is set to always ask.": "यह बॉट हमेशा पूछने के लिए सेट है।",
   "The automatic reviewer is not available, so I ask.": "ऑटोमैटिक रिव्यूअर उपलब्ध नहीं है, इसलिए मैं पूछ रहा हूं।",
   "Reviewer: {reason}": "रिव्यूअर: {reason}",

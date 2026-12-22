@@ -51,7 +51,7 @@ import { onlyPhones, devices as relayDevices } from "../relay.js";
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
-import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
+import { appWriteAsk, authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
 import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint, settleCutApprovals } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
@@ -1314,8 +1314,8 @@ export function judge(turn: Turn, call: ToolUseBlock): Verdict {
     }
   }
   if (builtin?.appWrite) {
-    if ((policy === "always_allow" || bot.autonomy === "trusted") && !turn.tainted) return { kind: "allow" };
-    return { kind: "ask", policyKey: key, title: tr(loc, builtin.appWrite.title, { bot: bot.name }), reason: tr(loc, builtin.appWrite.reason), source: tr(loc, builtin.appWrite.source) };
+    if (policy !== "needs_approval" && (policy === "always_allow" || bot.autonomy === "trusted") && !turn.tainted) return { kind: "allow" };
+    return appWriteAsk(turn, key, builtin.appWrite, call.input, policy === "needs_approval");
   }
   if (policy === "always_allow") return { kind: "allow" };
   const action = remote?.remoteName.replace(/[_-]+/g, " ") ?? "";

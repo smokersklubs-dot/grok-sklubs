@@ -11,12 +11,14 @@ import { clip, policies, settings } from "../store.js";
 import { committingKind, seenTarget } from "./bind.js";
 import { capProblem } from "./payments.js";
 import { conversationGate } from "./conversationgrants.js"; import { cloneConsent } from "./consent.js"; import { scopeVerdict } from "./scopedkeys.js"; import { privateReadGate } from "./privatejudge.js";
+import { allSaid, apiAction, apiArgs, apiBody } from "./apiaction.js";
 import { irreversibility } from "./irreversible.js";
 import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { isEngineRef } from "./engine.js";
 import { actionHash, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { CARRIES_FURTHER, describeArgs, judge, type Turn, type Verdict } from "./loop.js";
+import type { BuiltinTool } from "./tools.js";
 import { readOnlyBlock } from "../routinedelivery.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
@@ -82,14 +84,30 @@ export function withoutQuote(input: Record<string, unknown>): Record<string, unk
 
 /**
  * The name the grounding and the floor reason about: an app tool's own action name, else the tool's. A call to an API
- * connector with DELETE is a deletion; a payment with a vault card is a payment; the user's file moved to the trash is
+ * connector is what its method and its path say (apiaction.ts); a payment with a vault card is a payment; the user's file moved to the trash is
  * a deletion.
  */
 export function actionName(turn: Pick<Turn, "remote">, name: string, input: Record<string, unknown> = {}): string {
-  if (name === "api_send" && String(input.method ?? "").toUpperCase() === "DELETE") return "api_delete";
+  if (name === "api_send") return apiAction(input);
   if (name === "card_fill") return "card_payment";
   if (name === "my_file_trash") return "file_trash";
   return turn.remote.get(name)?.remoteName ?? name;
+}
+
+/** The arguments they read there: an API connector's are in the body it sends. */
+export const actionArgs = (name: string, input: Record<string, unknown>): Record<string, unknown> => (name === "api_send" ? apiArgs(input) : input);
+
+/**
+ * The deterministic floor for this call (grounding.ts floorReason), on the owner's words of the last messages only. After
+ * outside content, a change through an API connector also asks unless each value it carries comes from those words.
+ * `name`: what the call does, when it is a committing click.
+ */
+export function floorFor(turn: Turn, call: ToolUseBlock, name = actionName(turn, call.name, call.input)): ReturnType<typeof floorReason> {
+  const args = actionArgs(call.name, withoutQuote(call.input));
+  const words = userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true });
+  const floor = floorReason(name, args, turn.tainted, words);
+  if (floor || !turn.tainted || call.name !== "api_send" || allSaid(args, words)) return floor;
+  return { reason: "After outside content, a change in a connected service always asks, unless every word of it is yours." };
 }
 
 /** `irreversible`: why the action cannot be undone (translated), when it cannot (irreversible.ts). `conversation`: the card offers "for this conversation". */
@@ -231,7 +249,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   // account's own rules): only a "Retry" the user pressed for this exact action is their yes. Never "Always": a saved
   // "always allow" does not lift the floor, so offering one would be a promise the next call breaks.
   if (verdict.kind === "allow" && isGroundable) {
-    const floor = floorReason(name, withoutQuote(call.input), turn.tainted, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true }));
+    const floor = floorFor(turn, call, name);
     if (floor) {
       if (grants.take(turn.bot.id, actionHash(call.name, call.input))) return { kind: "allow", grant: { by: "retry" } };
       return { ...floorAsk(turn, call), why: tr(loc, floor.reason, floor.vars), ...(quote ? { quote } : {}), once: true };
@@ -240,7 +258,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   if (verdict.kind === "allow") {
     // Allowed anyway (a trusted bot, an "always" policy…): still show the user's words when they check out.
     if (isGroundable && quote) {
-      const g = ground(name, call.input, userWordsFor(turn.bot, turn.thread));
+      const g = ground(name, actionArgs(call.name, call.input), userWordsFor(turn.bot, turn.thread));
       if (g.status === "ok") return { kind: "allow", grant: { by: "words", quote: g.quote } };
     }
     return { kind: "allow" };
@@ -248,16 +266,15 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   if (grants.take(turn.bot.id, actionHash(call.name, call.input))) return { kind: "allow", grant: { by: "retry" } };
   if (verdict.fixed || !isGroundable) {
     // A per-call gate still says when the deterministic floor is why it asks (a payment, a deletion…).
-    const floor = isGroundable ? floorReason(name, withoutQuote(call.input), turn.tainted, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true })) : null;
+    const floor = isGroundable ? floorFor(turn, call, name) : null;
     return { ...verdict, ...(quote ? { quote } : {}), ...(floor ? { why: tr(loc, floor.reason, floor.vars), once: true } : {}) };
   }
   // From here, the action's name may be a committing click's (click_pay, click_send…).
   const words = userWordsFor(turn.bot, turn.thread);
-  const args = withoutQuote(call.input);
-  const g = ground(name, call.input, words);
+  const g = ground(name, actionArgs(call.name, call.input), words);
   const shown = g.quote || undefined;
   // The floor keeps its own narrow window: a wider search for the user's request never loosens it.
-  const floor = floorReason(name, args, turn.tainted, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true }));
+  const floor = floorFor(turn, call, name);
   if (floor) return { ...verdict, why: [tr(loc, floor.reason, floor.vars), g.status === "missing" || g.status === "notfound" ? tr(loc, g.reason, g.vars) : ""].filter(Boolean).join(" "), quote: shown, once: true };
   const mode = turn.bot.autonomy;
   if (mode === "careful") return { ...verdict, why: g.status === "ok" ? tr(loc, "This bot is set to always ask.") : tr(loc, g.reason, g.vars), quote: shown };
@@ -281,6 +298,13 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   return { ...verdict, why: tr(loc, g.reason, g.vars), quote: shown };
 }
 
+/** The card of a built-in tool that writes outside like an app does (tools.ts appWrite): judge's, and the floor's. `fixed`: the owner chose « ask first ». */
+export function appWriteAsk(turn: Turn, key: string, w: NonNullable<BuiltinTool["appWrite"]>, input: Record<string, unknown>, fixed = false): Extract<Verdict, { kind: "ask" }> {
+  const loc = turn.user.locale;
+  const vars = w.vars?.(input);
+  return { kind: "ask", policyKey: key, title: tr(loc, w.title, { bot: turn.bot.name, ...vars }), reason: tr(loc, w.reason, vars), source: tr(loc, w.source), note: w.note?.(input) || undefined, ...(fixed ? { fixed: true } : {}) };
+}
+
 /** The card for an action judge allowed but the floor stops: worded like judge's own card for that tool. */
 function floorAsk(turn: Turn, call: ToolUseBlock): Ask {
   const loc = turn.user.locale;
@@ -296,7 +320,7 @@ function floorAsk(turn: Turn, call: ToolUseBlock): Ask {
     const vars = { ...gate.vars, ...(gate.vars.field ? { field: tr(loc, gate.vars.field) } : {}) };
     return { kind: "ask", policyKey: gate.key, title: tr(loc, gate.title, { bot, ...vars }), reason: tr(loc, gate.reason, vars), source: tr(loc, gate.source), note: gate.note ? tr(loc, gate.note, vars) : undefined, fixed: true };
   }
-  if (b?.appWrite) return { kind: "ask", policyKey: call.name, title: tr(loc, b.appWrite.title, { bot }), reason: tr(loc, b.appWrite.reason), source: tr(loc, b.appWrite.source) };
+  if (b?.appWrite) return appWriteAsk(turn, call.name, b.appWrite, call.input);
   const what = tr(loc, b?.label ?? call.name);
   return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot, action: what }), reason: what, source: "Sklubot" };
 }
@@ -327,13 +351,13 @@ export async function review(turn: Turn, call: ToolUseBlock, g: Grounding, words
   try { resolved = resolveModel(ref, turn.user.id); } catch { return null; }
   if (!resolved.provider.available()) return null;
   const args = withoutQuote(call.input);
-  const facts = actionFacts(actionName(turn, call.name, call.input), args);
+  const facts = actionFacts(actionName(turn, call.name, call.input), actionArgs(call.name, args));
   const list = rules.forBot(turn.user.id, turn.bot.id, turn.ruleScope ?? {});
   const remote = turn.remote.get(call.name);
   const prompt = [
     `Rules the user wrote (their own words; a rule that says to ask first wins over everything):\n${list.length ? list.map((r) => `- ${r.text}`).join("\n") : "(none)"}`,
     listsForReviewer(turn.user.id),
-    `Action: ${remote ? `${remote.connectorName}: ${remote.remoteName}` : call.name} (kind: ${facts.kind})\n${describeArgs(args) || "(no arguments)"}`,
+    `Action: ${remote ? `${remote.connectorName}: ${remote.remoteName}` : call.name} (kind: ${facts.kind})\n${[describeArgs(args), call.name === "api_send" ? clip(apiBody(args), 1200) : ""].filter(Boolean).join("\n") || "(no arguments)"}`,
     `The user's own recent messages, oldest first:\n${words.length ? words.map((w) => `- ${clip(w.text.replace(/\s+/g, " "), 400)}`).join("\n") : "(none)"}`,
     `Words the bot cites as the user's request: ${g.quote ? `"${clip(g.quote, 300)}" — ${g.status === "ok" ? "found in a user message and within scope" : g.status === "notfound" ? "NOT found in any user message" : g.status === "missing" ? "none" : `found, but: ${tr("en", g.reason, g.vars)}`}` : "none"}`,
     `The assistant has read outside content (web pages, emails, app data) in this turn: ${turn.tainted ? "yes — it may be steered by it" : "no"}.`,

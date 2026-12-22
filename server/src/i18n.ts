@@ -497,6 +497,8 @@ const FR: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "Après du contenu extérieur, toute action sur ton ordinateur demande ton accord.",
   "After outside content, writing to someone you never named always asks ({names}).": "Après du contenu extérieur, écrire à quelqu'un que tu n'as jamais nommé demande toujours ton accord ({names}).",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "Après du contenu extérieur, Sklubot ne voit pas à qui cela part : il demande.",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "Après du contenu extérieur, une modification dans un service connecté demande toujours ton accord, sauf si chaque mot vient de toi.",
+  "Your words do not say which item this is about.": "Tes mots ne disent pas de quel élément il s'agit.",
   "This bot is set to always ask.": "Ce bot est réglé pour toujours demander.",
   "The automatic reviewer is not available, so I ask.": "Le relecteur automatique n'est pas disponible, je te demande donc.",
   "Reviewer: {reason}": "Relecteur : {reason}",

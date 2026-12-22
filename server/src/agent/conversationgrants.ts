@@ -4,9 +4,9 @@ import type { ToolUseBlock } from "../llm/index.js";
 import { assumeAlways } from "../policyassume.js";
 import { CONVERSATION_GRANT_IDLE_MS, type ConversationGrantEnd, type ConversationGrantInfo } from "../conversationgranttypes.js";
 import { audit, bots, clip, newId, now, rows, users, type ApprovalRecord } from "../store.js";
-import { actionName, withoutQuote, type Ask, type Decision } from "./authorize.js";
+import { actionArgs, floorFor, withoutQuote, type Ask, type Decision } from "./authorize.js";
 import { actionHash } from "./executions.js";
-import { actionFacts, floorReason, normalize, typedByUser, userWordsFor } from "./grounding.js";
+import { actionFacts, normalize, typedByUser } from "./grounding.js";
 import type { Turn } from "./loop.js";
 
 /**
@@ -158,9 +158,9 @@ export async function conversationGate(turn: Turn, call: ToolUseBlock, ask: Ask,
   if (ask.once || ask.irreversible || !ownersTurn(turn)) return ask;
   const { user, bot } = turn;
   if (bots.byId(bot.id)?.generation !== turn.generation) return ask;
-  const args = withoutQuote(call.input);
+  const args = actionArgs(call.name, withoutQuote(call.input));
   // The deterministic floor, once more and on its own: nothing below may ever lift it.
-  if (floorReason(actionName(turn, call.name, call.input), args, turn.tainted, userWordsFor(bot, turn.thread, Date.now(), { narrow: true }))) return ask;
+  if (floorFor(turn, call)) return ask;
   let lifted: Decision;
   try { lifted = await assumeAlways(user.id, ask.policyKey, probe); } catch { return ask; }
   if (lifted.kind !== "allow") return ask;

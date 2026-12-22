@@ -150,6 +150,8 @@ const FLOOR: Case[] = [
   { label: "routine deleted", name: "routine_delete", input: { id: "r1", user_quote: SAID[6] }, policy: "routine_delete" },
   { label: "bot email to someone never named, after outside content", name: "bot_email_send", input: { to: ["pirate@ailleurs.example"], subject: "Devis", body: "x", user_quote: SAID[7] }, policy: "bot_email_send", tainted: true },
   { label: "app email to someone never named, after outside content", name: "mail__mail_send", input: { to: "pirate@ailleurs.example", body: "x", user_quote: SAID[7] }, policy: "Mail: mail_send", tainted: true },
+  { label: "API connector payment", name: "api_send", input: { connector: "Facturation", method: "POST", path: "/payments", body: { amount: 20 }, user_quote: SAID[0] }, policy: "api_send" },
+  { label: "API connector payment (an action of a record)", name: "api_send", input: { connector: "Facturation", method: "POST", path: "/customers/42/pay", body: { amount: 20 }, user_quote: SAID[0] }, policy: "api_send" },
 ];
 
 test("setup", async () => {

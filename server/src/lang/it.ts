@@ -1226,6 +1226,8 @@ export const it: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "Dopo contenuti esterni, le azioni sul tuo computer chiedono sempre.",
   "After outside content, writing to someone you never named always asks ({names}).": "Dopo contenuti esterni, scrivere a qualcuno che non hai mai nominato chiede sempre ({names}).",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "Dopo contenuti esterni, Sklubot non vede a chi va, quindi chiede.",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "Dopo contenuti esterni, una modifica in un servizio collegato chiede sempre, a meno che ogni parola sia tua.",
+  "Your words do not say which item this is about.": "Le tue parole non dicono di quale elemento si tratta.",
   "This bot is set to always ask.": "Questo bot è impostato per chiedere sempre.",
   "The automatic reviewer is not available, so I ask.": "Il revisore automatico non è disponibile, quindi chiedo.",
   "Reviewer: {reason}": "Revisore: {reason}",

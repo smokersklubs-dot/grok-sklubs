@@ -1666,6 +1666,8 @@ export const ar: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "بعد قراءة محتوى خارجي، الإجراءات على كمبيوترك الخاص تتطلب السؤال دائمًا.",
   "After outside content, writing to someone you never named always asks ({names}).": "بعد قراءة محتوى خارجي، الكتابة إلى شخص لم تذكره أبدًا تتطلب السؤال دائمًا ({names}).",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "بعد قراءة محتوى خارجي، لا يستطيع Sklubot أن يرى إلى من يذهب هذا، لذا يسأل.",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "بعد قراءة محتوى خارجي، يتطلب أي تغيير في خدمة متصلة موافقتك دائمًا، إلا إذا كانت كل كلمة فيه منك.",
+  "Your words do not say which item this is about.": "كلماتك لا تحدد العنصر المقصود.",
   "This bot is set to always ask.": "هذا البوت مضبوط ليسأل دائمًا.",
   "The automatic reviewer is not available, so I ask.": "المراجع التلقائي غير متاح، لذا أسأل.",
   "Reviewer: {reason}": "المراجع: {reason}",

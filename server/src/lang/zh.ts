@@ -1226,6 +1226,8 @@ export const zh: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "读过外部内容后，在你自己电脑上的操作总会询问。",
   "After outside content, writing to someone you never named always asks ({names}).": "读过外部内容后，给你从没提过的人写信总会询问（{names}）。",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "读过外部内容后，Sklubot 看不出这是发给谁的，所以要询问。",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "读取外部内容后，对已连接服务的更改总会先询问，除非其中每个字都来自你。",
+  "Your words do not say which item this is about.": "你的话没有说明是哪个项目。",
   "This bot is set to always ask.": "这个机器人设置为总是询问。",
   "The automatic reviewer is not available, so I ask.": "自动审核员不可用，所以我来询问。",
   "Reviewer: {reason}": "审核员：{reason}",
