@@ -209,6 +209,22 @@ test("a request written after a short note was removed is kept, even with the wo
   assert.doesNotMatch(summarised + kept, /merci de le noter/, "what was said before the removal stays out");
 });
 
+test("a note removed, said again, then removed again: what was said in between stays out too", async () => {
+  const bot = make();
+  const items: unknown[] = [];
+  const add = (text: string) => { say(bot, text); items.push({ role: "user", content: [{ type: "text", text }] }, { role: "assistant", content: [{ type: "text", text: "Réponse " + "x".repeat(2000) }] }); };
+  assert.ok(trashNote("usr_old", memories.add(bot.id, "Livraison le mardi", "chat").id));
+  q.run("UPDATE memory_tombstones SET at = at - 5000 WHERE bot_id = ?", bot.id);
+  add("Livraison le mardi, finalement oui.");
+  q.run("UPDATE rows SET created_at = created_at - 2000 WHERE bot_id = ?", bot.id); // after the first removal, before the second
+  assert.ok(trashNote("usr_old", memories.add(bot.id, "Livraison le mardi", "chat").id));
+  for (let i = 0; i < 8; i++) add(`Question numéro ${i} sur le chantier.`);
+  history.replace(bot.id, bot.generation, items as never, 0);
+  assert.ok((await compactIfNeeded(bot, true)).changed);
+  assert.doesNotMatch(summarised + JSON.stringify(history.load(bot.id, bot.generation, 0)[0]), /finalement oui/);
+  assert.equal(q.get<{ n: number }>("SELECT count(*) AS n FROM memory_tombstones WHERE bot_id = ? AND text = 'Livraison le mardi'", bot.id)!.n, 1);
+});
+
 test("an e-mail Gmail accepted is told as sent, even when its copy could not be read back", async () => {
   setSendHoldMs(0);
   const acc = accounts.create("usr_old", "gmail", "pro");

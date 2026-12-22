@@ -82,7 +82,9 @@ export function carriedVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   if (!writes && !(builtin && (OPENS.has(call.name) || RUNS[call.name] || CARRIES_FURTHER[call.name] || page || note)) || !conversationMarked(turn)) return v;
   if (OPENS.has(call.name)) return dataVerdict(turn, String(call.input.url ?? "")) ?? v;
   if (RUNS[call.name]) return commandVerdict(turn, call) ?? v;
-  if (ownerAsked(turn, call)) return v;
+  const api = call.name === "api_send";
+  const stranger = writes ? floorReason(remote?.remoteName ?? (api ? apiAction(call.input, turn.user.id) : call.name), api ? apiArgs(args(call)) : args(call), true, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true }))?.vars?.names : undefined;
+  if (!(api && stranger) && ownerAsked(turn, call)) return v;
   if (note) return siteNoteAsk(turn, call, new Set([...turn.hosts, ...seenBy(turn).hosts])) ?? v;
   const loc = turn.user.locale;
   if (page) {
@@ -91,8 +93,6 @@ export function carriedVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   }
   if (!writes) return carryAsk(turn, call.name) ?? v;
   // "Always" still counts here, but never for writing to someone the owner did not name.
-  const api = call.name === "api_send";
-  const stranger = floorReason(remote?.remoteName ?? (api ? apiAction(call.input, turn.user.id) : call.name), api ? apiArgs(args(call)) : args(call), true, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true }))?.vars?.names;
   // A built-in tool's card shows what it sends (the body of an API call), and its key stays its own name: scopedkeys.ts narrows it.
   if (builtin?.appWrite) {
     const w = appWriteAsk(turn, call.name, builtin.appWrite, call.input);
@@ -258,9 +258,10 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
       // A private page is only for the owner. One it already published is changed with any word for a change.
       return input.visibility === "private" || asks("publish") || texts.some(makesPage)
         || (asks("edit") && !!pages.forPath(turn.bot.id, `pages/${String(input.name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60)}.html`, ""));
-    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return asks("edit", "publish") || texts.some(makesPage);
-    case "doc_live_edit": return asks("edit", "make", "note");
-    case "memory_save": case "group_note_save": case "site_note_save": { const text = String(input.text ?? ""); return asks("remember") || (asks("note") && !foreign(turn, text)) || ownWords(turn, text); }
+    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return (asks("edit", "publish") && (asks("page") || !foreign(turn, JSON.stringify(input)))) || texts.some(makesPage);
+    case "doc_live_edit": return asks("edit", "make", "note") && (texts.some((t) => targetNamed(String(input.doc ?? "?"), normalize(t))) || !foreign(turn, String(input.replace ?? "")));
+    case "group_note_save": case "site_note_save": { const text = String(input.text ?? ""); return (asks("remember", "note") && !foreign(turn, text)) || ownWords(turn, text); }
+    case "memory_save": { const text = String(input.text ?? ""); return asks("remember") || (asks("note") && !foreign(turn, text)) || ownWords(turn, text); }
     case "routine_create": return asks("when") && !foreign(turn, String(input.prompt ?? ""));
     case "routine_update": return asks("when", "edit") && !foreign(turn, String(input.prompt ?? ""));
     case "skill_save": return asks("learn") && !foreign(turn, JSON.stringify(input));

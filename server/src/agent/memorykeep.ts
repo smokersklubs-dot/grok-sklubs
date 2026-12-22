@@ -121,6 +121,7 @@ export const memoryKeep = {
   bury(botId: string, text: string) {
     const t = clip(String(text ?? "").trim(), 500);
     if (!t) return;
+    q.run("UPDATE memory_tombstones SET at = ? WHERE bot_id = ? AND text = ?", now(), botId, t); // removed again: what was said since the first time goes too
     q.run("INSERT INTO memory_tombstones (bot_id, text, at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM memory_tombstones WHERE bot_id = ? AND text = ?)", botId, t, now(), botId, t);
   },
   /** A fact like one the owner removed: never learned again by itself. */
