@@ -23,6 +23,12 @@ services:
       STUDIO_ACESTEP_PORT: "${STUDIO_ACESTEP_PORT:-}"
       STUDIO_ACESTEP_KEY: "${STUDIO_ACESTEP_KEY:-}"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
+      # Facultatif : autres noms d'hôte acceptés par l'API en plus de PUBLIC_URL, sans « https:// », séparés par des virgules
+      # (l'ancien domaine, avant d'en changer). Vide : seulement PUBLIC_URL, comme avant.
+      SKLUBOT_HOST_ALLOWLIST: "${SKLUBOT_HOST_ALLOWLIST:-}"
+      # Facultatif : téléphone entrant (SMS, appels) → message au bot routé ; éteint sans le secret (.env.example).
+      AGENTPHONE_WEBHOOK_SECRET: "${AGENTPHONE_WEBHOOK_SECRET:-}"
+      SKLUBOT_PHONE_ROUTES: "${SKLUBOT_PHONE_ROUTES:-}"
       # Facultatif : une autre adresse pour les pages des bots (par ex. https://pages.exemple.fr), docs/DEPLOIEMENT.md.
       PAGES_ORIGIN: "${SKLUBOT_PAGES_ORIGIN:-}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
