@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, chownSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough, Readable } from "node:stream";
@@ -16,7 +16,11 @@ const { writeAppArchive, missedText, readArchive } = await import("../src/backup
 const { generateIdentity } = await import("../src/agecrypt.js");
 const { tarStream } = await import("../src/tarstream.js");
 const NOBODY = 65534, asRoot = process.getuid?.() === 0;
-after(() => { if (asRoot) process.seteuid!(0); rmSync(root, { recursive: true, force: true }); });
+/** The test took away rights from some files: they are given back before everything is deleted (a user who is not root cannot delete otherwise). */
+function giveBack(p: string): void {
+  try { chmodSync(p, 0o700); if (lstatSync(p).isDirectory()) for (const name of readdirSync(p)) giveBack(path.join(p, name)); } catch { /* gone, or not ours */ }
+}
+after(() => { if (asRoot) process.seteuid!(0); giveBack(root); rmSync(root, { recursive: true, force: true }); });
 /** Without root's right to read everything, as in the server's container. */
 async function asServer<T>(work: () => Promise<T>): Promise<T> {
   if (!asRoot) return work();
