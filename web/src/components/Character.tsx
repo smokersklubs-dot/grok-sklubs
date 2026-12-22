@@ -54,6 +54,7 @@ export interface CharacterProps {
 const SMALL = 32;
 /** Bubbles, dots and "z"s only where they can be read. */
 const OVERLAY_MIN = 44;
+const FOCUSED_PORTRAIT_MIN = 36;
 const NO_MOODS: readonly never[] = [];
 
 function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
@@ -101,8 +102,9 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useHandOver(state, { root, face, carry, accent, motion, jelly, squash, amp, vu }, !small && alive, calmSystem);
   const talking = useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking" && alive && onScreen, small ? undefined : levelSource, level);
   // Operational work, waiting and speech always take precedence over playful reactions.
-  const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && attention !== "locked" && isAnimatedCompanion(companionId);
-  const playMood = useCompanionPlay(root, plays, attention !== "play", ANIMATED_COMPANIONS[companionId] ?? NO_MOODS, look.intensity, look.followCursor, look.idle === "still");
+  const compact = size < 80;
+  const plays = interactive && alive && onScreen && size >= FOCUSED_PORTRAIT_MIN && attention !== "locked" && isAnimatedCompanion(companionId);
+  const playMood = useCompanionPlay(root, plays, attention !== "play", ANIMATED_COMPANIONS[companionId] ?? NO_MOODS, look.intensity, look.followCursor, look.idle === "still", companionId, look.idle, look.blink, compact, size >= OVERLAY_MIN);
   const mood = state === "speaking" && !talking ? "idle" : (plays && playMood) || companionMood(state);
 
   const name = bot.name?.trim() || "";
@@ -115,7 +117,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {/* Euphoria's warm light behind everything (it was an animated drop-shadow filter). */}
       {euphoric && <Layer className="chr-eu-glow" />}
       <Stack refs={stack}>
-        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && size >= OVERLAY_MIN && !(mood === "idle" && look.idle === "still") ? mood : undefined} /></Layer>
+        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && (size >= OVERLAY_MIN || (interactive && size >= FOCUSED_PORTRAIT_MIN)) && !(mood === "idle" && (look.idle === "still" || look.blink === false)) ? mood : undefined} /></Layer>
       </Stack>
       {size >= OVERLAY_MIN && <Overlay state={state} shape={shape} />}
       {badge && (
@@ -128,3 +130,4 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
 }
 
 export const Character = memo(withPhoto(CharacterView)); // L161 a bot's photo instead of its character (BotPhoto.tsx)
+

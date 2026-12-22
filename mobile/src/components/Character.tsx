@@ -63,29 +63,31 @@ function CharacterImpl({ bot, size = 40, state = "idle", chatHeader = false }: P
   const origin = useStore((s) => s.origin);
   const uri = companionUri(origin, id, size, PixelRatio.get());
   const largeEnough = size >= 44 || (chatHeader && size >= 36);
-  const [idleReaction, setIdleReaction] = useState<CompanionMood | null>(null);
+  const [idleReaction, setIdleReaction] = useState<{ id: string; mood: CompanionMood } | null>(null);
   const energy = look.intensity ?? 0.6;
+  const compact = chatHeader && size < 80;
   const mayPlay = allowed && (size >= 80 || (chatHeader && size >= 36)) && companionAttention(state) === "play" && look.idle !== "still" && look.blink !== false;
   useEffect(() => {
     setIdleReaction(null);
-    const profile = companionPlayProfile(energy, !mayPlay);
+    const preferences = { id, idle: look.idle, blink: look.blink, compact };
+    const profile = companionPlayProfile(energy, !mayPlay, preferences);
     const options = ANIMATED_COMPANIONS[id] ?? [];
-    if (!profile.autonomous || !companionAmbientReaction(options, null, () => 0)) return;
+    if (!profile.autonomous || !companionAmbientReaction(options, null, () => 0, preferences)) return;
     let timer: ReturnType<typeof setTimeout>;
     let previous: CompanionMood | null = null;
     const schedule = () => {
       timer = setTimeout(() => {
-        const reaction = companionAmbientReaction(options, previous);
+        const reaction = companionAmbientReaction(options, previous, Math.random, preferences);
         if (!reaction) return;
         previous = reaction.mood;
-        setIdleReaction(previous);
+        setIdleReaction({ id, mood: previous });
         timer = setTimeout(() => { setIdleReaction(null); schedule(); }, reaction.duration);
       }, profile.minDelay + Math.random() * profile.jitter);
     };
     schedule();
     return () => clearTimeout(timer);
-  }, [id, energy, mayPlay]);
-  const desired = mayPlay && idleReaction ? idleReaction : companionMood(state);
+  }, [id, energy, mayPlay, look.idle, look.blink, compact]);
+  const desired = mayPlay && idleReaction?.id === id ? idleReaction.mood : companionMood(state);
   const stillAtRest = desired === "idle" && (look.idle === "still" || look.blink === false);
   const mood = allowed && largeEnough && !stillAtRest ? companionLoop(id, desired) : null;
   const animatedUri = uri && mood ? uri.replace("/companions/", "/companions/anim/").replace(/\.webp$/, "-" + mood + ".webp?v=" + COMPANION_LOOP_VERSION) : null;
@@ -114,3 +116,4 @@ export function Logo({ size = 56 }: { size?: number }) {
 }
 
 export type { Colors };
+

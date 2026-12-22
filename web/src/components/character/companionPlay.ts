@@ -39,7 +39,7 @@ function gazeAt(el: HTMLElement, x: number, y: number, has: ReadonlySet<Companio
  * `enabled`: a large, interactive, animated companion on a device that allows motion. `calm`: the bot is busy or
  * asleep, so it does not ask for games on its own (it still answers a tap).
  */
-export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean, moods: readonly CompanionMood[], intensity: number, followCursor: boolean, still: boolean): CompanionMood | null {
+export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean, moods: readonly CompanionMood[], intensity: number, followCursor: boolean, still: boolean, identity: string, idle: string, blink: boolean, compact: boolean, touchEnabled: boolean): CompanionMood | null {
   const [reaction, setReaction] = useState<{ mood: CompanionMood; calm: boolean } | null>(null);
   const calmRef = useRef(calm);
   calmRef.current = calm;
@@ -62,7 +62,8 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     let last: CompanionMood | undefined;
     let lastPointer = 0;
     let nextGaze: { x: number; y: number } | null = null;
-    const profile = companionPlayProfile(intensity, still);
+    const preferences = { id: identity, idle, blink, compact };
+    const profile = companionPlayProfile(intensity, still, preferences);
     let lastHover = 0;
 
     const play = (mood: CompanionMood, ms: number) => {
@@ -81,7 +82,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       window.clearTimeout(desireTimer);
       if (!profile.autonomous || calmRef.current) return;
       desireTimer = window.setTimeout(() => {
-        const reaction = companionAmbientReaction(moods, last);
+        const reaction = companionAmbientReaction(moods, last, Math.random, preferences);
         if (!busy() && !calmRef.current && reaction && document.visibilityState === "visible") play(reaction.mood, reaction.duration);
         else scheduleDesire();
       }, profile.minDelay + Math.random() * profile.jitter);
@@ -119,7 +120,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     };
 
     const onDown = (e: PointerEvent) => {
-      if (calmRef.current || e.button > 0 || !e.isPrimary) return;
+      if (!touchEnabled || calmRef.current || e.button > 0 || !e.isPrimary) return;
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), path: 0, long: false, rub: false };
       try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
       window.clearTimeout(pressTimer);
@@ -160,13 +161,13 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     const onVisibilityChange = () => { if (document.visibilityState !== "visible") onCancel(); };
     // The mouse arriving on it: a curious little tilt (not more than once in a while).
     const onEnter = (e: PointerEvent) => {
-      if (calmRef.current || !profile.autonomous || !followCursor || e.pointerType !== "mouse" || busy() || (lastHover && performance.now() - lastHover < 9000)) return;
+      if (compact || calmRef.current || !profile.autonomous || !followCursor || e.pointerType !== "mouse" || busy() || (lastHover && performance.now() - lastHover < 9000)) return;
       const reaction = can("curious") ? "curious" : can("wink") ? "wink" : null;
       if (!reaction) return;
       lastHover = performance.now();
       play(reaction, 1600);
     };
-    const noMenu = (e: Event) => { if (!calmRef.current) e.preventDefault(); }; // a long press is a hug, not the system menu
+    const noMenu = (e: Event) => { if (touchEnabled && !calmRef.current) e.preventDefault(); }; // a long press is a hug, not the system menu
 
     window.addEventListener("blur", onCancel);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -195,7 +196,8 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       onCancel();
       setOverride(null);
     };
-  }, [root, enabled, calm, moods, intensity, followCursor, still]);
+  }, [root, enabled, calm, moods, intensity, followCursor, still, identity, idle, blink, compact, touchEnabled]);
 
   return enabled && reaction?.calm === calm ? reaction.mood : null;
 }
+

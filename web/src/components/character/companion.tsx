@@ -107,8 +107,8 @@ export function warmCompanionLoops(id: string, size: number) {
   const moods = available.get(id)?.moods;
   if (!moods?.length) return;
   warmed.add(key);
-  // A full collection can contain 34 loops. Only warm the common reactions; rarer gestures load on demand.
-  for (const m of moods.filter(m => ["idle", "wave", "joy", "think", "talk"].includes(m))) {
+  // A full collection can contain 34 loops. Only warm common states and quiet micro-expressions; rarer gestures load on demand.
+  for (const m of moods.filter(m => ["idle", "wave", "joy", "think", "talk", "look_left", "look_right", "wink", "curious"].includes(m))) {
     const img = new Image();
     img.decoding = "async";
     const url = animSrc(id, m, px);
@@ -197,4 +197,5 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
     />
   );
 }
+
 

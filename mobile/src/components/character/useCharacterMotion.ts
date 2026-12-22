@@ -47,7 +47,7 @@ export function useBodyMotion(state: CharacterState, look: Look, size: number, a
   }, [y, angle, stretch, allowed, amp]);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    if (!allowed || size < 32) return;
+    if (!allowed || size < 32) { amp.accent.setValue(0); return; }
     amp.accent.setValue(1);
     const settle = spring(amp.accent, 0);
     settle.start();
@@ -99,3 +99,4 @@ export function useMuseFlow(state: CharacterState, look: Look, animate: boolean)
     phase.interpolate({ inputRange: [0, 0.33, 0.66, 1], outputRange: [0, 0, 1, 0] }),
   ];
 }
+

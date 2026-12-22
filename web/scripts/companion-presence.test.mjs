@@ -65,3 +65,39 @@ test("a fresh reply waves only after witnessed completion in the same lane and c
   assert.equal(completedCompanionReply(mark, { ...thread, rows: [reply(5), { ...reply(7), thread: 3 }] }, false), false);
   assert.equal(turnOutcome(completed.rows, 0, 5), "reply"); // web uses the same implementation
 });
+
+
+test("focused portraits keep micro-expressions quiet, distinct and independent of operational state", () => {
+  const delays = new Set();
+  for (const [id, moods] of Object.entries(ANIMATED_COMPANIONS)) {
+    const preferences = { id, compact: true, idle: "breathe" };
+    const profile = companionPlayProfile(0.6, false, preferences);
+    assert.ok(profile.autonomous);
+    assert.ok(profile.minDelay >= 5000 && profile.minDelay + profile.jitter <= 20000);
+    delays.add(profile.minDelay);
+    assert.deepEqual(profile, companionPlayProfile(0.6, false, preferences));
+    let previous = null;
+    for (let i = 0; i < 12; i++) {
+      const result = companionAmbientReaction(moods, previous, () => i / 12, preferences);
+      assert.ok(result && moods.includes(result.mood), id);
+      assert.ok(["look_left", "look_right", "wink", "curious"].includes(result.mood), id);
+      assert.notEqual(result.mood, previous);
+      assert.equal(result.duration, 1600);
+      previous = result.mood;
+    }
+  }
+  assert.ok(delays.size > 100, "stable individualized cadence");
+});
+
+test("personal motion preferences change cadence and expression without assigning capability", () => {
+  const id = "coeur-menthe";
+  const moods = ANIMATED_COMPANIONS[id];
+  const calm = { id, idle: "float" };
+  const bouncy = { id, idle: "bounce" };
+  assert.ok(companionPlayProfile(0.6, false, calm).minDelay > companionPlayProfile(0.6, false, bouncy).minDelay);
+  assert.equal(companionPlayProfile(0.6, false, { id, blink: false }).autonomous, false);
+  assert.equal(companionAmbientReaction(moods, null, Math.random, { id, blink: false }), null);
+  const a = Array.from({ length: 20 }, (_, i) => companionAmbientReaction(moods, null, () => i / 20, calm).mood);
+  const b = Array.from({ length: 20 }, (_, i) => companionAmbientReaction(moods, null, () => i / 20, bouncy).mood);
+  assert.ok(!a.includes("wave") && b.includes("wave"));
+});
