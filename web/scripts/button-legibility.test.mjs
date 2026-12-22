@@ -31,9 +31,12 @@ const BUTTONS = [
   { name: "principal", classes: "btn btn-primary", solid: "--ink" },
   { name: "discret", classes: "btn btn-ghost" },
   { name: "discret rouge", classes: "btn btn-ghost-danger" },
+  // Google's own colours (GoogleLogin.css), the first way in on the sign-in page: dark in the light theme, light in the dark one.
+  { name: "Google, principal", classes: "btn btn-block google-btn is-primary" },
+  { name: "Google", classes: "btn btn-block google-btn" },
 ];
 // Some screens are dark in both themes: the bot's screen, the picture viewer, the video studio. Their buttons and fields
-// are light on dark (`light`: a light button with dark text), never the page's white ones.
+// are light on dark (`light`: a light button with dark text, or how light its darkest channel is), never the page's white ones.
 const NORMAL = { name: "normal", classes: "btn" }, SMALL = { name: "petit", classes: "btn btn-small" };
 const MAIN = { name: "principal", classes: "btn btn-primary", light: true }, QUIET = { name: "discret", classes: "btn btn-ghost" };
 const FIELD = { name: "champ", field: true };
@@ -42,6 +45,7 @@ const DARK = [
   { box: "lightbox", list: [NORMAL, SMALL] },
   { box: "studio-workspace", list: [NORMAL, SMALL, MAIN, FIELD] },
   { box: "studio-workspace studio-room", list: [NORMAL, SMALL, MAIN, FIELD] },
+  { box: "studio-workspace studio-room", inner: "studio-lib-voice", list: [{ name: "arrêter l'enregistrement", classes: "btn is-danger", light: 150 }] },
   { box: "studio-bin-drop", list: [{ name: "importer", classes: "btn btn-primary studio-file-pick", light: true }] },
   { box: "modal studio-export-dialog", list: [NORMAL, MAIN] },
   { box: "studio-help studio-keep", list: [NORMAL, MAIN] },
@@ -49,7 +53,7 @@ const DARK = [
 ];
 const one = (b, id) => (b.field ? `<input class="input" id="${id}" value="https://exemple.fr">` : `<button type="button" id="${id}" class="${b.classes}">Supprimer mon compte</button>`);
 const body = `<main style="display:flex;flex-wrap:wrap;gap:12px;padding:20px;background:var(--surface)">${BUTTONS.map((b, i) => one(b, `b${i}`)).join("")}</main>
-${DARK.map((d, n) => `<div id="d${n}" style="background:#121115" hidden><div class="${d.box}">${d.list.map((b, i) => one(b, `d${n}-${i}`)).join("")}</div></div>`).join("\n")}`;
+${DARK.map((d, n) => `<div id="d${n}" style="background:#121115" hidden><div class="${d.box}"><div class="${d.inner ?? ""}">${d.list.map((b, i) => one(b, `d${n}-${i}`)).join("")}</div></div></div>`).join("\n")}`;
 
 /** In the page: the contrast of an element's text with what is really painted behind it (translucent layers included). */
 function measured(id) {
@@ -122,7 +126,7 @@ for (const theme of ["light", "dark"]) {
           const m = await page.evaluate(measured, `d${n}-${i}`);
           const name = `${d.box}, ${b.name} (${state})`;
           if (m.contrast < 4.5) wrong.push(`${name} : contraste ${m.contrast.toFixed(2)}`);
-          if (b.solid ? distance(m.back, m.tokens[b.solid]) > 40 : b.light ? Math.min(...m.back) < 200 : Math.max(...m.back) > 90) wrong.push(`${name} : fond ${m.back}`);
+          if (b.solid ? distance(m.back, m.tokens[b.solid]) > 40 : b.light ? Math.min(...m.back) < (b.light === true ? 200 : b.light) : Math.max(...m.back) > 90) wrong.push(`${name} : fond ${m.back}`);
         }
       }
     }
