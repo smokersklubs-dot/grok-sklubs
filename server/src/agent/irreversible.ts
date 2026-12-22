@@ -65,7 +65,7 @@ function byName(name: string): Irreversible | null {
   }
 }
 
-export function irreversibility(turn: Pick<Turn, "builtin" | "remote">, name: string, input: Record<string, unknown> = {}): Irreversible | null {
+export function irreversibility(turn: Pick<Turn, "builtin" | "remote"> & Partial<Pick<Turn, "user">>, name: string, input: Record<string, unknown> = {}): Irreversible | null {
   if (name === "screen_click" || name === "element_click") {
     const seen = seenTarget(input);
     const kind = seen ? committingKind(seen.label) : null;
@@ -100,7 +100,7 @@ export function irreversibility(turn: Pick<Turn, "builtin" | "remote">, name: st
     case "page_publish": return input.visibility === "private" ? null : of("publish");
     case "api_send":
       // DELETE deletes; a POST is judged by its path (/messages/send, /payments…); PUT and PATCH edit what exists (apiaction.ts).
-      return byName(apiAction(input));
+      return byName(apiAction(input, turn.user?.id));
     case "shell_run": case "my_command": return destructiveCommand(String(input.command ?? "")) ? of("command") : null;
     default: return null;
   }

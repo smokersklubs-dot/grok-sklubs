@@ -1,3 +1,4 @@
+import { apiConnectors } from "../apiconnectors.js";
 import { actionKind, normalize, QUOTE_ARG, type ActionKind, type UserWords } from "./grounding.js";
 
 /**
@@ -9,22 +10,29 @@ import { actionKind, normalize, QUOTE_ARG, type ActionKind, type UserWords } fro
  *         /media_publish → a publication; /events → an appointment; anything else creates something
  *   PUT, PATCH                              → a change, unless the path itself pays, deletes, publishes or sends
  *
- * The path is the one the server will call: nothing here is taken from what the model says about its own call. When the
- * path does not tell, it is a creation or a change — which a Careful or Balanced bot asks for, unless the owner's words
- * cover it (grounding.ts).
+ * The path is the one the server will call: nothing here is taken from what the model says about its own call. A connector
+ * whose own address ends with a payment (…/v1/payments) only makes payments. When the path does not tell, it is a creation
+ * or a change — which a Careful or Balanced bot asks for, unless the owner's words cover it (grounding.ts).
  */
-const pathWords = (input: Record<string, unknown>) =>
-  String(input.path ?? "").split("?")[0].replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
+const wordsOf = (path: string) =>
+  path.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
 const SAID_BY_PATH = new Set<ActionKind>(["pay", "delete", "draft", "send", "post", "calendar", "publish"]);
 /** Moving money, as payment APIs name it, beyond the words of a payment (grounding.ts actionKind). */
-const MONEY = /(^|_)(transfers?|withdrawals?)(_|$)/;
+const MONEY = /(^|_)(transfers?|withdraw(als?)?)(_|$)/;
+const pays = (words: string) => MONEY.test(words) || actionKind(words) === "pay";
+/** What the connector's address ends with, its version left out: https://bank.example/payments/v2 → payments. */
+function addressWords(userId: string | undefined, input: Record<string, unknown>): string {
+  const base = userId ? apiConnectors.byName(userId, String(input.connector ?? ""))?.baseUrl : "";
+  return base ? wordsOf(new URL(base).pathname.split("/").filter((s) => s && !/^v?\d+(\.\d+)*$/i.test(s)).at(-1) ?? "") : "";
+}
 
-/** The name the grounding and the floor reason about (authorize.ts actionName). */
-export function apiAction(input: Record<string, unknown>): string {
+/** The name the grounding and the floor reason about (authorize.ts actionName). `userId`: whose connectors these are. */
+export function apiAction(input: Record<string, unknown>, userId?: string): string {
   const method = String(input.method ?? "").toUpperCase();
   if (method === "DELETE") return "api_delete";
-  const words = pathWords(input);
-  const kind = MONEY.test(words) ? "pay" : actionKind(words);
+  const words = wordsOf(String(input.path ?? "").split("?")[0]), address = addressWords(userId, input);
+  if (pays(address)) return `api_payment_${address}`;
+  const kind = pays(words) ? "pay" : actionKind(words);
   const edit = method === "PUT" || method === "PATCH";
   if (kind === "pay") return `api_payment_${words}`;
   // PUT /messages/3 corrects a message that exists; POST /messages/3/send sends it.

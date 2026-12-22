@@ -84,6 +84,20 @@ test("a payment through an API always asks, at every level, whatever was allowed
   }
 });
 
+test("a payment named by the connector's own address, or a withdrawal, asks too; the rest of a payment service does not become one", async () => {
+  const add = (name: string, baseUrl: string, ...paths: string[]) => apiConnectors.activate(apiConnectors.create(user.id, "", { name, baseUrl, host: "pay.example", secret: `${name} token`, endpoints: paths.map((p) => ({ method: "POST", path: p, description: "" })) }).id);
+  add("Virements", "https://pay.example/v1/transfers", "/");
+  add("Encaissement", "https://pay.example/payments/v2", "/{id}/capture");
+  add("Banque", "https://pay.example/v1", "/withdraw", "/customers");
+  const turn = await turnFor("trusted", "merci");
+  for (const [name, p] of [["Virements", "/"], ["virements", "/"], ["Encaissement", "/42/capture"], ["Banque", "/withdraw"]]) {
+    const c = send("POST", p, { amount: 500 }, undefined, name), d = await authorize(turn, c);
+    assert.equal(d.kind, "ask", `${name} ${p}`);
+    if (d.kind === "ask") { assert.equal(d.once, true, `${name} ${p}: no « Toujours »`); assert.match(d.why ?? "", /paiement demande toujours/); assert.ok(d.irreversible, `${name} ${p}: the card says it cannot be undone`); }
+  }
+  assert.equal((await authorize(turn, send("POST", "/customers", { name: "Dupont" }, undefined, "Banque"))).kind, "allow");
+});
+
 test("the owner's own words cover it: no card", async () => {
   const cases: [string, ReturnType<typeof send>][] = [
     ["crée le contact Dupont", send("POST", "/contacts", { name: "Dupont" }, "crée le contact Dupont")],

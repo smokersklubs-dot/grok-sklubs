@@ -87,8 +87,8 @@ export function withoutQuote(input: Record<string, unknown>): Record<string, unk
  * connector is what its method and its path say (apiaction.ts); a payment with a vault card is a payment; the user's file moved to the trash is
  * a deletion.
  */
-export function actionName(turn: Pick<Turn, "remote">, name: string, input: Record<string, unknown> = {}): string {
-  if (name === "api_send") return apiAction(input);
+export function actionName(turn: Pick<Turn, "remote"> & Partial<Pick<Turn, "user">>, name: string, input: Record<string, unknown> = {}): string {
+  if (name === "api_send") return apiAction(input, turn.user?.id);
   if (name === "card_fill") return "card_payment";
   if (name === "my_file_trash") return "file_trash";
   return turn.remote.get(name)?.remoteName ?? name;
