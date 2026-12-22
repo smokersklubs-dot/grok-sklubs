@@ -3,7 +3,7 @@
  * It caches the app shell only (the page, its scripts and styles, the icons).
  * Requests under /api/ are never handled here, so they always go straight to the network.
  */
-const CACHE = "sklubot-shell-v3";
+const CACHE = "sklubot-shell-v5";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -41,11 +41,12 @@ self.addEventListener("fetch", (event) => {
   // Network only: the API (data, files, the event stream) is never cached or answered from here.
   if (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname.startsWith("/p/") || url.pathname.startsWith("/download/")) return;
 
-  // Opening the app: try the network for a fresh page, fall back to the cached shell when offline.
+  // Opening the app: try the network for a fresh page, fall back to the cached shell when offline. Only the app's own
+  // address is kept as the shell: the server's other pages (privacy, terms, prices) would open in its place offline.
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
-        .then((response) => store("/", response))
+        .then((response) => (url.pathname === "/" ? store("/", response) : response))
         .catch(() => caches.match("/").then((cached) => cached || Response.error())),
     );
     return;
