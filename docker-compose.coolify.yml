@@ -10,11 +10,16 @@ services:
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
+    # À l'arrêt, le serveur laisse jusqu'à 20 s aux réponses en cours pour finir leur étape (GRACEFUL_STOP_SEC), puis rend
+    # le dossier de données. Sans cette ligne, Docker Compose le coupe au bout de 10 s et le suivant attend une minute.
+    stop_grace_period: 30s
     # L95 : plafond de mémoire du serveur (les ordinateurs des bots ont le leur : DESKTOP_MEMORY). Voir docs/DEPLOIEMENT.md.
     mem_limit: "${SKLUBOT_MEM_LIMIT:-3g}"
     depends_on:
       desktop-image:
         condition: service_completed_successfully
+      # Pas « service_healthy » : si Docker ou son proxy est en panne, le site s'ouvre quand même, sans les ordinateurs
+      # des bots, et les retrouve dès que Docker répond.
       docker-proxy:
         condition: service_started
     environment:

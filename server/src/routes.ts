@@ -131,7 +131,7 @@ import { apiProviders, cleanBaseUrl, cleanModels, fetchModels, PRESETS, testProv
 import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, releaseMail } from "./botmail.js";
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
 import { registerLicences } from "./licences.js"; import { privacyPage } from "./privacy.js";
-import { closeBotLink } from "./botlink.js";
+import { forgetBotLink } from "./botlink.js";
 import { SharedComputerInUseError, linuxScreen } from "./linux.js";
 import { sharedComputers, sharedHolder, SharedLimitError } from "./sharedcomputers.js";
 import { ownerId, registerGooglePrivate, registerGooglePublic, type GoogleDeps } from "./googlelogin.js";
@@ -1767,7 +1767,7 @@ api.delete("/computer/shared/:sid", async (c) => {
   if (sharedComputers.list(user.id).length <= 1) fail(409, tr(user.locale, "Keep at least one shared computer. Set your bots to their own computer first if you want none."));
   if (sharedHolder(rec.id)) fail(409, tr(user.locale, "This shared computer is being used by another bot right now. Try again when it has finished."));
   await screen.resetShared(rec.id).catch((err) => inUse(c, err));
-  closeBotLink(rec.id);
+  await forgetBotLink(rec.id);
   sharedComputers.remove(rec.id);
   audit(user.id, "computer", `Shared computer ${rec.name} removed`);
   emit(user.id, { type: "computer", computer: computerState(user.id) });

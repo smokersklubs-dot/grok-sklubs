@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
 /**
  * Deleting an account wipes its shared computers too (container and home volume), not only each bot's own computer.
+ * Deleting a bot leaves none of its own: computer, disposable one of a free plan, socket and socket's folder.
  * Against a fake `docker` on the PATH that keeps containers and volumes as files (like account-computers.test.ts).
  */
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-del-shared-"));
@@ -38,7 +40,11 @@ switch (a[0]) {
     const n = a[a.indexOf("--name") + 1], labels = {};
     a.forEach((x, i) => { if (x === "--label") { const [k, ...v] = a[i + 1].split("="); labels[k] = v.join("="); } });
     for (const x of a) { const m = /(?:^|src=)(sklubot-home-[A-Za-z0-9_-]+)/.exec(x); if (m) fs.writeFileSync(path.join(vols, m[1]), ""); }
-    fs.writeFileSync(path.join(dir, n), JSON.stringify({ labels })); out("id");
+    fs.writeFileSync(path.join(dir, n), JSON.stringify({ labels }));
+    // The bot was deleted meanwhile: Docker 29.9 has made the container and its volume, then cannot start it, its folder being gone.
+    const link = a.find((x) => x.endsWith(":/run/sklubot:ro"))?.split(":")[0];
+    if (link && !fs.existsSync(link)) { process.stderr.write("docker: Error response from daemon: cannot access path " + link + ": no such file or directory\\n"); process.exit(127); }
+    out("id");
   }
   case "rm": fs.rmSync(path.join(dir, a[a.length - 1]), { force: true }); out("");
   case "inspect": { const c = read(a[a.length - 1]); if (!c) { process.stderr.write("No such object\\n"); process.exit(1); } out(a[2].includes("Labels") ? JSON.stringify(c.labels) : "true"); }
@@ -63,6 +69,9 @@ else {
 
   const container = (key: string) => existsSync(path.join(state, `sklubot-${key}`));
   const volume = (key: string) => existsSync(path.join(volumes, `sklubot-home-${key}`));
+  const folder = (key: string) => existsSync(path.dirname(botSocketPath(key)));
+  /** Whether something listens behind this computer's socket. */
+  const answers = (key: string) => new Promise<boolean>((resolve) => { const s = net.createConnection(botSocketPath(key), () => { s.destroy(); resolve(true); }).on("error", () => resolve(false)); });
   const person = async (name: string) => {
     const u = users.create(`${name}@example.invalid`, name, await hashPasswordAsync(`${name}-password`));
     const bot = bots.create(u.id, { name: `Bot of ${name}` });
@@ -117,7 +126,7 @@ else {
       assert.equal(r.status, 200, await r.text());
       rmSync(slow);
       assert.match(await turn, /wiped while it was starting/, computerMode);
-      assert.deepEqual([container(key), volume(key)], [false, false], computerMode);
+      assert.deepEqual([container(key), volume(key), folder(key)], [false, false, false], computerMode);
     }
   });
 
@@ -152,5 +161,40 @@ else {
     assert.match(await turn, /wiped while it was starting/);
     (await screen.holdTurn(p.bot.id, p.u.id))();
     assert.deepEqual([container(p.bot.id), volume(p.bot.id)], [true, true]);
+  });
+
+  const retire = (p: { token: string }, bot: string) => api.request(`/bots/${bot}`, { method: "DELETE", headers: { cookie: `${SESSION_COOKIE}=${p.token}` } });
+
+  test("deleting a bot closes its computer's socket and removes its folder, never the shared computer's nor another bot's", async () => {
+    resetLeases();
+    const p = await person("gaelle"), other = bots.create(p.u.id, { name: "Reste" });
+    for (const id of [p.bot.id, other.id]) bots.patch(id, { computerMode: "own" });
+    for (const id of [p.bot.id, other.id]) (await screen.holdTurn(id, p.u.id))();
+    bots.patch(p.bot.id, { computerMode: "shared" }); // it has used both: its own one, then the account's shared one
+    (await screen.holdTurn(p.bot.id, p.u.id))();
+    const [shared] = sharedComputers.list(p.u.id);
+    for (const key of [p.bot.id, other.id, shared.id]) assert.equal(await answers(key), true, `${key}: its socket answers before`);
+    assert.equal((await retire(p, p.bot.id)).status, 200);
+    assert.deepEqual([container(p.bot.id), volume(p.bot.id), folder(p.bot.id)], [false, false, false], "the computer, its home and its socket's folder are gone");
+    for (const key of [other.id, shared.id]) assert.deepEqual([await answers(key), container(key), volume(key)], [true, true, true], `${key} goes on`);
+    assert.equal((await remove(p)).status, 200);
+    assert.deepEqual(readdirSync(path.join(process.env.DATA_DIR!, "botlink")).filter((k) => [p.bot.id, other.id, shared.id].includes(k)), [], "nothing keeps their names once the account is gone");
+  });
+
+  test("a free plan's bot takes its disposable computer with it, socket and folder included", async () => {
+    process.env.HOSTED_MODE = "1";
+    process.env.FREE_COMPUTERS_MAX = "2";
+    try {
+      const p = await person("hugo"), q = await person("ines");
+      const key = (x: { bot: { id: string } }) => `fc-${x.bot.id}`;
+      for (const x of [p, q]) (await screen.holdTurn(x.bot.id, x.u.id))();
+      for (const x of [p, q]) assert.deepEqual([container(key(x)), volume(key(x)), await answers(key(x))], [true, true, true]);
+      assert.equal((await retire(p, p.bot.id)).status, 200);
+      assert.deepEqual([container(key(p)), volume(key(p)), folder(key(p)), folder(p.bot.id)], [false, false, false, false]);
+      assert.deepEqual([container(key(q)), volume(key(q)), await answers(key(q))], [true, true, true], "another account's goes on");
+      const next = await person("jules"); // the slot is free at once
+      (await screen.holdTurn(next.bot.id, next.u.id))();
+      assert.deepEqual([container(key(next)), container(key(q))], [true, true]);
+    } finally { delete process.env.HOSTED_MODE; delete process.env.FREE_COMPUTERS_MAX; }
   });
 }

@@ -39,7 +39,7 @@ process.env.PATH = `${bin}:${process.env.PATH}`;
 const { q } = await import("../src/db.js");
 const { users, bots } = await import("../src/store.js");
 const { initComputer, workspaceOf } = await import("../src/computer.js");
-const { linuxShell, linuxScreen, containerName, setTaskRunning, serverTiming } = await import("../src/linux.js");
+const { linuxShell, linuxScreen, containerName, setTaskRunning, serverPlacesFor, serverTiming } = await import("../src/linux.js");
 await import("../src/accountcomputers.js");
 const { jobs, pollJobs } = await import("../src/jobs.js");
 const hours = await import("../src/computerhours.js");
@@ -83,6 +83,18 @@ test("the free plan's accounts share part of the places: a paying one still gets
   assert.equal(await work(free[0]), null); assert.equal(await work(free[1]), null);
   assert.ok(await work(free[3]));
   delete process.env.FREE_PLAN_DESKTOPS;
+  working.clear();
+  for (const b of [...free, ...paid]) await linuxScreen.sleep(b.id);
+});
+
+test("a free account's card goes on by itself only when the free plan's own share has a place, even on a server with empty ones", async () => {
+  assert.deepEqual([free[2], paid[0]].map((b) => serverPlacesFor(b.userId)), [2, 4]);
+  assert.equal(await work(free[0]), null); assert.equal(await work(free[1]), null);
+  assert.deepEqual([free[2], paid[0]].map((b) => serverPlacesFor(b.userId)), [0, 2], "two empty places, none for the free plan");
+  working.delete(free[0].id);
+  assert.deepEqual([free[2], paid[0]].map((b) => serverPlacesFor(b.userId)), [1, 3], "an idle free computer gives its place");
+  assert.equal(await work(paid[0]), null); assert.equal(await work(paid[1]), null); assert.equal(await work(paid[2]), null);
+  assert.equal(serverPlacesFor(free[2].userId), 0, "the server is full of busy computers");
   working.clear();
   for (const b of [...free, ...paid]) await linuxScreen.sleep(b.id);
 });

@@ -2,6 +2,7 @@ import { q } from "./db.js"; import { localize } from "./lang/index.js";
 import { emit } from "./bus.js";
 import { freeHoursCap, jobMaxMsOf } from "./freeshare.js";
 import { hostedMode, isOperator } from "./hosted.js";
+import { OWNER_COLUMNS, ownerOf } from "./installowner.js";
 import type { Locale } from "./shared.js";
 import { allMachines, containerOfKey, docker, linuxScreen, setWakeGate } from "./linux.js";
 import { sharedOwners } from "./sharedcomputers.js";
@@ -23,8 +24,9 @@ import { audit, bots, rows, users } from "./store.js";
  * notice and one activity line per account and month, never one per refusal.
  *
  * Orphans: a computer (container labelled sklubot=desktop) that is running although no bot, shared computer or free
- * computer of this server owns it any more (its bot was deleted while the computer was on, an older install's
- * leftovers) is STOPPED, never removed: its home volume and container stay, so nothing is lost if it was a mistake.
+ * computer of this server owns it any more (its bot was deleted while the computer was on) is STOPPED, never removed: its
+ * home volume and container stay, so nothing is lost if it was a mistake. Another installation's computers, on the same
+ * Docker, are not orphans: they are left alone.
  * Done once at start-up and every hour.
  */
 q.run(`CREATE TABLE IF NOT EXISTS computer_hours (user_id TEXT NOT NULL, month TEXT NOT NULL, ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, month))`);
@@ -105,9 +107,10 @@ export async function tickComputerHours(at = Date.now(), machines = allMachines(
   }
 }
 
-/** Running computers (sklubot=desktop) that nothing of this server owns: their container names. */
+/** Running computers (sklubot=desktop) this installation made and that no bot of this server owns any more: their container
+ * names. Another installation's, on the same Docker, are left alone (installowner.ts). */
 export function orphansOf(listing: string, known: Set<string>): string[] {
-  return listing.split("\n").map((l) => l.split("\t")).filter(([name, state]) => name && state === "running" && !known.has(name)).map(([name]) => name);
+  return listing.split("\n").map((l) => l.split("\t")).filter(([name, state, label, mounts]) => name && state === "running" && !known.has(name) && ownerOf(label, mounts) === "here").map(([name]) => name);
 }
 /** The container names of every computer this server owns: each bot's own and free one, each shared one, each known one. */
 export function knownComputerNames(): Set<string> {
@@ -117,7 +120,7 @@ export function knownComputerNames(): Set<string> {
 /** Stops the orphans (never removes them) running for an hour at least (a computer just made by another tool is left
  * alone). `known`: the container names this server owns. Returns those stopped. */
 export async function stopOrphanComputers(known: Set<string> = knownComputerNames(), run: typeof docker = docker, at = Date.now()): Promise<string[]> {
-  const r = await run(["ps", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}\t{{.State}}"], { timeoutMs: 10_000 }).catch(() => null);
+  const r = await run(["ps", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 }).catch(() => null);
   if (!r || r.code !== 0) return [];
   const stopped: string[] = [];
   for (const name of orphansOf(r.stdout.toString("utf8"), known)) {

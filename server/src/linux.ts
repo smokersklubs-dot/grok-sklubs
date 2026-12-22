@@ -10,6 +10,7 @@ import type { HeldDownload } from "./browser-downloads.js";
 import { BROWSER_PY, browserTrouble, dialogWords, tabNote, type BrowserAnswer, type GuardedClick } from "./browser-cdp.js";
 import { refreshImageSandbox, sandboxRunArgs, sandboxSpec } from "./browsersandbox.js";
 import { assertDiskRoomForComputer, assertDiskRoomToWake } from "./computerguard.js";
+import { INSTALL_LABEL, installId, OWNER_COLUMNS, ownerOf } from "./installowner.js";
 
 /**
  * A real Linux computer per bot: one container each, with a graphical desktop, a browser, a terminal
@@ -159,9 +160,14 @@ const startForwarder = (key: string) => config.botLink !== "socket" ? Promise.re
  * The computers' network in "socket" mode: a bridge whose containers cannot reach each other
  * (`com.docker.network.bridge.enable_icc=false`), with a fixed interface name so the optional host firewall rules of
  * deploy/install.sh can name it (`com.docker.network.bridge.name`) — both are documented bridge driver options:
- * https://docs.docker.com/engine/network/drivers/bridge/#options. Sklubot's server is not on it. Made once if missing.
+ * https://docs.docker.com/engine/network/drivers/bridge/#options. Sklubot's server is not on it. Made if missing: at
+ * start-up, and when a computer finds it gone (wake). Callers at the same moment share one attempt.
  */
-export async function ensureBotsNetwork(): Promise<string | null> {
+let ensuringNetwork: Promise<string | null> | null = null;
+export const ensureBotsNetwork = (): Promise<string | null> => (ensuringNetwork ??= makeBotsNetwork().finally(() => { ensuringNetwork = null; }));
+/** Docker's words when a container's network was removed since (a clean-up): a container keeps the id of the network it was made on. */
+const networkGone = (stderr: string) => /\bnetwork \S+ not found\b/.test(stderr);
+async function makeBotsNetwork(): Promise<string | null> {
   if (config.botLink !== "socket") return null;
   const name = config.botsNetwork;
   const r = await docker(["network", "inspect", name, "--format", "{{json .Options}}"], { timeoutMs: 10_000 });
@@ -169,7 +175,7 @@ export async function ensureBotsNetwork(): Promise<string | null> {
     let opts: Record<string, string> = {};
     try { opts = JSON.parse(r.stdout.toString("utf8")) ?? {}; } catch { /* unreadable */ }
     return opts["com.docker.network.bridge.enable_icc"] === "false" ? null
-      : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs, and Sklubot makes it again.`;
+      : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs: Sklubot makes it again, and puts each computer back on it at its next start, its files kept.`;
   }
   const made = await docker(["network", "create", "--driver", "bridge", "-o", "com.docker.network.bridge.enable_icc=false", "-o", "com.docker.network.bridge.name=sklubot-bots", "--label", "sklubot=bots", name], { timeoutMs: 20_000 });
   if (made.code !== 0) throw new Error(`could not create the bots' network ${name}: ${made.stderr.trim().slice(0, 300)}`);
@@ -685,10 +691,20 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     ...o.libraries.flatMap((l) => libraryMount(l.dir, l.dst)),
     ...(o.team ? libraryMount(o.team, "/root/team") : []),
     ...linkMount(key),
-    "--label", "sklubot=desktop", "--label", `${TEAM_LABEL}=${o.team ? "1" : "0"}`, "--label", `${SPEC_LABEL}=${specOf(key)}`,
+    "--label", "sklubot=desktop", "--label", `${TEAM_LABEL}=${o.team ? "1" : "0"}`, "--label", `${SPEC_LABEL}=${specOf(key)}`, "--label", `${INSTALL_LABEL}=${installId()}`,
     ...(allocator.isShared(key) ? ["--label", "sklubot.shared=1"] : []),
     config.desktopImage,
   ];
+}
+
+/** The bots' network is there again and the stopped container tied to the lost one goes: never its volumes (no -v), never one that runs (no -f). */
+async function leaveLostNetwork(key: string) {
+  const problem = await ensureBotsNetwork();
+  if (problem) console.error(`[computers] ${problem}`);
+  const rm = await docker(["rm", nameOf(key)], { timeoutMs: 30_000 });
+  if (rm.code !== 0 && !/No such container/i.test(rm.stderr)) throw new Error(`could not put the computer back on the bots' network: ${rm.stderr.trim().slice(0, 300)}`);
+  dressedWith.delete(key);
+  console.log(`[computers] ${nameOf(key)}: its network was gone, the computer is made again on the new one (home folder kept)`);
 }
 
 /** Makes sure the computer is on. Only a few may run at once; the least recently used idle one goes to sleep. */
@@ -744,8 +760,16 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
       if (wipedStarting.has(key)) throw new ComputerWipedError();
       if (power === "asleep") {
         const r = await docker(["start", nameOf(key)], { timeoutMs: 60_000 });
-        if (r.code !== 0) throw new Error(`could not wake the computer: ${r.stderr.trim().slice(0, 300)}`);
-      } else if (power === "absent") {
+        if (r.code !== 0) {
+          if (!networkGone(r.stderr)) throw new Error(`could not wake the computer: ${r.stderr.trim().slice(0, 300)}`);
+          // Its network was removed while it slept: this container can never start again, even once a network of the same
+          // name is back. Made again below on the network of now: its home volume (/root) and its library are kept.
+          await leaveLostNetwork(key);
+          note(key, userId, "absent");
+          power = "absent";
+        }
+      }
+      if (power === "absent") {
         const libraries = allocator.isShared(key)
           // A shared computer mounts the library of each bot that uses it, side by side; /root/files points at the one
           // of the bot driving it (pointFilesAt).
@@ -760,8 +784,13 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
           await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
           r = await docker(computerRunArgs(key, { libraries, team, quota: [], log }), { timeoutMs: 120_000 });
         }
-        if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
+        if (r.code !== 0 && networkGone(r.stderr)) {
+          await leaveLostNetwork(key); // Docker leaves the container it could not start
+          r = await docker(computerRunArgs(key, { libraries, team, quota: quotaSupport ? quota : [] }), { timeoutMs: 120_000 });
+        }
+        // Wiped meanwhile: erased even when it could not start (its folders are gone): Docker leaves the container and volume it had made.
         if (wipedStarting.has(key)) { await eraseComputer(key); throw new ComputerWipedError(); }
+        if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
         madeWith.set(key, spec);
         // Made without the team folder after having had it: the empty folder its mount left in the home volume goes
         // (rmdir only removes an empty one), so the bot does not mistake it for the shared folder.
@@ -1276,19 +1305,21 @@ export const machineInfo = (key: string) => machines.get(key) ?? null;
 /**
  * After a restart, find the computers that already exist so the app shows them correctly. `owners`: each computer's key
  * (a bot's id, or a shared computer's id) and its account. Their sockets are opened again (H2): a running computer's
- * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake).
+ * forwarder reconnects by itself. Each is checked against what it should be on its first use (see wake). False when Docker
+ * did not give the list.
  */
-export async function adoptMachines(owners: Map<string, string>) {
-  const r = await docker(["ps", "-a", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}\t{{.State}}"], { timeoutMs: 10_000 });
+export async function adoptMachines(owners: Map<string, string>): Promise<boolean> {
+  const r = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
   const byName = new Map([...owners.keys()].map((key) => [nameOf(key), key]));
   for (const line of r.stdout.toString("utf8").split("\n")) {
-    const [name, state] = line.split("\t");
+    const [name, state, label, mounts] = line.split("\t");
     const key = byName.get(name);
-    if (!key) continue;
+    if (!key || ownerOf(label, mounts) === "elsewhere") continue; // a copy of another installation's database knows its bots too
     note(key, owners.get(key)!, state === "running" ? "running" : "asleep");
     if (state === "running") await ensureLink(key).catch((err) => console.error(`[bot link ${key}]`, (err as Error).message));
   }
-  if (r.code === 0) adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
+  if (r.code !== 0) return false;
+  return adopted = true; // load fix 4: from now on, a computer this server does not know does not exist
 }
 
 export function sweepIdleMachines() {

@@ -80,7 +80,8 @@ Code : `server/src/computerhours.ts`, `computerhoursroutes.ts` (`GET/PUT /api/us
 
 **Ordinateurs sans bot** : un ordinateur (conteneur `sklubot=desktop`) qui tourne depuis plus d'une heure alors
 qu'aucun bot, ordinateur partagé ou ordinateur gratuit de ce serveur ne lui correspond est **arrêté** au démarrage puis
-toutes les heures — jamais supprimé (son disque reste).
+toutes les heures — jamais supprimé (son disque reste). Seulement ceux de cette installation (étiquette
+`sklubot.install`, ou volume de données monté pour les plus anciens) : un autre Sklubot sur le même Docker garde les siens.
 
 Le budget mensuel n'a pas été transformé en plafond : son comportement (mois UTC, tout s'arrête) est conservé tel
 quel, et sa barre est affichée avec celles des plafonds.

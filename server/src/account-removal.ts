@@ -8,7 +8,7 @@ import "./suspension.js";
 import { operatorHeld } from "./hosted.js";
 import { keepHeldAddress } from "./heldaddress.js";
 import { emailGateBlocks } from "./publicsignup.js";
-import { closeBotLink } from "./botlink.js";
+import { closeBotLink, forgetBotLink } from "./botlink.js";
 import { removeTeamFolder, removeWorkspace, screen } from "./computer.js";
 import { sharedComputers } from "./sharedcomputers.js";
 import { connectors as connectorStore } from "./connectors.js";
@@ -31,6 +31,7 @@ export async function removeAccountData(userId: string) {
     closeBotLink(id);
     sharedComputers.remove(id);
     await screen.resetShared(id).catch((err) => console.error(`[delete ${id}] shared computer:`, (err as Error).message)); // never stops the deletion
+    await forgetBotLink(id);
   }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
   for (const p of LIVE_PROVIDERS) removeLiveConfig(userId, p); // also forgets the unlocked vault-CLI session in memory
