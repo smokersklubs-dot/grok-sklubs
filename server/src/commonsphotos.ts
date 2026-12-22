@@ -1,7 +1,7 @@
 import { q } from "./db.js"; import { tr } from "./i18n.js"; import { localeFromTag, type Locale } from "./clientshared/locales.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { ToolSpec } from "./llm/types.js";
-import { beforeBodyEnd, blocks, replaceTo, tags } from "./htmlscan.js"; import { fetchProblem, guardedFetch } from "./net.js";
+import { beforeBodyEnd, blocks, replaceTo, tags } from "./htmlscan.js"; import { fetchProblem, guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { netGate } from "./netpolicy.js";
 import { now, type BotRecord } from "./store.js";
 
@@ -89,7 +89,7 @@ const PROPS = "prop=imageinfo&iiprop=url%7Cextmetadata%7Csize%7Cmime&iiurlwidth=
 async function ask(params: string): Promise<ApiPage[]> {
   const res = await commonsNet.fetch(`${COMMONS_API}?action=query&format=json&formatversion=2&${params}&${PROPS}`);
   if (!res.ok) throw new Error(`Wikimedia Commons answered ${res.status}`);
-  const body = (await res.json()) as { query?: { pages?: ApiPage[] } };
+  const body = (await firstJson(res)) as { query?: { pages?: ApiPage[] } };
   return body.query?.pages ?? [];
 }
 

@@ -1,7 +1,7 @@
 import { q } from "../db.js";
 import { config } from "../config.js";
 import { seal, unseal } from "../auth.js";
-import { guardedFetch } from "../net.js";
+import { guardedFetch } from "../net.js"; import { ANSWER_BYTES, firstBytes, firstJson } from "../textdecode.js";
 import { hostedMode, meterOperatorUse, operatorBlock, unitEstimate } from "../hosted.js";
 import { bots, users } from "../store.js";
 import { recordServiceCost } from "../usage.js";
@@ -340,14 +340,14 @@ export function sttFor(userId: string, lang?: string, botId?: string | null, pur
       return await inSttLine(e.url, preview ? "preview" : purpose === "call" ? "call" : "other", until, async () => {
         const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: until });
         if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
-        return whisperText(((await res.json()) as { text?: string }).text);
+        return whisperText(((await firstJson(res)) as { text?: string }).text);
       }) ?? "";
     }
     const form = multipart({ model: s.stt.model || "gpt-4o-mini-transcribe", response_format: "json", ...(language ? { language } : {}) }, { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
     const res = await go(e, `${e.url}/v1/audio/transcriptions`, { method: "POST", headers: { "content-type": form.type, ...(e.key ? { authorization: `Bearer ${e.key}` } : {}) }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
     if (e.operatorKey) meterOperatorUse(userId, botId ?? null, "voice:speech-to-text", (wavSeconds(wav) / 60) * unitEstimate("sttUsdPerMinute"));
-    return String(((await res.json()) as { text?: string }).text ?? "").trim();
+    return String(((await firstJson(res)) as { text?: string }).text ?? "").trim();
   };
 }
 
@@ -450,7 +450,7 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     const res = await go(e, req.url, { method: "POST", headers: { "content-type": "application/json", ...(e.key ? { authorization: `Bearer ${e.key}` } : {}) }, body: JSON.stringify(req.body), signal: signal ?? AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`text-to-speech answered ${res.status}`);
     if (e.operatorKey) meterOperatorUse(userId, opts.botId ?? null, "voice:text-to-speech", (text.length / 1000) * unitEstimate("ttsUsdPer1kChars"));
-    return Buffer.from(await res.arrayBuffer());
+    return await firstBytes(res, ANSWER_BYTES);
   };
 }
 

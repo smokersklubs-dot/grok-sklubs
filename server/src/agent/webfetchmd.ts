@@ -1,4 +1,4 @@
-import { dropComments, dropTags, replaceBlocks, replaceTags, replaceTo } from "../htmlscan.js";
+import { dropComments, dropTags, replaceBlocks, replaceTags, replaceTo } from "../htmlscan.js"; import { firstText } from "../textdecode.js";
 
 /**
  * L75 — web_fetch reads a page as Markdown when it can (agent-browser audit, "read": `Accept: text/markdown`, `.md`,
@@ -81,7 +81,7 @@ async function textOf(get: Get, url: string): Promise<{ url: string; type: strin
     const r = await get(url, MARKDOWN_ACCEPT);
     const type = r.headers.get("content-type") ?? "";
     if (!r.ok || !/text|markdown/i.test(type) || /html/i.test(type)) { await r.body?.cancel().catch(() => undefined); return null; }
-    return { url: r.url || url, type, text: (await r.text()).slice(0, 60_000) };
+    return { url: r.url || url, type, text: (await firstText(r, 200_000)).slice(0, 60_000) };
   } catch { return null; }
 }
 /** What web_fetch reads before (or instead of) the page: the site's llms.txt, the page's own Markdown copy. */

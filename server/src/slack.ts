@@ -30,7 +30,7 @@
  */
 import { getLive } from "./bus.js";
 import { onTurnEvent } from "./agent/loop.js";
-import { assertPublicUrl, guardedFetch } from "./net.js";
+import { assertPublicUrl, guardedFetch } from "./net.js"; import { firstBytes } from "./textdecode.js";
 import { vendorUrl } from "./native/vendors.js";
 import { newLinkCode, onApproved, type ContactRecord } from "./channelaccess.js";
 import { answerApproval, groupSaid, ownerMessage, ownerWindowOf, registerContactSink, splitMessage, strangerMessage, type Sink } from "./channelrelay.js";
@@ -156,7 +156,7 @@ async function download(token: string, f: SlackFile): Promise<Buffer> {
   if (!f.url_private_download || !isSlackFileUrl(f.url_private_download)) throw new SlackError("no file address");
   const res = await guardedFetch(f.url_private_download, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000), redirect: "error" });
   if (!res.ok) throw new SlackError(`file ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_DOWNLOAD + 1);
   if (bytes.length > MAX_DOWNLOAD) throw new RangeError("too large");
   return bytes;
 }

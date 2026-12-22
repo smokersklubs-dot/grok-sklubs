@@ -5,7 +5,7 @@ import { subscriptionEnginesFor } from "../hosted.js";
 import { isValidTimezone } from "../cron.js";
 import { tr } from "../i18n.js";
 import { modelAvailable, type ToolSpec } from "../llm/index.js";
-import { fetchProblem, guardedFetch } from "../net.js";
+import { fetchProblem, guardedFetch } from "../net.js"; import { firstText } from "../textdecode.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, COMPANION_IDS, isCompanionId, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
 import { childBotAutonomy } from "../botdefaults.js";
@@ -110,7 +110,7 @@ export async function fetchSkillMarkdown(url: string, signal: AbortSignal): Prom
   const type = (res.headers.get("content-type") ?? "").toLowerCase();
   if (type && !/text\/|markdown|octet-stream/.test(type)) { await res.body?.cancel().catch(() => {}); throw new Error(`That is not a text file (${type}).`); }
   if (Number(res.headers.get("content-length") ?? 0) > 200_000) { await res.body?.cancel().catch(() => {}); throw new Error("That file is too large (200 kB at most)."); }
-  const md = await res.text();
+  const md = await firstText(res, 3 * 200_000 + 1); // at most 3 bytes a character: what is cut here is over the limit below
   if (md.length > 200_000) throw new Error("That file is too large (200 kB at most).");
   if (/^\s*<(!doctype|html)/i.test(md)) throw new Error("That address gives a web page, not a markdown file. Use the file's raw address.");
   const parsed = parseSkillMarkdown(md);

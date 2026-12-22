@@ -1,4 +1,4 @@
-import { guardedFetch } from "../net.js";
+import { guardedFetch } from "../net.js"; import { ANSWER_BYTES, firstBytes, firstJson } from "../textdecode.js";
 import type { OmniVoiceVoice } from "../shared.js";
 import { completeWav } from "./fish.js";
 
@@ -53,7 +53,7 @@ export async function omnivoiceTts(e: OmniVoiceEndpoint, o: { text: string; voic
   if (o.owner) body.owner = o.owner;
   const res = await go(e, `${e.url}/v1/audio/speech`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: signal ?? AbortSignal.timeout(180_000) });
   if (!res.ok) throw new Error(`OmniVoice answered ${res.status}`);
-  const audio = Buffer.from(await res.arrayBuffer());
+  const audio = await firstBytes(res, ANSWER_BYTES);
   if (audio.length < 2) throw new Error("OmniVoice: empty answer");
   return completeWav(audio, OMNIVOICE_SAMPLE_RATE);
 }
@@ -74,7 +74,7 @@ const asVoice = (v: RawVoice): OmniVoiceVoice | null => {
 export async function omnivoiceVoices(e: OmniVoiceEndpoint): Promise<(OmniVoiceVoice & { owner: string })[]> {
   const res = await go(e, `${e.url}/v1/audio/voices`, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`OmniVoice answered ${res.status}`);
-  const j = (await res.json()) as { voices?: unknown };
+  const j = (await firstJson(res)) as { voices?: unknown };
   const raw = Array.isArray(j.voices) ? (j.voices as RawVoice[]) : [];
   return raw.flatMap((v) => { const voice = asVoice(v); return voice ? [{ ...voice, owner: typeof v.owner === "string" ? v.owner : "" }] : []; }).slice(0, 500);
 }
@@ -93,7 +93,7 @@ export async function omnivoiceCreateClone(e: OmniVoiceEndpoint, o: { audio: Buf
   ]);
   const res = await go(e, `${e.url}/v1/voices/clone`, { method: "POST", headers: { "content-type": `multipart/form-data; boundary=${boundary}` }, body: new Uint8Array(body), signal: AbortSignal.timeout(300_000) });
   if (!res.ok) throw new Error(`OmniVoice answered ${res.status}`);
-  const j = (await res.json()) as { id?: unknown; name?: unknown };
+  const j = (await firstJson(res)) as { id?: unknown; name?: unknown };
   if (typeof j.id !== "string" || !/^[a-f0-9]{16}$/.test(j.id)) throw new Error("OmniVoice: invalid clone answer");
   return { id: j.id, name: typeof j.name === "string" && j.name.trim() ? j.name.trim().slice(0, 120) : o.name.slice(0, 120) };
 }

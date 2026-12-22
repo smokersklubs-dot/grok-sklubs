@@ -27,7 +27,7 @@ import { audit } from "./store.js";
 import { checkNative, setFire, syncSlackSockets } from "./native/triggers.js";
 import { tr } from "./i18n.js";
 import { blockingCap, caps, capHolds, checkinTimezone, noteSkip, skipText } from "./usagecaps.js";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstText } from "./textdecode.js";
 import { dropTags, replaceBlocks } from "./htmlscan.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users, type BotRecord } from "./store.js";
 import { carriedOn, CATCHUP_STAGGER_MS, clearPacing, deferForNight, deferForQuota, endTries, planAfterFailure, postponeTry, replayable, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
@@ -233,7 +233,7 @@ export async function inputsFingerprint(r: RoutineRecord): Promise<string | null
     } else {
       const res = await guardedFetch(i.url, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Mozilla/5.0 (compatible; assistant)" }, redirect: "follow" });
       if (!res.ok) return null;
-      parts.push(`${i.url}:${watchedText(await res.text())}`);
+      parts.push(`${i.url}:${watchedText(await firstText(res))}`);
     }
   }
   return createHash("sha256").update(parts.join("\n")).digest("hex");
@@ -407,7 +407,7 @@ export async function checkWatch(r: RoutineRecord): Promise<boolean> {
   if (r.watch.kind === "url") {
     const res = await guardedFetch(r.watch.target, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Mozilla/5.0 (compatible; assistant)" }, redirect: "follow" });
     if (!res.ok) { routines.setWatchState(r.id, r.watchHash, now()); return false; }
-    content = watchedText(await res.text());
+    content = watchedText(await firstText(res));
   } else {
     try { resolveInWorkspace(r.botId, r.watch.target); } catch { return false; }
     // Read through the library guard: a link or a special file counts as missing.

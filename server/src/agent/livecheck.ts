@@ -1,4 +1,4 @@
-import { BlockedAddressError, fetchProblem, guardedFetch } from "../net.js";
+import { BlockedAddressError, fetchProblem, guardedFetch } from "../net.js"; import { firstText } from "../textdecode.js";
 import { blocks, dropTags, replaceBlocks } from "../htmlscan.js";
 import { clip } from "../store.js";
 
@@ -71,7 +71,7 @@ export async function liveCheck(urls: string[], fetcher: typeof guardedFetch = g
     }
     out.tested.push(url);
     let body = "";
-    try { body = (await res.text()).slice(0, MAX_BYTES); } catch { /* unreadable body: judged on its status */ }
+    try { body = (await firstText(res, 3 * MAX_BYTES)).slice(0, MAX_BYTES); } catch { /* unreadable body: judged on its status */ }
     const problem = judgePage(url, res.status, res.headers.get("content-type") ?? "", body);
     if (problem) out.problems.push(problem);
   }

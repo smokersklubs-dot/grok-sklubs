@@ -9,7 +9,7 @@ import type { WhatsappCloudChannelStatus } from "../channeltypes.js";
 import { storeBytes } from "../computer.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
-import { fetchProblem, guardedFetch } from "../net.js";
+import { fetchProblem, guardedFetch } from "../net.js"; import { firstBytes } from "../textdecode.js";
 import { phonesWanted } from "../routinedelivery.js";
 import { audit, bots, clip, now, users, type BotRecord } from "../store.js";
 import { commandAnswer, onlyInApp, privateApproval } from "../telegram.js";
@@ -183,7 +183,7 @@ async function media(token: string, mediaId: string): Promise<Buffer | null> {
   if (!meta.url || (meta.file_size ?? 0) > 16 * 1024 * 1024) return null;
   const res = await guardedFetch(meta.url, { headers: { authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(60_000) });
   if (!res.ok) return null;
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, 16 * 1024 * 1024 + 1);
   return bytes.length > 16 * 1024 * 1024 ? null : bytes;
 }
 

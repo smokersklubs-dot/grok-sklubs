@@ -32,7 +32,7 @@
  */
 import { getLive } from "./bus.js";
 import { onTurnEvent } from "./agent/loop.js";
-import { assertPublicUrl, guardedFetch } from "./net.js";
+import { assertPublicUrl, guardedFetch } from "./net.js"; import { firstBytes } from "./textdecode.js";
 import { newLinkCode, onApproved, type ContactRecord } from "./channelaccess.js";
 import { answerApproval, groupSaid, ownerMessage, ownerWindowOf, registerContactSink, splitMessage, strangerMessage, type Sink } from "./channelrelay.js";
 import { groups, onGroupsChanged, registerGroupSink } from "./channelgroups.js";
@@ -196,7 +196,7 @@ async function download(f: DiscordAttachment): Promise<Buffer> {
   if (!f.url || !isDiscordFileUrl(f.url)) throw new DiscordError("no file address");
   const res = await guardedFetch(f.url, { signal: AbortSignal.timeout(60_000), redirect: "error" });
   if (!res.ok) throw new DiscordError(`file ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_DOWNLOAD + 1);
   if (bytes.length > MAX_DOWNLOAD) throw new RangeError("too large");
   return bytes;
 }

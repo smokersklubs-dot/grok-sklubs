@@ -1,4 +1,4 @@
-import { guardedFetch } from "../net.js";
+import { guardedFetch } from "../net.js"; import { ANSWER_BYTES, firstBytes, firstJson } from "../textdecode.js";
 import { completeWav } from "./fish.js";
 import { omniOwnerTag } from "./omnivoice.js";
 
@@ -95,7 +95,7 @@ export async function pocketTts(e: PocketEndpoint, o: { text: string; voice: str
   if (o.owner) body.owner = o.owner;
   const res = await go(e, `${e.url}/v1/audio/speech`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: signal ?? AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`Pocket TTS answered ${res.status}`);
-  const audio = Buffer.from(await res.arrayBuffer());
+  const audio = await firstBytes(res, ANSWER_BYTES);
   if (audio.length < 2) throw new Error("Pocket TTS: empty answer");
   return completeWav(audio, POCKET_SAMPLE_RATE);
 }
@@ -105,7 +105,7 @@ interface RawVoice { id?: unknown; name?: unknown; gender?: unknown; language?: 
 export async function pocketVoices(e: PocketEndpoint): Promise<(PocketVoice & { owner: string })[]> {
   const res = await go(e, `${e.url}/v1/audio/voices`, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Pocket TTS answered ${res.status}`);
-  const j = (await res.json()) as { voices?: unknown };
+  const j = (await firstJson(res)) as { voices?: unknown };
   const raw = Array.isArray(j.voices) ? (j.voices as RawVoice[]) : [];
   return raw.flatMap((v) => {
     if (typeof v.id !== "string" || !v.id) return [];
@@ -133,7 +133,7 @@ export async function pocketCreateClone(e: PocketEndpoint, o: { audio: Buffer; f
   ]);
   const res = await go(e, `${e.url}/v1/voices/clone`, { method: "POST", headers: { "content-type": `multipart/form-data; boundary=${boundary}` }, body: new Uint8Array(body), signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`Pocket TTS answered ${res.status}`);
-  const j = (await res.json()) as { id?: unknown; name?: unknown };
+  const j = (await firstJson(res)) as { id?: unknown; name?: unknown };
   if (typeof j.id !== "string" || !/^[a-f0-9]{16}$/.test(j.id)) throw new Error("Pocket TTS: invalid clone answer");
   return { id: j.id, name: typeof j.name === "string" && j.name.trim() ? j.name.trim().slice(0, 120) : o.name.slice(0, 120) };
 }

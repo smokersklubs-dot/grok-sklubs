@@ -13,7 +13,7 @@
  *  - Polymarket Gamma API, https://docs.polymarket.com/ (GET https://gamma-api.polymarket.com/public-search with q,
  *    events_status, keep_closed_markets, limit_per_type, sort — as last30days calls it).
  */
-import { dropTags } from "./htmlscan.js"; import { guardedFetch } from "./net.js"; import { tr } from "./i18n.js"; import type { Locale } from "./shared.js";
+import { dropTags } from "./htmlscan.js"; import { guardedFetch } from "./net.js"; import { tr } from "./i18n.js"; import type { Locale } from "./shared.js"; import { firstText } from "./textdecode.js";
 import { reachAvailable, reachChannelSearch } from "./reach.js";
 import type { BotRecord } from "./store.js";
 import type { ResearchSource } from "./researchevidence.js";
@@ -38,7 +38,7 @@ export async function getJson(url: string, signal: AbortSignal): Promise<any> {
   }
   if (res.status === 429) { await res.body?.cancel(); throw new SourceError("rate_limited"); }
   if (!res.ok) { await res.body?.cancel(); throw new SourceError("failed"); }
-  const text = (await res.text()).slice(0, 2_000_000);
+  const text = (await firstText(res, 6_000_000)).slice(0, 2_000_000);
   try { return JSON.parse(text); } catch { throw new SourceError("failed"); }
 }
 const strip = (html: string) => dropTags(html.replace(/<p>/gi, "\n"), "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
