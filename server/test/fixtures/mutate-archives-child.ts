@@ -3,7 +3,7 @@
 // starts, then its findings as one JSON line. Run apart from the test (archive-mutations.test.ts), which stops it at a time
 // limit: a reading that would never end is then a failed test that names its case, not a suite that stands still.
 //   node --import tsx test/fixtures/mutate-archives-child.ts <folder> <cases> [first case]
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -108,13 +108,16 @@ mkdirSync(lib, { recursive: true });
 mkdirSync(restored);
 writeFileSync(path.join(config.workspaceDir, "dehors.txt"), "dehors");
 writeFileSync(path.join(restored, "dehors.txt"), "dehors");
-const outside = () => JSON.stringify([config.workspaceDir, restored].map((d) => [readdirSync(d).filter((n) => n !== "ici").sort(), readFileSync(path.join(d, "dehors.txt"), "utf8")])) + readdirSync(lib).filter((n) => n.startsWith(".sklubot-extract-")).join();
+/** What an extraction may leave behind: in the server's own folder, where archives are unpacked, or hidden in the library. */
+const unpacking = path.join(config.dataDir, "incoming-archives");
+const leftovers = () => [...(existsSync(unpacking) ? readdirSync(unpacking) : []), ...readdirSync(lib).filter((n) => n.startsWith(".sklubot-"))].join();
+const outside = () => JSON.stringify([config.workspaceDir, restored].map((d) => [readdirSync(d).filter((n) => n !== "ici").sort(), readFileSync(path.join(d, "dehors.txt"), "utf8")])) + leftovers();
 
 async function extract(name: string, data: Buffer): Promise<string> {
   writeFileSync(path.join(lib, name), data);
   try { await extractArchive(bot, name); return "read"; }
   catch (err) { const e = err as { status?: number }; if (e.status && e.status >= 400 && e.status < 500) return "refused"; throw err; }
-  finally { for (const n of readdirSync(lib)) if (!n.startsWith(".sklubot-extract-")) rmSync(path.join(lib, n), { recursive: true, force: true }); }
+  finally { for (const n of readdirSync(lib)) if (!n.startsWith(".sklubot-")) rmSync(path.join(lib, n), { recursive: true, force: true }); }
 }
 /** A restoration may stop on what the disk refuses too (a file where a folder is needed, a name too long). */
 const DISK = new Set(["EEXIST", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL", "ENOENT", "ELOOP", "ERR_INVALID_ARG_VALUE"]);

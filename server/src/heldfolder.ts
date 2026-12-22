@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, constants as FS, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { copyFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { setImmediate as breathe } from "node:timers/promises";
 
 /**
  * The files of a folder that bots' computers also write to: a bot's library (/root/files) and the team folder
@@ -100,6 +102,11 @@ export class HeldFolder {
     try { return lstatOrNull(this.at(name)); } catch { return null; }
   }
 
+  /** The names in this folder. */
+  names(): string[] {
+    return readdirSync(this.fd === null ? resolveUnder(this.root, path.relative(this.root, this.dir)) : `/proc/self/fd/${this.fd}`);
+  }
+
   private openFile(name: string, flags: number): number {
     const at = this.fd === null ? resolveUnder(this.root, path.relative(this.root, path.join(this.dir, name))) : this.at(name);
     let fd: number;
@@ -109,6 +116,12 @@ export class HeldFolder {
       else if (!fstatSync(fd).isFile()) throw new Error("that is not a regular file");
       return fd;
     } catch (err) { closeSync(fd); throw err; }
+  }
+
+  /** The content of a plain file. */
+  read(name: string): Buffer {
+    const fd = this.openFile(name, FS.O_RDONLY);
+    try { return readFileSync(fd); } finally { closeSync(fd); }
   }
 
   /** Writes a plain file in its place, checked before it is emptied. `exclusive`: fails (EEXIST) if anything has that name. */
@@ -126,6 +139,42 @@ export class HeldFolder {
   /** Removes a file (or a link, not what it names). Nothing to do when there is none. */
   remove(name: string): void {
     try { unlinkSync(this.at(name)); } catch (err) { if (codeOf(err) !== "ENOENT") throw err; }
+  }
+
+  /** A new folder: fails (EEXIST) if anything has that name. */
+  makeDir(name: string): void { mkdirSync(this.at(name)); }
+  /** Removes an empty folder. */
+  removeDir(name: string): void { rmdirSync(this.at(name)); }
+  /** Moves an entry into another open folder. */
+  move(name: string, into: HeldFolder, as: string): void { renameSync(this.at(name), into.at(as)); }
+
+  /**
+   * Puts here, under a free name, a folder this server prepared elsewhere on its disk (`source`): in one move, so it is
+   * there whole or not at all. When the two are not on the same disk, it is copied beside first, under a hidden name.
+   */
+  async take(source: string, name: string): Promise<void> {
+    try { renameSync(source, this.at(name)); return; } catch (err) { if (codeOf(err) !== "EXDEV") throw err; }
+    const tmp = `.sklubot-extract-${randomBytes(6).toString("hex")}`;
+    try { await this.copyTree(source, tmp); this.move(tmp, this, name); } catch (err) { await this.removeTree(tmp).catch(() => {}); throw err; }
+  }
+  /** Copies a folder of this server's own (files and folders only) here. */
+  private async copyTree(source: string, name: string): Promise<void> {
+    this.makeDir(name);
+    const copy = this.enter(name);
+    try {
+      for (const e of await readdir(source, { withFileTypes: true })) {
+        if (e.isDirectory()) await copy.copyTree(path.join(source, e.name), e.name);
+        else await copyFile(path.join(source, e.name), copy.at(e.name), FS.COPYFILE_EXCL);
+      }
+    } finally { copy.close(); }
+  }
+  /** Removes an entry with everything in it, link by link and folder by folder: what a link names is never touched. */
+  async removeTree(name: string): Promise<void> {
+    if (!this.stat(name)?.isDirectory()) return this.remove(name);
+    const inner = this.enter(name);
+    try { for (const n of inner.names()) await inner.removeTree(n); } finally { inner.close(); }
+    this.removeDir(name);
+    await breathe(); // the server answers the others between two folders
   }
 }
 

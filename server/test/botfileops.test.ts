@@ -135,7 +135,9 @@ test("extract a tar: files and folders only; a link or an absolute path refuses 
 const extract = (p: string) => call("POST", `/bots/${bot}/files/extract`, { path: p, confirm: true });
 const tarOf = async (entries: any[]) => { const parts: Buffer[] = []; for await (const b of tarStream(entries, { files: 0, bytes: 0, changed: [] })) parts.push(b); return Buffer.concat(parts); };
 const tarFile = (name: string, data: Buffer | string) => ({ name, type: "file", mode: 0o644, mtime: 0, data: Buffer.from(data as any) });
-const leftovers = () => readdirSync(root).filter((n) => n.startsWith(".sklubot-extract-"));
+/** What is being unpacked: in the server's own folder, never in the library (whose hidden folders must stay free of it). */
+const unpacking = path.join(config.dataDir, "incoming-archives");
+const leftovers = () => [...(existsSync(unpacking) ? readdirSync(unpacking) : []), ...readdirSync(root).filter((n) => n.startsWith(".sklubot-"))];
 /** The limit in use, for the time of a test (the tests above work with a small one). */
 async function withLimit<T>(maxBytes: number, run: () => Promise<T>): Promise<T> { const was = ops.LIMITS.maxBytes; ops.LIMITS.maxBytes = maxBytes; try { return await run(); } finally { ops.LIMITS.maxBytes = was; } }
 
@@ -149,7 +151,7 @@ test("a refused archive leaves nothing behind: no folder, and no file kept open"
     assert.equal(r.status, 400, `${name}: ${JSON.stringify(r.json)}`);
   }
   assert.deepEqual(leftovers(), []);
-  const open = readdirSync("/proc/self/fd").map((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`); } catch { return ""; } }).filter((p) => p.includes(".sklubot-extract-"));
+  const open = readdirSync("/proc/self/fd").map((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`); } catch { return ""; } }).filter((p) => p.includes(unpacking) || p.startsWith(root));
   assert.deepEqual(open, []);
 });
 

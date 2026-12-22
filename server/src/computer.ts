@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { closeSync, constants as FS, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, type Stats } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
-import { inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder, type HeldFolder } from "./heldfolder.js";
+import { HeldFolder, inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder } from "./heldfolder.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
 import { layoutExpression } from "./artifact-design.js";
@@ -493,6 +493,8 @@ const NONBLOCK = FS.O_NONBLOCK ?? 0;
 export function resolveInWorkspace(botId: string, rel: string): string {
   return resolveUnder(realRootOf(botId), rel);
 }
+/** A folder of the library, held open (heldfolder.ts). The caller closes it. */
+export const openLibraryFolder = (botId: string, rel: string): HeldFolder => HeldFolder.open(realRootOf(botId), rel);
 /** Runs `fn` with the folder that holds a path of the library kept open, and the path's last name in it: what `fn` does stays there (heldfolder.ts). */
 export const inLibrary = <T>(botId: string, rel: string, fn: (folder: HeldFolder, name: string) => T, create = false): T => inFolderOf(realRootOf(botId), rel, fn, create);
 
@@ -522,18 +524,7 @@ export const checkLibraryUpload = (botId: string, bytes: number, checkOnly = fal
 function writeLibraryFile(botId: string, rel: string, data: string | Buffer, exclusive = false): string {
   libraryWriteGuard(botId, typeof data === "string" ? Buffer.byteLength(data) : data.length);
   const full = resolveInWorkspace(botId, rel);
-  mkdirSync(path.dirname(full), { recursive: true });
-  resolveInWorkspace(botId, rel); // a link may have appeared while the folders were made
-  const fd = openSync(full, FS.O_WRONLY | FS.O_CREAT | NOFOLLOW | NONBLOCK | (exclusive ? FS.O_EXCL : 0), 0o644);
-  try {
-    try { verifyOpened(botId, fd, full); } catch (err) {
-      // Lost a race against a swapped-in link: nothing was written. A file this call just created is removed again.
-      if (exclusive) { try { unlinkSync(readlinkSync(`/proc/self/fd/${fd}`)); } catch { /* best effort */ } }
-      throw err;
-    }
-    ftruncateSync(fd, 0);
-    writeFileSync(fd, data);
-  } finally { closeSync(fd); }
+  inLibrary(botId, rel, (folder, name) => folder.write(name, data, exclusive), true);
   return full;
 }
 
