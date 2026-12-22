@@ -10,6 +10,8 @@ import type { ToolOutput } from "./tools.js";
  * Every outward send (e-mail, SMS, WhatsApp, Slack post) is fingerprinted: the tool, its recipients and its words,
  * normalised. The same message to the same recipients, already sent by this account in the last 30 days, is refused
  * by the engine before the tool runs — whatever the model decided, in a routine, a retry or a new conversation.
+ * A later due time of a routine lets the same words go again: a copy sent before that due time does not count (a weekly
+ * reminder left once, then nothing for a month). Its new tries keep the same due time, so each due time sends it once.
  * Reserve before dispatch across bots and processes. Known failures release it. An ambiguous outcome or a crash
  * keeps it reserved until the owner uses the existing, action-bound Retry grant for that exact execution.
  */
@@ -30,12 +32,14 @@ const OUTBOUND: Record<string, { who: string[]; what: string[]; phone?: boolean 
   bot_email_send: { who: ["to", "reply_to_id"], what: ["subject", "body"] },
   sms_send: { who: ["to"], what: ["text"], phone: true },
   whatsapp_send: { who: ["to"], what: ["text", "body", "template"], phone: true },
-  slack_post: { who: ["channel"], what: ["text"] },
+  slack_post: { who: ["channel", "thread_ts"], what: ["text"] },
 };
 
 const norm = (v: unknown): string => (Array.isArray(v) ? v.map(norm).sort().join(",") : v == null ? "" : String(v)).toLowerCase().replace(/\s+/g, " ").trim();
 
-export interface SendKey { fp: string; tool: string; recipient: string }
+/** `answers`: the send is a reply to one given message or thread. */
+export interface SendKey { fp: string; tool: string; recipient: string; answers?: boolean }
+const ANSWERED = ["reply_to_id", "thread_id", "threadId", "message_id", "messageId"];
 /** The fingerprint of an outward send, or null when the call sends nothing outside or names no recipient. */
 export function sendKey(call: ToolUseBlock, remoteName?: string): SendKey | null {
   const tool = remoteName ?? call.name;
@@ -54,7 +58,7 @@ export function sendKey(call: ToolUseBlock, remoteName?: string): SendKey | null
     payload.push(JSON.stringify(a.attachments.map(String).sort()));
   const what = payload.join("\n");
   const fp = createHash("sha256").update(`${tool}\n${recipient}\n${what}`).digest("hex");
-  return { fp, tool, recipient: recipient.slice(0, 300) };
+  return { fp, tool, recipient: recipient.slice(0, 300), ...(spec.who.some((f) => ANSWERED.includes(f) && norm(a[f])) ? { answers: true } : {}) };
 }
 
 /** When this exact send already left the account within the window: its date. */
@@ -62,6 +66,34 @@ export function alreadySent(userId: string, k: SendKey, at = Date.now()): number
   const row = q.get<{ at: number }>("SELECT at FROM sent_guard WHERE user_id = ? AND fp = ? AND at >= ? ORDER BY at DESC LIMIT 1", userId, k.fp, at - SEND_WINDOW_MS);
   return row?.at ?? null;
 }
+
+/**
+ * The due time a routine's run answers to, or null (a run started by hand, by an event, or no routine at all). A new
+ * try carries no due time of its own: it keeps the one of the run that failed, however many tries that took. A start
+ * put off to a later hour (a heavy routine) carries none either: the due time claimed last is its own.
+ */
+function dueTimeOf(spendKey: string | undefined): number | null {
+  if (!spendKey?.startsWith("routine:")) return null;
+  let run = q.get<{ rowid: number; routine_id: string; due_at: number | null; by_hand: number; last_slot: string | null }>(
+    "SELECT t.rowid, t.routine_id, t.due_at, t.by_hand, r.last_slot FROM routine_run_track t JOIN routines r ON r.id = t.routine_id WHERE t.run_id = ? AND r.trigger = 'cron'", spendKey.slice(8));
+  while (run && !run.by_hand && !run.due_at) {
+    const before = q.get<{ rowid: number; due_at: number | null; by_hand: number; status: string }>(
+      "SELECT t.rowid, t.due_at, t.by_hand, x.status FROM routine_run_track t JOIN routine_runs x ON x.id = t.run_id WHERE t.routine_id = ? AND t.rowid < ? ORDER BY t.rowid DESC LIMIT 1", run.routine_id, run.rowid);
+    if (!before || ["done", "quiet", "skipped"].includes(before.status)) return Number(run.last_slot) || null;
+    run = { ...run, ...before };
+  }
+  return run && !run.by_hand ? run.due_at : null;
+}
+
+/** When this exact send already went and stands in the way of this one (its date), else null. The answer to one given
+ * message is given once, whatever the due time: that message has not changed. */
+function standingCopy(userId: string, k: SendKey, spendKey: string | undefined): number | null {
+  const when = alreadySent(userId, k);
+  if (when == null || k.answers) return when;
+  const due = dueTimeOf(spendKey);
+  return due != null && when < due ? null : when;
+}
+const held = (userId: string, k: SendKey) => !!q.get("SELECT 1 FROM send_reservations WHERE user_id = ? AND fp = ?", userId, k.fp);
 
 export function recordSent(userId: string, botId: string, k: SendKey, at = Date.now()): void {
   q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) VALUES (?, ?, ?, ?, ?, ?)", userId, botId, k.fp, k.tool, k.recipient, at);
@@ -86,9 +118,10 @@ type Sender = { id: string; userId: string };
 
 /** No transaction spans the network call. The PK closes the gap between the last read and dispatch,
  * even when a different server process picks up the other bot. A stale reservation never times out. */
-function reserve(bot: Sender, k: SendKey, executionId: string): ToolOutput | null {
+function reserve(bot: Sender, k: SendKey, executionId: string, spendKey: string | undefined): ToolOutput | null {
   return q.tx(() => {
-    const when = alreadySent(bot.userId, k);
+    // A held send (in progress, or outcome unknown) is settled below, before any earlier copy is looked at.
+    const when = held(bot.userId, k) ? null : standingCopy(bot.userId, k, spendKey);
     if (when != null) return { content: duplicateSendText(k, when), isError: true, summary: "duplicate send refused" };
     const made = q.run("INSERT OR IGNORE INTO send_reservations(user_id, fp, execution_id) VALUES(?, ?, ?)", bot.userId, k.fp, executionId);
     if (made.changes) return null;
@@ -104,10 +137,10 @@ function reserve(bot: Sender, k: SendKey, executionId: string): ToolOutput | nul
   });
 }
 
-export async function onceOnly(bot: Sender, call: ToolUseBlock, remoteName: string | undefined, run: () => Promise<ToolOutput>, executionId = "", signal?: AbortSignal): Promise<ToolOutput> {
+export async function onceOnly(bot: Sender, call: ToolUseBlock, remoteName: string | undefined, run: () => Promise<ToolOutput>, executionId = "", signal?: AbortSignal, spendKey?: string): Promise<ToolOutput> {
   const k = sendKey(call, remoteName);
   if (!k) return run();
-  const blocked = reserve(bot, k, executionId);
+  const blocked = reserve(bot, k, executionId, spendKey);
   if (blocked) return blocked;
   const release = () => q.run("DELETE FROM send_reservations WHERE user_id = ? AND fp = ? AND execution_id = ?", bot.userId, k.fp, executionId);
   let out: ToolOutput;

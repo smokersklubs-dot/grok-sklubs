@@ -58,7 +58,7 @@ import { bgTasks, publicTask, startTask, stopTask } from "./bgtasks.js"; import 
 import { findCode, mailAccounts } from "../native/access.js";
 import { hideForAWhile } from "../store.js";
 import { findQuote as findMemoryQuote, typedByUser as ownerMessage } from "./grounding.js";
-import { explicitRemember, memoryVerdict, refusesMemory } from "./sensitive.js";
+import { explicitRemember, memoryVerdict, refusesMemory } from "./sensitive.js"; import { ALREADY_KNOWN } from "./memoryproof.js";
 import { committingKind, probe, seenOf, seenTarget } from "./bind.js"; import { boundClick, browserDownloadTools, browserTabTools, shot, tabLine, typeSecret } from "./tools-browser.js";
 import { elementTools, openInWords } from "./tools-elements.js"; import { browserPlusTools, shrinkShot } from "./tools-browserplus.js"; import { noteShots, sameScreen } from "./screendedup.js"; import { traceClicks } from "./clicktrail.js"; import { appTreeTools } from "./tools-apptree.js"; import { pageAuditTools } from "./tools-pageaudit.js"; // L65/L74/L75/L81: element tools, in words; L65 same screen skipped; L164 app reader; L115 page_audit
 import { cardLabel, cardTools } from "./payments.js";
@@ -718,7 +718,7 @@ const memoryTools: BuiltinTool[] = [
         if (!removed) askWhichIsRight(c.bot, old, text, text, until);
         return { content: "Conflicting note. Wait for the owner's decision in Memory before relying on either version.", isError: true, summary: "needs confirmation" };
       }
-      if (dup) return { content: `Already remembered, nothing added: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" };
+      if (dup) return { content: `${ALREADY_KNOWN}: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" };
       q.tx(() => {
         if (removed) memoryKeep.unbury(c.bot.id, text);
         const note = memories.add(c.bot.id, text, "chat", { category: v.category, quote: source ? text : "" });

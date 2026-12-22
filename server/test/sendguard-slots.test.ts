@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { z } from "zod";
+
+// The same words to the same person: once per due time of a routine (its new tries included). Everything else stays
+// refused for 30 days, and a send whose outcome is unknown stays held whatever the due time. Fictitious app, scripted model.
+const dir = mkdtempSync(path.join(tmpdir(), "sklubot-send-slots-"));
+process.env.DATA_DIR = dir;
+process.env.SESSION_SECRET = "send-slots-secret-send-slots-secret";
+process.env.NO_SCHEDULER = "1";
+process.env.COMPUTER = "browser";
+process.env.OPEN_SIGNUP = "1";
+process.env.EMAIL_VERIFICATION = "0";
+process.env.ALLOW_PRIVATE_FETCH = "1";
+process.env.DEFAULT_MODEL = "script:script-1";
+process.env.FIRST_REPLY_RESCUE_SEC = "0";
+process.env.STALL_NOTICE_MIN = "0";
+delete process.env.HOSTED_MODE;
+
+const left: string[] = [];
+const sessions = new Map<string, StreamableHTTPServerTransport>();
+const app = createServer(async (req, res) => {
+  const chunks: Buffer[] = [];
+  for await (const ch of req) chunks.push(ch as Buffer);
+  const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
+  const sid = req.headers["mcp-session-id"] as string | undefined;
+  if (sid) { const t = sessions.get(sid); if (!t) { res.statusCode = 404; res.end(); return; } await t.handleRequest(req, res, body); return; }
+  const mcp = new McpServer({ name: "messagerie", version: "1.0.0" });
+  mcp.registerTool("sms_send", { description: "Send a text", inputSchema: { to: z.string(), text: z.string() } }, async ({ to, text }) => { left.push(`${to}:${text}`); return { content: [{ type: "text", text: "sent" }] }; });
+  mcp.registerTool("mail_reply", { description: "Reply to a mail", inputSchema: { message_id: z.string(), body: z.string() } }, async ({ message_id, body: words }) => { left.push(`${message_id}:${words}`); return { content: [{ type: "text", text: "sent" }] }; });
+  const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({ sessionIdGenerator: randomUUID, onsessioninitialized: (id) => { sessions.set(id, transport); } });
+  await mcp.connect(transport);
+  await transport.handleRequest(req, res, body);
+});
+await new Promise<void>((r) => app.listen(0, "127.0.0.1", () => r()));
+const origin = `http://127.0.0.1:${(app.address() as { port: number }).port}`;
+
+const { registerProvider } = await import("../src/llm/index.js");
+const { api, site } = await import("../src/routes.js");
+const { setEngineHost, engineTurnOf } = await import("../src/agent/engine.js");
+const { config } = await import("../src/config.js");
+const { serve } = await import("@hono/node-server");
+const loop = await import("../src/agent/loop.js");
+const { dueRoutine, tickRoutines } = await import("../src/scheduler.js");
+const { routines, runs } = await import("../src/routines.js");
+const { trackRun } = await import("../src/routineplus.js");
+const { setRoutineOptions } = await import("../src/routineoptions.js");
+const { bots, settings, users } = await import("../src/store.js");
+const { q } = await import("../src/db.js");
+const { actionHash, executions, markUncertain } = await import("../src/agent/executions.js");
+const { onceOnly, sendKey } = await import("../src/agent/sendguard.js");
+import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
+import type { Row } from "../src/shared.js";
+
+const web = serve({ fetch: site.fetch, port: 0 }) as unknown as Server; // where a subscription tool reaches agent/mcp.ts
+await new Promise((r) => setTimeout(r, 50));
+after(() => { for (const s of [app, web]) { s.closeAllConnections(); s.close(); } setEngineHost(null); rmSync(dir, { recursive: true, force: true }); });
+
+const TO = "+33600000001";
+const DAY = 86_400_000;
+/** What the scripted model does when it starts a turn (last message not a tool result), then what it does with the result. */
+let plan: { first: () => Block[]; then: () => Block[] };
+const say = (text: string): Block[] => [{ type: "text", text }];
+const refusals: string[] = [];
+registerProvider({
+  id: "script", label: "Scripted", models: ["script-1"], available: () => true,
+  async runTurn(req: TurnRequest): Promise<TurnResult> {
+    const last = req.messages[req.messages.length - 1];
+    const results = last.content.filter((b) => b.type === "tool_result") as { isError?: boolean; content: unknown }[];
+    for (const r of results) if (r.isError) refusals.push(JSON.stringify(r.content));
+    const content = (results.length ? plan.then() : plan.first()).map((b) => (b.type === "tool_use" ? { ...b, id: randomUUID().slice(0, 12), name: req.tools?.find((t) => t.name.endsWith(b.name))?.name ?? b.name } : b));
+    for (const b of content) if (b.type === "text") req.onText?.(b.text);
+    return { content, stopReason: content.some((b) => b.type === "tool_use") ? "tool_use" : "end", model: req.model, usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+  },
+});
+const sms = (text: string): Block[] => [{ type: "tool_use", id: "x", name: "sms_send", input: { to: TO, text } }];
+
+let jar = "";
+async function call(method: string, url: string, body?: unknown) {
+  const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: jar }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const set = res.headers.get("set-cookie");
+  if (set) jar = set.split(";")[0];
+  return { status: res.status, json: (await res.json().catch(() => null)) as any };
+}
+async function until<T>(probe: () => Promise<T | undefined | false | null> | T | undefined | false | null, label: string): Promise<T> {
+  for (let i = 0; i < 600; i++) { const v = await probe(); if (v) return v; await new Promise((r) => setTimeout(r, 15)); }
+  throw new Error(`timed out waiting for ${label}`);
+}
+await call("POST", "/auth/signup", { email: "rappels@example.invalid", password: "password-1", locale: "fr" });
+await call("POST", "/connectors", { name: "Messagerie", url: `${origin}/mcp` });
+const user = users.byEmail("rappels@example.invalid")!;
+settings.saveReview(user.id, { unattended: "rules" }); // the owner let routines act alone: no card before each send
+const botId = (await call("POST", "/bots", { name: "Rappel" })).json.bot.id as string;
+assert.equal((await call("PATCH", `/bots/${botId}`, { autonomy: "trusted" })).status, 200);
+const bot = () => bots.byId(botId)!;
+const idle = () => until(() => !loop.isBusy(botId), "idle");
+const weekly = (name: string) => routines.create(botId, { name, prompt: "Chaque lundi, envoie le rappel.", schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" });
+const cards = async () => ((await call("GET", `/bots/${botId}/rows?limit=500`)).json.rows as Row[]).flatMap((r) => (r.body.kind === "card" && r.body.card.type === "approval" ? [r.body.card] : []));
+/** The run of this due time, once it ended. */
+async function due(id: string, slot: number) {
+  assert.equal(await dueRoutine(routines.byId(id)!, slot), "fired");
+  const run = await until(() => runs.list(id).find((r) => r.status !== "running" && r.status !== "skipped") && runs.list(id)[0], "the run");
+  await idle();
+  return runs.list(id).find((r) => r.id === run.id)!;
+}
+/** Everything the guard and the routine remember moves back by a week: the next due time is a week later. */
+function weekLater(id: string) {
+  q.run("UPDATE sent_guard SET at = at - ?", 7 * DAY);
+  q.run("UPDATE routine_runs SET at = at - ? WHERE routine_id = ?", 7 * DAY, id);
+  q.run("UPDATE routine_run_track SET due_at = due_at - ?, started_at = started_at - ? WHERE routine_id = ?", 7 * DAY, 7 * DAY, id);
+  q.run("UPDATE routines SET last_run_at = last_run_at - ?, last_slot = CAST(CAST(last_slot AS INTEGER) - ? AS TEXT) WHERE id = ?", 7 * DAY, 7 * DAY, id);
+}
+
+test("a weekly reminder with fixed words leaves at each due time, once each", async () => {
+  const text = "Pense à sortir les cartons.";
+  plan = { first: () => sms(text), then: () => say("Rappel envoyé.") };
+  const r = weekly("Rappel fixe");
+  assert.equal((await due(r.id, Date.now() - 60_000)).status, "done");
+  assert.deepEqual(left.splice(0), [`${TO}:${text}`]);
+  weekLater(r.id);
+  assert.equal((await due(r.id, Date.now() - 60_000)).status, "done");
+  assert.deepEqual(left.splice(0), [`${TO}:${text}`], "the reminder of the second week leaves too");
+  assert.equal((await cards()).length, 0);
+});
+
+test("one due time: the run that failed after sending does not send again on its new try; one that failed before does", async () => {
+  const text = "Le camion passe demain.";
+  const broken = () => { throw new Error("invalid request"); };
+  const r = weekly("Rappel qui échoue");
+  plan = { first: () => sms(text), then: () => say("Fait.") };
+  await due(r.id, Date.now() - 60_000);
+  assert.equal(left.splice(0).length, 1);
+  weekLater(r.id);
+  // Second week. First try: the message leaves, then the run fails.
+  plan = { first: () => sms(text), then: broken };
+  assert.equal((await due(r.id, Date.now() - 60_000)).status, "error");
+  assert.equal(left.splice(0).length, 1);
+  refusals.length = 0;
+  plan = { first: () => sms(text), then: () => say("Fait.") };
+  const tries = runs.list(r.id).length;
+  tickRoutines(Date.now() + 6 * 60_000);
+  await until(() => runs.list(r.id).length > tries && runs.list(r.id)[0].status !== "running", "the new try");
+  await idle();
+  assert.deepEqual(left.splice(0), [], "the new try of the same due time does not send it a second time");
+  assert.ok(refusals.some((t) => t.includes("already went to")), JSON.stringify(refusals));
+  weekLater(r.id);
+  // Third week. First try: the run fails before sending anything; the new try, which has no due time of its own, sends.
+  plan = { first: broken, then: broken };
+  assert.equal((await due(r.id, Date.now() - 60_000)).status, "error");
+  plan = { first: () => sms(text), then: () => say("Fait.") };
+  const before = runs.list(r.id).length;
+  tickRoutines(Date.now() + 6 * 60_000);
+  await until(() => runs.list(r.id).length > before && runs.list(r.id)[0].status !== "running", "the new try");
+  await idle();
+  assert.deepEqual(left.splice(0), [`${TO}:${text}`], "this week's reminder left on the new try");
+});
+
+const words = (text: string, name = "sms_send") => ({ type: "tool_use" as const, id: randomUUID(), name, input: name === "sms_send" ? { to: TO, text } : { message_id: "m-1", body: text } });
+const ran = { n: 0 };
+const leave = async () => { ran.n++; return { content: "ok" }; };
+/** A run of this routine as the scheduler records it (dueAt null: a new try, a deferred start or « Run now »). */
+function run(id: string, dueAt: number | null, status: "running" | "done" | "error" = "running", byHand = false) {
+  const x = runs.start(id);
+  trackRun(x, id, dueAt, 0, byHand);
+  if (dueAt) routines.claimSlot(id, String(dueAt));
+  if (status !== "running") q.run("UPDATE routine_runs SET status = ? WHERE id = ?", status, x);
+  return `routine:${x}`;
+}
+
+test("the due time is the only thing that reopens a routine's send: run now, a chat, another try or a reply to the same message do not", async () => {
+  const r = weekly("Créneaux");
+  const go = (scope: string | undefined, c = words("Rappel à blanc")) => onceOnly(bot(), c, undefined, leave, "", undefined, scope);
+  const at = Date.now() - 20 * 60_000;
+  assert.ok(!(await go(run(r.id, at - 7 * DAY, "done"))).isError);
+  q.run("UPDATE sent_guard SET at = ?", at - 7 * DAY + 60_000);
+  assert.ok((await go("chat:0")).isError, "a conversation");
+  assert.ok((await go(undefined)).isError);
+  assert.ok((await go("task:tsk_1")).isError, "a background task");
+  assert.ok((await go(run(r.id, null, "running", true))).isError, "« Run now »");
+  q.run("DELETE FROM routine_runs WHERE status = 'running'");
+  // The next due time fails, and so does its first new try; the second one still belongs to that due time.
+  run(r.id, at, "error");
+  run(r.id, null, "error");
+  const third = run(r.id, null);
+  assert.ok(!(await go(third)).isError);
+  assert.ok((await go(third)).isError, "twice in the same run");
+  q.run("UPDATE routine_runs SET status = 'error' WHERE status = 'running'");
+  // A later due time was claimed meanwhile (skipped: the run was still going): the new try stays with its own.
+  routines.claimSlot(r.id, String(Date.now() + 1000));
+  assert.ok((await go(run(r.id, null))).isError, "a new try never borrows a later due time");
+  // A due time put off (heavy routine): its run carries no due time, the claimed one counts.
+  q.run("UPDATE routine_runs SET status = 'done' WHERE routine_id = ?", r.id);
+  q.run("UPDATE sent_guard SET at = at - ?", 7 * DAY);
+  routines.claimSlot(r.id, String(at + 60_000));
+  assert.ok(!(await go(run(r.id, null))).isError);
+  // The answer to one given message is given once, whatever the due time: the message has not changed.
+  q.run("UPDATE routine_runs SET status = 'done' WHERE routine_id = ?", r.id);
+  assert.ok(!(await go(run(r.id, at + 120_000, "done"), words("Bien reçu", "mail_reply"))).isError);
+  q.run("UPDATE sent_guard SET at = at - ?", 7 * DAY);
+  assert.ok((await go(run(r.id, at + 180_000), words("Bien reçu", "mail_reply"))).isError);
+});
+
+test("an unknown outcome stays held at the next due time, until the owner's own Retry for that action", async () => {
+  const r = weekly("Issue inconnue");
+  const c = words("Rappel sans réponse");
+  const hash = actionHash(c.name, c.input);
+  const start = (by?: "retry") => executions.begin(bot(), { tool: c.name, label: "SMS", detail: "", hash, thread: 0, grant: by ? { by } : null });
+  const at = Date.now() - 20 * 60_000;
+  assert.ok(!(await onceOnly(bot(), c, undefined, leave, start(), undefined, run(r.id, at - 7 * DAY, "done"))).isError);
+  q.run("UPDATE sent_guard SET at = ?", at - 7 * DAY + 60_000);
+  const cut = start();
+  await assert.rejects(onceOnly(bot(), c, undefined, async () => { throw new Error("timeout"); }, cut, undefined, run(r.id, at, "error")));
+  assert.ok(markUncertain(cut));
+  ran.n = 0;
+  const next = await onceOnly(bot(), c, undefined, leave, start(), undefined, run(r.id, at + 60_000));
+  assert.ok(next.isError);
+  assert.match(String(next.content), /outcome is unknown/);
+  assert.equal(ran.n, 0);
+  assert.ok(q.get("SELECT 1 FROM send_reservations WHERE user_id = ? AND fp = ?", user.id, sendKey(c)!.fp));
+  // The owner checked and pressed Retry on that very action: last week's reminder does not stand in its way.
+  assert.ok(!(await onceOnly(bot(), c, undefined, leave, start("retry"))).isError);
+  assert.equal(ran.n, 1);
+});

@@ -28,7 +28,7 @@ const TOOL_KINDS: [ActKind, RegExp][] = [
   ["paid", /card_fill|(^|_)pay(ment)?($|_)/],
   ["published", /publish/],
   ["deleted", /delete|trash|(^|_)remove($|_)/],
-  ["scheduled", /routine_create|event_create|calendar_create|wait_later|reminder_create/],
+  ["scheduled", /routine_create|event_create|calendar_create|wait_later|(^|_)(create|add|set)_reminder|reminder_(create|add|set)/],
   ["sent", /(^|_)(send|reply|forward)($|_)|bot_message|room_post|mail_send|__send|__reply/],
   ["saved", /file_save|memory_save|_write$|upload/],
   ["created", /_create$|image_generate|video_generate/],
