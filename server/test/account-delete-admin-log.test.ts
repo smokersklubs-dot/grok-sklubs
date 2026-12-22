@@ -79,6 +79,27 @@ test("a deleted customer's address is nowhere in the database; the log keeps its
   assert.throws(() => q.run("UPDATE admin_audit SET detail = 'x'"), /cannot be edited/);
 });
 
+test("an address the account had before leaves too, unless another account has taken it since", async () => {
+  const FORMER = "dora.avant@example.invalid", REUSED = "elie.avant@example.invalid";
+  const joined = async (email: string) => {
+    const who = client();
+    const r = await who("POST", "/auth/signup", { email, password: "password123", acceptTerms: true, planInvite: await inviteOf(email) });
+    assert.equal(r.status, 200, r.text);
+    return { who, id: r.json.user.id as string };
+  };
+  const dora = await joined(FORMER), elie = await joined(REUSED);
+  for (const [a, now] of [[dora, "dora.apres@example.invalid"], [elie, "elie.apres@example.invalid"]] as const) {
+    assert.equal((await a.who("POST", "/account/email", { email: now, password: "password123" })).json.applied, true);
+  }
+  await joined(REUSED); // someone else's now
+  const others = holding(REUSED).filter((l) => !l.startsWith("audit."));
+  for (const a of [dora, elie]) assert.equal((await a.who("DELETE", "/account", { password: "password123" })).status, 200);
+  assert.deepEqual(holding(FORMER), []);
+  assert.equal(q.get<{ e: string }>("SELECT email AS e FROM plan_invites WHERE used_by = ?", elie.id)!.e, "", "the deleted account's own invitation loses it");
+  assert.equal(holding(REUSED).filter((l) => l.startsWith("admin_audit.")).length, others.filter((l) => l.startsWith("admin_audit.")).length, "the lines about the other account stay readable");
+  assert.ok(q.get("SELECT 1 AS x FROM users WHERE email = ?", REUSED));
+});
+
 test("the deletion page names the trace the hosted service keeps, in every language, instead of « nothing »", async () => {
   const { site } = await import("../src/routes.js");
   for (const [lang, t] of Object.entries(DELETION_TEXT)) {
