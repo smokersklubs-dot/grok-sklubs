@@ -7,7 +7,7 @@ import { AdminCapsEditor } from "./UsageCaps";
 import { CreditsSection } from "./Credits";
 import { SubscriptionPayments } from "./SubscriptionPayments";
 import { AdminRevokeSessions } from "./TwoFactor";
-import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
+import { FreeServiceAccept } from "./FreeService"; import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { api, enc, errText } from "../api";
 import { useStore } from "../store"; import { colon, euros, sideText, intlTag, t as tr, type Locale } from "../i18n";
@@ -405,9 +405,10 @@ export function PlanNoticeActions({ action }: { action: HostedNoticeAction }) {
           {action.resetAt && <em className="notice-done">{h("nWait", { date: day(action.resetAt, loc) })}</em>}
         </>
       )}
-      {action.reason === "byok" && <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("models")}><Icon name="key" size={13} /> {h("nAddKey")}</button>}
+      {(action.reason === "byok" || action.reason === "no_ai") && <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("models")}><Icon name="key" size={13} /> {h("nAddKey")}</button>}
       {(action.reason === "suspended" || action.reason === "payment" || action.reason === "limit") && (contact && action.reason !== "limit" ? <><a className="btn btn-small notice-action" href={contact} target="_blank" rel="noopener noreferrer"><Icon name="star" size={13} /> {h("upgrade")}</a>{sub}</> : sub)}
       {action.reason === "engines" && <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("models")}><Icon name="brain" size={13} /> {h("nBrain")}</button>}
+      {action.freeService && <FreeServiceAccept explain={false} />}
     </div>
   );
 }

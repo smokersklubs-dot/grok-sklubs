@@ -27,7 +27,7 @@ export function FallbackEditor({ value, onChange, models, exclude, label, disabl
   const t = useT();
   const [adding, setAdding] = useState("");
   const name = (ref: string) => models.find((m) => m.ref === ref);
-  const offer = models.filter((m) => !value.includes(m.ref) && m.ref !== exclude);
+  const offer = models.filter((m) => !value.includes(m.ref) && m.ref !== exclude && !m.unavailable);
   const selected = offer.some((m) => m.ref === adding) ? adding : "";
   const move = (i: number, d: -1 | 1) => { const next = [...value]; [next[i], next[i + d]] = [next[i + d], next[i]]; onChange(next); };
   return (
@@ -86,7 +86,7 @@ export function ModelsSection() {
     api<ReliabilitySettings>("GET", "/reliability").then((r) => { if (active) setState(r); }, (e) => { if (active) setError(errText(e)); });
     return () => { active = false; };
   }, [retry]);
-  const save = async (patch: Partial<ReliabilitySettings>) => {
+  const save = async (patch: Partial<ReliabilitySettings> & { freeServiceAccepted?: boolean }) => {
     if (!state || savePending.current) return;
     savePending.current = true; setSaving(true); setSaved(false);
     const previous = state;
@@ -94,6 +94,7 @@ export function ModelsSection() {
     setError(null);
     try {
       setState(await api<ReliabilitySettings>("PUT", "/reliability", patch));
+      if (patch.freeServiceAccepted !== undefined) setReload((n) => n + 1); // what can be picked has changed
       setSaved(true);
       window.setTimeout(() => setSaved(false), 1500);
     } catch (e) {
@@ -111,7 +112,14 @@ export function ModelsSection() {
         </div>
         <Toggle checked={state.freeRelay !== false} label={t("models.freeRelay")} disabled={saving} onChange={(freeRelay) => void save({ freeRelay })} />
       </div>}
-      <OpenRouterFreePanel onChanged={() => setReload((n) => n + 1)} />{/* « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx) */}
+      {state && (!!state.freeServices?.length || !!state.freeServiceAt) && <div className="action-row">
+        <div>
+          <p className="action-title">{t("freeService.title")}</p>
+          <p className="muted small">{t("freeService.what", { names: state.freeServices?.join(", ") || t("freeService.title") })}</p>
+        </div>
+        <Toggle checked={!!state.freeServiceAt} label={t("freeService.title")} disabled={saving} onChange={(freeServiceAccepted) => void save({ freeServiceAccepted })} />
+      </div>}
+      <OpenRouterFreePanel key={state?.freeServiceAt ? "agreed" : "asked"} onChanged={() => setReload((n) => n + 1)} />{/* « Se connecter avec OpenRouter », free models (OpenRouterConnect.tsx) */}
       <AiAccountCards hideOpenRouter onChanged={() => setReload((n) => n + 1)} />
       <TeamModels key={reload} />
       <ClaudeTeamAccess />

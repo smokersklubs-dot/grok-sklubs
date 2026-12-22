@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
+import { FreeServiceAccept } from "./FreeService";
 import { Icon } from "./Icon";
 import { ErrorNote } from "./ui";
 import "../styles/openrouterconnect.css";
@@ -15,7 +16,7 @@ import "../styles/openrouterconnect.css";
 interface Status {
   connected: boolean; viaSignIn: boolean;
   own: { freeRequests: { used: number; limit: number; remaining: number } | null; creditUsd: number | null; refused?: boolean } | null;
-  shared: { eligible: boolean; available: boolean; usedToday: number; cap: number; poolRemaining: number | null };
+  shared: { eligible: boolean; available: boolean; accepted: boolean; usedToday: number; cap: number; poolRemaining: number | null };
   links: { credits: string; keys: string; privacy: string };
 }
 
@@ -115,11 +116,13 @@ export function OpenRouterFreePanel({ onChanged, onUseShared }: { onChanged?: ()
       ) : (
         <>
           <div className="orc-actions">
-            {st.shared.available && onUseShared && <button type="button" className="btn btn-primary" onClick={onUseShared}>{t("orFree.startWithoutKey")}</button>}
-            <OpenRouterSignInButton onDone={done} primary={!(st.shared.available && onUseShared)} />
+            {st.shared.available && st.shared.accepted && onUseShared && <button type="button" className="btn btn-primary" onClick={onUseShared}>{t("orFree.startWithoutKey")}</button>}
+            <OpenRouterSignInButton onDone={done} primary={!(st.shared.available && st.shared.accepted && onUseShared)} />
           </div>
           <p className="muted small">{t("orFree.why")}</p>
-          {st.shared.eligible && (
+          {/* The service's free models need the account's agreement first (in Settings → Models: the switch above). */}
+          {st.shared.available && !st.shared.accepted && onUseShared && <FreeServiceAccept names="OpenRouter" onDone={onUseShared} />}
+          {st.shared.eligible && st.shared.accepted && (
             <p className={`small orc-share ${st.shared.available ? "" : "is-out"}`}>
               <Icon name="info" size={13} /> {st.shared.available ? t("orFree.share", { used: st.shared.usedToday, cap: st.shared.cap }) : t("orFree.shareOut")}
             </p>
