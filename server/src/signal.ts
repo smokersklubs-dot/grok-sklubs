@@ -43,7 +43,7 @@
  */
 import { getLive } from "./bus.js";
 import { onTurnEvent } from "./agent/loop.js";
-import { assertPublicUrl, BlockedAddressError, guardedFetch } from "./net.js";
+import { assertPublicUrl, BlockedAddressError, guardedFetch } from "./net.js"; import { ANSWER_BYTES, firstBytes, firstText } from "./textdecode.js";
 import { newLinkCode, onApproved, type ContactRecord } from "./channelaccess.js";
 import { answerApproval, groupSaid, ownerMessage, ownerWindowOf, registerContactSink, splitMessage, strangerMessage, type Sink } from "./channelrelay.js";
 import { groups, onGroupsChanged, registerGroupSink } from "./channelgroups.js";
@@ -98,7 +98,7 @@ async function rest<T = any>(service: string, privateOrigin: string | undefined,
     method, headers: body !== undefined ? { "content-type": "application/json" } : {}, privateOrigin,
     body: body === undefined ? undefined : JSON.stringify(body), signal: signal ?? AbortSignal.timeout(60_000),
   });
-  const text = await res.text().catch(() => "");
+  const text = await firstText(res, ANSWER_BYTES).catch(() => "");
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) throw new SignalError(data?.error ? `${String(data.error).trim().slice(0, 200)} (${res.status})` : `Signal service answered ${res.status}`, {}, res.status);
@@ -216,7 +216,7 @@ const COMMANDS: Record<string, "tasks" | "status" | "stop" | "usage" | "memory" 
 const YES = new Set(["oui", "o", "yes", "y", "si", "sí", "ja", "sim", "是", "好"]);
 const NO = new Set(["non", "n", "no", "nein", "não", "nao", "否", "不"]);
 const answerWord = (text: string): boolean | null => {
-  const w = text.trim().toLowerCase().replace(/[.!。！\s]+$/u, "");
+  const w = text.trim().toLowerCase().replace(/(?<![.!。！\s])[.!。！\s]+$/u, "");
   return YES.has(w) ? true : NO.has(w) ? false : null;
 };
 
@@ -232,7 +232,7 @@ async function download(botId: string, s: Loaded, a: SignalAttachment): Promise<
   const res = await guardedFetch(`${s.info.service}/v1/attachments/${enc(a.id)}`, { privateOrigin: p, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new SignalError(`file ${res.status}`);
   if (Number(res.headers.get("content-length") ?? 0) > MAX_DOWNLOAD) throw new RangeError("too large");
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_DOWNLOAD + 1);
   if (bytes.length > MAX_DOWNLOAD) throw new RangeError("too large");
   // Stored in the bot's library: the service's copy is removed.
   void call(botId, s, "DELETE", `/v1/attachments/${enc(a.id)}`).catch(() => {});

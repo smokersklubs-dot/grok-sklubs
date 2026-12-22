@@ -316,7 +316,7 @@ export function parseGrokExport(raw: string, opts: { locale?: Locale; timezone?:
     const apps: string[] = [];
     for (const a of appList) {
       // By name only: addresses, links and anything after them are dropped.
-      const n = tidy(a.replace(/https?:\/\/\S+/g, "").replace(/[^\s()]+@[^\s()]+/g, "").replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " "), 60);
+      const n = tidy(a.replace(/https?:\/\/\S+/g, "").replace(/(?<![^\s()])[^\s()]+@[^\s()]+/g, "").replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " "), 60);
       if (n && !apps.some((x) => x.toLowerCase() === n.toLowerCase()) && !scrub(n, `${name} › ${label("app", locale)}`, cx).found) apps.push(n);
       if (apps.length >= MAX_APPS) break;
     }

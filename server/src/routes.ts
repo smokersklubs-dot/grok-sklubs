@@ -132,7 +132,7 @@ import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, relea
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
 import { registerLicences } from "./licences.js"; import { privacyPage } from "./privacy.js";
 import { forgetBotLink } from "./botlink.js";
-import { SharedComputerInUseError, linuxScreen } from "./linux.js";
+import { SharedComputerInUseError, linuxScreen } from "./linux.js"; import { dropFreeComputer } from "./freecomputers.js";
 import { sharedComputers, sharedHolder, SharedLimitError } from "./sharedcomputers.js";
 import { ownerId, registerGooglePrivate, registerGooglePublic, type GoogleDeps } from "./googlelogin.js";
 import { dropResetLinks, mailConfigured, registerAccountMailPrivate, registerAccountMailPublic } from "./accountmail.js";
@@ -1724,7 +1724,7 @@ api.post("/bots/:id/desktop/reset", async (c) => {
   const bot = ownBot(c);
   // A bot on a shared computer: wiping it would wipe the other bots' files and sign-ins too (Settings → Bot desktops does that).
   if (bot.computerMode === "shared" && computerKind() === "linux") fail(409, tr(c.get("user").locale, "This bot uses a shared computer. To start it afresh, reset the shared computer in Settings → Bot desktops (it affects every bot that uses it)."));
-  await screen.reset(bot.id);
+  try { await screen.reset(bot.id); } finally { await dropFreeComputer(bot.id); } // its own computer, and the disposable one of a free plan (as in retire.ts)
   return c.json({ ok: true });
 });
 

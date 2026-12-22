@@ -45,7 +45,7 @@ const status = (id: string) => approvals.byId(id)!.status;
 test("in the app: every way of saying yes asks for the code, and works with it; a no never does", async () => {
   for (const decision of ["allow", "always", "conversation"]) {
     const id = waitingCard(botId, "Supprimer la routine", FLOOR);
-    assert.equal((await call("POST", `/approvals/${id}`, { decision })).status, 401, decision);
+    assert.equal((await call("POST", `/approvals/${id}`, { decision })).status, 403, decision);
     assert.equal(status(id), "pending", decision);
     assert.equal((await call("POST", `/approvals/${id}`, { decision, code: code() })).status, 200, `${decision}, with the code`);
     assert.notEqual(status(id), "pending", decision);
@@ -55,6 +55,39 @@ test("in the app: every way of saying yes asks for the code, and works with it; 
   assert.notEqual(status(no), "pending");
   const plain = waitingCard(botId, "Ranger les notes");
   assert.equal((await call("POST", `/approvals/${plain}`, { decision: "allow" })).status, 200, "an ordinary card needs no code");
+});
+
+test("a refused code is not a lost session: the apps show the message and stay signed in; a session that is gone still signs out", async () => {
+  // The two real clients (web and mobile), each talking to this server.
+  const web = await import("../../web/src/api.js"), { ApiClient } = await import("../../mobile/src/api/client.js");
+  const realFetch = globalThis.fetch;
+  let session = cookie, lost = 0;
+  const serve = ((url: string, init: RequestInit = {}) => api.request(String(url).replace(/^(?:https:\/\/x\.fr)?\/api/, ""), { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), cookie: session } })) as typeof fetch;
+  web.setUnauthorizedHandler(() => { lost++; });
+  const mobile = new ApiClient({ origin: "https://x.fr", token: null, fetch: serve, onUnauthorized: () => { lost++; } });
+  const CLIENTS: [string, (method: "POST" | "PUT" | "GET", path: string, body?: unknown) => Promise<unknown>][] = [
+    ["web", (method, path, body) => web.api(method, path, body)],
+    ["mobile", (method, path, body) => mobile.request(method, path, body)],
+  ];
+  globalThis.fetch = serve;
+  try {
+    for (const [who, ask] of CLIENTS) {
+      const id = waitingCard(botId, "Supprimer la routine", FLOOR);
+      for (const typed of [undefined, "000000"]) {
+        const refused = await ask("POST", `/approvals/${id}`, { decision: "allow", code: typed }).then(() => null, (e: Error & { status: number; serverMessage?: string }) => e);
+        assert.ok(refused, who);
+        assert.match(refused.serverMessage ?? refused.message, /code/i, `${who}: the reason is shown`);
+        assert.equal(lost, 0, `${who}: still signed in (${typed ?? "no code"})`);
+        assert.equal(status(id), "pending", who);
+      }
+      await assert.rejects(ask("PUT", "/security/settings", { floorSecondFactor: false, code: "000000" }), /code/i, who);
+      assert.equal(lost, 0, `${who}: turning the option off with a wrong code`);
+      session = "sklubot_session=revoked";
+      await assert.rejects(ask("GET", "/bots"));
+      assert.equal(lost, 1, `${who}: a session that is gone is still seen`);
+      session = cookie; lost = 0;
+    }
+  } finally { globalThis.fetch = realFetch; }
 });
 
 test("anywhere else: a yes to a card the code protects changes nothing", async () => {

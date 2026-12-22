@@ -1,5 +1,6 @@
 import { bots, rows, type BotRecord } from "../store.js";
 import { cjkCount, hasCjk, spaceCjk } from "./cjk.js";
+import { angled, replaceTo } from "../htmlscan.js";
 import type { Row } from "../shared.js";
 
 /**
@@ -37,7 +38,7 @@ export function normalize(s: string): string {
     .replace(/[’‘‛ʼ′`´]/g, "'").replace(/[«»“”„‟″"]/g, " ").replace(/[‐‑‒–—―−]/g, "-")
     .replace(/[^\p{L}\p{N}@.+_'#-]+/gu, " ")
     // A dot, dash or apostrophe that does not sit between two letters or digits is punctuation.
-    .replace(/(^|\s)[.'#-]+|[.'-]+(?=\s|$)/g, "$1")
+    .replace(/(^|\s)[.'#-]+|(?<![.'-])[.'-]+(?=\s|$)/g, "$1")
     .replace(/\s+/g, " ").trim();
 }
 
@@ -199,8 +200,8 @@ export function actionFacts(name: string, args: Record<string, unknown>): Action
  */
 export function targetNamed(target: string, normalizedWords: string): boolean {
   const t = target.trim();
-  const email = /<([^>]+)>/.exec(t)?.[1] ?? (/^[^\s@]+@[^\s@]+$/.test(t) ? t : "");
-  const display = t.replace(/<[^>]*>/, "").replace(/"/g, "").trim();
+  const email = angled(t) ?? (/^[^\s@]+@[^\s@]+$/.test(t) ? t : "");
+  const display = replaceTo(t, ">", /<[^>]*>/, "").replace(/"/g, "").trim();
   if (email && hasPhrase(normalizedWords, normalize(email))) return true;
   const parts = new Set<string>();
   if (email) for (const p of normalize(email.split("@")[0]).split(/[._+\-\s]+/)) if (p.length >= 3 && !/^\d+$/.test(p)) parts.add(p);
@@ -213,7 +214,7 @@ export function targetNamed(target: string, normalizedWords: string): boolean {
 /** Amounts with a currency the user wrote ("50 €", "€50", "50 euros", "$20"). */
 export function amountsIn(text: string): number[] {
   const out: number[] = [];
-  for (const m of text.matchAll(/(?:[€$£]\s*(\d+(?:[.,]\d+)?))|(?:(\d+(?:[.,]\d+)?)\s*(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi)) out.push(Number((m[1] ?? m[2]).replace(",", ".")));
+  for (const m of text.matchAll(/(?:[€$£]\s*(\d+(?:[.,]\d+)?))|(?:(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi)) out.push(Number((m[1] ?? m[2]).replace(",", ".")));
   return out;
 }
 

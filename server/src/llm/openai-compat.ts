@@ -2,7 +2,7 @@ import { cacheLayout } from "./cachelayout.js";
 import { isXaiBaseUrl, xaiConvId, xaiEffort } from "./xai.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
-import { repairJson } from "./jsonrepair.js";
+import { repairJson } from "./jsonrepair.js"; import { ANSWER_BYTES, firstJson, firstText } from "../textdecode.js";
 import { isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, requestIdOf, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
 interface WireMessage {
@@ -147,7 +147,7 @@ export class OpenAiCompatProvider implements LlmProvider {
       body: JSON.stringify({ model, input }), signal: signal ?? AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`${this.label} embeddings: HTTP ${res.status}`);
-    const json = (await res.json()) as { data?: { index?: number; embedding?: number[] }[]; usage?: { prompt_tokens?: number } };
+    const json = (await firstJson(res, ANSWER_BYTES)) as { data?: { index?: number; embedding?: number[] }[]; usage?: { prompt_tokens?: number } };
     const data = [...(json.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
     if (data.length !== input.length || data.some((d) => !Array.isArray(d.embedding))) throw new Error(`${this.label} embeddings: unexpected answer`);
     return { vectors: data.map((d) => d.embedding as number[]), inputTokens: json.usage?.prompt_tokens ?? 0 };
@@ -208,7 +208,7 @@ export class OpenAiCompatProvider implements LlmProvider {
     }
     req.onActivity?.(); // the answer has started (its headers are in)
     if (!res.ok || !res.body) {
-      const detail = (await res.text().catch(() => "")).slice(0, 400);
+      const detail = (await firstText(res).catch(() => "")).slice(0, 400);
       const own = this.opts.httpError?.(res.status, detail, retryAfterOf(res.headers));
       if (own) throw own;
       if (isContextTooLong(res.status, detail)) throw new ProviderError(`${this.label}: the request is too long for the model (${detail})`, { status: res.status, transient: false, code: "context_length" });

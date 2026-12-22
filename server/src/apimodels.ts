@@ -5,7 +5,7 @@ import { OpenAiCompatProvider } from "./llm/openai-compat.js";
 import { cloudflareFreeQuotaError } from "./llm/cloudflare-workers-ai.js";
 import { setUserProviderSource, type LlmProvider } from "./llm/index.js";
 import { freeLlmProviderFor } from "./freellmapi.js";
-import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
+import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
 import { isNvidiaFreeConnection, NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import type { ApiProvider, ApiProviderModel } from "./shared.js";
@@ -245,7 +245,7 @@ export async function fetchModels(userId: string, baseUrl: string, id: string | 
     await assertPublicUrl(baseUrl);
     const res = await guardedFetch(`${baseUrl}/models`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) { await res.body?.cancel().catch(() => {}); return { ok: false, error: res.status === 401 || res.status === 403 ? "The provider refused this key." : `The provider answered ${res.status}.` }; }
-    const j = (await res.json().catch(() => null)) as { data?: Record<string, unknown>[] } | null;
+    const j = (await firstJson(res).catch(() => null)) as { data?: Record<string, unknown>[] } | null;
     const list = Array.isArray(j?.data) ? j!.data : null;
     if (!list) return { ok: false, error: "The provider did not send a model list." };
     // xAI's list carries its context length and prices ("USD cents per 100 million tokens",

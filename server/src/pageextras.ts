@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { beforeBodyEnd, finder, replaceBlocks, replaceTags } from "./htmlscan.js";
 import type { PageFile } from "./pagefiles.js";
 
 /**
@@ -69,22 +70,38 @@ const asData = (f: PageFile) => {
 const safeScript = (s: string) => s.replace(/<\/script/gi, "<\\/script");
 const safeStyle = (s: string) => s.replace(/<\/style/gi, "<\\/style");
 
+/** css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, …) read once: `by` gives what takes the place of an address, null leaves it. */
+function replaceUrls(css: string, by: (ref: string) => string | null): string {
+  const stop = finder(css, /['")]/g), close = /\s*\)/y;
+  let out = "", done = 0;
+  for (const m of css.matchAll(/url\(\s*/g)) {
+    const at = m.index + m[0].length, quote = /['"]/.test(css[at] ?? "") ? css[at] : "", end = stop(at + quote.length);
+    if (m.index < done || !end || css[end.at] !== (quote || ")")) continue;
+    close.lastIndex = quote ? end.to : end.at;
+    if (end.at === at + quote.length || !close.test(css)) continue;
+    const inlined = by(css.slice(at + quote.length, end.at));
+    out += css.slice(done, inlined === null ? close.lastIndex : m.index) + (inlined ?? "");
+    done = close.lastIndex;
+  }
+  return out + css.slice(done);
+}
+
 /** One self-contained HTML file: the page's own CSS, JS, images and fonts inline. Outside addresses are left as they are. */
 export function standaloneHtml(html: string, files: PageFile[]): string {
   const byName = new Map(files.map((f) => [f.file.replace(/^\.?\//, ""), f]));
   const find = (ref: string) => (local(ref) ? byName.get(clean(ref)) : undefined);
-  const inlineUrls = (css: string) => css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (all, _q, ref: string) => { const f = find(ref); return f ? `url("${asData(f)}")` : all; });
-  let out = html.replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*>/gi, (tag) => {
+  const inlineUrls = (css: string) => replaceUrls(css, (ref) => { const f = find(ref); return f ? `url("${asData(f)}")` : null; });
+  let out = replaceTags(html, /<link\b/, /<link\b[^>]*rel=["']?stylesheet["']?[^>]*>/, ([tag]) => {
     const href = /href=["']([^"']+)["']/i.exec(tag)?.[1];
     const f = href ? find(href) : undefined;
     return f ? `<style>${safeStyle(inlineUrls(f.content))}</style>` : tag;
   });
-  out = out.replace(/<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (tag, before: string, src: string, after: string) => {
+  out = replaceBlocks(out, /<(script)\b/, ({ all, parts: [before, src, after] }) => {
     const f = find(src);
-    return f ? `<script${before}${after}>${safeScript(f.content)}</script>` : tag;
-  });
-  out = out.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_all, attrs: string, css: string) => `<style${attrs}>${inlineUrls(css)}</style>`);
-  out = out.replace(/(<(?:img|source|video|audio)\b[^>]*?\s(?:src|poster)=)(["'])([^"']+)\2/gi, (all, head: string, q: string, ref: string) => { const f = find(ref); return f ? `${head}${q}${asData(f)}${q}` : all; });
+    return f ? `<script${before}${after}>${safeScript(f.content)}</script>` : all;
+  }, { tag: /<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)>/, fits: (body) => !body.trim() });
+  out = replaceBlocks(out, /<(style)\b/, (b) => `<style${b.parts[0]}>${inlineUrls(b.body)}</style>`, { tag: /<style\b([^>]*)>/ });
+  out = replaceTags(out, /<(?:img|source|video|audio)\b/, /(<(?:img|source|video|audio)\b[^>]*?\s(?:src|poster)=)(["'])([^"']+)\2/, ([all, head, q, ref]) => { const f = find(ref); return f ? `${head}${q}${asData(f)}${q}` : all; });
   return out;
 }
 
@@ -98,7 +115,7 @@ export function a4Html(html: string, files: PageFile[], label: string): string {
   const bar = `<div class="sklubot-print-bar"><button type="button" onclick="window.print()">${label.replace(/[<>&"]/g, "")}</button></div>`;
   const style = `<style>${PRINT_CSS}</style>`;
   const withStyle = /<\/head>/i.test(page) ? page.replace(/<\/head>/i, `${style}</head>`) : style + page;
-  return /<\/body>/i.test(withStyle) ? withStyle.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${bar}</body>`) : withStyle + bar;
+  return beforeBodyEnd(withStyle, bar);
 }
 
 // ── Capture (browser mode) ──

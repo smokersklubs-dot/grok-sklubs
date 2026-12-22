@@ -72,7 +72,7 @@ export function parseEnv(text: string): { name: string; value: string }[] {
     let v = m[2].trim();
     const quoted = /^(["'])(.*)\1(\s+#.*)?$/.exec(v);
     if (quoted) v = quoted[2];
-    else v = v.replace(/\s+#.*$/, "");
+    else v = v.replace(/(?<!\s)\s+#.*$/, "");
     if (out.some((o) => o.name === m[1])) continue;
     out.push({ name: m[1], value: v });
   }

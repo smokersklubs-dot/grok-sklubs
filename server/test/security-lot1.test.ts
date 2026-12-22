@@ -224,7 +224,7 @@ test("L44 (option, off by default): a floor approval needs the approver's two-fa
   assert.throws(() => checkFloorApproval(user.id, user.id, approval, "allow", ""), /Type the code of your two-factor app/);
   assert.throws(() => checkFloorApproval(user.id, user.id, approval, "allow", "000000"), /not right/);
   assert.doesNotThrow(() => checkFloorApproval(user.id, user.id, approval, "allow", totpNow(seed).code));
-  assert.equal((await call("PUT", "/security/settings", { floorSecondFactor: false })).status, 401, "turning it off needs a code too");
+  assert.equal((await call("PUT", "/security/settings", { floorSecondFactor: false })).status, 403, "turning it off needs a code too");
 });
 
 // ── L33 / L39 ────────────────────────────────────────────────────────────────────────────────────────────────────────

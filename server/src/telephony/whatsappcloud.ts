@@ -9,7 +9,7 @@ import type { WhatsappCloudChannelStatus } from "../channeltypes.js";
 import { storeBytes } from "../computer.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
-import { fetchProblem, guardedFetch } from "../net.js";
+import { fetchProblem, guardedFetch } from "../net.js"; import { firstBytes } from "../textdecode.js";
 import { phonesWanted } from "../routinedelivery.js";
 import { audit, bots, clip, now, users, type BotRecord } from "../store.js";
 import { commandAnswer, onlyInApp, privateApproval } from "../telegram.js";
@@ -183,7 +183,7 @@ async function media(token: string, mediaId: string): Promise<Buffer | null> {
   if (!meta.url || (meta.file_size ?? 0) > 16 * 1024 * 1024) return null;
   const res = await guardedFetch(meta.url, { headers: { authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(60_000) });
   if (!res.ok) return null;
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, 16 * 1024 * 1024 + 1);
   return bytes.length > 16 * 1024 * 1024 ? null : bytes;
 }
 
@@ -216,7 +216,7 @@ async function one(botId: string, m: WaMessage, profileName: string) {
   noteIn(botId, from);
   const text = String(m.text?.body ?? m.button?.text ?? "").trim();
   phoneLog.add(userId, { botId, channel: "whatsapp_cloud", direction: "in", kind: m.type ?? "message", peer: `+${from}`, line: c.info.displayNumber, status: "received", sid: m.id, purpose: clip(text || `(${m.type ?? "?"})`, 120) });
-  const word = text.toLowerCase().replace(/[.!]+$/, "");
+  const word = text.toLowerCase().replace(/(?<![.!])[.!]+$/, "");
   if (STOP_WORDS.has(word)) { optOuts.add(userId, "whatsapp_cloud", from); audit(userId, "channel", `WhatsApp Business opt-out (STOP) from +${from}`); return; }
   if (START_WORDS.has(word) && optOuts.has(userId, "whatsapp_cloud", from)) { optOuts.remove(userId, "whatsapp_cloud", from); return; }
   const reply = (t: string) => sendWhatsAppCloud(botId, from, { type: "text", text: t }, "reply").catch((err) => console.error("[whatsapp cloud reply]", (err as Error).message));

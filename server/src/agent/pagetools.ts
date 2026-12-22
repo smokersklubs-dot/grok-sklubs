@@ -9,7 +9,7 @@ import type { ToolSpec } from "../llm/types.js";
 import { checkFiles, cleanFileName, FILE_EXT, STRICT_CDNS, pageFiles, pageLimits, PageFileError, pageVersions } from "../pagefiles.js";
 import { atelierTokens } from "../artifact-design.js"; import { brandCss } from "../brandkit.js";
 import { bots, pages, randomToken, rows } from "../store.js";
-import { withPageCheck } from "../pagecheck.js"; // L56
+import { withPageCheck } from "../pagecheck.js"; import { afterHead } from "../pagewebgl.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
 import type { BuiltinTool, ToolContext } from "./tools.js";
 import { editChanges, pageChangeGate } from "./onlinewrites.js";
@@ -136,7 +136,7 @@ export const pageTools: BuiltinTool[] = [
         const sheet = brand ? "brand.css" : "atelier-zero.css";
         files.push({ path: sheet, content: brand ?? atelierTokens() });
         const link = `<link rel="stylesheet" href="${sheet}">`;
-        html = /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + link) : html.replace(/^(\s*<!doctype[^>]*>)?/i, (start) => start + link);
+        html = afterHead(html, link) ?? html.replace(/^(\s*<!doctype[^>]*>)?/i, (start) => start + link);
       }
       const result = await publishPage({ ...a, name, html, files, visibility: "private" }, c, true);
       return result.isError ? result : { ...result, content: `Artifact name: ${name}. ${result.content}` };

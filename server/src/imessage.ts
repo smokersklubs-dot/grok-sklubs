@@ -34,7 +34,7 @@
 import { randomUUID } from "node:crypto";
 import { getLive } from "./bus.js";
 import { onTurnEvent } from "./agent/loop.js";
-import { assertPublicUrl, BlockedAddressError, guardedFetch } from "./net.js";
+import { assertPublicUrl, BlockedAddressError, guardedFetch } from "./net.js"; import { ANSWER_BYTES, firstBytes, firstText } from "./textdecode.js";
 import { newLinkCode, onApproved, type ContactRecord } from "./channelaccess.js";
 import { answerApproval, groupSaid, ownerMessage, ownerWindowOf, registerContactSink, splitMessage, strangerMessage, type Sink } from "./channelrelay.js";
 import { registerGroupSink } from "./channelgroups.js";
@@ -94,7 +94,7 @@ async function rest<T = any>(botId: string, s: Loaded, method: string, pathName:
     if (err instanceof ImessageError) throw err;
     throw new ImessageError("Could not reach the iMessage service ({why}).", { why: new URL(s.info.service).host });
   });
-  const text = await res.text().catch(() => "");
+  const text = await firstText(res, ANSWER_BYTES).catch(() => "");
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok || (typeof data?.status === "number" && data.status >= 400)) {
@@ -185,7 +185,7 @@ const COMMANDS: Record<string, "tasks" | "status" | "stop" | "usage" | "memory" 
 const YES = new Set(["oui", "o", "yes", "y", "si", "sí", "ja", "sim", "是", "好"]);
 const NO = new Set(["non", "n", "no", "nein", "não", "nao", "否", "不"]);
 const answerWord = (text: string): boolean | null => {
-  const w = text.trim().toLowerCase().replace(/[.!。！\s]+$/u, "");
+  const w = text.trim().toLowerCase().replace(/(?<![.!。！\s])[.!。！\s]+$/u, "");
   return YES.has(w) ? true : NO.has(w) ? false : null;
 };
 
@@ -209,7 +209,7 @@ async function download(botId: string, s: Loaded, a: BbAttachment): Promise<Buff
   const res = await guardedFetch(url, { privateOrigin: privateOriginOf(botId, s.info), signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new ImessageError(`file ${res.status}`);
   if (Number(res.headers.get("content-length") ?? 0) > MAX_DOWNLOAD) throw new RangeError("too large");
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_DOWNLOAD + 1);
   if (bytes.length > MAX_DOWNLOAD) throw new RangeError("too large");
   return bytes;
 }
@@ -388,7 +388,7 @@ export const imessage = {
       const res = await guardedFetch(`${service}/api/v1/ping?password=${encodeURIComponent(password)}`, {
         privateOrigin: origin, signal: AbortSignal.timeout(15_000),
       });
-      const text = await res.text().catch(() => "");
+      const text = await firstText(res).catch(() => "");
       try { ping = text ? JSON.parse(text) : null; } catch { ping = null; }
       if (!res.ok || ping?.status !== 200) throw new ImessageError("This address does not answer like a BlueBubbles server ({why}).", { why: `HTTP ${res.status}` }, res.status);
     } catch (err) { reach(err); }

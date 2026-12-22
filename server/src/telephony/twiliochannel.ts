@@ -132,7 +132,7 @@ export async function smsInbound(p: Record<string, string>): Promise<string> {
   const loc = users.localeOf(userId);
   const bot = bots.byId(line.botId);
   phoneLog.add(userId, { botId: line.botId, channel: "sms", direction: "in", kind: "message", peer: from, line: to, status: "received", sid: p.MessageSid, purpose: clip(body, 120) });
-  const word = body.toLowerCase().replace(/[.!]+$/, "").trim();
+  const word = body.toLowerCase().replace(/(?<![.!])[.!]+$/, "").trim();
   if (STOP_WORDS.has(word)) {
     optOuts.add(userId, "sms", from);
     audit(userId, "channel", `SMS opt-out (STOP) from ${from}`);

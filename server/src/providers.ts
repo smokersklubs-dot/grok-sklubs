@@ -2,10 +2,11 @@ import { connectors } from "./connectors.js";
 import { computerKind, workspaceOf } from "./computer.js";
 import { q } from "./db.js";
 import { meterOperatorUse, operatorBlock, operatorKeysAllowed, runningUsd, unitEstimate } from "./hosted.js";
+import { dropTags } from "./htmlscan.js";
 import { tr } from "./i18n.js";
 import { linuxExec } from "./linux.js";
 import { nativeRoute, nativeSearch } from "./nativesearch.js";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { reachAvailable, reachSubtitles, reachWebSearch } from "./reach.js";
 import { unseal } from "./auth.js";
 import type { Connector, Locale, ProviderAttempt } from "./shared.js";
@@ -143,8 +144,8 @@ async function brave(query: string, token: string, signal?: AbortSignal): Promis
   const res = await guardedFetch(`${braveBase()}/res/v1/web/search?q=${encodeURIComponent(query)}&count=8`, { headers: { accept: "application/json", "x-subscription-token": token }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000) });
   if (res.status === 422 || res.status === 400) throw new ProviderFailure(`Brave refused the query (${res.status})`, true);
   if (!res.ok) throw new ProviderFailure(`Brave answered ${res.status}`);
-  const data = (await res.json()) as { web?: { results?: { title?: string; url?: string; description?: string }[] } };
-  return (data.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.description ?? "").replace(/<[^>]+>/g, "") }));
+  const data = (await firstJson(res)) as { web?: { results?: { title?: string; url?: string; description?: string }[] } };
+  return (data.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: dropTags(r.description ?? "", "") }));
 }
 /** The user's own Brave key, saved in the vault and bound to the Brave API host. */
 function braveVaultKey(userId: string): string | null {
@@ -176,7 +177,7 @@ export function searchProviders(): Provider<SearchArgs, WebHit[]>[] {
         // SearXNG's JSON API: GET /search?q=…&format=json (https://docs.searxng.org/dev/search_api.html).
         const res = await guardedFetch(`${process.env.SEARXNG_URL!.replace(/\/$/, "")}/search?q=${encodeURIComponent(a.query)}&format=json`, { headers: { accept: "application/json" }, signal: c.signal ? AbortSignal.any([c.signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000) });
         if (!res.ok) throw new ProviderFailure(`SearXNG answered ${res.status}`);
-        const data = (await res.json()) as { results?: { title?: string; url?: string; content?: string }[] };
+        const data = (await firstJson(res)) as { results?: { title?: string; url?: string; content?: string }[] };
         return (data.results ?? []).filter((r) => r.url).slice(0, 8).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: r.content ?? "" }));
       },
     },

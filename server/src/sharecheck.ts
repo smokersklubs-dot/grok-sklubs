@@ -1,4 +1,4 @@
-import { q } from "./db.js";
+import { q } from "./db.js"; import { addressesIn } from "./htmlscan.js";
 import { tr } from "./i18n.js";
 import { findSecrets, type Locale } from "./shared.js";
 import type { ShareFinding, ShareFindingKind } from "./sharechecktypes.js";
@@ -44,12 +44,11 @@ const RUN = 8;
 const fold = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export const words = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(?<![\w+@.])(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{1,4}\)?[\s.-]?){2,6}\d{2,4}(?![\w@])/g;
 const IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g;
 const CARD = /\b(?:\d[ -]?){12,18}\d\b/g;
 const INTERNAL = /\b(?:strictement confidentiel|confidentiel|usage interne|interne uniquement|ne pas diffuser|ne pas transmettre|internal only|internal use only|confidential|do not share|do not forward|not for distribution|vertraulich|nur fur den internen gebrauch|nicht weitergeben|confidencial|solo uso interno|uso interno|no difundir|riservato|confidenziale|non divulgare|nao divulgar)\b|内部使用|机密|保密/;
-const AMOUNT = /(?:[€$£]\s?\d|\d[\d\s.,]*\s?(?:€|eur\b|euros?\b|\$|usd\b|dollars?\b)|\b\d[\d\s.,]*\s?(?:tokens?|credits?|credits)\b)/i;
+const AMOUNT = /(?:[€$£]\s?\d|(?<!\d[\s.,]*)\d[\d\s.,]*\s?(?:€|eur\b|euros?\b|\$|usd\b|dollars?\b)|(?<!\b\d+[\s.,]+)\b\d[\d\s.,]*\s?(?:tokens?|credits?|credits)\b)/i;
 const COST_WORDS = /\b(?:cout|couts|coute|coutent|cost|costs|depense|depenses|depenserai|spent|spend|spending|budget|facture|facturation|invoice|marge|margin|salaire|salary|tarif interne|prix d'achat|purchase price|kosten|ausgaben|gasto|gastos|costo|costi|custo|custos|成本|花费|预算)\b/;
 
 function luhn(digits: string): boolean {
@@ -84,7 +83,7 @@ function spans(text: string, ctx: ShareContext): Span[] {
   const said = (v: string) => knownCompact.includes(v.replace(/[\s-]/g, "").toLowerCase());
   for (const m of text.matchAll(IBAN)) if (/\d{6,}/.test(m[0].replace(/\s/g, "")) && !said(m[0])) add("iban", m.index ?? 0, m[0]);
   for (const m of text.matchAll(CARD)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d) && !said(d)) add("card", m.index ?? 0, m[0]); }
-  for (const m of text.matchAll(EMAIL)) if (!knownFold.includes(m[0].toLowerCase())) add("email", m.index ?? 0, m[0]);
+  for (const m of addressesIn(text)) if (!knownFold.includes(m[0].toLowerCase())) add("email", m.index ?? 0, m[0]);
   for (const m of text.matchAll(PHONE)) {
     const d = m[0].replace(/\D/g, "");
     if (d.length < 9 || d.length > 15) continue;
@@ -127,7 +126,7 @@ class Quotes {
 /** Sentences (and lines) with their place in the text. */
 function sentences(text: string): { start: number; end: number; text: string }[] {
   const out: { start: number; end: number; text: string }[] = [];
-  const re = /[^\n.!?。！？]+(?:[.!?。！？]+|$)/g;
+  const re = /(?<![^\n.!?。！？])[^\n.!?。！？]+(?:[.!?。！？]+|$)/g;
   for (const m of text.matchAll(re)) { if (m[0].trim()) out.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, text: m[0] }); }
   return out;
 }

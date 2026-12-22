@@ -48,7 +48,7 @@ export function registerSecurityRoutes(api: Hono<any>) {
     if (b.floorSecondFactor !== undefined && typeof b.floorSecondFactor !== "boolean") fail(400, "floorSecondFactor must be true or false.");
     if (b.netAlerts !== undefined && typeof b.netAlerts !== "boolean") fail(400, "netAlerts must be true or false.");
     if (b.floorSecondFactor === true && !cur.floorSecondFactor && !hasFloorFactor(user.id)) fail(409, "Turn on two-factor sign-in (Settings → Account) or add a passkey first.");
-    if (b.floorSecondFactor === false && cur.floorSecondFactor && hasFloorFactor(user.id) && !checkFloorFactor(user.id, b.code, "floor-off")) fail(401, "Type the current code of your two-factor app (or use your passkey) to turn this off.");
+    if (b.floorSecondFactor === false && cur.floorSecondFactor && hasFloorFactor(user.id) && !checkFloorFactor(user.id, b.code, "floor-off")) fail(403, "Type the current code of your two-factor app (or use your passkey) to turn this off.");
     return c.json({ settings: securitySettings.set(user.id, { floorSecondFactor: b.floorSecondFactor, netAlerts: b.netAlerts }), twoFactor: twoFactorOn(user.id), passkey: hasPasskey(user.id) });
   });
   api.get("/security/browser", async (c) => {
