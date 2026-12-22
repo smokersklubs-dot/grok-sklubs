@@ -1,5 +1,6 @@
 import { unseal } from "./auth.js";
 import { q } from "./db.js";
+import { freeServiceAccepted, registerFreeService, requireFreeService } from "./freeservice.js";
 import { accessOf, hostedMode, hostedSettings, HostedStopError, operatorBlock, operatorPaid, suspended } from "./hosted.js";
 import { byLocale, type LocaleTexts } from "./lang/index.js";
 import { ProviderError, setFreeRoute, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
@@ -139,13 +140,16 @@ export class FreeQuotaError extends Error {
 // ── Who may use it ───────────────────────────────────────────────────────────────────────────────────────────────
 const ownRow = (userId: string) => q.get<{ id: string; key_enc: string | null }>("SELECT id, key_enc FROM user_providers WHERE user_id = ? AND preset = 'openrouter' AND key_enc IS NOT NULL ORDER BY created_at LIMIT 1", userId);
 const ownKey = (userId: string): string | null => { const r = ownRow(userId); return r?.key_enc ? unseal(r.key_enc) : null; };
+/** The server's own key serves free models at all: a key, and a daily share above 0. */
+export const sharedModelsOn = () => !!serverKey() && dailyCap() > 0;
 /** The server's key may serve this account: free plan (or hosted mode off), a key, a share above 0. */
 export function sharedAllowed(userId: string): boolean {
-  if (!serverKey() || dailyCap() <= 0) return false;
+  if (!sharedModelsOn()) return false;
   if (!hostedMode()) return true;
   const a = accessOf(userId);
   return a.operator || (a.plan?.kind === "free" && a.sub?.status !== "suspended");
 }
+registerFreeService({ name: "OpenRouter", offeredTo: (userId) => !ownRow(userId) && sharedAllowed(userId) });
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve) => {
   const t = setTimeout(resolve, ms);
@@ -185,9 +189,12 @@ class FreeProvider implements LlmProvider {
    * read for it (llm/imagetext.ts) instead of an error. The router itself picks a model for the request's needs.
    */
   readsImages(model: string) { if (model === FREE_ROUTER) return true; if (!visionFree) void refreshFreeToolModels(); return !!visionFree?.has(model); }
+  /** On the server's key, OpenRouter's free models are an external service the account agrees to first (freeservice.ts). */
+  awaitsAgreement() { return !this.own && !freeServiceAccepted(this.userId, "OpenRouter"); }
   private probe(model: string) { return probeFree(this.userId, this.own, model); }
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     if (hostedMode() && suspended(this.userId)) throw new HostedStopError("suspended", this.userId);
+    if (!this.own) requireFreeService(this.userId, "OpenRouter");
     if (req.probe) return this.probe(req.model);
     if (ID.test(req.model)) await refreshFreePickerModels(this.userId);
     const model = pickFreeModel(req.model, req.tools.length > 0);
@@ -287,9 +294,9 @@ export function freeStopNotice(userId: string): RowBody {
 }
 
 /** Settings → Models: the account's share of the server's free pool (no key, no other account). */
-export function sharedFreeStatus(userId: string): { eligible: boolean; available: boolean; usedToday: number; cap: number; poolRemaining: number | null } {
+export function sharedFreeStatus(userId: string): { eligible: boolean; available: boolean; accepted: boolean; usedToday: number; cap: number; poolRemaining: number | null } {
   const eligible = sharedAllowed(userId);
   const used = usedToday(userId), cap = dailyCap();
-  return { eligible, available: eligible && used < cap && (pool.remaining === null || pool.remaining > 0), usedToday: used, cap, poolRemaining: pool.remaining };
+  return { eligible, accepted: freeServiceAccepted(userId, "OpenRouter"), available: eligible && used < cap && (pool.remaining === null || pool.remaining > 0), usedToday: used, cap, poolRemaining: pool.remaining };
 }
 export const FREE_LINKS = { credits: OPENROUTER_PRESET.creditsUrl, privacy: "https://openrouter.ai/settings/privacy" };

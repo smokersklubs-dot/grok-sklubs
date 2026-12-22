@@ -19,7 +19,7 @@ import { CopyButton, ErrorNote } from "./ui";
 import "./BackupSettings.css";
 
 type Provider = "ovh" | "hetzner" | "scaleway" | "other";
-interface Run { id: string; trigger: "schedule" | "manual"; startedAt: number; finishedAt: number | null; ok: boolean | null; name: string | null; bytes: number | null; files: number | null; durationMs: number | null; error: string | null }
+interface Run { id: string; trigger: "schedule" | "manual"; startedAt: number; finishedAt: number | null; ok: boolean | null; name: string | null; bytes: number | null; files: number | null; durationMs: number | null; error: string | null; missed?: number }
 interface View {
   configured: boolean; enabled: boolean; provider: Provider; endpoint: string; region: string; bucket: string; pathStyle: boolean; prefix: string;
   recipient: string; accessKeyHint: string; hasSecret: boolean; hour: number; timezone: string; keepDaily: number; keepWeekly: number;
@@ -161,6 +161,7 @@ export function BackupSettings() {
                 {last.ok ? t("backup.lastOk", { when: dateTime(last.startedAt), size: fileSize(last.bytes ?? 0), took: duration(last.durationMs ?? 0) }) : t("backup.lastFailed", { when: dateTime(last.startedAt), error: last.error ?? "" })}
               </p>
             ) : <p className="backup-line muted">{t("backup.never")}</p>}
+            {last?.ok && !!last.missed && <p className="small warn-text">{t("backup.missed", { n: last.missed })}</p>}
             {!last?.ok && view.lastOk && <p className="muted small">{t("backup.lastGood", { when: dateTime(view.lastOk.startedAt) })}</p>}
             {view.failures >= 2 && <p className="small warn-text">{t("backup.failures", { n: view.failures })}</p>}
             {view.nextRun && <p className="muted small">{t("backup.next", { when: dateTime(view.nextRun, view.timezone) })}</p>}
@@ -182,7 +183,7 @@ export function BackupSettings() {
                   {view.history.map((h) => (
                     <li key={h.id} className={h.ok ? "is-ok" : h.ok === false ? "is-bad" : ""}>
                       <span>{dateTime(h.startedAt)} · {t(h.trigger === "manual" ? "backup.byHand" : "backup.scheduled")}</span>
-                      <span className="muted small">{h.ok === null ? t("backup.inProgress") : h.ok ? `${fileSize(h.bytes ?? 0)} · ${duration(h.durationMs ?? 0)}` : h.error}</span>
+                      <span className="muted small">{h.ok === null ? t("backup.inProgress") : h.ok ? `${fileSize(h.bytes ?? 0)} · ${duration(h.durationMs ?? 0)}${h.missed ? ` · ${t("backup.missedShort", { n: h.missed })}` : ""}` : h.error}</span>
                     </li>
                   ))}
                 </ul>

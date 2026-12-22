@@ -149,8 +149,8 @@ export interface SessionDeps {
   decide?(approvalId: string, allow: boolean): void;
 }
 
-/** An approval card the call is waiting on: `voice`: it may be answered by voice; `tries`: unclear answers so far. */
-interface PendingApproval { id: string; voice: boolean; tries: number; announcement?: string }
+/** An approval card the call is waiting on: `voice`: it may be answered by voice; `tries`: unclear answers so far. `question`: a question card, answered by the next words like any message. */
+interface PendingApproval { id: string; voice: boolean; tries: number; announcement?: string; question?: boolean }
 
 export interface TranscriptLine { role: "user" | "assistant"; text: string }
 
@@ -177,6 +177,8 @@ export class VoiceSession {
   /** The words of each segment of the sentence being said (a pause cuts it), joined once every segment is transcribed. */
   private readonly heldFinals = new Map<number, { text: string; approval: PendingApproval | null }>();
   private failedFinal = false;
+  /** Gives up the segments of the current group still waiting for the speech service (voice/sttqueue.ts). */
+  private finalsGroup = new AbortController();
   private finalDeadline?: ReturnType<typeof setTimeout>;
   closed = false;
   bargeIns = 0;
@@ -188,6 +190,8 @@ export class VoiceSession {
   /** Per assistant row: sentences and characters already read (a long answer stops after SPOKEN_SENTENCES). */
   private spoken = new Map<number, { n: number; chars: number }>();
   approval: PendingApproval | null = null;
+  /** Question cards already said out loud. */
+  private readonly asked = new Set<string>();
   private approvalAtStart: PendingApproval | null = null;
   /** Latency of each turn, step by step (voice/latency.ts). */
   readonly timer: TurnTimer;
@@ -302,7 +306,7 @@ export class VoiceSession {
       if (fast && (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 2.5)) return;
       const request = this.previewRequest = new AbortController();
       const epoch = this.epoch, utterance = this.utterance;
-      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
+      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal, true).then((text) => {
         if (request.signal.aborted || !text || this.closed || this.muted || epoch !== this.epoch || this.utterance !== utterance || !this.vad.isSpeaking) return;
         const partial = text.slice(-1024);
         this.json({ type: "partial", text: partial });
@@ -322,6 +326,8 @@ export class VoiceSession {
     this.pendingFinals.clear();
     this.heldFinals.clear();
     this.failedFinal = false;
+    this.finalsGroup.abort();
+    this.finalsGroup = new AbortController();
     clearTimeout(this.finalDeadline);
     this.finalDeadline = undefined;
   }
@@ -349,8 +355,10 @@ export class VoiceSession {
     }
     this.pendingFinals.add(utterance);
     let text = "";
-    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); this.timer.mark("stt"); }
+    const group = this.finalsGroup.signal;
+    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE), AbortSignal.any([group, AbortSignal.timeout(30_000)]))).trim(); this.timer.mark("stt"); }
     catch (err) {
+      if (group.aborted) return; // given up with its group (Stop, mute, too late): already said, or nothing to say
       if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
       else if (!current()) {
         // A member's superseded segment is simply dropped: it must not stay pending and hold back every later sentence.
@@ -405,6 +413,7 @@ export class VoiceSession {
     if (approval !== this.approval) {
       if (clearYesNo(text)) return;
     } else if (this.answerApproval(text)) return;
+    if (this.approval?.question) this.approval = null; // these words are the answer: the bot works again
     this.awaitingReply = true;
     this.askedAt = Date.now();
     this.answered = false;
@@ -440,10 +449,18 @@ export class VoiceSession {
   /** L154: an approval card of this conversation is waiting (or was answered: `gone`). The call says it once. */
   approvalAsked(id: string, title: string, voice: boolean) {
     if (this.closed || this.approval?.id === id || !this.d.phrases) return;
-    this.approval = { id, voice: voice && !!this.d.decide, tries: 0 };
+    const byVoice = voice && !!this.d.decide;
+    this.waitFor({ id, voice: byVoice, tries: 0, announcement: this.d.phrases.say(byVoice ? "ask" : "onScreen", { title: speakableText(title).slice(0, 160) }) });
+  }
+  /** A question card of this conversation, said once. `onScreen`: it has to be read (what cannot be undone, a plan, several questions). */
+  questionAsked(id: string, question: string, onScreen: boolean) {
+    if (this.closed || this.asked.has(id) || !this.d.phrases || (this.approval && !this.approval.question)) return;
+    this.asked.add(id);
+    this.waitFor({ id, voice: false, tries: 0, question: true, announcement: this.d.phrases.say(onScreen ? "questionOnScreen" : "question", { title: speakableText(question).slice(0, 240) }) });
+  }
+  private waitFor(card: PendingApproval) {
+    this.approval = card;
     this.answered = true; // the bot waits for the user: no « je travaille encore » meanwhile
-    const t = speakableText(title).slice(0, 160);
-    this.approval.announcement = this.d.phrases.say(this.approval.voice ? "ask" : "onScreen", { title: t });
     this.announceApproval();
   }
   private announceApproval() {
@@ -515,6 +532,13 @@ export class VoiceSession {
       this.speak(say);
     }
     if (!streaming) { this.buffers.delete(seq); this.silenced.add(seq); this.cursor.delete(seq); this.spoken.delete(seq); }
+  }
+
+  /** The rest of this reply is not read out (telephony/phoneline.ts: it quotes something private); what was said stays said. */
+  hush(seq: number) {
+    this.silenced.add(seq);
+    this.buffers.delete(seq); this.cursor.delete(seq); this.spoken.delete(seq);
+    this.awaitingReply = false;
   }
 
   /** One native queue handles streamed pieces and whole-file providers in sentence order. */
@@ -624,6 +648,12 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
         const c = r.body.card;
         if (c.status === "pending") session.approvalAsked(c.approvalId, c.title, voiceApprovable(c, !member));
         else session.approvalGone(c.approvalId);
+        continue;
+      }
+      if (r.body.kind === "card" && r.body.card.type === "question" && r.seq > startSeq) {
+        const c = r.body.card;
+        if (c.status === "pending") session.questionAsked(`q${r.seq}`, c.question, !!(c.irreversible || c.plan || c.questions?.length));
+        else session.approvalGone(`q${r.seq}`);
         continue;
       }
       if (r.seq <= startSeq || r.body.kind !== "message" || r.body.role !== "assistant") continue;

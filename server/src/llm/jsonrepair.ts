@@ -11,7 +11,7 @@
  */
 export function repairJson(text: string): Record<string, unknown> | null {
   if (typeof text !== "string" || !text.trim() || text.length > 2_000_000) return null;
-  let s = text.trim().replace(/^```[a-z]*\s*/i, "").replace(/\s*```$/, "");
+  let s = text.trim().replace(/^```[a-z]*\s*/i, "").replace(/(?<!\s)\s*```$/, "");
   const start = s.indexOf("{");
   if (start < 0) return null;
   s = s.slice(start);
@@ -58,7 +58,7 @@ export function repairJson(text: string): Record<string, unknown> | null {
   // Cut short: close the open string, drop a dangling comma or key, then close what is open.
   if (quote) out += '"';
   if (!done) {
-    out = out.replace(/,\s*$/, "").replace(/,?\s*"[^"]*"\s*:\s*$/, "").replace(/:\s*$/, ": null");
+    out = out.replace(/,\s*$/, "").replace(/(?:,\s*|(?<!\s)\s*)"[^"]*"\s*:\s*$/, "").replace(/:\s*$/, ": null");
     while (stack.length) out += stack.pop();
   }
   return tryParse(out);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { relTime } from "../lib/format";
+import { promptPartTitle } from "../lib/promptparts";
 import { ErrorNote, Loading } from "./ui";
 import "./JournalWhy.css";
 
@@ -42,7 +43,7 @@ export function JournalWhy({ id }: { id: number }) {
               <details>
                 <summary>{t("journal.why.knew", { name: w.entry.botName, n: w.knew.notes.length, parts: w.knew.parts.length })}</summary>
                 {w.knew.notes.length > 0 ? <ul className="journal-why-notes">{w.knew.notes.map((n, i) => <li key={i}>{n}</li>)}</ul> : <p className="muted small">{t("journal.why.noNotes")}</p>}
-                <p className="muted small">{t("journal.why.parts")} {w.knew.parts.map((p) => p.title).join(" · ")}</p>
+                <p className="muted small">{t("journal.why.parts")} {w.knew.parts.map((p) => promptPartTitle(p.title, t)).join(" · ")}</p>
               </details>
             ) : <p className="muted small">{t("journal.why.noSnapshot")}</p>}
           </>

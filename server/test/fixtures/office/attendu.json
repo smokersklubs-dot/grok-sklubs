@@ -1,0 +1,382 @@
+{
+ "ventes.xlsx": {
+  "kind": "xlsx",
+  "macros": false,
+  "sheets": [
+   {
+    "name": "Ventes & retours",
+    "rows": [
+     [
+      "Produit",
+      "Quantité",
+      "Prix",
+      "Payé",
+      "Date",
+      "Note"
+     ],
+     [
+      "Article 1 <n°1>",
+      "1",
+      "1.25",
+      "FALSE",
+      "46024"
+     ],
+     [
+      "Article 2 <n°2>",
+      "2",
+      "2.5",
+      "TRUE",
+      "46025"
+     ],
+     [
+      "Article 3 <n°3>",
+      "3",
+      "3.75",
+      "FALSE",
+      "46026",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 4 <n°4>",
+      "4",
+      "5",
+      "TRUE",
+      "46027"
+     ],
+     [
+      "Article 5 <n°5>",
+      "5",
+      "6.25",
+      "FALSE",
+      "46028"
+     ],
+     [
+      "Article 6 <n°6>",
+      "6",
+      "7.5",
+      "TRUE",
+      "46029",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 0 <n°7>",
+      "7",
+      "8.75",
+      "FALSE",
+      "46030"
+     ],
+     [
+      "Article 1 <n°8>",
+      "8",
+      "10",
+      "TRUE",
+      "46031"
+     ],
+     [
+      "Article 2 <n°9>",
+      "9",
+      "11.25",
+      "FALSE",
+      "46032",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 3 <n°10>",
+      "10",
+      "12.5",
+      "TRUE",
+      "46033"
+     ],
+     [
+      "Article 4 <n°11>",
+      "11",
+      "13.75",
+      "FALSE",
+      "46034"
+     ],
+     [
+      "Article 5 <n°12>",
+      "12",
+      "15",
+      "TRUE",
+      "46035",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 6 <n°13>",
+      "13",
+      "16.25",
+      "FALSE",
+      "46036"
+     ],
+     [
+      "Article 0 <n°14>",
+      "14",
+      "17.5",
+      "TRUE",
+      "46037"
+     ],
+     [
+      "Article 1 <n°15>",
+      "15",
+      "18.75",
+      "FALSE",
+      "46038",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 2 <n°16>",
+      "16",
+      "20",
+      "TRUE",
+      "46039"
+     ],
+     [
+      "Article 3 <n°17>",
+      "17",
+      "21.25",
+      "FALSE",
+      "46040"
+     ],
+     [
+      "Article 4 <n°18>",
+      "18",
+      "22.5",
+      "TRUE",
+      "46041",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 5 <n°19>",
+      "19",
+      "23.75",
+      "FALSE",
+      "46042"
+     ],
+     [
+      "Article 6 <n°20>",
+      "20",
+      "25",
+      "TRUE",
+      "46043"
+     ],
+     [
+      "Article 0 <n°21>",
+      "21",
+      "26.25",
+      "FALSE",
+      "46044",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 1 <n°22>",
+      "22",
+      "27.5",
+      "TRUE",
+      "46045"
+     ],
+     [
+      "Article 2 <n°23>",
+      "23",
+      "28.75",
+      "FALSE",
+      "46046"
+     ],
+     [
+      "Article 3 <n°24>",
+      "24",
+      "30",
+      "TRUE",
+      "46047",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 4 <n°25>",
+      "25",
+      "31.25",
+      "FALSE",
+      "46048"
+     ],
+     [
+      "Article 5 <n°26>",
+      "26",
+      "32.5",
+      "TRUE",
+      "46049"
+     ],
+     [
+      "Article 6 <n°27>",
+      "27",
+      "33.75",
+      "FALSE",
+      "46050",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [
+      "Article 0 <n°28>",
+      "28",
+      "35",
+      "TRUE",
+      "46023"
+     ],
+     [
+      "Article 1 <n°29>",
+      "29",
+      "36.25",
+      "FALSE",
+      "46024"
+     ],
+     [
+      "Article 2 <n°30>",
+      "30",
+      "37.5",
+      "TRUE",
+      "46025",
+      "livré le \"matin\"\net l'après-midi"
+     ],
+     [],
+     [
+      "",
+      "465"
+     ],
+     [],
+     [
+      "fusion",
+      "",
+      ""
+     ],
+     [],
+     [],
+     [],
+     [],
+     [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "loin"
+     ]
+    ],
+    "totalRows": 34,
+    "truncated": false
+   },
+   {
+    "name": "Vide",
+    "rows": [],
+    "totalRows": 0,
+    "truncated": false
+   },
+   {
+    "name": "Été 日本",
+    "rows": [
+     [],
+     [],
+     [
+      "",
+      "",
+      "  espaces  "
+     ],
+     [],
+     [
+      "12345678901234",
+      "😀 & é"
+     ]
+    ],
+    "totalRows": 2,
+    "truncated": false
+   }
+  ]
+ },
+ "lettre.docx": {
+  "kind": "docx",
+  "macros": false,
+  "blocks": [
+   {
+    "type": "heading",
+    "level": 1,
+    "text": "Lettre d'essai"
+   },
+   {
+    "type": "heading",
+    "level": 1,
+    "text": "Première partie"
+   },
+   {
+    "type": "paragraph",
+    "text": "Bonjour Camille,\tvoici <la suite> & « fin ».\nLigne deux."
+   },
+   {
+    "type": "paragraph",
+    "text": "Un point"
+   },
+   {
+    "type": "heading",
+    "level": 2,
+    "text": "Un tableau"
+   },
+   {
+    "type": "table",
+    "rows": [
+     [
+      "L0C0 é\nsuite",
+      "L0C1 é",
+      "L0C2 é"
+     ],
+     [
+      "L1C0 é",
+      "L1C1 é\nsuite",
+      "L1C2 é"
+     ],
+     [
+      "L2C0 é",
+      "L2C1 é",
+      "L2C2 é\nsuite"
+     ]
+    ]
+   },
+   {
+    "type": "paragraph",
+    "text": "Après le tableau."
+   }
+  ]
+ },
+ "reunion.pptx": {
+  "kind": "pptx",
+  "macros": false,
+  "slides": [
+   {
+    "n": 1,
+    "title": "Réunion & bilan",
+    "lines": [
+     "Sous-titre"
+    ]
+   },
+   {
+    "n": 2,
+    "title": "Points",
+    "lines": [
+     "Premier <point>",
+     "Deuxième"
+    ]
+   },
+   {
+    "n": 3,
+    "title": "Sans titre",
+    "lines": []
+   },
+   {
+    "n": 4,
+    "title": "Tableau",
+    "lines": [
+     "0-0",
+     "0-1",
+     "1-0",
+     "1-1"
+    ]
+   }
+  ]
+ }
+}

@@ -43,7 +43,7 @@ export function followUpSettings(workspaceId: string): FollowUpSettings {
 /** Line endings, trailing spaces and runs of blank lines tidied; secrets masked; the size checked. */
 export function cleanBrief(raw: unknown): { text: string; masked: number } {
   if (typeof raw !== "string") fail(400, "Write the team brief as text.");
-  const tidy = (raw as string).replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/[ \t]+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const tidy = (raw as string).replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/(?<![ \t])[ \t]+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   if (tidy.length > BRIEF_MAX_CHARS) fail(400, "The team brief is too long (6,000 characters at most).");
   const m = maskSecrets(tidy, "[secret]");
   return { text: m.text, masked: m.secrets.length };

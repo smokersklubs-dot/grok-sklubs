@@ -55,7 +55,7 @@ export function splitTelegram(text: string, max = TG_TEXT_MAX): string[] {
   let reopen = "";
   while (rest.length) {
     const room = max - reopen.length;
-    if (rest.length <= room) { parts.push((reopen + rest).replace(/\s+$/, "")); break; }
+    if (rest.length <= room) { parts.push((reopen + rest).trimEnd()); break; }
     const budget = room - 4; // room for a closing "\n```"
     const window = rest.slice(0, budget);
     let cut = window.lastIndexOf("\n\n");
@@ -70,7 +70,7 @@ export function splitTelegram(text: string, max = TG_TEXT_MAX): string[] {
     const fences = ((reopen + piece).match(/^```/gm) ?? []).length;
     const open = fences % 2 === 1;
     const lang = open ? ((reopen + piece).match(/^```([\w#+.-]*)/gm) ?? []).pop()?.slice(3) ?? "" : "";
-    piece = reopen + piece.replace(/\s+$/, "") + (open ? "\n```" : "");
+    piece = reopen + piece.trimEnd() + (open ? "\n```" : "");
     parts.push(piece);
     reopen = open ? "```" + lang + "\n" : "";
   }

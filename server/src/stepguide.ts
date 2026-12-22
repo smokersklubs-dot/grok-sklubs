@@ -62,6 +62,12 @@ export function doctorSteps(checkId: string, remediation?: string): StepIn[] {
     case "backup.recent": return [
       { title: "Set up automatic backups", detail: "In Settings → Account → Backups: choose where they go and switch them on.", check: "backup.ready", open: "account" }, checkLine(checkId)];
     case "disk.free": return [{ title: "Free some disk space", detail: "Delete old files you no longer need, or empty the bots' trash in Settings.", check: "self", open: "team" }, checkLine(checkId)];
+    // L189 (doctor.ts): with a remediation, the firewall is missing; without, no computer was awake to look at it from.
+    case "net.bots_wall": return remediation ? [
+      { title: "Copy the firewall script to the server", detail: "Copy deploy/bots-firewall.sh into a folder of the server that stays there, for example /opt/sklubot-firewall/deploy: it is read again at every start.", check: "self" },
+      { title: "Put the firewall in place", detail: "On the server itself (not in a container), as administrator, in the folder that holds « deploy »:", command: remediation, check: "self" },
+      checkLine(checkId)] : [
+      { title: "Switch on a bot's computer", detail: "Open the screen of one of your bots, or ask it to open a web page: the check looks from a computer that is on.", check: "self" }, checkLine(checkId)];
     default: return [
       remediation ? { title: "Do what the Docteur says", detail: "Type this on the machine that runs Sklubot:", command: remediation, check: "self" } : { title: "Do what the Docteur says", detail: "Follow the steps in order; « Vérifier » tells you when it is fixed.", check: "self" },
       ...(/^(fs\.|auth\.|net\.|exec\.|data\.)/.test(checkId) ? [RESTART] : []), checkLine(checkId)];

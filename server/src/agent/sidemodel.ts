@@ -1,7 +1,7 @@
 import { config } from "../config.js";
 import { modelAvailable, resolveModel } from "../llm/index.js";
 import { clip, type BotRecord } from "../store.js";
-import { record } from "../usage.js";
+import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { isEngineRef } from "./engine.js";
 import { modeModels, modeOf } from "./modelmodes.js";
 
@@ -53,7 +53,7 @@ export function sideModelRef(bot: Pick<BotRecord, "id" | "userId" | "model">): s
 export async function sideAsk(bot: Pick<BotRecord, "id" | "userId" | "model">, ref: string, system: string, prompt: string, o: { maxTokens?: number; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string> {
   const { provider, model } = resolveModel(ref, bot.userId);
   const signal = AbortSignal.any([AbortSignal.timeout(o.timeoutMs ?? 120_000), ...(o.signal ? [o.signal] : [])]);
-  const res = await provider.runTurn({ model, system, tools: [], effort: "low", maxTokens: o.maxTokens ?? 8000, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }], signal });
+  const res = await provider.runTurn({ model, system, tools: [], effort: "low", maxTokens: o.maxTokens ?? 8000, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }], signal, onCut: (c) => recordCut(bot.userId, bot.id, c) });
   record(bot.userId, bot.id, res.model, res.usage);
   return res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("").trim();
 }

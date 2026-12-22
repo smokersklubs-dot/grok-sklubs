@@ -102,10 +102,10 @@ export async function nativeSearch(bot: BotRecord, query: string, signal?: Abort
     throw new ProviderFailure(`${route.provider.label} answered ${res.status}${detail ? `: ${detail}` : ""}`, res.status === 400 || res.status === 422);
   }
   const json = (await res.json().catch(() => null)) as any;
-  // What the call cost in tokens goes on the bot's usage like any model call (the DeepSeek Search API reports none).
+  // What the call cost in tokens goes on the bot's usage like any model call (the DeepSeek Search API reports none), with the provider whose key paid.
   const u = json?.usage;
   const botId = rowScope.getStore()?.botId ?? bot.id;
-  if (u && route.kind !== "deepseek") record(bot.userId, botId, route.model, { inputTokens: Number(u.input_tokens ?? u.prompt_tokens) || 0, outputTokens: Number(u.output_tokens ?? u.completion_tokens) || 0, cachedTokens: 0, ...(typeof u.cost === "number" ? { costUsd: u.cost } : {}) });
+  if (u && route.kind !== "deepseek") record(bot.userId, botId, route.model, { inputTokens: Number(u.input_tokens ?? u.prompt_tokens) || 0, outputTokens: Number(u.output_tokens ?? u.completion_tokens) || 0, cachedTokens: 0, via: route.provider.id, ...(typeof u.cost === "number" ? { costUsd: u.cost } : {}) });
   return route.kind === "deepseek" ? readDeepSeek(json) : route.kind === "responses" ? readResponses(json) : readOpenRouter(json);
 }
 

@@ -115,6 +115,8 @@ export async function acquireShared(botId: string, userId: string): Promise<{ ke
   let notice: QueueNotice | null = null;
   try {
     for (;;) {
+      // Deleted while it waited (with its account, perhaps): it takes none, and none is made for it below.
+      if (!bots.byId(botId)) throw new Error("This bot no longer exists.");
       // Read each time: the owner may add a computer while bots wait.
       const list = sharedComputers.ensure(userId).filter((c) => c.userId === userId);
       const last = lastOf.get(botId);

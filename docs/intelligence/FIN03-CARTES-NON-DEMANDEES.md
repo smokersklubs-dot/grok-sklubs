@@ -5,7 +5,7 @@ conversation une carte qu'il n'a pas demandée et dont le bot n'a pas besoin pou
 Règle écrite dans [AGENTS.md](../../AGENTS.md) (section « Actions dans la conversation », règle 0).
 
 Méthode : chaque type de carte (`web/src/components/Cards.tsx`, 32 types) et chaque fichier du serveur qui ajoute une
-notice au fil (85 fichiers) a été relu, avec son émetteur et ce qui dépend de la réponse.
+notice au fil (88 fichiers après la fusion de main du 22/12) a été relu, avec son émetteur et ce qui dépend de la réponse.
 État : **codé et testé hors ligne**. Pas encore vérifié avec un modèle réel ni sur téléphone en préprod.
 
 ## Ce qui reste (le bot a besoin de vous, ou vous l'avez demandé)

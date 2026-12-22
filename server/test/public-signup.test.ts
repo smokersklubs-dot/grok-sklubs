@@ -163,6 +163,16 @@ test("disposable addresses are refused (and allowed again with DISPOSABLE_EMAIL_
   delete process.env.DISPOSABLE_EMAIL_BLOCK;
 });
 
+test("an address that already has an account goes through the same protections as any other before the form answers", async () => {
+  const ip = "192.0.2.40", ask = (email: string, turnstileToken?: string) => call("POST", "/auth/signup", { body: { email, password: "password-123", ...(turnstileToken ? { turnstileToken } : {}) }, ip });
+  const known = await ask("owner@example.test"), unknown = await ask("nobody-yet@example.org");
+  assert.deepEqual([known.status, known.json], [unknown.status, unknown.json]);
+  assert.equal(known.json.code, "turnstile");
+  // The person who forgot they had an account is still told so, once the anti-robot check passed.
+  assert.equal((await ask("owner@example.test", "t")).status, 409);
+  assert.equal((await ask("owner@example.test", "t")).status, 403, "counted like any other attempt (SIGNUP_PER_IP)");
+});
+
 test("rate limits: SIGNUP_PER_IP attempts per address, then a refusal; another address goes on; SIGNUP_GLOBAL caps everyone", async () => {
   const ip = "192.0.2.10";
   const codes: number[] = [];
@@ -214,7 +224,9 @@ test("with SMTP: a held account — link valid until its deadline (hashed, singl
   const token2 = /\?verify_email=([A-Za-z0-9_-]+)/.exec(mail2.text)![1];
   assert.equal(q.get<{ expires_at: number }>("SELECT expires_at FROM email_verifications WHERE user_id = ?", id)!.expires_at, created + 5 * 3_600_000, "a resend does not extend the deadline");
   assert.equal((await call("POST", "/auth/verify-email", { body: { token } })).status, 400, "the replaced link");
-  assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2 }, cookie: "" })).status, 200);
+  // On another device the account's password goes with the link (address-proof.test.ts).
+  assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2 }, cookie: "" })).status, 403);
+  assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2, password: "password-123" }, cookie: "" })).status, 200);
   assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2 } })).status, 400, "single use");
   assert.equal(ps.emailGateBlocks(id), false);
   const me = await call("GET", "/me", { cookie: dana.cookie });

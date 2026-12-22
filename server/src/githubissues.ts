@@ -12,6 +12,7 @@ import { screen } from "./pastedsecrets.js";
 import { structuredGithubReplies } from "./githubreplies.js";
 import { parseReview } from "./peerreview.js";
 import { pushLater } from "./push.js";
+import { shares } from "./workspaces.js";
 import { draftNumber, verifyPublishedDraft } from "./githubpublished.js";
 import {
   validRepo,
@@ -70,7 +71,7 @@ function approvedHash(job: Job) {
 }
 function enforceOwner(j: Job) {
   const bot = safeBot(j.owner, j.bot);
-  if (!bot || bot.generation !== j.generation || q.get("SELECT 1 FROM bot_shares WHERE bot_id=?", j.bot))
+  if (!bot || bot.generation !== j.generation || shares.of(j.bot))
     throw Error("La discussion privée d’origine a changé.");
   return bot;
 }
@@ -146,7 +147,7 @@ export function createIssueJob(
 ) {
   if (!validRepo(repo) || !Number.isSafeInteger(issue) || issue < 1 || issue > 2147483647)
     throw Error("Lien du ticket GitHub invalide.");
-  if (q.get("SELECT 1 FROM bot_shares WHERE bot_id=?", bot.id))
+  if (shares.of(bot.id))
     throw Error("Choisis une discussion privée pour cette mission.");
   if (inThread !== 0) {
     const parent =

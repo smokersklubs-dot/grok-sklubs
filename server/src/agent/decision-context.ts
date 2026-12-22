@@ -21,6 +21,24 @@ type Brief = { id: string; helpers: string; goal: string; deadline: number | nul
 const PROGRESS = /^(?:(?:et |alors |dis moi )?(?:ou (?:en (?:est-on|es-tu|sommes-nous)|ca en est|on en est|tu en es)|(?:tu en es|t'en es|on en est) ou|la suite|continue|des nouvelles|point d'avancement|c'est fini|c'est termine)|(?:avancement|progression|statut|(?:any |what's the )?(?:progress|update|updates|status|status update))(?: #?\d+)?|keep going|go on|weiter|stand|continua|avance|avanzamento|andamento|进度|怎么样了|继续|進捗|続けて|التقدم|जारी रखो)$/u;
 const CHANGE = /\b(?:finalement|plutot|corrig\w*|correction|remplace|au lieu|en fait|desormais|actually|instead|change|replace|statt|korrigier\w*|andern|en vez|cambia|modifica|invece|alterar|em vez)\b|更正|修改|改成|改为|変更|訂正|تصحيح|بدلا|बदलो|सुधार/u;
 const CONSTRAINT = /\b(?:garde|uniquement|sans|ne plus|nouve(?:au|lle)|quantite|tarif|prix|budget|echeance|delai|keep|without|only|quantity|price|deadline|menge|preis|cantidad|precio|quantita|prezzo|quantidade|preco)\b|数量|价格|不要|保留|価格|الكمية|السعر|मात्रा|कीमत|^\d[\d .,]*$/u;
+// « Super, garde-le comme ça », « En fait c'est parfait », « ne change rien »: the owner agrees, word for word like a change.
+const GLAD = "(?:merci|super|parfait|genial|nickel|top|ok|oui|d'accord|bravo|tres bien|excellent|impeccable|beaucoup|bien|thanks|thank you|great|perfect|nice|yes|good)";
+const AGREES = new RegExp(`^(?:${GLAD} )*(?:(?:en fait|finalement|actually) )?(?:(?:garde|laisse|gardez|laissez|keep|leave)(?:[ -](?:le|la|les|tout|it|this|that|everything))? (?:comme (?:ca|cela)|tel quel|telle quelle|as is|like this)|(?:ne )?(?:change|changez|touche|touchez|modifie|modifiez)(?: a)?(?: plus)? rien|(?:don't|do not) change anything|(?:c'est|it's|it is) (?:tres |vraiment |tout a fait )?${GLAD})?(?: ${GLAD})*$`);
+// « Quel est le prix total ? » asks; « Pourquoi pas 40 € ? » proposes.
+const ASKS = /^(?:(?:et|alors|mais|au fait|dis moi) )?(?:quel(?:le)?s?|combien|quand|pourquoi(?! pas)|comment|what(?! (?:about|if))|how (?:much|many|long)|when|why(?! not)|which|where)\b/u;
+const REQUEST = /^(?:(?:et|puis|aussi) )*(?:ajoute|rajoute|enleve|retire|supprime|ajoutez|enlevez|retirez|supprimez|add|remove|delete)\b/u;
+/** 2 a change, 1 a constraint, 0 neither (thanks, agreement, a question about the result). Sentence by sentence. */
+function weight(text: string): number {
+  let most = 0;
+  for (const part of text.split(/(?<=[.!?…])\s+|\n+/u)) {
+    let key = normalize(part);
+    if (!key || AGREES.test(key)) continue;
+    key = key.replace(new RegExp(`^(?:${GLAD} )+`), "");
+    const n = CHANGE.test(key) ? 2 : part.trim().endsWith("?") && ASKS.test(key) ? 0 : CONSTRAINT.test(key) || REQUEST.test(key) ? 1 : 0;
+    most = Math.max(most, n);
+  }
+  return most;
+}
 const control = (s: string) => /^(?:\/|trait(?:e|er) (?:ça|ca|cela) (?:après|apres)\s*:)/i.test(s.trim());
 
 /** Only the conversation explicitly launched for this owner's mission. Never a broad "most recent link". */
@@ -56,7 +74,7 @@ function* ownerChanges(g: Scope) {
     if (!words) continue;
     const key = normalize(words);
     if (!row.edit && key.length <= 60 && PROGRESS.test(key)) continue;
-    yield { ...row, text: words, priority: row.edit || CHANGE.test(key) ? 2 : CONSTRAINT.test(key) ? 1 : 0 };
+    yield { ...row, text: words, priority: row.edit ? 2 : weight(filter(row.text)) };
   }
 }
 

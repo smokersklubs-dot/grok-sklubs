@@ -368,25 +368,35 @@ test("totp: RFC 6238 test vectors, otpauth URIs, and totp_code only on the bound
   assert.deepEqual([created.json.item.kind, created.json.item.digits, created.json.item.period], ["totp", 6, 30]);
   assert.equal((await call("POST", "/vault", { kind: "totp", name: "No site", password: "GEZDGNBV" })).status, 400);
 
+  // The server types the code itself, into the focused field of the bound site: the model only learns that it was typed.
+  const typed: string[] = [];
+  const type0 = screen.type;
+  screen.type = async (_b, _u, text) => { typed.push(text); return { base64: "", width: 1, height: 1 } as any; };
   screen.read = async () => ({ title: "Login", url: "https://login.acme.example/2fa", text: "" });
   await say(bot, 'call totp_code {"item": "Acme 2FA"}');
-  const r = await replied(bot, "Current code for Acme 2FA");
-  const code = /: (\d{6}) /.exec((r.body as any).text)![1];
-  // The code changes every 30 s: under load the reply and this check can fall on either side of a change.
+  await replied(bot, "Typed the current code of Acme 2FA");
+  assert.equal(typed.length, 1);
+  // The code changes every 30 s: under load the typing and this check can fall on either side of a change.
   const seedNow = parseTotp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
-  assert.ok([totpNow(seedNow).code, totpNow(seedNow, Date.now() - 30_000).code].includes(code), code);
+  assert.ok([totpNow(seedNow).code, totpNow(seedNow, Date.now() - 30_000).code].includes(typed[0]), typed[0]);
+  const seen = JSON.stringify(await rowsOf(bot.id)) + historyText(bot.id) + JSON.stringify((await call("GET", "/audit")).json);
+  assert.ok(!seen.includes(typed[0]), "the code is nowhere a model or a browser can read it");
 
   screen.read = async () => ({ title: "Evil", url: "https://evil.example/", text: "" });
   await say(bot, 'call totp_code {"item": "Acme 2FA"}');
-  await replied(bot, "No code was given");
+  await replied(bot, "No code was typed");
+  assert.equal(typed.length, 1, "nothing typed on another site");
 
   // Tainted turn: asks first.
   screen.read = async () => ({ title: "Login", url: "https://acme.example/", text: "" });
   await say(bot, `chain web_fetch {"url": "${base}/push/y"} >> totp_code {"item": "Acme 2FA"}`);
   const ask = await pendingApproval(bot);
   assert.equal(ask.tool, "totp: Acme 2FA");
+  assert.equal(typed.length, 1, "nothing typed before the answer");
   await call("POST", `/approvals/${ask.approvalId}`, { decision: "allow" });
-  await replied(bot, "Current code for Acme 2FA");
+  await idle(bot);
+  assert.equal(typed.length, 2);
+  screen.type = type0;
 });
 
 test("vault: password_generate saves a strong password the model never sees", async () => {

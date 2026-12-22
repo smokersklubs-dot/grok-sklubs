@@ -179,13 +179,19 @@ test("access: as reading the chat — others get 404, a workspace viewer listens
   assert.equal((await call("POST", `/bots/${botId}/rows/${userRow}/speak`, {})).json.code, "not_a_reply");
   // Without a session.
   assert.equal((await api.request(`/bots/${botId}/rows/${seq}/speak`, { method: "POST" })).status, 401);
-  // Vera, a viewer of Léa's workspace the bot is shared with: she may read the chat, so she may listen.
+  // Vera, a viewer of Léa's workspace the bot is shared with: she may listen to what she may read.
   const ws = (await call("POST", "/workspaces", { name: "Studio" })).json.workspace.id;
   const inv = (await call("POST", `/workspaces/${ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
   assert.equal((await call("POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") }, veraCookie)).status, 200);
   assert.equal((await call("POST", `/bots/${botId}/rows/${seq}/speak`, { part: 2 }, veraCookie)).status, 404, "not shared yet");
   assert.equal((await call("PUT", `/bots/${botId}/share`, { workspaceId: ws, access: "all" })).status, 200);
   const before = usageLines(lea.id).length;
+  // Private conversations (the default): Léa's reply is not in Vera's conversation, so it can be neither read nor listened to.
+  assert.deepEqual((await call("GET", `/bots/${botId}/rows`, undefined, veraCookie)).json.rows, []);
+  assert.equal((await call("POST", `/bots/${botId}/rows/${seq}/speak`, { part: 2 }, veraCookie)).status, 404);
+  assert.equal(usageLines(lea.id).length, before);
+  // « Communes »: everyone of the workspace reads the one conversation.
+  assert.equal((await call("PUT", `/bots/${botId}/member-chats`, { mode: "shared" })).status, 200);
   const v = await call("POST", `/bots/${botId}/rows/${seq}/speak`, { part: 2 }, veraCookie);
   assert.equal(v.status, 200, v.text);
   assert.equal(fishSeen.at(-1)!.body.reference_id, "voice0001fr");

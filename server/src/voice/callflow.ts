@@ -6,7 +6,8 @@ import { needsFloorCode } from "../floorapproval.js";
  * Hermes audits, our own code). Pure helpers used by voice/session.ts:
  *
  *  - the short sentences the call says by itself (an immediate « D'accord, je regarde. », « Je travaille encore. » every
- *    30 s while the bot works, « La suite est écrite dans le chat. » after a long answer, the approval question);
+ *    30 s while the bot works, « La suite est écrite dans le chat. » after a long answer, the approval or the question of
+ *    a card);
  *  - `clearYesNo`: a spoken approval counts only when the whole utterance is a clear « oui » or « non » (a few polite
  *    words allowed: « oui merci », « non, pas maintenant »). « oui mais… », « non… enfin oui » or anything longer is not an
  *    answer;
@@ -24,6 +25,8 @@ const PHRASES = {
     rest: "La suite est écrite dans le chat.",
     ask: "J'ai besoin de ton accord : {title}. Dis oui ou non.",
     onScreen: "J'ai besoin de ton accord pour : {title}. Celui-là se valide à l'écran.",
+    question: "J'ai une question : {title} Réponds-moi, ou choisis à l'écran.",
+    questionOnScreen: "J'ai une question : {title} Celle-là se répond à l'écran.",
     unclear: "Je n'ai pas compris. Dis juste oui ou non, ou réponds à l'écran.",
     correction: "J’ai entendu une précision. Je suspends l’accord vocal. Vérifie la demande à l’écran.",
     giveUp: "Je laisse la demande à l'écran : réponds-y quand tu veux.",
@@ -37,6 +40,8 @@ const PHRASES = {
     rest: "The rest is written in the chat.",
     ask: "I need your approval: {title}. Say yes or no.",
     onScreen: "I need your approval for: {title}. That one is approved on the screen.",
+    question: "I have a question: {title} Answer me, or choose on the screen.",
+    questionOnScreen: "I have a question: {title} That one is answered on the screen.",
     unclear: "I didn't get that. Just say yes or no, or answer on the screen.",
     correction: "I heard a change. Voice approval is paused. Review the request on screen.",
     giveUp: "I'll leave the request on the screen: answer it whenever you like.",

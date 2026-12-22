@@ -16,6 +16,7 @@ import { fileRefs } from "./claims.js";
 import { missionBrief } from "../missionbrief.js";
 import { currentMission, decisionContext, decisionVersion } from "./decision-context.js";
 import { memoryKeep } from "./memorykeep.js";
+import { TRANSIENT, type failures } from "./failures.js";
 
 /**
  * Goal mode ("Objectif" in the composer, "/objectif …", a routine whose text starts with "/objectif", or a goal the bot
@@ -233,7 +234,10 @@ export function goalAfterTurn(bot: BotRecord, end: TurnEnd) {
     if (g.thread === end.thread) {
       if (end.tainted && !g.tainted) g = goals.set(g, { tainted: true });
       if (end.stopped) { pauseGoal(bot, g, tr(loc, "stopped")); continue; }
-      if (end.failed) { pauseGoal(bot, g, tr(loc, "the last round failed: {detail}", { detail: clip(end.failed, 200) })); continue; }
+      // A passing problem of the AI provider, about to be tried again (failures.ts): that try is the goal's next round, so
+      // the goal stays active until it. No try planned (over, not allowed, an unknown outcome) or no round left: it stops.
+      if (end.failed && g.rounds < g.maxRounds && retryOf(bot, g)?.planned) continue;
+      if (end.failed) { pauseGoal(bot, g, tr(loc, FAILED_ROUND, { detail: clip(end.failed, 200) })); continue; }
       if (end.loopStop) { pauseGoal(bot, g, end.loopStop); continue; }
       g = goals.set(g, { waiting: waitingOf(bot, end.waitsUser) });
     } else if (g.waiting === "approval" || g.waiting === "checkpoint") {
@@ -251,6 +255,58 @@ function pauseGoal(bot: BotRecord, g: GoalRecord, reason: string) {
   goals.set(g, { status: "paused", reason: clip(reason, 300), queued: false, waiting: "" });
 }
 
+const FAILED_ROUND = "the last round failed: {detail}";
+/** Whether a goal is paused because its last round failed (in any language the reason was written), not by its owner. */
+export const pausedByFailure = (g: GoalRecord): boolean => g.status === "paused" && [users.localeOf(g.userId), "fr" as const, "en" as const].some((l) => g.reason.startsWith(tr(l, FAILED_ROUND, { detail: "" }).trim()));
+
+/** A planned try starts at most 10 minutes after the failure (failures.ts); later than this, it was lost (a restart). */
+const RETRY_LOST_MS = 15 * 60_000;
+/** A failure is noted just before its turn ends; the goal's record moves in that instant at most, then with the new try. */
+const SAME_TURN_MS = 5000;
+type Incident = ReturnType<typeof failures.open>[number];
+/**
+ * The passing problem that stopped this goal's last round (one still open first): is a new try on its way (`planned`), or
+ * was it lost (a restart, or the incident was settled by other work of the bot)? Neither: it waits for the owner, who may
+ * also have set it aside or given it to a teammate.
+ */
+function retryOf(bot: BotRecord, g: GoalRecord) {
+  const r = q.all<Incident>("SELECT * FROM bot_failures WHERE bot_id = ? AND thread = ? AND last_at >= ? ORDER BY status IN ('auto', 'waiting', 'retrying') DESC, last_at DESC", bot.id, g.thread, g.updatedAt - SAME_TURN_MS).find((x) => TRANSIENT.has(x.class));
+  if (!r) return null;
+  let last: { action?: string; ok?: boolean | null } | undefined;
+  try { last = (JSON.parse(r.tried) as { action?: string; ok?: boolean | null }[]).at(-1); } catch { /* unreadable: no try planned */ }
+  const waits = r.status === "auto" && (last?.action === "retry" || last?.action === "provider_wait") && last.ok === null;
+  return { planned: waits && now() - r.last_at < RETRY_LOST_MS, lost: r.status === "resolved" || (waits && now() - r.last_at >= RETRY_LOST_MS), incident: r };
+}
+
+/**
+ * Active goals whose planned try never came: a restart lost it. Looked at every minute with the missions' goals
+ * (chantierrunner.ts reconcileChantierGoals). The goal goes on with its next round, counted as any other; when the incident
+ * now waits for the owner instead, or was set aside by them, the goal stops and says why. A bot at work, or with work
+ * queued, is left alone.
+ */
+export function reviveGoals(): number {
+  let n = 0;
+  for (const g of q.all("SELECT * FROM bot_goals WHERE status = 'active' AND queued = 0 AND waiting = ''").map(toGoal)) {
+    const bot = bots.byId(g.botId);
+    if (!bot || g.generation !== bot.generation || runningThreads(bot.id).length || q.get("SELECT 1 FROM bot_queue WHERE bot_id = ? AND status NOT IN ('done', 'review')", bot.id)) continue;
+    const r = retryOf(bot, g);
+    if (!r || r.planned) continue;
+    if (r.lost) continueGoal(bot, g); else pauseGoal(bot, g, tr(users.localeOf(bot.userId), FAILED_ROUND, { detail: clip(r.incident.detail, 200) }));
+    n++;
+  }
+  return n;
+}
+
+/** The goals whose next round is such a planned try (in one conversation, or all): nothing runs, yet there is work to stop. */
+export const retriedGoals = (bot: BotRecord, thread?: number): GoalRecord[] =>
+  goals.activeOf(bot.id).filter((g) => (thread === undefined || g.thread === thread) && !!retryOf(bot, g)?.planned);
+/** The owner's Stop reaches them as it reaches a round under way (goalAfterTurn). How many it stopped. */
+export function stopRetriedGoals(bot: BotRecord, thread?: number): number {
+  const list = retriedGoals(bot, thread);
+  for (const g of list) pauseGoal(bot, g, tr(users.localeOf(bot.userId), "stopped"));
+  return list.length;
+}
+
 /** Starts the next round of an active goal when nothing holds it. */
 function continueGoal(bot: BotRecord, g: GoalRecord) {
   if (g.status !== "active" || g.queued || g.waiting) return;
@@ -258,8 +314,8 @@ function continueGoal(bot: BotRecord, g: GoalRecord) {
   // The bot waits on the user elsewhere (an approval holds its whole queue; a spend checkpoint its spending).
   const holding = waitingOf(bot);
   if (holding) { goals.set(g, { waiting: holding }); return; }
-  // Work is queued behind this turn: the end of the last of it starts the round.
-  if (queuedBehind(bot.id) > 0) return;
+  // Work is queued behind this turn: the end of the last of it starts the round. A new try is planned: it is the round.
+  if (queuedBehind(bot.id) > 0 || retryOf(bot, g)?.planned) return;
   if (overBudget(bot.userId)) { pauseGoal(bot, g, tr(loc, "this month's budget is used up")); return; }
   // "Pause": the bot is paused — the goal is paused with it, and resumed with it (resumeGoalsAfterPause).
   if (isPaused(bot)) { pauseGoal(bot, g, tr(loc, GOAL_PAUSED_WITH_BOT)); return; }

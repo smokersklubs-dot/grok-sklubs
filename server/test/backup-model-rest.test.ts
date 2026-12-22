@@ -38,7 +38,7 @@ import type { Bot, Row } from "../src/shared.js";
 
 setFailureTiming({ retryBaseMs: 10, retryMaxMs: 20, breakerOpenMs: 60_000 });
 
-type MainMode = "ok" | "credit" | "limit" | "bad";
+type MainMode = "ok" | "credit" | "limit" | "bad" | "key";
 let mainMode: MainMode = "ok";
 const calls: string[] = [];
 let backupSeen: string[] = [];
@@ -54,6 +54,7 @@ const mainp: LlmProvider = {
     if (mainMode === "credit") throw new ProviderError("Your credit balance is too low to access the Anthropic API.", { status: 400, transient: false });
     if (mainMode === "limit") throw new ProviderError("rate_limit_error: This request would exceed the rate limit.", { status: 429, transient: true, retryAfterMs: null });
     if (mainMode === "bad") throw new ProviderError("invalid_request_error: messages: field required", { status: 400, transient: false });
+    if (mainMode === "key") throw new ProviderError(`MainCo API error 401: {"error":{"message":"Incorrect API key provided: sk-fake","type":"invalid_request_error"}}`, { status: 401, transient: false });
     req.onText?.("main ok");
     return answer("m1", "main ok");
   },
@@ -68,8 +69,8 @@ const backp: LlmProvider = {
     return answer("b1", "backup ok");
   },
 };
-registerProvider(mainp);
 registerProvider(backp);
+registerProvider(mainp); // the last one registered answers when the chosen model is not on this server
 
 let jar = "";
 async function call(method: string, url: string, body?: unknown) {
@@ -148,6 +149,19 @@ test("an error that is not a limit or an outage keeps the usual line and puts no
   assert.ok((await notices(bot.id)).some((t) => t.startsWith("Mon modèle")), "the loop's usual line");
 });
 
+test("the usual line names the model really called and a simple cause; the provider's raw words stay in the activity log", async () => {
+  // No model chosen, and a server default this account cannot use: another provider (MainCo) answers in its place.
+  const made: Bot = (await call("POST", "/bots", { name: "Nova" })).json.bot;
+  assert.equal((await call("PATCH", `/bots/${made.id}`, { model: null, fallbackModels: ["backp:b1"] })).status, 200);
+  process.env.DEFAULT_MODEL = "absentco:big-model";
+  rest.resetRests(); mainMode = "key"; calls.length = 0;
+  try { await say(made.id, "bonjour"); } finally { process.env.DEFAULT_MODEL = "mainp:m1"; mainMode = "ok"; }
+  assert.deepEqual(calls, ["main", "backup"]);
+  const line = (await notices(made.id)).find((t) => t.startsWith("Mon modèle"));
+  assert.equal(line, "Mon modèle mainp:m1 ne répond pas (clé ou compte refusé). Je continue avec le modèle de secours backp:b1.");
+  assert.ok(store.auditList(bot.userId).some((e) => /API error 401/.test(e.text)), "the raw words are in the activity log");
+});
+
 test("every model failing: the resting main model is still tried last, then the failure card (never a silent end)", async () => {
   rest.resetRests(); mainMode = "credit"; backupFails = true; calls.length = 0;
   rest.restModel(bot.userId, "mainp:m1", new ProviderError("credit balance is too low", { status: 400, transient: false }));
@@ -173,6 +187,10 @@ test("the rest follows the provider's Retry-After within the ceiling; causes are
   assert.equal(rest.restCauseOf(new ProviderError("bad request", { status: 400, transient: false })), null);
   assert.equal(rest.switchLine("en", "limit", "Lumi", "Kilo", "Anthropic"), "Lumi is carrying on with Kilo: the Anthropic limit has been reached. Automatic return as soon as possible.");
   for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const) for (const c of ["limit", "credit", "down"] as const) assert.ok(!/[{}]/.test(rest.switchLine(loc, c, "A", "B", "C")), `${loc} ${c}`);
+  const cause = (message: string, status: number) => rest.simpleCause("fr", new ProviderError(message, { status, transient: false }));
+  assert.deepEqual([cause("Too many requests", 429), cause("Service Unavailable", 503), cause("Payment required", 402), cause("bad request", 400), rest.simpleCause("fr", new Error("strange"))],
+    ["trop de demandes", "service en panne", "plus de crédit", "demande refusée", "erreur inattendue"]);
+  for (const loc of ["es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const) assert.notEqual(rest.simpleCause(loc, new ProviderError("x", { status: 401, transient: false })), rest.simpleCause("en", new ProviderError("x", { status: 401, transient: false })), loc);
 });
 
 test("nothing chosen anywhere: the chain ends with the server's free models only when there are some and the free relay is on", async () => {

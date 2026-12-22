@@ -65,7 +65,7 @@ import { cardLabel, cardTools } from "./payments.js";
 import { guideIndex, guideTools } from "./guides.js"; import { careTools } from "./caretools.js"; // L161 capability_gap, shortcut_note, docs_read
 import { anonymise } from "./anonymise.js"; import { evidenceFields, evidenceNote, proposalEvidence } from "../skillevidence.js";
 import { apiTools, scrubSecret } from "../apiconnectors.js";
-import { botMailTools } from "../botmail.js"; import { guardVault } from "../vaultaccess.js"; import { noteLoginTyped } from "../siteregistry.js"; import { contactTools } from "../vaultcontacts.js"; import { pollTools } from "../polls.js"; import { noteHost } from "../netjournal.js"; import { applyBrowserPolicy, netGate } from "../netpolicy.js"; import { offensiveRefusal } from "../offensive.js"; import { decodedText } from "../textdecode.js"; import { afterClick, hostBeforeClick } from "./clickhosts.js";
+import { botMailTools } from "../botmail.js"; import { guardVault } from "../vaultaccess.js"; import { noteLoginTyped } from "../siteregistry.js"; import { contactTools } from "../vaultcontacts.js"; import { pollTools } from "../polls.js"; import { noteHost } from "../netjournal.js"; import { applyBrowserPolicy, netGate } from "../netpolicy.js"; import { offensiveRefusal } from "../offensive.js"; import { decodedPage, firstText } from "../textdecode.js"; import { afterClick, hostBeforeClick } from "./clickhosts.js";
 import { ruleTools } from "./ruletools.js"; import { factTools } from "./facttools.js"; import { memberPrefTools } from "../memberprefs.js"; import { memberOfThread } from "../memberchats.js"; // V1-040
 import { botNote } from "../skillscan.js"; import { extractSeoTags, seoTagsReport } from "../seotags.js"; import { guideSearchTools } from "./guidesearch.js"; import { contactSheetTools } from "../contactsheet.js"; import { afterSave, saveRefusal, skillFeedbackTools, skillReadOutput, skillSectionParam } from "./skilltools.js";
 import { pageTools } from "./pagetools.js";
@@ -98,7 +98,7 @@ import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { askWhichIsRight } from "./memory.js";
 import { isEngineRef } from "./engine.js"; import { opposite, similar } from "./memorycompare.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
-import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { taskPlanTools } from "./tools-taskplan.js"; import { routineTools } from "./tools-routines.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { annotationTools } from "./tools-annotations.js"; import { sshTools } from "./tools-sshexec.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
+import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { taskPlanTools } from "./tools-taskplan.js"; import { routineTools } from "./tools-routines.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { annotationTools } from "./tools-annotations.js"; import { sshTools } from "./tools-sshexec.js"; import { sshAvailable } from "../sshcomputers.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
 import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { attachMission, missionConfig, routineMissionTools } from "../routine-missions.js"; import { missionForCreate, missionTwinResult } from "../routine-mission-create.js"; import { setDelivery } from "../routinedelivery.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
 
 export interface ToolContext {
@@ -150,7 +150,7 @@ export interface BuiltinTool {
    * card unless the user's words ground it, a trusted bot or an "always" choice — and after outside content, always,
    * unless the user's words in this conversation ask for exactly that (authorize.ts and its floor).
    */
-  appWrite?: { title: string; reason: string; source: string };
+  appWrite?: { title: string; reason: string; source: string; /** What the title and the reason name, and an extra line for the card. */ vars?: (args: Record<string, any>) => Record<string, string>; note?: (args: Record<string, any>) => string };
   /**
    * Read-only and safe to run at the same time as other such calls (web reads, searches, memory, skills, job output…):
    * consecutive calls of these tools in one API step run side by side (loop.ts processCalls). Nothing that changes
@@ -268,9 +268,9 @@ const workTools: BuiltinTool[] = [
       catch (err) { const why = exitProblem(err) ?? fetchProblem(err); if (why) return { content: `Could not fetch ${url}: ${why}`, isError: true, summary: "not fetched" }; throw err; }
       const type = res.headers.get("content-type") ?? "";
       if (!/text|json|xml|javascript/.test(type)) return { content: `Fetched ${url} (status ${res.status}) but it is ${type || "binary"} content, not text.`, isError: !res.ok };
-      const body = await decodedText(res); if (res.ok) recordPage(c.turn, res.url || url, body); // « doit marcher »: any charset, broken bytes never fail (textdecode.ts)
+      const { text: body, cut } = await decodedPage(res); if (res.ok) recordPage(c.turn, res.url || url, body); // « doit marcher »: any charset, broken bytes never fail (textdecode.ts)
       const tags = a.tags === true && /html/.test(type) ? `${seoTagsReport(extractSeoTags(body, res.url || url))}\n\n` : ""; // L117 (seotags.ts)
-      return { content: `Status ${res.status}${isMarkdown(type, res.url || url) ? " (the site served Markdown)" : ""}\n\n${extra.prefix}${tags}${await spillIfLong(c, /html/.test(type) ? htmlToMarkdown(body, res.url || url) : body, 40_000)}`, summary: `${res.status} · ${hostOf(url) ?? ""}`, isError: !res.ok };
+      return { content: `Status ${res.status}${isMarkdown(type, res.url || url) ? " (the site served Markdown)" : ""}${cut ? " (this page is very long: only its first 10 MB were read)" : ""}\n\n${extra.prefix}${tags}${await spillIfLong(c, /html/.test(type) ? htmlToMarkdown(body, res.url || url) : body, 40_000)}`, summary: `${res.status} · ${hostOf(url) ?? ""}`, isError: !res.ok, outside: true }; // a page served with an error is a page all the same
     },
   }),
   tool("shell_run", "Run a shell command on your computer and return its exit code and output. A command still running at its time limit is not killed: it goes on as a background job (you get its id; check it with job_output, stop it with job_stop, and you get a message when it ends). For long work (builds, downloads, servers, long scripts) pass background: true to start it as a job straight away.",
@@ -466,7 +466,7 @@ const vaultTools: BuiltinTool[] = guardVault([ // L41: per-item allowed bots, "a
       catch (err) { const why = fetchProblem(err); if (why) return { content: `Could not reach ${host}: ${why}`, isError: true, summary: "not reached" }; throw err; }
       const type = res.headers.get("content-type") ?? "";
       const where = res.headers.get("location");
-      const text = /text|json|xml|javascript|html/.test(type) || !type ? await res.text() : `(${type} content, ${res.headers.get("content-length") ?? "?"} bytes, not shown)`;
+      const text = /text|json|xml|javascript|html/.test(type) || !type ? await firstText(res) : `(${type} content, ${res.headers.get("content-length") ?? "?"} bytes, not shown)`;
       // An API that echoes the key back (an error page quoting the header, a "whoami" route…) must not hand it to the
       // bot: every form of the value is hidden, as for the API connectors and the credential relay.
       return { content: scrubSecret(`Status ${res.status}${where ? ` (redirect to ${where}, not followed)` : ""}\n\n${clip(text, 40_000)}`, value), summary: `${res.status} · ${host}`, isError: res.status >= 400 };
@@ -539,7 +539,7 @@ export const screenVaultTools: BuiltinTool[] = guardVault([ // L41: per-item all
       return { content: `Typed the code from the email "${found.subject}" (${found.from}, ${new Date(found.at).toISOString().slice(11, 16)} UTC, ${found.account}) into the focused field. The code itself is kept from you. Submit the form if the site needs it, then check the result.`, summary: `${wanted} · ${found.account}` };
     },
   }),
-  tool("totp_code", "Get the current two-factor code from a code generator the user saved in the vault, to type into the login page of its own site. It only works while that site is open in your browser.",
+  tool("totp_code", "Type the current two-factor code of a code generator the user saved in the vault into the field that has keyboard focus. Click the code field first. It only works while the generator's own site is open in your browser, and the code itself is kept from you.",
     obj({ item: str("Name of the saved code generator") }, ["item"]), {
     activity: "computer", label: "Reading a two-factor code", audited: true, detail: (a) => String(a.item ?? ""),
     // No card in a normal turn (the site check below is the guard); after outside content it asks every time.
@@ -554,11 +554,13 @@ export const screenVaultTools: BuiltinTool[] = guardVault([ // L41: per-item all
       const wanted = siteHost(item.site);
       if (!seed || !wanted) return { content: "That code generator is incomplete (it needs its key and its site). Ask the user to fix it in Settings → Vault.", isError: true };
       const here = await screen.read(c.bot.id, c.user.id).then((p) => siteHost(p.url)).catch(() => "");
-      if (!here) return { content: `I could not tell which page is open, so no code was given. Open ${item.site} first.`, isError: true };
-      if (!sameSite(here, wanted)) return { content: `This code is for ${item.site}, but the page in front is ${here}. No code was given. Do not try to use it anywhere else.`, isError: true };
+      if (!here) return { content: `I could not tell which page is open, so no code was typed. Open ${item.site} first.`, isError: true };
+      if (!sameSite(here, wanted)) return { content: `This code is for ${item.site}, but the page in front is ${here}. No code was typed. Do not try to use it anywhere else.`, isError: true };
       let now: { code: string; remaining: number };
       try { now = totpNow({ ...parseTotp(seed), digits: item.digits === 8 ? 8 : 6, period: item.period }); } catch (err) { return { content: (err as Error).message, isError: true }; }
-      return { content: `Current code for ${item.name}: ${now.code} (valid for ${now.remaining} more seconds). Type it into the code field now.`, summary: `${item.name} · ${now.remaining}s` };
+      hideForAWhile(c.user.id, now.code); // as for email_code_type: typed by the server, hidden from anything a model reads
+      try { await codeScreen.type(c.bot.id, c.user.id, now.code, wanted); } catch (err) { return { content: `${(err as Error).message} Click the code field, then try again.`, isError: true }; }
+      return { content: `Typed the current code of ${item.name} into the focused field (valid for ${now.remaining} more seconds). The code itself is kept from you. Submit the form if the site needs it, then check the result.`, summary: item.name };
     },
   }),
 ]);
@@ -1079,7 +1081,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(mediaAvailable() ? inGroup("computer", [...mediaTools, meetingTranscribe, ...meetingBotTools]) : []),
     ...workTools.filter((t) => t.spec.name !== "shell_run" || shellAvailable())
       .map((t): BuiltinTool => ({ ...t, group: t.spec.name === "shell_run" ? "shell" : t.spec.name === "web_fetch" ? "web" : "files", sensitive: t.spec.name === "shell_run" && computerKind() === "linux" ? false : t.sensitive })),
-    ...((searchChainAvailable() || opts.modelSearch) && !opts.nativeSearch ? searchTools : []),
+    ...((searchChainAvailable(opts.owner) || opts.modelSearch) && !opts.nativeSearch ? searchTools : []),
     // Wave 7: Agent Reach (read-only) on the bot's Linux computer, transcription, temporary public links.
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
@@ -1098,6 +1100,6 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, ...telephonyTools, // L154; telephony/tools.ts
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools, ...routineMissionTools]), ...inGroup("tasks", [...taskTools, ...taskPlanTools, ...missionTools]), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...annotationTools, ...sshTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...designTools, ...designStudioBotTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools, ...routineMissionTools]), ...inGroup("tasks", [...taskTools, ...taskPlanTools, ...missionTools]), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...annotationTools, ...(sshAvailable() ? sshTools : []), ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...designTools, ...designStudioBotTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }

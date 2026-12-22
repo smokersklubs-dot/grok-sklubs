@@ -49,7 +49,7 @@ function installAppApi(o: FixtureOptions): void {
       if (/^\/bots\/[^/]+\/channels$/.test(path)) return json({ slack: { connected: true, team: "Exemple", botUser: "juno" }, discord: { connected: false }, imap: { connected: false }, contacts: [], groups: [] });
       if (/^\/bots\/[^/]+\/engine$/.test(path)) return json({ engines: [] });
       // Developer Studio (DeveloperStudio.tsx): the hosted-service case — terminal off with its reason, no live preview.
-      if (/^\/bots\/[^/]+\/developer$/.test(path)) return json({ computer: "linux", shell: true, terminal: { on: false, off: "hosted" }, livePreview: { on: false, off: "origin" }, runningJobs: 0, sshComputers: 0, export: { maxFiles: 2000, maxBytes: 52428800, maxDepth: 24 } });
+      if (/^\/bots\/[^/]+\/developer$/.test(path)) return json({ computer: "linux", shell: true, terminal: { on: false, off: "hosted" }, livePreview: { on: false, off: "origin" }, runningJobs: 0, sshComputers: 0, ssh: true, worktrees: true, export: { maxFiles: 2000, maxBytes: 52428800, maxDepth: 24 } });
       if (/^\/bots\/[^/]+\/no-memory$/.test(path)) return json({ seqs: [] }); // the messages kept out of memory (lib/messageMemory.ts): none
       // Réglages → Compte and → Modèles: the shapes the server always sends (server/src/twofactor.ts, routes.ts reliabilityOf).
       // Without them the shared fake server's `{}` reached TwoFactorSettings and ModelsSection, which threw.

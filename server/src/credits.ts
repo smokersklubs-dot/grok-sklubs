@@ -25,9 +25,10 @@
 import type { Context, Hono } from "hono"; import { localize } from "./lang/index.js"; import { tr } from "./i18n.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { adminLog, addPrepaid, creditEur, HostedError, hostedMode, hostedSettings, isOperator, monthBounds, operatorKeysAllowed, planBaseEur, prepaidLeftEur, prepaidUseByMonth, removePrepaid, spentEur, subscriptionEnginesFor } from "./hosted.js";
+import { adminLog, addPrepaid, creditEur, customerActor, HostedError, hostedMode, hostedSettings, isOperator, monthBounds, operatorKeysAllowed, planBaseEur, prepaidLeftEur, prepaidUseByMonth, removePrepaid, spentEur, subscriptionEnginesFor } from "./hosted.js";
 import { createTransaction, minorUnits, paddleKeys, paddleProblems, PaddleError, verifyPaddleSignature, type PaddleEnv } from "./billing/paddle.js";
 import { handleSubscriptionEvent } from "./billing/subscription-events.js";
+import { handleSubscriptionAdjustment, keepRenewalPayment } from "./billing/subscription-refunds.js";
 import { pickLocale } from "./i18n.js";
 import type { CreditEntry, CreditPack, CreditsView, Locale } from "./shared.js";
 import { bots, now, users, type UserRecord } from "./store.js";
@@ -152,7 +153,7 @@ export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ 
     console.error("[credits] Paddle returned an already recorded checkout ID");
     throw new CreditsError(502, "The payment page could not be opened right now. Try again in a minute.", "paddle");
   }
-  adminLog({ id: user.id, label: user.email }, user.id, "checkout", `credit pack ${chosen.amountEur} € — ${txn.id}`);
+  adminLog(customerActor(user.id), user.id, "checkout", `credit pack ${chosen.amountEur} € — ${txn.id}`);
   return { url: url.toString() };
 }
 
@@ -201,12 +202,13 @@ export function fulfillTransaction(txn: any): "credited" | "duplicate" | "ignore
  * transaction credited, all its refunds together) from the credits not spent yet. What was already spent stays spent:
  * the owner sees it in the Administration log ("refund-unrecovered"). Reversals are only logged: the owner decides.
  */
-export function handleAdjustment(adj: any): "removed" | "logged" | "duplicate" | "ignored" | "retry" {
+export function handleAdjustment(adj: any): "removed" | "budget_removed" | "logged" | "duplicate" | "ignored" | "retry" {
   const id = typeof adj?.id === "string" ? adj.id.slice(0, 100) : "";
   const txnId = typeof adj?.transaction_id === "string" ? adj.transaction_id : "";
   if (!id || !txnId) return "ignored";
   const row = checkoutOf(txnId);
-  if (!row) return "ignored";
+  // Not a credit pack: a subscription's payment, or another product of the same Paddle account (ignored there).
+  if (!row) return handleSubscriptionAdjustment(adj);
   const action = String(adj.action ?? ""), status = String(adj.status ?? "");
   const total = minorUnits(adj.totals?.total);
   if (GIVE_BACK.has(action)) {
@@ -262,7 +264,7 @@ async function paddleWebhook(c: Context): Promise<Response> {
   const subscriptionResult = handleSubscriptionEvent(event);
   if (subscriptionResult === "retry") return c.json({ received: false, code: "subscription_reconciliation_required" }, 503);
   let result: string = subscriptionResult ?? "ignored";
-  if (subscriptionResult === null && PAID_EVENTS.has(event.event_type)) result = fulfillTransaction(event.data);
+  if (subscriptionResult === null && PAID_EVENTS.has(event.event_type)) result = keepRenewalPayment(event.data) ? "subscription_payment" : fulfillTransaction(event.data);
   else if (ADJUST_EVENTS.has(event.event_type)) result = handleAdjustment(event.data);
   if (result === "retry") return c.json({ received: false, code: "adjustment_reconciliation_required" }, 503);
   // Recorded after the work: if it failed, Paddle retries, and the transaction / adjustment id still keeps a retry from

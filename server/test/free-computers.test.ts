@@ -51,6 +51,8 @@ test("free plan: a disposable free computer (its own key, its own library); paid
   assert.match(args, /--cap-drop ALL/);
   assert.match(args, /--security-opt no-new-privileges/);
   assert.match(computerRunArgs(pBot.id, { libraries: [], team: null, quota: [] }).join(" "), /--memory 2g/);
+  // Every computer comes after the server (1024) and the voice (512) when the processor is short.
+  for (const id of [`fc-${fBot.id}`, pBot.id]) assert.match(computerRunArgs(id, { libraries: [], team: null, quota: [] }).join(" "), /--cpu-shares 256 /);
   // No subscription tool on a free computer (its sign-in would not survive).
   assert.equal(hosted.engineBlock(freeUser.id, false), "engines");
   assert.equal(hosted.engineBlock(paid.id, false), null);
@@ -119,4 +121,28 @@ test("public pricing and the landing API agree on whether a free plan has a comp
     delete process.env.FREE_COMPUTERS_MAX;
     delete process.env.FREE_PLAN_COMPUTER;
   }
+});
+
+test("« Reset the computer » wipes what the bot really uses: the disposable computer of a free plan, and only that bot's", async () => {
+  fc._resetFree();
+  process.env.FREE_COMPUTERS_MAX = "2";
+  const { linuxScreen } = await import("../src/linux.js");
+  const { createSession } = await import("../src/auth.js");
+  const wiped: string[] = [], real = linuxScreen.destroyKey;
+  linuxScreen.destroyKey = async (key) => { wiped.push(key); };
+  const reset = (userId: string, botId: string) => api.request(`/bots/${botId}/desktop/reset`, { method: "POST", headers: { origin: "https://bots.example.test", host: "bots.example.test", cookie: `sklubot_session=${createSession(userId).token}` } });
+  try {
+    const mine = bots.create(free2.id, { name: "Voisin" });
+    await fc.acquireFree(fBot2.id, free2.id);
+    await fc.acquireFree(mine.id, free2.id);
+    assert.equal((await reset(paid.id, fBot2.id)).status, 404, "another account's bot stays out of reach");
+    assert.deepEqual(wiped, []);
+    assert.equal((await reset(free2.id, fBot2.id)).status, 200);
+    assert.deepEqual(wiped, [`fc-${fBot2.id}`]);
+    assert.deepEqual([...fc._freeSlots.keys()], [`fc-${mine.id}`], "its slot is free; the other bot keeps its computer");
+    // A paid plan has no disposable computer: nothing more is wiped than its own one.
+    assert.equal((await reset(paid.id, pBot.id)).status, 200);
+    assert.equal(wiped.length, 1);
+    assert.equal(await fc.acquireFree(fBot2.id, free2.id), `fc-${fBot2.id}`, "a fresh one on the next use");
+  } finally { linuxScreen.destroyKey = real; delete process.env.FREE_COMPUTERS_MAX; fc._resetFree(); }
 });

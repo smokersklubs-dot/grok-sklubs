@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import {missionSavepoint} from "./mission-queue-link.js";
+import {rollback} from "../sqltx.js";
 export type MissionTask={id:string;bot:string;message:string;dependsOn:string[]};
 type State="planned"|"dispatching"|"queued"|"uncertain"|"accepted"|"rejected";
 type Row={task:string;bot:string;message:string;dependencies:string;state:State;queue_id:number|null;dispatched:number|null;evidence:number|null};
@@ -25,7 +26,7 @@ export function validateMissionPlan(raw:unknown,participants:readonly string[],l
  return tasks;
 }
 export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
- const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const v=fn();db.exec("COMMIT");return v;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const v=fn();db.exec("COMMIT");return v;}catch(e){rollback(db);throw e;}};
  const rows=(board:string)=>db.prepare("SELECT * FROM ma03_tasks WHERE board=? ORDER BY rowid").all(board) as Row[];
  const has=(board:string)=>!!db.prepare("SELECT 1 FROM ma03_plan WHERE board=?").get(board);
  const queue=(r:Row)=>r.queue_id===null?null:(db.prepare("SELECT status FROM bot_queue WHERE id=? AND bot_id=?").get(r.queue_id,r.bot)?.status??"unknown");

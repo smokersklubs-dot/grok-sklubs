@@ -5,6 +5,7 @@ import { seal, unseal } from "./auth.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { emit } from "./bus.js";
+import { programAvailable } from "./programs.js";
 import { audit, clip, now, vault, type VaultRecord } from "./store.js";
 
 /**
@@ -49,6 +50,8 @@ const realRunner: CliRunner = (file, args, env) => new Promise((resolve, reject)
 });
 let runner: CliRunner = realRunner;
 export const setVaultCli = (fn: CliRunner | null) => { runner = fn ?? realRunner; sessions.clear(); };
+/** Whether the vendor's program is on this server: without it no credential is taken, only « disconnect » stays. */
+export const liveInstalled = (provider: LiveProvider) => runner !== realRunner || programAvailable(provider === "1password" ? "op" : "bw");
 
 const homeOf = (userId: string, provider: LiveProvider) => {
   const dir = path.join(config.dataDir, "vault-cli", provider, userId.replace(/[^a-zA-Z0-9_-]/g, "_"));
@@ -87,7 +90,7 @@ export function removeLiveConfig(userId: string, provider: LiveProvider) {
   audit(userId, "vault", `Live vault disconnected: ${provider}`);
 }
 export const liveStatus = (userId: string) => LIVE_PROVIDERS.map((p) => ({
-  provider: p, connected: !!cfgOf(userId, p),
+  provider: p, installed: liveInstalled(p), connected: !!cfgOf(userId, p),
   links: q.get<{ n: number }>("SELECT COUNT(*) AS n FROM vault_live_links WHERE user_id = ? AND provider = ?", userId, p)!.n,
 }));
 

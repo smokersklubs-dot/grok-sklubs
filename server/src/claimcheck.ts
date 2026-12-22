@@ -1,4 +1,5 @@
 import type { Claim, FactCategory } from "./facttypes.js";
+import { dropComments, dropTags, replaceBlocks, replaceTo, upToLast } from "./htmlscan.js";
 
 /**
  * « Contrôle des allégations » — made WITHOUT a model, so it runs offline, the same way every time, and is testable.
@@ -33,16 +34,13 @@ const BLOCK = /<\/?(p|div|section|article|header|footer|main|aside|nav|li|ul|ol|
 
 /** The visible words of an HTML document (scripts, styles and comments dropped; blocks become line breaks). */
 export function htmlText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(BLOCK, (m) => (/^<\/?(span|strong|em|b|i|a)\b/i.test(m) ? " " : "\n"))
-    .replace(/<[^>]+>/g, " ")
+  const shown = replaceBlocks(dropComments(html), /<(script|style|noscript|template|svg)\b/, " ", { loose: true });
+  return dropTags(replaceTo(shown, ">", BLOCK, (m) => (/^<\/?(span|strong|em|b|i|a)\b/i.test(m) ? " " : "\n")))
     .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => e[0] === "#" ? String.fromCodePoint(parseInt(e[1] === "x" || e[1] === "X" ? e.slice(2) : e.slice(1), e[1] === "x" || e[1] === "X" ? 16 : 10) || 32) : ENTITIES[e.toLowerCase()] ?? m)
     .replace(/[ \t]+/g, " ");
 }
 
-const looksHtml = (s: string) => /<(html|body|div|p|h[1-6]|section|span|ul|li|a|main|header)\b[^>]*>/i.test(s);
+const looksHtml = (s: string) => /<(html|body|div|p|h[1-6]|section|span|ul|li|a|main|header)\b[^>]*>/i.test(upToLast(s, ">"));
 
 /** Plain text to check: HTML made visible, code blocks dropped. */
 export function plainText(s: string): string {
@@ -53,6 +51,8 @@ export function plainText(s: string): string {
 // ── 1. The cues, per kind (on norm()-ed text) ────────────────────────────────────────────────────────────────────
 const W = "(?![\\p{L}\\p{N}])"; // end of word (Unicode)
 const B = "(?<![\\p{L}\\p{N}])"; // start of word
+/** Not after another number of the same row (« 1 2 3 clients »): that one is tried first, and reaches as far. */
+const FIRST = `(?<!${B}\\d+[ .,]+)`;
 const rx = (src: string) => new RegExp(src.replace(/\\b\(/g, `${B}(`).replace(/\)\\b/g, `)${W}`), "iu");
 
 const UNITS = "clients?|customers?|utilisateurs?|utilisatrices?|users?|membres?|members?|abonnes?|subscribers?|followers?|ventes?|sales|vendus?|sold|commandes?|orders|avis|reviews?|etoiles?|stars?|pays|countries|magasins?|stores?|boutiques?|points de vente|employes?|salaries?|collaborateurs?|employees|experts?|partenaires?|partners|projets?|projects|entreprises?|companies|marques?|brands|produits?|products|references?|installations?|livraisons?|deliveries|telechargements?|downloads|kunden|clientes|millions?|milliards?|billions?|k|m";
@@ -65,8 +65,8 @@ export const CUES: Record<Exclude<FactCategory, "other">, RegExp[]> = {
     rx("\\b(bio|biologique|biologiques|organic|organique|vegan|vegane|halal|casher|kosher|gluten[- ]free|sans gluten|cruelty[- ]free|bpa[- ]free|sans bpa|contact alimentaire|food[- ]?(grade|safe|contact))\\b"),
   ],
   figure: [
-    /\d+(?:[.,]\d+)?\s?%/u,
-    rx(`\\b(\\+ ?|plus de |more than |over |pres de |nearly |almost |jusqu'a |up to )?\\d[\\d .,]*\\s?(${UNITS})\\b`),
+    /(?<!\d)\d+(?:[.,]\d+)?\s?%/u,
+    rx(`\\b(\\+ ?|plus de |more than |over |pres de |nearly |almost |jusqu'a |up to )?${FIRST}\\d[\\d .,]*\\s?(${UNITS})\\b`),
     /\b\d(?:[.,]\d)?\s?\/\s?(?:5|10|20|100)\b/u,
     rx("\\b(\\d+(?:[.,]\\d+)? ?(x|fois|times|mal|veces|volte|vezes) (plus|moins|more|less|faster|cheaper|mas|mehr|piu|mais))\\b"),
     rx("\\b(\\d+(?:[.,]\\d+)? fois)\\b"),
@@ -137,23 +137,24 @@ export function kindsOf(original: string): FactCategory[] {
 export function sentences(text: string): string[] {
   return plainText(text)
     .split(/\r?\n+|(?<=[.!?…])\s+(?=[\p{Lu}\p{N}«"“#*-])|\s[·|•]\s|[。！？]/u)
-    .map((s) => s.replace(/^[\s>*#\-–—•·]+|[\s*_]+$/g, "").replace(/\*\*|__/g, "").replace(/\s+/g, " ").trim())
+    .map((s) => s.replace(/^[\s>*#\-–—•·]+/, "").replace(/(?<![\s*_])[\s*_]+$/, "").replace(/\*\*|__/g, "").replace(/\s+/g, " ").trim())
     .filter((s) => s.length >= 3);
 }
 
-/** The clause of `sentence` around position `at` (between commas, semicolons, colons, dashes or brackets). */
-function clauseAt(sentence: string, at: number): string {
+/** The clause of `sentence` around a position (between commas, semicolons, colons, dashes or brackets); the sentence is cut once. */
+function clausesOf(sentence: string): (at: number) => string {
   const seps = /[,;:()\[\]—–]|\s-\s|\s(?:et|and|und|y|e|ainsi que|as well as)\s/giu;
-  let start = 0;
-  let end = sentence.length;
+  const out: { text: string; end: number }[] = [];
+  let start = 0, k = 0;
   for (const m of sentence.matchAll(seps)) {
     const i = m.index ?? 0;
     // A decimal comma (« 4,8/5 », « 10,5 % ») is not a separator.
     if (m[0] === "," && /\d/.test(sentence[i - 1] ?? "") && /\d/.test(sentence[i + 1] ?? "")) continue;
-    if (i < at) start = i + m[0].length;
-    else if (i >= at) { end = i; break; }
+    out.push({ text: sentence.slice(start, i).trim(), end: i });
+    start = i + m[0].length;
   }
-  return sentence.slice(start, end).trim();
+  out.push({ text: sentence.slice(start).trim(), end: Infinity });
+  return (at) => { if (k && out[k - 1].end >= at) k = 0; while (out[k].end < at) k++; return out[k].text; };
 }
 
 const STOP = new Set(("le la les l un une des du de d au aux a et ou en dans sur pour par avec sans sous chez ce cet cette ces son sa ses leur leurs notre nos votre vos mon ma mes ton ta tes nous vous ils elles il elle on je tu qui que quoi dont ou est sont etre a ont avoir plus moins tres tout tous toute toutes deja aussi encore ne pas se s y c qu " +
@@ -181,11 +182,11 @@ export function anchorsOf(claim: string, brand = ""): string[] {
   const out = new Set<string>(numbersOf(claim));
   const tokens = [...claim.matchAll(/[\p{L}][\p{L}\p{N}'’&.-]*/gu)];
   tokens.forEach((m, i) => {
-    const w = m[0].replace(/[.'’-]+$/, "");
+    const w = m[0].replace(/(?<![.'’-])[.'’-]+$/, "");
     const n = norm(w);
     if (n.length < 2 || own.has(n) || COMMON_CAPS.has(n)) return;
-    const caps = /^\p{Lu}{2,}[\p{Lu}\p{N}-]*$/u.test(w);
-    const proper = /^\p{Lu}\p{Ll}/u.test(w) && i > 0 && !/[.!?:]\s*$/.test(claim.slice(0, m.index ?? 0));
+    const caps = /^\p{Lu}{2}[\p{Lu}\p{N}-]*$/u.test(w);
+    const proper = /^\p{Lu}\p{Ll}/u.test(w) && i > 0 && !/[.!?:]/.test(claim.slice(0, m.index ?? 0).trimEnd().slice(-1));
     if ((caps || proper) && !STOP.has(n)) out.add(n);
   });
   return [...out];
@@ -195,7 +196,7 @@ export function anchorsOf(claim: string, brand = ""): string[] {
 function unitsOf(claim: string): string[] {
   const t = claim.replace(/[\u00a0\u202f]/g, " ").replace(/(\d)[ .'](?=\d{3}(?!\d))/g, "$1");
   const out: string[] = [];
-  for (const m of t.matchAll(/\d+(?:[.,]\d+)?\s*(?:%|\/\s*\d+)?\s*((?:[\p{L}'’-]+\s*){1,3})/gu)) {
+  for (const m of t.matchAll(/(?<!\d)\d+(?:[.,]\d+)?\s*(?:(?:%|\/\s*\d+)\s*)?((?:[\p{L}'’-]+\s*){1,3})/gu)) {
     const next = words(m[1])[0];
     if (next) out.push(next);
   }
@@ -219,7 +220,7 @@ export function supportedBy(claim: { text: string; kinds: FactCategory[] }, fact
     const fnums = new Set(numbersOf(body));
     const fkinds = [...kindsOf(f.text), f.category];
     if (!claim.kinds.some((k) => fkinds.some((x) => compatible(k, x)))) continue;
-    const anchored = anchors.every((a) => (/^\d/.test(a) ? fnums.has(a) : new RegExp(`(?<![\\p{L}\\p{N}])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(fn)));
+    const anchored = anchors.every((a) => (/^\d/.test(a) ? fnums.has(a) : fn.includes(a) && new RegExp(`(?<![\\p{L}\\p{N}])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(fn)));
     if (!anchored) continue;
     const has = (w: string) => fwords.some((x) => x.startsWith(stem(w)) || w.startsWith(stem(x)));
     const shared = cw.filter(has);
@@ -240,10 +241,10 @@ export function extractClaims(text: string, max = 60): { text: string; kinds: Fa
     const n = norm(s);
     const byClause = new Map<string, { kinds: FactCategory[]; at: number }>();
     // norm() keeps the length of most texts; when it does not (rare letters), the whole sentence is the claim.
-    const sameLength = n.length === s.length;
+    const sameLength = n.length === s.length, clauseAt = clausesOf(s);
     for (const k of KINDS) {
       for (const at of cueHits(k, s, n)) {
-        const clause = k === "reference" || !sameLength ? s : clauseAt(s, at);
+        const clause = k === "reference" || !sameLength ? s : clauseAt(at);
         const key = clause.length >= 3 ? clause : s;
         const cur = byClause.get(key);
         byClause.set(key, { kinds: [...new Set([...(cur?.kinds ?? []), k])], at: Math.min(cur?.at ?? at, at) });

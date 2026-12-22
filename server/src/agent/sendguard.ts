@@ -90,6 +90,10 @@ function dueTimeOf(spendKey: string | undefined): number | null {
   return run && !run.by_hand ? run.due_at : null;
 }
 
+/** A routine run the owner started with « Lancer maintenant »: they are there to answer, as in a chat (authorize.ts). */
+export const startedByHand = (spendKey: string | undefined): boolean => !!spendKey?.startsWith("routine:")
+  && !!q.get("SELECT 1 FROM routine_run_track WHERE run_id = ? AND by_hand = 1", spendKey.slice(8));
+
 /** When this exact send already went and stands in the way of this one (its date), else null. The answer to one given
  * message is given once, whatever the due time: that message has not changed. */
 function standingCopy(userId: string, k: SendKey, spendKey: string | undefined): number | null {

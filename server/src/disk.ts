@@ -84,18 +84,26 @@ const CHECK_EVERY_MS = 10 * 60_000;
 const pendingCardOf = (botId: string, generation: number) =>
   q.get<{ seq: number }>("SELECT seq FROM rows WHERE bot_id = ? AND generation = ? AND kind = 'card' AND body LIKE '%\"type\":\"disk\"%' AND body LIKE '%\"status\":\"pending\"%' ORDER BY seq DESC LIMIT 1", botId, generation)?.seq ?? null;
 
+/** An account's storage, for a card about the plan's room rather than the disk's (computerdisk.ts). */
+export interface DiskShare { limit: number; used: number }
+const shareView = (s: DiskShare) => ({ usedPct: Math.min(100, Math.round((s.used / Math.max(1, s.limit)) * 100)), totalBytes: s.limit, freeBytes: Math.max(0, s.limit - s.used) });
+/** Hosted mode (computerdisk.ts): measures the account's storage again after a clean-up; null: no plan limit. */
+export const diskShare = { again: async (_bot: BotRecord): Promise<DiskShare | null> => null };
+
 /**
  * Measures the bot's disk and, past the threshold, shows the card (at most one pending card per bot; at most one check
- * every 10 minutes unless `force`). Returns what it measured (null: no Linux computer, nothing to measure, too soon).
+ * every 10 minutes unless `force`). `share`: the account is over its storage, the card is shown with that share. Returns
+ * what it measured (null: no Linux computer, nothing to measure, too soon).
  */
-export async function checkDisk(bot: BotRecord, opts: { force?: boolean } = {}): Promise<DiskReport | null> {
+export async function checkDisk(bot: BotRecord, opts: { force?: boolean; share?: DiskShare } = {}): Promise<DiskReport | null> {
   if (computerKind() !== "linux" || bot.kind !== "agent") return null;
   if (!opts.force && Date.now() - (lastCheck.get(bot.id) ?? 0) < CHECK_EVERY_MS) return null;
   lastCheck.set(bot.id, Date.now());
   const r = await diskRunner.run(bot.id, MEASURE);
   if (!r || r.code !== 0) return null;
-  const report = parseMeasure(r.stdout.toString("utf8"));
-  if (!report || report.usedPct < config.diskAlertPct) return report;
+  const measured = parseMeasure(r.stdout.toString("utf8"));
+  const report = measured && opts.share ? { ...measured, ...shareView(opts.share) } : measured;
+  if (!report || (!opts.share && report.usedPct < config.diskAlertPct)) return report;
   const fresh = bots.byId(bot.id);
   if (!fresh || pendingCardOf(fresh.id, fresh.generation) !== null) return report;
   const card: Card = { type: "disk", checkId: newId("dsk"), usedPct: report.usedPct, totalBytes: report.totalBytes, freeBytes: report.freeBytes, items: report.items, status: "pending" };
@@ -120,7 +128,8 @@ export async function deleteListed(bot: BotRecord, listed: DiskItem[], chosen: s
   const deleted = paths.filter((p) => out.split("\n").includes(`DEL ${p}`) || out.split("\n").includes(`GONE ${p}`));
   const freedBytes = listed.filter((i) => deleted.includes(i.path)).reduce((n, i) => n + i.bytes, 0);
   const df = /^DF (\d+) (\d+) (\d+)$/m.exec(out);
-  return { deleted, skipped: paths.filter((p) => !deleted.includes(p)), freedBytes, freeBytes: df ? Number(df[3]) * 1024 : null };
+  const share = deleted.length ? await diskShare.again(bot).catch(() => null) : null;
+  return { deleted, skipped: paths.filter((p) => !deleted.includes(p)), freedBytes, freeBytes: share ? shareView(share).freeBytes : df ? Number(df[3]) * 1024 : null };
 }
 
 // No check when a computer starts: the card shows only when work fails for lack of space (noteDiskTrouble), never as a

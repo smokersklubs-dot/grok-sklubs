@@ -94,6 +94,8 @@ await new Promise<void>((r) => local.listen(0, "127.0.0.1", () => r()));
 const SERVICE = `http://127.0.0.1:${(local.address() as { port: number }).port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -108,7 +110,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    const text = JSON.stringify(req.messages.at(-1)).includes("très long") ? LONG : "Entendu.";
+    const text = JSON.stringify(req.messages.at(-1)).includes("très long") ? LONG : outsideAnswer(req) ?? "Entendu.";
     return { content: [{ type: "text", text }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
@@ -218,6 +220,10 @@ test("someone else: access code, approval by the owner, then a member's message 
   assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "signal", externalId: "+33600000004", name: "Nadia" })).status, 200);
 });
 
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => calls, ask: () => say(lea, ASK) });
+});
+
 test("approvals: answered « oui » / « non » by the owner only, never by someone else, never a payment", async () => {
   const bot = bots.byId(botId)!;
   const a = approvals.create(bot.id, bot.userId, bot.generation, 1, "app_calendar__create", undefined, "d1");
@@ -254,6 +260,10 @@ test("a group: an invitation waits for the owner; once turned on the bot joins, 
   const r = await sent(GROUP_ID, /Entendu/);
   assert.ok(r.body.quote_timestamp > 0 && r.body.quote_author === OWNER, "quotes the message that called it");
   assert.ok(!sends(OWNER).some((c) => c.body.quote_timestamp), "the group's answer stays in the group");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Signal", async () => {
+  await checkFloorOnChannel({ botId, wire: () => sends(OWNER), yes: () => say(owner, "oui") });
 });
 
 test("the owner's file reaches the library and leaves the service", async () => {

@@ -15,7 +15,7 @@ import { Icon } from "./Icon";
 import "./ModelHealth.css";
 
 export type HealthStatus = "ok" | "reconnect" | "no_credit" | "down" | "none" | "skipped";
-export interface ModelHealth { ref: string; label: string; status: HealthStatus; reason: string | null; ms: number | null; checkedAt: number; fix: "models" | "subscription" | "bot" | null }
+export interface ModelHealth { ref: string; label: string; status: HealthStatus; reason: string | null; ms: number | null; checkedAt: number; fix: "models" | "subscription" | "bot" | null; /** the service's plan stopped the call: `reason` alone says it, no model name */ stop?: true }
 
 const BAD: HealthStatus[] = ["reconnect", "no_credit", "down", "none"];
 const titleKey = (s: HealthStatus) => (s === "reconnect" ? "modelHealth.toReconnect" : s === "no_credit" ? "modelHealth.noCredit" : "modelHealth.notAnswering");
@@ -26,6 +26,7 @@ export function useModelHealth(botId: string | null, model: string, fresh = fals
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [look, setLook] = useState(0);
   useEffect(() => {
     setHealth(null); setError(null);
     if (!botId) { setChecking(false); return; }
@@ -35,7 +36,12 @@ export function useModelHealth(botId: string | null, model: string, fresh = fals
       .then((r) => { if (live) setHealth(r.health); }, (e) => { if (live) setError(errText(e)); })
       .finally(() => { if (live) setChecking(false); });
     return () => { live = false; };
-  }, [botId, model, fresh, nonce]);
+  }, [botId, model, fresh, nonce, look]);
+  // A key may have been saved in Settings or in the first-run guide, which open over the chat: back from there, an alert is
+  // looked at again (the server forgot the old result if a key changed, and answers from what it kept otherwise).
+  const away = useStore((s) => !!s.appSettings || !!s.user?.onboarding);
+  const bad = !!health && BAD.includes(health.status);
+  useEffect(() => { if (!away && bad) setLook((n) => n + 1); }, [away]);
   return { health, checking, error, recheck: () => setNonce((n) => n + 1) };
 }
 
@@ -51,7 +57,7 @@ function FixButton({ health, botId }: { health: ModelHealth; botId: string }) {
   return (
     <button type="button" className="btn btn-small btn-primary" onClick={open}>
       <Icon name={health.fix === "subscription" ? "bolt" : "key"} size={14} />
-      {t(health.status === "reconnect" ? "modelHealth.reconnect" : health.status === "none" ? "modelHealth.connect" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")}
+      {t(health.status === "reconnect" ? "modelHealth.reconnect" : health.status === "none" ? "modelHealth.connect" : health.stop && health.status === "down" && health.fix === "subscription" ? "recruit.limit.planAction" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")}
     </button>
   );
 }
@@ -76,6 +82,7 @@ export function ModelHealthBannerView({ health, error, botId, checking, onRetry 
       <Icon name={first ? "key" : "alert"} size={16} />
       <span className="model-health-text">
         {error ? <b>{error}</b> : first ? <><b>{t("modelHealth.noneTitle")}</b><span className="model-health-reason">{t("modelHealth.noneText")}</span></>
+        : health?.stop && health.reason ? <b>{health.reason}</b>
         : health && <><b>{t(titleKey(health.status), { model: health.label })}</b>
         {health.reason ? <span className="model-health-reason">{health.reason}</span> : null}</>}
       </span>
@@ -107,6 +114,7 @@ export function ModelHealthLineView({ health, error, checking, botId, intro, onR
         <span>{checking ? t("modelHealth.testing") : error ? error : ok
           ? t("modelHealth.okLine", { model: health!.label, s: ((health!.ms ?? 0) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) })
           : health!.status === "none" ? t("modelHealth.noneTitle")
+          : health!.stop && health!.reason ? health!.reason
           : `${t(titleKey(health!.status), { model: health!.label })} ${health!.reason ?? ""}`}</span>
       </span>
       {!checking && !ok && <span className="model-health-actions">{health && <FixButton health={health} botId={botId} />}<button type="button" className="btn btn-small" onClick={onRetry}>{t("modelHealth.retry")}</button></span>}

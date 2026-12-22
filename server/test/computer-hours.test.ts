@@ -11,6 +11,8 @@ process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 const ch = await import("../src/computerhours.js");
 const { bots, users, rows } = await import("../src/store.js");
+const { config } = await import("../src/config.js");
+const { installId, ownerOf } = await import("../src/installowner.js");
 
 const lea = users.create("hours@example.com", "Léa", "x", "fr");
 const bot = bots.create(lea.id, { name: "Horace", autonomy: "balanced" });
@@ -76,6 +78,12 @@ test("L95: hosted mode — the operator's cap applies to customers (the lower of
   assert.equal(ch.capOf(cust.id), 20, "self-hosted: the owner's own cap only");
 });
 
+test("a computer made before the installation label is told by the folder it mounts, also when Docker Desktop names it by its own path", () => {
+  const library = `${config.workspaceDir}/bot_1`.replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`).replaceAll("\\", "/");
+  for (const before of ["", "/host_mnt", "/run/desktop/mnt/host"]) assert.equal(ownerOf("", `sklubot-home-bot_1,${before}${library}`), "here", before);
+  for (const other of [`/autre${library}`, `/host_mnt/autre${library}`, "sklubot_data"]) assert.equal(ownerOf("", `sklubot-home-bot_1,${other}`), "elsewhere", other);
+});
+
 test("L95: running computers no bot owns are stopped (never removed), after an hour; known and stopped ones are left", async () => {
   const known = ch.knownComputerNames();
   assert.ok(known.has(`sklubot-${bot.id}`) && known.has(`sklubot-fc-${bot.id}`), "a bot's own and free computer");
@@ -83,7 +91,9 @@ test("L95: running computers no bot owns are stopped (never removed), after an h
   const at = Date.UTC(2026, 10, 23, 12, 0);
   const fake = (async (args: string[]) => {
     calls.push(args);
-    if (args[0] === "ps") return { code: 0, stdout: Buffer.from(`sklubot-${bot.id}\trunning\nsklubot-gone1\trunning\nsklubot-gone2\texited\nsklubot-young\trunning\n`), stderr: "" };
+    // Each line ends with whose it is (installowner.ts): this installation's by its label or, made before it, by the data
+    // it mounts; « prod » is another installation's, on the same Docker.
+    if (args[0] === "ps") return { code: 0, stdout: Buffer.from(`sklubot-${bot.id}\trunning\t${installId()}\t\nsklubot-gone1\trunning\t\t${config.workspaceDir}/gone1\nsklubot-gone2\texited\t${installId()}\t\nsklubot-young\trunning\t${installId()}\t\nsklubot-prod\trunning\tsklubot_data\t\n`), stderr: "" };
     if (args[0] === "inspect") return { code: 0, stdout: Buffer.from(args.at(-1) === "sklubot-young" ? new Date(at - 10 * 60_000).toISOString() : new Date(at - 5 * H).toISOString()), stderr: "" };
     return { code: 0, stdout: Buffer.alloc(0), stderr: "" };
   }) as unknown as Parameters<typeof ch.stopOrphanComputers>[1];

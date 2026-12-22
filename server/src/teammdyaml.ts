@@ -24,7 +24,7 @@ export class YamlError extends Error {
 
 const MAX_DEPTH = 10, MAX_NODES = 20_000, MAX_LINES = 20_000;
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-const KEY = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#&*!|>%@`?{}[\],-][^:#]*?|-[^\s:#][^:#]*?)\s*:(?:[ \t]+(.*))?$/;
+const KEY = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#&*!|>%@`?{}[\],-][^:#]*?|-[^\s:#][^:#]*?)(?<!\s)\s*:(?:[ \t]+(?![ \t])(.*))?$/;
 
 const isMap = (v: YamlValue | undefined): v is YamlMap => !!v && typeof v === "object" && !Array.isArray(v);
 export const yamlIsMap = isMap;
@@ -80,7 +80,7 @@ export function yamlRead(src: string, firstLine = 1): YamlMap {
     }
     if (s === "---" || s === "...") throw new YamlError(n, "Only one header is allowed.");
     // A plain scalar ends at a comment.
-    return s.replace(/\s+#.*$/, "");
+    return s.replace(/(?<!\s)\s+#.*$/, "");
   }
 
   function block(header: string, parentIndent: number, n: number): string {

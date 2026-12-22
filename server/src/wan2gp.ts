@@ -25,7 +25,7 @@ const POLL_INTERVAL_MS = 2000;
 export type FetchLike = (url: string, init: { method: string; headers?: Record<string, string>; body?: Buffer | string; signal?: AbortSignal }) => Promise<Response>;
 
 export function normalizeMcpUrl(url: string): string {
-  const trimmed = (url || "").trim().replace(/\/+$/, "");
+  const trimmed = (url || "").trim().replace(/(?<!\/)\/+$/, "");
   if (!trimmed) return "";
   return /\/mcp$/.test(trimmed) ? trimmed : `${trimmed}/mcp`;
 }

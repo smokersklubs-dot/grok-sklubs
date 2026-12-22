@@ -1,4 +1,4 @@
-import { EXTRA_SECRET_FORMATS } from "./secretformats.js";
+import { inRuns } from "./htmlscan.js"; import { EXTRA_SECRET_FORMATS, type ExtraSecretFormat } from "./secretformats.js";
 
 // ── A secret pasted in a chat message ────────────────────────────────────────
 /**
@@ -8,7 +8,7 @@ import { EXTRA_SECRET_FORMATS } from "./secretformats.js";
  * random string alone is not enough (document ids, hashes and URLs look like that). Shared by the server (which masks
  * them before anything is stored or sent to a model) and the composer (which warns before sending).
  */
-const SECRET_FORMATS: { kind: "key" | "token" | "password" | "private-key"; re: RegExp; group?: number }[] = [
+const SECRET_FORMATS: ExtraSecretFormat[] = [
   { kind: "private-key", re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g },
   { kind: "key", re: /\bsk-(?:ant-|proj-|or-|svcacct-)?[A-Za-z0-9_-]{20,}/g },
   { kind: "key", re: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g },
@@ -21,10 +21,10 @@ const SECRET_FORMATS: { kind: "key" | "token" | "password" | "private-key"; re: 
   { kind: "key", re: /\bxai-[A-Za-z0-9]{20,}/g },
   { kind: "token", re: /\bhf_[A-Za-z0-9]{30,}/g },
   { kind: "token", re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/g },
-  { kind: "token", re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
+  { kind: "token", from: [/\beyJ/, /[A-Za-z0-9_-]*/], re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
   {
     kind: "password", group: 2,
-    re: /(?<![\p{L}\p{N}_])(password|passwd|pwd|passcode|mot de passe|mdp|api[_ -]?key|cl[eé] (?:d'|de l'|d')?api|access[_ -]?token|auth[_ -]?token|bearer token|secret|token)\s*(?:[:=]|=>)\s*["'«]?\s*([^\s"'»]{4,300})/giu,
+    re: /(?<![\p{L}\p{N}_])(password|passwd|pwd|passcode|mot de passe|mdp|api[_ -]?key|cl[eé] (?:d'|de l'|d')?api|access[_ -]?token|auth[_ -]?token|bearer token|secret|token)\s*(?:[:=]|=>)\s*(?:["'«]\s*)?([^\s"'»]{4,300})/giu,
   }, ...EXTRA_SECRET_FORMATS, // L46: patterns adapted from ECC (secretformats.ts)
 ];
 /** Values that are clearly not a secret even after "password:" (a placeholder, stars, an earlier mask). */
@@ -38,7 +38,7 @@ export function findSecrets(text: string): SecretFound[] {
   const all: SecretFound[] = [];
   for (const f of SECRET_FORMATS) {
     f.re.lastIndex = 0;
-    for (const m of text.matchAll(f.re)) {
+    for (const m of f.from ? inRuns(text, ...f.from, f.re) : text.matchAll(f.re)) {
       const value = f.group ? m[f.group] : m[0];
       if (!value || NOT_A_SECRET.test(value)) continue;
       // "secret: …" and "token: …" also open ordinary sentences: only a value that looks generated counts there.

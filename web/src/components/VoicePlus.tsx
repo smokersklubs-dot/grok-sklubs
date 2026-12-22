@@ -3,6 +3,7 @@ import { api, errText } from "../api";
 import { getLocale, useT, intlTag } from "../i18n";
 import { installLocal, localStatus, setWakeEnabled, wakeEnabled, type LocalStatus } from "../lib/wakeword";
 import { ErrorNote } from "./ui";
+import { useLinkCode } from "./SecurityLot1";
 import "./VoicePlus.css";
 
 /**
@@ -68,9 +69,10 @@ export function ReminderCallSetting({ initial }: { initial?: Reminder }) {
   const [error, setError] = useState<string | null>(null);
   const fill = (v: Reminder) => { setR(v); setForm({ accountSid: v.accountSid, username: v.username === v.accountSid ? "" : v.username, secret: "", from: v.from, to: v.to }); };
   useEffect(() => { if (initial) { fill(initial); return; } let dead = false; api<Reminder>("GET", "/reminder-call").then((v) => !dead && fill(v), (e) => !dead && setError(errText(e))); return () => { dead = true; }; }, [initial]);
+  const link = useLinkCode(!!r && form.to.trim() !== r.to);
   const save = async (extra: Record<string, unknown> = {}) => {
     setBusy("save"); setError(null); setNote(null);
-    try { fill(await api<Reminder>("PUT", "/reminder-call", { ...form, secret: form.secret || undefined, ...extra })); setNote(t("remind.saved")); } catch (e) { setError(errText(e)); } finally { setBusy(null); }
+    try { fill(await api<Reminder>("PUT", "/reminder-call", { ...form, secret: form.secret || undefined, ...link.body, ...extra })); setNote(t("remind.saved")); } catch (e) { setError(errText(e)); } finally { setBusy(null); link.clear(); }
   };
   const test = async () => {
     setBusy("test"); setError(null); setNote(null);
@@ -91,6 +93,7 @@ export function ReminderCallSetting({ initial }: { initial?: Reminder }) {
             <input className="input" type="tel" inputMode="tel" placeholder="+33612345678" value={form.to} onChange={set("to")} />
             <span className="field-hint">{t("remind.toHint")}</span>
           </label>
+          {link.field}
           <label className="field"><span className="field-label">{t("remind.from")}</span>
             <input className="input" type="tel" inputMode="tel" placeholder="+33100000000" value={form.from} onChange={set("from")} />
           </label>

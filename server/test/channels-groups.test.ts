@@ -106,6 +106,7 @@ process.env.SLACK_API_URL = `http://127.0.0.1:${port}/slack`;
 process.env.TELEGRAM_API_URL = `http://127.0.0.1:${port}/tg`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
 const { api } = await import("../src/routes.js");
 const { channels } = await import("../src/channelroutes.js");
 const { telegram } = await import("../src/telegram.js");
@@ -119,7 +120,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    return { content: [{ type: "text", text: "Réponse du bot." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    return { content: [{ type: "text", text: outsideAnswer(req) ?? "Réponse du bot." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
 const cookies: Record<string, string> = {};
@@ -230,6 +231,8 @@ test("Discord: 'everyone', 'every message' (asks for message content; falls back
   const n = seen.length;
   gmsg(LEA, "sans mention, mais tout le monde peut parler");
   await until(() => seen.length > n, "Léa reaches the bot");
+  // Anyone may speak in this group: the turn holds none of the owner's tools or notes, and a reply that quotes one waits for the owner.
+  await checkOutsideChannel({ botId, seen, wire: () => dcalls, ask: () => gmsg(LEA, ASK) });
   // Rate limit per person: the 9th message in a minute is refused, said once.
   for (let i = 0; i < GROUP_LIMITS.perPersonPerMinute + 2; i++) gmsg(LEA, `message ${i}`);
   await until(() => postsTo(CH).find((c) => /Doucement/.test(c.body.content)), "slow down");

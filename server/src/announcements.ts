@@ -150,10 +150,13 @@ export function cleanAnnouncement(raw: unknown, t: number, cur: AnnRow | null = 
   const L = ANNOUNCE_LIMITS;
   if (!(ANNOUNCE_KINDS as readonly string[]).includes(b.kind)) throw new AnnounceError(400, "Choose a kind: info, new, maintenance or important.");
   const kind = b.kind as AnnounceKind;
+  // Far too long as sent: said at once, without cleaning it first.
+  if (String(b.title ?? "").length > 4 * L.title) throw new AnnounceError(400, "The title is at most {n} characters.", { n: L.title });
+  if (String(b.body ?? "").length > 4 * L.body) throw new AnnounceError(400, "The text is at most {n} characters.", { n: L.body });
   const title = noTags(plainLine(b.title));
   if (!title) throw new AnnounceError(400, "Give the announcement a title.");
   if (title.length > L.title) throw new AnnounceError(400, "The title is at most {n} characters.", { n: L.title });
-  const body = noTags(String(b.body ?? "").replace(/\r\n?/g, "\n").replace(INVISIBLE, "").split("\n").map((l) => l.replace(/[ \t]+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim());
+  const body = noTags(String(b.body ?? "").replace(/\r\n?/g, "\n").replace(INVISIBLE, "").split("\n").map((l) => l.replace(/(?<![ \t])[ \t]+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim());
   if (body.length > L.body) throw new AnnounceError(400, "The text is at most {n} characters.", { n: L.body });
   if (body.split("\n").length > L.bodyLines) throw new AnnounceError(400, "The text is at most {n} lines.", { n: L.bodyLines });
   const rawUrl = String(b.linkUrl ?? "").trim();

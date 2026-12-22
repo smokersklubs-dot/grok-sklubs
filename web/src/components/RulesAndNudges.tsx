@@ -235,8 +235,11 @@ function AddRule({ botId, onAdded }: { botId: string | null; onAdded: () => void
     const [kind, id] = scope.split(":");
     return kind === "bot" ? { botId: id } : kind === "routine" ? { routineId: id } : kind === "trigger" ? { trigger: id } : { botId: null };
   };
+  const add = () => { if (busy === null && text.trim()) void run("add", async () => { await api("POST", "/rules", { text: text.trim(), ...target() }); setText(""); onAdded(); }); };
+  // Not a <form>: in a bot's settings it stands inside the settings' own form, and a browser given one form in another
+  // reloads the page instead of saving the rule.
   return (
-    <form className="rule-add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void run("add", async () => { await api("POST", "/rules", { text: text.trim(), ...target() }); setText(""); onAdded(); }); }}>
+    <div className="rule-add">
       <label className="sr-only" htmlFor={uid}>{t("rules.addLabel")}</label>
       <div className="field-inline">
         {botId === null && (
@@ -247,11 +250,12 @@ function AddRule({ botId, onAdded }: { botId: string | null; onAdded: () => void
             <optgroup label={t("rules.scope.triggers")}>{RULE_TRIGGER_LIST.map((k) => <option key={k} value={`trigger:${k}`}>{t(`rules.trigger.${k}` as Key)}</option>)}</optgroup>
           </select>
         )}
-        <input id={uid} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("rules.placeholder")} maxLength={500} />
-        <button type="submit" className="btn btn-primary btn-small" disabled={busy !== null || !text.trim()}><Icon name="plus" size={14} /> {t("rules.add")}</button>
+        <input id={uid} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("rules.placeholder")} maxLength={500}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
+        <button type="button" className="btn btn-primary btn-small" disabled={busy !== null || !text.trim()} onClick={add}><Icon name="plus" size={14} /> {t("rules.add")}</button>
       </div>
       <ErrorNote>{error}</ErrorNote>
-    </form>
+    </div>
   );
 }
 

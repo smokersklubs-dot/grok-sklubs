@@ -302,6 +302,7 @@ export function BotSharingTab({ bot }: { bot: Bot }) {
       {bot.sharing && <MemberChatsSetting bot={bot} />}{/* EQU07 (MemberChats.tsx) */}
       {bot.sharing && <MemberPrefsOwner bot={bot} />}{/* V1-040: counts only (AboutMe.tsx) */}
       <p className="muted small"><Icon name="shield" size={13} /> {t("share.safety")}</p>
+      <p className="muted small"><Icon name="lock" size={13} /> {t("share.instructions")}</p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <div className="row-end">
         {bot.sharing && <button type="button" className="btn btn-small btn-ghost" onClick={() => void stop()}>{t("share.stop")}</button>}

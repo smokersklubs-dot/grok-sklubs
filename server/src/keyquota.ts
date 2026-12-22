@@ -2,7 +2,7 @@ import { q } from "./db.js";
 import { sharedFreeStatus } from "./freemodels.js";
 import { isOperator } from "./hosted.js";
 import type { KeyQuotaView, QuotaGauge } from "./modelgrouptypes.js";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { OPENROUTER_HEADERS, openRouterBase } from "./openrouter.js";
 import { creditKindOf } from "./providercredit.js";
 import { keyOrder } from "./providerkeys.js";
@@ -25,7 +25,7 @@ const cache = new Map<string, { at: number; view: KeyQuotaView }>();
 export const resetKeyQuota = () => cache.clear();
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
-const json = async (res: Response) => (await res.json().catch(() => null)) as any;
+const json = async (res: Response) => (await firstJson(res).catch(() => null)) as any;
 
 async function readOpenRouter(key: string): Promise<{ status: KeyQuotaView["status"]; gauges: QuotaGauge[] }> {
   const res = await guardedFetch(`${openRouterBase()}/key`, { headers: { authorization: `Bearer ${key}`, ...OPENROUTER_HEADERS }, signal: AbortSignal.timeout(15_000) });
@@ -39,7 +39,7 @@ async function readOpenRouter(key: string): Promise<{ status: KeyQuotaView["stat
 }
 
 async function readDeepSeek(baseUrl: string, key: string): Promise<{ status: KeyQuotaView["status"]; gauges: QuotaGauge[] }> {
-  const res = await guardedFetch(`${baseUrl.replace(/\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+  const res = await guardedFetch(`${baseUrl.replace(/(?<!\/)\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
   const j = await json(res);
   if (res.status === 401 || res.status === 403) return { status: "refused", gauges: [] };
   if (!res.ok || !Array.isArray(j?.balance_infos)) return { status: "unknown", gauges: [] };

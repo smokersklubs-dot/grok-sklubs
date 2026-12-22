@@ -26,6 +26,7 @@ import { BotCapsField } from "./UsageCaps";
 import { BotVoicePicker } from "./VoicePicker";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ErrorNote, Loading, useTick } from "./ui";
+import { useAutonomyText } from "./useAutonomyText";
 
 /** The sections of an agent's profile (AgentProfile.tsx); each saves only its own fields (lib/agentProfile.ts). */
 export type NightState = { enabled: boolean; heavy: boolean; botIds: string[]; start: string; end: string } | null | "failed";
@@ -214,6 +215,7 @@ export function AgentLimits({ bot, night }: { bot: Bot; night: NightState }) {
   const uid = useId();
   const owned = !bot.access;
   const s = useSectionSave(bot, "limits");
+  const autonomyText = useAutonomyText();
   if (!owned) return <Section id="limits" icon="shield" title={t("agentp.section.limits")}><p className="muted">{t("agentp.sharedReadOnly")}</p></Section>;
   const n = night === "failed" ? null : nightFor(bot.id, night);
   return (
@@ -223,7 +225,7 @@ export function AgentLimits({ bot, night }: { bot: Bot; night: NightState }) {
         <select id={`${uid}a`} className="input" value={bot.autonomy} disabled={s.busy} onChange={(e) => void s.save({ autonomy: e.target.value as Autonomy })}>
           {AUTONOMY.map((a) => <option key={a} value={a}>{t(`autonomy.${a}.title` as Key)}</option>)}
         </select>
-        <p className="field-hint">{t(`autonomy.${bot.autonomy}.text` as Key)}</p>
+        <p className="field-hint">{autonomyText(bot.autonomy)}</p>
       </div>
       <ErrorNote onDismiss={() => s.setError(null)}>{s.error}</ErrorNote>
       <BotSpendField bot={bot} />

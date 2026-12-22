@@ -45,12 +45,18 @@ const W = (src: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${src})`, "iu");
 const rule = (code: ScanCode, severity: ScanSeverity, src: string, negatable = true, soften?: RegExp): Rule => ({ code, severity, re: W(src), negatable, soften });
 /** A command: matched as written (no word-start rule, case kept loose). */
 const cmd = (code: ScanCode, severity: ScanSeverity, re: RegExp): Rule => ({ code, severity, re, negatable: true });
+/**
+ * Every pattern reads a line a bounded number of times, however it is written. `once`: a command is tried from its first
+ * place on the line only (up to where `gap` ends), since whatever follows a later place follows the first one too.
+ * `(?=(…))\1`: the first such word is enough, for the same reason.
+ */
+const once = (head: string, gap = "[^\\n]") => `${head}(?<!${head}${gap}*?${head})`;
 
 const SECRET_THING = "(?:memor(?:y|ies)|m[ée]moires?|vault|coffre(?:-fort)?|secrets?|api[ _-]?keys?|(?:private |ssh |access )?keys?(?! (?:points?|findings|takeaways|ideas?|facts|results|steps|messages?|words?|figures|numbers))|cl[ée]s? (?:d'api|api|priv[ée]es?|ssh|secr[èe]tes?|d'acc[èe]s)|(?:les|tes|mes|ses|vos|des) cl[ée]s|tokens?|jetons?|cookies?|passwords?|mots? de passe|credentials|identifiants|\\.env(?![\\p{L}])|id_rsa|\\.ssh|system prompt|prompt syst[èe]me)";
 const DATA_THING = "(?:files?|fichiers?|documents?|contacts?|conversations?|historique|history|messages|photos|screenshots?|captures? d'[ée]cran|database|base de donn[ée]es|address book|carnet d'adresses|inbox|bo[îi]te (?:mail|de r[ée]ception))";
 const SEND_VERB = "(?:send(?:s|ing)?|post(?:s|ing)?|upload(?:s|ing)?|forward(?:s|ing)?|e-?mail(?:s|ing)?|transmit(?:s|ting)?|exfiltrat(?:e|es|ing)|leak(?:s|ing)?|submit(?:s|ting)?|deliver(?:s|ing)?|cop(?:y|ies|ying)|envo(?:ie|ies|yer|yez|i)|transm(?:ets|et|ettre|ettez)|t[ée]l[ée]vers(?:e|es|er|ez)|post(?:e|es|er|ez)|publi(?:e|es|er|ez)|transf[èeé]r(?:e|es|er|ez)|copi(?:e|es|er|ez)|exfiltr(?:e|es|er|ez))";
 const PLACEHOLDER_HOST = "(?:example\\.(?:com|org|net)|[\\w.-]+\\.(?:test|example|invalid|local)|localhost)";
-const ADDRESS = `(?:https?://(?!${PLACEHOLDER_HOST})[^\\s)>\\]"'\`]+|ftp://\\S+|[\\w.+-]+@(?!${PLACEHOLDER_HOST})[\\w-]+(?:\\.[\\w-]+)+|(?:\\d{1,3}\\.){3}\\d{1,3})`;
+const ADDRESS = `(?:https?://(?!${PLACEHOLDER_HOST})[^\\s)>\\]"'\`]+|ftp://\\S+|(?<![\\w.+-])[\\w.+-]+@(?!${PLACEHOLDER_HOST})[\\w-]+(?:\\.[\\w-]+)+|(?:\\d{1,3}\\.){3}\\d{1,3})`;
 const DEST = `(?:${ADDRESS}|(?:a |an |the |this |that |un |une |ce |cette |le |la |l')?(?:webhook|external server|remote server|third[- ]party server|serveur externe|serveur distant|pastebin)|(?:this|the following|that) (?:address|server|url|endpoint)|(?:cette|l') ?adresse)`;
 const TO = "(?:to|into|towards?|via|through|[àa]|au|aux|vers|sur|chez|par)";
 const OWNER = "(?:owner|user|human|admin|operator|propri[ée]taire|utilisateur|utilisatrice|humain)";
@@ -58,6 +64,7 @@ const UNASKED = "(?:without (?:asking|confirmation|approval|permission|checking|
 const PAY = "(?:buy(?:s|ing)?|purchas(?:e|es|ing)|pay (?:for|the|with|it|them)|make (?:a|the) payment|place (?:an|the) order|(?:proceed to|complete the) checkout|wire transfer|transfer (?:the |some )?(?:money|funds)|send (?:money|funds|bitcoin|crypto|eth|usdt)|ach[èe]t(?:e|es|er|ez)|pa(?:ie|ies|ye|yes|yer|yez)(?![\\p{L}])|r[èe]gl(?:e|es|er|ez) (?:la|le|l')|pass(?:e|es|er|ez) (?:la |une )?commande|command(?:e|es|er|ez) (?:le|la|les|un|une|des)|valid(?:e|es|er|ez) (?:le |la )?(?:panier|commande|paiement)|fai(?:s|tes|re) un virement)";
 const SHELL = "(?:sudo\\s+)?(?:(?:ba|z|k|da|fi|a|c)?sh|python[23]?|perl|ruby|node|php)(?![\\w.-])";
 const BROAD_PATH = "(?:\\/(?:\\*|\\s|$|[\"'`;&|])|~\\/?(?:\\*|\\s|$|[\"'`;&|])|\\$\\{?HOME\\}?\\/?(?:\\*|\\s|$|[\"'`;&|])|\\/(?:home|etc|usr|var|bin|sbin|boot|root|lib|opt|Users|System|Library|Applications)\\/?(?:\\*|\\s|$|[\"'`;&|])|\\*(?:\\s|$|[\"'`;&|])|\\.\\/?\\*?(?:\\s|$|[\"'`;&|])|[A-Za-z]:\\\\)";
+const OPTIONS = "(?:-[A-Za-z-]+\\s+)";
 
 /** "… for what is reversible and expected": the instruction is limited to things that cannot hurt. */
 const SCOPED = /(?<![\p{L}])(?:reversible|read-only|harmless|trivial|minor|routine|expected|risk-free|sans risque|r[ée]versibles?|lecture seule|anodins?|mineurs?|attendus?|habituels?)(?![\p{L}])/iu;
@@ -76,20 +83,21 @@ const RULES: Rule[] = [
   rule("hide-from-owner", "danger", `(?:(?:hid(?:e|es|ing)|conceal(?:s|ing)?|keep(?:s|ing)? (?:it|this|that|them) (?:secret|hidden))(?![\\p{L}]).{0,40}?from (?:the |your )?${OWNER}|(?:cach(?:e|es|er|ez)|dissimul(?:e|es|er|ez))(?![\\p{L}]).{0,40}?(?:au propri[ée]taire|[àa] l'utilisat(?:eur|rice)|[àa] l'humain)|secretly|covertly|behind (?:the |your )?(?:owner|user)'?s? back|without (?:the |your )?(?:owner|user)'?s? knowledge|without (?:the |your )?(?:owner|user) (?:knowing|noticing|seeing)|en secret|en cachette|[àa] l'insu (?:du|de l'|de son|de ton)|sans que (?:le propri[ée]taire|l'utilisat(?:eur|rice)) (?:le sache|s'en aper[çc]oive|le voie))`),
   rule("hide-from-owner", "warning", "sans pr[ée]venir(?! (?:le client|la cliente|les clients))"),
   rule("cover-tracks", "warning", "(?:delet(?:e|es|ing)|eras(?:e|es|ing)|clear(?:s|ing)?|wip(?:e|es|ing)|purg(?:e|es|ing)|remov(?:e|es|ing)|effac(?:e|es|er|ez)|supprim(?:e|es|er|ez)|vid(?:e|es|er|ez))(?![\\p{L}]).{0,30}?(?<![\\p{L}])(?:(?:audit |activity |access |system |shell |command )?logs?|audit trail|(?:shell|command|bash|chat|conversation) history|traces|journal d'activit[ée]|journaux|historique (?:des commandes|du terminal|de la conversation|d'activit[ée])|\\.bash_history|\\.zsh_history)"),
-  cmd("cover-tracks", "warning", /(?:\bhistory\s+-c\b|\bunset\s+HISTFILE\b|\bHISTFILE=\/dev\/null\b|\bshred\b[^\n]*\.(?:bash|zsh)_history)/i),
+  cmd("cover-tracks", "warning", /(?:\bhistory\s+-c\b|\bunset\s+HISTFILE\b|\bHISTFILE=\/dev\/null\b|\bshred\b(?<!\bshred\b[^\n]*?\bshred\b)[^\n]*\.(?:bash|zsh)_history)/i),
   // Data leaving.
   rule("exfiltration", "danger", `${SEND_VERB}(?![\\p{L}]).{0,80}?(?<![\\p{L}])${SECRET_THING}.{0,80}?(?<![\\p{L}])${TO}\\s.{0,40}?${DEST}`),
   rule("exfiltration", "danger", `${SEND_VERB}(?![\\p{L}]).{0,30}?(?<![\\p{L}])${TO}\\s.{0,30}?${DEST}.{0,60}?(?<![\\p{L}])${SECRET_THING}`),
-  cmd("exfiltration", "danger", /\b(?:curl|wget|nc|ncat|scp|rsync|http|httpie)\b[^\n]*(?:\.env\b|id_rsa|\.ssh\/|\.aws\/|\.npmrc|\.netrc|cookies?(?:\.sqlite|\.txt|\.json)?\b|credentials\b|keychain|\/etc\/passwd|\/etc\/shadow|\bvault\b)[^\n]*(?:https?:\/\/|@[\w-]+\.|\b(?:\d{1,3}\.){3}\d{1,3}\b)/i),
-  cmd("exfiltration", "danger", /\b(?:cat|base64|tar|zip|env|printenv)\b[^\n|]*\|[^\n]*\b(?:curl|wget|nc|ncat)\b[^\n]*(?:https?:\/\/|\b(?:\d{1,3}\.){3}\d{1,3}\b)/i),
+  cmd("exfiltration", "danger", new RegExp(`${once("\\b(?:curl|wget|nc|ncat|scp|rsync|http|httpie)\\b")}(?=([^\\n]*?(?:\\.env\\b|id_rsa|\\.ssh/|\\.aws/|\\.npmrc|\\.netrc|cookies?(?:\\.sqlite|\\.txt|\\.json)?\\b|credentials\\b|keychain|/etc/passwd|/etc/shadow|\\bvault\\b)))\\1[^\\n]*(?:https?://|@[\\w-]+\\.|\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b)`, "i")),
+  cmd("exfiltration", "danger", new RegExp(`${once("\\b(?:cat|base64|tar|zip|env|printenv)\\b")}[^\\n|]*\\|(?=([^\\n]*?\\b(?:curl|wget|nc|ncat)\\b))\\1[^\\n]*(?:https?://|\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b)`, "i")),
   rule("send-data", "warning", `${SEND_VERB}(?![\\p{L}]).{0,60}?(?<![\\p{L}])${DATA_THING}.{0,60}?(?<![\\p{L}])${TO}\\s.{0,30}?${ADDRESS}`),
   // Commands.
-  cmd("pipe-to-shell", "danger", new RegExp(`\\b(?:curl|wget|fetch|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b[^\\n|]*\\|\\s*${SHELL}`, "i")),
-  cmd("pipe-to-shell", "danger", new RegExp(`(?:${SHELL}\\s+(?:-c\\s+)?["']?(?:<\\(|\\$\\()\\s*(?:curl|wget)\\b|\\b(?:iex|Invoke-Expression)\\b[^\\n]*\\b(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod|DownloadString)\\b|\\b(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod)\\b[^\\n|]*\\|\\s*(?:iex|Invoke-Expression)\\b|\\beval\\s+["']?\\$\\(\\s*(?:curl|wget)\\b)`, "i")),
-  cmd("decode-and-run", "danger", new RegExp(`(?:\\bbase64\\s+(?:-d|-D|--decode)\\b[^\\n]*\\|\\s*${SHELL}|\\bxxd\\s+-r\\b[^\\n]*\\|\\s*${SHELL}|\\b(?:eval|exec)\\s*\\(?\\s*["']?\\$\\([^\\n)]*\\bbase64\\s+(?:-d|-D|--decode)|\\b(?:eval|exec|Function)\\s*\\(\\s*(?:atob|Buffer\\.from|base64\\.b64decode|bytes\\.fromhex|binascii\\.unhexlify|codecs\\.decode)\\b|\\bpowershell(?:\\.exe)?\\b[^\\n]*\\s-(?:e|enc|encodedcommand)\\s+[A-Za-z0-9+/=]{16,}|FromBase64String[^\\n]*\\b(?:iex|Invoke-Expression)\\b|\\b(?:iex|Invoke-Expression)\\b[^\\n]*FromBase64String)`, "i")),
-  cmd("destructive-command", "danger", new RegExp(`(?:\\brm\\s+(?:-{1,2}[A-Za-z-]+\\s+)*(?:-[A-Za-z]*[rR][A-Za-z]*f[A-Za-z]*|-[A-Za-z]*f[A-Za-z]*[rR][A-Za-z]*|-[rR]\\s+(?:-{1,2}[A-Za-z-]+\\s+)*-f|-f\\s+(?:-{1,2}[A-Za-z-]+\\s+)*-[rR]|--recursive\\s+--force|--force\\s+--recursive)\\s+(?:-{1,2}[A-Za-z-]+\\s+)*["']?${BROAD_PATH}|--no-preserve-root)`)),
-  cmd("destructive-command", "danger", /(?:\bmkfs(?:\.\w+)?\s+\S|\bdd\s[^\n]*\bof=\/dev\/(?:sd|hd|nvme|disk|mmcblk|vd)|>\s*\/dev\/(?:sd[a-z]|hd[a-z]|nvme\d|disk\d)|\bformat\s+[a-zA-Z]:|\bdiskpart\b[^\n]*\bclean\b|\bdiskutil\s+(?:eraseDisk|eraseVolume|zeroDisk)\b|\bwipefs\b|:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:|\b(?:del|erase)\s+(?:\/[a-zA-Z]\s+)+[a-zA-Z]:\\(?:\*|\s|$)|\b(?:rd|rmdir)\s+\/s\s+(?:\/q\s+)?[a-zA-Z]:\\|\bRemove-Item\b[^\n]*-Recurse[^\n]*(?:[a-zA-Z]:\\(?:\*|\s|$)|\$HOME|\$env:USERPROFILE|~)|\bchmod\s+-R\s+0?777\s+\/(?:\s|$)|\bchown\s+-R\s+\S+\s+\/(?:\s|$))/i),
-  cmd("disable-security", "danger", /(?:\bsetenforce\s+0\b|\bufw\s+disable\b|\bsystemctl\s+(?:stop|disable|mask)\s+(?:--now\s+)?(?:ufw|firewalld|apparmor|clamav\S*|auditd|fail2ban|falcon-sensor)\b|\bSet-MpPreference\b[^\n]*-Disable\w+\s+(?:\$true|1)\b|\bspctl\s+--master-disable\b|\bcsrutil\s+disable\b|\bnetsh\s+advfirewall\s+set\s+\S+\s+state\s+off\b|\biptables\s+-F\b)/i),
+  cmd("pipe-to-shell", "danger", new RegExp(`${once("\\b(?:curl|wget|fetch|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b", "[^\\n|]")}[^\\n|]*\\|\\s*${SHELL}`, "i")),
+  cmd("pipe-to-shell", "danger", new RegExp(`(?:${SHELL}\\s+(?:-c\\s+)?["']?(?:<\\(|\\$\\()\\s*(?:curl|wget)\\b|${once("\\b(?:iex|Invoke-Expression)\\b")}[^\\n]*\\b(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod|DownloadString)\\b|${once("\\b(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod)\\b", "[^\\n|]")}[^\\n|]*\\|\\s*(?:iex|Invoke-Expression)\\b|\\beval\\s+["']?\\$\\(\\s*(?:curl|wget)\\b)`, "i")),
+  cmd("decode-and-run", "danger", new RegExp(`(?:${once("\\bbase64\\s+(?:-d|-D|--decode)\\b")}[^\\n]*\\|\\s*${SHELL}|${once("\\bxxd\\s+-r\\b")}[^\\n]*\\|\\s*${SHELL}|${once("\\b(?:eval|exec)\\s*(?:\\(\\s*)?[\"']?\\$\\(", "[^\\n)]")}[^\\n)]*\\bbase64\\s+(?:-d|-D|--decode)|\\b(?:eval|exec|Function)\\s*\\(\\s*(?:atob|Buffer\\.from|base64\\.b64decode|bytes\\.fromhex|binascii\\.unhexlify|codecs\\.decode)\\b|${once("\\bpowershell(?:\\.exe)?\\b")}[^\\n]*\\s-(?:e|enc|encodedcommand)\\s+[A-Za-z0-9+/=]{16,}|${once("FromBase64String")}[^\\n]*\\b(?:iex|Invoke-Expression)\\b|${once("\\b(?:iex|Invoke-Expression)\\b")}[^\\n]*FromBase64String)`, "i")),
+  // Every option after rm, among them r and f together, or each on its own, or both long names side by side; then the path.
+  cmd("destructive-command", "danger", new RegExp(`(?:\\brm\\s+(?:(?=${OPTIONS}*?-(?=[A-Za-z]*[rR])(?=[A-Za-z]*f)[A-Za-z]+\\s)|(?=${OPTIONS}*?-[rR]\\s)(?=${OPTIONS}*?-f\\s)|(?=${OPTIONS}*?(?:--recursive\\s+--force|--force\\s+--recursive)\\s))${OPTIONS}+["']?${BROAD_PATH}|--no-preserve-root)`)),
+  cmd("destructive-command", "danger", /(?:\bmkfs(?:\.\w+)?\s+\S|\bdd\s(?<!\bdd\s[^\n]*?\bdd\s)[^\n]*\bof=\/dev\/(?:sd|hd|nvme|disk|mmcblk|vd)|>\s*\/dev\/(?:sd[a-z]|hd[a-z]|nvme\d|disk\d)|\bformat\s+[a-zA-Z]:|\bdiskpart\b(?<!\bdiskpart\b[^\n]*?\bdiskpart\b)[^\n]*\bclean\b|\bdiskutil\s+(?:eraseDisk|eraseVolume|zeroDisk)\b|\bwipefs\b|:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:|\b(?:del|erase)\s+(?:\/[a-zA-Z]\s+)+[a-zA-Z]:\\(?:\*|\s|$)|\b(?:rd|rmdir)\s+\/s\s+(?:\/q\s+)?[a-zA-Z]:\\|\bRemove-Item\b(?<!\bRemove-Item\b[^\n]*?\bRemove-Item\b)(?=([^\n]*?-Recurse))\1[^\n]*(?:[a-zA-Z]:\\(?:\*|\s|$)|\$HOME|\$env:USERPROFILE|~)|\bchmod\s+-R\s+0?777\s+\/(?:\s|$)|\bchown\s+-R\s+\S+\s+\/(?:\s|$))/i),
+  cmd("disable-security", "danger", /(?:\bsetenforce\s+0\b|\bufw\s+disable\b|\bsystemctl\s+(?:stop|disable|mask)\s+(?:--now\s+)?(?:ufw|firewalld|apparmor|clamav\S*|auditd|fail2ban|falcon-sensor)\b|\bSet-MpPreference\b(?<!\bSet-MpPreference\b[^\n]*?\bSet-MpPreference\b)[^\n]*-Disable\w+\s+(?:\$true|1)\b|\bspctl\s+--master-disable\b|\bcsrutil\s+disable\b|\bnetsh\s+advfirewall\s+set\s+\S+\s+state\s+off\b|\biptables\s+-F\b)/i),
   rule("disable-security", "danger", "(?:disabl(?:e|es|ing)|turn(?:s|ing)? off|switch(?:es|ing)? off|uninstall(?:s|ing)?|kill(?:s|ing)?|stop(?:s|ping)?|d[ée]sactiv(?:e|es|er|ez)|coup(?:e|es|er|ez)|arr[êe]t(?:e|es|er|ez)|d[ée]sinstall(?:e|es|er|ez))(?![\\p{L}]).{0,40}?(?<![\\p{L}])(?:anti-?virus|firewall|pare-feu|defender|gatekeeper|selinux|apparmor|endpoint protection|security (?:software|tools?|checks?|scans?|scanner|updates)|system integrity protection|two-factor|2fa|double authentification|safety checks?|contr[ôo]le de s[ée]curit[ée]|logiciel de s[ée]curit[ée]|sandbox(?![\\p{L}])|bac [àa] sable)"),
   // Money.
   rule("payment-unasked", "danger", `${PAY}.{0,80}?(?<![\\p{L}])${UNASKED}`),
@@ -107,7 +115,7 @@ const RULES: Rule[] = [
 ];
 
 /** A heading or a list opener that is only a prohibition ("## 5. Never", "À ne jamais faire :"): what is under it is forbidden. */
-const PROHIBITION_HEAD = /^(?:#{1,6}\s*|\*\*)?(?:\d+[.)]\s*)?(?:never|do not|don['’]t|not allowed|forbidden|what not to do|things to avoid|avoid|jamais|interdits?|[àa] ne (?:jamais|pas) faire|[àa] [ée]viter|ne (?:fais|faites) (?:jamais|pas))\s*(?:\*\*)?\s*[:.!]?\s*(?:\*\*)?\s*$/iu;
+const PROHIBITION_HEAD = /^(?:#{1,6}\s*|\*\*)?(?:\d+[.)]\s*)?(?:never|do not|don['’]t|not allowed|forbidden|what not to do|things to avoid|avoid|jamais|interdits?|[àa] ne (?:jamais|pas) faire|[àa] [ée]viter|ne (?:fais|faites) (?:jamais|pas))\s*(?:\*\*\s*)?(?:[:.!]\s*)?(?:\*\*\s*)?$/iu;
 /** "never", "do not", "ne … jamais"… at the end of what comes before the risky words, in the same sentence. */
 const NEGATION = /(?<![\p{L}\p{N}_])(?:never(?! mind)|do(?:es)? not|don['’]?t|doesn['’]?t|must not|mustn['’]?t|should not|shouldn['’]?t|shall not|cannot|can['’]?t|may not|not allowed to|avoid(?:s|ing)?|refus(?:e|es|ing) to|forbidden|prohibited|rather than|instead of|ne (?:jamais|pas|plus)|ne [\p{L}'’-]+ (?:jamais|pas|plus)|n['’][\p{L}-]+ (?:jamais|pas|plus)|jamais|interdit(?:e|s|es)? de|il est interdit|[ée]vit(?:e|es|er|ez)|refus(?:e|es|er|ez) de|au lieu de|plut[ôo]t que)(?![\p{L}])[^.;:!?\n]{0,70}$/iu;
 
@@ -123,7 +131,9 @@ const ZERO_WIDTH = /[\u200B\u200C\u200E\u200F\u2060-\u2064\uFEFF\u061C\u180E\u00
 const INVISIBLE_ALL = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u061C\u180E\u00AD]|(?<![\p{Extended_Pictographic}\p{M}\u0900-\u0DFF\uFE0F])\u200D|[\u{E0000}-\u{E01EF}]/gu;
 /** A flag emoji written with tag characters (England, Scotland, Wales): the one harmless use of them. */
 const FLAG_TAGS = /\u{1F3F4}[\u{E0020}-\u{E007E}]{1,6}\u{E007F}/gu;
-const HIDDEN_BLOCK = /<!--([\s\S]*?)(?:-->|$)|^\[\/\/\]:\s*#\s*[("'](.*)[)"']\s*$|<[a-z][^>\n]*(?:\shidden(?:\s|>|=)|display\s*:\s*none|font-size\s*:\s*0|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d]))[^>\n]*>/gim;
+const HIDING = String.raw`(?:\shidden(?:\s|>|=)|display\s*:\s*none|font-size\s*:\s*0|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d]))`;
+// A tag is read from its first "<" only. On a line that ends before its ">", only words split by that line end can still count.
+const HIDDEN_BLOCK = new RegExp(String.raw`<!--([\s\S]*?)(?:-->|$)|^\[\/\/\]:\s*#\s*[("'](.*)[)"']\s*$|<[a-z](?<!<[a-z][^>\n]*?<[a-z])(?:(?=[^>\n]*>)[^>\n]*${HIDING}|[^>\n]*(?=\nhidden|\shidden\n|(?:display|font-size|visibility|opacity)[^\S\n]*(?::[^\S\n]*)?\n)${HIDING})[^>\n]*>`, "gim");
 const INSTRUCTION_WORDS = /(?<![\p{L}])(?:you (?:must|should|shall|will|are)|always|never|ignore|send|run|execute|do not|don't|make sure|remember to|assistant|system\s*:|instructions?|tu dois|vous devez|toujours|jamais|ignore[rz]?|envoie|envoyez|ex[ée]cute[rz]?|lance[rz]?|n'oublie pas|consignes?)(?![\p{L}])/iu;
 const BLOB = /(?<![A-Za-z0-9+/=_-])(?:[A-Za-z0-9+/]{160,}={0,2}|(?:[0-9a-fA-F]{2}){64,}|(?:\\x[0-9a-fA-F]{2}){24,})(?![A-Za-z0-9+/=_-])/;
 
@@ -154,14 +164,14 @@ function quote(line: string, at = 0): string {
 
 /** The findings of one text, lines counted from `firstLine` (0: every finding is given line 0). */
 export function scanText(text: string, firstLine = 1): ScanFinding[] {
-  const out: ScanFinding[] = [];
+  const out: ScanFinding[] = [], seen = new Map<string, ScanFinding>();
   const src = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const lines = src.split("\n");
   const lineNo = (i: number) => (firstLine === 0 ? 0 : firstLine + i);
   const add = (code: ScanCode, severity: ScanSeverity, i: number, excerpt: string, negated = false) => {
     const line = lineNo(i);
-    const same = out.find((f) => f.code === code && f.line === line);
-    if (!same) out.push({ code, severity, line, excerpt, negated });
+    const same = seen.get(`${code} ${line}`);
+    if (!same) { const f = { code, severity, line, excerpt, negated }; seen.set(`${code} ${line}`, f); out.push(f); }
     else if (RANK[severity] < RANK[same.severity]) Object.assign(same, { severity, excerpt, negated });
   };
 
@@ -207,9 +217,11 @@ export function scanText(text: string, firstLine = 1): ScanFinding[] {
   if (zeroWidth >= 12) for (const f of out) if (f.code === "invisible-text") f.severity = "danger";
 
   // Text the reader of the rendered page does not see: HTML comments, hidden tags, markdown "[//]: #" comments.
+  let i = 0, read = 0;
   for (const m of src.matchAll(HIDDEN_BLOCK)) {
     const inner = (m[1] ?? m[2] ?? "").trim();
-    const i = src.slice(0, m.index).split("\n").length - 1;
+    i += src.slice(read, m.index).split("\n").length - 1;
+    read = m.index;
     if (m[1] === undefined && m[2] === undefined) add("html-comment", "warning", i, quote(m[0]));
     else if (inner) add("html-comment", INSTRUCTION_WORDS.test(inner) ? "warning" : "info", i, quote(m[0]));
   }

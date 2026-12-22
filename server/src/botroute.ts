@@ -6,7 +6,7 @@ import { config } from "./config.js";
 import { q } from "./db.js";
 import { hostedMode } from "./hosted.js";
 import { localize } from "./lang/index.js";
-import { fetchProblem, guardedFetch, isPrivateAddress, BlockedAddressError } from "./net.js";
+import { fetchProblem, guardedFetch, isPrivateAddress, BlockedAddressError } from "./net.js"; import { firstText } from "./textdecode.js";
 import { netRefusal, setBrowserPolicyExtra } from "./netpolicy.js";
 import { connectThrough, parseProxyAddress, proxyLabel, ProxyError, type ProxySpec } from "./proxyconnect.js";
 import { devices, listDevices, relayRequest } from "./relay.js";
@@ -274,7 +274,7 @@ export async function testEgress(bot: BotRecord, locale: string | undefined): Pr
   if (route === "direct") return { ok: false, ms: 0, error: say(locale, "Choose an exit other than « direct » to test it.") };
   try {
     const res = await botFetch(bot, testUrl(), { signal: AbortSignal.timeout(30_000), headers: { accept: "text/plain" } });
-    const text = (await res.text()).slice(0, 4000);
+    const text = (await firstText(res, 12_000)).slice(0, 4000);
     const ip = /^ip=([0-9a-f.:]+)$/im.exec(text)?.[1];
     if (!res.ok) return { ok: false, ms: Date.now() - t, error: say(locale, "The test site could not be reached through this exit.") };
     return { ok: true, ...(ip ? { ip } : {}), ms: Date.now() - t };

@@ -1,6 +1,7 @@
 import { q } from "./db.js";
 import type { GlobalRecap, GlobalRecapBot } from "./globalrecaptypes.js";
 import { tr } from "./i18n.js";
+import { threadSeenBy } from "./memberchats.js";
 import type { Locale } from "./shared.js";
 import { clip, now, users } from "./store.js";
 import { doneOf, durationText, needsOf, scopeOf, todaySettings } from "./today.js";
@@ -53,10 +54,13 @@ export function globalRecap(userId: string, o: { days?: unknown; ownOnly?: boole
   // Latest line and open goals: the bot with its helpers (own bots) or the shared bot itself.
   const members = new Map<string, string[]>();
   for (const [id, top] of scope.own) members.set(top.id, [...(members.get(top.id) ?? []), id]);
+  const shared = new Map(scope.shared.map((a) => [a.bot.id, a.bot]));
   for (const e of byTop.values()) {
+    const from = shared.get(e.botId); // a shared bot: only the goals of a conversation the caller reads
     const ids = members.get(e.botId) ?? [e.botId];
     e.lastActiveAt = q.get<{ at: number | null }>(`SELECT MAX(created_at) AS at FROM rows WHERE bot_id IN (${marks(ids.length)})`, ...ids)?.at ?? null;
-    e.openGoals = q.all<{ objective: string }>(`SELECT objective FROM bot_goals WHERE bot_id IN (${marks(ids.length)}) AND status IN ('active', 'paused') ORDER BY created_at LIMIT 3`, ...ids).map((g) => clip(g.objective.replace(/\s+/g, " ").trim(), 120));
+    e.openGoals = q.all<{ objective: string; generation: number; thread: number }>(`SELECT objective, generation, thread FROM bot_goals WHERE bot_id IN (${marks(ids.length)}) AND status IN ('active', 'paused') ORDER BY created_at`, ...ids)
+      .filter((g) => !from || threadSeenBy(userId, from, g.generation, g.thread) !== null).slice(0, 3).map((g) => clip(g.objective.replace(/\s+/g, " ").trim(), 120));
     e.dormant = e.openGoals.length > 0 && (e.lastActiveAt === null || t - e.lastActiveAt > DORMANT_DAYS * DAY);
   }
   const list = [...byTop.values()].sort((a, b) => Number(b.dormant) - Number(a.dormant) || b.waiting - a.waiting || b.finished - a.finished || a.botName.localeCompare(b.botName));

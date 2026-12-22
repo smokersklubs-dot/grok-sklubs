@@ -58,7 +58,7 @@ export function GalleryComfort7({ o }: { o: FixtureOptions }) {
   </>);
   if (view === "pages") return pane(<>
     <h3 className="pane-heading">{fr(o) ? "Ma page de tarifs" : "My pricing page"}</h3>
-    <PageExports token="tok_gallery" title="Tarifs" />
+    <PageExports token="tok_gallery" title="Tarifs" capture />
     <div className="page-exports"><PageDiffButton token="tok_gallery" from={2} n={2} /></div>
     <PageLossCardView card={pageLoss(o, "pending")} botId={bot.id} seq={41} />
     <PageLossCardView card={pageLoss(o, "restored")} botId={bot.id} seq={42} />

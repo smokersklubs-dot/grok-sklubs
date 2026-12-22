@@ -196,8 +196,8 @@ export function history(owner: string, id: string) {
   }
   // Other lanes can hold this bot too. Link only live decisions the owner may open.
   const decisions = q.all<{thread:number;seq:number;at:number}>(`
-    WITH waits AS (SELECT bot_id,state FROM paused WHERE bot_id=? UNION ALL
-      SELECT bot_id,state FROM lane_paused WHERE bot_id=?)
+    WITH waits AS MATERIALIZED (SELECT bot_id,state FROM paused WHERE bot_id=? AND json_valid(state) UNION ALL
+      SELECT bot_id,state FROM lane_paused WHERE bot_id=? AND json_valid(state))
     SELECT coalesce(json_extract(w.state,'$.thread'),0) thread,a.seq,a.created_at at
     FROM waits w JOIN approvals a ON a.bot_id=w.bot_id AND a.id=json_extract(w.state,'$.approvalId')
     WHERE a.generation=? AND a.status='pending' ORDER BY a.created_at`, bot.id,bot.id,bot.generation)

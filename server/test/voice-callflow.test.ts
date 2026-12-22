@@ -113,6 +113,23 @@ test("a floor card is announced but never answered by voice; a long sentence whi
   assert.match(m.spoken[0], /se valide à l'écran/);
 });
 
+test("a question card: the next words are its answer, sent to the bot, and the call speaks up again while it works", async () => {
+  const h = harness(["oui"]);
+  h.s.questionAsked("q_1", "On part sur le **format court** ?", false);
+  await h.s.idle();
+  assert.equal(h.spoken[0], "J'ai une question : On part sur le format court ? Réponds-moi, ou choisis à l'écran.");
+  h.speakUtterance();
+  await until(() => h.submitted.length, "the answer reaches the bot");
+  assert.deepEqual([h.submitted, h.decided], [["oui"], []], "a question is never an approval");
+  h.s.tick(Date.now() + ACK_AFTER_MS + 50);
+  await h.s.idle();
+  assert.match(h.spoken[1], /je regarde|m'en occupe|un instant/i, "the question no longer holds the line");
+  // An approval that waits keeps the line: its « oui » cannot be taken by a question that came meanwhile.
+  h.s.approvalAsked("apr_q", "Ouvrir le site", true);
+  h.s.questionAsked("q_2", "Autre chose ?", false);
+  assert.equal(h.s.approval?.id, "apr_q");
+});
+
 test("an acknowledgement when the bot is slow to answer, then « je travaille encore » every 30 s, never while a card waits", async () => {
   const h = harness(["cherche les horaires"]);
   h.speakUtterance();

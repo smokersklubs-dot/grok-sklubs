@@ -25,7 +25,7 @@ const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { bots, users } = await import("../src/store.js");
-const { BACKUP_STATUS_FILE } = await import("../src/monitor.js");
+const { BACKUP_STATUS_FILE } = await import("../src/monitor.js"); const { MANUAL_STATUS_FILE } = await import("../src/backuparchive.js");
 const { SESSION_COOKIE } = await import("../src/auth.js");
 const signals = await import("../src/sentinel/signals.js");
 const det = await import("../src/sentinel/detectors.js");
@@ -212,9 +212,20 @@ test("disk_low and backup: free space thresholds; a failed or old backup", async
   assert.deepEqual((await runOne("backup", t)).map((o) => [o.fingerprint, o.severity, o.params.hours]), [["backup:old", "warn", 30]]);
   writeFileSync(file, JSON.stringify({ at: t - 80 * H, ok: true }));
   assert.equal((await runOne("backup", t))[0].severity, "critical");
+  // The backup made by hand since (backupcheck.js backup, monitor.ts): the last backup is that one, as /api/health says…
+  const byHand = path.join(process.env.DATA_DIR!, MANUAL_STATUS_FILE);
+  writeFileSync(byHand, JSON.stringify({ at: t - H, ok: true, verified: false }));
+  assert.deepEqual(await runOne("backup", t), []);
+  writeFileSync(byHand, JSON.stringify({ at: t - 30 * H, ok: true, verified: false }));
+  assert.deepEqual((await runOne("backup", t)).map((o) => [o.fingerprint, o.params.hours]), [["backup:old", 30]], "it gets old too");
+  // … but it does not hide that the automatic backup, turned on, no longer runs.
+  writeFileSync(byHand, JSON.stringify({ at: t - H, ok: true, verified: false }));
+  q.run("INSERT INTO instance_backup (id, enabled, endpoint, bucket, access_key_enc, secret_key_enc, recipient, updated_at) VALUES (1, 1, '', '', '', '', '', ?)", t);
+  assert.deepEqual((await runOne("backup", t)).map((o) => [o.fingerprint, o.params.hours]), [["backup:old", 80]]);
+  q.run("DELETE FROM instance_backup");
   writeFileSync(file, JSON.stringify({ at: t - H, ok: false }));
   assert.deepEqual((await runOne("backup", t)).map((o) => [o.fingerprint, o.severity]), [["backup:failed", "critical"]]);
-  rmSync(file);
+  rmSync(file); rmSync(byHand);
 });
 
 test("docker: refused or unreachable Docker calls are classed (never a command's own failure)", async () => {

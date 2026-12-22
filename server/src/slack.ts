@@ -30,7 +30,7 @@
  */
 import { getLive } from "./bus.js";
 import { onTurnEvent } from "./agent/loop.js";
-import { assertPublicUrl, guardedFetch } from "./net.js";
+import { assertPublicUrl, guardedFetch } from "./net.js"; import { firstBytes } from "./textdecode.js";
 import { vendorUrl } from "./native/vendors.js";
 import { newLinkCode, onApproved, type ContactRecord } from "./channelaccess.js";
 import { answerApproval, groupSaid, ownerMessage, ownerWindowOf, registerContactSink, splitMessage, strangerMessage, type Sink } from "./channelrelay.js";
@@ -39,7 +39,7 @@ import { channelStore } from "./channelstore.js";
 import { chText } from "./channeltext.js";
 import type { SlackChannelStatus } from "./channeltypes.js";
 import { storeBytes } from "./computer.js";
-import { commandAnswer, privateApproval } from "./telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "./telegram.js";
 import { audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment } from "./shared.js";
 import { markdownImages, toSlackMrkdwn } from "./chatformat.js"; import { SLACK_SIGNS, stopAllWork, trackWork, type WorkState } from "./channelstatus.js";
@@ -156,7 +156,7 @@ async function download(token: string, f: SlackFile): Promise<Buffer> {
   if (!f.url_private_download || !isSlackFileUrl(f.url_private_download)) throw new SlackError("no file address");
   const res = await guardedFetch(f.url_private_download, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000), redirect: "error" });
   if (!res.ok) throw new SlackError(`file ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_DOWNLOAD + 1);
   if (bytes.length > MAX_DOWNLOAD) throw new RangeError("too large");
   return bytes;
 }
@@ -382,7 +382,7 @@ export const slack = {
         if (!dm) return;
         const loc = users.localeOf(e.bot.userId);
         if (e.type === "waiting") {
-          const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+          const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
           const buttons = answerable ? [{ type: "actions", elements: [
             { type: "button", text: { type: "plain_text", text: `✅ ${chText(loc, "Yes")}` }, style: "primary", action_id: "sk_ap_y", value: e.approvalId },
             { type: "button", text: { type: "plain_text", text: `❌ ${chText(loc, "No")}` }, style: "danger", action_id: "sk_ap_n", value: e.approvalId },

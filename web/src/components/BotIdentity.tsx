@@ -224,7 +224,7 @@ function IdentityFiles({ bot, bundle }: Props) {
         </ul>
       )}
       <form className="identity-add" onSubmit={(e) => { e.preventDefault(); if (slug.trim()) void publishSite(); }}>
-        <input className="input" value={slug} disabled={busy} placeholder={t("botSites.slugPh")} aria-label={t("botSites.slugPh")} maxLength={60} />
+        <input className="input" value={slug} onChange={(e) => setSlug(e.target.value)} disabled={busy} placeholder={t("botSites.slugPh")} aria-label={t("botSites.slugPh")} maxLength={60} />
         <button type="submit" className="btn" disabled={busy || !slug.trim()}>{t("botSites.publish")}</button>
       </form>
     </div>

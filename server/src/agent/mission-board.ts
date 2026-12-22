@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { rollback } from "../sqltx.js";
 export type MissionActor={owner:string;bot:string;generation:number};
 type Member={bot:string;generation:number};
 type Board={id:string;owner:string;lead:string;title:string;created:number;closed:number|null};
@@ -11,7 +12,7 @@ const valid=(m:Member)=>!!m&&id(m.bot)&&Number.isSafeInteger(m.generation)&&m.ge
 const clean=(s:unknown,max:number):string=>typeof s==="string"&&s.trim().length>0&&s.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(s)?s.trim():refused();
 const kinds=new Set(["progress","finding","question","blocker","result"]);
 export function createMissionBoards(db:DatabaseSync,check:Check,clock=Date.now){
- const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const result=fn();db.exec("COMMIT");return result;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const result=fn();db.exec("COMMIT");return result;}catch(e){rollback(db);throw e;}};
  const get=(actor:MissionActor,board:string)=>{
   if(!id(actor.owner)||!valid(actor)||!id(board))return refused();
   const b=db.prepare("SELECT * FROM ma03_boards WHERE id=? AND owner=?").get(board,actor.owner) as Board|undefined;

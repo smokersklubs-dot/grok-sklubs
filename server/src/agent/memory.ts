@@ -15,11 +15,11 @@ import { fold } from "./recall.js";
 import { opposite, similar } from "./memorycompare.js";
 export { mentions, similar } from "./memorycompare.js";
 import { noteHistory } from "./memorybook.js";
-import { record } from "../usage.js";
+import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { hostedHoldsBot, inQueue, isBusy, isPaused } from "./loop.js";
 import { capHolds } from "../usagecaps.js";
 import { isHostedStop } from "../hosted.js";
-import { betweenTurnsChars, userWordsBlock } from "./compactlines.js";
+import { betweenTurnsChars, ownerLines, userWordsBlock } from "./compactlines.js";
 import { cleanDay, saysChangeOfMind, setMarks, updateInPlace } from "./memorymarks.js";
 import { tidySweep } from "./memorytidy.js";
 import { restSummarySweep, writeSummary } from "./compactplus.js";
@@ -34,7 +34,7 @@ export async function ask(bot: BotRecord, system: string, prompt: string, select
   try {
     const { provider, model } = resolveModel((selectedBot ? bot.model : config.auxModel || bot.model) || defaultModelRef(), bot.userId);
     if (selectedBot && (provider.id === "demo" || (bot.model && ![model, provider.id+":"+model].includes(bot.model)))) throw Error("Connecte un modèle au bot relecteur.");
-    res = await provider.runTurn({ model, system, tools: [], effort: "low", maxTokens: 8000, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }], signal: AbortSignal.timeout(180_000) });
+    res = await provider.runTurn({ model, system, tools: [], effort: "low", maxTokens: 8000, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }], signal: AbortSignal.timeout(180_000), onCut: (c) => recordCut(bot.userId, bot.id, c) });
   } catch (err) {
     // Hosted mode: the plan does not let the service's keys pay for this side request; a bot on its own subscription
     // does it there instead (never for a suspended account).
@@ -139,7 +139,7 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   let flushed = false;
   try { await consolidate(bot); flushed = true; } catch (err) { console.error("[compaction] learning pass:", (err as Error)?.message ?? err); }
 
-  const source = memoryKeep.derivativeFilter(bot.id, true)(render(older));
+  const source = memoryKeep.derivativeFilter(bot.id, true)(render(older), ownerLines(bot, thread));
   const system = "You compress a long working conversation between a user and their AI teammate into notes the teammate will rely on afterwards. Be dense and factual. Never include passwords, keys or other secrets.";
   let summary: string;
   try {
@@ -154,7 +154,7 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   // Audit DS-Bot #74: the user's own messages of the condensed part travel word for word next to the summary.
   const filter = memoryKeep.derivativeFilter(bot.id, true);
   summary = filter(summary);
-  const next: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: `${SUMMARY_MARK}\n${summary}${filter(userWordsBlock(bot, all.slice(cut), thread))}` }] }, ...all.slice(cut)];
+  const next: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: `${SUMMARY_MARK}\n${summary}${userWordsBlock(bot, all.slice(cut), thread, undefined, filter)}` }] }, ...all.slice(cut)];
   history.replace(bot.id, bot.generation, next, thread);
   q.run("INSERT INTO compactions (bot_id, generation, at, before_items, after_items) VALUES (?, ?, ?, ?, ?)", bot.id, bot.generation, now(), all.length, next.length);
   summaries.add(bot.id, bot.generation, all.length, next.length, summary, flushed);

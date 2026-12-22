@@ -57,7 +57,8 @@ const running = (name: string) => { try { return JSON.parse(readFileSync(path.jo
 if (process.platform === "win32") test("computer-lending: fake docker (needs a POSIX host)", { skip: "Windows host: the fake docker script cannot be run by name" }, () => {});
 else {
   const { q } = await import("../src/db.js");
-  const { users, bots } = await import("../src/store.js");
+  const { users, bots, rows } = await import("../src/store.js");
+  const { setLive } = await import("../src/bus.js");
   const { initComputer } = await import("../src/computer.js");
   const linux = await import("../src/linux.js");
   const { containerName, holdComputer, linuxMachines, linuxShell, setTaskRunning, accountTiming, serverTiming } = linux;
@@ -177,6 +178,78 @@ else {
       holds[2]();
       await operatorNext;
       assert.deepEqual(order, ["operator"]);
+    } finally { for (const r of holds) r(); account.setAccountResume(() => false); setTaskRunning(() => false); }
+    await sleepAll();
+  });
+
+  test("the person wrote again and the bot got its computer meanwhile: its card does not start the work a second time", async () => {
+    const busy = [O[0], a, b, c];
+    for (const bot of busy) assert.equal((await sh(bot)).code, 0);
+    const holds = await Promise.all(busy.map((bot) => holdComputer(bot.id, bot.userId, ws)));
+    const late = bots.create(users.create("gus-private@lend.test", "Gus", "x$not-a-password", "en").id, { name: "G" });
+    const resumed: string[] = [], grace = account.lendTiming.graceMs;
+    account.setAccountResume((bot) => { resumed.push(bot.name); return true; });
+    account.resumeTiming.stepMs = 20;
+    account.lendTiming.graceMs = 300; // the place kept for the bot that went on: over before the next test
+    const say = (bot: { id: string; userId: string }, role: "user" | "assistant", text: string) => rows.append(bots.byId(bot.id)!, { kind: "message", role, text });
+    try {
+      for (const bot of [d, late]) {
+        const err = await sh(bot).then(() => null, (x) => x);
+        assert.equal(err?.name, "ComputersBusyError");
+        postBusyNotice(bots.byId(bot.id)!, "en", err);
+      }
+      // A mere "thanks" is not the work: the card still goes on by itself. Here « d » is asked again, and at work when the place frees.
+      say(late, "user", "ok thanks"); say(late, "assistant", "You are welcome.");
+      say(d, "user", "try again");
+      setLive(d.userId, d.id, { running: true });
+      holds[1]();
+      await pauseMs(200);
+      assert.ok(!resumed.includes(d.name), "not while the bot is already at work");
+      assert.deepEqual(resumed, [late.name], "the next in line is not held back by it");
+      holds[2]();
+      assert.equal((await sh(d)).code, 0);
+      rows.append(bots.byId(d.id)!, { kind: "step", callId: "c1", tool: "shell", label: "Command", status: "done", args: {} });
+      say(d, "assistant", "Done.");
+      setLive(d.userId, d.id, { running: false });
+      await pauseMs(300);
+      assert.deepEqual(resumed, [late.name], "the work was done: nothing starts again");
+      assert.equal(account.resumeWatches(), 0);
+      await pauseMs(300);
+    } finally { for (const r of holds) r(); account.lendTiming.graceMs = grace; account.setAccountResume(() => false); setLive(d.userId, d.id, { running: false }); }
+    await sleepAll();
+  });
+
+  test("every computer busy with other customers' work: the cards go on by themselves, in order, one for each place that frees", async () => {
+    const more = ["Eve", "Fay"].map((n) => users.create(`${n.toLowerCase()}-private@lend.test`, n, "x$not-a-password", "en"));
+    const e = bots.create(more[0].id, { name: "E" }), f = bots.create(more[1].id, { name: "F" }), f2 = bots.create(more[1].id, { name: "F2" });
+    const busy = [O[0], a, b, c];
+    for (const bot of busy) assert.equal((await sh(bot)).code, 0);
+    const holds = await Promise.all(busy.map((bot) => holdComputer(bot.id, bot.userId, ws)));
+    const resumed: string[] = [], working = new Set<string>();
+    account.setAccountResume((bot) => { resumed.push(bot.name); return true; });
+    account.resumeTiming.stepMs = 20;
+    setTaskRunning((id) => working.has(id));
+    const until = async (n: number) => { for (let i = 0; i < 100 && resumed.length < n; i++) await pauseMs(20); await pauseMs(200); };
+    try {
+      const waiting = [d, e, f, f2];
+      const errors = await Promise.all(waiting.map((bot) => sh(bot).then(() => null, (err: Error & { lendSoon?: boolean }) => err)));
+      assert.deepEqual(errors.map((x) => [x?.name, x?.lendSoon]), waiting.map(() => ["ComputersBusyError", undefined]));
+      for (const [i, bot] of waiting.entries()) postBusyNotice(bots.byId(bot.id)!, "en", errors[i]?.name === "ComputersBusyError" && !(errors[i] as { account?: boolean }).account ? errors[i] : errors[0]);
+      const card = notices(d.id).at(-1);
+      assert.equal(card.text, "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.");
+      assert.deepEqual(card.action, { kind: "continue", status: "pending", reason: "busy" });
+      await pauseMs(200);
+      assert.deepEqual(resumed, [], "no place yet");
+      holds[1]();
+      await until(1);
+      assert.deepEqual(resumed, [d.name], "one place: the first in line only");
+      working.add(d.id);
+      assert.equal((await sh(d)).code, 0, "its turn wakes its computer");
+      await pauseMs(200);
+      assert.deepEqual(resumed, [d.name], "that place is taken: nobody else goes on");
+      holds[2](); holds[3]();
+      await until(3);
+      assert.deepEqual(resumed, [d.name, "E", "F"], "two places, two bots; the second bot of the same account waits for its account's computer");
     } finally { for (const r of holds) r(); account.setAccountResume(() => false); setTaskRunning(() => false); }
     await sleepAll();
   });

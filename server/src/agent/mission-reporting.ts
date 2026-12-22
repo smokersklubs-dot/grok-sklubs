@@ -1,12 +1,13 @@
 import {randomUUID} from "node:crypto";
 import type {DatabaseSync} from "node:sqlite";
 import {missionSavepoint} from "./mission-queue-link.js";
+import {rollback} from "../sqltx.js";
 type Batch={id:string;board:string;lead:string;generation:number;after_seq:number;through_seq:number;created:number;queue_id:number|null;state:"claimed"|"queued"|"uncertain"};
 type Candidate={board:string;owner:string;lead:string};
 const fail=():never=>{throw Error("Mission report unavailable");};
 const important="kind IN ('finding','question','blocker','result')";
 export function createMissionReporting(db:DatabaseSync,clock=Date.now){
- const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const v=fn();db.exec("COMMIT");return v;}catch(e){db.exec("ROLLBACK");throw e;}};
+ const tx=<T>(fn:()=>T):T=>{db.exec("BEGIN IMMEDIATE");try{const v=fn();db.exec("COMMIT");return v;}catch(e){rollback(db);throw e;}};
  const config=(board:string)=>db.prepare("SELECT enabled,cursor FROM ma03_reporting WHERE board=?").get(board);
  const batch=(id:string)=>db.prepare("SELECT * FROM ma03_report_batches WHERE id=?").get(id) as Batch|undefined;
  const receipt=(id:string)=>{const row=db.prepare("SELECT loaded_at FROM ma03_report_receipts WHERE batch=?").get(id);return row?Number(row.loaded_at):null;};

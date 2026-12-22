@@ -4,13 +4,14 @@ import { spawn } from "node:child_process";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import { originAllowed, parseCookies, SESSION_COOKIE, userForToken } from "./auth.js";
+import { originAllowed, parseCookies, SESSION_COOKIE, STREAM_RECHECK, streamGuard, userForToken } from "./auth.js";
 import { computerKind } from "./computer.js";
 import { containerName, linuxScreen } from "./linux.js";
 import { bots } from "./store.js";
 import { controlSocket, controlStreams } from "./takeover.js";
 import { resetScreen } from "./screenfit.js";
 import { emailGateBlocks } from "./publicsignup.js";
+import { suspended } from "./hosted.js";
 
 /**
  * Live view of a bot's Linux computer. The browser speaks the standard remote-screen protocol (RFB, as
@@ -51,21 +52,25 @@ function upgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, hea
   if (!match) return reject(socket, 404, "Not Found");
   // Only pages of this site may open the stream, with the visitor's own session.
   if (!originAllowed(req.headers.origin, req.headers.host)) return reject(socket, 403, "Forbidden");
-  const user = userForToken(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  const user = userForToken(token);
   if (!user) return reject(socket, 401, "Unauthorized");
-  if (emailGateBlocks(user.id)) return reject(socket, 403, "Forbidden");
+  if (emailGateBlocks(user.id) || suspended(user.id)) return reject(socket, 403, "Forbidden");
   const bot = bots.owned(user.id, decodeURIComponent(match[1]));
   if (!bot || bot.kind !== "agent") return reject(socket, 404, "Not Found");
   if (computerKind() !== "linux" || !linuxScreen.isOpen(bot.id)) return reject(socket, 409, "Conflict");
   const control = url.searchParams.get("mode") === "control";
-  wss.handleUpgrade(req, socket, head, (ws) => pipe(ws, bot.id, control));
+  wss.handleUpgrade(req, socket, head, (ws) => pipe(ws, bot.id, control,
+    streamGuard(() => userForToken(token)?.id === user.id && !emailGateBlocks(user.id) && !suspended(user.id) && !!bots.owned(user.id, bot.id))));
 }
 
-function pipe(ws: WebSocket, botId: string, control: boolean) {
+/** `authorized`: the session is still open and the bot still theirs. Checked while the stream lasts, not only when it opens. */
+function pipe(ws: WebSocket, botId: string, control: boolean, authorized: (now?: boolean) => boolean) {
   const vnc = spawn("docker", ["exec", "-i", containerName(botId), "/opt/sklubot/screen-relay.sh", control ? "control" : "watch"], { stdio: ["pipe", "pipe", "ignore"] });
   // While someone is looking, the computer counts as in use and does not go to sleep.
   const keepAwake = setInterval(() => linuxScreen.touch(botId), 30_000);
   linuxScreen.touch(botId);
+  const recheck = setInterval(() => { if (!authorized(true)) close(); }, STREAM_RECHECK.ms);
   // A stream in control mode means the user is driving: the bot's own screen actions wait (takeover.ts).
   if (control) controlSocket(botId, true);
   let closed = false;
@@ -77,7 +82,7 @@ function pipe(ws: WebSocket, botId: string, control: boolean) {
       // The last driver left: the computer size comes back (a phone had set its own, screenfit.ts).
       if (controlStreams(botId) === 0) void resetScreen(botId).catch(() => undefined);
     }
-    clearInterval(keepAwake); vnc.kill("SIGKILL"); if (ws.readyState === ws.OPEN) ws.close();
+    clearInterval(keepAwake); clearInterval(recheck); vnc.kill("SIGKILL"); if (ws.readyState === ws.OPEN) ws.close();
   };
   vnc.stdout!.on("data", (chunk: Buffer) => { if (ws.readyState === ws.OPEN) ws.send(chunk); });
   vnc.on("close", close);
@@ -89,6 +94,7 @@ function pipe(ws: WebSocket, botId: string, control: boolean) {
   // ("Show me how") can be recorded; the parser runs from the first byte to stay in step with the protocol.
   const reader = control ? new RfbClientParser() : null;
   ws.on("message", (data: Buffer) => {
+    if (closed || !authorized()) return close();
     if (vnc.stdin!.writable) vnc.stdin!.write(data);
     if (!reader || reader.lost) return;
     const events = reader.push(Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer));

@@ -44,7 +44,7 @@
  */
 import { getLive } from "./bus.js";
 import { onTurnEvent } from "./agent/loop.js";
-import { assertPublicUrl, BlockedAddressError, guardedFetch } from "./net.js";
+import { assertPublicUrl, BlockedAddressError, guardedFetch } from "./net.js"; import { ANSWER_BYTES, firstBytes, firstJson } from "./textdecode.js";
 import { newLinkCode, onApproved, type ContactRecord } from "./channelaccess.js";
 import { answerApproval, groupSaid, ownerMessage, ownerWindowOf, registerContactSink, splitMessage, strangerMessage, type Sink } from "./channelrelay.js";
 import { groups, onGroupsChanged, registerGroupSink } from "./channelgroups.js";
@@ -52,7 +52,7 @@ import { channelStore } from "./channelstore.js";
 import { chText } from "./channeltext.js";
 import type { MatrixChannelStatus } from "./channeltypes.js";
 import { storeBytes } from "./computer.js";
-import { commandAnswer, privateApproval } from "./telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "./telegram.js";
 import { approvals, audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment, Locale } from "./shared.js";
 import { stopAllWork } from "./channelstatus.js";
@@ -95,7 +95,7 @@ async function rest<T = any>(homeserver: string, token: string, method: string, 
       method, headers: { ...auth(token), ...(body !== undefined ? { "content-type": "application/json" } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body), signal: signal ?? AbortSignal.timeout(30_000),
     });
-    const data = (await res.json().catch(() => ({}))) as any;
+    const data = (await firstJson(res, ANSWER_BYTES).catch(() => ({}))) as any;
     if (res.status === 429 && attempt === 0) { await wait(await retryAfter(res, data)); continue; }
     if (!res.ok) throw new MatrixError(data?.errcode ? `${data.errcode} (${res.status})` : `Matrix answered ${res.status}`, {}, res.status, String(data?.errcode ?? ""));
     return data as T;
@@ -147,7 +147,7 @@ async function upload(s: Loaded, room: string, a: Pick<Attachment, "name" | "mim
     method: "POST", headers: { ...auth(s.secret.token), "content-type": mime }, body: new Uint8Array(bytes), signal: AbortSignal.timeout(120_000),
   });
   if (res.status === 413) return false;
-  const data = (await res.json().catch(() => ({}))) as { content_uri?: string; errcode?: string };
+  const data = (await firstJson(res).catch(() => ({}))) as { content_uri?: string; errcode?: string };
   if (!res.ok || !data.content_uri) throw new MatrixError(`${data.errcode ?? "upload"} (${res.status})`);
   const msgtype = mime.startsWith("image/") ? "m.image" : mime.startsWith("audio/") ? "m.audio" : mime.startsWith("video/") ? "m.video" : "m.file";
   await sendEvent(s, room, { msgtype, body: a.name, filename: a.name, url: data.content_uri, info: { mimetype: mime, size: bytes.length }, "m.mentions": {} });
@@ -243,7 +243,7 @@ const COMMANDS: Record<string, "tasks" | "status" | "stop" | "usage" | "memory" 
 const YES = new Set(["oui", "o", "yes", "y", "si", "sí", "ja", "sim", "是", "好"]);
 const NO = new Set(["non", "n", "no", "nein", "não", "nao", "否", "不"]);
 const answerWord = (text: string): boolean | null => {
-  const w = text.trim().toLowerCase().replace(/[.!。！\s]+$/u, "");
+  const w = text.trim().toLowerCase().replace(/(?<![.!。！\s])[.!。！\s]+$/u, "");
   return YES.has(w) ? true : NO.has(w) ? false : null;
 };
 
@@ -265,7 +265,7 @@ async function download(s: Loaded, c: Record<string, any>): Promise<Buffer> {
   const res = await guardedFetch(`${base(s.info.homeserver)}/_matrix/client/v1/media/download/${enc(m[1])}/${enc(m[2])}`, { headers: auth(s.secret.token), signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new MatrixError(`file ${res.status}`);
   if (Number(res.headers.get("content-length") ?? 0) > MAX_DOWNLOAD) throw new RangeError("too large");
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, MAX_DOWNLOAD + 1);
   if (bytes.length > MAX_DOWNLOAD) throw new RangeError("too large");
   return bytes;
 }
@@ -422,7 +422,7 @@ function stopPoll(botId: string) {
 
 /** The homeserver's client address: the one typed, or the one its /.well-known/matrix/client names. */
 async function discover(raw: string): Promise<string> {
-  const typed = raw.trim().replace(/\/+$/, "");
+  const typed = raw.trim().replace(/(?<!\/)\/+$/, "");
   if (!typed) throw new MatrixError("Enter the homeserver address (for example https://matrix.org).");
   let url: URL;
   try { url = new URL(/^[a-z][\w+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`); } catch { throw new MatrixError("Enter the homeserver address (for example https://matrix.org)."); }
@@ -433,9 +433,9 @@ async function discover(raw: string): Promise<string> {
     if (err instanceof BlockedAddressError) throw new MatrixError("The homeserver address points to a private or local network: refused.");
     throw new MatrixError("Could not reach the homeserver ({why}).", { why: url.hostname });
   }
-  const known = await guardedFetch(`${origin}/.well-known/matrix/client`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { "m.homeserver"?: { base_url?: string } } | null;
+  const known = await guardedFetch(`${origin}/.well-known/matrix/client`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? firstJson(r) : null)).catch(() => null) as { "m.homeserver"?: { base_url?: string } } | null;
   const found = known?.["m.homeserver"]?.base_url;
-  if (found) { try { const u = new URL(found); if (u.protocol === "https:") { await assertPublicUrl(u.origin); return `${u.origin}${u.pathname}`.replace(/\/+$/, ""); } } catch { /* the address typed */ } }
+  if (found) { try { const u = new URL(found); if (u.protocol === "https:") { await assertPublicUrl(u.origin); return `${u.origin}${u.pathname}`.replace(/(?<!\/)\/+$/, ""); } } catch { /* the address typed */ } }
   return origin;
 }
 
@@ -475,7 +475,7 @@ export const matrix = {
       const loc = users.localeOf(e.bot.userId);
       void (async () => {
         if (e.type === "waiting") {
-          const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+          const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
           const hint = !e.approvalId ? "" : answerable ? chText(loc, "Answer “yes” or “no” (as a reply to this message if several questions wait).") : chText(loc, "🔒 Answer in the app.");
           const eventId = await post(s, s.info.ownerDm!, `⏳ ${e.text}${hint ? `\n${hint}` : ""}`, { botId: e.bot.id });
           if (answerable) asked.set(e.bot.id, [...(asked.get(e.bot.id) ?? []), { approvalId: e.approvalId!, eventId }].slice(-20));

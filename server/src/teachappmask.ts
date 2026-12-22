@@ -108,22 +108,24 @@ export const scaleBoxes = (boxes: Box[], factor: number): Box[] =>
 
 /** The width of the bot's screen in pixels (DESKTOP_RESOLUTION "1280x800x24"). */
 export const screenWidth = () => Number(config.desktopResolution.split("x")[0]) || 1280;
+export const screenHeight = () => Number(config.desktopResolution.split("x")[1]) || 800;
 
-/** The boxes to hide in the windows of apps on the bot's Linux screen (screen pixels). Never throws. */
+/** The boxes to hide in the windows of apps on the bot's Linux screen (screen pixels); all of it when they cannot be listed. Never throws. */
 export async function appSecretBoxes(botId: string, run: typeof docker = docker): Promise<Box[]> {
   const name = containerName(botId);
   let windows: AppWindow[];
   try {
-    const r = await run(["exec", name, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>/dev/null || true"], { timeoutMs: 6000 });
+    const r = await run(["exec", name, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>/dev/null"], { timeoutMs: 6000 });
+    if (r.code !== 0) throw new Error("no window list");
     windows = parseWindows(r.stdout.toString("utf8")).filter((w) => !isBrowserWindow(w));
-  } catch { return []; }
+  } catch { return [[0, 0, screenWidth(), screenHeight()]]; }
   const out: Box[] = [];
   for (const w of windows) {
     const whole: Box = [w.x, w.y, w.w, w.h];
     if (SECRET_WINDOW.test(w.title)) { out.push(whole); continue; }
     try {
       const crop = `${w.w}x${w.h}+${w.x}+${w.y}`;
-      const r = await run(["exec", name, "sh", "-c", `command -v tesseract >/dev/null || exit 40; DISPLAY=:1 import -silent -window root -crop ${crop} png:- 2>/dev/null | tesseract stdin stdout -l fra+eng tsv 2>/dev/null`], { timeoutMs: 12_000 });
+      const r = await run(["exec", name, "sh", "-c", `command -v tesseract >/dev/null || exit 40; DISPLAY=:1 import -silent -window root -crop ${crop} png:- 2>/dev/null | OMP_THREAD_LIMIT=1 timeout --foreground -k 2 10 tesseract stdin stdout -l fra+eng tsv 2>/dev/null`], { timeoutMs: 12_000 });
       if (r.code !== 0 || !r.stdout.length) { out.push(whole); continue; }
       out.push(...secretWordBoxes(r.stdout.toString("utf8"), w.x, w.y));
     } catch { out.push(whole); }

@@ -11,8 +11,8 @@ import { config } from "./config.js";
 import { audit, newId, now, randomToken, rowScope, sha256 } from "./store.js"; import { connectorAllowedFor } from "./connectorbots.js"; import { watchAppEvents } from "./appevents.js"; import { callWithElicitation, watchElicitation } from "./mcpelicit.js";
 import type { ToolSpec } from "./llm/types.js";
 import type { Connector, ConnectorAuth } from "./shared.js";
-import { fetchProblem, guardedFetch } from "./net.js";
-import { connectWithFallback, fetchForConnector, privateConnectors } from "./mcptransport.js"; import { downLine, noteCallFailure } from "./connectorhealth.js";
+import { fetchProblem } from "./net.js";
+import { appFetch, connectWithFallback, fetchForConnector, privateConnectors } from "./mcptransport.js"; import { downLine, noteCallFailure } from "./connectorhealth.js";
 
 /**
  * A connector is a remote tool server speaking the open Model Context Protocol over HTTP.
@@ -153,7 +153,7 @@ async function connect(entry: Entry) {
     if (!data.tokens) { entry.live = null; entry.needsAuth = true; entry.error = null; return; }
     provider = new ConnectorOAuth(record.id, { kind: "background" });
     if (tokenExpired(data)) {
-      try { await auth(provider, { serverUrl: record.url, fetchFn: guardedFetch }); } catch { provider.needsSignIn = true; }
+      try { await auth(provider, { serverUrl: record.url, fetchFn: appFetch }); } catch { provider.needsSignIn = true; }
       if (provider.needsSignIn) return markNeedsAuth(entry, "the sign-in could not be renewed");
     }
     // Every request to the app — and to its sign-in servers — goes through the guarded fetch: public addresses only.
@@ -223,7 +223,7 @@ export function sessionLost(err: unknown): boolean {
 
 /** RFC 9728: a server that wants OAuth publishes protected-resource metadata naming its authorization server. */
 async function wantsOAuth(url: string): Promise<boolean> {
-  try { return !!(await discoverOAuthProtectedResourceMetadata(url, undefined, guardedFetch)).authorization_servers?.length; } catch { return false; }
+  try { return !!(await discoverOAuthProtectedResourceMetadata(url, undefined, appFetch)).authorization_servers?.length; } catch { return false; }
 }
 
 const RETRY_AFTER_MS = 60_000;
@@ -286,7 +286,7 @@ async function githubToken(rec: ReturnType<typeof toRecord>) {
     if(rec.auth==="oauth") {
       if(tokenExpired(loadOAuth(rec.id))) {
         const provider=new ConnectorOAuth(rec.id,{kind:"background"});
-        const result=await auth(provider,{serverUrl:rec.url,fetchFn:guardedFetch});
+        const result=await auth(provider,{serverUrl:rec.url,fetchFn:appFetch});
         if(result!=="AUTHORIZED" || provider.needsSignIn)throw Error("Reconnecte GitHub dans les applis.");
       }
       token=loadOAuth(rec.id).tokens?.access_token;
@@ -421,7 +421,7 @@ export const connectors = {
     const state = randomToken(24);
     const provider = new ConnectorOAuth(id, { kind: "start", state });
     let result;
-    try { result = await auth(provider, { serverUrl: record.url, fetchFn: guardedFetch }); }
+    try { result = await auth(provider, { serverUrl: record.url, fetchFn: appFetch }); }
     catch (err) {
       const msg = String((err as Error)?.message ?? err);
       if (/dynamic client registration/i.test(msg)) throw new NeedsClientIdError(msg);
@@ -462,7 +462,7 @@ export const connectors = {
     const verifier = unseal(row.verifier_enc);
     if (!verifier) throw fail("The sign-in could not be read back.");
     const provider = new ConnectorOAuth(record.id, { kind: "callback", verifier });
-    try { await auth(provider, { serverUrl: record.url, authorizationCode: params.code, fetchFn: guardedFetch }); }
+    try { await auth(provider, { serverUrl: record.url, authorizationCode: params.code, fetchFn: appFetch }); }
     catch (err) { throw fail(`The app did not accept the sign-in: ${fetchProblem(err) ?? oauthProblem(err)}`); }
     audit(row.user_id, "apps", `App signed in: ${record.name}`);
     const connector = (await connectors.refresh(row.user_id, record.id))!;
@@ -514,7 +514,7 @@ export const connectors = {
     };
     if (entry.record.auth === "oauth" && tokenExpired(loadOAuth(connectorId))) {
       const provider = new ConnectorOAuth(connectorId, { kind: "background" });
-      try { await auth(provider, { serverUrl: entry.record.url, fetchFn: guardedFetch }); } catch { provider.needsSignIn = true; }
+      try { await auth(provider, { serverUrl: entry.record.url, fetchFn: appFetch }); } catch { provider.needsSignIn = true; }
       if (provider.needsSignIn) throw signInAgain();
     }
     let live: LiveConnector = found.live;
