@@ -1,4 +1,3 @@
-import { claimsReminder, hasReminder } from "./reminderproof.js";
 import { rows } from "../store.js";
 import { gt } from "./guardtext.js";
 import type { Turn } from "./loop.js";
@@ -41,11 +40,10 @@ const PATTERNS: RegExp[] = [
 ];
 
 /** Whether the end of this reply is a promise to act (or a "shall I go on?") rather than a result. */
-export function endsOnPromise(said: string, o: { workedThisTurn?: boolean; reminderVerified?: boolean } = {}): boolean {
+export function endsOnPromise(said: string, o: { workedThisTurn?: boolean } = {}): boolean {
   // Quoted words are not the bot's own promise: a reply that quotes a question or a tool's instructions (« Comment on
   // continue ? », "I'll check") is a citation. Quoted spans are taken out before looking.
   // Taken out on the whole reply first, so a quotation that starts before the tail is not cut in half.
-  if (!o.reminderVerified && claimsReminder(said)) return true;
   const tail = said.replace(/"[^"\n]{0,400}"|«[^»\n]{0,400}»|“[^”\n]{0,400}”/g, " ").trim().slice(-260);
   if (!tail) return false;
   // The claims check (claims.ts, audit DS-Bot #63) is the same question asked of the reply's last words: "je suis en
@@ -70,17 +68,9 @@ const NUDGE = "[System: your last reply announced work (or asked whether to go o
  * or null. After MAX_PROMISE_NUDGES nudges, a notice says plainly that the work was not done, and null is returned.
  */
 export function promiseNudge(turn: Turn, said: string): string | null {
-  if (!said || !isWork(turn)) return null;
-  const reminder = claimsReminder(said);
-  const reminderVerified = reminder && hasReminder(turn, said);
-  if (!endsOnPromise(said, { workedThisTurn: (turn.toolsRun ?? 0) > 0, reminderVerified })) return null;
+  if (!said || !isWork(turn) || !endsOnPromise(said, { workedThisTurn: (turn.toolsRun ?? 0) > 0 })) return null;
   const n = nudges.get(turn) ?? 0;
-  if (n < MAX_PROMISE_NUDGES) {
-    nudges.set(turn, n + 1);
-    return reminder && !reminderVerified
-      ? "[System: No matching, active reminder was verified in this turn. Do not promise it. Check existing routines and the requested time zone first. Do not duplicate or reschedule a job. Only create a missing timer when explicitly requested and authorized. Otherwise explain what remains unconfirmed.]"
-      : NUDGE;
-  }
+  if (n < MAX_PROMISE_NUDGES) { nudges.set(turn, n + 1); return NUDGE; }
   if (n === MAX_PROMISE_NUDGES) {
     nudges.set(turn, n + 1);
     // Not a success: like a missing report (loop.ts), the run is not "done" and a waiting bot gets no promise as its answer.

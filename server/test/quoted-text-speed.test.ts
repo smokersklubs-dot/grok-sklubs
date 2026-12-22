@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "sklubot-quoted-text-"));
-Object.assign(process.env, { DATA_DIR: dir, DB_PATH: join(dir, "test.db"), SESSION_SECRET: "test-only-quoted-text", NO_SCHEDULER: "1", COMPUTER: "browser" });
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { DB_PATH: join(dir, "test.db"), SESSION_SECRET: "test-only-quoted-text", NO_SCHEDULER: "1", COMPUTER: "browser" });
 const { claimsReminder } = await import("../src/agent/reminderproof.js");
 after(() => rmSync(dir, { recursive: true, force: true }));
 
