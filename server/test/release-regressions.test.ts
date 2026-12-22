@@ -44,7 +44,8 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "MAX_BOTS", "
     INSERT INTO bot_sections (id, user_id, name, position, created_at) VALUES ('sec_1', 'usr_old', 'Atelier 1', 0, 1), ('sec_2', 'usr_old', 'Atelier 2', 1, 1);
     INSERT INTO user_brand VALUES ('usr_old', '{"name":"Lueur","logo":"lueur.svg","colors":{"primary":"#222222","accent":"#123456","background":"#ffffff","text":"#000000"},"fonts":{"heading":"","body":""},"tone":"","avoid":""}', 5);
     INSERT INTO validated_facts (id, user_id, text, category, status, created_at, validated_at, validated_by, updated_at) VALUES ('vf_1', 'usr_old', 'Garantie 3 ans sur les moulins', 'guarantee', 'validated', 6, 6, 'usr_old', 6);
-    INSERT INTO design_journal VALUES ('dj_1', 'usr_old', 'colors', 'Accent #123456 partout', '', 'user', NULL, 7);`);
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 25) INSERT INTO design_journal SELECT 'dj_' || i, 'usr_old', 'colors', 'Accent #123456 partout, choix ' || i, '', 'user', NULL, 7 FROM n;
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 15) INSERT INTO validated_facts (id, user_id, text, category, status, created_at, updated_at) SELECT 'vp_' || i, 'usr_old', 'Proposition numéro ' || i, 'other', 'proposed', 8, 8 FROM n;`);
   old.close();
 }
 
@@ -97,11 +98,16 @@ test("after the update, a bot placed in a project keeps the kit, the validated f
     const text = prompt(make(section));
     assert.match(text, /lueur\.svg/, String(section));
     assert.match(text, /Garantie 3 ans sur les moulins/, String(section));
-    assert.equal(designJournal.list("usr_old", section).length, 1, String(section));
+    assert.equal(designJournal.list("usr_old", section).length, 25, String(section));
   }
   // Once: what the owner changes in one project afterwards belongs to that project; a new project starts empty.
   const fact = facts.list("usr_old", "sec_1")[0];
   assert.notEqual(fact.id, facts.list("usr_old", "sec_2")[0].id);
+  // What still waits for the owner waits in one place, and a copy uses up none of the account's room.
+  assert.deepEqual(["sec_1", "sec_2"].map((s) => facts.list("usr_old", s).length), [1, 1]);
+  const bot = make("sec_1");
+  assert.ok(designJournal.add("usr_old", { topic: "layout", decision: "Deux colonnes" }, { kind: "bot", botId: bot.id }, "sec_1"));
+  assert.ok(facts.propose("usr_old", bot, { text: "Ouvert le samedi", category: "other" }).created);
   const fresh = sections.create("usr_old", "Atelier 3").id;
   assert.doesNotMatch(prompt(make(fresh)), /lueur\.svg|Garantie 3 ans/);
 });
