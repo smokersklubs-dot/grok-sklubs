@@ -131,4 +131,7 @@ test("terminal native routes are mounted after auth and are private even when di
   assert.equal((await call("GET",profiles,other)).status,404);
   assert.equal((await call("POST",base)).status,404);
   assert.equal((await call("POST",base+"/ssh",other)).status,404);
+  assert.equal((await call("POST",base+"/launch",other)).status,404);
+  assert.equal((await call("GET",`/bots/${bot}/jobs/j0123456789/output`,other)).status,404);
+  assert.equal((await call("GET",`/bots/${bot}/jobs/j0123456789/output`)).status,404);
 });
