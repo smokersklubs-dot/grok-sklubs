@@ -15,7 +15,7 @@ import { fishAsr, fishAsrCost, fishBase, fishSttModel, fishTts, fishTtsCost, fis
 import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsModel, elevenTtsStream, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
 import { kokoroEnvUrl, kokoroTts, kokoroTtsStream, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
 import { omnivoiceEnvUrl, omnivoiceTts, omniOwnerTag, omniVoiceAllowed, type OmniVoiceEndpoint } from "./omnivoice.js";
-import { pocketDefaultVoice, pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
+import { allowedPocketVoice, pocketDefaultVoice, pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
 import { PIPER_VARIANTS, piperModels, piperTts, piperVoice, type PiperEndpoint } from "./piper.js";
 import type { Tts } from "./speechqueue.js";
 export type { Tts } from "./speechqueue.js";
@@ -75,7 +75,7 @@ export function voiceSettings(userId: string): VoiceSettings {
   return {
     mode: s.mode === "server" || s.mode === "browser" ? s.mode : "auto",
     stt: { provider: (STT_PROVIDERS as readonly string[]).includes(stt.provider as string) ? stt.provider as SttProvider : DEFAULT_VOICE.stt.provider, url: cleanUrl(stt.url), model: str(stt.model, 80), language: str(stt.language, 10, "auto") || "auto", hasKey: !!s.sttKeyEnc },
-    tts: { provider: (TTS_PROVIDERS as readonly string[]).includes(tts.provider as string) ? tts.provider as TtsProvider : DEFAULT_VOICE.tts.provider, url: cleanUrl(tts.url), model: str(tts.model, 80), voice: str(tts.voice, 180), hasKey: !!s.ttsKeyEnc },
+    tts: { provider: (TTS_PROVIDERS as readonly string[]).includes(tts.provider as string) ? tts.provider as TtsProvider : DEFAULT_VOICE.tts.provider, url: cleanUrl(tts.url), model: str(tts.model, 80), voice: tts.provider === "pocket" ? allowedPocketVoice(str(tts.voice, 180)) : str(tts.voice, 180), hasKey: !!s.ttsKeyEnc },
     bargeIn: { enabled: s.bargeIn?.enabled !== false, minSpeechMs: Number.isFinite(ms) ? Math.min(1500, Math.max(100, Math.round(ms))) : DEFAULT_VOICE.bargeIn.minSpeechMs },
     fish: { hasKey: !!s.fishKeyEnc },
     elevenlabs: { hasKey: !!s.elevenKeyEnc },

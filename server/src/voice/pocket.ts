@@ -44,13 +44,11 @@ export const POCKET_CATALOG: { id: string; name: string; language: string; gende
   { id: "bill_boerst", name: "Bill Boerst", language: "en", gender: "male" },
   { id: "caro_davy", name: "Caro Davy", language: "en", gender: "female" },
   { id: "charles", name: "Charles", language: "en", gender: "male" },
-  { id: "cosette", name: "Cosette", language: "en", gender: "female" },
   { id: "eponine", name: "Eponine", language: "en", gender: "female" },
   { id: "eve", name: "Eve", language: "en", gender: "female" },
   { id: "fantine", name: "Fantine", language: "en", gender: "female" },
   { id: "george", name: "George", language: "en", gender: "male" },
   { id: "jane", name: "Jane", language: "en", gender: "female" },
-  { id: "jean", name: "Jean", language: "en", gender: "male" },
   { id: "javert", name: "Javert", language: "en", gender: "male" },
   { id: "marius", name: "Marius", language: "en", gender: "male" },
   { id: "mary", name: "Mary", language: "en", gender: "female" },
@@ -61,11 +59,21 @@ export const POCKET_CATALOG: { id: string; name: string; language: string; gende
   { id: "vera", name: "Vera", language: "en", gender: "female" },
 ];
 
+/**
+ * Kyutai's voices for non-commercial use only: cosette (expresso/) and jean (ears/), as marked on
+ * https://huggingface.co/kyutai/tts-voices. Never offered nor spoken, even by a sidecar that still lists them; whoever
+ * had chosen one speaks with Alba (CC BY 4.0).
+ */
+const NON_COMMERCIAL = /^[a-z]{2}:(cosette|jean)$/;
+export const POCKET_REPLACEMENT = { voiceId: "en:alba", name: "Alba", language: "en" };
+/** A stored voice id, or Alba's in place of a non-commercial voice. */
+export const allowedPocketVoice = (v: string) => (NON_COMMERCIAL.test(v) ? POCKET_REPLACEMENT.voiceId : v);
+
 /** A catalog voice ("fr:estelle") or a clone ("clone:<16 hex>"). */
 export const validPocketVoice = (v: string) => {
   if (/^clone:[a-f0-9]{16}$/.test(v)) return true;
   const m = /^([a-z]{2}):([a-z0-9_]{1,40})$/.exec(v);
-  return !!m && (POCKET_LANGS as readonly string[]).includes(m[1]);
+  return !!m && !NON_COMMERCIAL.test(v) && (POCKET_LANGS as readonly string[]).includes(m[1]);
 };
 
 /** The catalog voice the internal engine falls back to, by language (Estelle in French, Alba in English…). */
