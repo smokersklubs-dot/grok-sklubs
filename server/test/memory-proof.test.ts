@@ -193,8 +193,9 @@ test("preserves unrelated replies, quoted examples and refusals, prevents false 
 test("only bounded, literal save requests are eligible, never secrets, conditions or second tasks", () => {
   for (const prefix of ["Retiens", "Mémorise cette note", "Remember this", "Recuerda", "Merke dir", "Ricorda", "Memorize", "记住"])
     assert.deepEqual(quotedMemory(prefix + " « " + fact + " »"), { text: fact, brief: false });
+  // Without quotes nothing says where the note ends: the model reads it (note-and-send-kept.test.ts).
   for (const text of ["Retiens que " + fact, "Mémorise : " + fact, "Remember that " + fact])
-    assert.equal(quotedMemory(text)?.text, fact);
+    assert.equal(quotedMemory(text), undefined, text);
   for (const text of ["Mémorise uniquement si je confirme « test »", "Mémorise « exemple » puis publie-le",
     "Retiens que le papier est gris et envoie un devis", "Mémorise : le projet est terminé jusqu’à demain",
     "Retiens que mon mot de passe est Azerty123!", "Ne mémorise pas « test »", "Mémorise « in\u200bvisible »",

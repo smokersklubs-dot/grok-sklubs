@@ -35,7 +35,7 @@ const OUTBOUND: Record<string, { who: string[]; what: string[]; phone?: boolean 
   bot_email_send: { who: ["to", "reply_to_id"], what: ["subject", "body"] },
   sms_send: { who: ["to"], what: ["text"], phone: true },
   whatsapp_send: { who: ["to"], what: ["text", "body", "template"], phone: true },
-  slack_post: { who: ["channel"], what: ["text"] },
+  slack_post: { who: ["channel", "thread_ts"], what: ["text"] },
 };
 
 const norm = (v: unknown): string => (Array.isArray(v) ? v.map(norm).sort().join(",") : v == null ? "" : String(v)).toLowerCase().replace(/\s+/g, " ").trim();

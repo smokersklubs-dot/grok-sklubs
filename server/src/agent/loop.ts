@@ -16,7 +16,7 @@ import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
 import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, readInstructions, checkReadReport } from "./navigation.js";
 import { MEMORY_SECRET_REFUSAL } from "./sensitive.js";
-import { memoryReceipt, prepareMemory, memoryBlock, type MemoryRequest } from "./memoryproof.js";
+import { memoryReceipt, prepareMemory, memoryBlock, readsSomething, type MemoryRequest } from "./memoryproof.js";
 import { prepareNativeCommand, cpuReceipt, takeNativeCommand } from "./cpucommand.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
@@ -1421,7 +1421,7 @@ async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
  */
 async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "end" | "paused"> {
   const { bot, user } = turn;
-  st.unseenRead ??= st.pending.some(c => c.name !== "memory_save" && c.name !== "project_memory_save");
+  st.unseenRead ??= st.pending.some(c => readsSomething(turn, c.name));
   let decided: "allow" | "deny" | null = null;
   /** The approval the user just answered: it runs only the action it is bound to, and only once. */
   let answered = "";
@@ -1490,8 +1490,8 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     }
     let out: ToolOutput;
     if (verdict.kind === "block") {
-      // A credential is rejected by policy even with consent. Do not attribute this refusal to the owner.
-      const content = verdict.reason === MEMORY_SECRET_REFUSAL ? MEMORY_SECRET_REFUSAL
+      // A note's own rules (a credential, the exact words between quotes) are the engine's: never told as the owner's refusal.
+      const content = verdict.reason && (verdict.reason === MEMORY_SECRET_REFUSAL || [memoryBlock(turn, call), memoryError].includes(verdict.reason)) ? verdict.reason
         : verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED;
       out = { content, isError: true };
       setStep(turn, st, call, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(user.locale, "not allowed"));

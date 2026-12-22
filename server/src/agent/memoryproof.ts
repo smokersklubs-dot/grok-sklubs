@@ -8,6 +8,7 @@ import type { Turn } from "./loop.js";
 import type { ToolOutput } from "./tools.js";
 import type { Trigger } from "./turn-request.js";
 import { contradictsRead } from "./reviewproof.js";
+import { parallelSafe } from "./parallel-safe.js";
 import { cleanInvisible } from "./memorysave.js";
 import { looksSecret, MEMORY_SECRET_REFUSAL, refusesMemory } from "./sensitive.js";
 
@@ -27,21 +28,19 @@ const labels = [
   /^(?:esta nota(?: fictícia)?(?: exatamente como está)?)?(?:,? sem aspas)?(?:[.,]? (?:e )?responda (?:apenas )?ok(?: depois de salvar)?)?$/iu,
   /^(?:这条(?:虚构)?笔记)?(?:，?不要加引号)?(?:。?(?:保存后)?只回复 ?ok)?$/iu,
 ];
-const simple = /^(?:que |that |[:：]\s*)(.+)$/iu;
-const additional = /[;<>#{}\[\]“”„"«»「」]|[.!。]\s+\p{L}|(?:^|\s)(?:and|or|but|then|also|et|ou|ensuite|puis|après|ne|supprime|réponds|reply|save|delete|call|please|click|clique)(?!\p{L})|https?:|www\./iu;
 
-/** One explicitly delimited fact, never a document, a conditional instruction or model-generated text. */
+/** One fact between quotes, never a document, a conditional instruction or model-generated text. Without quotes nothing says
+ * where the note ends: "retiens que je préfère le thé, dis-moi aussi la météo" holds two requests, so the model reads it. */
 export function quotedMemory(raw: string): { text: string; brief: boolean } | undefined {
   const request = raw.trim();
   if (request.length > 720 || !asks.test(request) || refusesMemory(request)) return;
   const match = quote.exec(request);
-  const rest = request.replace(asks, "").trim();
-  const prefix = match ? match[1].replace(asks, "").trim().replace(/[.:。！：!]$/u, "").trim() : "";
+  if (!match) return;
+  const prefix = match[1].replace(asks, "").trim().replace(/[.:。！：!]$/u, "").trim();
   if (prefix && !labels.some(label => label.test(prefix))) return;
-  const rawFact = (match ? match.slice(2).find(Boolean) : simple.exec(rest)?.[1])?.trim() ?? "";
+  const rawFact = match.slice(2).find(Boolean)?.trim() ?? "";
   const text = cleanInvisible(rawFact);
   if (!text || text !== rawFact || text.length > 500 || ambiguity.test(text) || looksSecret(text)) return;
-  if (!match && (additional.test(text) || !/\p{L}/u.test(text))) return;
   return { text, brief: /(?:\b|回复)OK\b/iu.test(prefix) };
 }
 
@@ -136,7 +135,10 @@ function unconfirmed(locale: Locale) {
 
 export function memoryReceipt(turn: Turn, id: string, results: ToolResultBlock[]): string {
   const locale = turn.user.locale;
-  if (results.length !== 1 || results[0].toolUseId !== id || results[0].isError || !hasSavedNote(turn, id)) return unconfirmed(locale);
+  const sure = hasSavedNote(turn, id);
+  // The same note with another full stop is already there: the model says so, in its words.
+  if (!sure && results.length === 1 && results[0].toolUseId === id && !results[0].isError && JSON.stringify(results[0].content).includes(ALREADY_KNOWN)) return "";
+  if (results.length !== 1 || results[0].toolUseId !== id || results[0].isError || !sure) return unconfirmed(locale);
   if (turn.memoryRequest?.brief) return "OK";
   return byLocale(locale, { fr: "Note enregistrée.", en: "Note saved.", es: "Nota guardada.", de: "Notiz gespeichert.",
     it: "Nota salvata.", pt: "Nota salva.", zh: "笔记已保存。", ja: "メモを保存しました。", ar: "تم حفظ الملاحظة.", hi: "नोट सहेजा गया।" });
@@ -166,6 +168,16 @@ export function memoryReplyNote(turn: Turn, text: string): string {
   // The rest of the answer may hold any number: only what is said about the note is compared with it.
   return !claims.length || hasSavedNote(turn, undefined, claims.join(" ")) ? "" : unconfirmed(turn.user.locale);
 }
+
+/** How memory_save begins its answer when a note says the same already (tools.ts). */
+export const ALREADY_KNOWN = "Already remembered, nothing added";
+
+/** A call whose result may be what the note is about: the note waits for it. An action (a task, a message) is not one. */
+const READS = new Set(["docs_search", "browser_open", "browser_read", "file_read"]);
+export const readsSomething = (turn: Turn, name: string): boolean => {
+  const app = turn.remote.get(name);
+  return READS.has(name) || parallelSafe(turn, name) || (!!app && (!app.native || app.native.risk === "read"));
+};
 
 /** In a single response, a model cannot know what its pending reads are going to return. */
 export function memoryBlock(turn: Turn, call: ToolUseBlock, unseenRead = false): string | undefined {
