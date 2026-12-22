@@ -302,7 +302,7 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
     const apps: string[] = [];
     for (const a of appsRaw.split(/[,;]+/)) {
       // By name only: addresses and links are dropped.
-      const n = oneLine(a.replace(/https?:\/\/\S+/g, "").replace(/[^\s()]+@[^\s()]+/g, "").replace(/[`*_[\]()]/g, ""), 60);
+      const n = oneLine(a.replace(/https?:\/\/\S+/g, "").replace(/(?<![^\s()])[^\s()]+@[^\s()]+/g, "").replace(/[`*_[\]()]/g, ""), 60);
       if (n && !apps.some((x) => x.toLowerCase() === n.toLowerCase()) && !scrub(n, `${name} › ${label("app", locale)}`, cx).found) apps.push(n);
       if (apps.length >= MAX_APPS) { cut = true; break; }
     }

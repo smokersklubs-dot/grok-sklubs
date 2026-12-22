@@ -214,7 +214,7 @@ export function targetNamed(target: string, normalizedWords: string): boolean {
 /** Amounts with a currency the user wrote ("50 €", "€50", "50 euros", "$20"). */
 export function amountsIn(text: string): number[] {
   const out: number[] = [];
-  for (const m of text.matchAll(/(?:[€$£]\s*(\d+(?:[.,]\d+)?))|(?:(\d+(?:[.,]\d+)?)\s*(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi)) out.push(Number((m[1] ?? m[2]).replace(",", ".")));
+  for (const m of text.matchAll(/(?:[€$£]\s*(\d+(?:[.,]\d+)?))|(?:(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi)) out.push(Number((m[1] ?? m[2]).replace(",", ".")));
   return out;
 }
 

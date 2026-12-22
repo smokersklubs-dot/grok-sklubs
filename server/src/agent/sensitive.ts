@@ -30,7 +30,7 @@ const PATTERNS: [SensitiveCategory, RegExp][] = [
   // Street first, number after (es, it, pt: « calle Mayor 12 », « via Roma 5 », « rua Augusta 100 »; de: « Hauptstraße 5 »).
   // The street's name must start with a capital, so « via email 24 h » is not an address.
   ["location", /\b(?:[Cc]alle|[Aa]venida|[Vv]ia|[Vv]iale|[Pp]iazza|[Cc]orso|[Rr]ua|[Tt]ravessa|[Pp]ra[cç]a)\s+\p{Lu}[\p{L}' .-]{1,30}?,?\s+\d{1,4}\b/u],
-  ["location", /\p{L}{3,}(?:straße|strasse|weg|platz|allee|gasse)\s+\d{1,4}\b/iu],
+  ["location", /(?<!\p{L})\p{L}{3,}(?:straße|strasse|weg|platz|allee|gasse)\s+\d{1,4}\b/iu],
 ];
 
 /** A word on word boundaries; a Chinese word anywhere (no spaces between Chinese words). */

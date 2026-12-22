@@ -1,6 +1,6 @@
 import { readLibraryFile, storeBytes } from "../computer.js";
 import { q } from "../db.js";
-import { dropTags, replaceBlocks } from "../htmlscan.js";
+import { addressesIn, dropTags, replaceBlocks } from "../htmlscan.js";
 import { tr } from "../i18n.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import { checkShare, findingsText, isHigh, prefLinesOf } from "../sharecheck.js";
@@ -30,14 +30,13 @@ import type { Turn } from "./loop.js";
  * added to a card that asks anyway. A "Retry" or an approval the owner already gave for this exact action is kept.
  */
 
-const ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 /** Domains of public mailboxes: sharing one with the owner does not make a recipient a colleague. */
 const PUBLIC_MAIL = /^(?:gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|web|orange|free|laposte|sfr|wanadoo|bbox|neuf|yandex|mail|qq|163|126|zoho|tutanota|fastmail)\./i;
 const TEXT_FILE = /\.(?:txt|md|markdown|csv|tsv|json|html?|xml|eml|log|ics|vcf|ya?ml|ini|rtf)$/i;
 const MAX_FILE = 1_000_000;
 export const REDACTED_FOLDER = "expurge";
 
-const addresses = (v: unknown): string[] => [...String(Array.isArray(v) ? v.join(",") : v ?? "").matchAll(ADDRESS)].map((m) => m[0].toLowerCase());
+const addresses = (v: unknown): string[] => [...addressesIn(String(Array.isArray(v) ? v.join(",") : v ?? ""))].map((m) => m[0].toLowerCase());
 const domainOf = (a: string) => a.slice(a.lastIndexOf("@") + 1).toLowerCase();
 
 /** The owner and the people of the workspaces they belong to. */

@@ -147,6 +147,12 @@ function overLimit(map: Map<string, number[]>, key: string, max: number, windowM
 
 const SPAM_WORDS = [/\blottery\b/i, /\bbitcoin wallet\b/i, /\bwire transfer\b/i, /\bverify your account\b/i, /\bpassword (has )?expired\b/i, /\bgagn[ée] (un|une)\b/i, /\bheritage\b.*\bmillion/i, /\bcrypto\b.*\binvest/i, /\bclick here\b/i, /\burgent\b.*\bpayment\b/i];
 
+/** re.test(text); for "one word, then another on the same line", each line is read from its first such word only. */
+function worded(text: string, re: RegExp): boolean {
+  const [first, then] = re.source.split(".*");
+  return then ? (text.match(new RegExp(`${first}.*`, "gi")) ?? []).some((line) => new RegExp(then, "i").test(line)) : re.test(text);
+}
+
 /** A small, explainable spam score (0 = clean). Every point says why. */
 export function spamScore(m: { subject: string; text: string; html: boolean; fromAddr: string; fromName: string; replyTo: string; auth: MailAuth; links: number }): { score: number; reasons: string[] } {
   const reasons: string[] = [];
@@ -158,11 +164,12 @@ export function spamScore(m: { subject: string; text: string; html: boolean; fro
   if (m.auth.spf !== "pass" && m.auth.dkim !== "pass") add(1, "no SPF or DKIM pass");
   if (m.auth.dmarc === "fail") add(5, "DMARC fail");
   let words = 0;
-  for (const re of SPAM_WORDS) if (re.test(`${m.subject}\n${m.text}`) && words < 3) { words++; add(1, `wording: ${re.source}`); }
+  const read = `${m.subject}\n${m.text}`;
+  for (const re of SPAM_WORDS) if (words < 3 && worded(read, re)) { words++; add(1, `wording: ${re.source}`); }
   if (m.subject.length > 8 && m.subject === m.subject.toUpperCase() && /[A-Z]/.test(m.subject)) add(1, "subject in capitals");
   if (m.links > 15) add(1, "many links");
   if (m.html && !m.text.trim()) add(1, "HTML only");
-  const shown = /[^\s@<>]+@[^\s@<>]+/.exec(m.fromName)?.[0]?.toLowerCase();
+  const shown = /(?<![^\s@<>])[^\s@<>]+@[^\s@<>]+/.exec(m.fromName)?.[0]?.toLowerCase();
   if (shown && shown !== m.fromAddr.toLowerCase()) add(2, "display name shows another address");
   const dom = (a: string) => a.split("@")[1]?.toLowerCase() ?? "";
   if (m.replyTo && dom(m.replyTo) && dom(m.replyTo) !== dom(m.fromAddr)) add(1, "reply-to elsewhere");

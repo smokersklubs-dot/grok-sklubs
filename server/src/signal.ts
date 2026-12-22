@@ -216,7 +216,7 @@ const COMMANDS: Record<string, "tasks" | "status" | "stop" | "usage" | "memory" 
 const YES = new Set(["oui", "o", "yes", "y", "si", "sí", "ja", "sim", "是", "好"]);
 const NO = new Set(["non", "n", "no", "nein", "não", "nao", "否", "不"]);
 const answerWord = (text: string): boolean | null => {
-  const w = text.trim().toLowerCase().replace(/[.!。！\s]+$/u, "");
+  const w = text.trim().toLowerCase().replace(/(?<![.!。！\s])[.!。！\s]+$/u, "");
   return YES.has(w) ? true : NO.has(w) ? false : null;
 };
 

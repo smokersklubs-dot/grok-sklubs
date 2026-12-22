@@ -309,7 +309,7 @@ export function parseTeamMd(raw: string, opts: { locale?: Locale; timezone?: str
   const catalog = [...catalogFor("en"), ...catalogFor("fr")];
   const connectors: TeamMdConnector[] = [];
   const addConnector = (rawName: string, forBots: string[], why: string, where: string) => {
-    const n = oneLine(rawName.replace(/https?:\/\/\S+/g, "").replace(/[^\s()]+@[^\s()]+/g, "").replace(/[`*_[\]()<>{}]/g, ""), 60);
+    const n = oneLine(rawName.replace(/https?:\/\/\S+/g, "").replace(/(?<![^\s()])[^\s()]+@[^\s()]+/g, "").replace(/[`*_[\]()<>{}]/g, ""), 60);
     if (!n || scrub(n, where, cx).found) return;
     const known = catalog.find((a) => a.name.toLowerCase() === n.toLowerCase() || a.id === n.toLowerCase());
     const label = known ? known.name : n;

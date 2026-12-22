@@ -116,6 +116,29 @@ export function replaceTags(text: string, open: RegExp, whole: RegExp, by: (m: R
   for (const m of tags(text, open, whole)) { out += text.slice(done, m.index) + by(m); done = m.index + m[0].length; }
   return done ? out + text.slice(done) : text;
 }
+/**
+ * text.matchAll(whole), for an expression that begins inside a run of the same characters (a name before "@") and needs
+ * something after that run: when it does not fit from the first `open` of a run, it fits from no other one of that run.
+ */
+export function* inRuns(text: string, open: RegExp, run: RegExp, whole: RegExp): Generator<RegExpExecArray> {
+  const opening = new RegExp(open.source, `g${whole.flags.replace(/[gy]/g, "")}`), here = new RegExp(whole.source, `y${whole.flags.replace(/[gy]/g, "")}`), rest = new RegExp(run.source, here.flags);
+  for (let o = opening.exec(text); o; o = opening.exec(text)) {
+    here.lastIndex = o.index;
+    rest.lastIndex = opening.lastIndex;
+    const m = here.exec(text);
+    if (m) { yield m; opening.lastIndex = here.lastIndex; } else if (rest.exec(text)) opening.lastIndex = rest.lastIndex;
+  }
+}
+const NAME = /[A-Za-z0-9._%+-]/, ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+/** The e-mail addresses written in a text: text.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g). */
+export const addressesIn = (text: string): Generator<RegExpExecArray> => inRuns(text, NAME, /[A-Za-z0-9._%+-]*/, ADDRESS);
+/** The same addresses replaced by `by`. */
+export function replaceAddresses(text: string, by: string): string {
+  let out = "", done = 0;
+  for (const m of addressesIn(text)) { out += text.slice(done, m.index) + by; done = m.index + m[0].length; }
+  return out + text.slice(done);
+}
+
 /** `add` before the last </body> of the page, or at its end when it has none. */
 export function beforeBodyEnd(html: string, add: string): string {
   let at = -1;

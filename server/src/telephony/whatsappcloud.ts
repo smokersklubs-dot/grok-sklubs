@@ -216,7 +216,7 @@ async function one(botId: string, m: WaMessage, profileName: string) {
   noteIn(botId, from);
   const text = String(m.text?.body ?? m.button?.text ?? "").trim();
   phoneLog.add(userId, { botId, channel: "whatsapp_cloud", direction: "in", kind: m.type ?? "message", peer: `+${from}`, line: c.info.displayNumber, status: "received", sid: m.id, purpose: clip(text || `(${m.type ?? "?"})`, 120) });
-  const word = text.toLowerCase().replace(/[.!]+$/, "");
+  const word = text.toLowerCase().replace(/(?<![.!])[.!]+$/, "");
   if (STOP_WORDS.has(word)) { optOuts.add(userId, "whatsapp_cloud", from); audit(userId, "channel", `WhatsApp Business opt-out (STOP) from +${from}`); return; }
   if (START_WORDS.has(word) && optOuts.has(userId, "whatsapp_cloud", from)) { optOuts.remove(userId, "whatsapp_cloud", from); return; }
   const reply = (t: string) => sendWhatsAppCloud(botId, from, { type: "text", text: t }, "reply").catch((err) => console.error("[whatsapp cloud reply]", (err as Error).message));
