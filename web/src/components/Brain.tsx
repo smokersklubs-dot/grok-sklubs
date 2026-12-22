@@ -85,6 +85,7 @@ export function BrainPicker({ bot, value, onChange, models }: {
           {subs.length > 0 && <SubscriptionLaunchButtons botId={bot.id} onApplied={onChange} />}
           <Cards label={t("brain.subscriptions")} value={value} cards={subCards} onChange={onChange} />
           <p className="field-hint">{t("brain.subscriptionNote", { name: bot.name })}</p>
+          <p className="field-hint">{t("brain.subscriptionCare", { name: bot.name })}</p>
           {engine && <EngineStatusBox key={engine} bot={bot} engine={engine} />}
         </>
       )}

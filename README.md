@@ -252,9 +252,9 @@ d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont é
 - **Réseau privé** : les lectures de pages (`web_fetch`), les pages surveillées, les applications connectées
   et leurs connexions OAuth ne joignent jamais une adresse locale ou privée (127.0.0.1, 10.x, 192.168.x,
   169.254.169.254…), redirections comprises. Pour tester avec des serveurs locaux : `ALLOW_PRIVATE_FETCH=1`.
-- Trois niveaux d'autonomie par bot : **prudent** (demande avant les commandes et les écritures dans les
-  applications), **équilibré** (demande seulement avant les écritures dans les applications), **confiance**
-  (ne demande jamais). Un nouveau bot est **équilibré** par défaut (le choix est proposé à la création) ; les bots
+- Trois niveaux d'autonomie par bot : **prudent** (demande avant les écritures dans les applications et avant d'agir sur
+  ton ordinateur ; dans son propre ordinateur Linux, il ne demande pas à chaque commande), **équilibré** (demande
+  seulement avant les écritures dans les applications), **confiance** (ne demande jamais). Un nouveau bot est **équilibré** par défaut (le choix est proposé à la création) ; les bots
   existants gardent leur réglage, et payer, supprimer ou envoyer quelque chose d'irréversible demande toujours.
 - **Répondre à une demande d'un bot** : « Autoriser » (cette fois), « Toujours autoriser » (une règle, visible dans
   Réglages → Autorisations) ou **« Autoriser pour cette conversation »**. Cette troisième réponse vaut pour ce bot,

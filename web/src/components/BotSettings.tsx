@@ -32,6 +32,7 @@ import { Icon, Spinner } from "./Icon";
 import { MODE_IDS } from "./Modals";
 import { SkillImportForm, SkillRowCheck, useBotScans } from "./SkillScan"; import { CuratorCard, DuplicateHint, SkillHealthLine, SkillHealthPanel, useSkillHealth } from "./SkillHealth";
 import { ConfirmButton, CopyButton, copyText, Empty, ErrorNote, IconButton, Loading, Modal, Toggle, useTick } from "./ui";
+import { useAutonomyText } from "./useAutonomyText";
 import { BotRulesAndNudges } from "./RulesAndNudges";
 import { NoLearnRow, PromptInspector, SummaryView, ToProfileButton } from "./MemoryInsight"; // L80, L88, L137, L138
 import { runNote } from "./Pause"; import { RoutineSavings } from "./RoutinePrecheck";
@@ -89,7 +90,8 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const video = useStore((s) => s.video);
   const t = useT();
   const efforts = EFFORT_IDS.map((id) => ({ id, title: t(`effort.${id}.title`), text: t(`effort.${id}.text`) }));
-  const autonomies = AUTONOMY_IDS.map((id) => ({ id, title: t(`autonomy.${id}.title`), text: t(`autonomy.${id}.text`) }));
+  const autonomyText = useAutonomyText();
+  const autonomies = AUTONOMY_IDS.map((id) => ({ id, title: t(`autonomy.${id}.title`), text: autonomyText(id) }));
   const modes = MODE_IDS.map((id) => ({ id, title: t(`mode.${id}.title`), text: t(`mode.${id}.text`) }));
   const [form, setForm] = useState<Form>(() => formOf(bot));
   const [lookOpen, setLookOpen] = useState(false);
