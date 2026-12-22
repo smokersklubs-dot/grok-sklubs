@@ -9,6 +9,7 @@ import { emit } from "./bus.js";
 import { computerKind, saveFile } from "./computer.js";
 import { config } from "./config.js";
 import { RateWindow } from "./hardening.js";
+import { operatorHeld } from "./hosted.js";
 import { cleanFileName, contentTypeOf, pageFiles, pageHeaders, pageLinks, pageVersions, signPage, verifySigned } from "./pagefiles.js";
 import { currentHtml, libraryChanged, makeVersionFromLibrary } from "./pagestore.js";
 import { legacyPages } from "./pagelegacy.js";
@@ -116,6 +117,13 @@ export function registerPageSite(site: Hono<any>) {
     const body = readHtml(page);
     return body === null ? c.text(NOT_SHARED, 404, pageHeaders()) : html(c, page, body);
   };
+  // Everything under a page's address: the page, its files, its signed addresses and its versions' previews.
+  site.use("/p/*", async (c, next) => {
+    const page = pages.byToken(c.req.path.split("/")[2] ?? "", config.publicUrl);
+    // The operator suspended the account: only its owner still sees it, signed in (their data stays theirs to look at).
+    if (page && operatorHeld(page.userId) && !owns(c, page)) return c.text(NOT_SHARED, 410, { ...pageHeaders(), "cache-control": "no-store" });
+    await next();
+  });
   site.get("/p/:token", (c) => top(c, false));
   site.get("/p/:token/", (c) => top(c, true));
   site.get("/p/:token/v/:id/:sig/*", (c) => {

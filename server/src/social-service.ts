@@ -17,6 +17,7 @@ import { createSocialStore, SocialError, type PostInput } from "./social-store.j
 import { createSocialFeeds } from "./social-feeds.js";
 import { guardedFetch } from "./net.js";
 import { bots } from "./store.js";
+import { operatorHeld } from "./hosted.js";
 
 export const social = createSocialStore(db);
 export const publisher = createPublisher(social);
@@ -30,7 +31,7 @@ export function mediaFile(token: string): { bytes: Buffer; type: string; name: s
   if (!m || m.source !== "library") return null;
   const [botId, ...rest] = m.ref.split(":");
   const bot = bots.byId(botId);
-  if (!bot || bot.userId !== m.owner_id) return null;
+  if (!bot || bot.userId !== m.owner_id || operatorHeld(m.owner_id)) return null;
   try { return { bytes: readLibraryFile(botId, rest.join(":")), type: m.mime, name: m.name }; } catch { return null; }
 }
 setLocalMediaLoader((url) => {

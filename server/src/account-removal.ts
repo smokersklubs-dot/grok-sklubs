@@ -1,9 +1,13 @@
 import { collectAccountIds, purgeAccountLeftovers, purgeImmutableTrails, removeAccountFiles } from "./accountpurge.js";
 import { LIVE_PROVIDERS, removeLiveConfig } from "./vaultlive.js";
 import { assertSubscriptionDeletionSafe } from "./billing/subscriptions.js";
-import { account, bots } from "./store.js";
+import { account, bots, users } from "./store.js";
 import { telegram } from "./telegram.js";
 import { retireBot } from "./agent/retire.js";
+import "./suspension.js";
+import { operatorHeld } from "./hosted.js";
+import { keepHeldAddress } from "./heldaddress.js";
+import { emailGateBlocks } from "./publicsignup.js";
 import { closeBotLink } from "./botlink.js";
 import { removeTeamFolder, removeWorkspace, screen } from "./computer.js";
 import { sharedComputers } from "./sharedcomputers.js";
@@ -16,6 +20,8 @@ export async function removeAccountData(userId: string) {
   // CPT-10: what the account owns is read first; the append-only trails of its missions and creations would otherwise
   // abort the cascade, and the tables without a cascading key are emptied after it (accountpurge.ts).
   const owned = collectAccountIds(userId);
+  // An address never confirmed may be someone else's: nothing is kept of it.
+  const held = operatorHeld(userId) && !emailGateBlocks(userId) ? users.byId(userId)?.email : undefined;
   purgeImmutableTrails(owned);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
   // The account's shared computers belong to no single bot, so retireBot leaves them: container, home volume and socket go
@@ -32,4 +38,5 @@ export async function removeAccountData(userId: string) {
   removeAccountFiles(owned);
   account.remove(userId);
   purgeAccountLeftovers(owned);
+  if (held) keepHeldAddress(held);
 }

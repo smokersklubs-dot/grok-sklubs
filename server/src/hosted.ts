@@ -18,7 +18,7 @@ import { setRoutineGuard } from "./routines.js";
 import { setLibraryWriteGuard } from "./computer.js";
 import { linuxMachines, setAwakeLimit } from "./linux.js";
 import { subscriptionsOn } from "./billing/paddle.js";
-import { planOpen } from "./clientshared/publicPlans.js";
+import { planOpen } from "./clientshared/publicPlans.js"; import { addressHeld } from "./heldaddress.js";
 
 /**
  * The commercial "hosted mode" (docs/MODE-HEBERGE.md): plans, customer accounts and their statuses, metering of what the
@@ -83,6 +83,7 @@ const FR: Record<string, string> = {
   "This plan is not open yet. Choose another plan to create your account.": "Cette offre n'est pas encore ouverte. Choisis une autre offre pour créer ton compte.",
   "This invitation has expired or was already used. Ask for a new one.": "Cette invitation a expiré ou a déjà servi. Demandes-en une nouvelle.",
   "This invitation is for another e-mail address.": "Cette invitation est pour une autre adresse e-mail.",
+  "No account can be opened with this address. Contact the support of the service.": "Aucun compte ne peut être ouvert avec cette adresse. Contacte l'assistance du service.",
   "Only an operator of this server can do this.": "Seul un opérateur de ce serveur peut faire ça.",
   "Only the owner of this server can do this.": "Seule la personne propriétaire de ce serveur peut faire ça.",
   "That account does not exist.": "Ce compte n'existe pas.",
@@ -350,7 +351,9 @@ export function hostedTick(t = now()): number {
   const s = hostedSettings.get();
   let changed = 0;
   for (const sub of subscriptions.all()) {
-    if (isOperator(sub.userId) || subscriptionOperatorHeld(sub.userId)) continue;
+    if (isOperator(sub.userId)) continue;
+    stopIfSuspended(sub.userId); // again: a computer that was starting, or could not be turned off
+    if (subscriptionOperatorHeld(sub.userId)) continue;
     const plan = plans.get(sub.planId);
     const late = sub.status === "past_due" || sub.status === "suspended";
     // A trial without an end date gets this one: it can then end like the others once payment opens.
@@ -364,6 +367,11 @@ export function hostedTick(t = now()): number {
   return changed;
 }
 
+let whenSuspended: (userId: string) => void = () => {};
+/** suspension.ts: what a suspension stops (this module cannot import the turns). */
+export const setWhenSuspended = (fn: typeof whenSuspended) => { whenSuspended = fn; };
+export const stopIfSuspended = (userId: string) => { if (suspended(userId)) whenSuspended(userId); };
+
 function statusChanged(userId: string, from: SubscriptionStatus, to: SubscriptionStatus, actor: { id: string; label: string } | null) {
   adminLog(actor, userId, "status", `${from} → ${to}`);
   audit(userId, "account", `Subscription status: ${from} → ${to}`);
@@ -371,6 +379,7 @@ function statusChanged(userId: string, from: SubscriptionStatus, to: Subscriptio
   const main = bots.primary(userId);
   const action: HostedNoticeAction | undefined = to === "suspended" || to === "past_due" ? { kind: "plan", reason: to === "suspended" ? "suspended" : "payment", contactUrl: hostedSettings.get().contactUrl || undefined } : undefined;
   if (main) rows.append(main, { kind: "notice", tone: to === "active" || to === "trial" ? "info" : "warn", text: hm(loc, "Your account moved from {from} to {to}.", { from: hm(loc, from), to: hm(loc, to) }), ...(action ? { action } : {}) });
+  stopIfSuspended(userId);
   emit(userId, { type: "usage" });
 }
 
@@ -532,6 +541,8 @@ export function accessOf(userId: string): Access {
   return { operator: false, sub, plan: sub ? plans.get(sub.planId) : null };
 }
 export const suspended = (userId: string) => hostedMode() && !isOperator(userId) && subscriptions.ensure(userId)?.status === "suspended";
+/** Suspended by the operator, not for a late payment: its public pages and links are down too, and its address stays taken (heldaddress.ts). */
+export const operatorHeld = (userId: string) => subscriptionOperatorHeld(userId) && suspended(userId);
 /** Whether this account's bots may use the operator's keys at all (budget aside): never on a "bring your own key" plan. */
 export function operatorKeysAllowed(userId: string): boolean {
   if (!hostedMode()) return true;
@@ -867,6 +878,8 @@ export function signupChoice(f: { plan?: unknown; planInvite?: unknown; acceptTe
     if (inv.email && inv.email !== f.email.trim().toLowerCase()) throw new HostedError(403, "This invitation is for another e-mail address.");
     return { planId: inv.plan.id, inviteId: inv.id };
   }
+  // The account that had this address was suspended by the operator, then deleted: only an invitation opens another one.
+  if (addressHeld(f.email)) throw new HostedError(403, "No account can be opened with this address. Contact the support of the service.");
   // Only an invitation (above) opens a plan that cannot be paid yet: the operator knows how that customer will settle it.
   const offered = plans.offered(), open = offered.filter((p) => planOpen(p, subscriptionsOn()));
   const asked = typeof f.plan === "string" && f.plan ? f.plan : null;

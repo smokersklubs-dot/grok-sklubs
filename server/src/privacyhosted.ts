@@ -70,6 +70,7 @@ const TEXT = {
     keep: "Combien de temps", keepText: "Tes données sont gardées tant que ton compte existe, même s'il est suspendu. Tu peux supprimer une conversation, un souvenir, un fichier ou un bot à tout moment.",
     unverified: (h: number) => ` Un compte dont l'adresse e-mail n'est pas confirmée est supprimé au bout de ${h} h.`,
     removal: "Quand tu supprimes ton compte (Réglages → Compte → Supprimer mon compte), son contenu est effacé du serveur. Le service garde seulement son journal d'administration (ton adresse e-mail, la date de création du compte, les changements d'offre)",
+    held: " Si le service avait lui-même suspendu ton compte, il garde aussi pendant 12 mois une empreinte de ton adresse, qui ne permet pas de la relire, pour refuser une nouvelle inscription.",
     removalPaid: " et les références des paiements", rotation: (d: number, w: number) => ` Les sauvegardes s'effacent à leur rotation : ${d} quotidiennes et ${w} hebdomadaires sont gardées.`, rotationOther: " Les sauvegardes du serveur, s'il y en a, s'effacent à leur rotation.",
     noAccess: `Sans accès au site ni à l'appli : <a href="/suppression-compte">demander la suppression du compte</a>.`,
     rights: "Tes droits", rightsText: "Tu peux demander l'accès à tes données, leur correction, leur effacement, leur copie, ou t'opposer à leur utilisation. Tu peux le faire en partie toi-même : Réglages → Compte → Exporter mes données, ou Supprimer mon compte. Tu peux aussi adresser une réclamation à la CNIL (cnil.fr).",
@@ -104,6 +105,7 @@ const TEXT = {
     keep: "How long", keepText: "Your data is kept as long as your account exists, even while it is suspended. You can delete a conversation, a memory, a file or a bot at any time.",
     unverified: (h: number) => ` An account whose e-mail address is not confirmed is deleted after ${h} h.`,
     removal: "When you delete your account (Settings → Account → Delete my account), its content is erased from the server. The service only keeps its administration log (your e-mail address, the account's creation date, plan changes)",
+    held: " If the service itself had suspended your account, it also keeps for 12 months a fingerprint of your address, from which it cannot be read back, to refuse a new sign-up.",
     removalPaid: " and the payment references", rotation: (d: number, w: number) => ` Backups are erased as they rotate: ${d} daily and ${w} weekly ones are kept.`, rotationOther: " The server's backups, if any, are erased as they rotate.",
     noAccess: `Without access to the website or the app: <a href="/account-deletion">request the account's deletion</a>.`,
     rights: "Your rights", rightsText: "You can ask to access, correct, erase or copy your data, or object to its use. You can do part of it yourself: Settings → Account → Export my data, or Delete my account. You can also complain to the CNIL, the French data protection authority (cnil.fr).",
@@ -144,7 +146,7 @@ ${items(w.keepsItems)}
 ${items(sends)}
 <h2>${w.keep}</h2>
 <p>${w.keepText}${verificationActive() ? w.unverified(Math.round(unverifiedTtlMs() / 3_600_000)) : ""}</p>
-<p>${w.removal}${paddle ? w.removalPaid : ""}.${backup.enabled ? w.rotation(backup.keepDaily, backup.keepWeekly) : w.rotationOther} ${w.noAccess}</p>
+<p>${w.removal}${paddle ? w.removalPaid : ""}.${w.held}${backup.enabled ? w.rotation(backup.keepDaily, backup.keepWeekly) : w.rotationOther} ${w.noAccess}</p>
 <h2>${w.rights}</h2>
 <p>${w.rightsText}</p>
 <h2>${w.app}</h2>

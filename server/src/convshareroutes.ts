@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { interrupt, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { emit } from "./bus.js";
 import { ConvError, listConversations } from "./convs.js";
-import { archiveConversation, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
+import { archiveConversation, convShareHeld, createShare, deleteConversation, eraseHistory, listShares, revokeShare, sharedConversation, sharedPage } from "./convshare.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { archiveThread, deleteThread, listThreads, markThread, renameThread, undeleteThread, searchThreads } from "./threadmeta.js";
 import { body as json, fail } from "./routeinput.js";
@@ -102,7 +102,7 @@ export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) =>
 export function registerConvSharePublic(api: Hono<any>) {
   api.get("/conv-share/:token", (c) => {
     const conv = sharedConversation(String(c.req.param("token") ?? ""));
-    return c.body(sharedPage(conv, pickLocale(undefined, c.req.header("accept-language"))), conv ? 200 : 404, {
+    return c.body(sharedPage(conv, pickLocale(undefined, c.req.header("accept-language"))), conv ? 200 : convShareHeld(String(c.req.param("token") ?? "")) ? 410 : 404, {
       "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",

@@ -36,7 +36,7 @@ import { config } from "./config.js";
 import { q } from "./db.js";
 import { hasPassword, ownerId } from "./googlelogin.js"; import { checkSecondFactor, twoFactorOn } from "./twofactor.js";
 import { accountUseRefused, addressUnproven, checkTurnstile, claimAddress, emailGateBlocks, markVerified } from "./publicsignup.js";
-import { mailHtml, type MailAction } from "./mailhtml.js";
+import { mailHtml, type MailAction } from "./mailhtml.js"; import { operatorHeld } from "./hosted.js";
 import type { Locale } from "./shared.js";
 import { audit, clip, now, randomToken, sha256, users, type UserRecord } from "./store.js";
 import type { SecondStep } from "./twofactor.js";
@@ -112,6 +112,7 @@ const FR: Record<string, string> = {
   "The password is wrong.": "Le mot de passe est faux.",
   "Choose a password first (above): changing your address needs it.": "Choisis d'abord un mot de passe (au-dessus) : il faut le donner pour changer d'adresse.",
   "This is already your address.": "C'est déjà ton adresse.",
+  "Your account is suspended: its e-mail address cannot be changed. Contact the support of the service.": "Ton compte est suspendu : son adresse e-mail ne peut pas être changée. Contacte l'assistance du service.",
   "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "Ce compte a déjà changé deux fois d'adresse sans en confirmer une. Ouvre le lien envoyé à ton adresse, ou crée un nouveau compte avec la bonne adresse.",
   "This address is not allowed on this server.": "Cette adresse n'est pas autorisée sur ce serveur.",
   "This address is already used by another account.": "Cette adresse est déjà utilisée par un autre compte.",
@@ -336,6 +337,8 @@ function handle(localeOf: (c: Context, b: Record<string, unknown>) => Locale, fn
  * change of address, account deletion): one count for all these ways, 3 per quarter hour, so they do not add up.
  */
 export const mailedTo = (email: string) => `mailed-to:${email.trim().toLowerCase()}`;
+/** An account the operator suspended keeps its address (heldaddress.ts). */
+const assertNotHeld = (userId: string) => { if (operatorHeld(userId)) throw new AccountMailError(403, "Your account is suspended: its e-mail address cannot be changed. Contact the support of the service."); };
 /** Changes of address an account may ask for before it has confirmed any (kept in the activity log, so a restart forgets nothing). */
 const UNCONFIRMED_CHANGES = 2;
 const askedChanges = (userId: string) => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit WHERE user_id = ? AND kind = 'account' AND text LIKE 'E-mail address change to % requested%'", userId)!.n;
@@ -410,6 +413,7 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     const user = r && r.expires_at >= now() ? users.byId(r.user_id) : null;
     const refused = user ? await accountUseRefused(c, user, b.password, locale, deps.throttle) : null;
     if (refused) return refused;
+    if (user) assertNotHeld(user.id);
     const used = Number(q.run("DELETE FROM email_changes WHERE token_hash = ?", h).changes) === 1;
     if (!r || !user || !used) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
     if (!allowedHere(r.new_email)) throw new AccountMailError(403, "This address is not allowed on this server.");
@@ -452,6 +456,7 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     if (email === user.email.toLowerCase()) throw new AccountMailError(400, "This is already your address.");
     if (!allowedHere(email)) throw new AccountMailError(403, "This address is not allowed on this server.");
     const unconfirmed = emailGateBlocks(user.id);
+    assertNotHeld(user.id);
     if (unconfirmed && askedChanges(user.id) >= UNCONFIRMED_CHANGES) throw new AccountMailError(403, "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.");
 
     if (!mailConfigured()) {
