@@ -2432,6 +2432,7 @@ export const ja: Record<string, string> = {
   "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.": "中断後もエージェント間の受信が確認されていません。会話を確認してください。結果は再実行されていません。",
   "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "サーバーのディスクがほぼいっぱい（空き {mb} MB）なので、作業用のコンピューターを用意できませんでした。何も失われていません。サーバーの空き容量を増やして（またはオーナーに頼んで）、「続ける」を押してください。",
   "all computers are busy": "すべてのコンピューターが使用中",
+  "The computers this service keeps for the free plan are all busy right now, so mine could not start. Nothing was stopped and nothing is lost. Press Continue in a few minutes.": "無料プラン用に用意されているコンピューターは現在すべて使用中のため、私のコンピューターを起動できませんでした。何も停止しておらず、失われたものもありません。数分後に「続ける」を押してください。",
   "the server's disk is almost full": "サーバーのディスクがほぼいっぱい",
   "another bot of this account": "このアカウントの別のボット",
   "This account's computer is being used by {holders} (this server gives each account its own share of computers). I am waiting for my turn (next in line). I will go on by myself as soon as it is free.": "このアカウントのコンピューターは {holders} が使っています（このサーバーではアカウントごとにコンピューターの割り当てがあります）。順番待ちです（次の番）。空いたらすぐに自分で続けます。",

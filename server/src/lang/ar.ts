@@ -2432,6 +2432,7 @@ export const ar: Record<string, string> = {
   "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.": "ما زال استلام بين الوكلاء غير مؤكد بعد الانقطاع. راجع محادثاتك. لم يُعَد أي نتيجة.",
   "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "قرص الخادم ممتلئ تقريبًا ({mb} MB متاحة)، لذا لم أتمكن من الحصول على كمبيوتر للعمل عليه. لم يُفقد شيء. حرّر بعض المساحة على الخادم (أو اطلب ذلك من مالكه)، ثم اضغط متابعة.",
   "all computers are busy": "كل الأجهزة مشغولة",
+  "The computers this service keeps for the free plan are all busy right now, so mine could not start. Nothing was stopped and nothing is lost. Press Continue in a few minutes.": "أجهزة الكمبيوتر التي تخصصها الخدمة للخطة المجانية مشغولة كلها حاليًا، لذلك لم يتمكن جهازي من البدء. لم يتوقف شيء ولم يُفقد شيء. اضغط «متابعة» بعد بضع دقائق.",
   "the server's disk is almost full": "قرص الخادم ممتلئ تقريبًا",
   "another bot of this account": "بوت آخر من هذا الحساب",
   "This account's computer is being used by {holders} (this server gives each account its own share of computers). I am waiting for my turn (next in line). I will go on by myself as soon as it is free.": "كمبيوتر هذا الحساب مستخدم من قِبل {holders} (هذا الخادم يمنح كل حساب حصته من الأجهزة). أنتظر دوري (التالي في الطابور). سأتابع وحدي فور أن يصبح متاحًا.",

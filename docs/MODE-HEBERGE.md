@@ -163,6 +163,10 @@ tous » : le champ de l'offre est plafonné à 1, 0 = sans ordinateur ; l'ordina
 stockage (bibliothèques des bots et dossier d'équipe sur le serveur). Au-delà : refus clair en français ou en anglais
 (`code: "plan_limit"`, `limit`), avec la façon d'avancer (supprimer, mettre en pause, changer d'offre).
 
+Offre Gratuite avec un ordinateur personnel (`FREE_PLAN_COMPUTER=personal`) : ses comptes ensemble ne prennent qu'une part
+des places du serveur (`FREE_PLAN_DESKTOPS`, la moitié de `MAX_DESKTOPS` par défaut), le reste est gardé aux comptes
+payants, qui passent d'abord. Une tâche de fond y dure 1 h au plus (`FREE_PLAN_JOB_HOURS`). Code : `server/src/freeshare.ts`.
+
 Deux interrupteurs par offre (Réglages → Administration → Offres ; colonnes `shared_agents` et `meetings`, migration 34) :
 **Bots partagés avec une équipe** (activé par défaut) et **Réunions** (les bots rejoignent une visio ; **désactivé par
 défaut**). Éteint, le partage d'un bot (`PUT /bots/:id/share`) ou l'entrée en réunion (`POST /bots/:id/meeting-bots`)

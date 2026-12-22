@@ -73,6 +73,8 @@ hébergé, l'opérateur peut fixer `COMPUTER_HOURS_MONTH` (heures par mois et pa
 pas soumis) : le plus bas des deux compte. Chaque minute, le temps de chaque ordinateur allumé est ajouté à son
 compte. Plafond atteint : aucun ordinateur endormi n'est rallumé (le bot reçoit une phrase claire : relever le plafond
 ou attendre le 1er), ceux qui ne font rien s'endorment, une action en cours se termine ; un seul avis par mois.
+`FREE_PLAN_HOURS_MONTH` fait la même chose pour l'offre Gratuite seulement (`freeshare.ts`) ; passé ce plafond-là et la
+durée d'une tâche de fond, même un ordinateur qui travaille s'endort.
 Code : `server/src/computerhours.ts`, `computerhoursroutes.ts` (`GET/PUT /api/usage/computer-hours`),
 `web/src/components/ComputerHours.tsx` ; test : `server/test/computer-hours.test.ts`.
 

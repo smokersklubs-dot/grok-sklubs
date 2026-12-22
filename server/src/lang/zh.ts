@@ -2899,6 +2899,7 @@ export const zh: Record<string, string> = {
   "The service sent no model list: type the model names.": "该服务没有发送模型列表：请输入模型名称。",
   "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "服务器磁盘快满了（剩余 {mb} MB），所以我没能拿到一台电脑来工作。没有丢失任何东西。请在服务器上腾出一些空间（或请服务器的所有者来做），然后点“继续”。",
   "all computers are busy": "所有电脑都在忙",
+  "The computers this service keeps for the free plan are all busy right now, so mine could not start. Nothing was stopped and nothing is lost. Press Continue in a few minutes.": "本服务为免费方案保留的电脑目前都在忙，所以我的电脑没能启动。没有任何内容被中断或丢失。请几分钟后点击“继续”。",
   "the server's disk is almost full": "服务器磁盘快满了",
   "another bot of this account": "此账户的另一个机器人",
   "This account's computer is being used by {holders} (this server gives each account its own share of computers). I am waiting for my turn (next in line). I will go on by myself as soon as it is free.": "此账户的电脑正被 {holders} 使用（本服务器给每个账户分配各自的电脑份额）。我在排队等候（下一个就是我）。它一空出来我就会自己继续。",

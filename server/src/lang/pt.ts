@@ -2899,6 +2899,7 @@ export const pt: Record<string, string> = {
   "The service sent no model list: type the model names.": "O serviço não enviou uma lista de modelos: digite o nome dos modelos.",
   "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "O disco do servidor está quase cheio ({mb} MB livres), então não consegui um computador para trabalhar. Nada foi perdido. Libere espaço no servidor (ou peça ao dono dele), depois toque em Continuar.",
   "all computers are busy": "todos os computadores estão ocupados",
+  "The computers this service keeps for the free plan are all busy right now, so mine could not start. Nothing was stopped and nothing is lost. Press Continue in a few minutes.": "Os computadores que o serviço reserva para o plano gratuito estão todos ocupados agora, então o meu não pôde iniciar. Nada foi interrompido e nada se perdeu. Clique em Continuar em alguns minutos.",
   "the server's disk is almost full": "o disco do servidor está quase cheio",
   "another bot of this account": "outro bot desta conta",
   "This account's computer is being used by {holders} (this server gives each account its own share of computers). I am waiting for my turn (next in line). I will go on by myself as soon as it is free.": "O computador desta conta está a ser usado por {holders} (este servidor dá a cada conta a sua própria parte de computadores). Estou à espera da minha vez (sou o próximo). Continuo sozinho assim que ficar livre.",
