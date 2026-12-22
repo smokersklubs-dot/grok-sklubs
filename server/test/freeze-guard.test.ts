@@ -74,6 +74,17 @@ test("a clean stop is still a clean stop", async () => {
   assert.doesNotMatch(s.log, /\[freeze guard\]/);
 });
 
+test("the work a restart cut off is picked up once the guard watches, and a server without a guard says so", async () => {
+  const start = readFileSync(path.resolve(import.meta.dirname, "..", "src", "index.ts"), "utf8");
+  const at = (call: string) => { const i = start.indexOf(call); assert.ok(i > 0 && start.indexOf(call, i + 1) < 0, `${call} once`); return i; };
+  assert.ok(at("serve({ fetch") < at("startFreezeGuard();"));
+  for (const work of ["recoverInterruptedTurns();", "recoverUnconfirmedAsks();", "startResearchWorker();"]) assert.ok(at("startFreezeGuard();") < at(work), work);
+  const s = await launch("none", { FREEZE_RESTART_SEC: "" });
+  for (let i = 0; i < 40 && !/\[freeze guard\]/.test(s.log); i++) await pause(100);
+  assert.match(s.log, /\[freeze guard\] off: FREEZE_RESTART_SEC is not set/);
+  s.child.kill("SIGKILL");
+});
+
 test("a delay too short to be one (« 1 » for « on ») is the usual delay: a server that only works a second at a time is not stopped", async () => {
   const code = `import { startFreezeGuard } from "./src/freezeguard.ts"; startFreezeGuard();
     let n = 0; const work = () => { const end = Date.now() + 1500; while (Date.now() < end); if (++n < 4) setTimeout(work, 50); }; setTimeout(work, 1000);`;

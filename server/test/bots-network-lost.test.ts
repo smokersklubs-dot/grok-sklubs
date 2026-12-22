@@ -40,10 +40,11 @@ switch (a[0]) {
     if (read(net)) fail("Error response from daemon: network with name " + last + " already exists");
     fs.writeFileSync(net, "net-" + Math.random().toString(16).slice(2)); out(read(net));
   }
-  case "info": out("overlay2\\t[]");
+  case "info": out(a.join(" ").includes("LoggingDriver") ? "json-file" : "overlay2\\t[]");
   case "ps": out(fs.readdirSync(dir).map((n) => n + "\\t" + (box(n).running ? "running" : "exited") + "\\t\\t").join("\\n"));
   case "volume": if (a[1] === "rm") { fs.rmSync(path.join(vols, last), { recursive: true, force: true }); out(""); } fs.existsSync(path.join(vols, last)) ? out(last) : fail("no such volume");
   case "run": {
+    fs.appendFileSync(${JSON.stringify(log)} + ".run", a.join(" ") + "\\n");
     const n = a[a.indexOf("--name") + 1], labels = {};
     if (box(n)) fail('Conflict. The container name "/' + n + '" is already in use', 125);
     a.forEach((x, i) => { if (x === "--label") { const [k, ...v] = a[i + 1].split("="); labels[k] = v.join("="); } });
@@ -102,7 +103,11 @@ else {
     await asleepWithWork();
     rmSync(network);
     rmSync(path.join(state, `sklubot-${a.id}`)); // as the disk watchdog leaves it: the home volume alone
+    rmSync(`${log}.run`, { force: true });
     await screen.wake(a.id, user.id);
+    const runs = readFileSync(`${log}.run`, "utf8").trim().split("\n");
+    assert.equal(runs.length, 2, "the first try finds no network, the second makes it");
+    for (const r of runs) assert.match(r, /--log-opt max-size=10m/, "its log stays bounded, on the new network too");
     assert.equal(running(a.id), true);
     assert.equal(readFileSync(work(a.id), "utf8"), "le travail de Un");
   });

@@ -452,7 +452,7 @@ qui a refusé. Ensuite, vérifie qu'une conversation affiche toujours ses répon
 
 ### Serveur figé : il est relancé tout seul
 
-Docker relance un conteneur qui s'est arrêté, pas un conteneur « unhealthy ». Un gardien surveille donc le serveur de l'intérieur (`server/src/freezeguard.ts`) : s'il ne répond plus du tout pendant `SKLUBOT_FREEZE_RESTART_SEC` secondes (180 par défaut, `0` : jamais ; un nombre sous 5, comme `1` pour « allumé », vaut 180), il l'arrête et Docker le relance ; le journal le dit (`[freeze guard]`). Un serveur seulement chargé, qui démarre, met à jour ses données, attend en mode sûr ou s'arrête proprement n'est jamais touché. Il lui faut `init: true` sur le service (déjà dans les fichiers Compose d'ici ; avec `docker run` : `--init`) : sans cela, le journal dit au démarrage que le gardien est éteint.
+Docker relance un conteneur qui s'est arrêté, pas un conteneur « unhealthy ». Un gardien surveille donc le serveur de l'intérieur (`server/src/freezeguard.ts`) : s'il ne répond plus du tout pendant `SKLUBOT_FREEZE_RESTART_SEC` secondes (180 par défaut, `0` : jamais ; un nombre sous 5, comme `1` pour « allumé », vaut 180), il l'arrête et Docker le relance ; le journal le dit (`[freeze guard]`). Un serveur seulement chargé, qui démarre, met à jour ses données, attend en mode sûr ou s'arrête proprement n'est jamais touché. Il lui faut `init: true` sur le service (déjà dans les fichiers Compose d'ici ; avec `docker run` : `--init`) : sans cela, ou sans délai réglé, le journal dit au démarrage que le gardien est éteint. Les conversations coupées par l'arrêt ne reprennent qu'une fois le gardien en place.
 
 ### Mises à jour automatiques (option, éteinte par défaut — L168)
 

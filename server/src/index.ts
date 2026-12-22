@@ -167,8 +167,6 @@ startDiskWatchdog();
 // « Coût équivalent » (equivcost.ts): the public OpenRouter catalog (no account, no user data sent) gives the paid price
 // of the free and open models used here; read once at start, kept in memory (openrouter.ts).
 if (!config.schedulerOff) void openRouterCatalog().catch(() => undefined);
-if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
-if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
   console.log(`Sklubot is running at ${config.publicUrl}`);
@@ -186,6 +184,9 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   });
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
   startFreezeGuard(); // started only now: a start, a migration or safe mode may take as long as they need (freezeguard.ts)
+  // Then the bots' own work: what a restart cut off is picked up under the guard's eye, never before it.
+  if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
+  if (!config.schedulerOff) startResearchWorker();
 });
 // The proxy in front keeps its connections for later requests, 90 s for cloudflared: this server must close them after it,
 // never before, or a request sent at that very moment is lost (Node closes them after 5 s by itself).

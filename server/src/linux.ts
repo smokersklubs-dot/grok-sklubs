@@ -786,7 +786,7 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
         }
         if (r.code !== 0 && networkGone(r.stderr)) {
           await leaveLostNetwork(key); // Docker leaves the container it could not start
-          r = await docker(computerRunArgs(key, { libraries, team, quota: quotaSupport ? quota : [] }), { timeoutMs: 120_000 });
+          r = await docker(computerRunArgs(key, { libraries, team, quota: quotaSupport ? quota : [], log }), { timeoutMs: 120_000 });
         }
         // Wiped meanwhile: erased even when it could not start (its folders are gone): Docker leaves the container and volume it had made.
         if (wipedStarting.has(key)) { await eraseComputer(key); throw new ComputerWipedError(); }

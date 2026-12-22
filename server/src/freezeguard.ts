@@ -27,7 +27,7 @@ setInterval(() => {
 }, tick * 1000);`;
 
 export function startFreezeGuard(asked = Number(process.env.FREEZE_RESTART_SEC)) {
-  if (!(asked > 0)) return;
+  if (!(asked > 0)) { console.log("[freeze guard] off: FREEZE_RESTART_SEC is not set (180 is the usual delay)."); return; }
   // Under 5 s it is no delay but a switch (« 1 » for « on »), and would stop a server that is only busy: the usual one.
   const limitSec = asked < 5 ? 180 : asked;
   // The first process of a container cannot be stopped from inside it (pid_namespaces(7)): « init: true » in Compose.
