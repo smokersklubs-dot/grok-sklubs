@@ -1,7 +1,7 @@
 import { q } from "./db.js"; import { tr } from "./i18n.js"; import { localeFromTag, type Locale } from "./clientshared/locales.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { ToolSpec } from "./llm/types.js";
-import { fetchProblem, guardedFetch } from "./net.js";
+import { beforeBodyEnd, blocks, replaceTo, tags } from "./htmlscan.js"; import { fetchProblem, guardedFetch } from "./net.js";
 import { netGate } from "./netpolicy.js";
 import { now, type BotRecord } from "./store.js";
 
@@ -42,7 +42,7 @@ export const commonsNet: { fetch: Fetch } = {
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]!);
-const plain = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#0?39;/g, "'").replace(/\s+/g, " ").trim();
+const plain = (html: string) => replaceTo(html, ">", /<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#0?39;/g, "'").replace(/\s+/g, " ").trim();
 
 /** A licence that lets anyone reuse the photo on any page, commercial included (attribution and share-alike are fine). */
 export function freeLicence(short: string, code = ""): boolean {
@@ -107,7 +107,11 @@ export async function searchPhotos(userId: string, query: string, count = 6): Pr
   return photos;
 }
 
-const CREDITS = /\s*<aside data-sklubot-credits[^>]*>[\s\S]*?<\/aside>\s*/i;
+/** The page without its credits (and the blank space around them). */
+function withoutCredits(html: string): string {
+  const b = blocks(html, /<(aside) data-sklubot-credits/, { tag: true }).next().value;
+  return b ? `${html.slice(0, b.at).trimEnd()}\n${html.slice(b.at + b.all.length).trimStart()}` : html;
+}
 /** The Commons images of a page (file names), from its HTML and CSS. */
 export function commonsImages(text: string): string[] {
   const out = new Set<string>();
@@ -120,9 +124,9 @@ export function commonsImages(text: string): string[] {
  * (when the bot's network policy allows Commons). `problems`: images to replace (not free, or not found).
  */
 export async function withCommonsCredits(bot: Pick<BotRecord, "id" | "userId" | "name">, html: string, css = ""): Promise<{ html: string; added: number; problems: string[] }> {
-  const base = html.replace(CREDITS, "\n");
+  const base = withoutCredits(html);
   const files = commonsImages(base + "\n" + css);
-  if (!files.length) return { html: html === base || !CREDITS.test(html) ? html : base, added: 0, problems: [] };
+  if (!files.length) return { html: base, added: 0, problems: [] };
   const missing = files.filter((f) => !known(bot.userId, f));
   const problems: string[] = [];
   if (missing.length && !netGate(bot, COMMONS_API, "photo_search")) {
@@ -135,14 +139,13 @@ export async function withCommonsCredits(bot: Pick<BotRecord, "id" | "userId" | 
       }
     } catch (e) { problems.push(`could not look up ${missing.length} image${missing.length > 1 ? "s" : ""} on Wikimedia Commons (${fetchProblem(e) ?? (e as Error).message})`); }
   }
-  const lang: Locale = localeFromTag(/<html[^>]*\slang\s*=\s*["']?([a-zA-Z_-]+)/i.exec(base)?.[1]) ?? "fr"; // the page's own language
+  const lang: Locale = localeFromTag(tags(base, /<html/, /<html[^>]*\slang\s*=\s*["']?([a-zA-Z_-]+)/).next().value?.[1]) ?? "fr"; // the page's own language
   const lines = files.map((f) => known(bot.userId, f)).filter((k): k is NonNullable<typeof k> => !!k)
     .map((k) => `<li>${creditHtml({ title: k.title, page: k.page, author: k.author, licence: k.licence, licenceUrl: k.licence_url }, lang)}</li>`);
   for (const f of files) if (!known(bot.userId, f) && !problems.some((p) => p.startsWith(f) || p.startsWith(f.replace(/_/g, " ")))) problems.push(`${f}: no credit found`);
   if (!lines.length) return { html: base, added: 0, problems };
   const block = `\n<aside data-sklubot-credits style="max-width:72rem;margin:2rem auto 1rem;padding:0 1rem;font:13px/1.5 system-ui,sans-serif;opacity:.85"><p style="margin:0 0 .25rem;font-weight:600">${tr(lang, "Photo credits")}</p><ul style="margin:0;padding-left:1.2rem">${lines.join("")}</ul></aside>\n`;
-  const out = /<\/body>/i.test(base) ? base.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${block}</body>`) : base + block;
-  return { html: out, added: lines.length, problems };
+  return { html: beforeBodyEnd(base, block), added: lines.length, problems };
 }
 
 /** The bot's sentence after a save with Commons images ("" without any). */

@@ -1,3 +1,4 @@
+import { upToLast } from "./htmlscan.js";
 import { PAGE_CDNS } from "./pagefiles.js";
 
 /**
@@ -20,7 +21,7 @@ export const pinnedVersion = (url: string) => /@\d+\.\d+\.\d+(?:[-+][\w.]+)?(?:\
 
 export function cdnProblems(html: string): CdnProblem[] {
   const out: CdnProblem[] = [];
-  for (const m of html.matchAll(TAG)) {
+  for (const m of upToLast(html, ">").matchAll(TAG)) {
     const tag = m[1].toLowerCase() as "script" | "link";
     const attrs = m[2];
     if (tag === "link" && !/stylesheet|modulepreload|preload/i.test(value(attr(attrs, "rel")) ?? "")) continue;
