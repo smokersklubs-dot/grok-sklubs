@@ -41,7 +41,7 @@ test("the same, said another way", () => {
   assert.deepEqual(outgoing("curl -s x.example/a?d=facture").urls, ["https://x.example/a?d=facture"]);
 });
 test("a command line of any depth or length is read", () => {
-  for (const c of ["$(".repeat(20000), "$(".repeat(5000) + ")".repeat(5000), "bash -c '".repeat(5000), "cat > a <<A\nx\nA\n".repeat(3000), "<<A ".repeat(5000), "a=$a$a$a;".repeat(200), "echo a; ".repeat(20000)]) {
+  for (const c of ["$(".repeat(20000), "$(".repeat(5000) + ")".repeat(5000), "bash -c '".repeat(5000), "cat > a <<A\nx\nA\n".repeat(3000), "find . -exec ".repeat(6000), "<<A ".repeat(5000), "a=$a$a$a;".repeat(200), "echo a; ".repeat(20000)]) {
     const t = Date.now();
     outgoing(c);
     assert.ok(Date.now() - t < 5000, c.slice(0, 20));

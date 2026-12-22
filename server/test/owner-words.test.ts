@@ -547,3 +547,16 @@ test("the number a service gives its own things is no one's; an account to pay i
     assert.deepEqual(called(body), ["number"], JSON.stringify(body));
   for (const body of [{ account: { id: 48213377 } }, { customer: { account_id: 48213377 } }, { invoice: { number: "20261222" } }, { items: [{ id: 48213377, quantity: 2 }] }]) assert.deepEqual(called(body), [], JSON.stringify(body));
 });
+
+// 1,180 messages written by people who had not seen the rules (invented, in ten languages). They hold what is understood
+// today; they do not measure how a new sentence is understood (a fresh set was: 75 % of requests, 90 % of refusals, before
+// its misses were looked at). What is not understood costs one card to approve.
+test("invented messages keep being understood: no refusal passes, and no request is taken for a refusal", async () => {
+  const { readFileSync } = await import("node:fs");
+  const said = JSON.parse(readFileSync(new URL("./fixtures/owner-phrases.json", import.meta.url), "utf8")) as Record<"ask" | "refuse" | "other", string[]>;
+  assert.deepEqual(said.refuse.filter(asks), [], "refused, or to wait");
+  assert.deepEqual(said.ask.filter((t) => wantsOnline(t) === false), [], "asked for, and read as a refusal");
+  const missed = said.ask.filter((t) => !asks(t)), wrong = said.other.filter(asks);
+  assert.ok(missed.length <= 13, `not understood: ${missed.join(" / ")}`);
+  assert.ok(wrong.length <= 1, `taken for a request: ${wrong.join(" / ")}`);
+});

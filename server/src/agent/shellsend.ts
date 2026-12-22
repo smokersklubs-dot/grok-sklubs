@@ -112,15 +112,17 @@ const WRITES = /^(?:[^|;&]*(?:&&|;))*\s*(?:(?:sudo|doas)\s+(?:-\w+\s+(?:\w[\w-]*
 const INERT = new Set("cat tee cd pushd popd ls du df stat file test [ mkdir touch echo printf head tail wc grep diff chmod chown pwd date true sleep export git".split(" "));
 /** They run files the command does not name (a script that calls another, a Makefile, a Dockerfile). */
 const RUNS_ANY = /^(?:(?:ba|z|da)?sh|eval|source|\.|make|just|npm|pnpm|yarn|bun|npx|docker|docker-compose|podman|run-parts|parallel|xargs)$/;
+/** What is written in one of these is read by people, and run only when it is named. */
+const PROSE = /\.(?:md|markdown|txt|rst|html?|css|svg|csv)$/i;
 /** Whether the rest of a command may run one of the files it wrote (`cat > a.sh <<EOF … EOF`, then `bash a.sh` or `mysql < a.sql`). */
 function mayRun(cmd: string, lines: Iterable<string>): boolean {
-  const files = [...lines].flatMap((l) => program(statements(l).at(-1)?.words ?? []).slice(1)).map((w) => w.replace(/^[\d&]*[<>]*/, "").split("/").pop()!).filter((w) => w && !w.startsWith("-"));
+  const files = [...lines].flatMap((l) => program(statements(l).at(-1)?.words ?? []).slice(1)).filter((w) => !/^<<[^<]/.test(w)).map((w) => w.replace(/^[\d&]*[<>]*/, "").split("/").pop()!).filter((w) => w && !w.startsWith("-"));
   let fed = false;
   return statements(cmd).some((s) => {
     const w = program(s.words), prog = w[0]?.split("/").pop() ?? "";
     const named = fed || s.words.some((x) => files.some((f) => x.includes(f)));
     fed = s.piped && named;
-    return !INERT.has(prog) && (named || RUNS_ANY.test(prog) || s.words.some((x) => x.includes("*") || x.includes(FILLED)));
+    return !INERT.has(prog) && (named || (RUNS_ANY.test(prog) && !files.every((f) => PROSE.test(f))) || s.words.some((x) => x.includes("*") || x.includes(FILLED)));
   });
 }
 
@@ -224,7 +226,7 @@ export function outgoing(command: string, code = false, depth = 0): Outgoing {
     if (cmd.includes("/dev/tcp/") || cmd.includes("/dev/udp/")) { at++; send(null); if (PRIVATE.test(cmd)) read(); }
     let here = false; // inside one of the private places
     let fed = false; // the statement before pipes into this one
-    const one = (s: Statement) => {
+    const one = (s: Statement, within = 0): void => {
       at++;
       const from = fed; fed = s.piped;
       const w = program(s.words);
@@ -250,7 +252,7 @@ export function outgoing(command: string, code = false, depth = 0): Outgoing {
       if ((prog === "printenv" || (prog === "env" && !args.length)) || (s.words.length === 1 && /^(?:env|set|export)$/.test(s.words[0]))) read();
 
       const run = prog === "find" ? args.findIndex((a) => /^-(?:exec|execdir|ok)$/.test(a)) : -1;
-      if (run >= 0) { one({ words: args.slice(run + 1).filter((a) => a !== ";" && a !== "+"), piped: s.piped, inner: s.inner }); return; }
+      if (run >= 0) { if (within < 5) one({ words: args.slice(run + 1).filter((a) => a !== ";" && a !== "+"), piped: s.piped, inner: s.inner }, within + 1); else send(null); return; }
       if (DEPLOY.test(line)) { send(null, prog === "gh" ? "push" : "deploy"); return; }
       if (prog === "git") {
         const where = args.map((a) => (isUrl(a) || /^[\w.-]+@[\w.-]+:/.test(a) ? hostIn(a.replace(/:(?!\/\/).*/, "")) : null)).find(Boolean) ?? null;

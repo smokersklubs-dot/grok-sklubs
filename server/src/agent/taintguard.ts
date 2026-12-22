@@ -1,11 +1,12 @@
 import type { ToolUseBlock } from "../llm/index.js";
 import { tr } from "../i18n.js";
 import { checkShare } from "../sharecheck.js";
-import { clip, policies, settings } from "../store.js";
+import { currentHtml } from "../pagestore.js";
+import { clip, policies, rows, settings } from "../store.js";
 import { carriesData } from "./addressdata.js";
 import { apiAction, apiArgs } from "./apiaction.js";
 import { appWriteAsk } from "./authorize.js";
-import { findQuote, floorReason, ground, normalize, QUOTE_ARG, targetNamed, userWordsFor } from "./grounding.js";
+import { findQuote, floorReason, ground, normalize, QUOTE_ARG, targetNamed, typedByUser, userWordsFor } from "./grounding.js";
 import { hostOf, hostsIn } from "./links.js";
 import type { Turn, Verdict } from "./loop.js";
 import { workUnattended } from "./unattended.js";
@@ -14,7 +15,7 @@ import { marksIn, reachedIn } from "./marks.js";
 import { conversationMarked, marked, newSeen, openingOf, outsideText, sameAddress, seenBy, type Seen } from "./outsidemark.js";
 import { pageNamed, staysPrivate } from "./pagepath.js";
 import { aboutItself, asksFor, makesPage, says, type WordKey } from "./ownerwords.js";
-import { wantsOnline } from "./publishwords.js";
+import { sentences, wantsOnline } from "./publishwords.js";
 import { outgoing } from "./shellsend.js";
 
 /**
@@ -125,7 +126,7 @@ export function publishVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   // do by itself, and no words the bot cites lift it.
   const online = turn.origin === "routine" ? null : saysOnline(turn, String(call.input[QUOTE_ARG] ?? "").trim());
   const there = pageNamed(turn.bot.id, call.input.name)?.visibility;
-  const fixed = online === false || (there === "private" && online !== true && (v.kind === "ask" || turn.bot.autonomy !== "trusted"));
+  const fixed = online === false || (online === null && there !== "link" && stillNo(turn)) || (there === "private" && online !== true && (v.kind === "ask" || turn.bot.autonomy !== "trusted"));
   if (v.kind === "ask") return fixed ? { ...v, fixed } : v;
   if (!fixed && (turn.bot.autonomy === "trusted" || policies.get(turn.user.id, call.name) === "always_allow" || workUnattended(turn.bot.id))) return v;
   // A routine the owner starts by hand: its own instructions say whether it publishes.
@@ -211,14 +212,14 @@ const ownText = (turn: Turn) => [turn.user.name, ...userWordsFor(turn.bot, turn.
 
 /** More than a person would read before saying yes to it: the checks below then answer « ask ». */
 const TOO_LONG = 400_000;
-/** Whether a text brings an e-mail, a long number or an address that the owner did not write (nor a page gave as a link). */
-function foreign(turn: Turn, text: string): boolean {
+/** Whether a text brings an e-mail, a long number or an address that the owner did not write (nor a page gave as a link). `there`: what it changes, whose own are not new. */
+function foreign(turn: Turn, text: string, there = ""): boolean {
   if (text.length > TOO_LONG) return true;
-  const own = ownText(turn);
+  const own = ownText(turn), kept = new Set(there ? marksIn(there) : []);
   let seen: { links: Set<string>; hosts: Set<string> } | undefined;
   const known = () => seen ??= (({ links, hosts }) => ({ links: new Set([...links].map((l) => l.toLowerCase())), hosts: new Set([...hosts, ...[...links].map((l) => hostOf(l))]) }))(seenBy(turn));
   for (const m of new Set(marksIn(text))) {
-    if (own.includes(m)) continue;
+    if (own.includes(m) || kept.has(m)) continue;
     if (m.includes("@") || !(/^https?:/.test(m) ? known().links.has(sameAddress(m)) : known().hosts.has(hostOf(m)))) return true;
   }
   return false;
@@ -300,12 +301,37 @@ function answers(turn: Turn, call: ToolUseBlock): boolean {
  * was taken from (« publie la page » in « ne publie pas la page »), nor what they said since.
  */
 function saysOnline(turn: Turn, quote: string): boolean | null {
+  if (saidYes(turn)) return true;
   for (const t of requests(turn)) { const said = wantsOnline(t); if (said !== null) return said; }
-  if (!quote) return null;
   const all = userWordsFor(turn.bot, turn.thread).map((w) => w.text);
-  const from = all.findLastIndex((t) => normalize(t).includes(normalize(quote)));
-  return from < 0 ? wantsOnline(quote) : all.slice(from).map(wantsOnline).findLast((said) => said !== null) ?? null;
+  const from = quote ? all.findLastIndex((t) => normalize(t).includes(normalize(quote))) : -1;
+  return !quote ? null : from < 0 ? wantsOnline(quote) : all.slice(from).map(wantsOnline).findLast((said) => said !== null) ?? null;
 }
+/** « Oui », « ok vas-y »: to the bot that has just asked whether to put the page online. */
+function saidYes(turn: Turn): boolean {
+  if (turn.origin === "routine") return false;
+  const all = rows.recentMessages(turn.bot.id, turn.bot.generation, 40, turn.thread), at = all.findLastIndex(typedByUser);
+  const text = (i: number, role: string) => { const b = all[i]?.body; return b?.kind === "message" && b.role === role ? b.text : ""; };
+  const yes = text(at, "user"), asked = sentences(text(at - 1, "assistant")).findLast((s) => /[?？؟]/.test(s));
+  return !!asked && normalize(yes).split(" ").length <= 5 && says(yes, "goOn") && !/ (?:mais|but|pero|aber|ma|mas|non|no|nein|nao|pas|not) /.test(` ${normalize(yes)} `) && wantsOnline(yes) !== false && wantsOnline(asked) === true;
+}
+/**
+ * « Ne la publie pas encore », said earlier and not taken back since: it still holds when the next message only says
+ * « refais-la avec un fond bleu ». Asking for a new page starts afresh, and a page already online is not concerned.
+ */
+function stillNo(turn: Turn): boolean {
+  if (turn.origin === "routine") return false;
+  for (const { text } of userWordsFor(turn.bot, turn.thread).reverse()) {
+    const said = wantsOnline(text);
+    if (said !== null) return !said;
+    if (makesPage(text) && !THE_PAGE.test(normalize(text))) return false;
+  }
+  return false;
+}
+/** The page spoken of before (« refais la page », « remake it »), and not a new one. */
+const THE_PAGE = /(?:^| )(?:refai|refaire|refont|remake|redo|rehaz|rehacer|rifai|rifare|refaz|refaca|uberarbeit)|(?:^| )(?:la|le|cette|ce|the|this|that|die|das|diese|esta|este|questa|questo|il|el|a|o|essa|esse) (?:page|site|website|seite|webseite|pagina|sitio|sito|quiz|formulaire|form)(?: |$)/;
+/** Words for a link that others can open, or for a link at all. */
+const A_LINK = /(?:^|[^\p{L}])(?:liens?|links?|urls?|enlaces?|collegament[oi])(?=$|[^\p{L}])|链接|リンク|رابط|लिंक/iu;
 
 /** Whether the owner's own words ask for this action. */
 function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
@@ -316,8 +342,9 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
   const input = args(call);
   const asks = (...keys: WordKey[]) => texts.some((t) => says(t, ...keys));
   if (texts.some((t) => t.split(/[^\w]+/).includes(call.name))) return true; // they named the very tool
-  // A page changed: they speak of a page to change, or of a change (or a page to make) that brings no address and no number of its own.
-  const changesPage = () => (asks("edit") && asks("page")) || ((asks("edit") || texts.some(makesPage)) && !foreign(turn, JSON.stringify(input)));
+  // A page changed: they speak of a change, or of a page to make, and it brings no address and no number that is not already in it.
+  const brings = () => { const page = pageNamed(turn.bot.id, input.name); return foreign(turn, JSON.stringify(input), page ? currentHtml(page) ?? "" : ""); };
+  const changesPage = () => (asks("edit") || texts.some(makesPage)) && !brings();
   switch (call.name) {
     case "page_publish": {
       // A private page is only for the owner. To show one to others takes words for that, never only « refais la page ».
@@ -327,7 +354,7 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
       // One that is online already is changed with the words for a change (page_edit, below); a new one is what they ask to make.
       return there ? changesPage() : texts.some(makesPage);
     }
-    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return changesPage() || (saysOnline(turn, cited) === true && (asks("page") || !foreign(turn, JSON.stringify(input))));
+    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return changesPage() || (saysOnline(turn, cited) === true && !brings());
     case "doc_live_edit": return asks("edit", "make", "note") && (texts.some((t) => targetNamed(String(input.doc ?? "?"), normalize(t))) || !foreign(turn, String(input.replace ?? "")));
     case "group_note_save": case "site_note_save": { const text = String(input.text ?? ""); return (asks("remember", "note") && !foreign(turn, text)) || ownWords(turn, text); }
     case "memory_save": { const text = String(input.text ?? ""); return asks("remember") || (asks("note") && !foreign(turn, text)) || ownWords(turn, text); }
@@ -336,7 +363,13 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
     // Its own instructions and the profile every bot reads: a word for a change, said of the bot or of the owner (« mets à
     // jour le rapport » asks for neither), and nothing in it that came from elsewhere.
     case "self_update": case "profile_update": { const text = newLines(turn, call.name, input); return (asks("edit", "remember", "learn") && texts.some((t) => aboutItself(t, call.name === "profile_update")) && !foreign(turn, text) && !copied(turn, text)) || ownWords(turn, text); }
-    case "file_public_link": { const file = String(input.path ?? "").split("/").at(-1) ?? ""; return saysOnline(turn, cited) ?? (!!file && texts.some((t) => t.toLowerCase().includes(file.toLowerCase()))); }
+    // « Donne-moi un lien public vers le rapport », or a file named for something an app has to fetch it for (« anime
+    // contrat.png en vidéo »); to have it read (« résume rapport-mars.pdf ») asks for no address.
+    case "file_public_link": {
+      const online = saysOnline(turn, cited), file = String(input.path ?? "").split("/").at(-1) ?? "", link = texts.some((t) => A_LINK.test(t));
+      const its = tokens(file.replace(/\.\w+$/, "")), named = texts.some((t) => (!!file && t.toLowerCase().includes(file.toLowerCase())) || tokens(t).some((w) => its.includes(w)));
+      return online === true ? named || link || !asks("page") : online === null && named && (link || !asks("look"));
+    }
     case "contact_details": return asks("send", "fill") || texts.some((t) => targetNamed(String(input.card ?? "?"), normalize(t)));
     // A report steers no one unless it brings an address or a number of its own.
     case "mission_board_post": return !foreign(turn, String(input.text ?? ""));

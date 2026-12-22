@@ -792,8 +792,10 @@ setAwakeLimit(awakeLimitFor);
 // on their own disks past their free share (computerdisk.ts). The folders are measured at most every five minutes per
 // account (a walk), and kept up to date in between with what goes through the server.
 const STORAGE_TTL_MS = 5 * 60_000;
-/** `held`: the most the account had just before a file was deleted from the app, so that it can always be put back. */
-const storageCache = new Map<string, { at: number; bytes: number; held?: number }>();
+/** `held`: the most the account had just before a file was deleted from the app, so that it can be put back (« Annuler »), for an hour (`until`). */
+const storageCache = new Map<string, { at: number; bytes: number; held?: number; until?: number }>();
+const HELD_MS = 3600_000;
+const heldOf = (userId: string) => { const c = storageCache.get(userId); return c?.held && (c.until ?? 0) > now() ? { held: c.held, until: c.until } : {}; };
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
 function folderBytes(dir: string, budget: { left: number }): number {
   let total = 0;
@@ -815,7 +817,7 @@ function libraryBytes(userId: string, fresh = false): number {
   let bytes = 0;
   for (const dir of storageFolders(userId)) bytes += folderBytes(dir, budget);
   if (budget.left < 0) { uncounted.add(userId); bytes = Math.max(bytes, computerStorage.libraries(userId)); } else uncounted.delete(userId);
-  storageCache.set(userId, { at: now(), bytes });
+  storageCache.set(userId, { at: now(), bytes, ...heldOf(userId) });
   return bytes;
 }
 /** The folders of this server an account's storage is made of: each bot's library, and the team folder. */
@@ -844,11 +846,11 @@ setLibraryWriteGuard((botId, size, checkOnly) => {
   if (size < 0) {
     const c = storageCache.get(owner), known = c && now() - c.at < STORAGE_TTL_MS ? c : null;
     const bytes = known ? Math.max(0, known.bytes + size) : libraryBytes(owner, true);
-    storageCache.set(owner, { at: known?.at ?? now(), bytes, held: Math.max(known?.held ?? 0, bytes - size + computerStorage.computers(owner)) });
+    storageCache.set(owner, { at: known?.at ?? now(), bytes, held: Math.max(heldOf(owner).held ?? 0, bytes - size + computerStorage.computers(owner)), until: now() + HELD_MS });
     return;
   }
   const library = libraryBytes(owner), used = library + computerStorage.computers(owner), c = storageCache.get(owner);
-  if (used + size > Math.max(limit, c?.held ?? 0)) throw storageFull(limit, used);
+  if (used + size > Math.max(limit, heldOf(owner).held ?? 0)) throw storageFull(limit, used);
   if (!checkOnly) storageCache.set(owner, { ...c, at: c?.at ?? now(), bytes: library + size });
 });
 

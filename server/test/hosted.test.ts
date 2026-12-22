@@ -320,6 +320,7 @@ test("plan limits: bots, routines, storage and computers awake, refused server-s
     assert.equal((await owner("PUT", "/admin/plans/free", { storageGb })).status, 200);
     for (const path of ["facture.bin", "autre.bin"]) {
       const gone = await free("POST", `/bots/${ids.freeBot}/files/delete`, { path, confirm: true });
+      (await import("../src/hosted.js")).storageBytes(ids.free, true); // measured again meanwhile
       const back = await free("POST", `/bots/${ids.freeBot}/files/versions/restore`, { path, id: gone.json.kept });
       assert.equal(back.status, 200, `${storageGb} ${path}: ${JSON.stringify(back.json)}`);
     }
