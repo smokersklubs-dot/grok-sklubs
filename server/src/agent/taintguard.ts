@@ -13,7 +13,8 @@ import { siteNoteElsewhere } from "./onlinewrites.js";
 import { marksIn, reachedIn } from "./marks.js";
 import { conversationMarked, marked, newSeen, openingOf, outsideText, sameAddress, seenBy, type Seen } from "./outsidemark.js";
 import { pageNamed, staysPrivate } from "./pagepath.js";
-import { aboutItself, makesPage, putsOnline, says, type WordKey } from "./ownerwords.js";
+import { aboutItself, asksFor, makesPage, says, type WordKey } from "./ownerwords.js";
+import { wantsOnline } from "./publishwords.js";
 import { outgoing } from "./shellsend.js";
 
 /**
@@ -119,13 +120,19 @@ export function carriedVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
  * bot set to never ask publishes, a careful one always asks, and work nobody started has its own rule (unattended.ts).
  */
 export function publishVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verdict {
-  if (v.kind !== "allow" || call.name !== "page_publish" || !turn.builtin.has(call.name) || staysPrivate(turn.bot.id, call.input)) return v;
-  if (turn.bot.autonomy === "trusted" || policies.get(turn.user.id, call.name) === "always_allow" || workUnattended(turn.bot.id)) return v;
+  if (v.kind === "block" || call.name !== "page_publish" || !turn.builtin.has(call.name) || staysPrivate(turn.bot.id, call.input)) return v;
+  // « Ne la publie pas encore », or a private page they never asked to show: this stands whatever the bot is allowed to
+  // do by itself, and no words the bot cites lift it.
+  const online = turn.origin === "routine" ? null : saysOnline(turn, String(call.input[QUOTE_ARG] ?? "").trim());
+  const there = pageNamed(turn.bot.id, call.input.name)?.visibility;
+  const fixed = online === false || (there === "private" && online !== true && (v.kind === "ask" || turn.bot.autonomy !== "trusted"));
+  if (v.kind === "ask") return fixed ? { ...v, fixed } : v;
+  if (!fixed && (turn.bot.autonomy === "trusted" || policies.get(turn.user.id, call.name) === "always_allow" || workUnattended(turn.bot.id))) return v;
   // A routine the owner starts by hand: its own instructions say whether it publishes.
-  const asked = () => (turn.origin === "routine" ? asksForPage(openingOf(turn)) : ownerAsked(turn, call));
-  if (pageNamed(turn.bot.id, call.input.name)?.visibility === "link" || (turn.bot.autonomy !== "careful" && asked())) return v;
+  const asked = () => (turn.origin === "routine" ? wantsOnline(openingOf(turn)) ?? makesPage(openingOf(turn)) : ownerAsked(turn, call));
+  if (!fixed && (there === "link" || (turn.bot.autonomy !== "careful" && asked()))) return v;
   const loc = turn.user.locale, action = tr(loc, CARRIES_FURTHER.page_publish);
-  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot: turn.bot.name, action }), reason: action, source: "Sklubot" };
+  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot: turn.bot.name, action }), reason: action, source: "Sklubot", ...(fixed ? { fixed } : {}) };
 }
 
 // ── Addresses and commands that send data ────────────────────────────────────
@@ -161,7 +168,7 @@ function sendsTo(turn: Turn, call: ToolUseBlock): { host: string } | { url: stri
   // Named by the owner ("github.com", or just "GitHub"), or read in this conversation.
   const named = (host: string) => { const brand = host.split(".").at(-2) ?? ""; return cited.has(host) || (brand.length >= 4 && targetNamed(brand, normalize(words))); };
   const read = (host: string) => turn.hosts.has(host) || seen.hosts.has(host);
-  const asked = (kind: "data" | "push" | "deploy") => kind !== "data" && says(words, kind);
+  const asked = (kind: "data" | "push" | "deploy") => kind !== "data" && ((kind === "deploy" ? wantsOnline(words) : null) ?? asksFor(words, kind));
   const away = o.sends.find((s) => !(s.host ? seen.sent.has(s.host) || named(s.host) || read(s.host) : asked(s.kind)))
     // To a site it only read, a body is looked at like an address of that site (#3): the site may be the one steering it.
     ?? o.sends.find((s) => s.host && s.body && !named(s.host) && !seen.sent.has(s.host) && carriesData(`https://${s.host}/?q=${encodeURIComponent(s.body)}`, addressFacts(turn, seen, s.host)));
@@ -288,23 +295,39 @@ function answers(turn: Turn, call: ToolUseBlock): boolean {
   return !!to && m?.[1].toLowerCase() === to;
 }
 
-/** Whether a text asks for a page to be made, or put online. */
-const asksForPage = (text: string) => says(text, "publish") || putsOnline(text) || makesPage(text);
+/**
+ * What the owner says of putting something online: their last word on it stands. A quote never outweighs the message it
+ * was taken from (« publie la page » in « ne publie pas la page »), nor what they said since.
+ */
+function saysOnline(turn: Turn, quote: string): boolean | null {
+  for (const t of requests(turn)) { const said = wantsOnline(t); if (said !== null) return said; }
+  if (!quote) return null;
+  const all = userWordsFor(turn.bot, turn.thread).map((w) => w.text);
+  const from = all.findLastIndex((t) => normalize(t).includes(normalize(quote)));
+  return from < 0 ? wantsOnline(quote) : all.slice(from).map(wantsOnline).findLast((said) => said !== null) ?? null;
+}
 
 /** Whether the owner's own words ask for this action. */
 function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
   const words = userWordsFor(turn.bot, turn.thread);
   const quote = String(call.input[QUOTE_ARG] ?? "").trim();
-  const texts = [...requests(turn), quote && findQuote(quote, words) ? quote : ""].filter((t) => t.trim());
+  const cited = quote && findQuote(quote, words) ? quote : "";
+  const texts = [...requests(turn), cited].filter((t) => t.trim());
   const input = args(call);
   const asks = (...keys: WordKey[]) => texts.some((t) => says(t, ...keys));
   if (texts.some((t) => t.split(/[^\w]+/).includes(call.name))) return true; // they named the very tool
+  // A page changed: they speak of a page to change, or of a change (or a page to make) that brings no address and no number of its own.
+  const changesPage = () => (asks("edit") && asks("page")) || ((asks("edit") || texts.some(makesPage)) && !foreign(turn, JSON.stringify(input)));
   switch (call.name) {
-    case "page_publish":
-      // A private page is only for the owner. One that is online already is changed with any word for a change.
-      return staysPrivate(turn.bot.id, input) || texts.some(asksForPage)
-        || (asks("edit") && pageNamed(turn.bot.id, input.name)?.visibility === "link");
-    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return (asks("edit", "publish") && (asks("page") || !foreign(turn, JSON.stringify(input)))) || texts.some(makesPage);
+    case "page_publish": {
+      // A private page is only for the owner. To show one to others takes words for that, never only « refais la page ».
+      if (staysPrivate(turn.bot.id, input)) return true;
+      const online = saysOnline(turn, cited), there = pageNamed(turn.bot.id, input.name);
+      if (online !== null || there?.visibility === "private") return online === true;
+      // One that is online already is changed with the words for a change (page_edit, below); a new one is what they ask to make.
+      return there ? changesPage() : texts.some(makesPage);
+    }
+    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return changesPage() || (saysOnline(turn, cited) === true && (asks("page") || !foreign(turn, JSON.stringify(input))));
     case "doc_live_edit": return asks("edit", "make", "note") && (texts.some((t) => targetNamed(String(input.doc ?? "?"), normalize(t))) || !foreign(turn, String(input.replace ?? "")));
     case "group_note_save": case "site_note_save": { const text = String(input.text ?? ""); return (asks("remember", "note") && !foreign(turn, text)) || ownWords(turn, text); }
     case "memory_save": { const text = String(input.text ?? ""); return asks("remember") || (asks("note") && !foreign(turn, text)) || ownWords(turn, text); }
@@ -312,8 +335,8 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
     case "routine_update": return asks("when", "edit") && !foreign(turn, String(input.prompt ?? ""));
     // Its own instructions and the profile every bot reads: a word for a change, said of the bot or of the owner (« mets à
     // jour le rapport » asks for neither), and nothing in it that came from elsewhere.
-    case "self_update": case "profile_update": { const text = newLines(turn, call.name, input); return (asks("edit", "remember", "learn") && texts.some(aboutItself) && !foreign(turn, text) && !copied(turn, text)) || ownWords(turn, text); }
-    case "file_public_link": { const file = String(input.path ?? "").split("/").at(-1) ?? ""; return asks("publish") || (!!file && texts.some((t) => t.toLowerCase().includes(file.toLowerCase()))); }
+    case "self_update": case "profile_update": { const text = newLines(turn, call.name, input); return (asks("edit", "remember", "learn") && texts.some((t) => aboutItself(t, call.name === "profile_update")) && !foreign(turn, text) && !copied(turn, text)) || ownWords(turn, text); }
+    case "file_public_link": { const file = String(input.path ?? "").split("/").at(-1) ?? ""; return saysOnline(turn, cited) ?? (!!file && texts.some((t) => t.toLowerCase().includes(file.toLowerCase()))); }
     case "contact_details": return asks("send", "fill") || texts.some((t) => targetNamed(String(input.card ?? "?"), normalize(t)));
     // A report steers no one unless it brings an address or a number of its own.
     case "mission_board_post": return !foreign(turn, String(input.text ?? ""));

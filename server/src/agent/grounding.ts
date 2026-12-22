@@ -1,6 +1,7 @@
 import { bots, rows, type BotRecord } from "../store.js";
 import { cjkCount, hasCjk, spaceCjk } from "./cjk.js";
 import { angled, replaceTo } from "../htmlscan.js";
+import { parts, saysNoTo } from "./publishwords.js";
 import type { Row } from "../shared.js";
 
 /**
@@ -249,6 +250,9 @@ export function ground(name: string, args: Record<string, unknown>, words: UserW
   const verbs = VERBS[facts.kind];
   if (!verbs.length) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot tell for sure what kind of action this is." };
   if (!verbs.some((v) => hasPhrase(nq, normalize(v)))) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
+  // « envoie le mail à Paul », taken out of « n'envoie pas le mail à Paul »: the message it comes from says no.
+  const asked = parts(found.text).filter((p) => { const n = normalize(p); return n.includes(nq) || nq.includes(n); }).map((p) => saysNoTo(p, verbs.map(normalize)));
+  if (asked.includes(true) && !asked.includes(false)) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
   const unnamed = facts.targets.filter((t) => !targetNamed(t, nq));
   if (unnamed.length) return { status: "out", quote, seq: found.seq, reason: "Not named in your words: {names}.", vars: { names: unnamed.slice(0, 3).join(", ") } };
   const said = amountsIn(quote);

@@ -3,6 +3,7 @@ import { q } from "../db.js";
 import { addressesIn, dropTags, replaceBlocks } from "../htmlscan.js";
 import { tr } from "../i18n.js";
 import type { ToolUseBlock } from "../llm/index.js";
+import { staysPrivate } from "./pagepath.js";
 import { checkShare, findingsText, isHigh, prefLinesOf } from "../sharecheck.js";
 import type { RedactionOffer, ShareFinding } from "../sharechecktypes.js";
 import { clip, users } from "../store.js";
@@ -57,7 +58,7 @@ export function outsideRecipients(userId: string, recipients: string[]): string[
 interface Plan { fields: Record<string, string>; editable: boolean; known: string[]; outside: string[]; files: string[] }
 
 /** What this call would send out, or null when it sends nothing outside (or to the team only). */
-function planOf(turn: Pick<Turn, "user" | "remote">, call: ToolUseBlock): Plan | null {
+function planOf(turn: Pick<Turn, "user" | "bot" | "remote">, call: ToolUseBlock): Plan | null {
   const a = call.input;
   const name = turn.remote.get(call.name)?.remoteName ?? call.name;
   const str = (k: string) => (typeof a[k] === "string" ? String(a[k]) : "");
@@ -69,7 +70,7 @@ function planOf(turn: Pick<Turn, "user" | "remote">, call: ToolUseBlock): Plan |
     return { fields: { subject: str("subject"), body: str("body") }, editable: true, known: [...recipients, users.byId(turn.user.id)?.email ?? ""], outside, files };
   }
   if (name === "slack_post") return { fields: { text: str("text") }, editable: true, known: [], outside: [], files: [] };
-  if (call.name === "page_publish" && a.visibility !== "private") return { fields: { html: dropTags(replaceBlocks(str("html"), /<(script|style)/, " ")).replace(/&nbsp;/g, " ") }, editable: false, known: [], outside: [], files: [] };
+  if (call.name === "page_publish" && !staysPrivate(turn.bot.id, a)) return { fields: { html: dropTags(replaceBlocks(str("html"), /<(script|style)/, " ")).replace(/&nbsp;/g, " ") }, editable: false, known: [], outside: [], files: [] };
   return null;
 }
 
