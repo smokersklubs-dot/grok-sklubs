@@ -776,6 +776,7 @@ export const hi: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "पता https वाला होना चाहिए, जैसे https://api.example.com/v1।",
   "Something went wrong on the server.": "सर्वर पर कुछ गड़बड़ हो गई।",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "सर्वर की डिस्क लगभग भर गई है ({free} MB खाली; एक कंप्यूटर को कम से कम {min} MB चाहिए), इसलिए बॉट का कंप्यूटर शुरू नहीं हो सकता। कुछ भी खोया नहीं है। सर्वर पर थोड़ी जगह खाली करें (Surveillance में दिखता है कि जगह किसने ली है), फिर दोबारा कोशिश करें।",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "सर्वर पर जगह नहीं बची है, इसलिए यह सेव नहीं हो सका। जो पहले से सेव था, वह सुरक्षित है। सर्वर पर थोड़ी जगह खाली करें (मॉनिटरिंग में दिखता है कि जगह किसने ली है), फिर दोबारा कोशिश करें।",
   "unreadable answers from the AI": "AI के जवाब पढ़े नहीं जा सके",
   "no AI model is connected: connect one in Settings → Models": "कोई AI मॉडल कनेक्ट नहीं है: सेटिंग्स → मॉडल में एक कनेक्ट करें",
   "the AI model refused its key: check it in Settings → Models": "AI मॉडल ने अपनी की को मना कर दिया: सेटिंग्स → मॉडल में इसे जांचें",

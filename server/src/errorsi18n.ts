@@ -61,6 +61,7 @@ export const ERRORS_FR: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "L'adresse doit être une adresse https, comme https://api.example.com/v1.",
   "Something went wrong on the server.": "Un problème est survenu sur le serveur.",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "Le disque du serveur est presque plein ({free} Mo libres ; un ordinateur a besoin d'au moins {min} Mo), donc l'ordinateur du bot ne peut pas démarrer. Rien n'est perdu. Libère de la place sur le serveur (Surveillance montre ce qui prend de la place), puis réessaie.",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "Le serveur n'a plus de place : cela n'a pas pu être enregistré. Ce qui était déjà enregistré est gardé. Libère de la place sur le serveur (Surveillance montre ce qui en prend), puis réessaie.",
   "unreadable answers from the AI": "réponses illisibles de l'IA",
   "no AI model is connected: connect one in Settings → Models": "aucun modèle d'IA n'est branché : branche un modèle dans Réglages → Modèles",
   "the AI model refused its key: check it in Settings → Models": "le modèle d'IA a refusé sa clé : vérifie-la dans Réglages → Modèles",

@@ -776,6 +776,7 @@ export const ar: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "يجب أن يكون العنوان عنوان https، مثل https://api.example.com/v1.",
   "Something went wrong on the server.": "حدث خطأ ما على الخادم.",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "قرص الخادم ممتلئ تقريبًا (المساحة الحرة {free} MB؛ يحتاج الكمبيوتر إلى {min} MB على الأقل)، لذلك لا يمكن تشغيل كمبيوتر البوت. لم يضِع شيء. حرّر بعض المساحة على الخادم (تعرض صفحة المراقبة ما يشغل المساحة)، ثم حاول مجددًا.",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "لم تعد هناك مساحة على الخادم، لذلك تعذّر حفظ هذا. ما حُفظ من قبل باقٍ. حرّر بعض المساحة على الخادم (تُظهر المراقبة ما يشغلها)، ثم حاول مجددًا.",
   "unreadable answers from the AI": "إجابات غير مقروءة من الذكاء الاصطناعي",
   "no AI model is connected: connect one in Settings → Models": "لا يوجد نموذج ذكاء اصطناعي متصل: اربط نموذجًا من الإعدادات ← النماذج",
   "the AI model refused its key: check it in Settings → Models": "رفض نموذج الذكاء الاصطناعي مفتاحه: تحقّق منه في الإعدادات ← النماذج",

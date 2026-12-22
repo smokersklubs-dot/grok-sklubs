@@ -2940,6 +2940,7 @@ export const de: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "Die Adresse muss eine https-Adresse sein, etwa https://api.example.com/v1.",
   "Something went wrong on the server.": "Auf dem Server ist etwas schiefgelaufen.",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "Die Festplatte des Servers ist fast voll ({free} MB frei; ein Computer braucht mindestens {min} MB), daher kann der Computer des Bots nicht starten. Nichts geht verloren. Mach auf dem Server Platz frei (Überwachung zeigt, was Platz belegt), dann versuch es noch einmal.",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "Auf dem Server ist kein Speicherplatz mehr frei, deshalb konnte das nicht gespeichert werden. Bereits Gespeichertes bleibt erhalten. Schaffe Platz auf dem Server (Überwachung zeigt, was ihn belegt) und versuche es dann erneut.",
   "unreadable answers from the AI": "unlesbare Antworten der KI",
   "no AI model is connected: connect one in Settings → Models": "kein KI-Modell ist verbunden: verbinde eines unter Einstellungen → Modelle",
   "the AI model refused its key: check it in Settings → Models": "das KI-Modell hat seinen Schlüssel abgelehnt: prüfe ihn unter Einstellungen → Modelle",

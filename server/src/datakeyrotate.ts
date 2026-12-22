@@ -17,6 +17,7 @@ import { db } from "./db.js";
 import { isCurrent, keyIdOf, keyring, openValue, sealWith, type Keyring } from "./datakey.js";
 import { ownerAccountId } from "./hosted.js";
 import type { UserRecord } from "./store.js";
+import { rollback } from "./sqltx.js";
 
 /** The sealed columns known when this was written (documentation and report; the scan below finds every *_enc). */
 export const KNOWN_SEALED: Record<string, string> = {
@@ -114,7 +115,7 @@ export function rotateDataKeys(db: DatabaseSync, opts: { dryRun?: boolean; ring?
     }
     db.exec(dryRun ? "ROLLBACK" : "COMMIT");
   } catch (e) {
-    db.exec("ROLLBACK");
+    rollback(db);
     throw e;
   }
   for (const l of report.locations) { report.total += l.total; report.current += l.current; report.resealed += l.resealed; report.unreadable += l.unreadable; }

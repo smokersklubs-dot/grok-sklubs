@@ -5,6 +5,7 @@ import { config } from "./config.js";
 import { migrate } from "./migrations/index.js"; import { refuseRepoDbInTests } from "./testdataguard.js";
 // L161: the real server checks its data disk first and waits in safe mode while it fails (diskboot.ts).
 import "./diskboot.js";
+import { rollback } from "./sqltx.js";
 
 refuseRepoDbInTests(config.dbPath); // « doit marcher »: tests never touch data/sklubot.db (testdataguard.ts)
 mkdirSync(path.dirname(config.dbPath), { recursive: true });
@@ -39,7 +40,7 @@ export const q = {
       db.exec("COMMIT");
       return out;
     } catch (e) {
-      db.exec("ROLLBACK");
+      rollback(db);
       throw e;
     }
   },
