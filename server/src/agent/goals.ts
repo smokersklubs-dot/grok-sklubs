@@ -372,7 +372,8 @@ export function goalAction(bot: BotRecord, goalId: string, action: "pause" | "re
       // L89: a goal that waits for the owner's approval of its result: « Valider » closes it, « Reprendre » sends it back.
       const review = g.status === "blocked" ? reviewOf(g.id) : null;
       if (review) {
-        const stale = review.version !== decisionVersion(g);
+        // A review from before versions were kept has none: nothing says it is out of date.
+        const stale = review.version !== null && review.version !== decisionVersion(g, true);
         if (stale && action === "accept")
           throw new GoalError(409, "This result predates a change. Resume the goal to check the revised request before approval.");
         if (stale) {
@@ -431,7 +432,7 @@ export const goalTools: BuiltinTool[] = [
       const summary = clip(String(a.summary ?? "").trim(), 600);
       const status = String(a.status);
       if (status === "complete") {
-        const version = decisionVersion(g);
+        const version = decisionVersion(g), reviewed = decisionVersion(g, true);
         const evidence = clip(typeof a.evidence === "string" ? a.evidence.trim() : "", 2000);
         // Check linked files before recording worker assertions or changing the goal's state.
         const claimText = [summary, evidence, ...(Array.isArray(a.criteria_evidence) ? a.criteria_evidence.filter((v): v is string => typeof v === "string").slice(0, 7).map(v => clip(v, 600)) : [])].join("\n");
@@ -459,7 +460,7 @@ export const goalTools: BuiltinTool[] = [
         if (missing) return { content: missing, isError: true };
         if (criteriaOf(g.id).length) {
           const all = criteriaOf(g.id).map((x, i) => `${i + 1}. ${x.text} — ${x.evidence}`).join("\n");
-          startReview(g.id, summary, clip(evidence || all, 2000), version);
+          startReview(g.id, summary, clip(evidence || all, 2000), reviewed);
           goals.set(g, { status: "blocked", reason: lt(c.user.locale, "waiting for your approval"), summary, evidence: clip(evidence || all, 2000), waiting: "", queued: false });
           tell({ type: "waiting", bot: c.bot, text: lt(c.user.locale, "Goal done, waiting for your approval: {objective}", { objective: clip(g.objective, 120) }) });
           return { content: "Every criterion has a reported observation. The goal now waits for the user's approval on its card; no more rounds start. Distinguish observed file presence from content correctness and any remaining unverified claims in your final message.", summary: lt(c.user.locale, "waiting for your approval") };

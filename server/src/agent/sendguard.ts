@@ -71,14 +71,16 @@ export function alreadySent(userId: string, k: SendKey, at = Date.now()): number
 }
 
 /**
- * The due time a routine's run answers to, or null (a run started by hand, by an event, or no routine at all). A new
- * try carries no due time of its own: it keeps the one of the run that failed, however many tries that took. A start
- * put off to a later hour (a heavy routine) carries none either: the due time claimed last is its own.
+ * The due time a routine's run answers to, or null (a run started by hand, or no routine at all). A new try carries no
+ * due time of its own: it keeps the one of the run that failed, however many tries that took. A start put off to a later
+ * hour (a heavy routine) carries none either: the due time claimed last is its own. A run started by an event (a call, a
+ * mail, a watched page that changed, another routine) is never tried again: the event is its due time, each alert leaves.
  */
 function dueTimeOf(spendKey: string | undefined): number | null {
   if (!spendKey?.startsWith("routine:")) return null;
-  let run = q.get<{ rowid: number; routine_id: string; due_at: number | null; by_hand: number; last_slot: string | null }>(
-    "SELECT t.rowid, t.routine_id, t.due_at, t.by_hand, r.last_slot FROM routine_run_track t JOIN routines r ON r.id = t.routine_id WHERE t.run_id = ? AND r.trigger = 'cron'", spendKey.slice(8));
+  let run = q.get<{ rowid: number; routine_id: string; due_at: number | null; by_hand: number; last_slot: string | null; started_at: number; trigger: string; run_at: number | null }>(
+    "SELECT t.rowid, t.routine_id, t.due_at, t.by_hand, r.last_slot, t.started_at, r.trigger, r.run_at FROM routine_run_track t JOIN routines r ON r.id = t.routine_id WHERE t.run_id = ?", spendKey.slice(8));
+  if (run && !run.by_hand && run.trigger !== "cron") return run.trigger === "once" ? run.due_at ?? run.run_at : run.started_at;
   while (run && !run.by_hand && !run.due_at) {
     const before = q.get<{ rowid: number; due_at: number | null; by_hand: number; status: string }>(
       "SELECT t.rowid, t.due_at, t.by_hand, x.status FROM routine_run_track t JOIN routine_runs x ON x.id = t.run_id WHERE t.routine_id = ? AND t.rowid < ? ORDER BY t.rowid DESC LIMIT 1", run.routine_id, run.rowid);

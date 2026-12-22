@@ -89,7 +89,8 @@ export interface MemoryUndo { notes: { id: string; before: NoteState; after: Not
 export function undoMemoryChange(bot: BotRecord, u: MemoryUndo): boolean {
   // Only compare fields captured by this undo (older rows did not record dates).
   const same = (a: NoteState | null, b: NoteState) => !!a && a.botId === bot.id &&
-    (Object.keys(b) as (keyof NoteState)[]).every((key) => a[key] === b[key]);
+    // Heard again since (confirmed): the note still reads the same, « Annuler » still means the same.
+    (Object.keys(b) as (keyof NoteState)[]).every((key) => key === "confirmedAt" || key === "firstConfirmedAt" || a[key] === b[key]);
   if (!u.notes.length || u.notes.some((n) => !same(stateOf(n.id), n.after))) return false;
   q.tx(() => {
     for (const n of u.notes) {

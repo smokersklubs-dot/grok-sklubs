@@ -7,9 +7,12 @@ import { bots, sections, type BotRecord, type UserRecord } from "./store.js";
  * Settings → Pages. Unassigned bots retain the account's existing rows. A project starts
  * empty and never falls back to another space, even before its owner sets up its kit.
  * Separate additive partitions also keep older servers from mistaking project data for
- * account-wide instructions on rollback. No private records are copied during upgrade:
- * the owner is asked which projects take the account's brand over (brand-copy.ts).
+ * account-wide instructions on rollback. The projects that existed before these partitions
+ * keep, once, what their bots already used (the account's kit, facts and journal): an update takes nothing away.
  */
+const hasTable = (name: string) => !!q.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name);
+const upgrading = !hasTable("project_brand");
+q.tx(() => {
 db.exec(`
   CREATE TABLE IF NOT EXISTS project_brand (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -32,6 +35,15 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS project_journal_scope ON project_design_journal(user_id, section_id, created_at);
 `);
+  if (!upgrading || !hasTable("bot_sections")) return;
+  if (hasTable("user_brand")) q.run(`INSERT INTO project_brand (user_id, section_id, data, updated_at)
+    SELECT b.user_id, s.id, b.data, b.updated_at FROM user_brand b JOIN bot_sections s ON s.user_id = b.user_id`);
+  if (hasTable("validated_facts")) q.run(`INSERT INTO project_facts (id, user_id, section_id, text, category, source, status, proposed_by_bot, proposed_by_name, created_at, validated_at, validated_by, retracted_at, updated_at)
+    SELECT 'fct_' || lower(hex(randomblob(10))), f.user_id, s.id, f.text, f.category, f.source, f.status, f.proposed_by_bot, f.proposed_by_name, f.created_at, f.validated_at, f.validated_by, f.retracted_at, f.updated_at
+    FROM validated_facts f JOIN bot_sections s ON s.user_id = f.user_id`);
+  if (hasTable("design_journal")) q.run(`INSERT INTO project_design_journal (id, user_id, section_id, topic, decision, why, by_kind, bot_id, created_at)
+    SELECT 'dsj_' || lower(hex(randomblob(10))), j.user_id, s.id, j.topic, j.decision, j.why, j.by_kind, j.bot_id, j.created_at FROM design_journal j JOIN bot_sections s ON s.user_id = j.user_id`);
+});
 
 // Only constant SQL fragments. Section and user IDs are always bound parameters.
 const tables = { user_brand: "project_brand", validated_facts: "project_facts", design_journal: "project_design_journal" } as const;

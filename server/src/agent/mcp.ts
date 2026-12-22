@@ -8,7 +8,7 @@ import { claimStep, engineTokenValid, engineTurnOf, markStep, ownToolName, rando
 import { clip } from "../store.js";
 import { tr } from "../i18n.js";
 import { DECLINED, runReserved, waitForApproval, type Turn } from "./loop.js";
-import { authorize } from "./authorize.js";
+import { authorize } from "./authorize.js"; import { isNoteRule } from "./memoryproof.js";
 import { explorationAllows, exploring } from "./navigation.js";
 import { forgetCall, PARKED, parkedGrant } from "./approval-wait.js";
 import { approvals } from "../store.js";
@@ -76,7 +76,7 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
     await bindCall(turn, call);
     const verdict = await authorize(turn, call);
     if (turn.signal.aborted) return STOPPED; // stopped while the call was judged (one waiting for the owner's answer lapses, see waitForApproval)
-    if (verdict.kind === "block") { markStep(botId, step, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(loc, "not allowed")); return { content: [{ type: "text", text: verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED }], isError: true }; }
+    if (verdict.kind === "block") { markStep(botId, step, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(loc, "not allowed")); return { content: [{ type: "text", text: !verdict.reason ? DECLINED : isNoteRule(turn, call, verdict.reason) ? verdict.reason : `${DECLINED} Why: ${verdict.reason}` }], isError: true }; }
     let grant: Grant | undefined = verdict.kind === "allow" ? verdict.grant : undefined;
     const asked: { approvalId?: string } = {};
     // A request the owner answered "yes" to after its call had stopped waiting (approval-wait.ts): this exact action

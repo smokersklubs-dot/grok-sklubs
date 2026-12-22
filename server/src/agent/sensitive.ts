@@ -1,6 +1,6 @@
 import { findSecrets, type SensitiveCategory } from "../shared.js";
 import { rows, settings, type BotRecord } from "../store.js";
-import { normalize, typedByUser } from "./grounding.js";
+import { findQuote, normalize, typedByUser } from "./grounding.js";
 import { hasCjk } from "./cjk.js";
 
 /**
@@ -87,10 +87,17 @@ export function explicitRemember(bot: BotRecord, thread = 0, project = false): b
   // Mentioning a project is not itself a request to share a private note.
   if (project) {
     if (/\b(?:ne (?:partage|diffuse) pas|sans partager|pas pour|don't share|do not share|not for|private|privee?)\b/.test(n)) return false;
-    const shared = /\b(?:(?:pour|dans|avec) (?:le |la |ce |cette |notre |l')?(?:projet|equipe)|(?:for|in|with) (?:the |this |our )?(?:project|team)|para (?:el |o )?(?:proyecto|equipo|projeto|equipe)|fur (?:das )?(?:projekt|team)|per (?:il |la )?(?:progetto|squadra))\b/.test(n);
+    const shared = /\b(?:(?:pour|dans|avec|cote) (?:(?:la memoire|les notes) (?:du |de ce |de cette |de notre |de l'))?(?:tout |toute )?(?:le |la |ce |cette |notre |l')?(?:projet|equipe)|(?:for|in|with) (?:the |this |our )?(?:whole |entire )?(?:project|team)|para (?:todo |toda )?(?:el |o |a )?(?:proyecto|equipo|projeto|equipe)|fur (?:das )?(?:ganze |gesamte )?(?:projekt|team)|per (?:tutto |tutta )?(?:il |la )?(?:progetto|squadra|team))\b/.test(n);
     if (!shared && !/(?:给|为|在)(?:这个)?(?:项目|团队)/.test(n)) return false;
   }
   return /\b(retiens|retenir|souviens|souviens-toi|rappelle-toi|memorise|memoriser|note bien|garde en memoire|n'oublie pas|remember|memorize|keep in mind|note that|don't forget|recuerda|acuerdate|no olvides|apunta|merk dir|merke dir|vergiss nicht|ricorda|ricordati|non dimenticare|memorizza|lembre|lembra|lembre-se|nao esqueca|memorize)\b/.test(n) || /记住|记下|别忘了|不要忘记/.test(n);
+}
+
+/** The note is a piece of what the owner themselves wrote last, word for word (grounding.ts). What a page or a command
+ * said cannot pass for it: the only proof left in a subscription bot's turn, always counted as having read outside content. */
+export function inOwnWords(bot: BotRecord, thread: number, text: string): boolean {
+  const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
+  return last?.body.kind === "message" && !!findQuote(text, [{ seq: last.seq, text: last.body.text, at: last.createdAt }]);
 }
 
 /**
