@@ -69,6 +69,15 @@ test("accounts still waiting for their own confirmation cannot make the server w
   assert.deepEqual([to("typo1@example.test"), to("typo2@example.test"), to("typo3@example.test")], [1, 1, 0]);
 });
 
+test("asking for the confirmation e-mail again is counted with the others sent to that address", async () => {
+  const u = account("waiting@example.test", true);
+  for (let i = 0; i < 2; i++) await post("/auth/password/forgot", { email: u.email }, { ip: `203.0.113.${50 + i}` });
+  assert.equal((await post("/account/verify-email/resend", {}, { cookie: u.cookie, ip: "203.0.113.60" })).status, 200);
+  assert.equal((await post("/account/verify-email/resend", {}, { cookie: u.cookie, ip: "203.0.113.61" })).status, 403);
+  await settle();
+  assert.ok(to(u.email) <= 3, `${to(u.email)} e-mails`);
+});
+
 test("one count per address for every way of writing to it, and the same answer once it is reached", async () => {
   const known = account("known@example.test", false), asker = account("asker@example.test", false);
   for (let i = 0; i < 2; i++) assert.equal((await post("/auth/password/forgot", { email: known.email }, { ip: `203.0.113.${i + 1}` })).status, 200);

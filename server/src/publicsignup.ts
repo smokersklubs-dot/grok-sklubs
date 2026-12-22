@@ -41,7 +41,7 @@ import { randomUUID } from "node:crypto"; import { localize } from "./lang/index
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { getCookie } from "hono/cookie";
-import { linkMailHtml, mailConfigured, sendSystemMail } from "./accountmail.js";
+import { linkMailHtml, mailConfigured, mailedTo, sendSystemMail } from "./accountmail.js";
 import { originAllowed, SESSION_COOKIE, userForToken, verifyPasswordAsync } from "./auth.js";
 import { config } from "./config.js";
 import { creditPacks, paymentsOn } from "./credits.js";
@@ -477,7 +477,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
     try {
       if (!emailGateBlocks(user.id)) return c.json({ ok: true, verified: true });
       if (!verificationActive()) throw new PublicSignupError(409, "This server cannot send e-mails, so there is nothing to confirm.", "no_mail");
-      deps?.throttle(`verify-resend:${user.id}`, 3);
+      deps?.throttle(mailedTo(user.email), 3);
       sendVerification(user);
       return c.json({ ok: true, verified: false, email: user.email });
     } catch (err) { return errorJson(c, err, user.locale); }
