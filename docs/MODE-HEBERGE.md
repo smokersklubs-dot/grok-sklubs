@@ -263,3 +263,6 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 
 Inscription : `POST /api/auth/signup` accepte en plus `plan`, `planInvite` et `acceptTerms` (obligatoire en mode
 hébergé, sauf pour le tout premier compte) ; `POST /api/auth/google/start` les transmet de la même façon.
+L'activité du compte et le journal d'administration gardent la version des CGU acceptées, leur langue et l'empreinte
+SHA-256 de la page servie à ce moment ; chaque texte accepté est gardé dans `DATA_DIR/terms`. À chaque changement du
+texte, changer aussi `TERMS_VERSION` (`server/src/termsversion.ts`).

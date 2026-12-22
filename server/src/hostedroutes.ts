@@ -11,7 +11,7 @@ import {
   accountView, adminActions, adminLog, adminLogList, customers, hm, HostedError, hostedMode, hostedSettings, isOperator, ownerAccountId,
   planInvites, plans,
 } from "./hosted.js";
-import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
+import { setTermsText } from "./termsversion.js"; import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
 import { pickLocale } from "./i18n.js";
 import type { Locale } from "./shared.js";
 import { users, type UserRecord } from "./store.js";
@@ -77,11 +77,13 @@ export function registerHostedPublic(api: Hono<any>) {
 /** The public pages (no session, no script). With the mode off they fall through to the web app, like any other path. */
 export function registerHostedPages(site: Hono<any>) {
   const headers = { "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
+  const terms = (l: "fr" | "en") => termsPage(l, hostedSettings.get().legal, hostedSettings.get());
+  setTermsText(terms); // a sign-up records which text it accepted (termsversion.ts)
   const pages: [string, (loc: "fr" | "en") => string, "fr" | "en"][] = [
     ["/tarifs", (l) => pricingPage(l, plans.offered(), hostedSettings.get()), "fr"],
     ["/pricing", (l) => pricingPage(l, plans.offered(), hostedSettings.get()), "en"],
-    ["/cgu", (l) => termsPage(l, hostedSettings.get().legal, hostedSettings.get()), "fr"],
-    ["/terms", (l) => termsPage(l, hostedSettings.get().legal, hostedSettings.get()), "en"],
+    ["/cgu", terms, "fr"],
+    ["/terms", terms, "en"],
     ["/mentions-legales", (l) => legalNoticePage(l, hostedSettings.get().legal), "fr"],
     ["/legal-notice", (l) => legalNoticePage(l, hostedSettings.get().legal), "en"],
   ];

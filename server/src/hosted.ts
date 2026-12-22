@@ -4,7 +4,7 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { freeServiceOffer, noAiNotice } from "./freeservice.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { acceptedTerms } from "./termsversion.js"; import { freeServiceOffer, noAiNotice } from "./freeservice.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
@@ -787,8 +787,9 @@ export function accountCreated(userId: string, choice: SignupChoice | null) {
   if (!choice) return;
   if (choice.inviteId) planInvites.use(choice.inviteId, userId);
   const sub = subscriptions.start(userId, choice.planId);
-  adminLog(customerActor(userId), userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}`);
-  audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted`);
+  const terms = acceptedTerms(users.localeOf(userId)); // which text: version, language, fingerprint (termsversion.ts)
+  adminLog(customerActor(userId), userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}; terms ${terms}`);
+  audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted: ${terms}`);
   if (sub.status === "trial" && sub.trialEndsAt) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "info", text: hm(users.localeOf(userId), "Your free trial ends on {date}.", { date: dateText(users.localeOf(userId), sub.trialEndsAt) }), action: { kind: "plan", reason: "payment", contactUrl: hostedSettings.get().contactUrl || undefined } });
