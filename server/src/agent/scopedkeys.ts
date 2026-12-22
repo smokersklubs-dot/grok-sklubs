@@ -14,6 +14,7 @@ import type { Turn, Verdict } from "./loop.js";
  *   shell_run   → `shell_run: <the exact command>` (spaces evened out). Approving `npm test` does not approve
  *                 `npm test && rm -rf ~` or `curl … | sh`.
  *   file_save   → `file_save: <the file's path>` in the bot's library.
+ *   doc_live_edit, group_note_save → the shared document, the group.
  *   api_send    → `api_send: <connector> <METHOD> <endpoint>`, the endpoint as it was approved (`/contacts/{id}`).
  *
  * Applied in authorize.ts right after judge(): a card under the bare key gets the narrow key instead (so "Always" and a
@@ -24,6 +25,8 @@ import type { Turn, Verdict } from "./loop.js";
 export const SCOPED: Record<string, (input: Record<string, unknown>, userId: string) => string> = {
   shell_run: (a) => String(a.command ?? "").trim().replace(/\s+/g, " ").slice(0, 500),
   file_save: (a) => String(a.filename ?? a.path ?? "").trim().replace(/^\.?\/+/, "").slice(0, 300),
+  doc_live_edit: (a) => String(a.doc ?? "").trim().slice(0, 200),
+  group_note_save: (a) => String(a.room ?? "").trim().slice(0, 200),
   api_send: (a, userId) => {
     const conn = apiConnectors.byName(userId, String(a.connector ?? "")), method = String(a.method ?? "").toUpperCase();
     const ep = conn && matchEndpoint(conn, method, String(a.path ?? ""));

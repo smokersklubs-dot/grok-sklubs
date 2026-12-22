@@ -11,6 +11,7 @@ import { bots, pages, randomToken, rows } from "../store.js";
 import { withPageCheck } from "../pagecheck.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
 import type { BuiltinTool, ToolContext } from "./tools.js";
+import { editChanges, pageChangeGate } from "./onlinewrites.js";
 import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a published page/artifact joins the turn's mission
 import { changedPage, pageUnchanged } from "../artifacts/revision.js";
 
@@ -165,6 +166,7 @@ export const pageTools: BuiltinTool[] = [
       name: str("The page's file name, as given to page_publish"), file: str("Optional: a file of the page (e.g. css/site.css) instead of its HTML"), version,
       edits: { type: "array", description: "[{\"find\": \"exact old text\", \"replace\": \"new text\"}], applied in order (at most 20)", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"] } },
     }, ["name", "edits"]), {
+    gate: pageChangeGate((botId, a) => pathOf(botId, a.name), editChanges), // after outside content, a page others can open: the text before and after
     activity: "saving", label: "Editing a page", group: "pages", audited: true, detail: (a) => String(a.file ? `${a.name} · ${a.file}` : a.name ?? ""),
     run: async (a, c) => {
       const rel = pathOf(c.bot.id, a.name);

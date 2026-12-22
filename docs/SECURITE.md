@@ -19,6 +19,9 @@ ligne de la liste `docs/audits/A-FAIRE.md` et au fichier qui le fait.
 - Un **clic** qui emmène le bot vers un autre site après avoir lu du contenu extérieur est **signalé** (à toi et au bot).
 - Après du contenu extérieur, fouiller **tes notes, tes conversations, ton coffre ou tes fichiers** demande ton accord,
   sauf si tes propres mots le demandaient.
+- Après du contenu extérieur, **modifier une page que d'autres peuvent ouvrir** demande ton accord avant tout changement,
+  avec le texte avant et après ; « Toujours » ne vaut que pour cette page. Un test (`server/test/online-writes.test.ts`)
+  oblige à classer tout nouvel outil qui écrit. (`server/src/agent/onlinewrites.ts`)
 - Un **banc de tests** (`server/test/injection-bench.test.ts`) prouve à chaque modification, en CI, qu'un bot qui obéit
   aux pièges ne peut rien faire sans ton accord : envoi, publication, mémoire, routine, sortie vers un autre site.
 

@@ -51,7 +51,7 @@ import { onlyPhones, devices as relayDevices } from "../relay.js";
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
-import { appWriteAsk, authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
+import { appWriteAsk, authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js"; import { siteNoteElsewhere } from "./onlinewrites.js";
 import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint, settleCutApprovals } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
@@ -1253,7 +1253,7 @@ export type Verdict = { kind: "allow" } | { kind: "block" } | { kind: "ask"; pol
 /** After outside content, these carry what the bot read further — to the public, to later turns, to other bots — so they ask first. */
 export const CARRIES_FURTHER: Record<string, string> = {
   page_publish: "publish a page", routine_create: "set up a routine", routine_update: "change a routine", skill_save: "save a skill",
-  memory_save: "save a memory", bot_message: "message another bot", helper_start: "start a helper", task_start: "start a background task", helper_message: "message a helper", room_post: "post in a group chat",
+  memory_save: "save a memory", bot_message: "message another bot", helper_start: "start a helper", task_start: "start a background task", helper_message: "message a helper", room_post: "post in a group chat", group_note_save: "save a note for a group", doc_live_edit: "write in a shared document",
 };
 
 /**
@@ -1278,7 +1278,7 @@ function taintGuard(turn: Turn, call: ToolUseBlock): { key: string; title: strin
   }
   if (call.name === "conversation_search")
     return call.input.scope === "everyone" ? { key: "conversation_search: everyone", title: tr(loc, "{bot} has read outside content. Allow it to search every bot's conversations?", { bot }), reason: tr(loc, "search every bot's conversations") } : null;
-  const action = CARRIES_FURTHER[call.name];
+  if (call.name === "site_note_save") { const site = siteNoteElsewhere(turn, call.input.site); return site ? { key: `site_note_save: ${site}`, title: tr(loc, "{bot} has read outside content. Allow it to save a note about {site}, a site it did not open?", { bot, site }), reason: tr(loc, "save a note about {site}", { site }) } : null; } const action = CARRIES_FURTHER[call.name];
   return action ? { key: call.name, title: tr(loc, "{bot} has read outside content (a page, a search, an app). Allow it to {action}?", { bot, action: tr(loc, action) }), reason: tr(loc, action) } : null;
 }
 

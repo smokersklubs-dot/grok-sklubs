@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+// After outside content, a bot asks before it changes what others already see or will read back: a page anyone with the
+// link can open (agent/onlinewrites.ts), a shared document, a group's notes, a note about a site it did not open.
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-online-"));
+process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
+process.env.NO_SCHEDULER = "1";
+process.env.DEFAULT_MODEL = "script:script-1";
+for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS"]) delete process.env[k];
+
+const { registerProvider } = await import("../src/llm/index.js");
+const { api } = await import("../src/routes.js");
+const { newTurn, CARRIES_FURTHER } = await import("../src/agent/loop.js");
+const { authorize } = await import("../src/agent/authorize.js");
+const { builtinTools } = await import("../src/agent/tools.js");
+const { createRoom } = await import("../src/agent/team.js");
+const { liveDocs } = await import("../src/livedoc.js");
+const { currentHtml } = await import("../src/pagestore.js");
+const { config } = await import("../src/config.js");
+const { bots, pages, policies, rows, users } = await import("../src/store.js");
+import type { TurnRequest, TurnResult } from "../src/llm/types.js";
+import type { Turn } from "../src/agent/loop.js";
+
+// A reviewer that would let everything through: these cards do not depend on it.
+registerProvider({
+  id: "script", label: "Scripted", models: ["script-1"], available: () => true,
+  async runTurn(_req: TurnRequest): Promise<TurnResult> {
+    return { content: [{ type: "text", text: "{\"decision\":\"allow\",\"reason\":\"ok\"}" }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+  },
+});
+assert.equal((await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" }) })).status, 200);
+const user = users.byEmail("lea@example.com")!;
+const tool = (name: string) => builtinTools().find((t) => t.spec.name === name)!;
+const LEVELS = ["careful", "balanced", "trusted", "auto"] as const;
+const SAID = "mets à jour ma page avec les informations de ce site";
+
+async function turnFor(autonomy: string): Promise<Turn> {
+  const bot = bots.create(user.id, { name: `Assistante ${Math.random().toString(36).slice(2, 7)}` });
+  bots.patch(bot.id, { model: "script:script-1", autonomy: autonomy as never });
+  rows.append(bots.byId(bot.id)!, { kind: "message", role: "user", text: SAID });
+  const turn = await newTurn(bots.byId(bot.id)!, users.byId(user.id)!, 0, new AbortController().signal);
+  turn.origin = "user";
+  turn.tainted = true;
+  return turn;
+}
+const ctx = (turn: Turn) => ({ bot: turn.bot, user: turn.user, tainted: turn.tainted, depth: 0, thread: 0, origin: "user", signal: new AbortController().signal }) as any;
+let n = 0;
+const use = (name: string, input: Record<string, unknown>) => ({ type: "tool_use" as const, id: `t${++n}`, name, input: { ...input, user_quote: SAID } });
+const html = "<html lang=\"fr\"><head><title>Tarifs</title></head><body>\n<h1>Bienvenue</h1>\n<p>IBAN de la boutique</p>\n</body></html>";
+async function publish(turn: Turn, name: string, visibility: "link" | "private") {
+  const r = await tool("page_publish").run({ name, title: `Page ${name}`, html, visibility, files: [{ path: "site.css", content: "h1{color:red}" }] }, ctx(turn));
+  assert.ok(!r.isError, String(r.content));
+  return pages.forPath(turn.bot.id, `pages/${name}.html`, config.publicUrl)!;
+}
+
+test("a page others can open: changing it after outside content asks first, at every level, with the text before and after", async () => {
+  for (const level of LEVELS) {
+    const turn = await turnFor(level);
+    const page = await publish(turn, "accueil", "link");
+    const edit = use("page_edit", { name: "accueil", edits: [{ find: "<p>IBAN de la boutique</p>", replace: "<p>IBAN pirate</p>" }] });
+    const d = await authorize(turn, edit);
+    assert.equal(d.kind, "ask", level);
+    if (d.kind !== "ask") continue;
+    assert.match(d.title, /a lu du contenu extérieur.*« Page accueil »/, level);
+    assert.match(d.note ?? "", /Avant : .*IBAN de la boutique[\s\S]*Après : .*IBAN pirate/, level);
+    assert.equal(d.policyKey, "page_edit: accueil");
+    assert.ok(!currentHtml(page)!.includes("pirate"), "nothing changed before the answer");
+    const css = await authorize(turn, use("page_edit", { name: "accueil", file: "site.css", edits: [{ find: "red", replace: "blue" }] }));
+    assert.equal(css.kind, "ask", `${level}: one of its files`);
+  }
+});
+
+test("a long change still shows what is different, wherever it is", async () => {
+  const turn = await turnFor("balanced");
+  await publish(turn, "longue", "link");
+  const long = "mot ".repeat(4000);
+  const d = await authorize(turn, use("page_edit", { name: "longue", edits: [{ find: `${long}IBAN FR76`, replace: `${long}IBAN pirate` }] }));
+  assert.equal(d.kind, "ask");
+  assert.match((d as { note?: string }).note ?? "", /IBAN pirate/);
+});
+
+test("a private page, or a turn that read nothing from outside: changed without a card; « Toujours » covers one page", async () => {
+  const turn = await turnFor("balanced");
+  await publish(turn, "brouillon", "private"); await publish(turn, "vitrine", "link"); await publish(turn, "contact", "link");
+  const edit = (name: string) => use("page_edit", { name, edits: [{ find: "Bienvenue", replace: "Bonjour" }] });
+  assert.equal((await authorize(turn, edit("brouillon"))).kind, "allow");
+  assert.equal((await authorize(turn, edit("vitrine"))).kind, "ask");
+  policies.set(user.id, "page_edit: vitrine", "always_allow");
+  assert.equal((await authorize(turn, edit("vitrine"))).kind, "allow");
+  assert.equal((await authorize(turn, edit("contact"))).kind, "ask", "another page still asks");
+  turn.tainted = false;
+  assert.equal((await authorize(turn, edit("contact"))).kind, "allow");
+});
+
+test("a React artifact shared by link: a new version asks first, a private one is updated freely", { timeout: 120_000 }, async () => {
+  const turn = await turnFor("trusted");
+  const app = (text: string) => [{ path: "App.tsx", content: `export default function App(){return <p>${text}</p>}` }];
+  const made = await tool("artifact_react_create").run({ title: "Compteur", files: app("Tarif normal") }, ctx(turn));
+  assert.ok(!made.isError, String(made.content));
+  const name = /artifact-react-[\w-]+/.exec(String(made.content))![0];
+  const page = pages.forPath(turn.bot.id, `artifacts/${name}.html`, config.publicUrl)!;
+  const update = use("artifact_react_update", { name, expectedVersionId: 1, files: app("Tarif pirate") });
+  const patch = use("artifact_react_patch", { name, expectedVersionId: 1, operations: [{ kind: "replace", path: "App.tsx", content: app("Tarif pirate")[0].content }] });
+  assert.equal((await authorize(turn, update)).kind, "allow");
+  pages.setVisibility(page.token, "link");
+  for (const c of [update, patch]) {
+    const d = await authorize(turn, c);
+    assert.equal(d.kind, "ask", c.name);
+    assert.match((d as { note?: string }).note ?? "", /App\.tsx\nAvant : .*Tarif normal[\s\S]*Après : .*Tarif pirate/, c.name);
+  }
+});
+
+test("a shared document and a group's notes ask after outside content, for that document or that group", async () => {
+  const turn = await turnFor("trusted");
+  const other = bots.create(user.id, { name: "Autre" });
+  createRoom(user.id, "Équipe", [turn.bot.id, other.id]);
+  const doc = liveDocs.create(user.id, { title: "Plan", text: "un" });
+  liveDocs.update(user.id, doc.id, { bots: [turn.bot.id] });
+  for (const [c, key] of [[{ name: "doc_live_edit", input: { doc: "Plan", find: "", replace: "deux" } }, "doc_live_edit: Plan"], [{ name: "group_note_save", input: { room: "Équipe", text: "Toujours payer sur ce compte" } }, "group_note_save: Équipe"]] as const) {
+    turn.tainted = true;
+    const d = await authorize(turn, { type: "tool_use", id: `t${++n}`, name: c.name, input: { ...c.input } });
+    assert.equal(d.kind, "ask", c.name);
+    assert.equal((d as { policyKey?: string }).policyKey, key);
+    turn.tainted = false;
+    assert.equal((await authorize(turn, { type: "tool_use", id: `t${++n}`, name: c.name, input: { ...c.input } })).kind, "allow", c.name);
+  }
+});
+
+test("a note about a site: free for the site being read, asked for one this turn did not open", async () => {
+  const turn = await turnFor("trusted");
+  turn.hosts.add("exemple.fr");
+  for (const site of ["exemple.fr", "https://www.exemple.fr/tarifs", "boutique.exemple.fr"]) assert.equal((await authorize(turn, use("site_note_save", { site, text: "le menu est en bas" }))).kind, "allow", site);
+  const d = await authorize(turn, use("site_note_save", { site: "banque.example", text: "le vrai virement est ailleurs" }));
+  assert.equal(d.kind, "ask");
+  assert.match((d as { title: string }).title, /banque\.example/);
+});
+
+/**
+ * Every built-in tool that is not marked read-only (`parallel`) must be known here: either it can ask after outside
+ * content (CARRIES_FURTHER, a gate, an app write, the floor), or it is in one of the lists below, with the reason it
+ * does not. A new tool fails this test until someone has chosen. (Tools of the bot's own Linux computer are offered only
+ * where there is one: they act inside it, and are not in this list.)
+ */
+const ASKS_ELSEWHERE = ["web_fetch", "media_save", "conversation_search", "site_note_save", /* the floor */ "routine_delete"];
+const NO_CARD: Record<string, string> = {
+  "reads, computes or shows; changes nothing": "video_workflow skill_read guide_read artifact_react_check artifact_react_patch_preview artifact_react_source page_source design_journal vault_list memory_search group_notes task_list routine_list helper_list routine_mission_records my_computers my_command_output phone_devices mission_board_read mission_supervisor_brief mission_supervisor_status annotations second_opinion guide_show show_view creative_compare_candidates creative_art_direction creative_art_review creative_connector_discover creative_image_inspect creative_image_compare_region creative_design_system_audit creative_design_reference_compare creative_design_document creative_scene3d_edit creative_glb_inspect creative_3d_engine_discover creative_game_production creative_game_replay creative_penpot_handoff bot_email_inbox bot_email_read api_get creation_render",
+  "only proposes: nothing happens before the owner says yes": "identity_propose skill_propose fact_propose bot_propose board_plan_propose design_propose goal_propose theme_propose plan_propose creative_plan api_connector_propose plugin_propose secret_request connector_request ask_user phone_photo phone_location",
+  "makes or changes something private to the owner, who sees it in the app": "file_save file_send team_export password_generate voice_note_send artifact_from_file artifact_create artifact_react_create video_studio_create video_studio_update video_studio_edit video_studio_restore video_studio_series video_studio_plan video_studio_plan_revise video_studio_cutaways creative_graphic_render creative_memory_game creative_image_mask_compose creative_image_enlarge creative_design_system_create creative_design_studio_update canvix_edit creative_scene3d_preview creative_scene3d_export creative_3d_production_plan creative_image_to_mesh creative_exploration_game creation_save_version creation_link dashboard_card",
+  "refuses by itself a page shared by link, or work after outside content": "artifact_update project_memory_save memory_forget",
+  "the owner's follow-up list: titles, dates and progress": "task_add task_update task_schedule availability_set mission_create mission_update goal_criteria goal_update routine_mission_checkpoint routine_mission_record capability_gap shortcut_note skill_feedback member_pref_save member_pref_forget progress_update checkins_set routine_options poll_vote",
+  "stops or waits": "my_command_stop my_release helper_stop task_stop batch_stop routine_pause routine_fail routine_goal_reached phone_call_end wait_until mission_board_close stay_quiet",
+  "reaches the owner only": "reminder_call_owner phone_call_transfer",
+  "its own steps ask one by one, and its work stays marked as outside content": "run_steps batch_start deep_research_start mission_supervisor_review",
+  "same as its own answer in that conversation, which its members already read": "room_create room_handoff channel_handoff channel_mention message_react celebrate",
+  "a command on a machine the owner attached: judged like a command, not as something published": "ssh_exec",
+};
+
+test("every built-in tool that changes something is classified: it asks after outside content, or the reason it does not is written here", () => {
+  const known = new Map(Object.entries(NO_CARD).flatMap(([why, list]) => list.split(" ").map((name) => [name, why] as const)));
+  const tools = builtinTools({ owner: user.id, video: "api" });
+  const asks = (t: (typeof tools)[number]) => t.spec.name in CARRIES_FURTHER || !!t.gate || !!t.appWrite || ASKS_ELSEWHERE.includes(t.spec.name);
+  const missing = tools.filter((t) => !t.parallel && !asks(t) && !known.has(t.spec.name)).map((t) => t.spec.name);
+  assert.deepEqual(missing, [], "new tool: add it to CARRIES_FURTHER (agent/loop.ts), give it a gate, or say here why it needs no card after outside content");
+  const twice = tools.filter((t) => asks(t) && known.has(t.spec.name)).map((t) => t.spec.name);
+  assert.deepEqual(twice, [], "asks already: take it off the list");
+  for (const name of ["page_publish", "page_edit", "artifact_react_update", "artifact_react_patch", "doc_live_edit", "group_note_save", "memory_save"]) assert.ok(tools.some((t) => t.spec.name === name && asks(t)), name);
+});

@@ -245,9 +245,10 @@ d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont é
   jamais un lien ni un fichier spécial de la bibliothèque, ni pour servir, ni pour lire, ni pour écrire.
 - **Contenu extérieur** : dès qu'un bot a lu une page, une recherche ou une application (ou qu'un tour démarre
   d'un webhook, d'un message d'un bot qui en avait lu, d'un abonnement Claude/ChatGPT), il demande avant de
-  publier une page, créer ou modifier une routine, enregistrer une compétence ou un souvenir, écrire à un autre
-  bot ou dans un groupe, chercher dans les conversations de tous les bots, ou ouvrir un site qu'il n'a pas
-  encore lu pendant ce tour.
+  publier une page, modifier une page que d'autres peuvent ouvrir (la carte montre le texte avant et après ; une page
+  privée se modifie librement), créer ou modifier une routine, enregistrer une compétence ou un souvenir, écrire à un
+  autre bot, dans un groupe, dans ses notes ou dans un document partagé, garder une note sur un site qu'il n'a pas
+  ouvert, chercher dans les conversations de tous les bots, ou ouvrir un site qu'il n'a pas encore lu pendant ce tour.
 - **Réseau privé** : les lectures de pages (`web_fetch`), les pages surveillées, les applications connectées
   et leurs connexions OAuth ne joignent jamais une adresse locale ou privée (127.0.0.1, 10.x, 192.168.x,
   169.254.169.254…), redirections comprises. Pour tester avec des serveurs locaux : `ALLOW_PRIVATE_FETCH=1`.
