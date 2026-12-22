@@ -103,6 +103,14 @@ test("a server of one's own (not hosted) has no terms to accept, and nothing is 
   await act(async () => { s.root.unmount(); });
 });
 
+test("a forgotten password: the sign-in form opens the server's website, where a new one is set", async () => {
+  const s = await screen();
+  await act(async () => { (s.root.container.queryAll((n) => n.props.accessibilityRole === "button")[0].props as unknown as { onClick(e: unknown): void }).onClick({ stopPropagation() {} }); });
+  await s.press(s.links().find((l) => l.accessibilityLabel === t("signin.forgot")));
+  expect(jest.mocked(openBrowserAsync).mock.calls.at(-1)?.[0]).toMatch(new RegExp(`^${ORIGIN}/\\?auth=login(&|$)`));
+  await act(async () => { s.root.unmount(); });
+});
+
 test("the sentence, the links and the reminder exist in every language", () => {
   for (const { id } of LANGUAGES) {
     setLocale(id);

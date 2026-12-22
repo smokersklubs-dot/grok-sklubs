@@ -197,7 +197,12 @@ export function SignInScreen() {
         {terms && origin ? <Terms accepted={accepted} onChange={setAccepted} open={{ terms: () => void openWeb(origin, terms.terms), privacy: () => void openWeb(origin, terms.privacy) }} /> : null}
         <ErrorNote>{error}</ErrorNote>
         <Button label={t(busy ? (creating ? "signin.creating" : "signin.signingIn") : creating ? "signin.createBtn" : "signin.signIn")} busy={busy} onPress={submit} />
-        {!creating ? <Text style={{ color: c.text3, fontSize: 13, lineHeight: 18 }}>{t("signin.passkeyNote")}</Text> : null}{/* L44: passkeys are web-only for now */}
+        {!creating && origin ? (
+          <Pressable accessibilityRole="link" accessibilityLabel={t("signin.forgot")} onPress={() => void openWeb(origin, "/?auth=login")} style={styles.forgot}>
+            <Text style={{ color: c.info, fontSize: 14, fontWeight: "600" }}>{t("signin.forgot")}</Text>
+          </Pressable>
+        ) : null}
+        {!creating ? <Text style={{ color: c.text3, fontSize: 13, lineHeight: 18 }}>{t("signin.passkeyNote")}</Text> : null}{/* L44: passkeys and Google are web-only for now */}
         {signupOpen ? (
           <Pressable accessibilityRole="button" onPress={() => { setMode(creating ? "login" : "signup"); setError(null); }} style={{ alignSelf: "center", padding: 8 }}>
             <Text style={{ color: c.text2 }}>{t(creating ? "signin.haveAccount" : "signin.newHere")} <Text style={{ color: c.info, fontWeight: "600" }}>{t(creating ? "signin.signIn" : "signin.createLink")}</Text></Text>
@@ -222,6 +227,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 21, fontWeight: "700" },
   terms: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 44, paddingVertical: 8 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  forgot: { minHeight: 44, alignSelf: "center", justifyContent: "center", paddingHorizontal: 8 },
   termsLink: { minHeight: 44, justifyContent: "center", paddingStart: 36 },
 });
 
