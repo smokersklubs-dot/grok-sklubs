@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 /** The operator's settings of .env.example must reach the server in Docker, and an empty value must change nothing. */
-const NAMES = ["SKLUBOT_HOST_ALLOWLIST", "AGENTPHONE_WEBHOOK_SECRET", "SKLUBOT_PHONE_ROUTES"];
+const NAMES = ["SKLUBOT_HOST_ALLOWLIST", "AGENTPHONE_WEBHOOK_SECRET", "SKLUBOT_PHONE_ROUTES", "BACKUP_EXPECTED"];
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-compose-env-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
@@ -23,7 +23,7 @@ function environmentOf(file: string, service: string): Map<string, string> {
   return new Map([...block.matchAll(/^ {6}([A-Z][A-Z0-9_]*):\s*(.*)$/gm)].map((m) => [m[1], m[2]]));
 }
 
-test("the host allowlist and the phone settings are passed to the server by every Compose file, empty by default", () => {
+test("the host allowlist, the phone settings and the backup alert are passed to the server by every Compose file, empty by default", () => {
   for (const [file, service] of [["docker-compose.coolify.yml", "sklubot"], ["docker-compose.vps.yml", "sklubot"], ["docker-compose.preprod.yml", "sklubot-preprod"]]) {
     const env = environmentOf(file, service);
     for (const k of NAMES) assert.equal(env.get(k), `"\${${k}:-}"`, `${file} ${k}`);

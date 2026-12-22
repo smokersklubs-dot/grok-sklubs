@@ -26,6 +26,8 @@ services:
       PORT: "3000"
       # Serveur figé (il ne répond plus du tout) : arrêté puis relancé au bout de ce délai, en secondes. 0 : jamais.
       FREEZE_RESTART_SEC: "${SKLUBOT_FREEZE_RESTART_SEC:-180}"
+      # Alerte « aucune sauvegarde » de /api/health : 0 si les sauvegardes se font ailleurs (docs/SAUVEGARDE.md).
+      BACKUP_EXPECTED: "${BACKUP_EXPECTED:-}"
       # Optional music engine on this server's loopback. Empty disables composition.
       STUDIO_ACESTEP_PORT: "${STUDIO_ACESTEP_PORT:-}"
       STUDIO_ACESTEP_KEY: "${STUDIO_ACESTEP_KEY:-}"
