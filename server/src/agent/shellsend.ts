@@ -112,7 +112,8 @@ const WRITES = /^(?:[^|;&]*(?:&&|;))*\s*(?:(?:sudo|doas)\s+(?:-\w+\s+(?:\w[\w-]*
 const INERT = new Set("cat tee cd pushd popd ls du df stat file test [ mkdir touch echo printf head tail wc grep diff chmod chown pwd date true sleep export git".split(" "));
 /** They run files the command does not name (a script that calls another, a Makefile, a Dockerfile). */
 const RUNS_ANY = /^(?:(?:ba|z|da)?sh|eval|source|\.|make|just|npm|pnpm|yarn|bun|npx|docker|docker-compose|podman|run-parts|parallel|xargs)$/;
-/** What is written in one of these is read by people, and run only when it is named. */
+/** Of those, the ones that run what a project holds: never what is written in one of these, unless it is named. */
+const PROJECT = /^(?:make|just|npm|pnpm|yarn|bun|npx|docker|docker-compose|podman)$/;
 const PROSE = /\.(?:md|markdown|txt|rst|html?|css|svg|csv)$/i;
 /** Whether the rest of a command may run one of the files it wrote (`cat > a.sh <<EOF … EOF`, then `bash a.sh` or `mysql < a.sql`). */
 function mayRun(cmd: string, lines: Iterable<string>): boolean {
@@ -122,7 +123,7 @@ function mayRun(cmd: string, lines: Iterable<string>): boolean {
     const w = program(s.words), prog = w[0]?.split("/").pop() ?? "";
     const named = fed || s.words.some((x) => files.some((f) => x.includes(f)));
     fed = s.piped && named;
-    return !INERT.has(prog) && (named || (RUNS_ANY.test(prog) && !files.every((f) => PROSE.test(f))) || s.words.some((x) => x.includes("*") || x.includes(FILLED)));
+    return !INERT.has(prog) && (named || (RUNS_ANY.test(prog) && !(PROJECT.test(prog) && files.length > 0 && files.every((f) => PROSE.test(f)))) || s.words.some((x) => x.includes("*") || x.includes(FILLED)));
   });
 }
 

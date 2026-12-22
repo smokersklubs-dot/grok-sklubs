@@ -209,20 +209,40 @@ function part(raw: string, question: boolean): Said {
 SPOKEN.lastIndex = 0;
 
 const MAIL = /^(?:e ?mail|mail|message|courriel|correo|mensaje|nachricht|messaggio|mensagem|sms)/, OF_WHAT = new RegExp(`( ${NO}) (?!(?:et|and|y|e|und|alors|donc|so|then) )[^ ]+ (?=(?:${LINK} ){0,4}$)`);
-/** Whether a part of a message says no to what these words (normalized) ask for. Null: none is in it. `starts`: they may be only the beginning of a word. */
-export function saysNoTo(part: string, verbs: string[], starts = false): boolean | null {
+/** The first of these words (normalized) in a part of a message, and where it stands. `starts`: they may be only the beginning of a word. */
+function firstOf(part: string, verbs: string[], starts: boolean) {
   const n = flat(part).replace(FORGET, " ");
   const found = verbs.flatMap((v) => {
     const whole = v.endsWith("$") || !starts, w = flat(v.replace(/\$$/, "")).trim();
     const at = FAR_SCRIPT.test(w) ? n.indexOf(w) : n.indexOf(` ${w}${whole ? " " : ""}`) + 1;
     return at < (FAR_SCRIPT.test(w) ? 0 : 1) ? [] : [{ at, to: FAR_SCRIPT.test(w) ? at + w.length : n.indexOf(" ", at + w.length) }];
   }).sort((a, b) => a.at - b.at)[0];
+  return found ? { n, ...found } : null;
+}
+/** Whether a part of a message says no to what these words ask for. Null: none is in it. */
+export function saysNoTo(part: string, verbs: string[], starts = false): boolean | null {
+  const found = firstOf(part, verbs, starts);
   if (!found) return null;
   if (FAR_SCRIPT.test(part)) return farNo(part);
-  const before = n.slice(0, found.at), what = n.slice(found.at, found.to);
+  const before = found.n.slice(0, found.at), what = found.n.slice(found.at, found.to);
   // « no envíes el correo »: the « no » is said of a verb that is not in the list, and so of the mail.
-  return governed(before, n.slice(found.to), what) || (MAIL.test(what) && governed(before.replace(OF_WHAT, "$1 "), ""));
+  return governed(before, found.n.slice(found.to), what) || (MAIL.test(what) && governed(before.replace(OF_WHAT, "$1 "), ""));
 }
+const ANY_NO = new RegExp(` (?:${NO}|ne|n'|non) `);
+/** Whether a part of a message holds a « no », of anything. */
+export const hasNo = (part: string): boolean => (FAR_SCRIPT.test(part) ? farNo(part) : ANY_NO.test(flat(part).replace(FORGET, " ")));
+/** « Je n'ai pas le temps alors envoie… »: what comes right after is said on its own. */
+const SO = / (?:alors|donc|du coup|c' est bon|so|then|entonces|quindi|allora|entao|dann)(?: (?:please|just|you can|tu peux|peux tu))? $/;
+/** Whether a « no » stands anywhere before these words, whatever is between the two: nothing sure can be read from them then. */
+export function mayRefuse(part: string, verbs: string[]): boolean {
+  const found = firstOf(part, verbs, false);
+  if (!found || FAR_SCRIPT.test(part)) return !!found && farNo(part);
+  const before = found.n.slice(0, found.at);
+  return ANY_NO.test(before) && !SO.test(before);
+}
+const BARE_NO = /^(?:non(?: merci)?|nan|pas encore|surtout pas|(?:ok |non |no |stop )?annule(?: tout)?|laisse tomber|stop|no(?: thanks| gracias)?|nope|not yet|cancel(?: it)?|nein(?: danke)?|noch nicht|no grazie|non ancora|nao|ainda nao|todavia no)$|^(?:不|不要|不用|不行|不可以|还没|先不要|いいえ|いや|まだ|まだいい|لا|ليس بعد|नहीं|अभी नहीं)$/;
+/** « Non », « pas encore »: a whole message that only says no. */
+export const bareNo = (text: string): boolean => BARE_NO.test(normalize(text.normalize("NFC"))) || BARE_NO.test(text.normalize("NFC").replace(/[\s.!。！]+$/u, "").trim());
 const farNo = (text: string) => /不要|不想|不用|不能|不可|别(?![的人家处])|別(?![なのに人])|勿|ないで|しない|せず|ずに|なしで|(?:^|\s)[وف]?(?:لا|لن|لم|دون|بدون|ممنوع)(?=\s)|(?:^|\s)(?:मत|नहीं|न|ना|बिना)(?=\s|$)/.test(text.normalize("NFC").replace(FAR_FORGET, ""));
 
 /** Whether a « no » stands right before the end of this text (« ne fais pas de … »): `verbs` may be between the two, and one more word. */

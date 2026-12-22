@@ -2,7 +2,8 @@ import type { ToolUseBlock } from "../llm/index.js";
 import { tr } from "../i18n.js";
 import { checkShare } from "../sharecheck.js";
 import { currentHtml } from "../pagestore.js";
-import { clip, policies, rows, settings } from "../store.js";
+import { config } from "../config.js";
+import { clip, pages, policies, rows, settings } from "../store.js";
 import { carriesData } from "./addressdata.js";
 import { apiAction, apiArgs } from "./apiaction.js";
 import { appWriteAsk } from "./authorize.js";
@@ -15,7 +16,8 @@ import { marksIn, reachedIn } from "./marks.js";
 import { conversationMarked, marked, newSeen, openingOf, outsideText, sameAddress, seenBy, type Seen } from "./outsidemark.js";
 import { pageNamed, staysPrivate } from "./pagepath.js";
 import { aboutItself, asksFor, makesPage, says, type WordKey } from "./ownerwords.js";
-import { sentences, wantsOnline } from "./publishwords.js";
+import { decodeEntities } from "../social-feeds.js";
+import { bareNo, hasNo, parts, sentences, wantsOnline } from "./publishwords.js";
 import { outgoing } from "./shellsend.js";
 
 /**
@@ -124,10 +126,11 @@ export function publishVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   if (v.kind === "block" || call.name !== "page_publish" || !turn.builtin.has(call.name) || staysPrivate(turn.bot.id, call.input)) return v;
   // « Ne la publie pas encore », or a private page they never asked to show: this stands whatever the bot is allowed to
   // do by itself, and no words the bot cites lift it.
-  const online = turn.origin === "routine" ? null : saysOnline(turn, String(call.input[QUOTE_ARG] ?? "").trim());
+  const online = turn.origin === "routine" ? null : saysOnline(turn, String(call.input[QUOTE_ARG] ?? "").trim(), aboutPage(turn, call.input));
   const there = pageNamed(turn.bot.id, call.input.name)?.visibility;
   const fixed = online === false || (online === null && there !== "link" && stillNo(turn)) || (there === "private" && online !== true && (v.kind === "ask" || turn.bot.autonomy !== "trusted"));
-  if (v.kind === "ask") return fixed ? { ...v, fixed } : v;
+  // Nor does a quote let a page that is online receive an address or a number from elsewhere (as for page_edit).
+  if (v.kind === "ask") return fixed || (there === "link" && online !== true && bringsNew(turn, call)) ? { ...v, fixed: true } : v;
   if (!fixed && (turn.bot.autonomy === "trusted" || policies.get(turn.user.id, call.name) === "always_allow" || workUnattended(turn.bot.id))) return v;
   // A routine the owner starts by hand: its own instructions say whether it publishes.
   const asked = () => (turn.origin === "routine" ? wantsOnline(openingOf(turn)) ?? makesPage(openingOf(turn)) : ownerAsked(turn, call));
@@ -164,12 +167,12 @@ function sendsTo(turn: Turn, call: ToolUseBlock): { host: string } | { url: stri
   const o = outgoing(String(call.input[RUNS[call.name]] ?? ""), call.name === "run_code");
   if (!o.network) return null;
   const seen = seenBy(turn);
-  const words = userWordsFor(turn.bot, turn.thread).map((w) => w.text).join("\n");
+  const each = userWordsFor(turn.bot, turn.thread).map((w) => w.text), words = each.join("\n"), lastSaid = each.map(wantsOnline).findLast((said) => said !== null) ?? null;
   const cited = new Set(hostsIn(words));
   // Named by the owner ("github.com", or just "GitHub"), or read in this conversation.
   const named = (host: string) => { const brand = host.split(".").at(-2) ?? ""; return cited.has(host) || (brand.length >= 4 && targetNamed(brand, normalize(words))); };
   const read = (host: string) => turn.hosts.has(host) || seen.hosts.has(host);
-  const asked = (kind: "data" | "push" | "deploy") => kind !== "data" && ((kind === "deploy" ? wantsOnline(words) : null) ?? asksFor(words, kind));
+  const asked = (kind: "data" | "push" | "deploy") => kind !== "data" && ((kind === "deploy" ? lastSaid : null) ?? asksFor(words, kind));
   const away = o.sends.find((s) => !(s.host ? seen.sent.has(s.host) || named(s.host) || read(s.host) : asked(s.kind)))
     // To a site it only read, a body is looked at like an address of that site (#3): the site may be the one steering it.
     ?? o.sends.find((s) => s.host && s.body && !named(s.host) && !seen.sent.has(s.host) && carriesData(`https://${s.host}/?q=${encodeURIComponent(s.body)}`, addressFacts(turn, seen, s.host)));
@@ -212,18 +215,26 @@ const ownText = (turn: Turn) => [turn.user.name, ...userWordsFor(turn.bot, turn.
 
 /** More than a person would read before saying yes to it: the checks below then answer « ask ». */
 const TOO_LONG = 400_000;
+/** « mailto:a@b.c » is a@b.c. */
+const bare = (mark: string) => mark.replace(/^(?:mailto|tel):/, "");
+/** The marks of a text as a browser shows it: « a&#64;b.c » is a@b.c, and a space that does not break is a space. */
+const shownMarks = (text: string) => new Set([...marksIn(decodeEntities(text.replace(/&commat;/gi, "@").replace(/&period;/gi, ".")).replace(/[\u00a0\u2007\u202f]/g, " "))].map(bare));
+/** The texts a call gives, as they are written (JSON would put a backslash after an address between quotes). */
+const given = (v: unknown): string => (typeof v === "string" ? v : v && typeof v === "object" ? Object.values(v).map(given).join("\n") : String(v ?? ""));
 /** Whether a text brings an e-mail, a long number or an address that the owner did not write (nor a page gave as a link). `there`: what it changes, whose own are not new. */
 function foreign(turn: Turn, text: string, there = ""): boolean {
   if (text.length > TOO_LONG) return true;
-  const own = ownText(turn), kept = new Set(there ? marksIn(there) : []);
+  const own = ownText(turn), kept = there ? shownMarks(there) : new Set<string>();
   let seen: { links: Set<string>; hosts: Set<string> } | undefined;
   const known = () => seen ??= (({ links, hosts }) => ({ links: new Set([...links].map((l) => l.toLowerCase())), hosts: new Set([...hosts, ...[...links].map((l) => hostOf(l))]) }))(seenBy(turn));
-  for (const m of new Set(marksIn(text))) {
+  for (const m of shownMarks(text)) {
     if (own.includes(m) || kept.has(m)) continue;
     if (m.includes("@") || !(/^https?:/.test(m) ? known().links.has(sameAddress(m)) : known().hosts.has(hostOf(m)))) return true;
   }
   return false;
 }
+/** Whether a call brings to a page an address or a number that is neither in it nor from the owner. */
+const bringsNew = (turn: Turn, call: ToolUseBlock): boolean => { const input = args(call), page = pageNamed(turn.bot.id, input.name); return foreign(turn, given(input), page ? currentHtml(page) ?? "" : ""); };
 /** Whom an API call reaches that the owner neither wrote nor named (« Camille » names camille@client.example), or "". */
 function unknownIn(turn: Turn, fields: Record<string, unknown>): string {
   const own = ownText(turn), named = normalize(own), digits = own.replace(/\D/g, "");
@@ -300,21 +311,55 @@ function answers(turn: Turn, call: ToolUseBlock): boolean {
  * What the owner says of putting something online: their last word on it stands. A quote never outweighs the message it
  * was taken from (« publie la page » in « ne publie pas la page »), nor what they said since.
  */
-function saysOnline(turn: Turn, quote: string): boolean | null {
-  if (saidYes(turn)) return true;
-  for (const t of requests(turn)) { const said = wantsOnline(t); if (said !== null) return said; }
-  const all = userWordsFor(turn.bot, turn.thread).map((w) => w.text);
-  const from = quote ? all.findLastIndex((t) => normalize(t).includes(normalize(quote))) : -1;
-  return !quote ? null : from < 0 ? wantsOnline(quote) : all.slice(from).map(wantsOnline).findLast((said) => said !== null) ?? null;
+function saysOnline(turn: Turn, quote: string, about: About): boolean | null {
+  const answer = answered(turn, about);
+  if (answer !== null) return answer;
+  // The last message that speaks of it. A « yes » is for the page it is about; a « no » holds whatever the page is called.
+  const last = (texts: string[]) => { for (const t of texts) { const said = wantsOnline(t); if (said !== null) return said ? about(t) : said; } return null; };
+  // A quote: only words they did write, looked at in the message they come from; made up by the bot, they say nothing.
+  const all = userWordsFor(turn.bot, turn.thread), from = quote ? findQuote(quote, all) : null;
+  return last(requests(turn)) ?? (from ? last(all.slice(all.indexOf(from)).map((w) => w.text).reverse()) : null);
 }
-/** « Oui », « ok vas-y »: to the bot that has just asked whether to put the page online. */
-function saidYes(turn: Turn): boolean {
-  if (turn.origin === "routine") return false;
+/** Whether a message that says yes, the owner's or the bot's question, is about this page (or this file). False: it says no to this one. Null: it is about another. */
+type About = (said: string) => boolean | null;
+const YES = /^(?:(?:oui|ouais|ok|okay|d'accord|dac|vas[ -]y|go|parfait|super|nickel|bien sur|carrement|volontiers|fais[ -]l[ae]|allez|yes|yep|yeah|sure|perfect|do it|go ahead|please|stp|svp|s'il te plait|merci|thanks|si|dale|vale|claro|por favor|gracias|ja|klar|gerne|genau|bitte|danke|certo|va bene|perfetto|grazie|sim|pode|isso|obrigad[oa]|publie[ -]la|publish it) ?){1,5}$|^(?:好的?|可以|是的?|行|嗯|发布?吧|はい|お願いします|うん|いいよ|نعم|أجل|تمام|हाँ|हां|जी|जी हाँ|ठीक है)$/;
+/** What the bot has just said, when it asked there whether to put something online and the owner's last word answers it. */
+function exchange(turn: Turn): { said: string; answer: string } | null {
+  if (turn.origin === "routine") return null;
   const all = rows.recentMessages(turn.bot.id, turn.bot.generation, 40, turn.thread), at = all.findLastIndex(typedByUser);
   const text = (i: number, role: string) => { const b = all[i]?.body; return b?.kind === "message" && b.role === role ? b.text : ""; };
-  const yes = text(at, "user"), asked = sentences(text(at - 1, "assistant")).findLast((s) => /[?？؟]/.test(s));
-  return !!asked && normalize(yes).split(" ").length <= 5 && says(yes, "goOn") && !/ (?:mais|but|pero|aber|ma|mas|non|no|nein|nao|pas|not) /.test(` ${normalize(yes)} `) && wantsOnline(yes) !== false && wantsOnline(asked) === true;
+  // Said since on a call, or in the main chat: that is their last word, and not this one.
+  if (at < 1 || userWordsFor(turn.bot, turn.thread).at(-1)?.seq !== all[at].seq) return null;
+  const said = text(at - 1, "assistant"), asked = sentences(said).findLast((s) => /[?？؟]/.test(s));
+  return asked && wantsOnline(asked) === true ? { said, answer: text(at, "user").normalize("NFC") } : null;
 }
+/** « Oui », « non »: their last word, to the bot that has just asked whether to put this very page (or file) online. */
+function answered(turn: Turn, about: About): boolean | null {
+  const now = exchange(turn);
+  if (!now) return null;
+  if (bareNo(now.answer)) return false;
+  return (YES.test(normalize(now.answer)) || YES.test(now.answer.replace(/[\s.!。！]+$/u, "").trim())) && about(now.said) || null;
+}
+/** Words that name any page, and so none. */
+const ANY_PAGE = /^(?:pages?|sites?|web|website|webseite|seite|pagina|sitio|sito|index|html|nouvelle?|version|test)$/;
+/**
+ * A page is spoken of by a word of its title or of its name: in the message (« publie la page d'accueil, pas celle des
+ * salaires »), else in the last ones before it (« fais la page du menu » … « publie-la »). When none names a page, a
+ * private one is meant only if it is the newest.
+ */
+const aboutPage = (turn: Turn, input: Record<string, unknown>): About => (text) => {
+  const page = pageNamed(turn.bot.id, input.name), mine = pages.list(turn.user.id, config.publicUrl).filter((p) => p.botId === turn.bot.id);
+  const namesOf = (p: { title: string; path: string }) => tokens(`${p.title} ${p.path.split("/").at(-1)!.replace(/\.html$/, "")}`).filter((w) => /\p{L}/u.test(w) && !ANY_PAGE.test(w));
+  const its = namesOf(page ?? { title: String(input.title ?? ""), path: String(input.name ?? "") }), others = mine.filter((p) => p.token !== page?.token).flatMap(namesOf);
+  const before = rows.recentMessages(turn.bot.id, turn.bot.generation, 12, turn.thread).reverse().map((r) => (r.body.kind === "message" ? r.body.text : ""));
+  for (const said of [text, ...before]) {
+    const speaking = (names: string[]) => parts(said).filter((p) => { const words = new Set(tokens(p)); return names.some((n) => words.has(n)); });
+    const here = speaking(its);
+    if (here.length) return said !== text || here.some((p) => !hasNo(p));
+    if (speaking(others).length && (said === text || page?.visibility === "private")) return null;
+  }
+  return page?.visibility !== "private" || mine[0]?.token === page.token || null;
+};
 /**
  * « Ne la publie pas encore », said earlier and not taken back since: it still holds when the next message only says
  * « refais-la avec un fond bleu ». Asking for a new page starts afresh, and a page already online is not concerned.
@@ -343,18 +388,18 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
   const asks = (...keys: WordKey[]) => texts.some((t) => says(t, ...keys));
   if (texts.some((t) => t.split(/[^\w]+/).includes(call.name))) return true; // they named the very tool
   // A page changed: they speak of a change, or of a page to make, and it brings no address and no number that is not already in it.
-  const brings = () => { const page = pageNamed(turn.bot.id, input.name); return foreign(turn, JSON.stringify(input), page ? currentHtml(page) ?? "" : ""); };
+  const brings = () => bringsNew(turn, call);
   const changesPage = () => (asks("edit") || texts.some(makesPage)) && !brings();
   switch (call.name) {
     case "page_publish": {
       // A private page is only for the owner. To show one to others takes words for that, never only « refais la page ».
       if (staysPrivate(turn.bot.id, input)) return true;
-      const online = saysOnline(turn, cited), there = pageNamed(turn.bot.id, input.name);
+      const online = saysOnline(turn, cited, aboutPage(turn, input)), there = pageNamed(turn.bot.id, input.name);
       if (online !== null || there?.visibility === "private") return online === true;
       // One that is online already is changed with the words for a change (page_edit, below); a new one is what they ask to make.
       return there ? changesPage() : texts.some(makesPage);
     }
-    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return changesPage() || (saysOnline(turn, cited) === true && !brings());
+    case "page_edit": case "artifact_react_update": case "artifact_react_patch": return changesPage() || (saysOnline(turn, cited, aboutPage(turn, input)) === true && !brings());
     case "doc_live_edit": return asks("edit", "make", "note") && (texts.some((t) => targetNamed(String(input.doc ?? "?"), normalize(t))) || !foreign(turn, String(input.replace ?? "")));
     case "group_note_save": case "site_note_save": { const text = String(input.text ?? ""); return (asks("remember", "note") && !foreign(turn, text)) || ownWords(turn, text); }
     case "memory_save": { const text = String(input.text ?? ""); return asks("remember") || (asks("note") && !foreign(turn, text)) || ownWords(turn, text); }
@@ -366,9 +411,10 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
     // « Donne-moi un lien public vers le rapport », or a file named for something an app has to fetch it for (« anime
     // contrat.png en vidéo »); to have it read (« résume rapport-mars.pdf ») asks for no address.
     case "file_public_link": {
-      const online = saysOnline(turn, cited), file = String(input.path ?? "").split("/").at(-1) ?? "", link = texts.some((t) => A_LINK.test(t));
-      const its = tokens(file.replace(/\.\w+$/, "")), named = texts.some((t) => (!!file && t.toLowerCase().includes(file.toLowerCase())) || tokens(t).some((w) => its.includes(w)));
-      return online === true ? named || link || !asks("page") : online === null && named && (link || !asks("look"));
+      const file = String(input.path ?? "").split("/").at(-1) ?? "", its = tokens(file.replace(/\.\w+$/, "")).filter((w) => /\p{L}/u.test(w));
+      const whole = (t: string) => !!file && t.toLowerCase().includes(file.toLowerCase()), partly = (t: string) => whole(t) || (A_LINK.test(t) && tokens(t).some((w) => its.includes(w)));
+      const online = saysOnline(turn, cited, (t) => partly(t) || null);
+      return online === true ? texts.some(partly) || partly(exchange(turn)?.said ?? "") : online === null && texts.some((t) => partly(t) && (A_LINK.test(t) || !says(t, "look")));
     }
     case "contact_details": return asks("send", "fill") || texts.some((t) => targetNamed(String(input.card ?? "?"), normalize(t)));
     // A report steers no one unless it brings an address or a number of its own.

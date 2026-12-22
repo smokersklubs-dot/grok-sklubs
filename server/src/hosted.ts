@@ -846,7 +846,8 @@ setLibraryWriteGuard((botId, size, checkOnly) => {
   if (size < 0) {
     const c = storageCache.get(owner), known = c && now() - c.at < STORAGE_TTL_MS ? c : null;
     const bytes = known ? Math.max(0, known.bytes + size) : libraryBytes(owner, true);
-    storageCache.set(owner, { at: known?.at ?? now(), bytes, held: Math.max(heldOf(owner).held ?? 0, bytes - size + computerStorage.computers(owner)), until: now() + HELD_MS });
+    const was = heldOf(owner), before = bytes - size + computerStorage.computers(owner), most = before >= (was.held ?? 0); // the hour starts again only from a new most
+    storageCache.set(owner, { at: known?.at ?? now(), bytes, ...(most ? { held: before, until: now() + HELD_MS } : was) });
     return;
   }
   const library = libraryBytes(owner), used = library + computerStorage.computers(owner), c = storageCache.get(owner);

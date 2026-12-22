@@ -1,7 +1,7 @@
 import { bots, rows, type BotRecord } from "../store.js";
 import { cjkCount, hasCjk, spaceCjk } from "./cjk.js";
 import { angled, replaceTo } from "../htmlscan.js";
-import { parts, saysNoTo } from "./publishwords.js";
+import { bareNo, mayRefuse, parts, saysNoTo } from "./publishwords.js";
 import type { Row } from "../shared.js";
 
 /**
@@ -251,14 +251,17 @@ export function ground(name: string, args: Record<string, unknown>, words: UserW
   if (!verbs.length) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot tell for sure what kind of action this is." };
   if (!verbs.some((v) => hasPhrase(nq, normalize(v)))) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
   // « envoie le mail à Paul », taken out of « n'envoie pas le mail à Paul »: the message it comes from says no.
-  const asked = parts(found.text).filter((p) => { const n = normalize(p); return n.includes(nq) || nq.includes(n); }).map((p) => saysNoTo(p, verbs.map(normalize)));
+  const does = verbs.map(normalize), from = parts(found.text).filter((p) => { const n = normalize(p); return n.includes(nq) || nq.includes(n); }), asked = from.map((p) => saysNoTo(p, does));
   if (asked.includes(true) && !asked.includes(false)) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
+  // A « no » elsewhere in the same words, in the rest of the message or in what they wrote since: not for a list of words to settle.
+  const doubt = from.some((p) => mayRefuse(p, does)) || parts(found.text).some((p) => saysNoTo(p, does)) || words.slice(words.indexOf(found) + 1).some((w) => bareNo(w.text) || parts(w.text).some((p) => saysNoTo(p, does)));
   const unnamed = facts.targets.filter((t) => !targetNamed(t, nq));
   if (unnamed.length) return { status: "out", quote, seq: found.seq, reason: "Not named in your words: {names}.", vars: { names: unnamed.slice(0, 3).join(", ") } };
   const said = amountsIn(quote);
   if (facts.amounts.length && said.length && Math.max(...facts.amounts) > Math.max(...said)) return { status: "out", quote, seq: found.seq, reason: "The amount is higher than the one in your words." };
   if (facts.amounts.length && !said.length) return { status: "ambiguous", quote, seq: found.seq, reason: "There is an amount your words do not mention." };
   if (facts.kind === "create" || facts.kind === "update") { const p = recordProblem(facts.kind, args, nq); if (p) return { quote, seq: found.seq, ...p }; }
+  if (doubt) return { status: "ambiguous", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
   // Who it goes to cannot be read from the call (e.g. a reply to a message id, without an address): not settled here.
   if (!facts.targets.length && ["send", "post"].includes(facts.kind)) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot see who this goes to." };
   return { status: "ok", quote, seq: found.seq, reason: "Within what you asked." };

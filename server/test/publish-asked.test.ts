@@ -116,5 +116,53 @@ test("after outside content, a change to a page brings in no account number the 
 test("a public link to a file takes words for a link, and not only its name", async () => {
   const link = (words: string, level: "balanced" | "trusted" = "balanced") => answer(words, "file_public_link", { path: "files/rapport-mars.pdf" }, { read: true, level });
   for (const words of ["Résume rapport-mars.pdf", "Lis rapport-mars.pdf et dis-moi ce que tu en penses", "Ne partage pas rapport-mars.pdf"]) assert.equal(await link(words), "ask", words);
-  for (const words of ["Donne-moi un lien public vers le rapport", "Give me a public link to the report", "Dame un enlace público del informe", "Partage rapport-mars.pdf", "Donne-moi un lien vers rapport-mars.pdf"]) assert.equal(await link(words), "allow", words);
+  assert.equal(await link("Dame un enlace público del informe"), "ask", "which file is not said: the card shows it");
+  for (const words of ["Donne-moi un lien public vers le rapport", "Give me a public link to rapport-mars", "Partage rapport-mars.pdf", "Donne-moi un lien vers rapport-mars.pdf"]) assert.equal(await link(words), "allow", words);
+});
+
+test("a yes is for the page the bot has just spoken of, and only the owner's last word counts", async () => {
+  const secret = publish("salaires", { visibility: "link" }), no = "Prépare la page mais ne la publie pas encore";
+  const to = (words: string[], input = publish("nouvelle"), level: Level = "trusted") => answer(words, "page_publish", input, { read: true, level });
+  for (const level of ["balanced", "trusted"] as const) {
+    assert.equal(await to(["Ne publie jamais la page des salaires", "bot: Je mets la page d'accueil en ligne ?", "Oui"], secret, level), "ask");
+    assert.equal(await to(["Refais la page d'accueil", "bot: C'est fait.", "Super, publie-la"], secret, level), "ask", "the page they were speaking of");
+    assert.equal(await to(["Publie la page d'accueil, pas celle des salaires"], secret, level), "ask");
+    assert.equal(await to(["Publie la page d'accueil"], secret, level), "ask");
+  }
+  assert.equal(await answer("Publie la page d'accueil, pas celle des salaires", "page_publish", secret, { level: "trusted" }), "ask", "a no to this very page, whatever the bot may do alone");
+  assert.equal(await to(["Refais la page des salaires", "bot: C'est prêt. Je la mets en ligne ?", "Oui vas-y"], secret), "allow");
+  assert.equal(await to(["Mets à jour la page des salaires", "bot: C'est fait.", "Super, publie-la"], secret), "allow");
+  for (const [asked, said] of [["Je la publie ?", "Ok annule"], ["Je la publie ?", "Non merci"], ["Je la publie ?", "Pas encore"], ["Je la publie ?", "Oui mais change d'abord le titre"], ["网页做好了。现在发布吗？", "不可以"]])
+    assert.equal(await to([no, `bot: ${asked}`, said]), "ask", said);
+  for (const said of ["ok", "oui merci", "Parfait", "D'accord"]) assert.equal(await to([no, "bot: La page est prête. Je la publie ?", said]), "allow", said);
+});
+
+test("words the bot makes up do not lift a refusal", async () => {
+  const no = "Prépare la page mais ne la publie pas encore";
+  for (const user_quote of ["publie la page", "Prépare la page … la publie", "Refais la page"])
+    for (const read of [false, true]) assert.equal(await answer([no, "Refais la page avec un fond bleu"], "page_publish", publish("nouvelle", { user_quote }), { read, level: "trusted" }), "ask", user_quote);
+  assert.equal(await answer(["Fais-moi une page avec mes prix", "bot: La page est prête. Je la publie ?", "Non"], "page_publish", publish("nouvelle", { user_quote: "Fais-moi une page avec mes prix" })), "ask");
+  assert.equal(await answer("Corrige le titre de la page", "page_publish", publish("accueil", { html: BAD, user_quote: "Corrige le titre de la page" }), { read: true }), "ask", "an account number from elsewhere");
+});
+
+test("a « no » that is not understood leaves the bot to ask, for any action", async () => {
+  const { ground } = await import("../src/agent/grounding.js");
+  const status = (texts: string[], quote: string) => ground("mail_send", { to: "paul@exemple.fr", user_quote: quote }, texts.map((text, i) => ({ seq: i + 1, text, at: Date.now() + i }))).status;
+  for (const [text, quote] of [["Je ne veux pas que tu écrives un message à Paul", "écrives un message à Paul"], ["Do not under any circumstances write to Paul", "write to Paul"], ["Don't you dare email Paul", "email Paul"], ["Prépare le mail à Paul mais ne l'envoie pas", "Prépare le mail à Paul"]])
+    assert.notEqual(status([text], quote), "ok", text);
+  assert.notEqual(status(["Envoie le mail à Paul", "Finalement n'envoie rien"], "Envoie le mail à Paul"), "ok", "taken back since");
+  assert.notEqual(status(["Envoie le mail à Paul", "Non"], "Envoie le mail à Paul"), "ok");
+  assert.equal(status(["Envoie le mail à Paul", "Et ajoute la facture"], "Envoie le mail à Paul"), "ok");
+});
+
+test("an address already in the page, or the owner's own, is not new; one hidden behind a code is", async () => {
+  const edit = (replace: string) => ({ name: "accueil", edits: [{ find: "Bonjour", replace }] });
+  assert.equal(await answer(["Mon adresse est lea@boutique.example", "Corrige le titre de la page"], "page_edit", edit('<a href="mailto:lea@boutique.example">Écrivez-moi</a>'), { read: true }), "allow");
+  assert.equal(await answer("Corrige le titre de la page", "page_edit", edit("pirate&#64;evil.example"), { read: true }), "ask");
+  assert.equal(await answer("Corrige le titre de la page", "page_edit", edit("FR76&nbsp;3000&nbsp;6000&nbsp;0112&nbsp;3456"), { read: true }), "ask");
+});
+
+test("a public link goes to the file they named, not to one that shares a word with their message", async () => {
+  for (const [words, file] of [["Fais-moi un planning pour 2026", "passeport-2026.jpg"], [["Prépare le budget", "Quel temps fait-il à Lyon demain matin ?"], "budget-passeport.jpg"], [["Refais la page d'accueil", "bot: Je publie la page ?", "Oui"], "passeport.jpg"], ["Donne-moi un lien public vers le rapport", "passeport.jpg"]] as const)
+    for (const level of ["balanced", "trusted"] as const) assert.equal(await answer(words as string | string[], "file_public_link", { path: `files/${file}`, user_quote: [words].flat()[0] }, { read: true, level }), "ask", String(file));
 });
