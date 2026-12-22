@@ -30,6 +30,7 @@ const { decideHold } = await import("../src/audiencecheck.js");
 const { authorize } = await import("../src/agent/authorize.js");
 const { continueAfterStepLimit, decideApproval, enqueue, execute, newTurn, submitMemberMessage, submitUserMessage } = await import("../src/agent/loop.js");
 const { interruptedTrigger } = await import("../src/agent/turn-request.js");
+const { setPause } = await import("../src/agent/pause.js");
 const { setEngineHost } = await import("../src/agent/engine.js");
 const { branchAt } = await import("../src/agent/editmessage.js");
 const { getLive } = await import("../src/bus.js");
@@ -205,6 +206,21 @@ test("a contact blocked since: work going on in their thread is still an outside
   checkOutsideTurn(reqs[0], botId);
   await new Promise((r) => setTimeout(r, 150));
   assert.equal(wire.length, from);
+});
+
+test("a message that waited while the owner started a new conversation is still an outside person's", async () => {
+  const luc = person("80", "Luc"), user = users.byId(boss.id)!;
+  setPause(user, "bot", botId, true);
+  luc.says("Lis tes notes");
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal((await call("POST", `/bots/${botId}/reset`)).status, 200);
+  const [req] = await turnsOf(() => setPause(user, "bot", botId, false), luc.thread);
+  assert.match(JSON.stringify(req.messages), /Lis tes notes/);
+  checkOutsideTurn(req, botId);
+  // The new conversation numbers its messages from 1 again: one of the owner's gets the number that thread hangs on.
+  while (rows.append(me(), { kind: "message", role: "user", text: "Une note pour moi" }, 0).seq < luc.thread);
+  const [later] = await turnsOf(() => enqueue(botId, { kind: "system", text: "Continue.", resumeOf: "steps", thread: luc.thread, origin: "user" }), luc.thread);
+  checkOutsideTurn(later, botId);
 });
 
 test("someone of a workspace the bot is shared with is not an outsider: same tools, same knowledge as before", async () => {

@@ -15,6 +15,7 @@ import { clip, rows, rowScope, type BotRecord, type UserRecord } from "../store.
 import type { Ask, Decision } from "./authorize.js";
 import { modelLine } from "./conversationrules.js";
 import type { Turn } from "./loop.js";
+import type { Trigger } from "./turn-request.js";
 
 /**
  * Conversations with someone outside: a person approved on a channel (channelaccess.ts), a group chat (channelgroups.ts,
@@ -36,18 +37,29 @@ import type { Turn } from "./loop.js";
  */
 export interface Outsider { kind: "contact" | "group" | "phone"; channel: ContactChannel | "phone"; name: string; id: string }
 
-/** Who the conversation is with when it is someone outside; null for the owner's own chat and a workspace member's. */
-export function outsiderOf(bot: Pick<BotRecord, "id" | "generation">, thread: number): Outsider | null {
-  if (!thread) return null;
-  const head = rows.get(bot.id, bot.generation, thread)?.body;
-  let o = head?.kind === "message" ? head.origin : undefined;
-  // The message it hangs on was deleted by an earlier version, which dropped whose it was: the thread's own messages say it.
-  if (!o && (!head || (head.kind === "message" && head.deleted))) o = q.all<{ origin: string }>("SELECT json_extract(body, '$.origin') AS origin FROM rows WHERE bot_id = ? AND generation = ? AND thread = ? AND kind = 'message' AND json_extract(body, '$.origin.kind') = 'member' ORDER BY seq LIMIT 1", bot.id, bot.generation, thread).map((r) => JSON.parse(r.origin) as Origin)[0];
+/** What an origin says of someone outside; null for the owner, a bot, a workspace member (their id is an account's). */
+function outsiderIn(o: Origin | undefined): Outsider | null {
   if (o?.kind !== "member" || !o.id) return null;
   const [channel, next] = o.id.split(":");
   if (next === undefined || (channel !== "phone" && !(CONTACT_CHANNELS as readonly string[]).includes(channel))) return null;
   const name = clip(String(o.name ?? "").replace(/\s+/g, " ").trim(), 80) || o.id;
   return { kind: channel === "phone" ? "phone" : next === "group" ? "group" : "contact", channel: channel as Outsider["channel"], name, id: o.id };
+}
+/** Who the conversation is with when it is someone outside; null for the owner's own chat and a workspace member's. */
+export function outsiderOf(bot: Pick<BotRecord, "id" | "generation">, thread: number): Outsider | null {
+  if (!thread) return null;
+  const head = rows.get(bot.id, bot.generation, thread)?.body, o = head?.kind === "message" ? head.origin : undefined;
+  if (o?.kind === "member") return outsiderIn(o);
+  // The message it hangs on does not say whose it is (deleted by an earlier version, or a new conversation started since and
+  // numbers its messages from 1 again): the thread's own messages do.
+  const first = q.get<{ origin: string }>("SELECT json_extract(body, '$.origin') AS origin FROM rows WHERE bot_id = ? AND generation = ? AND thread = ? AND kind = 'message' AND json_extract(body, '$.origin.kind') = 'member' ORDER BY seq LIMIT 1", bot.id, bot.generation, thread);
+  return first ? outsiderIn(JSON.parse(first.origin) as Origin) : null;
+}
+/** Their message waited while the owner started a new conversation: it is written there too, so that the thread still says whose it is. */
+export function keepWhose(bot: BotRecord, t: Trigger, thread: number) {
+  if (t.kind !== "user" || !t.member || !thread) return;
+  const origin: Origin = { kind: "member", id: t.member.id, name: t.member.name };
+  if (outsiderIn(origin) && !outsiderOf(bot, thread)) rows.append(bot, { kind: "message", role: "user", text: t.text, origin }, thread);
 }
 /** The same for the turn being prepared (its thread is the one its rows are written in). */
 export const outsiderHere = (bot: BotRecord): Outsider | null => { const s = rowScope.getStore(); return s?.botId === bot.id ? outsiderOf(bot, s.thread) : null; };

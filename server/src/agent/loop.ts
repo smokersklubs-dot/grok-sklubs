@@ -82,7 +82,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; import { TELEPHONY_TOOLS, telephonyOffered } from "../telephony/tools.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
-import { confirmProbe } from "./quotaprobe.js"; import { closedHere, openHere, outsiderHere, outsiderOf, withoutIdentity, type Outsider } from "./outsiders.js";
+import { confirmProbe } from "./quotaprobe.js"; import { closedHere, keepWhose, openHere, outsiderHere, outsiderOf, withoutIdentity, type Outsider } from "./outsiders.js";
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
@@ -562,7 +562,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const bot = withWorkModel(bots.byId(botId), trigger); // nod item 2: a routine / background work runs on its own model (workmodel.ts)
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
-  if (!user) return;
+  if (!user) return; keepWhose(bot, trigger, thread);
   if (managedRunNeedsGuardedModel(bot, trigger, thread) || staleEndReview(bot, trigger, thread)) return;
   if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
