@@ -203,7 +203,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
           <p className="auth-lead">{a(canCreate ? "lead" : "leadClosed")}</p>
         </div>
         {notices}
-        {hostedSignup && linkedPlan?.closed && <PlanNotice {...linkedPlan} />}
+        {canCreate && hostedSignup && linkedPlan?.closed && <PlanNotice {...linkedPlan} />}
         <GoogleSignInButton primary divider="after" invite={invite ? inviteToken : undefined} onError={setError} onEnabled={setGoogle}
           hosted={hostedSignup ? { plan: hostedForm.plan, planInvite: hostedForm.planInvite, acceptTerms: false } : undefined} />
         <div className="field">

@@ -25,6 +25,15 @@ test("no screen shows an autonomy level's text without asking which computers th
   }
 });
 
+test("« De confiance » and « Équilibré » promise no agreement the server does not ask for", () => {
+  // server/test/floor-autonomy.test.ts: a trusted bot sends and publishes by itself; no level asks for a command on the bot's own computer.
+  const fr = value("fr", "autonomy.trusted.text"), en = value("en", "autonomy.trusted.text");
+  assert.match(fr, /envoyer un message ou publier une page sans demander/); assert.match(en, /send a message or publish a page without asking/);
+  for (const text of [fr, en]) assert.doesNotMatch(text, /défaire|undone/);
+  assert.match(value("fr", "autonomy.balanced.text"), /Dans son propre ordinateur, il travaille sans demander\.$/);
+  for (const level of ["balanced", "trusted"]) assert.equal(new Set(LANGS.map((l) => value(l, `autonomy.${level}.text`))).size, LANGS.length, level);
+});
+
 test("both texts, and the warning under a subscription, exist in every language", () => {
   assert.match(read("components/Brain.tsx"), /brain\.subscriptionNote[^\n]*\n[^\n]*brain\.subscriptionCare/);
   for (const lang of LANGS) {

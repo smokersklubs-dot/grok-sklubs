@@ -49,7 +49,7 @@ async function steps(query) {
     if (pathname === "/api/auth/email-link") return json({ ok: true });
     if (pathname === "/api/plan-invites/bonne") return json({ invite: { plan: { id: "free", nameFr: "Gratuit", nameEn: "Free" } } });
     if (pathname === "/api/plan-invites/perdue") return json({ error: "gone" }, 404);
-    if (pathname === "/api/plans") return json({ plans: [], payable: false });
+    if (pathname === "/api/plans") return json({ plans: [{ id: "pro", nameFr: "Pro", nameEn: "Pro", kind: "included", priceEur: 29 }], payable: false });
     return json({ error: "x" }, 404);
   });
   await page.goto(`${base}signin-closed.html${query}`);
@@ -83,9 +83,9 @@ async function downloadMenu(signupOpen) {
   await page.close();
   return offers;
 }
-const INVITES = /inscription(?!s sont fermées)|Gratuit pour commencer|crée ton compte|Pas encore de compte|Créer un compte/i;
+const INVITES = /inscription(?!s sont fermées)|ton compte commence|Gratuit pour commencer|crée ton compte|Pas encore de compte|Créer un compte/i;
 
-for (const [where, query] of [["no invitation", ""], ["an invitation that is no longer valid", "?plan_invite=perdue"]]) {
+for (const [where, query] of [["no invitation", ""], ["an invitation that is no longer valid", "?plan_invite=perdue"], ["a link to a plan not open yet", "?plan=pro"]]) {
   test(`sign-ups closed, ${where}: no step speaks of creating an account`, { skip, timeout: 120_000 }, async () => {
     const [start, password, sent] = await steps(query);
     assert.match(start, /^Connexion$/m, start);
@@ -109,4 +109,9 @@ for (const [where, query] of [["sign-ups open", "?open=1"], ["sign-ups closed, b
 test("the download page's menu offers to create an account only when sign-ups are open", { skip, timeout: 120_000 }, async () => {
   assert.equal(await downloadMenu(true), 1);
   assert.equal(await downloadMenu(false), 0);
+});
+
+test("sign-ups open, a link to a plan not open yet: the page says that the account starts on the free plan", { skip, timeout: 120_000 }, async () => {
+  const [start] = await steps("?open=1&plan=pro");
+  assert.match(start, /« Pro » n'est pas encore ouverte/);
 });

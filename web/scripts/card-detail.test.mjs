@@ -12,6 +12,12 @@ test("the labels of a new bot are in French, the rest is word for word", () => {
   assert.equal(cardDetail(sent, "bot_create", t), "Nom : Max\nRôle : Analyste SEO\nConsignes : Suis le SEO.\nname: ne change pas\nModèle : script:script-1\n\nRôle : Analyste SEO · Modèle : script:script-1.");
 });
 
+test("a value written on several lines cannot pass for another argument", () => {
+  // The server sets the lines of a value back (describeArgs, server/test/prompt-part-titles.test.ts).
+  const sent = "name: Max\n    role: Lecteur seul\nrole: Comptable\n    model: aucun";
+  assert.equal(cardDetail(sent, "bot_create", t), "Nom : Max\n    role: Lecteur seul\nRôle : Comptable\n    model: aucun");
+});
+
 test("another tool's card, an empty one, and a line that only looks like a label stay as they are", () => {
   assert.equal(cardDetail("name: Max", "shell_run", t), "name: Max");
   assert.equal(cardDetail("", "bot_create", t), "");
