@@ -5,6 +5,10 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  * English is the key; French is looked up here. Anything missing falls back to English.
  */
 const FR: Record<string, string> = {
+  "Job does not exist.": "La tâche n’existe pas.",
+  "Select Claude Code, Codex or OpenCode.": "Sélectionne Claude Code, Codex ou OpenCode.",
+  "Select an authorized SSH profile.": "Sélectionne un profil SSH autorisé.",
+  "Coding CLI is not installed or available in this computer. Install the official CLI in your sandbox first.": "L’outil de programmation en ligne de commande n’est pas installé ou disponible sur cet ordinateur. Installe d’abord l’outil officiel dans ton environnement isolé.",
   "Artifact not found.": "Création introuvable.",
   "Design not found": "Design introuvable.",
   "Mission “{title}”: entrusted to me, starting…": "Mission « {title} » : elle m’est confiée, je commence…",

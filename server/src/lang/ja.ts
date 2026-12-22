@@ -1,5 +1,9 @@
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: Record<string, string> = {
+  "Job does not exist.": "バックグラウンドジョブが存在しません。",
+  "Select Claude Code, Codex or OpenCode.": "Claude Code、Codex、OpenCode のいずれかを選んでください。",
+  "Select an authorized SSH profile.": "許可された SSH プロファイルを選んでください。",
+  "Coding CLI is not installed or available in this computer. Install the official CLI in your sandbox first.": "このコンピューターではコーディング用の CLI が未インストールか、利用できません。先にサンドボックスに公式 CLI をインストールしてください。",
   "Too many attempts. Wait a few minutes and try again.": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
   "Cross-site request refused.": "クロスサイトリクエストを拒否しました。",
   "Enter a valid email address.": "有効なメールアドレスを入力してください。",

@@ -1,5 +1,9 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "Job does not exist.": "Der Hintergrundauftrag existiert nicht.",
+  "Select Claude Code, Codex or OpenCode.": "Wähle Claude Code, Codex oder OpenCode.",
+  "Select an authorized SSH profile.": "Wähle ein autorisiertes SSH-Profil.",
+  "Coding CLI is not installed or available in this computer. Install the official CLI in your sandbox first.": "Das Coding-Kommandozeilentool ist auf diesem Computer nicht installiert oder verfügbar. Installiere zuerst das offizielle Tool in deiner Sandbox.",
   "Mission “{title}”: entrusted to me, starting…": "Mission „{title}“: mir anvertraut, ich beginne…",
   "Mission “{title}”": "Mission „{title}“",
   "Artifact not found.": "Werk nicht gefunden.",
