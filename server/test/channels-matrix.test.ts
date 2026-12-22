@@ -91,6 +91,8 @@ const port = (local.address() as { port: number }).port;
 process.env.MATRIX_API_URL = `http://127.0.0.1:${port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -104,7 +106,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    const text = JSON.stringify(req.messages.at(-1)).includes("très long") ? LONG : "Entendu.";
+    const text = JSON.stringify(req.messages.at(-1)).includes("très long") ? LONG : outsideAnswer(req) ?? "Entendu.";
     return { content: [{ type: "text", text }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
@@ -208,6 +210,10 @@ test("someone else: access code, approval by the owner, then a member's message 
   assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "matrix", externalId: "@sam:hs.test", name: "Sam" })).status, 200);
 });
 
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => calls, ask: () => say("!lea:hs.test", LEA, ASK) });
+});
+
 test("approvals: answered « oui » / « non » by the owner only, never by someone else", async () => {
   const bot = bots.byId(botId)!;
   const a = approvals.create(bot.id, bot.userId, bot.generation, 1, "app_calendar__create", undefined, "d1");
@@ -253,6 +259,10 @@ test("a group room: an invitation from someone else waits for the owner; once tu
   await until(() => seen.length > n, "group turn");
   const r = await sent("!grp:hs.test", /Entendu/);
   assert.ok(r.body["m.relates_to"]?.["m.in_reply_to"]?.event_id, "answers the message that called it");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Matrix", async () => {
+  await checkFloorOnChannel({ botId, wire: () => calls, yes: () => say("!dm:hs.test", OWNER, "oui") });
 });
 
 test("the owner's file reaches the library; disconnect forgets the token", async () => {

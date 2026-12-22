@@ -43,7 +43,7 @@ import { chText } from "./channeltext.js";
 import type { ImessageChannelStatus } from "./channeltypes.js";
 import { storeBytes } from "./computer.js";
 import { isOperator } from "./hosted.js";
-import { commandAnswer, privateApproval } from "./telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "./telegram.js";
 import { approvals, audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment, Locale } from "./shared.js";
 import { stopAllWork } from "./channelstatus.js";
@@ -415,7 +415,7 @@ export const imessage = {
       const loc = users.localeOf(e.bot.userId);
       void (async () => {
         if (e.type === "waiting") {
-          const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+          const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
           const hint = !e.approvalId ? "" : answerable ? chText(loc, "Answer “yes” or “no” (as a reply to this message if several questions wait).") : chText(loc, "🔒 Answer in the app.");
           const guid = await post(e.bot.id, info.ownerChatGuid!, `⏳ ${e.text}${hint ? `\n${hint}` : ""}`, { botId: e.bot.id });
           if (answerable) asked.set(e.bot.id, [...(asked.get(e.bot.id) ?? []), { approvalId: e.approvalId!, guid }].slice(-20));

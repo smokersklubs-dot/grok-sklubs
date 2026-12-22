@@ -9,7 +9,7 @@ import type { ToolSpec } from "./llm/types.js";
 import { fetchProblem, guardedFetch } from "./net.js";
 import type { ApiConnector, ApiEndpoint } from "./shared.js";
 import { audit, bots, clip, newId, now, rows, vault, type VaultRecord } from "./store.js";
-import type { BuiltinTool, ToolContext } from "./agent/tools.js"; import { API_PRESETS, presetOf } from "./apipresets.js";
+import type { BuiltinTool, ToolContext } from "./agent/tools.js"; import { API_PRESETS, presetOf } from "./apipresets.js"; import { apiBody } from "./agent/apiaction.js";
 
 /**
  * HTTP API connectors created on demand (spec 07 A16). For a service that is not in the catalogue, the bot describes
@@ -21,8 +21,8 @@ import type { BuiltinTool, ToolContext } from "./agent/tools.js"; import { API_P
  *  - the server adds the secret in its own header (the secret_use design): the bot never sees it, redirects are not
  *    followed, and the secret is removed from responses under every form (raw, URL-encoded, JSON-escaped, base64);
  *  - responses are outside content (the turn becomes careful);
- *  - api_get reads freely; api_send (POST/PUT/PATCH/DELETE) changes things: grounded in the user's words, reviewed or
- *    asked like any action, reserved and possibly "uncertain"; DELETE always asks (the floor).
+ *  - api_get reads freely; api_send (POST/PUT/PATCH/DELETE) changes things: asked like a change in a connected app unless
+ *    the user's words cover it, reserved and possibly "uncertain"; a DELETE and a payment always ask (the floor).
  * Command-line connectors from the spec are not implemented: the bot's own Linux computer already runs commands, and
  * a sealed install under a dedicated user is a separate project.
  */
@@ -211,7 +211,12 @@ export const apiTools: BuiltinTool[] = [
   },
   {
     spec: { name: "api_send", description: "Change something through an approved API connector: POST, PUT, PATCH or DELETE to one of its declared endpoints. Like any action, it needs the user's words or their approval.", inputSchema: obj({ connector: str("The connector's name"), method: { type: "string", enum: ["POST", "PUT", "PATCH", "DELETE"] }, path: str("Path relative to its base address"), body: { type: "object", description: "JSON body" } }, ["connector", "method", "path"]) },
-    activity: "connector", label: "Sending to an API", group: "apps", outside: true, audited: true, sensitive: true, detail: (a) => clip(`${a.method ?? ""} ${a.connector ?? ""}`, 40),
+    activity: "connector", label: "Sending to an API", group: "apps", outside: true, audited: true, detail: (a) => clip(`${a.method ?? ""} ${a.connector ?? ""}`, 40),
+    // Asked like a change in a connected app (authorize.ts); what it is — a payment, a message, a creation — comes from its method and path (agent/apiaction.ts).
+    appWrite: {
+      title: "Allow {bot} to use {app}: {action}?", reason: "use {app}: {action}", source: "API connector", note: (a) => clip(apiBody(a), 4000),
+      vars: (a) => ({ app: clip(String(a.connector ?? ""), 60), action: clip(`${String(a.method ?? "").toUpperCase()} ${String(a.path ?? "")}`, 160) }),
+    },
     // A DELETE always asks, whatever the bot's trust or an earlier "Always" (the floor: deleting always asks).
     gate: (a) => String(a.method ?? "").toUpperCase() === "DELETE" ? {
       key: `api delete: ${String(a.connector ?? "").trim()}`, strict: true, once: true, source: "API connector",

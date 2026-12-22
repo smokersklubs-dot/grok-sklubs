@@ -19,6 +19,9 @@ ligne de la liste `docs/audits/A-FAIRE.md` et au fichier qui le fait.
 - Un **clic** qui emmène le bot vers un autre site après avoir lu du contenu extérieur est **signalé** (à toi et au bot).
 - Après du contenu extérieur, fouiller **tes notes, tes conversations, ton coffre ou tes fichiers** demande ton accord,
   sauf si tes propres mots le demandaient.
+- Après du contenu extérieur, **modifier une page que d'autres peuvent ouvrir** demande ton accord avant tout changement,
+  avec le texte avant et après ; « Toujours » ne vaut que pour cette page. Un test (`server/test/online-writes.test.ts`)
+  oblige à classer tout nouvel outil qui écrit. (`server/src/agent/onlinewrites.ts`)
 - Un **banc de tests** (`server/test/injection-bench.test.ts`) prouve à chaque modification, en CI, qu'un bot qui obéit
   aux pièges ne peut rien faire sans ton accord : envoi, publication, mémoire, routine, sortie vers un autre site.
 
@@ -69,10 +72,17 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
 
 ## Accords au plus juste (L43, L44)
 - « Toujours » et « pour cette conversation » sur une commande ne couvrent **que cette commande exacte** (approuver
-  `npm test` n'approuve pas `npm test && rm -rf ~`) ; sur un fichier, que ce fichier.
+  `npm test` n'approuve pas `npm test && rm -rf ~`) ; sur un fichier, que ce fichier ; sur une API
+  connectée, que ce point d'accès de ce connecteur.
+- **Une API connectée se comporte comme une appli** : créer ou modifier demande ton accord à un bot Prudent ou Équilibré,
+  sauf si tes mots le demandent ; un paiement ou une suppression demande toujours, même à un bot De confiance. Après du
+  contenu extérieur, tout changement demande, sauf si chaque mot envoyé vient de toi. La carte montre ce qui sera envoyé.
 - **Option (désactivée par défaut)** : « Code à double facteur avant les accords sensibles ». Activée, accepter un
   paiement, une suppression définitive, un envoi à quelqu'un de nouveau demande le code de ton appli. La désactiver
   demande aussi le code (ou la clé d'accès, voir plus bas).
+- Avec cette option, ces accords-là se donnent **dans l'appli seulement** : une messagerie (Telegram, Slack, WhatsApp…),
+  la voix ou l'appel d'accord répondent « 🔒 Celle-ci se valide dans l'appli » (refuser reste possible partout). Relier
+  une messagerie à un bot, ou changer le numéro que Sklubot appelle, demande aussi le code.
 
 ## Nouvel appareil et clés d'accès (L44, décision du 25/11/2026)
 - **Alerte « nouvel appareil »** : quand ton compte se connecte depuis un navigateur ou un appareil jamais utilisé, tu

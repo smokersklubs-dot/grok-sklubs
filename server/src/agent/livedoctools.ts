@@ -8,7 +8,7 @@ import type { BuiltinTool } from "./tools.js";
  * edits the CURRENT text by replacing one exact passage (or adding at the end), so its edit never conflicts with the
  * owner typing at the same time (the server folds concurrent changes, clientshared/textop.ts). Every bot change is in
  * the history with its name and can be undone by the owner. No card: the document is the owner's, shared on purpose,
- * and every change is reversible.
+ * and every change is reversible — except after outside content (loop.ts CARRIES_FURTHER): other bots read it too.
  */
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 const str = (description: string) => ({ type: "string", description });

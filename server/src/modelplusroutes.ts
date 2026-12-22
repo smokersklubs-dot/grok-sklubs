@@ -5,6 +5,7 @@ import { tr } from "./i18n.js";
 import { modelAvailable } from "./llm/index.js";
 import { checkKeyCredit, checkOpenRouterCredit, creditAlertView, creditKindOf, setCreditAlert } from "./providercredit.js";
 import { PresetError, projectPreset, setProjectPreset } from "./projectpresets.js";
+import { checkFloorLink } from "./floorapproval.js";
 import { fail } from "./routeinput.js";
 import { sections, type UserRecord } from "./store.js";
 import { registerMonServiceRoutes } from "./monserviceroutes.js"; import { registerModelGroupRoutes } from "./modelgrouproutes.js";
@@ -52,7 +53,13 @@ export function registerModelPlusRoutes(api: Hono<E>) {
 
   const reminderFail = (c: Context<E>, err: unknown): never => { if (err instanceof ReminderError) fail(err.status, tr(user(c).locale, err.message)); throw err; };
   api.get("/reminder-call", (c) => c.json(reminderView(user(c).id)));
-  api.put("/reminder-call", async (c) => { try { return c.json(saveReminderSettings(user(c).id, await json(c))); } catch (err) { return reminderFail(c, err); } });
+  api.put("/reminder-call", async (c) => {
+    const id = user(c).id, b = await json(c);
+    // The approval call may ring this number too (telephony/phonestore.ts ownerNumberOf): changing it is linking it.
+    const to = typeof b.to === "string" ? b.to.replace(/\s+/g, "") : "";
+    if (to && to !== reminderView(id).to) checkFloorLink(id, b.code);
+    try { return c.json(saveReminderSettings(id, b)); } catch (err) { return reminderFail(c, err); }
+  });
   api.delete("/reminder-call", (c) => c.json({ removed: removeReminderSettings(user(c).id) }));
   api.post("/reminder-call/test", async (c) => {
     const u = user(c);

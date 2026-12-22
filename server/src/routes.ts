@@ -162,7 +162,7 @@ import { blockingCap, answerCapCard, amountText, CapError, capName, caps as usag
 
 import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } from "./hardening.js";
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
-import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
+import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval, checkFloorLink, type FloorPass } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
 import { textDir } from "./clientshared/locales.js";
 export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
@@ -1074,17 +1074,17 @@ api.post("/approvals/:approvalId", async (c) => {
   const b = await body(c); const decision = b.decision;
   if (!["allow", "always", "conversation", "allbots", "deny"].includes(decision)) fail(400, "Unknown decision."); // "conversation": agent/conversationgrants.ts ; "allbots": computershareroutes.ts
   const user = c.get("user");
-  const approval = approvals.byId(c.req.param("approvalId")); if (approval && (approval.userId === user.id || botAccess(user.id, approval.botId)?.canApprove)) checkFloorApproval(approval.userId, user.id, approval, decision, b.code); // L44 (option)
+  const approval = approvals.byId(c.req.param("approvalId")); let pass: FloorPass | undefined; if (approval && (approval.userId === user.id || botAccess(user.id, approval.botId)?.canApprove)) pass = checkFloorApproval(approval.userId, user.id, approval, decision, b.code); // L44 (option)
   // Wave 6: an admin of the workspace answers for the owner of a shared bot, when the bot's rule allows it.
   if (approval && approval.userId !== user.id) {
     const a = botAccess(user.id, approval.botId);
     if (!a || !a.canApprove) fail(404, "That request no longer exists.");
-    if (!decideApproval(approval.userId, approval.id, decision === "conversation" || decision === "allbots" ? "allow" : decision, { id: user.id, name: user.name })) fail(404, "That request no longer exists.");
+    if (!decideApproval(approval.userId, approval.id, decision === "conversation" || decision === "allbots" ? "allow" : decision, { id: user.id, name: user.name }, pass)) fail(404, "That request no longer exists.");
     wsAudit(a!.share!.workspaceId, user.id, "approval", `${a!.bot.name}: ${approval.tool} — ${decision === "deny" ? "refused" : "allowed once"}`);
     return c.json({ ok: true });
   }
   if (decision !== "deny") { const why = applyDraftEdit(user.id, c.req.param("approvalId"), b.draft, decision); if (why) fail(409, why); } // L83: the words (and To / Cc) corrected on the card (agent/draftedit.ts)
-  if (!(decision === "conversation" ? decideForConversation(user.id, c.req.param("approvalId")) : decision === "allbots" ? decideForAllBots(user, c.req.param("approvalId")) : decideApproval(user.id, c.req.param("approvalId"), decision))) fail(404, "That request no longer exists.");
+  if (!(decision === "conversation" ? decideForConversation(user.id, c.req.param("approvalId"), pass) : decision === "allbots" ? decideForAllBots(user, c.req.param("approvalId"), pass) : decideApproval(user.id, c.req.param("approvalId"), decision, undefined, pass))) fail(404, "That request no longer exists.");
   return c.json({ ok: true });
 });
 
@@ -1366,8 +1366,8 @@ api.get("/audit", (c) => c.json({ entries: auditList(c.get("user").id, Number(c.
 api.get("/bots/:id/telegram", (c) => c.json(telegram.status(ownAgent(c))));
 api.put("/bots/:id/telegram", async (c) => {
   const bot = ownAgent(c);
-  const token = String((await body(c)).token ?? "").trim();
-  if (!/^\d+:[\w-]{20,}$/.test(token)) fail(400, "That does not look like a Telegram bot token.");
+  const b = await body(c); const token = String(b.token ?? "").trim();
+  if (!/^\d+:[\w-]{20,}$/.test(token)) fail(400, "That does not look like a Telegram bot token."); checkFloorLink(c.get("user").id, b.code); // L44
   try { return c.json(await telegram.connect(bot, token)); } catch (err) { return fail(400, `Telegram refused this token: ${(err as Error).message}`); }
 });
 api.delete("/bots/:id/telegram", (c) => { telegram.disconnect(ownAgent(c)); return c.json({ ok: true }); });

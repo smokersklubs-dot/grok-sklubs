@@ -12,6 +12,14 @@ Quelqu'un d'autre écrit au bot ?
 2. Il te donne ce code. Dans « Canaux », tu vois sa demande avec le même code : **Accepter** ou **Refuser**.
 3. Une fois accepté, il parle au bot **comme un membre d'un espace partagé** : jamais avec tes droits. Toute action que le bot voudrait faire pour lui te demande d'abord. Ses fichiers sont refusés, un secret qu'il colle est masqué. Sa conversation est dans un fil du bot à son nom, et la réponse du bot lui revient directement.
 
+Dans ce fil, le bot **ne travaille pas avec tes affaires**. C'est le fil qui compte, pas la façon dont le travail a commencé : c'est pareil après « Continuer », un accord, un redémarrage, ou si tu écris toi-même dans ce fil. La même règle vaut pour les **groupes** et pour les **appels téléphoniques** :
+- il garde ce que tu as écrit pour lui (consignes, règles, style, marque, faits validés) et le web public ; il n'a ni commandes, ni écran, ni fichiers, ni souvenirs, ni routines, ni aides, et ton profil et ton e-mail ne lui sont pas donnés ;
+- chaque usage d'une de tes applis (lire ton agenda compris) t'est demandé, une fois par usage ;
+- une réponse privée est relue avant de partir : si elle cite un secret, une valeur du coffre, une ligne de sa mémoire, des mots d'une autre conversation ou ton adresse, la personne lit que le bot vérifie avec toi, et tu choisis dans l'appli (version expurgée, telle quelle, modifiée, ou rien) ;
+- un fichier du bot ne part jamais dans ce fil : envoie-le toi-même.
+
+Les personnes d'un **espace d'équipe** avec qui tu partages le bot ne sont pas concernées : leur travail ne change pas.
+
 Au plus 3 demandes attendent par canal. « Refuser » bloque la personne (elle ne reçoit plus rien) ; « Retirer » enlève quelqu'un d'accepté (il devra redemander) ; « Débloquer » efface un blocage. Tu peux aussi ajouter quelqu'un directement par son identifiant.
 
 ## Slack
@@ -82,6 +90,7 @@ Pour chaque groupe actif, deux réglages :
 
 Règles qui ne changent pas :
 - dans un groupe, ce que dit chacun, **toi compris**, compte comme le message d'un membre : chaque action te demande ton accord, **toujours en privé** (dans l'appli ou tes messages privés), **jamais dans le groupe** ; un bouton pressé dans un groupe ne répond à aucun accord ;
+- le bot n'y a ni commandes, ni fichiers, ni souvenirs, comme avec une personne acceptée (voir plus haut) ;
 - le groupe a son propre fil dans la discussion du bot, et la réponse revient dans le groupe (en réponse au message qui l'a appelé ; dans le fil sur Slack) ;
 - au plus 30 messages par minute par groupe et 8 par personne ; les fichiers ne sont pas pris dans un groupe (envoie-les en privé) ; un secret collé est masqué ;
 - **Telegram** : en mode privé (par défaut), un bot ne reçoit que les commandes qui lui sont adressées et les réponses à ses messages. Pour qu'il réponde à @, ou à chaque message, désactive le mode privé avec `/setprivacy` chez BotFather (ou fais du bot un admin), puis ajoute-le de nouveau au groupe (https://core.telegram.org/bots/features#privacy-mode).

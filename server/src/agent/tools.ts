@@ -150,7 +150,7 @@ export interface BuiltinTool {
    * card unless the user's words ground it, a trusted bot or an "always" choice — and after outside content, always,
    * unless the user's words in this conversation ask for exactly that (authorize.ts and its floor).
    */
-  appWrite?: { title: string; reason: string; source: string };
+  appWrite?: { title: string; reason: string; source: string; /** What the title and the reason name, and an extra line for the card. */ vars?: (args: Record<string, any>) => Record<string, string>; note?: (args: Record<string, any>) => string };
   /**
    * Read-only and safe to run at the same time as other such calls (web reads, searches, memory, skills, job output…):
    * consecutive calls of these tools in one API step run side by side (loop.ts processCalls). Nothing that changes

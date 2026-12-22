@@ -5,7 +5,7 @@ import { config } from "../config.js";
 import { describeRoutine, routines } from "../routines.js";
 import { bots, memories, rows, sections, settings, skills, type BotRecord, type UserRecord } from "../store.js";
 import { sharedForPrompt, skillsPromptBlock } from "../skillhealth.js";
-import { xSearchProvider } from "../xsearch.js";
+import { xSearchProvider } from "../xsearch.js"; import { outsidePrompt, type Outsider } from "./outsiders.js";
 import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammemory.js"; import { teamBriefBlock } from "../teambrief.js";
 import { guideIndex } from "./guides.js";
 import { apiConnectors } from "../apiconnectors.js";
@@ -60,7 +60,7 @@ export function pickMemories(bot: BotRecord): { lines: string[]; omitted: number
   return { lines: chosen.map((m) => `- ${m.pinned ? "(pinned) " : ""}${m.status === "contested" ? UNCERTAIN_MARK : m.confidence === "confirmed" ? "(confirmed) " : ""}${m.text} ${notedOn(m)}${m.until ? ` (holds until ${m.until})` : ""}`), omitted: total - chosen.length, shown: new Set(chosen.map((m) => m.id)), full: total > all.length };
 }
 
-export interface PromptExtras { methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
+export interface PromptExtras { /** The turn's conversation is with someone outside: the prompt is theirs (outsiders.ts). */ outside?: Outsider | null; methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
 
 /**
  * Links and sites the user gives: the bot looks at them on its own screen first, where the user watches it live (the
@@ -96,6 +96,7 @@ export function recruiterGuidance(user: UserRecord): string {
 }
 
 export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: PromptExtras): string {
+  if (extras.outside) { const p = outsidePrompt(bot, user, extras.outside); if (!extras.preview) noteKnowledge(bot.id, user.id, p); return p; }
   const team = bots.list(user.id).filter((b) => b.id !== bot.id && b.kind === "agent");
   const rooms = bots.list(user.id).filter((b) => b.kind === "room" && b.memberIds.includes(bot.id));
   const parent = bot.parentId ? bots.byId(bot.parentId) : null;

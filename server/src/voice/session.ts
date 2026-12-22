@@ -534,6 +534,13 @@ export class VoiceSession {
     if (!streaming) { this.buffers.delete(seq); this.silenced.add(seq); this.cursor.delete(seq); this.spoken.delete(seq); }
   }
 
+  /** The rest of this reply is not read out (telephony/phoneline.ts: it quotes something private); what was said stays said. */
+  hush(seq: number) {
+    this.silenced.add(seq);
+    this.buffers.delete(seq); this.cursor.delete(seq); this.spoken.delete(seq);
+    this.awaitingReply = false;
+  }
+
   /** One native queue handles streamed pieces and whole-file providers in sentence order. */
   private speak(text: string) { this.speech.enqueue(text); }
 

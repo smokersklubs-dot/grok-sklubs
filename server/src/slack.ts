@@ -39,7 +39,7 @@ import { channelStore } from "./channelstore.js";
 import { chText } from "./channeltext.js";
 import type { SlackChannelStatus } from "./channeltypes.js";
 import { storeBytes } from "./computer.js";
-import { commandAnswer, privateApproval } from "./telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "./telegram.js";
 import { audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment } from "./shared.js";
 import { markdownImages, toSlackMrkdwn } from "./chatformat.js"; import { SLACK_SIGNS, stopAllWork, trackWork, type WorkState } from "./channelstatus.js";
@@ -382,7 +382,7 @@ export const slack = {
         if (!dm) return;
         const loc = users.localeOf(e.bot.userId);
         if (e.type === "waiting") {
-          const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+          const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
           const buttons = answerable ? [{ type: "actions", elements: [
             { type: "button", text: { type: "plain_text", text: `✅ ${chText(loc, "Yes")}` }, style: "primary", action_id: "sk_ap_y", value: e.approvalId },
             { type: "button", text: { type: "plain_text", text: `❌ ${chText(loc, "No")}` }, style: "danger", action_id: "sk_ap_n", value: e.approvalId },
