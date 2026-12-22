@@ -75,51 +75,82 @@ function statements(cmd: string, vars = new Map<string, string>(), depth = 0): S
     if (c === "|") { if (cmd[i + 1] === "|") { i++; end(); } else end(true); continue; }
     if (c === "&") { if (cmd[i - 1] === ">" || cmd[i + 1] === ">") { cur += c; continue; } if (cmd[i + 1] === "&") i++; end(); continue; }
     if (/\s/.test(c)) { word(); continue; }
-    if ((c === ">" || c === "<") && cur && !/^\d?[<>&]*$/.test(cur)) word();
+    if ((c === ">" || c === "<") && cur && (cur.length > 20 || !/^\d?[<>&]*$/.test(cur))) word();
     cur += c;
   }
   end();
   return out;
 }
 
+/** `<<EOF`, `<<-'EOF'`, `<< "END.1"` — not `<<<`, nor what stands between quotes, after a backslash or in a comment (taken first, without a group). */
+const HEREDOC = /"(?:\\.|[^"\\])*"|'[^']*'|\\.|(?<!\S)#.*|(?<!<)<<(?!<)-?[ \t]*(?:"([^"\n]+)"|'([^'\n]+)'|((?:\\.|[^\s;|&<>()"'\\])+))/g;
+interface Text { line: string; body: string; /** The shell fills in nothing in it. */ plain: boolean }
+
 /** A command line without the texts given in it (`<<EOF … EOF`), and each of them with the line that takes it. */
-function heredocs(cmd: string): { cmd: string; docs: { line: string; body: string }[] } {
+function heredocs(cmd: string): { cmd: string; docs: Text[] } {
   if (!cmd.includes("<<")) return { cmd, docs: [] };
-  const lines = cmd.split("\n"), kept: string[] = [], docs: { line: string; body: string }[] = [];
+  const lines = cmd.split("\n"), kept: string[] = [], docs: Text[] = [];
+  const last = new Map(lines.map((l, i) => [l.trim(), i]));
   for (let i = 0; i < lines.length; i++) {
-    kept.push(lines[i]);
-    for (const m of lines[i].matchAll(/<<(?!<)-?\s*(["']?)([\w-]+)\1/g)) {
+    const line = lines[i];
+    kept.push(line);
+    if (line.includes("<<")) for (const m of line.matchAll(HEREDOC)) {
+      const end = (m[1] ?? m[2] ?? m[3]?.replace(/\\/g, ""))?.trim();
+      if (!end || (last.get(end) ?? -1) <= i) continue; // no such end: what follows stays part of the command
       const from = i + 1;
-      while (i + 1 < lines.length && lines[i + 1].trim() !== m[2]) i++;
-      docs.push({ line: kept.at(-1)!, body: lines.slice(from, i + 1).join("\n") });
+      while (lines[i + 1].trim() !== end) i++;
+      docs.push({ line, body: lines.slice(from, i + 1).join("\n"), plain: !m[3] || m[3].includes("\\") });
       i++;
     }
   }
   return { cmd: kept.join("\n"), docs };
 }
 
+/** The line only writes its text down (or prints it). */
+const WRITES = /^(?:[^|;&]*(?:&&|;))*\s*(?:(?:sudo|doas)\s+(?:-\w+\s+(?:\w[\w-]*\s+)?)*)?(?:cat|tee)\b[^|;&(]*$/;
+/** They run nothing of what a file says. */
+const INERT = new Set("cat tee cd pushd popd ls du df stat file test [ mkdir touch echo printf head tail wc grep diff chmod chown pwd date true sleep export git".split(" "));
+/** They run files the command does not name (a script that calls another, a Makefile, a Dockerfile). */
+const RUNS_ANY = /^(?:(?:ba|z|da)?sh|eval|source|\.|make|just|npm|pnpm|yarn|bun|npx|docker|docker-compose|podman|run-parts|parallel|xargs)$/;
+/** Whether the rest of a command may run one of the files it wrote (`cat > a.sh <<EOF … EOF`, then `bash a.sh` or `mysql < a.sql`). */
+function mayRun(cmd: string, lines: Iterable<string>): boolean {
+  const files = [...lines].flatMap((l) => program(statements(l).at(-1)?.words ?? []).slice(1)).map((w) => w.replace(/^[\d&]*[<>]*/, "").split("/").pop()!).filter((w) => w && !w.startsWith("-"));
+  let fed = false;
+  return statements(cmd).some((s) => {
+    const w = program(s.words), prog = w[0]?.split("/").pop() ?? "";
+    const named = fed || s.words.some((x) => files.some((f) => x.includes(f)));
+    fed = s.piped && named;
+    return !INERT.has(prog) && (named || RUNS_ANY.test(prog) || s.words.some((x) => x.includes("*") || x.includes(FILLED)));
+  });
+}
+
 /**
  * A command without the texts it only writes to a file (`cat > page.html <<'EOF' … EOF`): the shell runs nothing of them.
- * What another program takes (`bash <<EOF`, `cat <<EOF | sh`), or what the shell fills in first (`$(…)`), stays.
+ * What another program takes (`bash <<EOF`, `cat <<EOF | sh`), what the shell fills in first (`$(…)`), and what the rest
+ * of the command may run, stays.
  */
 export function withoutFileTexts(command: string): string {
   const { cmd, docs } = heredocs(command);
-  const runs = docs.filter(({ line, body }) => !/^(?:[^|;&]*(?:&&|;))*\s*(?:cat|tee)\b[^|;&(]*$/.test(line) || (!/<<-?\s*["']/.test(line) && /\$\(|`/.test(body)));
+  const writes = new Map<string, boolean>(); // each line looked at once, however many texts it takes
+  for (const { line } of docs) if (!writes.has(line)) writes.set(line, WRITES.test(line));
+  const written = [...writes].filter(([, w]) => w).map(([l]) => l);
+  const all = written.length > 30 || cmd.length > 40_000 || (written.length > 0 && mayRun(cmd, written));
+  const runs = all ? docs : docs.filter(({ line, body, plain }) => !writes.get(line) || (!plain && /\$\(|`/.test(body)));
   return [cmd, ...runs.map((d) => d.body)].join("\n");
 }
 
 /** What comes before the program that really runs, each with its options that take a value. */
 const BEFORE: Record<string, string> = { sudo: "ugpCh", doas: "u", timeout: "ks", nice: "n", ionice: "cnp", stdbuf: "ioe", xargs: "InPLdEsa", env: "uC", time: "", nohup: "", setsid: "", exec: "a", command: "", builtin: "", busybox: "", then: "", do: "", else: "", if: "", elif: "", while: "", until: "", "!": "", "{": "" };
 function program(words: string[]): string[] {
-  let w = words;
+  let k = 0;
   for (;;) {
-    if (/^\w+=/.test(w[0] ?? "")) { w = w.slice(1); continue; }
-    const takes = Object.hasOwn(BEFORE, w[0] ?? "") ? BEFORE[w[0]] : undefined;
-    if (takes === undefined || (w[0] === "env" && w.length === 1)) return w;
-    const last = w[0];
-    w = w.slice(1);
-    while (/^-/.test(w[0] ?? "")) w = w.slice(/^-\w$/.test(w[0]) && takes.includes(w[0][1]) ? 2 : 1);
-    if (last === "timeout") w = w.slice(1);
+    const w = words[k] ?? "";
+    if (/^\w+=/.test(w)) { k++; continue; }
+    const takes = Object.hasOwn(BEFORE, w) ? BEFORE[w] : undefined;
+    if (takes === undefined || (w === "env" && k === words.length - 1)) return words.slice(k);
+    k++;
+    while (/^-/.test(words[k] ?? "")) k += /^-\w$/.test(words[k]) && takes.includes(words[k][1]) ? 2 : 1;
+    if (w === "timeout") k++;
   }
 }
 

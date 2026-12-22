@@ -11,6 +11,7 @@ process.env.SESSION_SECRET = "owner-words-test-secret-0123456789";
 process.env.NO_SCHEDULER = "1";
 const { aboutItself, asksFor, makesPage } = await import("../src/agent/ownerwords.js");
 const { among } = await import("../src/agent/taintguard.js");
+const { apiArgs } = await import("../src/agent/apiaction.js");
 const { marksIn, reachedIn } = await import("../src/agent/marks.js");
 const { wantsOnline } = await import("../src/agent/publishwords.js");
 const asks = (t: string) => wantsOnline(t) ?? makesPage(t);
@@ -540,4 +541,9 @@ test("the number a service gives its own things is no one's; an account to pay i
   for (const key of ["account_id", "compte_id", "phone_id", "whatsapp_number_id"]) assert.deepEqual(reached({ [key]: 48213377 }), [], key);
   for (const key of ["account", "compte", "phone", "iban", "destination_account_id", "to_account_id", "recipient_phone_id"]) assert.deepEqual(reached({ [key]: "48213377" }), ["number"], key);
   assert.ok([...marksIn("Écrire à a@b.example")].includes("a@b.example"));
+  // The same, however the call nests them.
+  const called = (body: unknown) => reached(apiArgs({ method: "POST", path: "/invoices", body }));
+  for (const body of [{ beneficiary: { account_id: "998877665544" } }, { payee: { details: { accountId: "998877665544" } } }, { to: { phone_id: "998877665544" } }, { recipients: [{ account_id: "998877665544" }] }, { receiver_account_id: "998877665544" }, { payout_account_id: 998877665544 }, { bank_account_id: "998877665544" }, { phone: { number: "0612345678" } }, { account: { number: "998877665544" } }])
+    assert.deepEqual(called(body), ["number"], JSON.stringify(body));
+  for (const body of [{ account: { id: 48213377 } }, { customer: { account_id: 48213377 } }, { invoice: { number: "20261222" } }, { items: [{ id: 48213377, quantity: 2 }] }]) assert.deepEqual(called(body), [], JSON.stringify(body));
 });

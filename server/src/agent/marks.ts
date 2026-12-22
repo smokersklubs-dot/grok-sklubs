@@ -18,7 +18,7 @@ export function* marksIn(text: string): Generator<string> {
 /** Fields whose number is a person to call, or an account to pay. */
 const REACHES = /(?:^|_)(?:phone|mobile|tel|telephone|msisdn|whatsapp|sms|fax|iban|rib|bic|account|compte)(?:_|$)/;
 /** The number a service gives its own things (account_id: 48213377) is no one's; one that says where money goes still counts. */
-const INTERNAL = /_ids?$/, PAID = /(?:^|_)(?:to|dest|destination|target|recipient|beneficiary|beneficiaire|destinataire|payee|iban|rib)(?:_|$)/;
+const INTERNAL = /_ids?$/, PAID = /(?:^|_)(?:to|dest|destination|target|recipient|receiver|beneficiary|beneficiaire|destinataire|payee|payout|creditor|credit|counterparty|supplier|vendor|bank|external|iban|rib)s?(?:_|$)/;
 /** Fields whose address will be sent something, now or later. */
 const CALLED = /(?:^|_)(?:webhook|hook|callback|forward|redirect|notify|notification|endpoint|target|destination|url_to)(?:_|$)/;
 /** An e-mail address inside a longer text (to=a%40b.example&…), in any script. */

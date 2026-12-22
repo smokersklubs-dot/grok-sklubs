@@ -46,15 +46,19 @@ const NOT_OURS = new Set([QUOTE_ARG, "reply_to_id", "thread_ts"]);
 
 /**
  * What the call carries, laid flat: the fields of its body and its query, nested ones included, and the ids in its path.
- * The same shape as an app action's arguments, so that recipients, amounts and names are found where they are.
+ * The same shape as an app action's arguments, so that recipients, amounts and names are found where they are. A number
+ * or an id keeps the names of what it is in (beneficiary: { account_id } → beneficiary_account_id): alone, it says nothing.
  */
 export function apiArgs(input: Record<string, unknown>): Record<string, unknown> {
   const found = new Map<string, unknown[]>();
-  const add = (key: string, v: unknown, depth: number): void => {
+  const add = (key: string, v: unknown, depth: number, within = ""): void => {
     if (v === undefined || v === null || depth > 5) return;
-    if (Array.isArray(v)) for (const x of v) add(key, x, depth + 1);
-    else if (typeof v === "object") for (const [k, x] of Object.entries(v)) add(snake(k), x, depth + 1);
-    else if (!NOT_OURS.has(key)) found.set(key, [...(found.get(key) ?? []), v]);
+    if (Array.isArray(v)) for (const x of v) add(key, x, depth + 1, within);
+    else if (typeof v === "object") for (const [k, x] of Object.entries(v)) add(snake(k), x, depth + 1, depth ? `${within}${key}_` : "");
+    else if (!NOT_OURS.has(key)) {
+      const name = /(?:^|_)(?:ids?|number|num|no)$/.test(key) ? within + key : key, list = found.get(name);
+      if (list) list.push(v); else found.set(name, [v]);
+    }
   };
   let body = input.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { /* plain text, or a form */ } }
