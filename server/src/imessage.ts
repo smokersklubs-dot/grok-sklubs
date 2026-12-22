@@ -349,13 +349,13 @@ function stopPoll(botId: string) {
 
 /** The service's address as typed, checked: who may use a private one, https on the internet (like Signal). */
 async function serviceOf(raw: string, userId: string): Promise<{ service: string; local: boolean }> {
-  const typed = raw.trim().replace(/\/+$/, "");
+  const typed = raw.trim().replace(/(?<!\/)\/+$/, "");
   const bad = () => new ImessageError("Enter the address of the BlueBubbles service (for example https://my-mac.example.com).");
   if (!typed) throw bad();
   let url: URL;
   try { url = new URL(/^[a-z][\w+.-]*:\/\//i.test(typed) ? typed : `http://${typed}`); } catch { throw bad(); }
   if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) throw bad();
-  const service = `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+  const service = `${url.origin}${url.pathname}`.replace(/(?<!\/)\/+$/, "");
   let local = false;
   try { await assertPublicUrl(url.origin); } catch (err) {
     if (!(err instanceof BlockedAddressError)) throw new ImessageError("Could not reach the iMessage service ({why}).", { why: url.host });

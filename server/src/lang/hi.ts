@@ -2251,6 +2251,7 @@ export const hi: Record<string, string> = {
   "it opens your computer to the network": "यह आपके कंप्यूटर को नेटवर्क के लिए खोलती है",
   "it touches the files that run when your computer or shell starts": "यह उन फ़ाइलों को छूती है जो आपका कंप्यूटर या शेल शुरू होने पर चलती हैं",
   "it works outside your project folders": "यह आपके प्रोजेक्ट फ़ोल्डरों के बाहर काम करती है",
+  "it is too long to be checked": "यह जाँचने के लिए बहुत लंबा है",
   "started in the background (job {job})": "बैकग्राउंड में शुरू हुआ (जॉब {job})",
   "background job {job}": "बैकग्राउंड जॉब {job}",
   "background command stopped": "बैकग्राउंड कमांड रुकी",

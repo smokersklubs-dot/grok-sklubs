@@ -50,7 +50,7 @@ export interface Info {
 type Loaded = { secret: Secret; info: Info };
 
 export const WINDOW_MS = 24 * 60 * 60_000;
-const graphBase = () => (process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v23.0").replace(/\/+$/, "");
+const graphBase = () => (process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v23.0").replace(/(?<!\/)\/+$/, "");
 const load = (botId: string) => channelStore.get<Secret, Info>(botId, "whatsapp_cloud");
 const infoOf = (botId: string) => channelStore.info<Info>(botId, "whatsapp_cloud");
 const patchInfo = (botId: string, change: Partial<Info>) => channelStore.patch<Info>(botId, "whatsapp_cloud", (cur) => ({ ...cur, ...change }));

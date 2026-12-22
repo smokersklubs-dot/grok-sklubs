@@ -100,7 +100,7 @@ export const routineTools: BuiltinTool[] = [
           watch = { kind: "url", target: String(a.watch_url), everyMin };
         } else if (a.watch_file) watch = { kind: "file", target: libraryPath(String(a.watch_file)), everyMin };
         else if (a.watch_folder) {
-          const target = libraryPath(String(a.watch_folder)).replace(/\/+$/, "");
+          const target = libraryPath(String(a.watch_folder)).replace(/(?<!\/)\/+$/, "");
           try { resolveInWorkspace(c.bot.id, target); } catch (err) { return { content: `watch_folder: ${(err as Error).message}.`, isError: true }; }
           watch = { kind: "folder", target, everyMin };
         } else return { content: "A watch needs watch_url, watch_file or watch_folder.", isError: true };

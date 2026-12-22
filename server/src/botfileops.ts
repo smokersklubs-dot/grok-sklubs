@@ -45,7 +45,7 @@ const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex")
 
 function inLib(botId: string, rel: unknown): { rel: string; full: string } {
   if (typeof rel !== "string" || !rel.trim() || rel.length > 1000) throw new OpError(400, "Give the file's path in the bot's files.");
-  const clean = rel.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
+  const clean = rel.replace(/\\/g, "/").replace(/^\/+/, "").replace(/(?<!\/)\/+$/, "");
   if (!clean || clean.split("/").some((s) => s === ".." || s === "." || s === "")) throw new OpError(400, "That path is not allowed.");
   try { return { rel: clean, full: resolveInWorkspace(botId, clean) }; } catch (err) { throw new OpError(400, (err as Error).message); }
 }

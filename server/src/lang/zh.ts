@@ -1773,6 +1773,7 @@ export const zh: Record<string, string> = {
   "it opens your computer to the network": "它会把你的电脑开放到网络",
   "it touches the files that run when your computer or shell starts": "它会改动电脑或 shell 启动时运行的文件",
   "it works outside your project folders": "它在你的项目文件夹之外工作",
+  "it is too long to be checked": "它太长，无法检查",
   "started in the background (job {job})": "已在后台启动（任务 {job}）",
   "background job {job}": "后台任务 {job}",
   "background command stopped": "后台命令已停止",

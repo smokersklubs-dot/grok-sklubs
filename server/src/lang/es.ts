@@ -1773,6 +1773,7 @@ export const es: Record<string, string> = {
   "it opens your computer to the network": "abre tu ordenador a la red",
   "it touches the files that run when your computer or shell starts": "toca los archivos que se ejecutan al arrancar tu ordenador o tu shell",
   "it works outside your project folders": "trabaja fuera de tus carpetas de proyectos",
+  "it is too long to be checked": "es demasiado largo para comprobarlo",
   "started in the background (job {job})": "iniciado en segundo plano (trabajo {job})",
   "background job {job}": "trabajo en segundo plano {job}",
   "background command stopped": "comando en segundo plano detenido",

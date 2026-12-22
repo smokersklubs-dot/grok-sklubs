@@ -39,7 +39,7 @@ async function readOpenRouter(key: string): Promise<{ status: KeyQuotaView["stat
 }
 
 async function readDeepSeek(baseUrl: string, key: string): Promise<{ status: KeyQuotaView["status"]; gauges: QuotaGauge[] }> {
-  const res = await guardedFetch(`${baseUrl.replace(/\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+  const res = await guardedFetch(`${baseUrl.replace(/(?<!\/)\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
   const j = await json(res);
   if (res.status === 401 || res.status === 403) return { status: "refused", gauges: [] };
   if (!res.ok || !Array.isArray(j?.balance_infos)) return { status: "unknown", gauges: [] };

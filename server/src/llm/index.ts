@@ -30,7 +30,7 @@ const providers: LlmProvider[] = [
   // « Mon service » (monservice.ts): the owner's own OpenAI-compatible service, server-wide from .env. Off (and listed
   // nowhere) unless MONSERVICE_BASE_URL, MONSERVICE_API_KEY and MONSERVICE_MODELS are all set.
   new OpenAiCompatProvider({
-    id: MON_SERVICE, label: "Mon service", baseUrl: (process.env.MONSERVICE_BASE_URL ?? "").trim().replace(/\/+$/, ""), apiKeyEnv: "MONSERVICE_API_KEY",
+    id: MON_SERVICE, label: "Mon service", baseUrl: (process.env.MONSERVICE_BASE_URL ?? "").trim().replace(/(?<!\/)\/+$/, ""), apiKeyEnv: "MONSERVICE_API_KEY",
     models: list(process.env.MONSERVICE_MODELS, []), sendsEffort: false,
     apiKey: () => { const k = process.env.MONSERVICE_API_KEY?.trim(); return k && /^https?:\/\//.test(process.env.MONSERVICE_BASE_URL ?? "") && list(process.env.MONSERVICE_MODELS, []).length ? k : null; },
   }),

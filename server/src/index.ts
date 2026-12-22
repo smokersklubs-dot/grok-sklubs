@@ -110,7 +110,7 @@ if (builtIndex) {
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
   // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
-  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) || isWorkPath(c.req.path) ? 200 : 404));
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/(?<!\/)\/+$/, "")) || isWorkPath(c.req.path) ? 200 : 404));
 }
 
 setLookSource((key) => {

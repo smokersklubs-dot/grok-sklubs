@@ -901,6 +901,7 @@ const FR: Record<string, string> = {
   "it installs or removes software for the whole computer": "elle installe ou retire un logiciel pour tout l'ordinateur", "it touches disks": "elle touche aux disques", "it changes file permissions outside the project": "elle change les droits de fichiers hors du projet",
   "it runs a script downloaded from the internet": "elle lance un script téléchargé sur Internet", "it opens your computer to the network": "elle ouvre ton ordinateur au réseau",
   "it touches the files that run when your computer or shell starts": "elle touche aux fichiers lancés au démarrage de l'ordinateur ou du terminal", "it works outside your project folders": "elle travaille hors de tes dossiers de projet",
+  "it is too long to be checked": "elle est trop longue pour être vérifiée",
   "started in the background (job {job})": "lancée en arrière-plan (tâche {job})", "background job {job}": "tâche de fond {job}",
   "background command stopped": "commande de fond arrêtée", "saved login filled": "identifiant enregistré rempli", "code": "code",
   "Allow {bot} to fill the saved {field} of {item} on {device}?": "Autoriser {bot} à remplir le {field} enregistré de {item} sur {device} ?", "fill a saved login on {device}": "remplir un identifiant enregistré sur {device}",

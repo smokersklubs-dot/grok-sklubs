@@ -56,7 +56,7 @@ export function cleanBase(raw: string): { baseUrl: string; host: string } | null
   try { u = new URL(raw.trim()); } catch { return null; }
   if (u.protocol !== "https:" && !(allowHttp() && u.protocol === "http:")) return null;
   if (u.username || u.password || u.search || u.hash) return null;
-  return { baseUrl: `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`, host: u.hostname.toLowerCase() };
+  return { baseUrl: `${u.protocol}//${u.host}${u.pathname.replace(/(?<!\/)\/+$/, "")}`, host: u.hostname.toLowerCase() };
 }
 
 /** Endpoints from the bot's list, or from a small OpenAPI document (its `paths`). Bad entries are dropped. */

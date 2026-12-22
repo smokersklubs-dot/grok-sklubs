@@ -119,7 +119,7 @@ export async function setDelivery(userId: string, taskId: string, o: DeliveryInp
   const t = ownedTask(userId, taskId);
   if (workspacePreparing(taskId)) throw new DeliveryError(409, "The independent workspace is being prepared.");
   if (t.state === "delivering") throw new DeliveryError(409, "This task is being delivered: wait for the end or stop it first.");
-  const repo = String(o.repo ?? "").trim().replace(/^https:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "").toLowerCase();
+  const repo = String(o.repo ?? "").trim().replace(/^https:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/(?<!\/)\/+$/, "").toLowerCase();
   if (!validRepo(repo)) throw new DeliveryError(400, "Give the GitHub repository as owner/name.");
   const folder = cleanFolder(o.folder);
   const base = String(o.base ?? "").trim();

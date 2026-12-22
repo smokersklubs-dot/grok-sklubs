@@ -100,7 +100,7 @@ export function cleanBaseUrl(raw: unknown): string | null {
   try { u = new URL(t); } catch { return null; }
   const httpOk = process.env.ALLOW_PRIVATE_FETCH === "1" || process.env.ALLOW_PRIVATE_FETCH === "true";
   if (!(u.protocol === "https:" || (httpOk && u.protocol === "http:")) || u.username || u.password || u.search || u.hash) return null;
-  return u.toString().replace(/\/+$/, "");
+  return u.toString().replace(/(?<!\/)\/+$/, "");
 }
 
 const toPublic = (r: Row): ApiProvider => ({

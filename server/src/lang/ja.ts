@@ -2251,6 +2251,7 @@ export const ja: Record<string, string> = {
   "it opens your computer to the network": "パソコンをネットワークに開放するため",
   "it touches the files that run when your computer or shell starts": "パソコンやシェルの起動時に実行されるファイルに触れるため",
   "it works outside your project folders": "プロジェクトフォルダの外で動作するため",
+  "it is too long to be checked": "長すぎて確認できないため",
   "started in the background (job {job})": "バックグラウンドで開始しました（ジョブ {job}）",
   "background job {job}": "バックグラウンドジョブ {job}",
   "background command stopped": "バックグラウンドコマンドを停止しました",

@@ -68,7 +68,7 @@ export async function checkKeyCredit(kind: CreditKind, baseUrl: string, key: str
       return { ok: true, remainingUsd: left, known: left !== null };
     }
     if (kind === "deepseek") {
-      const res = await guardedFetch(`${baseUrl.replace(/\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+      const res = await guardedFetch(`${baseUrl.replace(/(?<!\/)\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
       const j = await json(res);
       if (res.status === 401 || res.status === 403) return { ok: false, code: "refused", message: REFUSED };
       if (!res.ok || typeof j?.is_available !== "boolean") return { ok: true, remainingUsd: null, known: false };

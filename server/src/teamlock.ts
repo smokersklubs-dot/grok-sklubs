@@ -41,7 +41,7 @@ export function teamRel(raw: unknown): string | null {
   if (!s || /[\0-\x1f]/.test(s)) return null;
   const n = path.posix.normalize(s);
   if (!n || n === "." || n === ".." || n.startsWith("../") || n === LOCKS_FILE) return null;
-  return n.replace(/\/+$/, "");
+  return n.replace(/(?<!\/)\/+$/, "");
 }
 
 export const fingerprint = (data: string | Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 16);

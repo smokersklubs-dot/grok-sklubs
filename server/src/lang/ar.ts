@@ -2251,6 +2251,7 @@ export const ar: Record<string, string> = {
   "it opens your computer to the network": "يفتح كمبيوترك على الشبكة",
   "it touches the files that run when your computer or shell starts": "يتعامل مع الملفات التي تعمل عند بدء تشغيل كمبيوترك أو الصدفة (shell)",
   "it works outside your project folders": "يعمل خارج مجلدات مشروعك",
+  "it is too long to be checked": "إنه أطول من أن يُفحص",
   "started in the background (job {job})": "بدأ في الخلفية (المهمة {job})",
   "background job {job}": "مهمة الخلفية {job}",
   "background command stopped": "توقف الأمر في الخلفية",

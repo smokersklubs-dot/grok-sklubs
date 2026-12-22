@@ -418,13 +418,13 @@ function stopPoll(botId: string) {
 
 /** The service's address as typed (http://signal-api:8080), checked: who may use a private one, https on the internet. */
 async function serviceOf(raw: string, userId: string): Promise<{ service: string; local: boolean }> {
-  const typed = raw.trim().replace(/\/+$/, "");
+  const typed = raw.trim().replace(/(?<!\/)\/+$/, "");
   const bad = () => new SignalError("Enter the address of the Signal service (for example http://signal-api:8080).");
   if (!typed) throw bad();
   let url: URL;
   try { url = new URL(/^[a-z][\w+.-]*:\/\//i.test(typed) ? typed : `http://${typed}`); } catch { throw bad(); }
   if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) throw bad();
-  const service = `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+  const service = `${url.origin}${url.pathname}`.replace(/(?<!\/)\/+$/, "");
   let local = false;
   try { await assertPublicUrl(url.origin); } catch (err) {
     if (!(err instanceof BlockedAddressError)) throw new SignalError("Could not reach the Signal service ({why}).", { why: url.host });

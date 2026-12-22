@@ -23,7 +23,7 @@ const USAGE = [
 export interface BridgeConfig { base: string; key: string; teamKey: string }
 
 export function bridgeConfigOf(env: Record<string, string | undefined>): BridgeConfig | string {
-  const base = (env.SKLUBOT_URL ?? "").trim().replace(/\/+$/, "");
+  const base = (env.SKLUBOT_URL ?? "").trim().replace(/(?<!\/)\/+$/, "");
   const key = (env.SKLUBOT_API_KEY ?? "").trim();
   const teamKey = (env.SKLUBOT_TEAM_KEY ?? "").trim();
   if (!base) return "SKLUBOT_URL is not set (the server address, e.g. https://bots.example.test).";

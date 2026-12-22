@@ -286,7 +286,7 @@ const EMAIL_GATE_ALLOWED: { method: string; path: RegExp }[] = [
 ];
 /** Whether a held account may call this route (`path` with or without the /api prefix). */
 export function emailGateAllows(method: string, path: string): boolean {
-  const p = path.replace(/^\/api(?=\/)/, "").replace(/\/+$/, "") || "/";
+  const p = path.replace(/^\/api(?=\/)/, "").replace(/(?<!\/)\/+$/, "") || "/";
   const m = method === "HEAD" ? "GET" : method;
   return EMAIL_GATE_ALLOWED.some((r) => (r.method === "*" || r.method === m) && r.path.test(p));
 }

@@ -422,7 +422,7 @@ function stopPoll(botId: string) {
 
 /** The homeserver's client address: the one typed, or the one its /.well-known/matrix/client names. */
 async function discover(raw: string): Promise<string> {
-  const typed = raw.trim().replace(/\/+$/, "");
+  const typed = raw.trim().replace(/(?<!\/)\/+$/, "");
   if (!typed) throw new MatrixError("Enter the homeserver address (for example https://matrix.org).");
   let url: URL;
   try { url = new URL(/^[a-z][\w+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`); } catch { throw new MatrixError("Enter the homeserver address (for example https://matrix.org)."); }
@@ -435,7 +435,7 @@ async function discover(raw: string): Promise<string> {
   }
   const known = await guardedFetch(`${origin}/.well-known/matrix/client`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? firstJson(r) : null)).catch(() => null) as { "m.homeserver"?: { base_url?: string } } | null;
   const found = known?.["m.homeserver"]?.base_url;
-  if (found) { try { const u = new URL(found); if (u.protocol === "https:") { await assertPublicUrl(u.origin); return `${u.origin}${u.pathname}`.replace(/\/+$/, ""); } } catch { /* the address typed */ } }
+  if (found) { try { const u = new URL(found); if (u.protocol === "https:") { await assertPublicUrl(u.origin); return `${u.origin}${u.pathname}`.replace(/(?<!\/)\/+$/, ""); } } catch { /* the address typed */ } }
   return origin;
 }
 

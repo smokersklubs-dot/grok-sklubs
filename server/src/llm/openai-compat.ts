@@ -121,7 +121,7 @@ export class OpenAiCompatProvider implements LlmProvider {
   async postOwn(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const key = this.key();
     if (!key) throw new Error(`${this.label}: no key`);
-    const base = new URL(`${this.opts.baseUrl.replace(/\/+$/, "")}/`);
+    const base = new URL(`${this.opts.baseUrl.replace(/(?<!\/)\/+$/, "")}/`);
     const url = new URL(path, path.startsWith("/") ? base.origin : base);
     if (url.origin !== base.origin) throw new Error(`${this.label}: refused, not its own address`);
     return (this.opts.fetch ?? fetch)(url.toString(), { method: "POST", headers: { ...this.opts.headers, "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify(body), signal });
