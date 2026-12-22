@@ -17,6 +17,7 @@ import { pickLocale } from "./i18n.js";
 import type { Locale } from "./shared.js";
 import { users, type UserRecord } from "./store.js";
 import { amountText, caps as usageCaps, cleanCapInput, operatorCapsOf } from "./usagecaps.js";
+import { registerPageModeration } from "./pagemoderation.js";
 
 /**
  * The hosted mode's routes (hosted.ts). They are always registered — so the route table, and the isolation suite that
@@ -160,6 +161,7 @@ export function registerHostedPrivate(api: Hono<any>) {
     return c.json({ caps: operatorCapsOf(uid), audit: adminLogList(100) });
   }));
 
+  registerPageModeration(api, admin, (c) => actorOf(userOf(c))); // public pages taken down (pagemoderation.ts)
   api.get("/admin/plans", admin((c) => c.json({ plans: plans.list() })));
   api.post("/admin/plans", admin(async (c) => {
     const u = userOf(c);

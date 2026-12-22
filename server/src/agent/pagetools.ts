@@ -2,6 +2,7 @@ import { brandSection } from "../brand-scope.js";
 import { closeSync, readSync } from "node:fs"; import { cdnWarning } from "../cdnintegrity.js"; // L45
 import { emit } from "../bus.js";
 import { openLibraryFile, saveFile } from "../computer.js"; import { currentHtml } from "../pagestore.js"; import { blockedSourcesNote } from "../pagelegacy.js"; // S1, S3
+import { pageBlocked } from "../pagemoderation.js";
 import { invalidInput, validate } from "../artifacts/schema.js"; import { artifactCreateSchema, toolSchema } from "../artifacts/schemas.js"; import { artifactUpdateTool } from "../artifacts/update.js"; // P0-2, P0-3
 import { config as appConfig } from "../config.js";
 import type { ToolSpec } from "../llm/types.js";
@@ -63,6 +64,7 @@ export function publishPage(a: Record<string, unknown>, c: Pick<ToolContext, "bo
   let files;
   try { files = checkFiles(c.user.id, a.files, Buffer.byteLength(html)); } catch (err) { if (err instanceof PageFileError) return { content: `${err.message} Nothing was published.`, isError: true }; throw err; }
   const target = pathOf(c.bot.id, a.name, creatingArtifact);
+  if (pageBlocked(c.bot.id, target)) return { content: "The operator of this service took this page down: its address shows nothing. Nothing was published. Tell the user, who can contact the support of the service.", isError: true };
   const before = pages.forPath(c.bot.id, target, appConfig.publicUrl) ? snapshotOf(c.bot.id, target) : null; // L157 « rien de perdu »
   const rel = saveFile(c.bot.id, target, html);
   const existing = pages.forPath(c.bot.id, rel, appConfig.publicUrl);

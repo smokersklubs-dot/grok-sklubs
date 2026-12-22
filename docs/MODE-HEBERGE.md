@@ -114,6 +114,17 @@ Chaque changement : une ligne au journal d'administration, une au journal du com
 **Suspendu = lecture seule** : connexion, consultation, export, changement de mot de passe / adresse, suppression du
 compte restent possibles ; tout le reste est refusé (403 clair) ; aucun bot ne tourne, les routines sont sautées
 (notées « skipped »), les objectifs se mettent en pause.
+Les tours en cours s'arrêtent, les ordinateurs du compte se mettent en veille et rien ne les rallume (`suspension.ts`).
+Quand c'est l'opérateur qui a suspendu (Administration → Clients), les pages et les liens publics du compte répondent
+aussi 410 ; un retard de paiement ne les coupe pas. Rien n'est supprimé : lever la suspension rend tout.
+
+### Pages publiques des clients (Administration → Pages)
+- Un visiteur qui ouvre la page d'un client dans une fenêtre la voit dans un cadre du service : « Page créée par un
+  utilisateur » et « Signaler » (formulaire `/p/<jeton>/~report`, 5 envois par connexion et par quart d'heure). Pas de
+  cadre pour son auteur connecté, les aperçus de l'application et les pages d'un opérateur (`pagepublic.ts`).
+- Les signalements se lisent dans Administration → Pages ; Surveillance prévient qu'il y en a. Gardés 12 mois au plus.
+- « Retirer la page » coupe toutes ses adresses (410), même après un nouveau lien ou une nouvelle version ; son contenu
+  est gardé, son auteur est prévenu, et « Remettre la page » l'annule. Chaque geste est au journal (`pagemoderation.ts`).
 
 ### Budget IA et coupure
 - Chaque ligne de consommation dit qui paie (`usage.payer`) : `operator` (clés du service, fournisseurs prêtés,
@@ -295,7 +306,9 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 | `POST /api/admin/invites`, `DELETE /api/admin/invites/:inviteId` | opérateurs | liens d'invitation avec offre |
 | `PUT /api/admin/providers/:pid/lend` | opérateurs | prêter un de ses fournisseurs d'API |
 | `POST /api/admin/customers/:uid/reconcile-checkout` | opérateurs | vérifie auprès de Paddle une demande d'abonnement sans réponse connue, puis la ferme ou la garde (journalisé) |
+| `GET /api/admin/pages`, `POST /api/admin/pages/block`, `DELETE /api/admin/pages/block/:id`, `POST /api/admin/pages/reports/:id/done` | opérateurs | pages publiques signalées ou retirées (journalisé) |
 | `GET`, `PUT /api/admin/customers/:uid/caps` | opérateurs | plafonds d'usage du client (journalisés) |
+| `GET`, `POST /p/:token/~report` | public | « Signaler » une page publique d'un client |
 | `/tarifs`, `/pricing`, `/cgu`, `/terms`, `/mentions-legales`, `/legal-notice` | public | pages sans script, CSP stricte |
 
 Inscription : `POST /api/auth/signup` accepte en plus `plan`, `planInvite` et `acceptTerms` (obligatoire en mode

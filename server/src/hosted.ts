@@ -83,6 +83,10 @@ const FR: Record<string, string> = {
   "This plan is not open yet. Choose another plan to create your account.": "Cette offre n'est pas encore ouverte. Choisis une autre offre pour créer ton compte.",
   "This invitation has expired or was already used. Ask for a new one.": "Cette invitation a expiré ou a déjà servi. Demandes-en une nouvelle.",
   "This invitation is for another e-mail address.": "Cette invitation est pour une autre adresse e-mail.",
+  "That page does not exist.": "Cette page n'existe pas.",
+  "The operator of this service took your page “{title}” down: its address no longer shows it. Its content is kept. If you think this is a mistake, contact the support of the service.":
+    "L'exploitant du service a retiré ta page « {title} » : son adresse ne la montre plus. Son contenu est gardé. Si tu penses que c'est une erreur, contacte l'assistance du service.",
+  "Your page “{title}” is back at its address.": "Ta page « {title} » est de nouveau en ligne à son adresse.",
   "No account can be opened with this address. Contact the support of the service.": "Aucun compte ne peut être ouvert avec cette adresse. Contacte l'assistance du service.",
   "Only an operator of this server can do this.": "Seul un opérateur de ce serveur peut faire ça.",
   "Only the owner of this server can do this.": "Seule la personne propriétaire de ce serveur peut faire ça.",

@@ -258,6 +258,9 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO community_items (id, user_id, kind, title, summary, author_label, payload, source_ref, status, hidden_reason, created_at, updated_at) VALUES (?, ?, 'skill', 'Alpha ALPHASECRET', '', '', ?, 'skill:alpha', 'hidden', 'operator', ?, ?)", ids.community, userA, JSON.stringify({ name: "Alpha ALPHASECRET", description: "", body: "ALPHASECRET", extras: {} }), t, t);
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
+  // Public pages (pagemoderation.ts): a report and a page taken down, both for the operators only (a path no page here uses).
+  ins("INSERT INTO page_blocks (id, bot_id, path, title, blocked_at) VALUES ('a_page_block', ?, 'pages/alpha-block.html', 'ALPHASECRET', ?)", ids.bot1, t);
+  ins("INSERT INTO page_reports (id, bot_id, path, title, reason, note, created_at) VALUES ('a_page_report', ?, 'pages/alpha-block.html', 'ALPHASECRET', 'scam', 'ALPHASECRET', ?)", ids.bot1, t);
   // Telephony (telephony/whatsappcloud.ts): A's bot1 has a WhatsApp Business channel, so its real webhook id is tried
   // below without the verify token / signature (written straight to the channel row: nothing reaches Meta).
   const { channelStore } = await import("../src/channelstore.js");
@@ -332,7 +335,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // « Autoriser pour cette conversation »: A's grant (revoking it is the owner's alone).
     "conversation-grants:grantId": "a_convgrant",
     // « Signaler cette réponse » (reports.ts): a report id (only the server's watchers may read or close one).
-    "reports:reportId": "a_report",
+    "reports:reportId": "a_report", "reports:pageReportId": "a_page_report", "block:blockId": "a_page_block",
     // A command's own Stop (commandstop.ts): a command reference (only the bot's owner may stop it; 404 for anyone else).
     "commands:ref": "a_cmdref",
     // « Chantier » (chantierroutes.ts): A's chantier, its card, its task, A's lesson.
@@ -476,7 +479,6 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /native/accounts/:id/signin": { status: 400, body: /does not exist/, why: "looked up among the caller's accounts" },
   "PATCH /native/accounts/:id": { status: 400, body: /does not exist/, why: "looked up among the caller's accounts" },
   "DELETE /memories/:id": { status: 200, body: /^\{"ok":true\}$/, why: "memories.removeOwned(user, id): deletes only the caller's, idempotent" },
-  "DELETE /pages/:token": { status: 200, body: /^\{"ok":true\}$/, why: "pages.remove(user, token): only the caller's, idempotent" },
   "DELETE /connectors/:id": { status: 200, body: /^\{"ok":true\}$/, why: "connectors.remove(user, id): only the caller's, idempotent" },
   // The parameter is a name in the caller's own settings, not an id of someone else's thing.
   "PUT /native/clients/:vendor": { status: 400, body: /client ID/, why: "the caller's own OAuth client for that vendor (validated first)" },

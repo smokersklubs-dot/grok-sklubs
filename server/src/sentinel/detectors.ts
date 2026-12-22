@@ -8,6 +8,7 @@ import { backupStatus, checkDocker } from "../monitor.js";
 import { schedulerBeat } from "../scheduler.js";
 import { mailConfigured } from "../accountmail.js";
 import { turnstileKeys, verificationWanted } from "../publicsignup.js";
+import { pageReports } from "../pagemoderation.js";
 import type { SentinelSeverity, SubscriptionStatus } from "../shared.js";
 import { countSignals } from "./signals.js";
 
@@ -31,6 +32,7 @@ import { countSignals } from "./signals.js";
  *  - backup            last backup failed, or ≥ 2 in-app failures in a row: critical; last success older than 26 h: warn, 72 h: critical
  *  - hosted_budget     hosted mode: customer accounts that spent their month's AI budget: info
  *  - computer_storage  hosted mode: accounts whose computers were turned off over their plan's storage in 24 h (signals): warn
+ *  - page_report       hosted mode: reports about public pages waiting in Administration → Pages: warn
  *  - docker            Linux computers: /_ping through the proxy fails: critical; refused/failed Docker calls in 1 h ≥ 5 warn, ≥ 30 critical
  *  - cost_spike        an account's spend in the last 24 h ≥ 3× its daily average of the 7 days before and ≥ 5 $: warn; ≥ 6× and ≥ 20 $: critical
  *  - login_failures    failed password sign-ins in 15 min: ≥ 20 in all or ≥ 10 from one address warn; ≥ 100 critical
@@ -315,4 +317,12 @@ const scheduler: Detector = {
 };
 
 /** In the order they run (the cheapest and most telling first; the scan stops starting new ones past its time box). */
-export const DETECTORS: Detector[] = [scheduler, diskLow, queueStuck, backup, errorRate, loginFailures, turnFailures, engineWatch, toolErrors, routineFailures, connectorAuth, costSpike, hostedBudget, computerStorage, publicSignup, docker];
+const pageReport: Detector = {
+  name: "page_report",
+  run() {
+    const n = hostedMode() ? pageReports.openCount() : 0;
+    return n ? [{ fingerprint: "page_report", kind: "page_report", severity: "warn", count: n, params: { n } }] : [];
+  },
+};
+
+export const DETECTORS: Detector[] = [scheduler, diskLow, queueStuck, backup, errorRate, loginFailures, turnFailures, engineWatch, toolErrors, routineFailures, connectorAuth, costSpike, hostedBudget, computerStorage, pageReport, publicSignup, docker];

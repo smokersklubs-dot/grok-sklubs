@@ -255,7 +255,7 @@ const startSession = (c: Context, userId: string, via?: string) => startSessionO
 /** Routes outside /api. */
 export const site = new Hono();
 // Pages published by bots, in a sandbox (their scripts run as a stranger to this site): pageroutes.ts, pagefiles.ts.
-registerPageSite(site);
+registerPageSite(site, { throttle, clientIp });
 
 /** The apps' privacy policy (stores and visitors read it without a session): French and English. */
 site.get("/confidentialite", (c) => c.html(privacyPage("fr"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
@@ -1384,7 +1384,7 @@ api.patch("/pages/:token", async (c) => {
   return c.json({ ok: true });
 });
 api.delete("/pages/:token", (c) => {
-  pages.remove(c.get("user").id, c.req.param("token"));
+  if (!Number(pages.remove(c.get("user").id, c.req.param("token")).changes)) fail(404, "That page does not exist.");
   emit(c.get("user").id, { type: "pages" });
   return c.json({ ok: true });
 });

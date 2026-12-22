@@ -74,6 +74,9 @@ const SENTINEL_FR: Record<string, string> = {
   "Nothing urgent: offer a top-up or another plan (Settings → Administration).": "Rien d'urgent : propose une recharge ou un autre forfait (Réglages → Administration).",
   "Computers over their plan's storage": "Ordinateurs au-delà du stockage de leur offre",
   "{n} account(s) went over their plan's storage in the last 24 hours: their computers were turned off, nothing was deleted.": "{n} compte(s) ont dépassé le stockage de leur offre ces dernières 24 heures : leurs ordinateurs ont été éteints, rien n'a été supprimé.",
+  "Public pages were reported": "Des pages publiques ont été signalées",
+  "{n} report(s) about public pages wait for your decision.": "{n} signalement(s) sur des pages publiques attendent ta décision.",
+  "Settings → Administration → Pages: read each report, open the page, take it down if needed, then mark the report as handled.": "Réglages → Administration → Pages : lis chaque signalement, ouvre la page, retire-la si besoin, puis marque le signalement comme traité.",
   "Settings → Administration: the log names each account. If one does it again and again, write to it, change its plan or suspend it.": "Réglages → Administration : le journal nomme chaque compte. Si l'un d'eux recommence, écris-lui, change son offre ou suspends-le.",
   "Docker does not answer": "Docker ne répond pas",
   "The Docker engine (through Sklubot's proxy) does not answer ({code}): the bots' computers cannot start.": "Le moteur Docker (via le proxy de Sklubot) ne répond pas ({code}) : les ordinateurs des bots ne peuvent pas démarrer.",
@@ -224,6 +227,11 @@ const T: Record<string, Entry> = {
     explain: "{n} account(s) spent their whole AI budget for the month: their bots wait on your keys.",
     fix: "Nothing urgent: offer a top-up or another plan (Settings → Administration).",
   },
+  page_report: {
+    title: "Public pages were reported",
+    explain: "{n} report(s) about public pages wait for your decision.",
+    fix: "Settings → Administration → Pages: read each report, open the page, take it down if needed, then mark the report as handled.",
+  },
   computer_storage: {
     title: "Computers over their plan's storage",
     explain: "{n} account(s) went over their plan's storage in the last 24 hours: their computers were turned off, nothing was deleted.",
@@ -331,7 +339,7 @@ export function linkFor(kind: string): SentinelLink | null {
     case "connector_auth": return { kind: "settings", section: "connectors" };
     case "backup": return { kind: "settings", section: "account" };
     case "cost_spike": return { kind: "settings", section: "usage" };
-    case "hosted_budget": case "computer_storage": return { kind: "settings", section: "admin" };
+    case "hosted_budget": case "computer_storage": case "page_report": return { kind: "settings", section: "admin" };
     case "public_signup": return { kind: "settings", section: "account" };
     case "disk_low": case "docker": case "queue_stuck": case "scheduler": case "error_rate": case "login_failures": case "engine_watch": return { kind: "health" };
     default: return null;
