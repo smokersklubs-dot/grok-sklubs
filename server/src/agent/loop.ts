@@ -49,7 +49,7 @@ import { accounts as nativeAccounts } from "../native/accounts.js";
 import { onlyPhones, devices as relayDevices } from "../relay.js";
 /** "My computer" tools a phone cannot serve (relay protocol 1.2): hidden when every linked device is a phone. */
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
-import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
+import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, simpleCause, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
 import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint, settleCutApprovals } from "./restartguard.js";
@@ -1071,17 +1071,17 @@ async function modelLoop(turn: Turn) {
         if (attempt === 0 && wait !== null && !freeRelay) warmBackups(turn.user, chain.slice(at + 1));
         if (wait !== null) {
           attempt++;
-          setLive(turn.user.id, bot.id, { caption: tr(loc, "{model} failed ({detail}). New try {n}/{max} in {s} s…", { model: modelLabel(turn.modelRef, turn.user.id), detail: errorDetail(err), n: attempt, max: retryBudget(err, rel.maxRetries), s: Math.max(1, Math.round(wait / 1000)) }) }); // nod item 3
+          setLive(turn.user.id, bot.id, { caption: tr(loc, "{model} failed ({detail}). New try {n}/{max} in {s} s…", { model: modelLabel(`${provider.id}:${model}`, turn.user.id), detail: simpleCause(loc, err), n: attempt, max: retryBudget(err, rel.maxRetries), s: Math.max(1, Math.round(wait / 1000)) }) }); // nod item 3
           await sleep(wait, turn.signal);
           continue;
         }
         // Out of tries, or an error another try would not fix: on to the next model in the chain, if any.
         const ni = freeRelay ? (largerAfterOverflow >= 0 ? largerAfterOverflow : freeIndex) : nextBackupIndex(chain, at, turn.user.id, turnHasImages(turn)), next = chain[ni];
         if (!next) { stream.finish(); throw err; }
-        const from = turn.modelRef;
+        const from = turn.modelRef, called = modelLabel(`${provider.id}:${model}`, turn.user.id); // the model really called: `from` may name one this server does not have
         takeBackup(ni);
         attempt = 0; overflowRetried = false;
-        if (freeRelay || !restAndTell(bot, turn.thread, loc, main, from, next, err)) rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: modelLabel(from, turn.user.id), detail: errorDetail(err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
+        if (freeRelay || !restAndTell(bot, turn.thread, loc, main, from, next, err)) rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: called, detail: simpleCause(loc, err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
         audit(turn.user.id, "system", `${bot.name}: ${from} failed (${errorDetail(err)}), switched to ${next}`, bot.id);
         noteFallback(bot, err, from, next, turn.thread);
       }
