@@ -330,7 +330,8 @@ function findScripts(command, platform = process.platform, depth = 0) {
  */
 const DESTRUCTIVE_COMMAND = [
   /(^|[;&|(`]|\$\()\s*(sudo\s+)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|dd|truncate|del|erase|rd|format|remove-item|srm)\b/i,
-  /\bgit\s+(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
+  /(^|[;&|(`{\n]|\$\(|[\s;&|(`{](then|do|else|xargs|-exec(dir)?|exec|command|env|time|nohup|nice|sudo|doas|busybox)\s|\s-l?c\s+["'])[ \t]*((then|do|else|xargs|exec|command|env|time|nohup|nice|sudo|doas|busybox|\w+=\S*|-u[ \t]+[\w-]+|-\S+|\d+)[ \t]+){0,6}(([\w.~-]*\/)+|\\)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|srm)(?=\s|$)/i,
+  /\bgit\s+(-\S+\s+(\S+\s+)?){0,4}(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
   /\b(drop\s+(table|database|schema)|delete\s+from|truncate\s+table)\b/i,
   /\bcurl\b[^;&|]*\s-X\s*DELETE\b/i,
   /\bfind\b[^;&|]*\s-delete\b/i,

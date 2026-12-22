@@ -121,34 +121,36 @@ export async function* tarStream(entries: AsyncIterable<TarEntry> | Iterable<Tar
         (stats.missed ??= []).push(e.name); continue;
       }
     }
-    try { yield entryHeader(e); } catch (err) { await opened?.close(); throw err; }
-    if (e.type !== "file") continue;
-    const h = createHash("sha256");
-    let sent = 0;
-    if (e.data) { h.update(e.data); sent = e.data.length; if (e.data.length) yield e.data; }
-    else if (e.source && (e.size ?? 0) > 0) {
-      const want = e.size ?? 0;
-      const rs = opened?.createReadStream({ start: 0, end: want - 1, highWaterMark: 256 * 1024 }); // null: zero-filled below
-      try {
-        for await (const chunk of (rs ?? []) as AsyncIterable<Buffer>) {
-          signal?.throwIfAborted();
-          const c = sent + chunk.length > want ? chunk.subarray(0, want - sent) : chunk;
-          sent += c.length; h.update(c);
-          yield c;
-          if (sent >= want) break;
+    try { // the file is closed wherever this stops, also when the reader goes away between two blocks
+      yield entryHeader(e);
+      if (e.type !== "file") continue;
+      const h = createHash("sha256");
+      let sent = 0;
+      if (e.data) { h.update(e.data); sent = e.data.length; if (e.data.length) yield e.data; }
+      else if (e.source && (e.size ?? 0) > 0) {
+        const want = e.size ?? 0;
+        const rs = opened?.createReadStream({ start: 0, end: want - 1, highWaterMark: 256 * 1024 }); // null: zero-filled below
+        try {
+          for await (const chunk of (rs ?? []) as AsyncIterable<Buffer>) {
+            signal?.throwIfAborted();
+            const c = sent + chunk.length > want ? chunk.subarray(0, want - sent) : chunk;
+            sent += c.length; h.update(c);
+            yield c;
+            if (sent >= want) break;
+          }
+        } catch (err) { throw named(err, e); } finally { rs?.destroy(); }
+        if (sent < want) {
+          stats.changed.push(e.name);
+          let left = want - sent;
+          const zero = Buffer.alloc(Math.min(left, 256 * 1024));
+          while (left > 0) { const z = left >= zero.length ? zero : zero.subarray(0, left); h.update(z); left -= z.length; sent += z.length; yield z; }
         }
-      } catch (err) { throw named(err, e); } finally { rs?.destroy(); }
-      if (sent < want) {
-        stats.changed.push(e.name);
-        let left = want - sent;
-        const zero = Buffer.alloc(Math.min(left, 256 * 1024));
-        while (left > 0) { const z = left >= zero.length ? zero : zero.subarray(0, left); h.update(z); left -= z.length; sent += z.length; yield z; }
       }
-    }
-    const p = pad(sent);
-    if (p) yield p;
-    stats.files++; stats.bytes += sent;
-    onFile?.(e.name, h.digest("hex"), sent);
+      const p = pad(sent);
+      if (p) yield p;
+      stats.files++; stats.bytes += sent;
+      onFile?.(e.name, h.digest("hex"), sent);
+    } finally { await opened?.close().catch(() => undefined); }
   }
   yield Buffer.alloc(BLOCK * 2);
 }

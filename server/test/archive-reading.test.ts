@@ -261,3 +261,18 @@ test("a file past the size an old tar header can hold keeps its exact size", asy
   await assert.rejects(pipeline(Readable.from([entryHeader({ name: "data/enorme.bin", type: "file", mode: 0o644, mtime: 0, size })]), tarReader({ entry(e) { seen = e.size; } })), /truncated/);
   assert.equal(seen, size);
 });
+
+test("a file opened for an archive is closed when the reading stops at its header, in its bytes, or on an error", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "sklubot-tar-open-")), file = path.join(dir, "gros.bin");
+  writeFileSync(file, Buffer.alloc(2_000_000, 1));
+  const open = () => readdirSync("/proc/self/fd").filter((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`) === file; } catch { return false; } }).length;
+  const entry = () => [{ name: "gros.bin", type: "file" as const, mode: 0o600, mtime: 0, size: 2_000_000, source: file }];
+  for (const blocks of [1, 2, 3]) for (let i = 0; i < 5; i++) {
+    let seen = 0;
+    for await (const _ of tarStream(entry(), { files: 0, bytes: 0, changed: [] })) if (++seen === blocks) break;
+  }
+  const stop = new AbortController();
+  await assert.rejects(async () => { for await (const _ of tarStream(entry(), { files: 0, bytes: 0, changed: [] }, undefined, stop.signal)) stop.abort(); });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(open(), 0);
+});

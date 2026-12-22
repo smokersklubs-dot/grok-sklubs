@@ -78,7 +78,13 @@ test("the work a restart cut off is picked up once the guard watches, and a serv
   const start = readFileSync(path.resolve(import.meta.dirname, "..", "src", "index.ts"), "utf8");
   const at = (call: string) => { const i = start.indexOf(call); assert.ok(i > 0 && start.indexOf(call, i + 1) < 0, `${call} once`); return i; };
   assert.ok(at("serve({ fetch") < at("startFreezeGuard();"));
-  for (const work of ["recoverInterruptedTurns();", "recoverUnconfirmedAsks();", "startResearchWorker();"]) assert.ok(at("startFreezeGuard();") < at(work), work);
+  // Each part on its own (startapart.ts), all of them after the guard, and nowhere else.
+  const list = /for \(const start of \[([^\]]+)\]\)\s+startApart\(start\);/.exec(start);
+  assert.ok(list && at("startFreezeGuard();") < list.index);
+  for (const work of ["recoverInterruptedTurns", "recoverUnconfirmedAsks", "startResearchWorker"]) {
+    assert.ok(list[1].split(/,\s*/).includes(work), work);
+    assert.ok(!start.includes(`${work}(`), `${work}: started once`);
+  }
   const s = await launch("none", { FREEZE_RESTART_SEC: "" });
   for (let i = 0; i < 40 && !/\[freeze guard\]/.test(s.log); i++) await pause(100);
   assert.match(s.log, /\[freeze guard\] off: FREEZE_RESTART_SEC is not set/);

@@ -1,6 +1,8 @@
 import { committingKind, seenTarget } from "./bind.js";
 import { apiAction } from "./apiaction.js";
 import { actionKind, normalize } from "./grounding.js";
+import { staysPrivate } from "./pagepath.js";
+import { withoutFileTexts } from "./shellsend.js";
 import type { Turn } from "./loop.js";
 
 /**
@@ -41,11 +43,14 @@ const COMMIT_WORDS = ["confirmer", "valider", "soumettre", "signer", "confirm", 
 
 /**
  * Shell commands that delete or overwrite for good. Matched as whole commands (at the start, or after ; & | ( or `),
- * so "firmware" or "--format" do not count. A heuristic: it adds a warning, it never lets a command through.
+ * so "firmware" or "--format" do not count. A heuristic: it adds a warning, it never lets a command through. The second
+ * line is for the words that mean nothing else (rm, shred…), wherever a shell takes a command: a line of its own, after
+ * then, do, xargs, -exec, sudo -n…, in sh -c "…", or by its path (/bin/rm).
  */
 export const DESTRUCTIVE_COMMAND = [ // also the base of the Relais command floor (relayguard.ts, companion guard.js)
   /(^|[;&|(`]|\$\()\s*(sudo\s+)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|dd|truncate|del|erase|rd|format|remove-item|srm)\b/i,
-  /\bgit\s+(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
+  /(^|[;&|(`{\n]|\$\(|[\s;&|(`{](then|do|else|xargs|-exec(dir)?|exec|command|env|time|nohup|nice|sudo|doas|busybox)\s|\s-l?c\s+["'])[ \t]*((then|do|else|xargs|exec|command|env|time|nohup|nice|sudo|doas|busybox|\w+=\S*|-u[ \t]+[\w-]+|-\S+|\d+)[ \t]+){0,6}(([\w.~-]*\/)+|\\)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|srm)(?=\s|$)/i,
+  /\bgit\s+(-\S+\s+(\S+\s+)?){0,4}(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
   /\b(drop\s+(table|database|schema)|delete\s+from|truncate\s+table)\b/i,
   /\bcurl\b[^;&|]*\s-X\s*DELETE\b/i,
   /\bfind\b[^;&|]*\s-delete\b/i,
@@ -56,11 +61,14 @@ const forcedBranchDelete = (command: string) => command.split(/[;&|]/).some((par
   if (at < 0) return false;
   const flags = part.slice(at).split(/\s+/).slice(2);
   const has = (re: RegExp) => flags.some((f) => re.test(f));
-  return has(/^-[a-zA-Z]*D[a-zA-Z]*\b/) || (has(/^(?:--delete|-d)\b/) && has(/^(?:--force|-f)\b/));
+  return has(/^-[a-zA-Z]*D[a-zA-Z]*\b/) || (has(/^(?:--delete\b|-[a-zA-Z]*d)/) && has(/^(?:--force\b|-[a-zA-Z]*f)/));
 });
 /** Longer than any command a person would check: it counts as one that deletes, rather than holding the server while it is read. */
 const LONG_COMMAND = 40_000;
-export const destructiveCommand = (command: string) => command.length > LONG_COMMAND || DESTRUCTIVE_COMMAND.some((re) => re.test(command)) || forcedBranchDelete(command);
+export const destructiveCommand = (whole: string): boolean => {
+  const command = withoutFileTexts(whole); // a page or a script it writes down is not what it runs
+  return command.length > LONG_COMMAND || DESTRUCTIVE_COMMAND.some((re) => re.test(command)) || forcedBranchDelete(command);
+};
 
 /** The irreversibility of a name-described action (a built-in app action, a connector tool, an API path). */
 function byName(name: string): Irreversible | null {
@@ -73,7 +81,7 @@ function byName(name: string): Irreversible | null {
   }
 }
 
-export function irreversibility(turn: Pick<Turn, "builtin" | "remote"> & Partial<Pick<Turn, "user">>, name: string, input: Record<string, unknown> = {}): Irreversible | null {
+export function irreversibility(turn: Pick<Turn, "builtin" | "remote"> & Partial<Pick<Turn, "user" | "bot">>, name: string, input: Record<string, unknown> = {}): Irreversible | null {
   if (name === "screen_click" || name === "element_click") {
     const seen = seenTarget(input);
     const kind = seen ? committingKind(seen.label) : null;
@@ -106,7 +114,7 @@ export function irreversibility(turn: Pick<Turn, "builtin" | "remote"> & Partial
     case "sms_send": case "whatsapp_send": return of("send");
     case "card_fill": return of("pay");
     case "routine_delete": return of("delete");
-    case "page_publish": return input.visibility === "private" ? null : of("publish");
+    case "page_publish": return (turn.bot ? staysPrivate(turn.bot.id, input) : input.visibility === "private") ? null : of("publish");
     case "api_send":
       // DELETE deletes; a POST is judged by its path (/messages/send, /payments…); PUT and PATCH edit what exists (apiaction.ts).
       return byName(apiAction(input, turn.user?.id));

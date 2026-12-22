@@ -717,7 +717,8 @@ export const paused = {
   get<T>(botId: string): T | null {
     const k = laneDbKey(botId);
     const r = k.includes("~") ? q.get<{ state: string }>("SELECT state FROM lane_paused WHERE lane = ?", k) : q.get<{ state: string }>("SELECT state FROM paused WHERE bot_id = ?", k);
-    return r ? (JSON.parse(r.state) as T) : null;
+    // An unreadable line holds nothing to resume: that bot goes on, and the others are recovered as usual.
+    try { return r ? (JSON.parse(r.state) as T) : null; } catch (err) { console.error(`[paused] ${k}: unreadable, left aside:`, (err as Error).message); return null; }
   },
   set: (botId: string, state: unknown) => {
     const k = laneDbKey(botId);

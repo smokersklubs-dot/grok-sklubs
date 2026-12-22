@@ -109,6 +109,11 @@ test("audit 14: a routine's stop reason is a sentence in the reader's language w
     assert.match(r.text, fr, raw);
     assert.ok(!r.text.includes(raw), "never the raw English");
   }
+  for (const [raw, whose] of [
+    ["the bot's computer disk is full", /disque de l'ordinateur du bot/], ["not enough space on the bot's computer", /disque de l'ordinateur du bot/],
+    ["could not create the computer: failed to copy files: /var/lib/docker/overlay2: no space left on device", /serveur n'a plus de place/],
+    ["could not wake the computer: mkdir /data/workspaces/b1: permission denied", /^(?!.*disque)/s], ["the computer lost its namespace", /^(?!.*disque)/s],
+  ] as const) assert.match(stopReasonText("fr", raw).text, whose, raw);
   assert.equal(stopReasonText("fr", "timed out").detail, "");
   assert.match(stopReasonText("es", "timed out").text, /tiempo límite/);
   assert.match(stopReasonText("en", "stalled").text, /stopped making progress/);

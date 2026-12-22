@@ -12,7 +12,7 @@ import { bots, pages, randomToken, rows } from "../store.js";
 import { withPageCheck } from "../pagecheck.js"; import { afterHead } from "../pagewebgl.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
 import type { BuiltinTool, ToolContext } from "./tools.js";
-import { editChanges, pageChangeGate } from "./onlinewrites.js";
+import { editChanges, pageChangeGate } from "./onlinewrites.js"; import { pathOf } from "./pagepath.js"; export { pathOf };
 import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a published page/artifact joins the turn's mission
 import { changedPage, pageUnchanged } from "../artifacts/revision.js";
 
@@ -26,12 +26,6 @@ const obj = (properties: Record<string, unknown>, required: string[] = []): Tool
 const str = (description: string) => ({ type: "string", description });
 const version = { type: "integer", minimum: 1, description: "Pass the version returned by page_source to reject a stale read or edit." };
 const tool = (name: string, description: string, schema: ToolSpec["inputSchema"], rest: Omit<BuiltinTool, "spec">): BuiltinTool => ({ spec: { name, description, inputSchema: schema }, ...rest });
-export function pathOf(botId: string, name: unknown, creatingArtifact = false): string {
-  const slug = String(name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60) || "page";
-  const artifactPath = `artifacts/${slug}.html`;
-  if (creatingArtifact || (slug.startsWith("artifact-") && pages.forPath(botId, artifactPath, appConfig.publicUrl))) return artifactPath;
-  return `pages/${slug}.html`;
-}
 const EXTS = Object.keys(FILE_EXT).map((e) => `.${e}`).join(", ");
 
 const fileSchema = { type: "array", description: `Optional text files next to the HTML: [{"path": "css/site.css", "content": "…"}] (${EXTS}; 20 files, 1 MB each, 5 MB in all at most; less on a free plan)`, items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } };

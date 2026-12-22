@@ -52,9 +52,10 @@ const FIXED: Record<string, string> = {
 /** Raw provider and system errors, read by their usual words (any provider, any language of the error). */
 const RAW: Array<[RegExp, string]> = [
   [/no model provider|no (ai )?model (is )?(configured|connected)|_API_KEY|model unavailable/i, "no AI model is connected. Connect one in Settings → Models, then run it again."],
-  // SQLite's own words are always about the server's database; « no space left » does not say whose disk it was.
-  [/database or disk is full|server's disk is (almost )?full/i, "the server has no free disk space left. Tell the person who runs it, then run the routine again."],
-  [/computer\b.{0,60}(disk|space)|(disk|space)\b.{0,60}\bcomputer/i, "the bot's computer has no free disk space left. Free some space (Surveillance), then run it again."],
+  // SQLite's own words are always about the server's database, and a computer that cannot even be made or woken lacks
+  // room on the server (its image, its container); « no space left » alone does not say whose disk it was.
+  [/database or disk is full|server's disk is (almost )?full|could not (create|wake|start) (the|its|my) computer\b.*?(no space left|ENOSPC|EDQUOT)/is, "the server has no free disk space left. Tell the person who runs it, then run the routine again."],
+  [/\bcomputer\b.{0,60}\b(disk (is )?(almost )?full|(no|not enough) (free |disk )*space|out of (disk )?space|ENOSPC)\b|\b(disk (is )?(almost )?full|(no|not enough) (free |disk )*space|out of (disk )?space|ENOSPC)\b.{0,60}\bcomputer\b/i, "the bot's computer has no free disk space left. Free some space (Surveillance), then run it again."],
   [/ENOSPC|EDQUOT|no space left|disk (is )?full|quota exceeded on the disk|disk quota/i, "the disk is full. Free some space (Surveillance) or tell the person who runs this server, then run it again."],
   [/\b(401|403)\b|unauthori[sz]ed|forbidden|invalid[^.]{0,20}(api[ _-]?)?key|authentication|not signed in|login (is )?required/i, "the AI model refused the key or the sign-in. Check it in Settings → Models."],
   [/\b429\b|rate.?limit|quota|usage limit|insufficient|credit|billing|payment required|\b402\b/i, "the AI model's usage limit or credit was reached. Wait a little or add credit, then run it again."],

@@ -239,6 +239,19 @@ test("restart with two lanes running: each is picked back up in its own thread",
   assert.equal(activeTurns.leftover().filter((m) => m.bot_id.startsWith(bot.id)).length, 0);
 });
 
+test("restart: a paused turn that cannot be read does not keep the other bots from being picked up", async () => {
+  const broken = await fresh("Hugo"), bot = await fresh("Inès"), log = console.error, told: string[] = [];
+  q.run("INSERT INTO paused (bot_id, state) VALUES (?, ?)", broken.id, "{illisible");
+  const id = botQueue.add(bot.id, { kind: "user", text: "travail d'Inès" })!;
+  botQueue.start(id); activeTurns.begin(broken.id); activeTurns.begin(bot.id);
+  console.error = (...a: unknown[]) => { told.push(a.join(" ")); };
+  try { loop.recoverInterruptedTurns(); } finally { console.error = log; }
+  await until(() => botQueue.status(id) === "done", "Inès goes on");
+  assert.ok(told.some((t) => t.includes(broken.id) && /unreadable/.test(t)));
+  q.run("DELETE FROM paused WHERE bot_id = ?", broken.id);
+  await idle(bot.id); await idle(broken.id);
+});
+
 test("isolation: each lane sees only its own state; the live state lists the tasks; usage counts every lane", async () => {
   const m = new LaneMap<string>();
   m.set("bot_x", "main");

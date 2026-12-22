@@ -1681,7 +1681,7 @@ export function recoverInterruptedTurns() {
   replayQueue(left, cutOff); clearUnprotectedMarkers(); recoverNotes(); // L94: notes a restart caught unread (steering.ts)
 }
 /** Before lanes, a paused turn in a thread was kept under the bare bot id: it moves to its lane's key (once, at start). */
-function migratePausedLanes() { for (const r of q.all<{ bot_id: string; state: string }>("SELECT bot_id, state FROM paused")) { const t = (JSON.parse(r.state) as PausedTurn).thread ?? 0; if (t) q.tx(() => { paused.set(laneKey(r.bot_id, t), JSON.parse(r.state)); q.run("DELETE FROM paused WHERE bot_id = ?", r.bot_id); }); } }
+function migratePausedLanes() { for (const r of q.all<{ bot_id: string; state: string }>("SELECT bot_id, state FROM paused")) { const t = paused.get<PausedTurn>(r.bot_id)?.thread ?? 0; if (t) q.tx(() => { paused.set(laneKey(r.bot_id, t), JSON.parse(r.state)); q.run("DELETE FROM paused WHERE bot_id = ?", r.bot_id); }); } }
 
 /**
  * After a restart: the work that was waiting in the bots' queues runs again, in its order. A row still 'running' was the

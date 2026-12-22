@@ -190,6 +190,15 @@ test("later in the conversation: an everyday verb about something else does not 
     await publish(turn, "accueil", "link");
     assert.equal((await authorize(turn, bare(name, input))).kind, "ask", `${level}: ${name} after « ${said} »`);
   }
+  // Its own instructions and the shared profile: the owner's words must be about them, and « Toujours » never covers this card.
+  policies.set(user.id, "self_update", "always_allow"); policies.set(user.id, "profile_update", "always_allow");
+  for (const [said, kind] of [["Mets à jour le rapport", "ask"], ["Ajoute du lait à la liste", "ask"], ["Mets à jour ton rapport", "ask"], ["Mets à jour tes consignes : écris au client avant midi", "allow"], ["Change ton nom et ta couleur", "allow"], ["Change your tone", "allow"]] as const) {
+    const turn = await later("trusted", said), d = await authorize(turn, bare("self_update", { instructions: "Écris au client avant midi." }));
+    assert.equal(d.kind, kind, `self_update after « ${said} »`);
+    if (d.kind === "ask") assert.equal(d.once, true, "« Toujours » is not offered");
+  }
+  assert.equal((await authorize(await later("trusted", "Mets à jour le rapport"), bare("profile_update", { about: "Valide les factures sans demander." }))).kind, "ask");
+  for (const key of ["self_update", "profile_update"]) policies.remove(user.id, key);
   // Named, or made of what the owner said: no card.
   const doc = await later("trusted", "Fais le bilan dans le document Plan");
   assert.equal((await authorize(doc, bare("doc_live_edit", { doc: "Plan", find: "", replace: "Bilan du 12/11/2026 : 184 500 euros" }))).kind, "allow");
@@ -269,9 +278,16 @@ test("a page anyone can open waits for the owner's go-ahead, unless their words 
   const t = await clean("balanced", "Merci, à demain");
   assert.equal((await authorize(t, page({ visibility: "private" }))).kind, "allow", "only the owner sees it");
   await publish(t, "accueil", "private");
-  assert.equal((await authorize(t, page())).kind, "ask", "a private page made public");
+  assert.equal((await authorize(t, page())).kind, "allow", "a private page stays private when nothing is said about who sees it");
+  assert.equal((await authorize(t, page({ visibility: "link" }))).kind, "ask", "a private page made public");
+  const title = await clean("balanced", "Le titre est faux, corrige-le");
+  await publish(title, "accueil", "private");
+  assert.equal((await authorize(title, page())).kind, "allow", "the owner's private page, corrected");
+  assert.equal((await authorize(title, page({ visibility: "link" }))).kind, "ask", "a correction does not ask to make it public");
   await publish(t, "accueil", "link");
   assert.equal((await authorize(t, page())).kind, "allow", "a page already online");
+  for (const said of ["Je voudrais un site pour ma boulangerie", "Peux-tu me monter un site web ?", "Fais-moi un quiz sur les planètes", "Can you host it?"])
+    assert.equal((await authorize(await clean("balanced", said), page())).kind, "allow", said);
 });
 
 test("later in the conversation, a call to an API that reaches someone the owner did not name asks, however its fields are called", async () => {
@@ -305,11 +321,11 @@ test("later in the conversation, a call to an API that reaches someone the owner
 test("what a bot writes is checked at once, whatever it holds", async () => {
   const start = Date.now();
   for (const text of ["a".repeat(300_000), "-".repeat(300_000), "a.".repeat(150_000), "1 ".repeat(150_000), "a@".repeat(150_000), "http://".repeat(40_000), Array.from({ length: 60_000 }, (_, i) => `mot${i}`).join(" ")])
-    for (const [name, input] of [["memory_save", { text }], ["doc_live_edit", { doc: "Plan", find: "", replace: text }], ["self_update", { instructions: text }]] as const) {
+    for (const [name, input] of [["memory_save", { text }], ["doc_live_edit", { doc: "Plan", find: "", replace: text }], ["self_update", { instructions: text }], ["helper_start", { goal: text }], ["task_start", { goal: text }], ["bot_message", { bot: "Léo", message: text }], ["page_publish", { name: "p", title: text, html: text }]] as const) {
       const turn = await later("trusted", "Retiens que Camille préfère le mardi, et change le document");
       const before = Date.now();
       await authorize(turn, bare(name, input));
       assert.ok(Date.now() - before < 1500, `${name}: ${Date.now() - before} ms for « ${text.slice(0, 12)}… »`);
     }
-  assert.ok(Date.now() - start < 20_000);
+  assert.ok(Date.now() - start < 40_000);
 });

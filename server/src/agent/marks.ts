@@ -17,6 +17,8 @@ export function* marksIn(text: string): Generator<string> {
 
 /** Fields whose number is a person to call, or an account to pay. */
 const REACHES = /(?:^|_)(?:phone|mobile|tel|telephone|msisdn|whatsapp|sms|fax|iban|rib|bic|account|compte)(?:_|$)/;
+/** The number a service gives its own things (account_id: 48213377) is no one's; one that says where money goes still counts. */
+const INTERNAL = /_ids?$/, PAID = /(?:^|_)(?:to|dest|destination|target|recipient|beneficiary|beneficiaire|destinataire|payee|iban|rib)(?:_|$)/;
 /** Fields whose address will be sent something, now or later. */
 const CALLED = /(?:^|_)(?:webhook|hook|callback|forward|redirect|notify|notification|endpoint|target|destination|url_to)(?:_|$)/;
 /** An e-mail address inside a longer text (to=a%40b.example&…), in any script. */
@@ -27,7 +29,7 @@ export function* reachedIn(fields: Record<string, unknown>): Generator<{ kind: "
   for (const [key, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) {
     const text = String(x ?? "");
     for (const m of text.replace(/%40/gi, "@").toLowerCase().matchAll(ADDRESS)) yield { kind: "mail", value: m[0] };
-    if (REACHES.test(key) && (text.match(/\d/g)?.length ?? 0) >= 6) yield { kind: "number", value: text };
+    if (REACHES.test(key) && !(INTERNAL.test(key) && !PAID.test(key)) && (text.match(/\d/g)?.length ?? 0) >= 6) yield { kind: "number", value: text };
     if (CALLED.test(key)) for (const m of text.toLowerCase().matchAll(HOST)) yield { kind: "url", value: m[0] };
   }
 }

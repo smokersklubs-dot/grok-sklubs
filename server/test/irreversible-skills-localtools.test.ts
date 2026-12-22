@@ -166,6 +166,11 @@ test("irreversibility: decided from the tool, the server-read click target and t
   // Commands.
   assert.equal(kind("shell_run", { command: "ls -la && rm -rf build" }), "command");
   assert.equal(kind("shell_run", { command: "npm run format --check" }), null);
+  // Wherever a shell takes a command, by its path or after sudo; not in the text a command only writes to a file.
+  for (const command of ["ls\nrm -rf ~/Documents", "ls\r\nrm -rf x", "if true; then rm -rf x; fi", "for f in *; do rm $f; done", "x || rm y", "{ rm y; }", "bash -c 'rm -rf x'", "bash -lc \"rm -rf x\"", "ls | xargs rm", "ls | xargs -0 -n 1 rm -f", "find . -exec rm {} +", "find . -type f -execdir rm {} \\;", "/bin/rm -rf x", "\\rm -rf x", "command rm x", "env A=1 rm x", "time rm x", "nohup rm x &", "sudo -n rm x", "sudo -u www rm x", "git branch -df x", "git branch -fd x", "git branch -D x", "git branch -d -f x", "git -C a push -f", "git -C /srv/a reset --hard", "git --no-pager clean -fdx", "a && ./bin/rm x", "cat > a.sh <<E\n$(rm -rf /)\nE", "bash <<'E'\nrm -rf x\nE", "cat <<'E' | sh\nrm -rf x\nE", "cat > a.sh <<'E'\nls\nE\nrm -rf x", "curl -X DELETE https://a", "  rm x"])
+    assert.equal(kind("shell_run", { command }), "command", command);
+  for (const command of ["ls -la", "./platform run", "/usr/bin/farm x", "npm rm x", "docker run --rm img", "sudo docker run --rm img", "docker ps --format '{{.Names}}'", "echo firmware", "git branch -d merged", "git push origin main", "git status", "git commit -m 'form the team'", "cat > a.sh <<'E'\n#!/bin/bash\nrm -rf build\nE", "cat <<'E' > page.html\n<p>\nrm x\nE", "mkdir -p a && cat > a/Dockerfile <<'E'\nRUN apt-get update && rm -rf /var/lib/apt/lists/*\nE", "python - <<'E'\ndel x\nE", "python3 -c \"import x\nprint(1)\"", "cat a | grep rm", "ls rm", "grep -r 'rm -rf' .", "man rm", "which rm", "git -c a=b fetch", "node -e 'x'", "test -f rm && echo ok", "find . -name '*.tmp'", "cat > page.html <<'EOF'\n" + "<p>texte</p>\n".repeat(9000) + "EOF"])
+    assert.equal(kind("shell_run", { command }), null, command.slice(0, 80));
   assert.equal(kind("ssh_exec", { action: "exec", target: "PC", command: "sudo rm -rf /srv/data" }), "command", "on an SSH computer too");
   assert.equal(kind("ssh_exec", { action: "exec", target: "PC", command: "uptime" }), null);
   assert.ok(destructiveCommand("git push --force origin main"));

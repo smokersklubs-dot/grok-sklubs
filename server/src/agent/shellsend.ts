@@ -98,6 +98,16 @@ function heredocs(cmd: string): { cmd: string; docs: { line: string; body: strin
   return { cmd: kept.join("\n"), docs };
 }
 
+/**
+ * A command without the texts it only writes to a file (`cat > page.html <<'EOF' … EOF`): the shell runs nothing of them.
+ * What another program takes (`bash <<EOF`, `cat <<EOF | sh`), or what the shell fills in first (`$(…)`), stays.
+ */
+export function withoutFileTexts(command: string): string {
+  const { cmd, docs } = heredocs(command);
+  const runs = docs.filter(({ line, body }) => !/^(?:[^|;&]*(?:&&|;))*\s*(?:cat|tee)\b[^|;&(]*$/.test(line) || (!/<<-?\s*["']/.test(line) && /\$\(|`/.test(body)));
+  return [cmd, ...runs.map((d) => d.body)].join("\n");
+}
+
 /** What comes before the program that really runs, each with its options that take a value. */
 const BEFORE: Record<string, string> = { sudo: "ugpCh", doas: "u", timeout: "ks", nice: "n", ionice: "cnp", stdbuf: "ioe", xargs: "InPLdEsa", env: "uC", time: "", nohup: "", setsid: "", exec: "a", command: "", builtin: "", busybox: "", then: "", do: "", else: "", if: "", elif: "", while: "", until: "", "!": "", "{": "" };
 function program(words: string[]): string[] {

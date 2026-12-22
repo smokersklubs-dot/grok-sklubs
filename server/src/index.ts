@@ -45,6 +45,7 @@ setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
 import { gracefulStop } from "./agent/restartguard.js";
 import { startFreezeGuard } from "./freezeguard.js";
+import { startApart } from "./startapart.js";
 import { stopEnginesForShutdown } from "./agent/engine.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
@@ -185,8 +186,10 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
   startFreezeGuard(); // started only now: a start, a migration or safe mode may take as long as they need (freezeguard.ts)
   // Then the bots' own work: what a restart cut off is picked up under the guard's eye, never before it.
-  if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
-  if (!config.schedulerOff) startResearchWorker();
+  // Each on its own: one that cannot start (an unreadable line in the database) is told to the operator (the Sentinelle
+  // reads this signal) and leaves the others to start.
+  if (!config.schedulerOff) for (const start of [recoverUnconfirmedAsks, () => telegram.start(), () => channels.start(), startTelephony, recoverInterruptedTurns, startJobWatch, startLimitWatch, startSocial, startResearchWorker])
+    startApart(start);
 });
 // The proxy in front keeps its connections for later requests, 90 s for cloudflared: this server must close them after it,
 // never before, or a request sent at that very moment is lost (Node closes them after 5 s by itself).
