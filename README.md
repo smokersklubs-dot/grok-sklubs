@@ -65,7 +65,7 @@ bon fichier pour l'appareil du visiteur :
 | Appareil | Quoi | Où |
 |---|---|---|
 | Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
-| macOS 12+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
+| macOS 13+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
 | Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
 | Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub contient sa variante standard (`sklubot-android-<version>.apk`) ; sinon l'appli web (écran d'accueil). L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 | `/telecharger` (l'ancien lien `/download/sklubot.apk` y renvoie) |
 | iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |
