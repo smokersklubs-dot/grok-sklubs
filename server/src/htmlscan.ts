@@ -139,6 +139,12 @@ export function replaceAddresses(text: string, by: string): string {
   return out + text.slice(done);
 }
 
+/**
+ * A Markdown heading line, /^signs\s+(.+?)\s*#*\s*$/ : « ## Titre ## » gives « Titre » as its last group. The title is one
+ * character, or ends where the last spaces and signs can begin: the line is read once.
+ */
+export const headingLine = (signs: string): RegExp => new RegExp(`^${signs}(?:\\s+(?!\\s)|\\s+(?=.[\\r\\u2028\\u2029]*$))(.|.+?(?<!\\s|#(?=#)))\\s*(?:#+\\s*)?$`);
+
 /** `add` before the last </body> of the page, or at its end when it has none. */
 export function beforeBodyEnd(html: string, add: string): string {
   let at = -1;

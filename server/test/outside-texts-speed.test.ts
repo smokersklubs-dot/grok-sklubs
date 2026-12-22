@@ -29,6 +29,11 @@ const { memoryFacts } = await import("../src/localimport.js");
 const { normalize } = await import("../src/agent/grounding.js");
 const { normBody } = await import("../src/native/mailproof.js");
 const { supportedBy } = await import("../src/claimcheck.js");
+const { sectionsOf } = await import("../src/skillhealth.js");
+const { toSlackMrkdwn, toTelegramHtml } = await import("../src/chatformat.js");
+const { publicLinksIn } = await import("../src/agent/links.js");
+const { deliverableUrls } = await import("../src/agent/livecheck.js");
+const { directCpuCommand } = await import("../src/agent/cpucommand.js");
 
 const letter = (from: Partial<Parameters<typeof spamScore>[0]>) => spamScore({ subject: "", text: "", html: false, fromAddr: "a@b.fr", fromName: "", replyTo: "", auth: { spf: "pass", dkim: "pass", dmarc: "pass" }, links: 0, ...from });
 const READERS: Record<string, (text: string) => unknown> = {
@@ -91,6 +96,11 @@ test("a shared team file, a skill's header, an .env file or a claim: a long run 
     ["a memory list", (r) => () => memoryFacts(`- a${r}b`)],
     ["a user's words", (r) => () => normalize(`a${r}b`)],
     ["a mail's text", (r) => () => normBody(`a${r}b`)],
+    ["a skill's headings", (r) => () => sectionsOf(`# a${r}b`)],
+    ["a header's value", (r) => () => { try { parseSkillMd(`---\nname: ${r}\u2028b\n---\nx`); } catch { /* refused: only the time counts here */ } }],
+    ["a heading sent to a messaging service", (r) => () => [toTelegramHtml(`# a${r}b`), toSlackMrkdwn(`# a${r}b`)]],
+    ["a web address", (r) => () => [publicLinksIn(`https://a.fr/${r}b`), deliverableUrls(`https://a.fr/${r}b`)]],
+    ["a typed command", (r) => () => [directCpuCommand({ kind: "user", text: `cherche en ligne${r}b\nc` } as never), directCpuCommand({ kind: "user", text: `ouvre${r}b` } as never)]],
     ["a claim", (r) => () => supportedBy({ text: `Nos ${r}!`, kinds: ["other"] }, [{ id: "f", text: `Nos ${r.slice(0, 40)}`, category: "other" }])],
   ];
   // Shorter first: a reader that goes back over the run is stopped by the first of them.
@@ -105,4 +115,10 @@ test("a shared team file, a skill's header, an .env file or a claim: a long run 
   assert.deepEqual(parseEnv("A = b   # c\nB=d#e"), [{ name: "A", value: "b" }, { name: "B", value: "d#e" }]);
   assert.deepEqual(memoryFacts("Note :\n\n  - un fait\n\n\n- deux faits"), ["Note :", "un fait", "deux faits"]);
   assert.equal(normalize("Le « rendez-vous » -- d'Anne... "), "le rendez-vous d'anne");
+  assert.deepEqual(sectionsOf("avant\n#  Un # titre ##  \nx\n##### trop bas\n#### b\ny").map((p) => p.title), ["Introduction", "Un # titre", "b"]);
+  assert.equal(toTelegramHtml("  ###  Un # titre ##  \n#sans\n# #"), "<b>Un # titre</b>\n#sans\n<b>#</b>");
+  assert.deepEqual(publicLinksIn("voir https://a.fr/b?c=1…», puis https://a.fr/d.e."), ["https://a.fr/b?c=1", "https://a.fr/d.e"]);
+  assert.deepEqual(deliverableUrls("en ligne : https://a.fr/b!?"), ["https://a.fr/b"]);
+  for (const [text, input] of [["cherche en ligne  :   un vélo bleu", { query: "un vélo bleu", allow_paid: false }], ["ouvre: https://a.fr/b", { url: "https://a.fr/b", new_tab: true }], ["cherche en ligne  a", undefined], ["cherche en ligne :un vélo", undefined]] as const)
+    assert.deepEqual(directCpuCommand({ kind: "user", text } as never)?.input, input, text);
 });

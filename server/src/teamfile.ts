@@ -7,6 +7,7 @@ import { describeCron, isValidTimezone } from "./cron.js";
 import { CREDENTIAL_KEY, freeName, GrokImportError, scrub, teamFullAt, validCron, type Cleaner } from "./grokimport.js";
 import { planLimitError, planRoom } from "./hosted.js";
 import { tr } from "./i18n.js"; import { localize } from "./lang/index.js";
+import { headingLine } from "./htmlscan.js";
 import { fetchProblem, guardedFetch } from "./net.js";
 import { routines } from "./routines.js";
 import {
@@ -168,9 +169,8 @@ export class TeamFileError extends GrokImportError {
   }
 }
 
+const HEADING = headingLine("(#{1,3})");
 /** Reads a team file into bots, cleaned of what the format does not allow and of secrets. Throws when nothing is usable. */
-/** "## Title ##": the title stops before the last spaces and signs. It is one character, or ends where they can begin (the line is read once). */
-const HEADING = /^(#{1,3})(?:\s+(?!\s)|\s+(?=.[\r\u2028\u2029]*$))(.|.+?(?<!\s|#(?=#)))\s*(?:#+\s*)?$/;
 export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: string } = {}): ParsedTeamFile {
   const locale: Locale = opts.locale ?? "en";
   const fallbackTz = opts.timezone && isValidTimezone(opts.timezone) ? opts.timezone : "UTC";
