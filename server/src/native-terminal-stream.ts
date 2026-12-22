@@ -9,6 +9,7 @@ import { nativeTerminal, nativeTerminalEnabled } from "./native-terminal.js";
 import { validTerminalId, terminalInput } from "./competitor/terminal-protocol.js";
 import { parseTerminalFrame } from "./competitor/terminal-wire.js";
 import { HttpError } from "./routeinput.js";
+import { terminalStreamGate } from "./competitor/terminal-stream-gate.js";
 
 const path = /^\/api\/bots\/([^/]+)\/terminals\/([^/]+)\/stream$/;
 const wss = new WebSocketServer({ noServer:true,maxPayload:8192,perMessageDeflate:false });
@@ -33,18 +34,18 @@ export function terminalUpgrade(req:IncomingMessage,socket:Duplex,head:Buffer):b
 }
 function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
   open.add(botId);
-  let closed=false,busy=false,last="",lastId=0,alive=true,windowStart=Date.now(),frames=0;
+  let closed=false,last:string|undefined,lastId=0,alive=true,windowStart=Date.now(),frames=0;
+  const gate = terminalStreamGate();
   const cleanup=()=>{if(closed)return;closed=true;clearInterval(timer);clearInterval(heartbeat);open.delete(botId);};
   const close=(code=1008)=>{cleanup();ws.close(code);};
   const authorized=()=>{const u=userForToken(token);const b=u?.id===uid&&!emailGateBlocks(uid)?bots.owned(uid,botId):null;return b&&nativeTerminalEnabled(b)?b:null;};
   const send=(data:unknown)=>{if(closed||ws.readyState!==ws.OPEN)return;if(ws.bufferedAmount>128*1024){close(1013);return;}ws.send(JSON.stringify(data));};
-  const capture=async()=>{if(closed||busy)return;const b=authorized();if(!b){close();return;}busy=true;
+  const capture=()=>gate.read(async()=>{if(closed)return;const b=authorized();if(!b){close();return;}
     try{const r=await nativeTerminal(b,"capture",id);if(!authorized()){close();return;}
       if(!("styledOutput" in r)||typeof r.styledOutput!=="string"){close();return;}
       const s=r.styledOutput;if(s!==last){last=s;send({type:"snapshot",output:s});}
-    }catch(e){if(e instanceof HttpError&&(e.status===404||e.status===403)){close();return;}send({type:"unavailable"});}
-    finally{busy=false;}
-  };
+    }catch(e){if(e instanceof HttpError&&(e.status===404||e.status===403)){close();return;}last=undefined;send({type:"unavailable"});}
+  });
   const timer=setInterval(()=>void capture(),2000);
   const heartbeat=setInterval(()=>{if(!authorized()||!alive){cleanup();ws.terminate();return;}alive=false;ws.ping();},15000);
   ws.on("pong",()=>{alive=true;});
@@ -58,9 +59,17 @@ function pipe(ws:WebSocket,botId:string,id:string,uid:string,token:string) {
     if(frame.type==="refresh"){return;} // fixed polling cadence; client cannot amplify Docker calls
     if(frame.id<=lastId||!terminalInput(frame.value)){close();return;}
     lastId=frame.id;
-    if(busy){send({type:"ack",id:frame.id,ok:false});return;}
-    busy=true;
-    void nativeTerminal(b,"input",id,frame.value).then(()=>{if(authorized())send({type:"ack",id:frame.id,ok:true});else close();},e=>{send({type:"ack",id:frame.id,ok:false});if(e instanceof HttpError&&(e.status===403||e.status===404))close();}).finally(()=>{busy=false;});
+    const operation=gate.write(async()=>{
+      // A read already in flight may finish first. Recheck session and ownership AFTER waiting.
+      // Never replay input, never execute a queued frame after the socket has closed.
+      const current=closed?null:authorized();
+      if(!current){if(!closed)close();return;}
+      try { await nativeTerminal(current,"input",id,frame.value);
+        if(authorized())send({type:"ack",id:frame.id,ok:true});else close();
+      } catch(e) {send({type:"ack",id:frame.id,ok:false});if(e instanceof HttpError&&(e.status===403||e.status===404))close();}
+    });
+    if(!operation){send({type:"ack",id:frame.id,ok:false});return;}
+    void operation.then(()=>{if(!closed)void capture();},()=>{if(!closed)close(1011);});
   });
   void capture();
 }

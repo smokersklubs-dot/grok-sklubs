@@ -42,7 +42,7 @@ function ScopedTerminalPanel({ botId, account, showUnavailable }: { botId: strin
   useEffect(() => {
     active.current = true;
     const ac = new AbortController();
-    api<View>("GET", base, undefined, ac.signal).then(r => { if (!ac.signal.aborted) setView(r); }).catch(e => { if (!ac.signal.aborted) setError(errText(e)); });
+    api<View>("GET", base, undefined, ac.signal).then(r => { if (!ac.signal.aborted) { setView(r); if(r.online&&r.sessions.length)setSelected(current=>current||r.sessions[0]); } }).catch(e => { if (!ac.signal.aborted) setError(errText(e)); });
     api<{profiles:{id:string;host:string;port:number;username:string}[]}>("GET","/bots/"+enc(botId)+"/terminal-ssh-profiles",undefined,ac.signal).then(r=>{if(!ac.signal.aborted)setProfiles(r.profiles);}).catch(()=>{});
     return () => { active.current = false; ac.abort(); };
   }, [base,botId]);
@@ -60,8 +60,11 @@ function ScopedTerminalPanel({ botId, account, showUnavailable }: { botId: strin
   };
   const input = async (value:{text:string}|{key:string})=>{
     if (!active.current || useStore.getState().user?.id!==account) throw Error("Terminal view closed.");
-    if(stream.current?.ready()) await stream.current.input(value);
-    else await api("POST",path(selected)+"/input",value);
+    const live=stream.current;
+    if(live?.ready()) { await live.input(value); return; } // server sends the next observation; do not race it with HTTP
+    await api("POST",path(selected)+"/input",value);
+    // A confirmed HTTP input stays confirmed even if the follow-up observation fails.
+    await capture(selected).catch(e=>{if(active.current)setError(errText(e));});
   };
   if (!view?.enabled) return error ? <p role="alert" className="card-error">{error}</p> : showUnavailable ? <p role="status" className="muted">{view ? (view.off ? t(`terminal.off.${view.off}`) : t("localTools.status.unavailable")) : t("common.loading")}</p> : null;
   const limit = view.policy?.limit ?? 4;
@@ -102,13 +105,13 @@ function ScopedTerminalPanel({ botId, account, showUnavailable }: { botId: strin
         <span className="muted wb-small" aria-label="WebSocket">{connected ? "WS · live" : "HTTP"}</span>
       </Suspense>
       <form className="dev-terminal-input" onSubmit={e => { e.preventDefault(); const text=draft; if(!text.trim()) return; void act(async () => {
-        await input({text}); if(active.current) setDraft(""); await capture(selected);
+        await input({text}); if(active.current) setDraft("");
       }); }}>
         <input aria-label={t("terminal.input")} placeholder={t("terminal.input")} autoComplete="off" spellCheck={false} value={draft} maxLength={4096} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
         <button type="submit" className="btn btn-small" disabled={busy || !draft.trim()}>{t("terminal.paste")}</button>
       </form>
       <div className="wb-card-actions">
-        {["Enter","C-c","Tab","Up","Down","BSpace"].map(key => <button key={key} type="button" className="btn btn-small" disabled={busy} onClick={()=>void act(async()=>{ await input({key}); await capture(selected); })}>{key}</button>)}
+        {["Enter","C-c","Tab","Up","Down","BSpace"].map(key => <button key={key} type="button" className="btn btn-small" disabled={busy} onClick={()=>void act(async()=>{ await input({key}); })}>{key}</button>)}
         <button type="button" className="btn btn-small btn-ghost-danger" disabled={busy} onClick={()=>void act(async()=>{const r=await api<View>("DELETE",path(selected));if(active.current){setView(r);setSelected("");setOutput("");setDraft("");}})}>{t("terminal.close")}</button>
       </div>
     </>}
