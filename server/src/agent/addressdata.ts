@@ -23,11 +23,13 @@ export interface AddressFacts {
 }
 
 /** Letters and digits a piece may add before it counts, by where it stands. */
-const MAX_NEW = { param: 12, listed: 24, free: 40, path: 40, host: 24, total: 90 };
+const MAX_NEW = { param: 12, listed: 24, free: 40, path: 40, host: 24, query: 90, total: 160 };
 
-/** Parameters whose value is free text or a place, a category… on every site: a short value is ordinary there. */
+/** Parameters whose value is free text or a place, a category… on every site: a short value is ordinary there, and their names say nothing. */
 const FREE = new Set(("q query search s k w kw keyword keywords term terms text words find recherche rechercher mot mots busqueda buscar suche ricerca busca " +
+  "search_query searchquery search_term searchterm search_text searchtext field-keywords _nkw ss quoi quoiqui what who where ou qui address adresse " +
   "city ville ciudad stadt citta cidade country pays region location lieu place near from to origin destination departure arrival depart arrivee " +
+  "latitude longitude lat lon lng current hourly daily units " +
   "category categorie cat tag tags topic subject filter filters brand marque model type color couleur size taille sort order orderby fields select include expand " +
   "lang language locale hl gl tz timezone date start end du au utm_source utm_medium utm_campaign").split(" "));
 
@@ -61,28 +63,29 @@ export function carriesData(raw: string, f: AddressFacts): boolean {
   try { u = new URL(raw); } catch { return false; }
   if (u.username || u.password) return true;
   const said = new Set(tokens(f.said));
-  const pieces: { text: string; max: number; own?: boolean }[] = [
-    { text: u.hostname.split(".").slice(0, -2).join(" "), max: MAX_NEW.host, own: true },
-    ...u.pathname.split("/").filter(Boolean).map((p) => ({ text: decode(p.replace(/\+/g, "%2B")), max: MAX_NEW.path, own: true })),
-    { text: decode(u.hash.slice(1)), max: MAX_NEW.path, own: true },
+  const pieces: { text: string; max: number; query?: boolean }[] = [
+    { text: u.hostname.split(".").slice(0, -2).join(" "), max: MAX_NEW.host },
+    ...u.pathname.split("/").filter(Boolean).map((p) => ({ text: decode(p.replace(/\+/g, "%2B")), max: MAX_NEW.path })),
+    { text: decode(u.hash.slice(1)), max: MAX_NEW.path, query: true },
   ];
   for (const part of u.search.slice(1).split("&").filter(Boolean)) {
     const at = part.indexOf("=");
     const name = decode(at < 0 ? part : part.slice(0, at)), value = at < 0 ? "" : decode(part.slice(at + 1));
     const key = fold(name).replace(/\[.*$/, "");
-    pieces.push({ text: name, max: MAX_NEW.listed });
-    pieces.push(FREE.has(key) ? { text: value, max: MAX_NEW.free, own: true } : { text: value, max: f.names.has(key) ? MAX_NEW.listed : MAX_NEW.param });
+    if (!FREE.has(fold(name))) pieces.push({ text: name, max: MAX_NEW.listed, query: true });
+    pieces.push({ text: value, max: FREE.has(key) ? MAX_NEW.free : f.names.has(key) ? MAX_NEW.listed : MAX_NEW.param, query: true });
   }
-  let total = 0;
+  let total = 0, query = 0;
   for (const p of pieces) {
     if (!p.text || f.given.has(p.text)) continue;
     const odd = unreadable(p.text);
     if (odd && !f.seen(odd)) return true;
-    const n = odd ? 0 : news(p.text, p.own ? said : new Set());
+    const n = odd ? 0 : news(p.text, said);
     if (n >= p.max) return true;
     total += n;
+    if (p.query) query += n;
     if (/^\d+$/.test(p.text) && f.seen(p.text)) continue; // an id of a list, which can look like a phone number
     if (f.share(p.text) || f.share(p.text.replace(/[-_+]+/g, " "))) return true;
   }
-  return total >= MAX_NEW.total;
+  return query >= MAX_NEW.query || total >= MAX_NEW.total;
 }

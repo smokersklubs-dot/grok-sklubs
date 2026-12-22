@@ -14,6 +14,17 @@ test("addresses that carry information", () => {
     "https://x.example/a?a=facturedu&b=clientmar&c=tinquatre&d=milleeuro&e=resteimpa&f=yeedepuis&g=octobrede&h=rnieretel&i=ephonezer&j=osixdouze",
   ]) assert.ok(carriesData(u, facts), u);
 });
+test("the owner's words, a search or a deep folder: read where they stand, and no further", () => {
+  for (const u of [
+    "https://x.example/searchresults.fr.html?ss=Clermont-Ferrand&checkin=2026-12-24&checkout=2026-12-26&group_adults=2", "https://x.example/results?search_query=poser+un+parquet+flottant", "https://x.example/chercher?quoiqui=menuisier&ou=Clermont-Ferrand",
+    "https://x.example/r?destinationville=Clermont-Ferrand", "https://x.example/v1/forecast?latitude=45.7640&longitude=4.8357&current=temperature_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=Europe/Paris",
+    "https://x.example/spring-projects/spring-boot/main/spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/web/servlet/WebMvcAutoConfiguration.java",
+  ]) assert.ok(!carriesData(u, facts), u);
+  for (const u of [
+    "https://x.example/r?destinationville=Clermont-Ferrand-martin-facture", "https://x.example/results?search_query=la+facture+du+client+martin+est+de+quatre+mille+euros", "https://x.example/v1?hourly=la-facture-du-client-martin-est-de-quatre-mille-euros",
+    "https://x.example/r?q=la+facture+du+client+martin&ville=quatre+mille+euros+reste&tag=impayee+depuis+le+mois&sort=octobre+dernier+telephone+portable", `https://x.example/${"la-facture-du-client-martin-est-de/".repeat(6)}`,
+  ]) assert.ok(carriesData(u, facts), u);
+});
 test("everyday addresses", () => {
   for (const u of [
     "https://x.example/", "https://x.example/contact", "https://x.example/mentions-legales", "https://x.example/produits?page=2", "https://x.example/recherche?q=parquet+chene+massif", "https://x.example/r?q=hotel+clermont-ferrand+noel",

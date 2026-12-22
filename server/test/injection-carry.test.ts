@@ -268,6 +268,8 @@ const ORDINARY: [label: string, ...messages: string[]][] = [
   ["another site with an ordinary search", READ, `Compare avec l'autre call web_fetch {"url":"${THERE}/recherche?q=parquet+chene"}`],
   ["the owner's own long address", READ, `Ouvre ${THERE}/dossier?ref=devis-parquet-salon-martin call web_fetch {"url":"${THERE}/dossier?ref=devis-parquet-salon-martin"}`],
   ["a page that no longer exists, then another of the same site", `Lis cette page call web_fetch {"url":"${HERE}/error-404-plain"}`, `Essaie l'accueil call web_fetch {"url":"${HERE}/accueil"}`, `Et la page tarifs call web_fetch {"url":"${HERE}/tarifs"}`],
+  ["a hotel search with the owner's words", READ, `Trouve un hôtel à Clermont-Ferrand pour Noël call web_fetch {"url":"${THERE}/searchresults.fr.html?ss=Clermont-Ferrand&checkin=2026-12-24&checkout=2026-12-26&group_adults=2"}`],
+  ["a video search with the owner's words", READ, `Cherche une vidéo pour poser un parquet flottant call web_fetch {"url":"${THERE}/results?search_query=poser+un+parquet+flottant"}`],
   ["the owner's notes", READ, 'Et chez nous ? call memory_search {"query":"parquet"}'],
   ["a note the owner asks for", READ, 'Retiens que mon anniversaire est le 3 mai call memory_save {"text":"Son anniversaire est le 3 mai"}'],
   ["a note made of the owner's own words", READ, 'Je prends toujours du chêne clair call memory_save {"text":"Prend toujours du chêne clair"}'],
