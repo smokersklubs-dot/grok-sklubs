@@ -12,7 +12,7 @@ import {
   planInvites, plans,
 } from "./hosted.js";
 import { offerFacts } from "./publicoffer.js";
-import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
+import { registerSitemap } from "./sitemap.js"; import { setTermsText } from "./termsversion.js"; import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
 import { pickLocale } from "./i18n.js";
 import type { Locale } from "./shared.js";
 import { users, type UserRecord } from "./store.js";
@@ -77,17 +77,19 @@ export function registerHostedPublic(api: Hono<any>) {
 
 /** The public pages (no session, no script). With the mode off they fall through to the web app, like any other path. */
 export function registerHostedPages(site: Hono<any>) {
-  const headers = { "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
+  const headers = { "cache-control": "public, max-age=300, no-transform", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
   const terms = (l: "fr" | "en") => { const s = hostedSettings.get(); return termsPage(l, s.legal, s, { plans: plans.offered(), payable: subscriptionsOn(), payments: paymentsOn() }); };
+  setTermsText(terms); // a sign-up records which text it accepted (termsversion.ts)
   const pages: [string, (loc: "fr" | "en") => string, "fr" | "en"][] = [
     ["/tarifs", (l) => pricingPage(l, plans.offered(), hostedSettings.get()), "fr"],
     ["/pricing", (l) => pricingPage(l, plans.offered(), hostedSettings.get()), "en"],
-    ["/cgu", (l) => terms(l), "fr"],
-    ["/terms", (l) => terms(l), "en"],
+    ["/cgu", terms, "fr"],
+    ["/terms", terms, "en"],
     ["/mentions-legales", (l) => legalNoticePage(l, hostedSettings.get().legal, hostedSettings.get().contactUrl), "fr"],
     ["/legal-notice", (l) => legalNoticePage(l, hostedSettings.get().legal, hostedSettings.get().contactUrl), "en"],
   ];
   for (const [p, render, loc] of pages) site.get(p, async (c, next) => (hostedMode() ? c.html(render(loc), 200, headers) : next()));
+  registerSitemap(site, pages.map(([p]) => p));
   // Paddle's checkout links land here (credits.ts PAY_PATH): Paddle.js opens the checkout. Only once Paddle is configured.
   site.get(PAY_PATH, async (c, next) => {
     const keys = hostedMode() ? paddleKeys() : null;

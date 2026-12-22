@@ -147,7 +147,7 @@ export function resolveModel(ref: string | null | undefined, userId?: string | n
   const group = groupRoute && userId ? groupRoute.provider(userId) : null;
   if (group && isGroupRef(ref) && groupRoute!.has(userId!, ref!.slice(ref!.indexOf(":") + 1))) return { provider: group, model: ref!.slice(ref!.indexOf(":") + 1) };
   const raw = resolveRaw(ref, userId);
-  const dflt = group && freeRoute && raw.provider.id === freeRoute.id && !isFreeRef(ref) ? groupRoute!.freeDefault(userId!) : null;
+  const dflt = group && freeRoute && raw.provider.id === freeRoute.id && !isFreeRef(ref) && !raw.provider.awaitsAgreement?.(raw.model) ? groupRoute!.freeDefault(userId!) : null;
   return dflt ? { provider: group!, model: dflt } : handOut(userId, raw);
 }
 function resolveRaw(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
@@ -155,7 +155,15 @@ function resolveRaw(ref: string | null | undefined, userId?: string | null): { p
   if (free && isFreeRef(ref)) return { provider: free, model: ref!.slice(ref!.indexOf(":") + 1) };
   let base: { provider: LlmProvider; model: string };
   try { base = resolveBase(ref, userId); } catch (err) { if (free) return { provider: free, model: free.models[0] }; throw err; }
-  return free && userId && freeRoute!.replaces(userId, base.provider) ? { provider: free, model: free.models[0] } : base;
+  if (!free || !userId || !freeRoute!.replaces(userId, base.provider)) return base;
+  // While the free service waits for the account's agreement, a model the account connected itself answers.
+  const own = free.awaitsAgreement?.(free.models[0]) ? ownFirst(userId) : undefined;
+  return own && !own.awaitsAgreement?.(own.models[0]) ? { provider: own, model: own.models[0] } : { provider: free, model: free.models[0] };
+}
+/** The account's first usable model of its own; an external free service it has not agreed to comes last (freeservice.ts). */
+function ownFirst(userId: string | null | undefined): LlmProvider | undefined {
+  const own = userProvidersOf(userId).filter((p) => p.available() && p.models.length);
+  return own.find((p) => !p.awaitsAgreement?.(p.models[0])) ?? own[0];
 }
 function resolveBase(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
   const usable = providers.filter((p) => p.available() && permitted(userId, p));
@@ -172,7 +180,7 @@ function resolveBase(ref: string | null | undefined, userId?: string | null): { 
     if (owner) return { provider: owner, model: ref };
   }
   // No model on the server itself: a model the user set up is better than nothing.
-  const first = implicitUsable[0] ?? userProvidersOf(userId).find((p) => p.available() && p.models.length);
+  const first = implicitUsable[0] ?? ownFirst(userId);
   if (!first && gate && userId) { const e = gate.none(userId); if (e) throw e; }
   if (!first) throw new Error("No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.");
   return { provider: first, model: first.models[0] };
@@ -190,8 +198,14 @@ export function defaultModelRef(): string {
   return `${first.id}:${first.models[0]}`;
 }
 
+/** Whether a reference names an external free service this account has not agreed to yet (freeservice.ts). */
+export function awaitsAgreement(ref: string, userId?: string | null): boolean {
+  const p = isFreeRef(ref) ? freeFor(userId) : isUserProviderRef(ref) ? userProviderFor(ref, userId) : null;
+  return !!p?.awaitsAgreement?.(ref.slice(ref.indexOf(":") + 1));
+}
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
+  if (awaitsAgreement(ref, userId)) return false;
   if (isFreeRef(ref)) return !!freeFor(userId);
   if (isGroupRef(ref)) return !!userId && groupRoute!.has(userId, ref.slice(ref.indexOf(":") + 1));
   if (isUserProviderRef(ref)) {

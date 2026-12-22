@@ -825,6 +825,7 @@ export const ja: Record<string, string> = {
   "fallbackModels must be a list.": "fallbackModels はリストである必要があります。",
   "mutualAid must be true or false.": "mutualAid は true または false です。",
   "freeRelay must be true or false.": "freeRelay は true または false です。",
+  "freeServiceAccepted must be true or false.": "freeServiceAccepted は true または false です。",
   "Unknown decision.": "不明な判断です。",
   "That is not a question.": "それは質問ではありません。",
   "Pick or write an answer.": "回答を選ぶか、書いてください。",

@@ -177,6 +177,8 @@ export class VoiceSession {
   /** The words of each segment of the sentence being said (a pause cuts it), joined once every segment is transcribed. */
   private readonly heldFinals = new Map<number, { text: string; approval: PendingApproval | null }>();
   private failedFinal = false;
+  /** Gives up the segments of the current group still waiting for the speech service (voice/sttqueue.ts). */
+  private finalsGroup = new AbortController();
   private finalDeadline?: ReturnType<typeof setTimeout>;
   closed = false;
   bargeIns = 0;
@@ -304,7 +306,7 @@ export class VoiceSession {
       if (fast && (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 2.5)) return;
       const request = this.previewRequest = new AbortController();
       const epoch = this.epoch, utterance = this.utterance;
-      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
+      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal, true).then((text) => {
         if (request.signal.aborted || !text || this.closed || this.muted || epoch !== this.epoch || this.utterance !== utterance || !this.vad.isSpeaking) return;
         const partial = text.slice(-1024);
         this.json({ type: "partial", text: partial });
@@ -324,6 +326,8 @@ export class VoiceSession {
     this.pendingFinals.clear();
     this.heldFinals.clear();
     this.failedFinal = false;
+    this.finalsGroup.abort();
+    this.finalsGroup = new AbortController();
     clearTimeout(this.finalDeadline);
     this.finalDeadline = undefined;
   }
@@ -351,8 +355,10 @@ export class VoiceSession {
     }
     this.pendingFinals.add(utterance);
     let text = "";
-    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); this.timer.mark("stt"); }
+    const group = this.finalsGroup.signal;
+    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE), AbortSignal.any([group, AbortSignal.timeout(30_000)]))).trim(); this.timer.mark("stt"); }
     catch (err) {
+      if (group.aborted) return; // given up with its group (Stop, mute, too late): already said, or nothing to say
       if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
       else if (!current()) {
         // A member's superseded segment is simply dropped: it must not stay pending and hold back every later sentence.

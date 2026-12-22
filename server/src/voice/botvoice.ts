@@ -3,7 +3,7 @@ import type { BotVoiceChoice } from "../shared.js";
 import { validVoiceId } from "./fish.js";
 import { validKokoroVoice } from "./kokoro.js";
 import { validOmniVoice } from "./omnivoice.js";
-import { validPocketVoice } from "./pocket.js";
+import { allowedPocketVoice, POCKET_REPLACEMENT, validPocketVoice } from "./pocket.js";
 import { validPiperVoice } from "./piper.js";
 
 /**
@@ -22,6 +22,7 @@ export const validBotVoice = (provider: string, voiceId: string) => (provider ==
 export const botVoices = {
   get(botId: string): BotVoiceChoice | null {
     const r = q.get<Row>("SELECT provider, voice_id, name, author, language FROM bot_voices WHERE bot_id = ?", botId);
+    if (r?.provider === "pocket" && allowedPocketVoice(r.voice_id) !== r.voice_id) return { provider: "pocket", ...POCKET_REPLACEMENT, author: "" };
     return r && (r.provider === "fish" || r.provider === "kokoro" || r.provider === "piper" || r.provider === "omnivoice" || r.provider === "pocket") ? { provider: r.provider, voiceId: r.voice_id, name: r.name, author: r.author, language: r.language } : null;
   },
   /** Saves (or, with null, removes) the bot's voice. Throws on an id that is not a voice id. */

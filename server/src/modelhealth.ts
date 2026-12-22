@@ -3,6 +3,7 @@ import { getLive, setLive } from "./bus.js";
 import { tr } from "./i18n.js";
 import { freeModelFamily } from "./free-model-relay.js";
 import { budgetEur, isHostedStop, stopNotice, type HostedStopError } from "./hosted.js";
+import { NoAiError, noAiText } from "./freeservice.js";
 import { defaultModelRef, modelLabel, ProviderError, resolveModel } from "./llm/index.js";
 import { callHooks } from "./llm/timeouts.js";
 import { setKeysHook } from "./providerkeys.js";
@@ -57,6 +58,7 @@ type Classified = Pick<ModelHealth, "status" | "reason" | "fix" | "stop">;
 /** What a failed call means for the person, in their language. */
 export function classify(err: unknown, locale: UserRecord["locale"]): Classified {
   if (isHostedStop(err)) return classifyStop(err, locale);
+  if (err instanceof NoAiError) return { status: "none", reason: noAiText(locale), fix: "models" };
   const msg = String((err as Error)?.message ?? err);
   const status = err instanceof ProviderError ? err.status : undefined;
   if (status === 401 || status === 403 || /rejected the credentials|invalid.{0,12}api.?key|unauthori[sz]ed|authentication/i.test(msg))
@@ -117,6 +119,11 @@ export const resetModelHealth = () => { cache.clear(); flying.clear(); };
 /** One account saved, changed or removed a key: what is known of ITS models is old, a check under way included. */
 export function forgetModelHealth(userId: string) {
   for (const m of [cache, flying]) for (const k of m.keys()) if (k.startsWith(`${userId}\n`)) m.delete(k);
+}
+/** What this account may use has just changed: its results are forgotten, and the messages kept for lack of a model go out. */
+export function modelsChanged(userId: string) {
+  forgetModelHealth(userId);
+  replayKept(userId);
 }
 setKeysHook(forgetModelHealth);
 

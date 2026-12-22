@@ -4,7 +4,7 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnRequest, type TurnResult, type TurnUsage } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { freeModelFamily } from "./free-model-relay.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnRequest, type TurnResult, type TurnUsage } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { acceptedTerms } from "./termsversion.js"; import { freeServiceOffer, noAiNotice } from "./freeservice.js"; import { freeModelFamily } from "./free-model-relay.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js"; import { readsImages } from "./llm/imagetext.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
@@ -371,6 +371,8 @@ function statusChanged(userId: string, from: SubscriptionStatus, to: Subscriptio
 }
 
 // ── The administration log ───────────────────────────────────────────────────────────────────────────────────────
+/** A customer acting on their own account is written by id: the log outlives the account, the address must not (adminLogList shows it). */
+export const customerActor = (userId: string) => ({ id: userId, label: userId });
 export function adminLog(actor: { id: string; label: string } | null, targetId: string | null, action: string, detail: string, strict = false) {
   try { q.run("INSERT INTO admin_audit (at, actor_id, actor_label, target_id, action, detail) VALUES (?, ?, ?, ?, ?, ?)", now(), actor?.id ?? "system", actor?.label ?? "scheduler", targetId, action, clip(detail, 500)); }
   catch (error) { if (strict) throw error; /* legacy actions keep their best-effort log */ }
@@ -378,9 +380,9 @@ export function adminLog(actor: { id: string; label: string } | null, targetId: 
 export function adminLogList(limit = 200, targetId?: string): AdminAuditEntry[] {
   const lim = Math.min(Math.max(1, limit), 500);
   const found = targetId
-    ? q.all<any>("SELECT a.*, u.email FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id WHERE a.target_id = ? ORDER BY a.id DESC LIMIT ?", targetId, lim)
-    : q.all<any>("SELECT a.*, u.email FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id ORDER BY a.id DESC LIMIT ?", lim);
-  return found.map((r) => ({ id: r.id, at: r.at, actorLabel: r.actor_label, targetId: r.target_id, targetEmail: r.email ?? null, action: r.action, detail: r.detail }));
+    ? q.all<any>("SELECT a.*, u.email, w.email AS by FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id LEFT JOIN users w ON w.id = a.actor_label WHERE a.target_id = ? ORDER BY a.id DESC LIMIT ?", targetId, lim)
+    : q.all<any>("SELECT a.*, u.email, w.email AS by FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id LEFT JOIN users w ON w.id = a.actor_label ORDER BY a.id DESC LIMIT ?", lim);
+  return found.map((r) => ({ id: r.id, at: r.at, actorLabel: r.by ?? r.actor_label, targetId: r.target_id, targetEmail: r.email ?? null, action: r.action, detail: r.detail }));
 }
 
 // ── Money ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -684,6 +686,7 @@ function stopEnglish(reason: HostedStopReason, userId: string): { text: string; 
 export function stopNotice(userId: string, reason: HostedStopReason, opts: { member?: boolean; limit?: PlanLimitError } = {}): RowBody {
   const loc = users.localeOf(userId);
   const contactUrl = hostedSettings.get().contactUrl || undefined; if (reason === "free") return freeStopNotice(userId); // the free models' share (freemodels.ts)
+  if (reason === "no_ai") return noAiNotice(userId, contactUrl);
   if (reason === "limit" && opts.limit) return { kind: "notice", tone: "warn", text: opts.limit.text(loc), action: { kind: "plan", reason: "limit", limit: opts.limit.kind, contactUrl } };
   const resetAt = monthBounds().end;
   let body: string;
@@ -695,7 +698,8 @@ export function stopNotice(userId: string, reason: HostedStopReason, opts: { mem
   else if (reason === "budget") body = hm(loc, stopEnglish("budget", userId).text, { budget: eur(budgetEur(userId)), date: dateText(loc, resetAt) });
   else if (reason === "engines" && opts.member) body = hm(loc, "This bot runs on its owner's personal Claude or ChatGPT subscription, which only its owner may use. Ask its owner to give it an API model to share it.");
   else body = hm(loc, stopEnglish(reason, userId).text);
-  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: body, action: { kind: "plan", reason, ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
+  const offer = reason === "byok" || creditsOnly ? freeServiceOffer(userId) : null; // nothing of its own to think with: both ways forward on the card
+  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: offer ? `${body} ${offer.text}` : body, action: { kind: "plan", reason, ...(offer ? { freeServices: offer.names } : {}), ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
 }
 /** Background work (routines, check-ins, goals) is told once per account, reason and day, not at every attempt. */
 const toldToday = new Set<string>();
@@ -863,8 +867,9 @@ export function accountCreated(userId: string, choice: SignupChoice | null) {
   if (!choice) return;
   if (choice.inviteId) planInvites.use(choice.inviteId, userId);
   const sub = subscriptions.start(userId, choice.planId);
-  adminLog({ id: userId, label: users.byId(userId)?.email ?? userId }, userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}`);
-  audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted`);
+  const terms = acceptedTerms(users.localeOf(userId)); // which text: version, language, fingerprint (termsversion.ts)
+  adminLog(customerActor(userId), userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}; terms ${terms}`);
+  audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted: ${terms}`);
   if (sub.status === "trial" && sub.trialEndsAt && canSettle(sub, plans.get(sub.planId))) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "info", text: hm(users.localeOf(userId), "Your free trial ends on {date}.", { date: dateText(users.localeOf(userId), sub.trialEndsAt) }), action: { kind: "plan", reason: "payment", contactUrl: hostedSettings.get().contactUrl || undefined } });

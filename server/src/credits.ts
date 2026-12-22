@@ -25,7 +25,7 @@
 import type { Context, Hono } from "hono"; import { localize } from "./lang/index.js"; import { tr } from "./i18n.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { adminLog, addPrepaid, creditEur, HostedError, hostedMode, hostedSettings, isOperator, monthBounds, operatorKeysAllowed, planBaseEur, prepaidLeftEur, prepaidUseByMonth, removePrepaid, spentEur, subscriptionEnginesFor } from "./hosted.js";
+import { adminLog, addPrepaid, creditEur, customerActor, HostedError, hostedMode, hostedSettings, isOperator, monthBounds, operatorKeysAllowed, planBaseEur, prepaidLeftEur, prepaidUseByMonth, removePrepaid, spentEur, subscriptionEnginesFor } from "./hosted.js";
 import { createTransaction, minorUnits, paddleKeys, paddleProblems, PaddleError, verifyPaddleSignature, type PaddleEnv } from "./billing/paddle.js";
 import { handleSubscriptionEvent } from "./billing/subscription-events.js";
 import { handleSubscriptionAdjustment, keepRenewalPayment } from "./billing/subscription-refunds.js";
@@ -153,7 +153,7 @@ export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ 
     console.error("[credits] Paddle returned an already recorded checkout ID");
     throw new CreditsError(502, "The payment page could not be opened right now. Try again in a minute.", "paddle");
   }
-  adminLog({ id: user.id, label: user.email }, user.id, "checkout", `credit pack ${chosen.amountEur} € — ${txn.id}`);
+  adminLog(customerActor(user.id), user.id, "checkout", `credit pack ${chosen.amountEur} € — ${txn.id}`);
   return { url: url.toString() };
 }
 

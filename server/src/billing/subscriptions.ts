@@ -5,7 +5,7 @@
 import type { Context, Hono } from "hono";
 import { config } from "../config.js";
 import { q } from "../db.js";
-import { adminLog, hostedMode, HostedError, isOperator, planName, plans, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
+import { adminLog, customerActor, hostedMode, HostedError, isOperator, planName, plans, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
 import { localize } from "../lang/index.js";
 import { newId, now, type UserRecord } from "../store.js";
 import { cancelUnpaidTransaction, subscriptionManagementLink, createTransaction, paddleKeys, PaddleError, refusedBy, subscriptionProductId, subscriptionsOn, transactionsCreatedBetween } from "./paddle.js";
@@ -181,7 +181,7 @@ export async function cancelSubscriptionCheckout(user: UserRecord, confirm: unkn
     // A concurrent webhook may already have confirmed cancellation; an active binding must never be closed here.
     if (!changed.changes && q.get<{ state: string }>("SELECT state FROM paddle_subscription_checkouts WHERE id=?", row.id)?.state !== "closed")
       throw new SubscriptionError(409, "Manage your existing subscription before starting another.", "subscription_exists");
-    if (changed.changes) adminLog({ id: user.id, label: user.email }, user.id, "subscription-checkout-canceled", row.transaction_id, true);
+    if (changed.changes) adminLog(customerActor(user.id), user.id, "subscription-checkout-canceled", row.transaction_id, true);
   });
 }
 

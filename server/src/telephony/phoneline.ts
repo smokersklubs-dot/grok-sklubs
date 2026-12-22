@@ -94,7 +94,7 @@ function runLine(ws: WebSocket) {
     ticket = takeTicket(start.customParameters?.token, callSid);
     bot = ticket ? bots.byId(ticket.botId) : null;
     const owner = ticket ? users.byId(ticket.userId) : null;
-    const stt = bot ? sttFor(bot.userId) : null;
+    const stt = bot ? sttFor(bot.userId, undefined, undefined, "call") : null;
     const tts = bot ? ttsFor(bot.userId, { botId: bot.id }) : null;
     if (!ticket || !bot || !owner || bot.userId !== owner.id || !stt || !tts) { ticket = null; ws.close(4403, "refused"); return; }
     const t = ticket, b = bot, loc = owner.locale;

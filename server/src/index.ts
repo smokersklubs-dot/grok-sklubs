@@ -54,7 +54,7 @@ import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
 import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js"; import { phoneUpgrade, startTelephony } from "./telephony/index.js";
 import { turnstileKeys } from "./publicsignup.js";
-import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
+import { appCsp, hashedAssets, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
 import { forgetStoredCvc } from "./agent/payments.js";
@@ -101,6 +101,7 @@ if (builtIndex) {
   app.use("/fonts/*", async (c, next) => { await next(); if (c.res.ok && !c.res.headers.has("cache-control")) c.header("cache-control", "public, max-age=2592000, stale-while-revalidate=86400"); });
   // « Compagnons » (web/public/companions): the bots' pictures change only with a release; a week in the browser's cache.
   app.use("/companions/*", async (c, next) => { await next(); if (c.res.ok) c.header("cache-control", "public, max-age=604800"); });
+  app.use("/assets/*", hashedAssets());
   app.use("*", htmlNoTransform());
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/

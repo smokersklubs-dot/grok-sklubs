@@ -6,7 +6,7 @@ import type { Locale } from "./clientshared/locales.js";
  */
 export interface DeletionText {
   title: string; lead: string; app: string; web: string; mailHead: string; mailLead: string; email: string; send: string; sent: string;
-  noMail: string; kept: string; /** The hosted service keeps its administration log (hosted.ts admin_audit) and the payments'. */ keptHosted: string; confirmHead: string; confirmLead: string; confirm: string; done: string; bad: string; subject: string;
+  noMail: string; kept: string; /** The hosted service keeps its administration log (hosted.ts admin_audit), without the address (accountpurge.ts). */ keptHosted: string; confirmHead: string; confirmLead: string; confirm: string; done: string; bad: string; subject: string;
   mail: string; privacy: string; languages: string;
   /** The privacy page of the server in this language (privacy.ts: French, else English). */
   privacyPath: string;
@@ -21,7 +21,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "Adresse e-mail", send: "Recevoir le lien", sent: "Si un compte utilise cette adresse, un lien de suppression vient de lui être envoyé. Il est valable une heure.",
     noMail: "Ce serveur n'envoie pas d'e-mails : écris à la personne qui le gère pour demander la suppression, ou supprime ton compte depuis l'appli ou le site.",
     kept: "Ce qui est gardé : rien. Les données du compte sont effacées du serveur ; les sauvegardes du serveur, s'il y en a, s'effacent à leur rotation (la personne qui gère le serveur en fixe la durée).",
-    keptHosted: "Ce qui est gardé : seulement le journal d'administration du service (ton adresse e-mail, les dates, les changements d'offre) et, si tu as payé, les références des paiements. Tout le reste est effacé du serveur ; les sauvegardes s'effacent à leur rotation.",
+    keptHosted: "Ce qui est gardé : seulement le journal d'administration du service (les dates, l'offre, les montants et les numéros de paiement), sans ton nom ni ton adresse e-mail. Tout le reste est effacé du serveur ; les sauvegardes s'effacent à leur rotation.",
     confirmHead: "Confirmer la suppression", confirmLead: "Le compte {email} et toutes ses données vont être effacés. Ça ne peut pas être annulé.",
     confirm: "Supprimer définitivement", done: "Ton compte et ses données ont été supprimés.", bad: "Ce lien n'est plus valable. Demande-en un nouveau.",
     subject: "Suppression de ton compte Sklubot", mail: "Quelqu'un (sans doute toi) a demandé la suppression du compte Sklubot {email}.\n\nPour le supprimer avec toutes ses données, ouvre ce lien dans l'heure puis confirme :\n{link}\n\nSi tu n'as rien demandé, ignore ce message : rien ne sera supprimé.",
@@ -35,7 +35,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "E-mail address", send: "Send me the link", sent: "If an account uses this address, a deletion link was just sent to it. It is valid for one hour.",
     noMail: "This server does not send e-mails: write to whoever runs it to ask for the deletion, or delete your account from the app or the website.",
     kept: "What is kept: nothing. The account's data is erased from the server; the server's backups, if any, are erased as they rotate (whoever runs the server sets how long).",
-    keptHosted: "What is kept: only the service's administration log (your e-mail address, dates, plan changes) and, if you paid, the payment references. Everything else is erased from the server; backups are erased as they rotate.",
+    keptHosted: "What is kept: only the service's administration log (dates, plan, amounts and payment numbers), without your name or e-mail address. Everything else is erased from the server; backups are erased as they rotate.",
     confirmHead: "Confirm the deletion", confirmLead: "The account {email} and all its data will be erased. This cannot be undone.",
     confirm: "Delete for good", done: "Your account and its data were deleted.", bad: "This link is no longer valid. Ask for a new one.",
     subject: "Deleting your Sklubot account", mail: "Someone (probably you) asked to delete the Sklubot account {email}.\n\nTo delete it with all its data, open this link within the hour and confirm:\n{link}\n\nIf you did not ask, ignore this message: nothing will be deleted.",
@@ -49,7 +49,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "Dirección de correo", send: "Recibir el enlace", sent: "Si una cuenta usa esta dirección, se le acaba de enviar un enlace de eliminación. Es válido durante una hora.",
     noMail: "Este servidor no envía correos: escribe a quien lo administra para pedir la eliminación, o elimina tu cuenta desde la app o el sitio.",
     kept: "Qué se conserva: nada. Los datos de la cuenta se borran del servidor; las copias de seguridad del servidor, si las hay, se borran al rotar (quien administra el servidor decide cuánto tiempo).",
-    keptHosted: "Qué se conserva: solo el registro de administración del servicio (tu dirección de correo, las fechas, los cambios de plan) y, si pagaste, las referencias de los pagos. Todo lo demás se borra del servidor; las copias de seguridad se borran al rotar.",
+    keptHosted: "Qué se conserva: solo el registro de administración del servicio (las fechas, el plan, los importes y los números de pago), sin tu nombre ni tu dirección de correo. Todo lo demás se borra del servidor; las copias de seguridad se borran al rotar.",
     confirmHead: "Confirmar la eliminación", confirmLead: "La cuenta {email} y todos sus datos se borrarán. No se puede deshacer.",
     confirm: "Eliminar definitivamente", done: "Tu cuenta y sus datos se han eliminado.", bad: "Este enlace ya no es válido. Pide uno nuevo.",
     subject: "Eliminación de tu cuenta de Sklubot", mail: "Alguien (seguramente tú) pidió eliminar la cuenta de Sklubot {email}.\n\nPara eliminarla con todos sus datos, abre este enlace antes de una hora y confirma:\n{link}\n\nSi no lo pediste, ignora este mensaje: no se eliminará nada.",
@@ -63,7 +63,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "E-Mail-Adresse", send: "Link erhalten", sent: "Wenn ein Konto diese Adresse nutzt, wurde ihm gerade ein Löschlink geschickt. Er ist eine Stunde gültig.",
     noMail: "Dieser Server verschickt keine E-Mails: Schreib der Person, die ihn betreibt, um die Löschung zu verlangen, oder lösche dein Konto in der App oder auf der Website.",
     kept: "Was aufbewahrt wird: nichts. Die Daten des Kontos werden vom Server gelöscht; Sicherungen des Servers, falls vorhanden, werden bei ihrer Rotation gelöscht (die Person, die den Server betreibt, legt die Dauer fest).",
-    keptHosted: "Was aufbewahrt wird: nur das Verwaltungsprotokoll des Dienstes (deine E-Mail-Adresse, Daten, Tarifwechsel) und, falls du bezahlt hast, die Zahlungsreferenzen. Alles andere wird vom Server gelöscht; Sicherungen werden bei ihrer Rotation gelöscht.",
+    keptHosted: "Was aufbewahrt wird: nur das Verwaltungsprotokoll des Dienstes (Datum, Tarif, Beträge und Zahlungsnummern), ohne deinen Namen und deine E-Mail-Adresse. Alles andere wird vom Server gelöscht; Sicherungen werden bei ihrer Rotation gelöscht.",
     confirmHead: "Löschung bestätigen", confirmLead: "Das Konto {email} und alle seine Daten werden gelöscht. Das kann nicht rückgängig gemacht werden.",
     confirm: "Endgültig löschen", done: "Dein Konto und seine Daten wurden gelöscht.", bad: "Dieser Link ist nicht mehr gültig. Fordere einen neuen an.",
     subject: "Löschung deines Sklubot-Kontos", mail: "Jemand (vermutlich du) hat die Löschung des Sklubot-Kontos {email} verlangt.\n\nUm es mit allen Daten zu löschen, öffne diesen Link innerhalb einer Stunde und bestätige:\n{link}\n\nWenn du nichts verlangt hast, ignoriere diese Nachricht: Es wird nichts gelöscht.",
@@ -77,7 +77,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "Indirizzo e-mail", send: "Ricevi il link", sent: "Se un account usa questo indirizzo, gli è appena stato inviato un link di eliminazione. È valido un'ora.",
     noMail: "Questo server non invia e-mail: scrivi a chi lo gestisce per chiedere l'eliminazione, oppure elimina il tuo account dall'app o dal sito.",
     kept: "Cosa viene conservato: niente. I dati dell'account vengono cancellati dal server; i backup del server, se esistono, vengono cancellati alla loro rotazione (chi gestisce il server ne decide la durata).",
-    keptHosted: "Cosa viene conservato: solo il registro di amministrazione del servizio (il tuo indirizzo e-mail, le date, i cambi di piano) e, se hai pagato, i riferimenti dei pagamenti. Tutto il resto viene cancellato dal server; i backup vengono cancellati alla loro rotazione.",
+    keptHosted: "Cosa viene conservato: solo il registro di amministrazione del servizio (le date, il piano, gli importi e i numeri di pagamento), senza il tuo nome né il tuo indirizzo e-mail. Tutto il resto viene cancellato dal server; i backup vengono cancellati alla loro rotazione.",
     confirmHead: "Conferma l'eliminazione", confirmLead: "L'account {email} e tutti i suoi dati verranno cancellati. Non si può annullare.",
     confirm: "Elimina definitivamente", done: "Il tuo account e i suoi dati sono stati eliminati.", bad: "Questo link non è più valido. Chiedine uno nuovo.",
     subject: "Eliminazione del tuo account Sklubot", mail: "Qualcuno (probabilmente tu) ha chiesto di eliminare l'account Sklubot {email}.\n\nPer eliminarlo con tutti i suoi dati, apri questo link entro un'ora e conferma:\n{link}\n\nSe non hai chiesto nulla, ignora questo messaggio: non verrà eliminato nulla.",
@@ -91,7 +91,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "Endereço de e-mail", send: "Receber o link", sent: "Se uma conta usa este endereço, um link de exclusão acaba de ser enviado a ela. Ele vale por uma hora.",
     noMail: "Este servidor não envia e-mails: escreva para quem o administra pedindo a exclusão, ou exclua sua conta pelo app ou pelo site.",
     kept: "O que é guardado: nada. Os dados da conta são apagados do servidor; os backups do servidor, se houver, são apagados na rotação (quem administra o servidor define por quanto tempo).",
-    keptHosted: "O que é guardado: só o registro de administração do serviço (seu endereço de e-mail, as datas, as mudanças de plano) e, se você pagou, as referências dos pagamentos. Todo o resto é apagado do servidor; os backups são apagados na rotação.",
+    keptHosted: "O que é guardado: só o registro de administração do serviço (as datas, o plano, os valores e os números de pagamento), sem o seu nome nem o seu endereço de e-mail. Todo o resto é apagado do servidor; os backups são apagados na rotação.",
     confirmHead: "Confirmar a exclusão", confirmLead: "A conta {email} e todos os seus dados serão apagados. Isso não pode ser desfeito.",
     confirm: "Excluir definitivamente", done: "Sua conta e seus dados foram excluídos.", bad: "Este link não é mais válido. Peça um novo.",
     subject: "Exclusão da sua conta Sklubot", mail: "Alguém (provavelmente você) pediu a exclusão da conta Sklubot {email}.\n\nPara excluí-la com todos os seus dados, abra este link dentro de uma hora e confirme:\n{link}\n\nSe você não pediu nada, ignore esta mensagem: nada será excluído.",
@@ -105,7 +105,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "电子邮件地址", send: "接收链接", sent: "如果有账户使用该地址，删除链接刚刚已发送给它，一小时内有效。",
     noMail: "此服务器不发送电子邮件：请联系服务器管理员申请删除，或在应用或网站中删除你的账户。",
     kept: "保留的内容：无。账户数据会从服务器上删除；服务器的备份（如有）会在轮换时删除（时长由服务器管理员决定）。",
-    keptHosted: "保留的内容：仅有服务的管理日志（你的邮箱地址、日期、套餐变更），以及你付款时的付款编号。其余内容都会从服务器上删除；备份会在轮换时删除。",
+    keptHosted: "保留的内容：仅有服务的管理日志（日期、套餐、金额和付款编号），不含你的姓名和邮箱地址。其余内容都会从服务器上删除；备份会在轮换时删除。",
     confirmHead: "确认删除", confirmLead: "账户 {email} 及其所有数据将被删除，且无法撤销。",
     confirm: "永久删除", done: "你的账户及其数据已被删除。", bad: "此链接已失效，请重新申请。",
     subject: "删除你的 Sklubot 账户", mail: "有人（可能是你）申请删除 Sklubot 账户 {email}。\n\n如需删除该账户及其所有数据，请在一小时内打开以下链接并确认：\n{link}\n\n如果不是你本人申请，请忽略此邮件：不会删除任何内容。",
@@ -119,7 +119,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "メールアドレス", send: "リンクを受け取る", sent: "このアドレスを使うアカウントがあれば、削除リンクを送信しました。有効期限は 1 時間です。",
     noMail: "このサーバーはメールを送信しません。サーバーの管理者に削除を依頼するか、アプリまたはサイトからアカウントを削除してください。",
     kept: "保持されるもの：なし。アカウントのデータはサーバーから消去されます。サーバーのバックアップがある場合は、ローテーション時に消去されます（期間はサーバーの管理者が決めます）。",
-    keptHosted: "保持されるもの：サービスの管理ログ（メールアドレス、日付、プランの変更）と、お支払いがあった場合はその参照番号だけです。それ以外はすべてサーバーから消去され、バックアップはローテーション時に消去されます。",
+    keptHosted: "保持されるもの：サービスの管理ログ（日付、プラン、金額、支払い番号）だけです。名前とメールアドレスは残りません。それ以外はすべてサーバーから消去され、バックアップはローテーション時に消去されます。",
     confirmHead: "削除の確認", confirmLead: "アカウント {email} とそのすべてのデータが消去されます。元に戻すことはできません。",
     confirm: "完全に削除する", done: "アカウントとそのデータを削除しました。", bad: "このリンクは無効になりました。新しいリンクを申請してください。",
     subject: "Sklubot アカウントの削除", mail: "どなたか（おそらくあなた）が Sklubot アカウント {email} の削除を申請しました。\n\nすべてのデータとともに削除するには、1 時間以内にこのリンクを開いて確認してください：\n{link}\n\n心当たりがない場合は、このメールを無視してください。何も削除されません。",
@@ -133,7 +133,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "عنوان البريد الإلكتروني", send: "استلام الرابط", sent: "إن كان حساب يستخدم هذا العنوان، فقد أُرسل إليه للتو رابط حذف صالح لمدة ساعة.",
     noMail: "هذا الخادم لا يرسل رسائل بريد إلكتروني: راسل الشخص الذي يديره لطلب الحذف، أو احذف حسابك من التطبيق أو الموقع.",
     kept: "ما يُحتفظ به: لا شيء. تُمحى بيانات الحساب من الخادم؛ وتُمحى النسخ الاحتياطية للخادم، إن وُجدت، عند تدويرها (يحدد مدير الخادم مدتها).",
-    keptHosted: "ما يُحتفظ به: سجل إدارة الخدمة فقط (عنوان بريدك الإلكتروني والتواريخ وتغييرات الخطة)، ومراجع المدفوعات إن دفعت. يُمحى كل ما عدا ذلك من الخادم؛ وتُمحى النسخ الاحتياطية عند تدويرها.",
+    keptHosted: "ما يُحتفظ به: سجل إدارة الخدمة فقط (التواريخ والخطة والمبالغ وأرقام الدفع)، دون اسمك ولا عنوان بريدك الإلكتروني. يُمحى كل ما عدا ذلك من الخادم؛ وتُمحى النسخ الاحتياطية عند تدويرها.",
     confirmHead: "تأكيد الحذف", confirmLead: "سيُمحى الحساب {email} وكل بياناته. لا يمكن التراجع عن ذلك.",
     confirm: "حذف نهائي", done: "حُذف حسابك وبياناته.", bad: "هذا الرابط لم يعد صالحًا. اطلب رابطًا جديدًا.",
     subject: "حذف حسابك في Sklubot", mail: "طلب أحدهم (أنت على الأرجح) حذف حساب Sklubot ‏{email}.\n\nلحذفه مع كل بياناته، افتح هذا الرابط خلال ساعة ثم أكّد:\n{link}\n\nإن لم تطلب شيئًا، فتجاهل هذه الرسالة: لن يُحذف أي شيء.",
@@ -147,7 +147,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     email: "ईमेल पता", send: "लिंक पाएँ", sent: "अगर कोई खाता इस पते का उपयोग करता है, तो उसे अभी हटाने का लिंक भेजा गया है। यह एक घंटे तक मान्य है।",
     noMail: "यह सर्वर ईमेल नहीं भेजता: हटाने का अनुरोध करने के लिए सर्वर चलाने वाले व्यक्ति को लिखें, या ऐप या वेबसाइट से अपना खाता हटाएँ।",
     kept: "क्या रखा जाता है: कुछ नहीं। खाते का डेटा सर्वर से मिटा दिया जाता है; सर्वर के बैकअप, अगर हों, अपने रोटेशन पर मिटते हैं (अवधि सर्वर चलाने वाला व्यक्ति तय करता है)।",
-    keptHosted: "क्या रखा जाता है: सिर्फ़ सेवा का प्रशासन लॉग (आपका ई-मेल पता, तारीख़ें, प्लान के बदलाव) और, अगर आपने भुगतान किया है, तो भुगतान के संदर्भ। बाकी सब कुछ सर्वर से मिटा दिया जाता है; बैकअप अपने रोटेशन पर मिटते हैं।",
+    keptHosted: "क्या रखा जाता है: सिर्फ़ सेवा का प्रशासन लॉग (तारीख़ें, प्लान, रकम और भुगतान नंबर), आपके नाम और ई-मेल पते के बिना। बाकी सब कुछ सर्वर से मिटा दिया जाता है; बैकअप अपने रोटेशन पर मिटते हैं।",
     confirmHead: "हटाने की पुष्टि करें", confirmLead: "खाता {email} और उसका सारा डेटा मिटा दिया जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
     confirm: "हमेशा के लिए हटाएँ", done: "आपका खाता और उसका डेटा हटा दिया गया।", bad: "यह लिंक अब मान्य नहीं है। नया लिंक माँगें।",
     subject: "आपका Sklubot खाता हटाना", mail: "किसी ने (शायद आपने) Sklubot खाता {email} हटाने का अनुरोध किया है।\n\nइसे इसके सारे डेटा के साथ हटाने के लिए, एक घंटे के भीतर यह लिंक खोलें और पुष्टि करें:\n{link}\n\nअगर आपने अनुरोध नहीं किया, तो इस संदेश को अनदेखा करें: कुछ भी नहीं हटाया जाएगा।",

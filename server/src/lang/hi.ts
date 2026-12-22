@@ -825,6 +825,7 @@ export const hi: Record<string, string> = {
   "fallbackModels must be a list.": "fallbackModels एक लिस्ट होनी चाहिए।",
   "mutualAid must be true or false.": "mutualAid true या false होना चाहिए।",
   "freeRelay must be true or false.": "freeRelay true या false होना चाहिए।",
+  "freeServiceAccepted must be true or false.": "freeServiceAccepted true या false होना चाहिए।",
   "Unknown decision.": "अनजान फ़ैसला।",
   "That is not a question.": "यह सवाल नहीं है।",
   "Pick or write an answer.": "कोई जवाब चुनें या लिखें।",

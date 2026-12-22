@@ -53,5 +53,7 @@ RUN --network=none node --input-type=module -e "import { studioCanvasSource } fr
 COPY --from=build /app/web/dist web/dist
 # L161 docs_read (server/src/agent/caretools.ts): the bots read Sklubot's own pages, the Markdown files at the top of docs/.
 COPY docs/*.md docs/AMETHYST-LICENSE.txt docs/
+# The third-party credits (voices, models, libraries), served at /licences (server/src/licences.ts).
+COPY THIRD_PARTY_NOTICES.md ./
 EXPOSE 3000
 CMD ["node", "server/dist/index.js"]

@@ -110,6 +110,8 @@ export interface LlmProvider {
   runTurn(req: TurnRequest): Promise<TurnResult>;
   /** Only these accounts may use this provider (absent: everyone the server allows). Such a provider is never an implicit choice. */
   allowedFor?(userId: string): boolean;
+  /** An external free service the account has not agreed to yet (freeservice.ts): it answers nothing with this model. */
+  awaitsAgreement?(model: string): boolean;
 }
 
 /** Minimal structural check of a tool input against its declared schema. Returns an error string or null. */

@@ -825,6 +825,7 @@ export const ar: Record<string, string> = {
   "fallbackModels must be a list.": "يجب أن تكون قيمة fallbackModels قائمة.",
   "mutualAid must be true or false.": "يجب أن تكون قيمة mutualAid إما true أو false.",
   "freeRelay must be true or false.": "يجب أن تكون قيمة freeRelay إما true أو false.",
+  "freeServiceAccepted must be true or false.": "يجب أن تكون قيمة freeServiceAccepted إما true أو false.",
   "Unknown decision.": "قرار غير معروف.",
   "That is not a question.": "هذا ليس سؤالًا.",
   "Pick or write an answer.": "اختر إجابة أو اكتبها.",

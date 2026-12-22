@@ -3008,6 +3008,7 @@ export const zh: Record<string, string> = {
   "fallbackModels must be a list.": "fallbackModels 必须是列表。",
   "mutualAid must be true or false.": "mutualAid 必须是 true 或 false。",
   "freeRelay must be true or false.": "freeRelay 必须是 true 或 false。",
+  "freeServiceAccepted must be true or false.": "freeServiceAccepted 必须是 true 或 false。",
   "Unknown decision.": "未知的决定。",
   "That is not a question.": "这不是一个问题。",
   "Pick or write an answer.": "请选择或写下一个回答。",

@@ -51,6 +51,8 @@ test("free plan: a disposable free computer (its own key, its own library); paid
   assert.match(args, /--cap-drop ALL/);
   assert.match(args, /--security-opt no-new-privileges/);
   assert.match(computerRunArgs(pBot.id, { libraries: [], team: null, quota: [] }).join(" "), /--memory 2g/);
+  // Every computer comes after the server (1024) and the voice (512) when the processor is short.
+  for (const id of [`fc-${fBot.id}`, pBot.id]) assert.match(computerRunArgs(id, { libraries: [], team: null, quota: [] }).join(" "), /--cpu-shares 256 /);
   // No subscription tool on a free computer (its sign-in would not survive).
   assert.equal(hosted.engineBlock(freeUser.id, false), "engines");
   assert.equal(hosted.engineBlock(paid.id, false), null);

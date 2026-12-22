@@ -122,7 +122,8 @@ sa réponse en cours est annulée). Rien à faire : `deploy/install.sh` et `depl
   avec `small` compte 0,9 à 1,2 Go et mets `WHISPER_MEM_LIMIT=2g`), Piper ≈ 210 Mo avec une voix, + 150 à 190 Mo par modèle utilisé
   (≈ 0,7 à 0,9 Go avec les quatre ; plafond `PIPER_MEM_LIMIT`, 1200 Mo par défaut). Soit **≈ 0,5 à 1,4 Go** de plus en
   tout avec `base`. Ils passent après l'application pour le
-  processeur (`cpu_shares`) ; `WHISPER_THREADS` (2 par défaut) règle les fils de calcul de whisper.
+  processeur (`cpu_shares`) ; `WHISPER_THREADS` (4 par défaut) règle les fils de calcul de whisper :
+  ne le monter que si des cœurs sont vraiment libres, trop de fils ralentit tout.
 - **Les couper** : `SKLUBOT_VOICE_LOCAL=0` dans `.env`, puis `docker compose -f docker-compose.vps.yml up -d`. Les deux
   services restent en veille (quelques Mo) et Sklubot ne s'en sert plus : la voix repasse par le navigateur, ou par le
   service choisi dans Réglages → Voix.

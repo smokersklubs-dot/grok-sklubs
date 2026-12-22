@@ -60,7 +60,8 @@ def _save_registry(reg: dict) -> None:
 
 
 # Built-in catalog (names from the pocket-tts README catalog; licences per voice on
-# https://huggingface.co/kyutai/tts-voices — commercial use must be checked there per voice).
+# https://huggingface.co/kyutai/tts-voices — commercial use must be checked there per voice). Cosette (expresso/) and
+# Jean (ears/) are left out on purpose: « Non-commercial use only ». Only the voices of this list are spoken.
 CATALOG = [
     {"id": "estelle", "name": "Estelle", "language": "fr", "gender": "female"},
     {"id": "giovanni", "name": "Giovanni", "language": "it", "gender": "male"},
@@ -74,13 +75,11 @@ CATALOG = [
     {"id": "bill_boerst", "name": "Bill Boerst", "language": "en", "gender": "male"},
     {"id": "caro_davy", "name": "Caro Davy", "language": "en", "gender": "female"},
     {"id": "charles", "name": "Charles", "language": "en", "gender": "male"},
-    {"id": "cosette", "name": "Cosette", "language": "en", "gender": "female"},
     {"id": "eponine", "name": "Eponine", "language": "en", "gender": "female"},
     {"id": "eve", "name": "Eve", "language": "en", "gender": "female"},
     {"id": "fantine", "name": "Fantine", "language": "en", "gender": "female"},
     {"id": "george", "name": "George", "language": "en", "gender": "male"},
     {"id": "jane", "name": "Jane", "language": "en", "gender": "female"},
-    {"id": "jean", "name": "Jean", "language": "en", "gender": "male"},
     {"id": "javert", "name": "Javert", "language": "en", "gender": "male"},
     {"id": "marius", "name": "Marius", "language": "en", "gender": "male"},
     {"id": "mary", "name": "Mary", "language": "en", "gender": "female"},
@@ -188,7 +187,9 @@ def speech(payload: dict):
         file_field = (path.name, "audio/wav", path.read_bytes())
         fields = {"text": text}
     else:
-        language = language or LANG_OF_VOICE.get(voice, "en")
+        if voice not in LANG_OF_VOICE:
+            raise HTTPException(400, "Unknown voice")
+        language = language or LANG_OF_VOICE[voice]
         fields = {"text": text, "voice_url": voice}
     port = _serve_for(language)
     body, ctype = _multipart(fields, file_field)

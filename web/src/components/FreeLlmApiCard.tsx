@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
+import { FreeServiceAccept } from "./FreeService";
 import { Icon } from "./Icon";
 import { ErrorNote } from "./ui";
 
 type Status = {
-  available: boolean; freeRef: string; dailyLimit: number;
+  available: boolean; accepted: boolean; freeRef: string; dailyLimit: number;
   providers: { id: string; name: string; link: string; ref: string; connected: boolean }[];
 };
 
@@ -59,9 +60,9 @@ export function FreeLlmApiCard({ botId, onChanged }: { botId: string; onChanged?
       <h4>FreeLLMAPI</h4>
     </div>
     <p className="muted small">{t("freeLlm.freeLimit", { n: status.dailyLimit })}</p>
-    <button type="button" className="btn btn-small" disabled={busy || !botId || model === status.freeRef} onClick={() => void useModel(status.freeRef)}>
+    {status.accepted ? <button type="button" className="btn btn-small" disabled={busy || !botId || model === status.freeRef} onClick={() => void useModel(status.freeRef)}>
       {t(model === status.freeRef ? "freeLlm.inUse" : "freeLlm.tryFree")}
-    </button>
+    </button> : <FreeServiceAccept names={["Kilo"]} onDone={() => { setStatus({ ...status, accepted: true }); onChanged?.(); void useModel(status.freeRef); }} />}
     <label className="field ai-key">
       <span className="field-label">{t("freeLlm.provider")}</span>
       <select className="input" disabled={busy} value={provider} onChange={(e) => { setProvider(e.target.value); setKey(""); setEditing(false); setError(""); setMessage(""); }}>

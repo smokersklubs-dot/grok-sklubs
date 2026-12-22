@@ -361,7 +361,7 @@ export interface WatchNoticeAction { kind: "watch"; watch: "silent" | "stalled";
  * subscription bot that this person may not run; "limit": a plan limit (`limit` says which); "payment": the trial or the
  * paid period is over (grace period before suspension).
  */
-export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean }
+export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean; /** the external free services this card names and offers to agree to (freeservice.ts) */ freeServices?: string[] }
 
 /** One file a turn changed (see the "files" card). */
 export interface FileChange { path: string; change: "added" | "modified" | "deleted"; added: number | null; removed: number | null; binary: boolean; oldSize: number | null; newSize: number | null }
@@ -516,7 +516,8 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[] }
+export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
+  /** When the account agreed to each external free service, which may keep and reuse messages, by its name (freeservice.ts); absent: never, or taken back. */ freeServicesAccepted: Record<string, number>; /** The external free services this server offers to the account. */ freeServices?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
 /** Which official API x_search uses: the X API v2 recent search (X_BEARER_TOKEN), xAI's x_search tool (XAI_API_KEY), or none. */
@@ -1180,7 +1181,7 @@ export { findSecrets, maskSecrets, countExportSecretMatches, type SecretFound } 
 // ── Hosted mode (hosted.ts; only when HOSTED_MODE=1) ─────────────────────────────────────────────────────────────────
 export type PlanKind = "free" | "included" | "byok";
 export type SubscriptionStatus = "trial" | "active" | "past_due" | "suspended";
-export type HostedStopReason = "budget" | "suspended" | "byok" | "engines" | "limit" | "payment" | /** the free models' daily share (freemodels.ts) */ "free";
+export type HostedStopReason = "budget" | "suspended" | "byok" | "engines" | "limit" | "payment" | /** the free models' daily share (freemodels.ts) */ "free" | /** no AI the account may use yet (freeservice.ts) */ "no_ai";
 export type PlanLimitKind = "bots" | "routines" | "computers" | "storage";
 /** A plan as the instance owner edits it. Limits: null = no limit. Prices and budgets in euros, per month. */
 export interface HostedPlan {
