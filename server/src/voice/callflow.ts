@@ -70,7 +70,7 @@ export const SPOKEN_CHARS = 420;
 
 // Keep every number, currency sign and non-Latin word. An unknown suffix may be
 // a condition or a correction, and must never disappear during normalisation.
-const fold = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/[。！!.,，\s-]+/g, " ").trim();
+const fold = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/[。！!.,，…;:"«»“”¡¿\s-]+/g, " ").trim();
 const YES = new Set(["oui", "ouais", "oui oui", "oui merci", "oui vas y", "oui c'est bon", "oui d'accord", "oui s'il te plait", "oui s'il te plaît", "oui je confirme", "je confirme", "d'accord", "vas y",
   "yes", "yeah", "yep", "yes please", "yes go ahead", "go ahead", "yes i confirm", "i confirm", "okay yes", "ok yes", "sí", "sì", "sim", "ja", "是", "是的", "同意", "确认"]);
 const NO = new Set(["non", "non non", "non merci", "non pas maintenant", "non surtout pas", "surtout pas", "non annule", "annule", "non laisse tomber", "laisse tomber", "pas maintenant",
@@ -85,8 +85,8 @@ export function clearYesNo(said: string): "yes" | "no" | null {
   return null;
 }
 
-/** An amended answer must not leave the original card open to a subsequent bare yes. */
-export const amendedAnswer = (said: string) => /[\p{N}\p{Sc}%]/u.test(said) || /^(?:(?:oui|ouais|yes|sí|sì|sim|ja|non|no|nein|não)\b|是|同意|确认|不同意)/u.test(fold(said));
+/** An amended answer must not leave the original card open to a subsequent bare yes. « Oui ? » amends nothing: asked again. */
+export const amendedAnswer = (said: string) => !clearYesNo(said.replace(/[?？]/g, " ")) && (/[\p{N}\p{Sc}%]/u.test(said) || /^(?:(?:oui|ouais|yes|sí|sì|sim|ja|non|no|nein|não)\b|是|同意|确认|不同意)/u.test(fold(said)));
 
 /** Few words, no clear answer: probably meant as one (asked again), rather than a new request for the bot. */
 export const shortUtterance = (said: string) => fold(said).split(" ").filter(Boolean).length <= 4;

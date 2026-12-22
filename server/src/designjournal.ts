@@ -41,7 +41,7 @@ export const designJournal = {
     const why = String(input.why ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
     const same = q.get<{ id: string }>(`SELECT id FROM ${b.table} WHERE ${b.where} AND topic = ? AND decision = ?`, ...b.args, topic, decision);
     if (same) return designJournal.list(userId, sectionId).find((d) => d.id === same.id)!;
-    if ((q.get<{ n: number }>("SELECT (SELECT COUNT(*) FROM design_journal WHERE user_id = ?) + (SELECT COUNT(*) FROM project_design_journal WHERE user_id = ?) AS n", userId, userId)?.n ?? 0) >= DESIGN_MAX) throw new DesignJournalError("The design journal is full (60 decisions): remove an old one first.");
+    if ((q.get<{ n: number }>("SELECT COUNT(*) AS n FROM (SELECT topic, decision FROM design_journal WHERE user_id = ? UNION SELECT topic, decision FROM project_design_journal WHERE user_id = ?)", userId, userId)?.n ?? 0) >= DESIGN_MAX) throw new DesignJournalError("The design journal is full (60 decisions): remove an old one first.");
     const id = `dj_${randomBytes(8).toString("hex")}`;
     q.run(`INSERT INTO ${b.table} (id, ${b.columns}, topic, decision, why, by_kind, bot_id, created_at) VALUES (?, ${b.marks}, ?, ?, ?, ?, ?, ?)`, id, ...b.args, topic, decision, why, by.kind, by.botId ?? null, now());
     return designJournal.list(userId, sectionId).find((d) => d.id === id)!;

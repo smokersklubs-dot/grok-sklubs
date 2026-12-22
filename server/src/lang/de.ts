@@ -855,6 +855,7 @@ export const de: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} konnte diese Arbeit nicht beenden ({why}) und übergibt sie dir. Erledige sie selbst und antworte {owner} in deinem eigenen Chat – schick sie nicht an {from} zurück, dessen Gehirn gerade nicht funktioniert.\n\nDie Anfrage:\n{task}",
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "Ein Programm hat das über die Bot-API verlangt: Eine Aktion, die nicht rückgängig gemacht werden kann, braucht dein eigenes Ja.",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "Niemand hat diese Arbeit gestartet (eine Routine, eine Hintergrundaufgabe oder ein anderer Bot): Eine Aktion, die nicht rückgängig gemacht werden kann, wartet auf dein eigenes Ja.",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "Bereits an {to} gesendet am {date}. {bot} erlauben, dieselbe Nachricht noch einmal zu senden?",
   "Allow {bot} to do this while you were away?": "{bot} erlauben, das in deiner Abwesenheit zu tun?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "{bot} das tun lassen? Ein Programm hat es über die Bot-API verlangt.",
   "Bot API": "Bot-API",

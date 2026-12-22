@@ -60,10 +60,11 @@ function* ownerChanges(g: Scope) {
   }
 }
 
-/** Bind an observation to its input, including a change beyond the prompt's character budget. */
-export function decisionVersion(g: Scope): string {
+/** Bind an observation to its input, including a change beyond the prompt's character budget. `changesOnly`: what the
+ * owner's approval of a result answers to — « merci » or another question after it is no change to the request. */
+export function decisionVersion(g: Scope, changesOnly = false): string {
   const hash = createHash("sha256").update(JSON.stringify(currentMission(g) ?? null));
-  for (const row of ownerChanges(g)) hash.update(JSON.stringify([row.seq, row.text]));
+  for (const row of ownerChanges(g)) if (row.priority || !changesOnly) hash.update(JSON.stringify([row.seq, row.text]));
   return hash.digest("hex");
 }
 

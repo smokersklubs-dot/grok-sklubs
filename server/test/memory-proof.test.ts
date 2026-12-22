@@ -17,10 +17,16 @@ const { api } = await import("../src/routes.js");
 const { apiKeys } = await import("../src/botapi.js");
 const { users, bots, memories, paused, approvals } = await import("../src/store.js");
 const { decideApproval } = await import("../src/agent/loop.js");
-const { checkedMemoryReply, recordMemoryProof, memoryBlock, hasSavedNote, quotedMemory, prepareMemory } =
+const { memoryReplyNote, recordMemoryProof, memoryBlock, hasSavedNote, quotedMemory, prepareMemory } =
   await import("../src/agent/memoryproof.js");
 const { db, q } = await import("../src/db.js");
 process.once("exit", () => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+const caution = "I couldn’t confirm that this note was saved. Check it in Memory.";
+/** What the check says of a reply. The chat and the history keep the reply alone, as the bot wrote it. */
+const checkedMemoryReply = (t: Turn, text: string) => {
+  const note = memoryReplyNote(t, text);
+  return note ? text + "\n\n" + note : text;
+};
 const owner = users.create("memory-owner@example.test", "Test", "unused");
 const other = users.create("memory-other@example.test", "Other", "unused");
 const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
@@ -99,7 +105,7 @@ test("a write-only conversation key cannot use the model's OK as a save receipt"
   const { secret } = apiKeys.create(owner, bot, "Limited", ["read", "write"]);
   const reply = await wait(secret, await send(secret));
   assert.equal(reply.status, "done");
-  assert.match(reply.reply, /confirm/i);
+  assert.equal(reply.reply, "OK", "the model's words, nothing added");
   assert.equal(memories.usable(bot.id).length, 0);
 });
 
@@ -115,7 +121,7 @@ test("a memory write proposed alongside its own source read never reaches approv
     reply = await wait(secret, seq, bot.id);
   }
   assert.equal(reply.status, "done");
-  assert.match(reply.reply, /confirm/i);
+  assert.equal(reply.reply, "OK", "the model's words, nothing added");
   assert.equal(memories.usable(bot.id).length, 0);
 });
 
@@ -153,10 +159,32 @@ test("receipts depend on this turn, action, content, owner, bot, generation, sta
   assert.equal(hasSavedNote(turn), false);
 });
 
+test("a save in another app, or a note nobody asked to remember, is not a claim about Memory", () => {
+  const asked = { user: owner, memoryRequest: { requested: true }, remote: new Map([["n", { connectorName: "Carnet perso" }]]) } as unknown as Turn;
+  const quiet = { user: owner, remote: new Map() } as unknown as Turn;
+  for (const text of ["La note est enregistrée dans Notion, dans la page Courses.", "C’est fait.\n\nNote saved in your Google Drive.",
+    "J’ai bien enregistré ta note dans carnet perso."]) assert.equal(memoryReplyNote({ ...asked, memoryRequest: undefined } as Turn, text), "", text);
+  for (const text of ["La note est enregistrée dans Notion, dans la page Courses.", "Note saved in your Google Drive.", "J’ai enregistré ta note dans carnet perso."])
+    assert.equal(memoryReplyNote(asked, text), "", text);
+  assert.equal(memoryReplyNote(quiet, "Compte rendu : la note est enregistrée, la réunion est close."), "");
+  // Memory, the project, or a place that is only part of the fact stay checked.
+  for (const text of ["Note enregistrée dans Mémoire.", "Note saved in Memory.", "J’ai bien retenu que Paul travaille dans Paris.", "J’ai enregistré ta note sur Paul."])
+    assert.equal(memoryReplyNote(asked, text), caution, text);
+});
+
+test("a confirmed note stays confirmed whatever numbers the rest of the reply holds", () => {
+  const bot = bots.create(owner.id, { name: "Nombres" });
+  const turn = { bot, user: owner, origin: "user", generation: bot.generation, memoryRequest: { requested: true } } as Turn;
+  memories.add(bot.id, fact, "chat");
+  recordMemoryProof(turn, save, { content: "Remembered" });
+  const reply = "C’est enregistré. Voici 3 idées pour la suite :\n1. Papier ivoire 300 g\n2. Papier kraft";
+  assert.equal(checkedMemoryReply(turn, reply), reply);
+});
+
 test("preserves unrelated replies, quoted examples and refusals, prevents false confirmations", () => {
   const turn = { user: owner, memoryRequest: { requested: true } } as Turn;
   for (const text of ["OK", "Ok !", "J’ai bien retenu la note.", "Je l’ai bien enregistré.", "Saved in memory.", "Note saved."])
-    assert.match(checkedMemoryReply(turn, text), /confirm/i, text);
+    assert.equal(checkedMemoryReply(turn, text), text + "\n\n" + caution, text);
   for (const text of ["OK, je ne peux pas sauvegarder.", "Exemple « Note enregistrée »", "No note saved.", "Voici le code `Note saved`", "La note est enregistrée ?"])
     assert.equal(checkedMemoryReply(turn, text), text);
   assert.equal(checkedMemoryReply({ user: owner } as Turn, "OK"), "OK");
@@ -165,8 +193,9 @@ test("preserves unrelated replies, quoted examples and refusals, prevents false 
 test("only bounded, literal save requests are eligible, never secrets, conditions or second tasks", () => {
   for (const prefix of ["Retiens", "Mémorise cette note", "Remember this", "Recuerda", "Merke dir", "Ricorda", "Memorize", "记住"])
     assert.deepEqual(quotedMemory(prefix + " « " + fact + " »"), { text: fact, brief: false });
+  // Without quotes nothing says where the note ends: the model reads it (note-and-send-kept.test.ts).
   for (const text of ["Retiens que " + fact, "Mémorise : " + fact, "Remember that " + fact])
-    assert.equal(quotedMemory(text)?.text, fact);
+    assert.equal(quotedMemory(text), undefined, text);
   for (const text of ["Mémorise uniquement si je confirme « test »", "Mémorise « exemple » puis publie-le",
     "Retiens que le papier est gris et envoie un devis", "Mémorise : le projet est terminé jusqu’à demain",
     "Retiens que mon mot de passe est Azerty123!", "Ne mémorise pas « test »", "Mémorise « in\u200bvisible »",
@@ -182,7 +211,7 @@ test("a project receipt needs the exact project, active note and membership, nev
   const b = bots.create(owner.id, { name: "Suivi" });
   bots.patch(b.id, { sectionId: section.id });
   const bot = bots.byId(b.id)!;
-  const turn = { bot, user: owner, origin: "user", generation: bot.generation } as Turn;
+  const turn = { bot, user: owner, origin: "user", generation: bot.generation, memoryRequest: { requested: true } } as Turn;
   const project = { ...save, name: "project_memory_save" };
   const id = teamNotes.add(owner.id, { kind: "section", id: section.id }, { text: fact }).id;
   const reply = "Note enregistrée dans le projet.";
@@ -211,35 +240,49 @@ test("shared tool entry points reject mismatches both before approval and immedi
   assert.equal(ran, 0);
 });
 
-test("an invalid list is withheld, corrected once by a private text-only model, and never written to chat or history", async () => {
-  const { history, rows } = await import("../src/store.js");
+test("a private text-only model's list is shown as written: no draft held back, no second try that could lose it", async () => {
+  const { history } = await import("../src/store.js");
   const calls: TurnRequest[] = [];
-  const first = "1. Lire le dossier\n2. Lire le dossier\n3. Brouillon périmé";
-  const corrected = "1. Vérifier la référence\n2. Confirmer le nombre de pièces";
+  const first = "1. Lire le dossier\n2. Lire le dossier\n3. Confirmer le nombre de pièces";
   registerProvider({
     id: "qwenprive", label: "Simulated private model", models: ["draft"], available: () => true,
     async runTurn(req: TurnRequest): Promise<TurnResult> {
       calls.push(req);
-      const text = calls.length === 2 ? corrected : first;
-      req.onText?.(text);
-      return { model: "draft", stopReason: "end", usage, content: [{ type: "text", text }] };
+      req.onText?.(first);
+      return { model: "draft", stopReason: "end", usage, content: [{ type: "text", text: first }] };
     },
   });
   const bot = bots.create(owner.id, { name: "Format", model: "qwenprive:draft" });
   const { secret } = apiKeys.create(owner, bot, "Fixture", ["read", "write"]);
   const text = "Donne un plan en 2 étapes numérotées pour contrôler une commande. Une étape par ligne.";
   const result = await wait(secret, await send(secret, text));
-  assert.equal(result.reply, corrected);
-  assert.equal(calls.length, 2);
-  assert.match(calls[0].system, /exactly 2/);
-  assert.equal(calls[1].tools.length, 0);
-  assert.equal(calls[1].webSearch, false);
-  assert.doesNotMatch(JSON.stringify(calls[1].messages), /périmé/);
-  const retry = await wait(secret, await send(secret, text));
-  assert.equal(calls.length, 4, "a second incorrect draft is terminal");
-  assert.match(retry.reply, /format/i);
-  assert.doesNotMatch(JSON.stringify(rows.recentMessages(bot.id, bot.generation, 12, 0)), /périmé/);
-  assert.doesNotMatch(JSON.stringify(history.load(bot.id, bot.generation, 0)), /périmé/);
+  assert.equal(result.reply, first);
+  assert.equal(calls.length, 1);
+  assert.match(JSON.stringify(history.load(bot.id, bot.generation, 0)), /Confirmer le nombre de pièces/);
+});
+
+test("an ordinary model's answer that misses the exact list format is shown as written, cut off or not", async () => {
+  const { history } = await import("../src/store.js");
+  const plan = "Voici un plan simple :\n\n1. Trier les cartons\n2. Réserver le camion\n3. Charger\n\nBon déménagement !";
+  let cut = false, calls = 0;
+  registerProvider({
+    id: "planfixture", label: "Local", models: ["local"], available: () => true,
+    async runTurn(req: TurnRequest): Promise<TurnResult> {
+      calls++;
+      const half = plan.indexOf("3.");
+      const text = !cut ? plan : calls % 2 ? plan.slice(0, half) : plan.slice(half);
+      req.onText?.(text);
+      return { model: "local", stopReason: cut && calls % 2 ? "max_tokens" : "end", usage, content: [{ type: "text", text }] };
+    },
+  });
+  const bot = bots.create(owner.id, { name: "Plan", model: "planfixture:local" });
+  const { secret } = apiKeys.create(owner, bot, "Fixture", ["read", "write"]);
+  const text = "Fais-moi un plan numéroté en 3 étapes pour déménager.";
+  assert.equal((await wait(secret, await send(secret, text))).reply, plan);
+  assert.equal(calls, 1, "one paid answer, no second try");
+  assert.match(JSON.stringify(history.load(bot.id, bot.generation, 0)), /Réserver le camion/);
+  cut = true; calls = 0;
+  assert.equal((await wait(secret, await send(secret, text))).reply, plan, "a cut-off answer is continued, not thrown away");
 });
 
 test("the quantity in a proposed note must come from the same document, even across separate model calls", async () => {
