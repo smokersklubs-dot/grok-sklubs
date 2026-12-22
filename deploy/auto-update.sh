@@ -116,7 +116,10 @@ run() {
   local before; before="$(date +%s)"
   local dir archive undo
   dir="$(envval SKLUBOT_BACKUP_DIR)"; dir="${dir:-$ROOT/sauvegardes}"
-  rm -f "$dir"/.avant-mise-a-jour-*.tar # celle d'un essai coupé net (panne de courant)
+  local f pid # celle d'un essai coupé net (panne de courant) ; pas celle d'un essai encore au travail (créneau et bouton de l'appli)
+  for f in "$dir"/.avant-mise-a-jour-*.tar; do
+    pid="${f##*-}"; grep -aqs auto-update "/proc/${pid%.tar}/cmdline" || rm -f "$f"
+  done
   UNDO_COPY="$dir/.avant-mise-a-jour-$$.tar"; trap 'rm -f "$UNDO_COPY"' EXIT
   deploy/backup.sh --copie-locale "$UNDO_COPY" || { state error "La sauvegarde a échoué : rien n'a changé." "$target"; return 1; }
   archive="$(ls -t "$dir"/sklubot-sauvegarde-*.tar "$dir"/sklubot-sauvegarde-*.tar.age "$dir"/sklubot-sauvegarde-*.tar.enc 2>/dev/null | head -1 || true)"

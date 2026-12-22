@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -153,6 +153,16 @@ test("an archive this server cannot open: the rollback uses the local copy, remo
     const ok = run();
     assert.match(ok.status.message, /sklubot-sauvegarde-\d+\.tar\.age/, "the encrypted archive is the one kept and named");
     assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), []);
+    // Two timers can start an attempt (the quiet window, the app's button): the copy of the one still at work stays.
+    const other = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "deploy/auto-update.sh"], { stdio: "ignore" });
+    try {
+      const theirs = `.avant-mise-a-jour-${other.pid}.tar`;
+      writeFileSync(path.join(dir, theirs), "clair");
+      commitAndTag("v1.5.6");
+      assert.equal(run().status.version, "v1.5.6");
+      assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), [theirs]);
+      rmSync(path.join(dir, theirs));
+    } finally { other.kill("SIGKILL"); }
   } finally { writeFileSync(script, plain); writeFileSync(path.join(root, "bad"), ""); }
 });
 
