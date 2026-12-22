@@ -59,6 +59,18 @@ test("text editor: read, save with the version it was opened at, a previous vers
   assert.equal((await call("PUT", `/bots/${bot}/files/text`, { path: "../evil.md", text: "x" })).status, 400);
 });
 
+test("the oldest of the ten versions kept can be restored: it is not dropped to make room for the current text first", async () => {
+  writeFileSync(lib("dix.md"), "v0");
+  for (let i = 1; i <= 10; i++) {
+    const { version } = (await call("GET", `/bots/${bot}/files/text?path=dix.md`)).json;
+    assert.equal((await call("PUT", `/bots/${bot}/files/text`, { path: "dix.md", text: `v${i}`, base: version })).status, 200);
+  }
+  const { versions } = (await call("GET", `/bots/${bot}/files/versions?path=dix.md`)).json;
+  assert.equal(versions.length, 10);
+  assert.equal((await call("POST", `/bots/${bot}/files/versions/restore`, { path: "dix.md", id: versions[9].id })).status, 200);
+  assert.equal(readFileSync(lib("dix.md"), "utf8"), "v0");
+});
+
 test("new folder, rename, move; never over an existing name, never outside the library, never through a link", { skip: process.platform === "win32" ? "Windows host: symbolic links need Developer Mode" : false }, async () => {
   assert.equal((await call("POST", `/bots/${bot}/files/folder`, { path: "docs" })).status, 200);
   assert.ok(existsSync(lib("docs")));

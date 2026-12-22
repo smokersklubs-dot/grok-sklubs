@@ -41,7 +41,7 @@ import { audit, bots, now, sha256, users, type UserRecord } from "./store.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { invites } from "./workspaces.js";
 import { dropAllSessions, type SecondStep } from "./twofactor.js";
-import { mailConfigured, sendNoticeMail, sendPasswordLink } from "./accountmail.js";
+import { mailConfigured, mailedTo, sendNoticeMail, sendPasswordLink } from "./accountmail.js";
 import { accountOpened, claimAddress, publicSignupChecks } from "./publicsignup.js";
 import { accountCreated, HostedError, hm, hostedMode, planInviteOpens, signupChoice, type SignupChoice } from "./hosted.js";
 import { textDir } from "./clientshared/locales.js";
@@ -568,7 +568,7 @@ export function registerGooglePrivate(api: Hono<any>, deps: GoogleDeps) {
     deps.throttle(`pw:${user.id}`);
     if (hasPassword(user)) throw new GoogleError(409, "Your account already has a password. Change it with your current password.");
     if (mailConfigured()) {
-      deps.throttle(`forgot:${user.email.toLowerCase()}`, 3);
+      deps.throttle(mailedTo(user.email), 3);
       sendPasswordLink(user);
       audit(user.id, "account", "Link to choose a first password requested");
       return c.json({ ok: true, sent: true });

@@ -72,6 +72,9 @@ chaque variable `SKLUBOT_…` au serveur ; sur un VPS installé avec l'installat
 | `SKLUBOT_UNVERIFIED_ACCOUNT_TTL_HOURS` | 5 | Heures avant qu'un compte jamais confirmé soit **supprimé automatiquement** (1 à 720). |
 | `SKLUBOT_FREE_PLAN_COMPUTER` | (pool) | `personal` pour revenir à l'ancien fonctionnement (un ordinateur personnel par compte Gratuit). |
 | `SKLUBOT_FREE_COMPUTERS_MAX` | 1 | Ordinateurs gratuits allumés **en même temps sur tout le serveur**. `0` : l'offre Gratuite n'a aucun ordinateur (outils web seulement). |
+| `SKLUBOT_FREE_PLAN_DESKTOPS` | la moitié de `MAX_DESKTOPS` (au moins 1) | Avec `personal` : ordinateurs allumés en même temps pour **tous** les comptes Gratuits ensemble ; le reste est gardé aux comptes payants. |
+| `SKLUBOT_FREE_PLAN_JOB_HOURS` | 1 | Durée max d'une tâche de fond d'un compte Gratuit, en heures (les autres : `SKLUBOT_JOB_MAX_HOURS`, 6). |
+| `SKLUBOT_FREE_PLAN_HOURS_MONTH` | (aucun) | Heures d'ordinateur par mois d'un compte Gratuit. Une heure de tâche après ce plafond, même un ordinateur qui travaille s'endort (rien n'est effacé). |
 | `SKLUBOT_FREE_COMPUTER_IDLE_MIN` | 5 | Minutes sans usage avant qu'un ordinateur gratuit soit effacé. |
 | `SKLUBOT_FREE_COMPUTER_MEMORY` / `_CPUS` | 1g / 1 | Taille d'un ordinateur gratuit (un ordinateur payant garde `DESKTOP_MEMORY`, 2 Go par défaut). |
 | `MAX_DESKTOPS` | 4 | Ordinateurs allumés en tout (payants + gratuits). Sur 8 Go de mémoire, sans les voix du serveur : 3, avec 1 gratuit ; avec elles, prévoir 16 Go ([CAPACITE.md](CAPACITE.md)). |
@@ -180,6 +183,7 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
 | `EMAIL_VERIFICATION` | `0` : pas de vérification d'adresse (risqué) |
 | `UNVERIFIED_ACCOUNT_TTL_HOURS` | heures avant la suppression d'un compte non confirmé (défaut 5) |
 | `FREE_PLAN_COMPUTER` | `personal` : ancien fonctionnement de l'offre Gratuite |
+| `FREE_PLAN_DESKTOPS`, `FREE_PLAN_JOB_HOURS`, `FREE_PLAN_HOURS_MONTH` | part des ordinateurs, tâches de fond et heures par mois de l'offre Gratuite |
 | `FREE_COMPUTERS_MAX`, `FREE_COMPUTER_IDLE_MIN`, `FREE_COMPUTER_MEMORY`, `FREE_COMPUTER_CPUS` | ordinateurs gratuits |
 | `GOOGLE_LOGIN_CLIENT_ID`, `GOOGLE_LOGIN_CLIENT_SECRET` | « Continuer avec Google » |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | e-mails du serveur |

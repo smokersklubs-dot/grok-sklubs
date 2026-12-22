@@ -21,6 +21,9 @@
 .hosted-over-text { color: var(--danger); font-weight: 650; }
 .hosted-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .hosted-actions + .muted { margin-top: 8px; }
+.hosted-pages { display: grid; gap: 12px; }
+.hosted-pages h3 { margin-top: 10px; }
+.hosted-pages .hosted-actions { margin-top: 4px; }
 .hosted-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; }
 .hosted-doc-links { justify-content: flex-start; margin: 0; font-size: 13px; }
 

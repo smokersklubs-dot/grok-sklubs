@@ -114,6 +114,17 @@ Chaque changement : une ligne au journal d'administration, une au journal du com
 **Suspendu = lecture seule** : connexion, consultation, export, changement de mot de passe / adresse, suppression du
 compte restent possibles ; tout le reste est refusé (403 clair) ; aucun bot ne tourne, les routines sont sautées
 (notées « skipped »), les objectifs se mettent en pause.
+Les tours en cours s'arrêtent, les ordinateurs du compte se mettent en veille et rien ne les rallume (`suspension.ts`).
+Quand c'est l'opérateur qui a suspendu (Administration → Clients), les pages et les liens publics du compte répondent
+aussi 410 ; un retard de paiement ne les coupe pas. Rien n'est supprimé : lever la suspension rend tout.
+
+### Pages publiques des clients (Administration → Pages)
+- Un visiteur qui ouvre la page d'un client dans une fenêtre la voit dans un cadre du service : « Page créée par un
+  utilisateur » et « Signaler » (formulaire `/p/<jeton>/~report`, 5 envois par connexion et par quart d'heure). Pas de
+  cadre pour son auteur connecté, les aperçus de l'application et les pages d'un opérateur (`pagepublic.ts`).
+- Les signalements se lisent dans Administration → Pages ; Surveillance prévient qu'il y en a. Gardés 12 mois au plus.
+- « Retirer la page » coupe toutes ses adresses (410), même après un nouveau lien ou une nouvelle version ; son contenu
+  est gardé, son auteur est prévenu, et « Remettre la page » l'annule. Chaque geste est au journal (`pagemoderation.ts`).
 
 ### Budget IA et coupure
 - Chaque ligne de consommation dit qui paie (`usage.payer`) : `operator` (clés du service, fournisseurs prêtés,
@@ -151,6 +162,12 @@ Bots, routines actives, ordinateurs allumés en même temps (**1 par client quel
 tous » : le champ de l'offre est plafonné à 1, 0 = sans ordinateur ; l'ordinateur inactif du compte se met en veille d'abord) et
 stockage (bibliothèques des bots et dossier d'équipe sur le serveur). Au-delà : refus clair en français ou en anglais
 (`code: "plan_limit"`, `limit`), avec la façon d'avancer (supprimer, mettre en pause, changer d'offre).
+Les copies gardées hors des bibliothèques (versions précédentes d'un fichier, rendus d'une création) ne comptent pas dans
+ce stockage, mais ne prennent jamais plus de place que lui : au-delà, les plus anciennes partent (`keptcopies.ts`).
+
+Offre Gratuite avec un ordinateur personnel (`FREE_PLAN_COMPUTER=personal`) : ses comptes ensemble ne prennent qu'une part
+des places du serveur (`FREE_PLAN_DESKTOPS`, la moitié de `MAX_DESKTOPS` par défaut), le reste est gardé aux comptes
+payants, qui passent d'abord. Une tâche de fond y dure 1 h au plus (`FREE_PLAN_JOB_HOURS`). Code : `server/src/freeshare.ts`.
 
 Deux interrupteurs par offre (Réglages → Administration → Offres ; colonnes `shared_agents` et `meetings`, migration 34) :
 **Bots partagés avec une équipe** (activé par défaut) et **Réunions** (les bots rejoignent une visio ; **désactivé par
@@ -295,7 +312,9 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 | `POST /api/admin/invites`, `DELETE /api/admin/invites/:inviteId` | opérateurs | liens d'invitation avec offre |
 | `PUT /api/admin/providers/:pid/lend` | opérateurs | prêter un de ses fournisseurs d'API |
 | `POST /api/admin/customers/:uid/reconcile-checkout` | opérateurs | vérifie auprès de Paddle une demande d'abonnement sans réponse connue, puis la ferme ou la garde (journalisé) |
+| `GET /api/admin/pages`, `POST /api/admin/pages/block`, `DELETE /api/admin/pages/block/:id`, `POST /api/admin/pages/reports/:id/done` | opérateurs | pages publiques signalées ou retirées (journalisé) |
 | `GET`, `PUT /api/admin/customers/:uid/caps` | opérateurs | plafonds d'usage du client (journalisés) |
+| `GET`, `POST /p/:token/~report` | public | « Signaler » une page publique d'un client |
 | `/tarifs`, `/pricing`, `/cgu`, `/terms`, `/mentions-legales`, `/legal-notice` | public | pages sans script, CSP stricte |
 | `/sitemap.xml` (et sa ligne dans `/robots.txt`) | public | pages publiques pour les moteurs de recherche, seulement une fois les informations légales remplies |
 

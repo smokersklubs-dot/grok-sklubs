@@ -9,6 +9,9 @@ import { emit } from "./bus.js";
 import { computerKind, saveFile } from "./computer.js";
 import { config } from "./config.js";
 import { RateWindow } from "./hardening.js";
+import { operatorHeld } from "./hosted.js";
+import { pageBlocked } from "./pagemoderation.js";
+import { framed, frameHeaders, framePage, inFrame, registerPageReport, scriptInFrame, type PagePublicDeps } from "./pagepublic.js";
 import { cleanFileName, contentTypeOf, pageFiles, pageHeaders, pageLinks, pageVersions, signPage, verifySigned } from "./pagefiles.js";
 import { currentHtml, libraryChanged, makeVersionFromLibrary } from "./pagestore.js";
 import { legacyPages } from "./pagelegacy.js";
@@ -37,6 +40,7 @@ import { PAGE_COMMENT_PARAM, withCommentLayer } from "./clientshared/pagecomment
  *   GET /p/:token/<file>           a file of a "link" page
  *   GET /p/:token/s/:sig/[<file>]  a private page and its files under a signed address (2 hours, pagefiles.ts)
  *   GET /p/:token/v/:id/:sig/…     a version's preview under a signed address (2 hours)
+ *   GET, POST /p/:token/~report    « Signaler » (hosted mode, pagepublic.ts)
  *   GET /runtime/<lib>@<v>/<file>  Sklubot's own libraries for pages (runtimelibs.ts)
  * With PAGES_ORIGIN (pagesorigin.ts) these are served on the pages host only; on the app's host they redirect there.
  * The HTML served is the latest stored version (pagestore.ts), never the bot's library copy.
@@ -87,7 +91,7 @@ function documentHeaders(page: PageRow, directory: string, raw?: string) {
 // L140: the chat's preview asks for the comment layer (clientshared/pagecomment.ts); the page keeps its sandbox and CSP.
 const commenting = (c: Context) => c.req.query(PAGE_COMMENT_PARAM) === "1";
 const html = (c: Context, page: PageRow, raw: string, body = withWebglFallback(raw, pageFiles.list(page.botId, page.path))) => // L157: visitors without WebGL get a clear message (pagewebgl.ts)
-  c.body(commenting(c) ? withCommentLayer(body) : body, 200, { ...documentHeaders(page, c.req.path.endsWith("/") ? c.req.path : `${c.req.path}/`, raw), "content-type": "text/html; charset=utf-8", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
+  c.body(commenting(c) ? withCommentLayer(body) : inFrame(c, body), 200, { ...frameHeaders(c, documentHeaders(page, c.req.path.endsWith("/") ? c.req.path : `${c.req.path}/`, raw)), "content-type": "text/html; charset=utf-8", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
 
 // S1: the stored version, never the library copy a program of the bot's computer could rewrite (pagestore.ts).
 const readHtml = (page: PageRow): string | null => currentHtml(page);
@@ -96,10 +100,10 @@ function serveFile(c: Context, page: PageRow, rest: string) {
   const content = file ? pageFiles.get(page.botId, page.path, file) : null;
   if (content === null) return c.text("Not found.", 404, pageHeaders());
   // CORS *: the page's own fetch() comes from its opaque (sandboxed) origin; these files are as visible as the page.
-  return c.body(content, 200, { ...documentHeaders(page, c.req.path.slice(0, -rest.length)), "content-type": contentTypeOf(file!), "access-control-allow-origin": "*", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
+  return c.body(scriptInFrame(c, file!, content), 200, { ...documentHeaders(page, c.req.path.slice(0, -rest.length)), "content-type": contentTypeOf(file!), "access-control-allow-origin": "*", ...pageFrameOptions(), "cache-control": page.visibility === "private" ? "private, no-store" : "no-cache" });
 }
 
-export function registerPageSite(site: Hono<any>) {
+export function registerPageSite(site: Hono<any>, deps: PagePublicDeps) {
   registerRuntimeLibs(site);
   // S2: with PAGES_ORIGIN, pages live on the pages host; the app's host only sends visitors there.
   const away = (c: Context) => !!pagesOrigin() && !onPagesHost(c);
@@ -118,6 +122,17 @@ export function registerPageSite(site: Hono<any>) {
     const body = readHtml(page);
     return body === null ? gone(c, NOT_SHARED) : html(c, page, body);
   };
+  // Everything under a page's address: the page, its files, its signed addresses and its versions' previews.
+  site.use("/p/*", async (c, next) => {
+    const page = pages.byToken(c.req.path.split("/")[2] ?? "", config.publicUrl);
+    // The operator suspended the account: only its owner still sees it, signed in (their data stays theirs to look at).
+    // The operator took this page down (pagemoderation.ts): nobody sees it here, and nothing is deleted.
+    if (page && (pageBlocked(page.botId, page.path) || (operatorHeld(page.userId) && !owns(c, page)))) return c.text(NOT_SHARED, 410, { ...pageHeaders(), "cache-control": "no-store" });
+    await next();
+    // Opened in a window by a visitor: shown in a page of ours that says a user made it (pagepublic.ts).
+    if (page && framed(c, page) && !owns(c, page)) { const around = framePage(c, page); c.res = undefined; c.res = around; } // undefined first: none of the creation's headers stay
+  });
+  registerPageReport(site, (c) => pages.byToken(c.req.param("token") ?? "", config.publicUrl), deps);
   site.get("/p/:token", (c) => top(c, false));
   site.get("/p/:token/", (c) => top(c, true));
   site.get("/p/:token/v/:id/:sig/*", (c) => {
@@ -131,9 +146,9 @@ export function registerPageSite(site: Hono<any>) {
     const rest = c.req.path.slice(dir.length);
     const file = rest ? snapshot.files.find((f) => f.file === cleanFileName(rest)) : null;
     if (rest && !file) return c.text("Not found.", 404, pageHeaders());
-    const preview = !file && isArtifact(page) ? withArtifactSDK(snapshot.html, c.req.query("atelier")) : snapshot.html;
-    return c.body(file ? file.content : preview, 200, {
-      ...documentHeaders(page, dir, file ? undefined : snapshot.html), "content-type": file ? contentTypeOf(file.file) : "text/html; charset=utf-8",
+    const preview = inFrame(c, !file && isArtifact(page) ? withArtifactSDK(snapshot.html, c.req.query("atelier")) : snapshot.html);
+    return c.body(file ? scriptInFrame(c, file.file, file.content) : preview, 200, {
+      ...frameHeaders(c, documentHeaders(page, dir, file ? undefined : snapshot.html)), "content-type": file ? contentTypeOf(file.file) : "text/html; charset=utf-8",
       ...pageFrameOptions(), "cache-control": "private, no-store", ...(file ? { "access-control-allow-origin": "*" } : {}),
     });
   });

@@ -146,6 +146,12 @@ services:
       FREE_COMPUTER_IDLE_MIN: "${SKLUBOT_FREE_COMPUTER_IDLE_MIN:-}"
       FREE_COMPUTER_MEMORY: "${SKLUBOT_FREE_COMPUTER_MEMORY:-}"
       FREE_COMPUTER_CPUS: "${SKLUBOT_FREE_COMPUTER_CPUS:-}"
+      # Offre Gratuite avec un ordinateur personnel (« personal ») : places de MAX_DESKTOPS qu'elle peut prendre en tout (défaut :
+      # la moitié, au moins 1). Pour tous ses comptes : durée max d'une tâche de fond (défaut 1 h) et heures d'ordinateur par
+      # mois (vide = pas de limite). Les comptes payants ne sont pas concernés.
+      FREE_PLAN_DESKTOPS: "${SKLUBOT_FREE_PLAN_DESKTOPS:-}"
+      FREE_PLAN_JOB_HOURS: "${SKLUBOT_FREE_PLAN_JOB_HOURS:-}"
+      FREE_PLAN_HOURS_MONTH: "${SKLUBOT_FREE_PLAN_HOURS_MONTH:-}"
       # « Continuer avec Google » : identifiants OAuth (console Google Cloud), ou à saisir dans Réglages → Compte.
       GOOGLE_LOGIN_CLIENT_ID: "${SKLUBOT_GOOGLE_LOGIN_CLIENT_ID:-}"
       GOOGLE_LOGIN_CLIENT_SECRET: "${SKLUBOT_GOOGLE_LOGIN_CLIENT_SECRET:-}"
@@ -163,6 +169,11 @@ services:
       # Ordinateurs éveillés en même temps par compte (D-23) ; le compte propriétaire et les opérateurs : MAX_DESKTOPS (exemptés).
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
+      # Tâches de fond : durée max (heures) et nombre à la fois par bot. Heures d'ordinateur par mois et par client, payants
+      # compris (vide = pas de limite ; un ordinateur qui travaille finit sa tâche).
+      JOB_MAX_HOURS: "${SKLUBOT_JOB_MAX_HOURS:-6}"
+      JOBS_PER_BOT: "${SKLUBOT_JOBS_PER_BOT:-4}"
+      COMPUTER_HOURS_MONTH: "${SKLUBOT_COMPUTER_HOURS_MONTH:-}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
       ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
       DESKTOP_MEMORY: "${SKLUBOT_DESKTOP_MEMORY:-2g}"
@@ -175,6 +186,8 @@ services:
       DISK_FREE_MIN_MB: "${SKLUBOT_DISK_FREE_MIN_MB:-2048}"
       # Sous cet espace libre (Mo), aucun NOUVEL ordinateur de bot n'est créé (une carte le dit ; 0 = jamais).
       COMPUTER_DISK_MIN_MB: "${SKLUBOT_COMPUTER_DISK_MIN_MB:-3072}"
+      # Mode hébergé : ce que chaque ordinateur peut garder sur son propre disque (Mo) avant de compter dans le stockage de l'offre.
+      COMPUTER_HOME_FREE_MB: "${SKLUBOT_COMPUTER_HOME_FREE_MB:-2048}"
       # Ordinateurs partagés entre les bots d'un compte : au plus ce nombre par compte.
       MAX_SHARED_COMPUTERS: "${SKLUBOT_MAX_SHARED_COMPUTERS:-3}"
       DESKTOP_CPUS: "${SKLUBOT_DESKTOP_CPUS:-2}"

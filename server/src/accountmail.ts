@@ -35,8 +35,8 @@ import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { hasPassword, ownerId } from "./googlelogin.js"; import { checkSecondFactor, twoFactorOn } from "./twofactor.js";
-import { accountUseRefused, addressUnproven, checkTurnstile, claimAddress, markVerified } from "./publicsignup.js";
-import { mailHtml, type MailAction } from "./mailhtml.js";
+import { accountUseRefused, addressUnproven, checkTurnstile, claimAddress, emailGateBlocks, markVerified } from "./publicsignup.js";
+import { mailHtml, type MailAction } from "./mailhtml.js"; import { operatorHeld } from "./hosted.js";
 import type { Locale } from "./shared.js";
 import { audit, clip, now, randomToken, sha256, users, type UserRecord } from "./store.js";
 import type { SecondStep } from "./twofactor.js";
@@ -112,6 +112,8 @@ const FR: Record<string, string> = {
   "The password is wrong.": "Le mot de passe est faux.",
   "Choose a password first (above): changing your address needs it.": "Choisis d'abord un mot de passe (au-dessus) : il faut le donner pour changer d'adresse.",
   "This is already your address.": "C'est déjà ton adresse.",
+  "Your account is suspended: its e-mail address cannot be changed. Contact the support of the service.": "Ton compte est suspendu : son adresse e-mail ne peut pas être changée. Contacte l'assistance du service.",
+  "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.": "Ce compte a déjà changé deux fois d'adresse sans en confirmer une. Ouvre le lien envoyé à ton adresse, ou crée un nouveau compte avec la bonne adresse.",
   "This address is not allowed on this server.": "Cette adresse n'est pas autorisée sur ce serveur.",
   "This address is already used by another account.": "Cette adresse est déjà utilisée par un autre compte.",
   "Only the owner of this server can change this.": "Seule la personne qui gère ce serveur peut changer ça.",
@@ -330,6 +332,16 @@ function handle(localeOf: (c: Context, b: Record<string, unknown>) => Locale, fn
     }
   };
 }
+/**
+ * The rate-limit key of an address the server writes to because someone typed it (forgotten password, sign-in link,
+ * change of address, account deletion): one count for all these ways, 3 per quarter hour, so they do not add up.
+ */
+export const mailedTo = (email: string) => `mailed-to:${email.trim().toLowerCase()}`;
+/** An account the operator suspended keeps its address (heldaddress.ts). */
+const assertNotHeld = (userId: string) => { if (operatorHeld(userId)) throw new AccountMailError(403, "Your account is suspended: its e-mail address cannot be changed. Contact the support of the service."); };
+/** Changes of address an account may ask for before it has confirmed any (kept in the activity log, so a restart forgets nothing). */
+const UNCONFIRMED_CHANGES = 2;
+const askedChanges = (userId: string) => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit WHERE user_id = ? AND kind = 'account' AND text LIKE 'E-mail address change to % requested%'", userId)!.n;
 const publicLoc = (c: Context, b: Record<string, unknown>) => pickLoc(b.locale, c.req.header("accept-language"));
 const userLoc = (c: Context) => (c.get("user") as UserRecord).locale;
 const sameSite = (c: Context) => { if (!originAllowed(c.req.header("origin"), c.req.header("host"))) throw new AccountMailError(403, "Cross-site request refused."); };
@@ -344,7 +356,7 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     const email = cleanEmail(b.email);
     deps.throttle(`forgot-ip:${deps.clientIp(c)}`, 10);
     if (!validEmail(email)) throw new AccountMailError(400, "Enter a valid email address.");
-    deps.throttle(`forgot:${email}`, 3);
+    deps.throttle(mailedTo(email), 3);
     if (!mailConfigured()) throw new AccountMailError(409, "This server cannot send e-mails yet (no SMTP account).");
     // Open servers (publicsignup.ts): the same anti-robot check as the e-mail link, for every address (says nothing about
     // accounts). Fails closed: a missing or refused token, or Siteverify unreachable, sends nothing. No-op without Turnstile keys.
@@ -401,6 +413,7 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     const user = r && r.expires_at >= now() ? users.byId(r.user_id) : null;
     const refused = user ? await accountUseRefused(c, user, b.password, locale, deps.throttle) : null;
     if (refused) return refused;
+    if (user) assertNotHeld(user.id);
     const used = Number(q.run("DELETE FROM email_changes WHERE token_hash = ?", h).changes) === 1;
     if (!r || !user || !used) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
     if (!allowedHere(r.new_email)) throw new AccountMailError(403, "This address is not allowed on this server.");
@@ -442,6 +455,9 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     if (!validEmail(email)) throw new AccountMailError(400, "Enter a valid email address.");
     if (email === user.email.toLowerCase()) throw new AccountMailError(400, "This is already your address.");
     if (!allowedHere(email)) throw new AccountMailError(403, "This address is not allowed on this server.");
+    const unconfirmed = emailGateBlocks(user.id);
+    assertNotHeld(user.id);
+    if (unconfirmed && askedChanges(user.id) >= UNCONFIRMED_CHANGES) throw new AccountMailError(403, "This account already changed its address twice without confirming one. Open the link sent to your address, or create a new account with the right address.");
 
     if (!mailConfigured()) {
       // No e-mail on this server: the password check is the only proof, and the change applies now (nobody is told).
@@ -451,6 +467,12 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
       return c.json({ applied: true, user: deps.publicUser(users.byId(user.id)!), pending: null });
     }
 
+    deps.throttle(`email-change-ip:${deps.clientIp(c)}`, 10);
+    // Past the limit of this address nothing is sent, and the answer stays the same (a taken address gets nothing either).
+    let room = true;
+    try { deps.throttle(mailedTo(email), 3); } catch { room = false; }
+    // The link already sent there stays good.
+    if (!room && pendingChange(user.id)?.email === email) return c.json({ applied: false, pending: pendingChange(user.id) });
     const token = randomToken(32);
     q.tx(() => {
       const t = now();
@@ -464,8 +486,9 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     const notice = byLocale(user.locale, MAILS.notice)(email);
     setImmediate(() => {
       // An address that already has an account gets nothing (the answer above is the same, so nothing is revealed).
-      if (!taken) void sendSystemMail(email, confirm.subject, confirm.text, linkMailHtml(confirm.text, confirmLink, "confirm", user.locale)).catch(logFailure("address confirmation e-mail"));
-      void sendSystemMail(user.email, notice.subject, notice.text).catch(logFailure("change-of-address notice"));
+      if (!taken && room) void sendSystemMail(email, confirm.subject, confirm.text, linkMailHtml(confirm.text, confirmLink, "confirm", user.locale)).catch(logFailure("address confirmation e-mail"));
+      // An address nobody has confirmed may be someone else's: it is not told about the changes.
+      if (!unconfirmed) void sendSystemMail(user.email, notice.subject, notice.text).catch(logFailure("change-of-address notice"));
     });
     return c.json({ applied: false, pending: pendingChange(user.id) });
   }));

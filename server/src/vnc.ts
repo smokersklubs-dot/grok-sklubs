@@ -11,6 +11,7 @@ import { bots } from "./store.js";
 import { controlSocket, controlStreams } from "./takeover.js";
 import { resetScreen } from "./screenfit.js";
 import { emailGateBlocks } from "./publicsignup.js";
+import { suspended } from "./hosted.js";
 
 /**
  * Live view of a bot's Linux computer. The browser speaks the standard remote-screen protocol (RFB, as
@@ -54,13 +55,13 @@ function upgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, hea
   const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
   const user = userForToken(token);
   if (!user) return reject(socket, 401, "Unauthorized");
-  if (emailGateBlocks(user.id)) return reject(socket, 403, "Forbidden");
+  if (emailGateBlocks(user.id) || suspended(user.id)) return reject(socket, 403, "Forbidden");
   const bot = bots.owned(user.id, decodeURIComponent(match[1]));
   if (!bot || bot.kind !== "agent") return reject(socket, 404, "Not Found");
   if (computerKind() !== "linux" || !linuxScreen.isOpen(bot.id)) return reject(socket, 409, "Conflict");
   const control = url.searchParams.get("mode") === "control";
   wss.handleUpgrade(req, socket, head, (ws) => pipe(ws, bot.id, control,
-    streamGuard(() => userForToken(token)?.id === user.id && !emailGateBlocks(user.id) && !!bots.owned(user.id, bot.id))));
+    streamGuard(() => userForToken(token)?.id === user.id && !emailGateBlocks(user.id) && !suspended(user.id) && !!bots.owned(user.id, bot.id))));
 }
 
 /** `authorized`: the session is still open and the bot still theirs. Checked while the stream lasts, not only when it opens. */

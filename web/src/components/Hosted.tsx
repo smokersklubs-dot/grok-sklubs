@@ -13,6 +13,7 @@ import { api, enc, errText } from "../api";
 import { useStore } from "../store"; import { colon, euros, sideText, intlTag, t as tr, type Locale } from "../i18n";
 import type { AdminAuditEntry, AdminCustomer, HostedAccountView, HostedNoticeAction, HostedPlan, HostedSettings, PlanInviteView, SubscriptionStatus } from "../types";
 import { Icon } from "./Icon";
+import { PagesModeration } from "./PagesModeration";
 import { CopyButton, ErrorNote, Loading, Toggle } from "./ui";
 import "./Hosted.css";
 import { storeApp } from "../lib/storeApp";
@@ -45,7 +46,7 @@ const TEXT = {
     pricing: "Tarifs", terms: "CGU / CGV", legal: "Mentions légales", privacy: "Confidentialité",
     // Admin
     adminIntro: "Le journal conserve chaque modification.",
-    tabCustomers: "Clients", tabPlans: "Offres", tabInvites: "Invitations", tabProviders: "Clés prêtées", tabSettings: "Réglages", tabAudit: "Journal",
+    tabCustomers: "Clients", tabPlans: "Offres", tabInvites: "Invitations", tabProviders: "Clés prêtées", tabSettings: "Réglages", tabPages: "Pages", tabAudit: "Journal",
     cName: "Compte", cPlan: "Offre", cStatus: "Statut", cSpend: "Dépenses du mois", cActivity: "Activité", cBots: "Bots", cComputers: "Ordinateurs allumés",
     operator: "Opérateur", owner: "Propriétaire", never: "jamais",
     manage: "Gérer", close: "Fermer",
@@ -113,7 +114,7 @@ const TEXT = {
     linksTitle: "Documents",
     pricing: "Pricing", terms: "Terms", legal: "Legal notice", privacy: "Privacy",
     adminIntro: "Every change is recorded in the log.",
-    tabCustomers: "Customers", tabPlans: "Plans", tabInvites: "Invitations", tabProviders: "Lent keys", tabSettings: "Settings", tabAudit: "Log",
+    tabCustomers: "Customers", tabPlans: "Plans", tabInvites: "Invitations", tabProviders: "Lent keys", tabSettings: "Settings", tabPages: "Pages", tabAudit: "Log",
     cName: "Account", cPlan: "Plan", cStatus: "Status", cSpend: "Monthly spend", cActivity: "Activity", cBots: "Bots", cComputers: "Computers awake",
     operator: "Operator", owner: "Owner", never: "never",
     manage: "Manage", close: "Close",
@@ -446,7 +447,7 @@ interface Overview {
   customers: AdminCustomer[]; plans: HostedPlan[]; settings: HostedSettings; invites: PlanInviteView[]; audit: AdminAuditEntry[];
   providers: { id: string; name: string; models: string[]; hasKey: boolean; lent: boolean }[]; owner: boolean; me: string; payments?: boolean; paymentsInfo?: { provider: string; env: "sandbox" | "production" | null; missing: string[] };
 }
-type AdminTab = "customers" | "plans" | "invites" | "providers" | "settings" | "audit";
+type AdminTab = "customers" | "pages" | "plans" | "invites" | "providers" | "settings" | "audit";
 
 export function AdminSection({ title }: { title: string }) {
   const h = useH();
@@ -458,8 +459,8 @@ export function AdminSection({ title }: { title: string }) {
   const missing = data ? missingLegal(data.settings.legal, sellsSomething(data.plans, data.settings.creditsForSale)) : [];
   const reload = () => api<Overview>("GET", "/admin/overview").then(setData, (e) => setError(errText(e)));
   useEffect(() => { void reload(); }, [tick]);
-  const tabs: { id: AdminTab; label: TextKey; icon: "users" | "star" | "send" | "key" | "settings" | "history" }[] = [
-    { id: "customers", label: "tabCustomers", icon: "users" }, { id: "plans", label: "tabPlans", icon: "star" }, { id: "invites", label: "tabInvites", icon: "send" },
+  const tabs: { id: AdminTab; label: TextKey; icon: "users" | "globe" | "star" | "send" | "key" | "settings" | "history" }[] = [
+    { id: "customers", label: "tabCustomers", icon: "users" }, { id: "pages", label: "tabPages", icon: "globe" }, { id: "plans", label: "tabPlans", icon: "star" }, { id: "invites", label: "tabInvites", icon: "send" },
     { id: "providers", label: "tabProviders", icon: "key" }, { id: "settings", label: "tabSettings", icon: "settings" }, { id: "audit", label: "tabAudit", icon: "history" },
   ];
   return (
@@ -492,6 +493,7 @@ export function AdminSection({ title }: { title: string }) {
       <div role="tabpanel" id={base + "-panel"} aria-labelledby={base + tab} tabIndex={0}>
       {!data && !error && <Loading />}
       {data && tab === "customers" && <CustomersTab data={data} onChange={(d) => setData({ ...data, ...d })} onError={setError} />}
+      {data && tab === "pages" && <PagesModeration onError={setError} />}
       {data && tab === "plans" && <PlansTab plans={data.plans} onChange={(plans) => setData({ ...data, plans })} onError={setError} />}
       {data && tab === "invites" && <InvitesTab data={data} onChange={(invites) => setData({ ...data, invites })} onError={setError} />}
       {data && tab === "providers" && <ProvidersTab data={data} onChange={setData} onError={setError} />}

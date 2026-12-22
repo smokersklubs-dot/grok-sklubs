@@ -7,7 +7,7 @@
  * Never provision from arbitrary custom_data, an unregistered checkout, or a browser redirect. */
 import { emit } from "../bus.js";
 import { q } from "../db.js";
-import { adminLog, hostedSettings, isOperator, plans, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
+import { adminLog, hostedSettings, isOperator, plans, stopIfSuspended, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
 import { now, users } from "../store.js";
 import { minorUnits, paddleKeys } from "./paddle.js";
 import { keepSubscriptionPayment } from "./subscription-refunds.js";
@@ -109,6 +109,6 @@ export function handleSubscriptionEvent(event: any): string | null {
     receipt(); changedUser = checkout.user_id;
     return "subscription_updated";
   });
-  if (changedUser) emit(changedUser, { type: "usage" });
+  if (changedUser) { stopIfSuspended(changedUser); emit(changedUser, { type: "usage" }); }
   return result;
 }

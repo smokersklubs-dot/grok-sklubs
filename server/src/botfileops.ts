@@ -4,9 +4,11 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, inflateRawSync } from "node:zlib";
 import type { Context, Hono } from "hono";
-import { resolveInWorkspace } from "./computer.js";
+import { checkLibraryUpload, resolveInWorkspace } from "./computer.js";
 import { config } from "./config.js";
+import { isPlanLimit } from "./hosted.js";
 import { tr } from "./i18n.js";
+import { copyKept } from "./keptcopies.js";
 import { tarReader } from "./tarstream.js";
 import { audit, bots, type UserRecord } from "./store.js";
 
@@ -16,6 +18,7 @@ import { audit, bots, type UserRecord } from "./store.js";
  *    opened (SHA-256 of the content); a file changed since then is not overwritten (409). The previous content is kept.
  *  - versions: every save, restore and delete keeps the content it replaces, outside the library (DATA_DIR/file-versions,
  *    the bot cannot touch it), the last 10 per file, files up to 20 MB: GET …/files/versions, POST …/files/versions/restore.
+ *    Hosted mode: within the plan's storage too (keptcopies.ts); what is written in the library follows it like any upload.
  *  - POST …/files/move { from, to } (rename or move), POST …/files/folder { path }, POST …/files/delete { path, confirm }
  *    (asks: confirm must be true; a file is kept as a version first; a folder only when it is empty).
  *  - POST …/files/extract { path, confirm }: a .zip, .tar, .tar.gz or .tgz into a NEW folder next to it ("name",
@@ -52,7 +55,11 @@ function keepVersion(botId: string, rel: string, full: string, why: FileVersion[
   writeFileSync(path.join(dir, "path.txt"), rel);
   const all = readdirSync(dir).filter((n) => n !== "path.txt").sort();
   for (const old of all.slice(0, Math.max(0, all.length - LIMITS.keepVersions))) rmSync(path.join(dir, old), { force: true });
+  const bot = bots.byId(botId);
+  if (bot) copyKept(bot, st.size);
 }
+/** Hosted mode: refused when what the file grows by goes past the plan's storage. */
+const checkGrowth = (botId: string, before: Stats | null, after: number) => { const more = after - (before?.size ?? 0); if (more > 0) checkLibraryUpload(botId, more); };
 export function listVersions(botId: string, rel: string): FileVersion[] {
   const dir = versionsDir(botId, rel);
   if (!existsSync(dir)) return [];
@@ -111,18 +118,22 @@ export function saveText(botId: string, relIn: unknown, text: unknown, base: unk
   if (st && !st.isFile()) throw new OpError(409, "That name is a folder.");
   if (st) {
     if (sha(readFileSync(full)) !== base) throw new OpError(409, "This file changed since you opened it (the bot may have written to it). Reopen it to see the new version.");
-    keepVersion(botId, rel, full, "save");
   } else if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
+  checkGrowth(botId, st, Buffer.byteLength(text));
+  if (st) keepVersion(botId, rel, full, "save");
   writeAtomic(full, text);
   return { path: rel, version: sha(text), size: Buffer.byteLength(text) };
 }
 export function restoreVersion(botId: string, relIn: unknown, id: unknown) {
   const { rel, full } = inLib(botId, relIn);
-  if (typeof id !== "string" || !listVersions(botId, rel).some((v) => v.id === id)) throw new OpError(404, "That version does not exist.");
+  const version = listVersions(botId, rel).find((v) => v.id === id);
+  if (!version) throw new OpError(404, "That version does not exist.");
   if (lst(full) && !lst(full)!.isFile()) throw new OpError(409, "That name is a folder.");
   if (!lst(path.dirname(full))?.isDirectory()) throw new OpError(404, "That folder does not exist.");
+  checkGrowth(botId, lst(full), version.size);
+  const data = readFileSync(path.join(versionsDir(botId, rel), version.id)); // read first: keeping the current one may let an old one go
   keepVersion(botId, rel, full, "restore");
-  writeAtomic(full, readFileSync(path.join(versionsDir(botId, rel), id)));
+  writeAtomic(full, data);
 }
 
 // ── Move, new folder, delete ─────────────────────────────────────────────────────────────────────────────────────
@@ -216,6 +227,7 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
         declared += e.size;
       }
       if (declared > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
+      checkLibraryUpload(botId, declared, true);
       for (const e of list) {
         const name = safeEntryName(e.name);
         if (!name) continue;
@@ -241,6 +253,7 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
           if (!name) return;
           if (e.type === "dir") { mkdirSync(target(name), { recursive: true }); return; }
           if (bytes + e.size > LIMITS.maxBytes) throw new OpError(413, `Once extracted this archive would take more than ${Math.round(LIMITS.maxBytes / 1024 / 1024)} MB: refused.`);
+          checkLibraryUpload(botId, bytes + e.size, true);
           mkdirSync(path.dirname(target(name)), { recursive: true });
           const fd = openSync(target(name), "wx");
           files++;
@@ -248,8 +261,9 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
         },
       });
       try { await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader) : pipeline(createReadStream(full), reader)); }
-      catch (err) { if (err instanceof OpError) throw err; throw new OpError(400, (err as Error).message || "This archive is damaged."); }
+      catch (err) { if (err instanceof OpError || isPlanLimit(err)) throw err; throw new OpError(400, (err as Error).message || "This archive is damaged."); }
     }
+    checkLibraryUpload(botId, bytes);
     const folder = freeName(parent, base);
     renameSync(tmp, path.join(parent, folder));
     const relDir = path.posix.join(path.posix.dirname(rel), folder).replace(/^\.\//, "");

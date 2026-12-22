@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import { ConvError } from "./convs.js";
-import { createBotShare, importSharedBot, listBotShares, revokeBotShare, sharedBot, sharedBotPage } from "./botshare.js";
+import { botShareHeld, createBotShare, importSharedBot, listBotShares, revokeBotShare, sharedBot, sharedBotPage } from "./botshare.js";
 import { body as json, fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
@@ -49,7 +49,7 @@ export function registerBotSharePublic(api: Hono<any>) {
     const token = String(c.req.param("token") ?? "");
     const bot = sharedBot(token);
     const signedIn = (c.req.header("cookie") ?? "").includes(`${SESSION_COOKIE}=`);
-    return c.body(sharedBotPage(bot, token, signedIn, pickLocale(undefined, c.req.header("accept-language"))), bot ? 200 : 404, {
+    return c.body(sharedBotPage(bot, token, signedIn, pickLocale(undefined, c.req.header("accept-language"))), bot ? 200 : botShareHeld(token) ? 410 : 404, {
       "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
