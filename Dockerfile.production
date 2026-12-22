@@ -34,8 +34,8 @@ COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
-# Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts). 0 turns them off.
-ENV FREELLMAPI_ENABLED=1
+# Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts): off unless the operator sets 1.
+ENV FREELLMAPI_ENABLED=0
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/package.json /app/build-info.json ./
 COPY --from=build /app/server/package.json server/

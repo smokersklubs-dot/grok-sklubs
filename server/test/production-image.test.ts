@@ -61,3 +61,8 @@ test("the programs the server starts: git and its certificates are installed, no
   for (const p of ["git", "ca-certificates", "tesseract-ocr"]) assert.match(apt[0], new RegExp(`\\s${p}(\\s|$)`), p);
   assert.doesNotMatch(finalStage.join("\n"), /openssh/i, "SSH from the server stays off (sshcomputers.ts)");
 });
+
+test("the free model without a key is off unless the operator turns it on", () => {
+  assert.ok(finalStage.includes("ENV FREELLMAPI_ENABLED=0"));
+  for (const f of ["docker-compose.coolify.yml", "docker-compose.vps.yml"]) assert.match(read(f), /^ {6}FREELLMAPI_ENABLED: "\$\{SKLUBOT_FREELLMAPI_ENABLED:-0\}"$/m, f);
+});
