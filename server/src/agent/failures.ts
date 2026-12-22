@@ -61,6 +61,8 @@ export interface FailureInput { err?: unknown; text?: string; status?: number | 
   /** The class read from structured fields (engine-failure.ts): it wins over every guess from words. */ cls?: FailureClass | null }
 /** The provider's request id kept in an error's words (llm/types.ts withRequestId), for the owner to give its support. */
 export const requestIdOf = (text: string): string | null => /\[request id: ([A-Za-z0-9_.-]{1,80})\]/.exec(text)?.[1] ?? null;
+/** What stands for the tool of a "server_fault" when the server's own disk is full (web: failure.explain.server_full). */
+export const SERVER_DISK = "disk";
 export interface Classified { cls: FailureClass; tool: string; status: number | null }
 
 /** Claude Code / Codex / the turn's own words for "sign in again" (engine.ts signInHint, both languages). */
@@ -96,6 +98,8 @@ export function classifyFailure(i: FailureInput): Classified {
   const out = (cls: FailureClass): Classified => ({ cls, tool, status });
   if (i.cls) return out(i.cls);
   // Sklubot's own server out of memory, files or database room (structured error codes, never words): a server fault.
+  // Its disk being full is told apart: another model changes nothing to it, only the person who runs the server can.
+  if (names.some((n) => ["ENOSPC", "EDQUOT", "SQLITE_FULL"].includes(n))) return { cls: "server_fault", tool: SERVER_DISK, status };
   if (names.some((n) => SERVER_CODES.has(n))) return out("server_fault");
   if (names.includes("EngineTimeout") || names.includes("TimeoutError")) return out("timeout");
   if (names.includes("ComputersBusyError") || names.includes("EngineGone") || COMPUTER_DOWN.test(text)) return out("computer_down");
@@ -117,6 +121,7 @@ export function classifyFailure(i: FailureInput): Classified {
 // ── 2. Decision (pure) ──────────────────────────────────────────────────────────────────────────────────────────
 export interface DecideInput {
   cls: FailureClass;
+  tool?: string;
   /** Automatic new tries already made for this incident. */
   retries: number;
   /** An action of this work may have gone through (an execution left uncertain or running, a subscription step done). */
@@ -147,7 +152,7 @@ export interface Decision {
 }
 
 /** The buttons for a class: the first one is the main way out. Always at least one that unblocks. */
-export function remediesFor(cls: FailureClass, o: { engine?: Engine | null; teammate?: boolean } = {}): FailureRemedy[] {
+export function remediesFor(cls: FailureClass, o: { engine?: Engine | null; teammate?: boolean; tool?: string } = {}): FailureRemedy[] {
   const base: Record<FailureClass, FailureRemedy[]> = {
     provider_down: ["retry", "switch_model"], rate_limited: ["retry", "switch_model"], timeout: ["retry", "switch_model"],
     subscription_limit: ["switch_model", "retry"],
@@ -158,7 +163,7 @@ export function remediesFor(cls: FailureClass, o: { engine?: Engine | null; team
     // Refused by the provider's filter: another model (another provider's rules), or a new try once the request is reworded.
     content_filtered: ["switch_model", "retry"],
     // Sklubot itself failed (its tools did not join the engine, the server is out of memory…): fixed on this side, never retried on its own.
-    server_fault: ["retry", "switch_model"],
+    server_fault: o.tool === SERVER_DISK ? ["retry"] : ["retry", "switch_model"],
   };
   const list = [...base[cls]];
   if (o.teammate && (HANDOFF_CLASSES.has(cls) || cls === "unknown" || cls === "subscription_limit")) list.push("handoff");
@@ -166,7 +171,7 @@ export function remediesFor(cls: FailureClass, o: { engine?: Engine | null; team
 }
 
 export function decideFailure(d: DecideInput): Decision {
-  const remedies = remediesFor(d.cls, { engine: d.engine, teammate: !!d.teammate });
+  const remedies = remediesFor(d.cls, { engine: d.engine, teammate: !!d.teammate, tool: d.tool });
   // The subscription's limit has its own notice, queue and "back at …" (sublimit.ts): logged here, nothing more.
   if (d.cls === "subscription_limit") return { auto: d.fallback ? "fallback" : "wait", remedies, card: false, notify: false };
   // A notice with its own way forward is already there (Continue after the time limit, a computer that stopped…).
@@ -307,7 +312,7 @@ function leaveToOwner(bot: BotRecord, r: FailureRow, recent: boolean) {
   const tried = triedOf(r);
   if (tried.length) tried[tried.length - 1].ok = false;
   const next: FailureRow = { ...r, tried: JSON.stringify(tried), status: "waiting" };
-  if (recent) showCard(bot, next, { remedies: remediesFor(r.class, { engine: isEngineRef(bot.model) ? engineOf(bot.model) : null }) });
+  if (recent) showCard(bot, next, { remedies: remediesFor(r.class, { tool: r.tool, engine: isEngineRef(bot.model) ? engineOf(bot.model) : null }) });
   else refreshCard(next);
   save(next);
 }
@@ -429,6 +434,8 @@ export const CLASS_TITLES: Record<FailureClass, string> = {
   computer_down: "The computer is not working", timeout: "It took too long", loop_detected: "It was going round in circles",
   bad_input: "The AI could not take this request", content_filtered: "Refused by the provider's filter", server_fault: "Sklubot itself had a problem", unknown: "Something went wrong",
 };
+/** The title of one failure, with the tool that failed when there is one. */
+export const failureTitle = (loc: Locale | undefined, c: { cls: FailureClass; tool?: string }): string => (c.cls === "server_fault" && c.tool === SERVER_DISK ? tr(loc, "The server has no free disk space left") : `${tr(loc, CLASS_TITLES[c.cls])}${c.tool ? ` (${c.tool})` : ""}`);
 
 // ── 3. The coordinator ──────────────────────────────────────────────────────────────────────────────────────────
 export interface FailureContext extends FailureInput {
@@ -478,7 +485,7 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
   // A scheduled run: the scheduler tries it again by itself, unless its tries are used up (or it is never replayed).
   const scheduledInMs = ctx.trigger.kind === "routine" && ctx.trigger.runId ? scheduledTryIn(ctx.trigger.runId) : null;
   const mate = mayHand && (HANDOFF_CLASSES.has(c.cls) || c.cls === "unknown" || c.cls === "subscription_limit") ? findTeammate(bot, provider, taskOf(ctx.trigger)) : null;
-  const decision = decideFailure({ cls: c.cls, retries: prev?.retries ?? 0, uncertain, existingRemedy: ctx.existingRemedy, fallback: ctx.fallbackUsed ?? null, teammate: mate ? { id: mate.id, name: mate.name } : null, breakerOpen: open, scheduledInMs, engine });
+  const decision = decideFailure({ ...c, retries: prev?.retries ?? 0, uncertain, existingRemedy: ctx.existingRemedy, fallback: ctx.fallbackUsed ?? null, teammate: mate ? { id: mate.id, name: mate.name } : null, breakerOpen: open, scheduledInMs, engine });
   const detail = clip(redactSecrets(bot.userId, String(ctx.text || (ctx.err as Error)?.message || ctx.err || "").replace(/\s+/g, " ").trim()), 400);
   const r: FailureRow = prev ? { ...prev, count: prev.count + 1, last_at: t, detail: detail || prev.detail, provider } : {
     id: newId("fail"), user_id: bot.userId, bot_id: bot.id, class: c.cls, tool: c.tool, provider, detail, tried: "[]", status: "waiting", resolved_by: "",
@@ -526,7 +533,7 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
   if (decision.card) showCard(bot, r, { remedies: decision.remedies, engine, teammate: mate ? { id: mate.id, name: mate.name } : null, retryAt });
   save(r);
   // Only what needs the owner, and once per incident (an update of the same card does not ring again).
-  if (decision.notify && (!prev || prev.status !== "waiting")) push(bot.userId, { kind: "needs", title: bot.name, body: `${tr(loc, CLASS_TITLES[c.cls])}${c.tool ? ` (${c.tool})` : ""}`, botId: bot.id, tag: `failure-${r.id}` });
+  if (decision.notify && (!prev || prev.status !== "waiting")) push(bot.userId, { kind: "needs", title: bot.name, body: failureTitle(loc, c), botId: bot.id, tag: `failure-${r.id}` });
   if (!prev) audit(bot.userId, "system", `${bot.name}: failure ${c.cls}${c.tool ? ` (${c.tool})` : ""} — ${decision.auto ?? "asks the owner"}`, bot.id);
   return { id: r.id, cls: c.cls, decision, card: decision.card };
 }

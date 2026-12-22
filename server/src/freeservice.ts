@@ -34,11 +34,13 @@ export function setFreeService(userId: string, choice: Partial<Record<FreeServic
   }
 }
 
+/** How the error below starts: a routine's log keeps only its words (agent/stopreason.ts, scheduler.ts). */
+export const NO_AI_MODEL = "This account has no AI model it may use yet";
 /** No model this account may use yet: the turn ends with the card below (hosted.ts isHostedStop reads the name). */
 export class NoAiError extends Error {
   override readonly name = "HostedStopError";
   readonly reason = "no_ai" as const;
-  constructor(readonly userId: string) { super("This account has no AI model it may use yet: connect a key or an account in Settings → Models."); }
+  constructor(readonly userId: string) { super(NO_AI_MODEL + ": connect a key or an account in Settings → Models."); }
 }
 export function requireFreeService(userId: string, name: FreeServiceName): void {
   if (!freeServiceAccepted(userId, name)) throw new NoAiError(userId);

@@ -11,7 +11,7 @@ import { localMidnight, userTimezone } from "./usagecaps.js";
 import { sharedBotsFor, type BotAccess } from "./workspaces.js";
 import { criticalNeeds } from "./sentinel/view.js";
 import { limitsFor } from "./sublimitview.js";
-import { CLASS_TITLES, failureSummary } from "./agent/failures.js";
+import { CLASS_TITLES, failureSummary, failureTitle, SERVER_DISK } from "./agent/failures.js";
 import { tr } from "./i18n.js";
 
 /**
@@ -190,7 +190,7 @@ export function cardNeeds(bot: BotRecord, opts: { approveOnly: boolean; shared: 
       case "cap": if (c.status === "pending") out.push(need("cap", c.botName || bot.name, c.cap ? `${c.cap.period} ${c.cap.unit}` : "")); break;
       case "spend": if (c.status === "pending") out.push(need("spend", c.title, `${c.spentUsd.toFixed(2)} $ / ${c.thresholdUsd.toFixed(2)} $`)); break;
       case "disk": if (c.status === "pending") out.push(need("disk", `${c.usedPct} %`, "")); break;
-      case "failure": if (c.status === "pending") out.push(need("failure", tr(users.localeOf(bot.userId), CLASS_TITLES[c.cls]), c.tool ? `${c.tool} · ${c.detail}` : c.detail)); break;
+      case "failure": if (c.status === "pending") out.push(need("failure", c.tool === SERVER_DISK ? failureTitle(users.localeOf(bot.userId), c) : tr(users.localeOf(bot.userId), CLASS_TITLES[c.cls]), c.tool && c.tool !== SERVER_DISK ? `${c.tool} · ${c.detail}` : c.detail)); break;
       case "connect": if (c.status === "pending") out.push(need("connector", c.name, c.reason)); break;
       case "secret": if (c.status === "pending") out.push(need("secret", c.name, c.reason)); break;
       case "takeover": if (c.status === "pending" && c.expiresAt > now()) out.push(need("takeover", c.detail || c.reason)); break;

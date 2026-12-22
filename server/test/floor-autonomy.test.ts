@@ -23,6 +23,7 @@ const { registerProvider } = await import("../src/llm/index.js");
 const { api, site } = await import("../src/routes.js");
 const { setEngineHost, engineTurnOf } = await import("../src/agent/engine.js");
 const { newTurn } = await import("../src/agent/loop.js");
+const { routines } = await import("../src/routines.js");
 const { authorize } = await import("../src/agent/authorize.js");
 const { bots, policies, rows: rowStore, users } = await import("../src/store.js");
 const { myComputerTools } = await import("../src/agent/mycomputer.js");
@@ -160,10 +161,17 @@ test("setup", async () => {
   userId = r.json.user.id;
 });
 
+/** The routine of « routine deleted », one of this bot's. */
+function ownRoutine(botId: string) {
+  const r = routines.create(botId, { name: "Point du matin", prompt: "Fais le point", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  FLOOR.find((c) => c.name === "routine_delete")!.input.id = r.id;
+  return r;
+}
 async function apiTurn(autonomy: string): Promise<Turn> {
   const b = (await call("POST", "/bots", { name: `Plancher ${autonomy}` })).json.bot as Bot;
   await call("PATCH", `/bots/${b.id}`, { model: "script:script-1", autonomy });
   for (const s of SAID) rowStore.append(bots.byId(b.id)!, { kind: "message", role: "user", text: s });
+  ownRoutine(b.id);
   const t = await newTurn(bots.byId(b.id)!, users.byId(userId)!, 0, new AbortController().signal);
   equip(t);
   return t;
@@ -268,6 +276,7 @@ test("engine path (MCP): every floor class asks at every autonomy level, even un
   for (const autonomy of AUTONOMY) {
     const b = (await call("POST", "/bots", { name: `Moteur ${autonomy}` })).json.bot as Bot;
     await call("PATCH", `/bots/${b.id}`, { model: "claude-code:sonnet", autonomy });
+    ownRoutine(b.id);
     for (const s of SAID) rowStore.append(bots.byId(b.id)!, { kind: "message", role: "user", text: s });
     for (const c of FLOOR) {
       policies.set(userId, c.policy, "always_allow");
@@ -292,3 +301,19 @@ test("engine path (MCP): every floor class asks at every autonomy level, even un
   assert.deepEqual(ran, [], "every floor action must ask on the engine's path too");
 });
 const clipText = (s?: string) => (s ?? "").slice(0, 60);
+
+test("the card to delete a routine says which one; a routine that is not this bot's is answered by the tool, with no card", async () => {
+  const turn = await apiTurn("balanced");
+  const c = FLOOR.find((x) => x.name === "routine_delete")!;
+  const d = await authorize(turn, use(c));
+  assert.equal(d.kind, "ask");
+  assert.match((d as { note?: string }).note ?? "", /^« Point du matin » — .*8/);
+  const other = routines.create(bots.create(userId, { name: "Autre" }).id, { name: "Pas à lui", prompt: "x", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
+  for (const id of [other.id, "rtn_inconnue", undefined]) {
+    const call = use({ ...c, input: { ...c.input, id } });
+    assert.equal((await authorize(turn, call)).kind, "allow");
+    const r = await turn.builtin.get("routine_delete")!.run(call.input, { bot: turn.bot, user: turn.user } as never);
+    assert.equal(r.isError, true);
+  }
+  assert.ok(routines.byId(other.id), "and nothing is deleted");
+});

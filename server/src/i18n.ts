@@ -562,6 +562,7 @@ const FR: Record<string, string> = {
   "The ACP agent {agent} stopped ({reason}).": "L'agent ACP {agent} s'est arrêté ({reason}).",
   "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "L'agent ACP de ce bot n'est pas connu de Sklubot. Choisis un autre agent ACP ou modèle.",
   "Sklubot itself had a problem": "Sklubot lui-même a eu un souci",
+  "The server has no free disk space left": "Le serveur n'a plus de place sur son disque",
   // L23 (agent/craft-run.ts, creative-tools.ts).
   "Craft Anything answered these questions on its own (first choice):": "Craft Anything a répondu seul à ces questions (premier choix) :",
   "It refused these requests on its own (nothing outside the project was done):": "Il a refusé seul ces demandes (rien n'a été fait hors du projet) :",

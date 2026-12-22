@@ -19,6 +19,7 @@ for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_M
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { ProviderError } = await import("../src/llm/types.js");
+const { NoAiError } = await import("../src/freeservice.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const f = await import("../src/agent/failures.js");
@@ -38,12 +39,13 @@ f.setFailurePush(() => undefined);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** `down`: the provider answers 503 (`downFor`: only for a request that carries these words); `hang`: a turn waits until it is stopped. `done`: the turns that went through. */
-let down = false, hang = false, downFor = "";
+let down = false, hang = false, downFor = "", noAi = "";
 const done: string[] = [];
 let hanging = 0;
 const provider = (id: string): LlmProvider => ({
   id, label: id, models: [`${id}-1`], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
+    if (noAi) throw new NoAiError(noAi);
     if (id === "script" && (down || (downFor && JSON.stringify(req.messages.at(-1)).includes(downFor)))) throw new ProviderError("Script API error 503: Service Unavailable", { status: 503, transient: true });
     if (hang) { hanging++; await new Promise<void>((_, no) => req.signal?.addEventListener("abort", () => no(new Error("aborted")), { once: true })); }
     done.push(`${id} ${JSON.stringify(req.messages.slice(-3))}`);
@@ -327,4 +329,19 @@ test("an incident left « auto » by the previous version comes back to the owne
   const card = cardsOf(bot.id).at(-1);
   assert.equal(card?.status, "pending");
   assert.ok(card!.remedies.includes("retry"));
+});
+
+test("a routine of an account with no AI it may use: told what to do, in its language, and not tried again a few minutes later", async () => {
+  const bot = await newBot("Sans IA");
+  const r = daily(bot.id, "Bilan sans IA");
+  noAi = bot.userId;
+  try {
+    fireRoutine(routines.byId(r.id)!);
+    await until(() => lastRun(r.id)?.status === "error", "the run to fail");
+    await idle(bot.id);
+  } finally { noAi = ""; }
+  assert.equal(pendingTry(r.id), null, "no new try: only the owner can change that");
+  const told = q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ?", bot.id).map((x) => x.body).join("\n");
+  assert.match(told, /n'a pas encore d'IA/);
+  assert.doesNotMatch(told, /This account has no AI model|Je réessaie dans/);
 });

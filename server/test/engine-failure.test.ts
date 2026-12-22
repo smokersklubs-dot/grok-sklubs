@@ -11,7 +11,7 @@ process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 
 const ef = await import("../src/agent/engine-failure.js");
-const { classifyFailure, decideFailure, remediesFor } = await import("../src/agent/failures.js");
+const { classifyFailure, decideFailure, remediesFor, failureTitle, SERVER_DISK } = await import("../src/agent/failures.js");
 const { collectSideReply } = await import("../src/agent/sidereply.js");
 const { FAILURE_CLASSES } = await import("../src/failuretypes.js");
 
@@ -67,6 +67,12 @@ test("server_fault: a class of the wire list, set from structured input or this 
   assert.equal(classifyFailure({ err: oom }).cls, "server_fault");
   const full = Object.assign(new Error("database or disk is full"), { code: "SQLITE_FULL" });
   assert.equal(classifyFailure({ err: full }).cls, "server_fault");
+  // The server's own disk: named, and no other model proposed, which would change nothing.
+  for (const code of ["SQLITE_FULL", "ENOSPC", "EDQUOT"]) assert.deepEqual(classifyFailure({ err: Object.assign(new Error("write"), { code }) }), { cls: "server_fault", tool: SERVER_DISK, status: null });
+  assert.deepEqual(remediesFor("server_fault", { tool: SERVER_DISK }), ["retry"]);
+  assert.deepEqual(decideFailure({ cls: "server_fault", tool: SERVER_DISK, retries: 0, uncertain: false }).remedies, ["retry"]);
+  assert.equal(failureTitle("fr", { cls: "server_fault", tool: SERVER_DISK }), "Le serveur n'a plus de place sur son disque");
+  assert.equal(failureTitle("fr", { cls: "tool_error", tool: "web_fetch" }), "Une étape a échoué (web_fetch)");
   const d = decideFailure({ cls: "server_fault", retries: 0, uncertain: false, breakerOpen: false, teammate: { id: "b2", name: "Two" } });
   assert.deepEqual({ auto: d.auto, card: d.card, notify: d.notify }, { auto: null, card: true, notify: true }, "no retry, no handoff: one card");
   assert.ok(remediesFor("server_fault").length >= 1);

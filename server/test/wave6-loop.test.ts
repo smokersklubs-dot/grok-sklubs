@@ -23,7 +23,7 @@ const { routines, runs, ROUTINE_FAIL_PAUSE } = await import("../src/routines.js"
 const { fireRoutine, dueRoutine, catchUp, MISSED_SKIP_NOTE } = await import("../src/scheduler.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
 const { TURN_CONTEXT_HEADING } = await import("../src/llm/cachelayout.js");
-const { CLOSING_RULES, METHOD_BLOCK } = await import("../src/agent/conversationrules.js");
+const { CLOSING_RULES, METHOD_BLOCK, modelLine } = await import("../src/agent/conversationrules.js");
 const { stampLine, noteBrowserTimezone, browserTimezone } = await import("../src/agent/turnstamp.js");
 const { steer, drainSteering, waitingNotes, ADDS_TO_WORK } = await import("../src/agent/steering.js");
 const { planAfterFailure, clearPacing, spacedUntil, spacingGap, deferForQuota, takeDue, RETRY_DELAYS_MS, QUOTA_STAGGER_MS } = await import("../src/routinepacing.js");
@@ -101,6 +101,9 @@ test("L55 / L61 / L92: method block, standing instructions first, 6–8 closing 
   assert.match(CLOSING_RULES, /Never ask in chat for a yes that an approval card will ask anyway/);
   assert.match(METHOD_BLOCK, /empty search means you did not find it/);
   assert.match(turn, /You run on the model script:script-1/);
+  // A bot left on the default model is told its name too: « You run on the model . » would have it make one up.
+  assert.equal(modelLine("", userId), modelLine(process.env.DEFAULT_MODEL!, userId));
+  assert.doesNotMatch(modelLine("", userId), /model \./);
 });
 
 test("L92: the device's time zone stamps each message when the profile has none; the profile wins; bad zones ignored", async () => {

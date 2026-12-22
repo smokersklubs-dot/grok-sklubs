@@ -36,7 +36,7 @@ import { routineOptions } from "./routineoptions.js";
 import { expireMissions, missionAdmission, missionContext, missionRow, missionOutstanding } from "./routine-missions.js";
 import { nightHolds, nightOpensAt } from "./nightshift.js"; // heavy routines wait for the night window (settings, nightshift.ts)
 import { subLimitFor } from "./agent/sublimit.js";
-import { lt } from "./agent/looptext.js";
+import { lt } from "./agent/looptext.js"; import { stopReasonText } from "./agent/stopreason.js"; import { NO_AI_MODEL } from "./freeservice.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
 import { automationOf, runWithoutAi } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, onDemoModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
@@ -510,19 +510,21 @@ onRunEnded((r, status, note, runId, leftToOwner) => {
   if (status !== "error") return;
   // A webhook's or an app's run carries its own payload: it is not replayed without it, so its failure counts at once.
   const scheduled = r.trigger === "cron" || r.trigger === "once";
-  const plan = planAfterFailure(r.id, !replayable(r), note || "?");
+  // No AI this account may use: only its owner can change that, trying again in a few minutes cannot.
+  const noAi = !!note?.includes(NO_AI_MODEL), why = noAi ? stopReasonText(loc, note!).text : note || "?";
+  const plan = planAfterFailure(r.id, noAi || !replayable(r), note || "?");
   if (plan.kind === "retry") {
-    if (plan.attempt === 1 && r.failures === 0) rows.append(bot, { kind: "notice", tone: "warn", text: lt(loc, "The routine “{name}” failed: {detail}. I will try again in {min} min.", { name: r.name, detail: clip(note || "?", 200), min: Math.round(plan.inMs / 60_000) }) });
+    if (plan.attempt === 1 && r.failures === 0) rows.append(bot, { kind: "notice", tone: "warn", text: lt(loc, "The routine “{name}” failed: {detail}. I will try again in {min} min.", { name: r.name, detail: clip(why, 200), min: Math.round(plan.inMs / 60_000) }) });
     emit(bot.userId, { type: "routines", botId: bot.id });
     return;
   }
   const n = routines.failed(r.id);
-  if (n === 1 && !scheduled) rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "The routine “{name}” failed: {detail}", { name: r.name, detail: clip(note || "?", 200) }) });
+  if (n === 1 && !scheduled) rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "The routine “{name}” failed: {detail}", { name: r.name, detail: clip(why, 200) }) });
   if (n === ROUTINE_FAIL_PAUSE) {
     rows.append(bot, { kind: "notice", tone: "warn", text: lt(loc, "The routine “{name}” keeps failing ({n} times in a row): I will run it less often — at most once every {hours} h, then longer — until a run works again. Fix it, or pause it yourself.", { name: r.name, n, hours: Math.round(spacingGap(n, ROUTINE_FAIL_PAUSE) / 3600_000) }) });
     audit(bot.userId, "routine", `${bot.name}: routine spaced out after ${n} failures — ${r.name}`, bot.id);
   }
-  if (n === ROUTINE_FAIL_PUSH || n === ROUTINE_FAIL_PAUSE) pushLater(bot.userId, { kind: "routine", title: `${bot.name} · ${r.name}`, body: lt(loc, "Still failing {n} times in a row: {detail}", { n, detail: clip(note || "?", 120) }), botId: bot.id });
+  if (n === ROUTINE_FAIL_PUSH || n === ROUTINE_FAIL_PAUSE) pushLater(bot.userId, { kind: "routine", title: `${bot.name} · ${r.name}`, body: lt(loc, "Still failing {n} times in a row: {detail}", { n, detail: clip(why, 120) }), botId: bot.id });
   emit(bot.userId, { type: "routines", botId: bot.id });
 });
 

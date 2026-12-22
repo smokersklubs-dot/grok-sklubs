@@ -102,6 +102,8 @@ test("R3: a routine's opening ends with its report language: the conversation's,
 test("audit 14: a routine's stop reason is a sentence in the reader's language with a remedy; raw errors go to a technical line", async () => {
   for (const [raw, fr] of [["timed out", /dépassé son temps limite/], ["stalled", /n'avançait plus/], ["stopped", /a été arrêtée/], ["not started", /Réglages → Modèles/],
     ["No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.", /aucun modèle d'IA n'est branché/], ["429 Too Many Requests: rate limit", /limite d'usage/],
+    ["This account has no AI model it may use yet: connect a key or an account in Settings → Models.", /n'a pas encore d'IA .*service gratuit/],
+    ["database or disk is full", /serveur n'a plus de place/], ["ENOSPC: no space left on device, write", /^le disque est plein/], ["no space left on device in the bot's computer", /disque de l'ordinateur du bot/],
     ["The t’hing exploded in an unknown way", /erreur inattendue/]] as const) {
     const r = stopReasonText("fr", raw);
     assert.match(r.text, fr, raw);

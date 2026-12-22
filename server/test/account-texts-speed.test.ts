@@ -19,6 +19,8 @@ const { formatItems } = await import("../src/reach.js");
 const { commandFloor } = await import("../src/relayguard.js");
 const { crmIntent } = await import("../src/sklubs-crm-intent.js");
 const { isWorkPath, parseWorkPath } = await import("../src/clientshared/workpaths.js");
+const { sectionsOf, skillsPromptBlock } = await import("../src/skillhealth.js");
+const { bots, skills, users } = await import("../src/store.js");
 
 const LONG = 300_000, long = (s: string) => s.repeat(Math.ceil(LONG / s.length)).slice(0, LONG);
 const RUNS: Record<string, string> = { spaces: long(" "), "spaces and tabs": long(" \t"), slashes: long("/"), "tags never closed": long("<a"), "half-open tags": long("< "), "one half-open tag": "<" + long(" ") };
@@ -51,6 +53,18 @@ test("a command too long to be checked is always asked", () => {
   for (const word of ["git push ", "cp ", "tee ", "curl | ", "npm install ", "; chmod "]) { const c = long(word), ms = time(() => commandFloor(c, "/home/u")); assert.ok(ms < 1000, `${word}: ${Math.round(ms)} ms`); }
   assert.deepEqual(commandFloor("echo " + "a".repeat(20_001), "/home/u"), { kind: "long" });
   assert.equal(commandFloor("echo " + "a".repeat(15_000), "/home/u"), null);
+});
+
+test("a skill of the longest size kept is read once, and so is the prompt of a bot that has several", () => {
+  const owner = users.create("speed@example.com", "Lou", "password-1234"), bot = bots.create(owner.id, { name: "Lent" });
+  for (const [i, run] of ["# ", " #", "# \t", "#", " ", "```\n", "\n# "].entries()) {
+    const body = `# a${run.repeat(20_000)}`.slice(0, 19_990) + "\nfin", ms = time(() => sectionsOf(body));
+    assert.ok(ms < 200, `${JSON.stringify(run)}: ${Math.round(ms)} ms`);
+    skills.create(bot.id, `Longue ${i}`, "d", body);
+  }
+  const ms = time(() => skillsPromptBlock(bot.id));
+  assert.ok(ms < 1000, `the prompt: ${Math.round(ms)} ms`);
+  assert.deepEqual(sectionsOf("# Un #\na\n## Deux\nb").map((x) => x.title), ["Un", "Deux"]);
 });
 
 test("the ends of texts and addresses are cut as before", () => {

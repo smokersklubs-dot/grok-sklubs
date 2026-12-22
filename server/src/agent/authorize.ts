@@ -22,6 +22,7 @@ import { marked } from "./outsidemark.js";
 import { carriedVerdict, CARRIES_FURTHER, publishVerdict } from "./taintguard.js";
 import type { BuiltinTool } from "./tools.js";
 import { readOnlyBlock } from "../routinedelivery.js";
+import { describeRoutine, routines } from "../routines.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
 import { shareGate } from "./sharegate.js";
@@ -127,8 +128,13 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
   const reason = memoryBlock(turn, call);
   if (reason) return { kind: "block", reason };
   const d = shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
-  return resendGate(turn, call, outsideGate(turn, call, d, () => floorAsk(turn, call))); // someone outside is in this conversation (outsiders.ts)
+  const out = resendGate(turn, call, outsideGate(turn, call, d, () => floorAsk(turn, call))); // someone outside is in this conversation (outsiders.ts)
+  // The card says which routine goes, read here: the call only holds its id.
+  const r = out.kind === "ask" && call.name === "routine_delete" ? ownRoutine(turn, call) : null;
+  return r && out.kind === "ask" ? { ...out, note: [`« ${r.name} » — ${describeRoutine(r, turn.user.locale)}`, out.note].filter(Boolean).join("\n") } : out;
 }
+/** The routine this call names, when it is one of this bot's. */
+const ownRoutine = (turn: Turn, call: ToolUseBlock) => { const r = routines.byId(String(call.input.id)); return r?.botId === turn.bot.id ? r : null; };
 
 /**
  * The same message already went to the same person (sendguard.ts, which refuses a second copy): the card's title says to
@@ -160,6 +166,7 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
   const managedMode=missionModeForSpend(turn.spendKey);
   if(managedMode==="monitor"&&!MONITOR_TOOLS.has(call.name)&&turn.remote.get(call.name)?.native?.risk!=="read")
     return {kind:"block",reason:"MONITOR uses guarded read and prepare tools only. Ask the owner in a separate attended conversation for any booking, payment, submission, command or other action."};
+  if (call.name === "routine_delete" && turn.builtin.has(call.name) && !ownRoutine(turn, call)) return { kind: "allow" }; // nothing to delete: the tool says so, and nobody is asked
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);
