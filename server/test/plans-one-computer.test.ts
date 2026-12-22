@@ -17,6 +17,7 @@ process.env.PUBLIC_URL = "https://bots.example.test";
 
 const { q } = await import("../src/db.js");
 const { users } = await import("../src/store.js");
+const { config } = await import("../src/config.js");
 const hosted = await import("../src/hosted.js");
 const { pricingPage } = await import("../src/hostedpages.js");
 
@@ -57,4 +58,17 @@ test("a customer on any plan may keep 1 computer awake; its view and the pricing
     assert.doesNotMatch(page, /ordinateurs allumés à la fois|computers awake at a time|Ordinateurs sans limite du plan|Computers: no plan limit/);
     assert.match(page, loc === "fr" ? /1 ordinateur allumé à la fois/ : /1 computer awake at a time/);
   }
+});
+
+test("the pricing page: « Créer un compte » only while this server accepts new accounts", () => {
+  const was = config.openSignup;
+  try {
+    for (const [loc, create, closed] of [["fr", "Créer un compte", "Inscriptions fermées"], ["en", "Create an account", "Sign-ups are closed"]] as const) {
+      const page = () => pricingPage(loc, hosted.plans.offered(), hosted.hostedSettings.get());
+      config.openSignup = true;
+      assert.ok(page().includes(create) && page().includes("/?plan=") && !page().includes(closed), loc);
+      config.openSignup = false;
+      assert.ok(!page().includes(create) && !page().includes("/?plan=") && page().includes(closed), `${loc}: no button that leads to a refusal`);
+    }
+  } finally { config.openSignup = was; }
 });

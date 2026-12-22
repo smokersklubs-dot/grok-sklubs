@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import type { Context, Hono } from "hono";
 import { computerKind, openLibraryFile, resolveInWorkspace } from "./computer.js";
 import { config } from "./config.js";
+import { contentDisposition, libraryFileName } from "./filenames.js";
 import { tr } from "./i18n.js";
 import { publicJobs } from "./jobs.js";
 import { nativeTerminalOff } from "./native-terminal.js";
@@ -105,7 +106,7 @@ export async function exportFolder(botId: string, rawFolder: unknown): Promise<{
     try { zip = await writeZipAsync(walk("", 0)); } catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT" || tries === 3) throw err; }
   }
   const base = (folder ? path.posix.basename(folder.replace(/\\/g, "/")) : "") || "bibliotheque";
-  return { name: base.replace(/[^\w.-]/g, "_").slice(0, 80) || "projet", files, zip };
+  return { name: libraryFileName(base) || "projet", files, zip };
 }
 /** The accounts with an export being made: one at a time each. */
 const exporting = new Set<string>();
@@ -140,7 +141,7 @@ export function registerDeveloperStudioRoutes(api: Hono<any>) {
     audit(own.user.id, "computer", `Developer Studio: folder exported as ZIP — ${out.name} (${out.files} files)`, own.bot.id);
     return new Response(new Uint8Array(out.zip), {
       headers: {
-        "content-type": "application/zip", "content-disposition": `attachment; filename="${out.name}.zip"`,
+        "content-type": "application/zip", "content-disposition": contentDisposition(`${out.name}.zip`),
         "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-security-policy": "sandbox; default-src 'none'",
       },
     });

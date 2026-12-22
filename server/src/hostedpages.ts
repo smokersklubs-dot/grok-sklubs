@@ -1,9 +1,10 @@
-import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm } from "./hosted.js";
+import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm, hostedMode } from "./hosted.js";
 import { freeComputerMode } from "./freecomputers.js";
 import { isFreeOffer, planComputer, planOpen, trialPart, type OfferFacts } from "./clientshared/publicPlans.js";
 import { missingLegal } from "./clientshared/legalDetails.js";
 import { offerFacts } from "./publicoffer.js";
 import { textDir } from "./clientshared/locales.js";
+import { signupOpen } from "./auth.js";
 
 /**
  * Hosted mode's public pages (no session, no script, strict CSP like /confidentialite): the prices, generated from the
@@ -28,16 +29,27 @@ h1{font-size:1.7rem;margin:0 0 .3em}h2{font-size:1.15rem;margin-top:1.6em}h3{fon
 .plan ul{margin:4px 0 8px;padding-left:18px}.plan li{margin:2px 0}.cta{margin-top:auto;display:inline-block;text-align:center;background:#1f6feb;color:#fff;text-decoration:none;border-radius:8px;padding:9px 12px;font-weight:600}.cta.is-off{background:#eef0f3;color:#5a5f67}
 .tag{display:inline-block;font-size:.8rem;background:#eef3fb;color:#2a5ea8;border-radius:999px;padding:1px 9px;align-self:flex-start}
 footer{max-width:860px;margin:14px auto 0;text-align:center;font-size:.9rem}footer a{margin:0 8px}
+.notices{font:.85rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:18px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.plan{border-color:#2b2e32}.muted,.price small{color:#a7adb5}a{color:#79b0ee}.draft{background:#3a3214;border-color:#7a6620;color:#f3e2a6}.tag{background:#1f2a3a;color:#9cc1f2}.cta{background:#2f7cf6}.cta.is-off{background:#26292d;color:#a7adb5}}`;
 
+/** Outside hosted mode only the licences page uses this footer, and only these two addresses exist. */
+const ALWAYS_THERE = new Set(["/confidentialite", "/privacy", "/"]);
 function footer(loc: Loc): string {
   const l = loc === "fr"
     ? [["/tarifs", "Tarifs"], ["/cgu", "CGU / CGV"], ["/mentions-legales", "Mentions légales"], ["/confidentialite", "Confidentialité"], ["/", "Se connecter"]]
     : [["/pricing", "Pricing"], ["/terms", "Terms"], ["/legal-notice", "Legal notice"], ["/privacy", "Privacy"], ["/", "Sign in"]];
-  return `<footer>${l.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
+  return `<footer>${l.filter(([h]) => hostedMode() || ALWAYS_THERE.has(h!)).map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
   return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
+}
+/** The third-party notices (licences.ts), word for word: escaped, never read as Markdown. They are in English. */
+export function licencesPage(loc: Loc, notices: string): string {
+  const w = {
+    fr: { title: "Licences", intro: "Sklubot utilise des voix, des modèles et des logiciels faits par d'autres. Voici leurs licences et leurs crédits, mot pour mot, en anglais.", other: ["/licenses", "English version"] as [string, string] },
+    en: { title: "Licences", intro: "Sklubot uses voices, models and software made by others. Here are their licences and credits, word for word.", other: ["/licences", "Version française"] as [string, string] },
+  }[loc];
+  return page(loc, w.title, `<h1>${w.title}</h1><p>${w.intro}</p><pre class="notices" lang="en">\n${esc(notices)}</pre>`, w.other);
 }
 const draftBanner = (loc: Loc) => loc === "fr"
   ? `<p class="draft">Brouillon — à faire valider par un professionnel. Ce texte n'est pas encore définitif.</p>`
@@ -61,7 +73,7 @@ const limitLine = (n: number | null, loc: Loc, one: [string, string], many: [str
 const OFFER = {
   fr: {
     trialPart: (n: string) => `, dont ${n} € pendant l'essai`, freeModels: "Modèles d'IA gratuits via OpenRouter, avec une part chaque jour", ownAi: "Avec ta propre clé d'IA ou ton abonnement",
-    media: "Images et vidéos par IA : avec ta propre clé", soon: "Bientôt disponible", contact: "Nous contacter",
+    media: "Images et vidéos par IA : avec ta propre clé", soon: "Bientôt disponible", closed: "Inscriptions fermées", contact: "Nous contacter",
     leadFree: "Gratuit — des modèles d'IA gratuits via OpenRouter, avec une part chaque jour. Pour aller plus loin, branche ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement.",
     leadOwn: "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement.",
     paid: `Prix TTC. Paiement en ligne par Paddle, chaque mois, avec renouvellement automatique ; tu peux résilier à tout moment dans tes Réglages. Conditions : <a href="/cgu">CGU / CGV</a>.`,
@@ -69,7 +81,7 @@ const OFFER = {
   },
   en: {
     trialPart: (n: string) => `, €${n} of it during the trial`, freeModels: "Free AI models through OpenRouter, with a share every day", ownAi: "With your own AI key or your subscription",
-    media: "AI images and videos: with your own key", soon: "Coming soon", contact: "Contact us",
+    media: "AI images and videos: with your own key", soon: "Coming soon", closed: "Sign-ups are closed", contact: "Contact us",
     leadFree: "Free — free AI models through OpenRouter, with a share every day. To go further, connect your own OpenRouter, ChatGPT or Claude account: it bills you directly.",
     leadOwn: "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly.",
     paid: `Prices include VAT. Paid online through Paddle, every month, renewed automatically; you can cancel at any time in your Settings. Terms: <a href="/terms">terms of service</a>.`,
@@ -104,7 +116,7 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings, o:
     const trial = p.kind !== "free" && open && s.trialDays > 0 ? `<span class="tag">${fr ? `${s.trialDays} jours d'essai` : `${s.trialDays}-day trial`}</span>` : "";
     return `<section class="plan"><h3>${esc(fr ? p.nameFr : p.nameEn)}</h3>${trial}<div class="price">${fr ? `${money(p.priceEur, loc)} €` : `€${money(p.priceEur, loc)}`} <small>${fr ? "/ mois" : "/ month"}</small></div>
 <p class="muted">${esc(fr ? p.descriptionFr : p.descriptionEn)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-${open ? `<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a>`
+${open && !signupOpen() ? `<span class="cta is-off">${w.closed}</span>` : open ? `<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a>`
       : o.contactUrl ? `<a class="cta" href="${esc(o.contactUrl)}">${w.contact}</a>` : `<span class="cta is-off">${w.soon}</span>`}</section>`;
   }).join("");
   // No Sklubot credits for sale (the default): every account brings its own AI account.

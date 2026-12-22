@@ -14,6 +14,7 @@ import { isInlineImage, isInlineVideo, mimeOf } from "./computer.js";
 import type { BotRecord, UserRecord } from "./store.js";
 import { registerMissionRoutes } from "./missionroutes.js";
 import { db } from "./db.js";
+import { contentDisposition } from "./filenames.js";
 import { pinnedPageToken } from "./pagehistory.js";
 
 export function registerCreationRoutes(api: Hono<any>, ownBot: (c: Context) => BotRecord) {
@@ -71,10 +72,9 @@ export function registerCreationRoutes(api: Hono<any>, ownBot: (c: Context) => B
     try { const st = fstatSync(fd); if (!st.isFile()) throw new Error("not a file"); size = st.size; } catch { closeSync(fd); return missing(); }
     const mime = mimeOf(r.name);
     const inline = isInlineImage(mime) || isInlineVideo(mime);
-    const name = path.basename(r.name).replace(/[^\w. -]/g, "_");
     return c.body(Readable.toWeb(createReadStream(full, { fd })) as unknown as ReadableStream, 200, {
       "content-type": inline ? mime : "application/octet-stream", "content-length": String(size),
-      "content-disposition": `${inline ? "inline" : "attachment"}; filename="${name}"`,
+      "content-disposition": contentDisposition(path.basename(r.name), inline ? "inline" : "attachment"),
       "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=3600",
     });
   });

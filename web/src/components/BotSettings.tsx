@@ -672,7 +672,7 @@ function Memories({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
       {shown && shown.length > 0 && (
         <ul className="list">
           {shown.map((m) => (
-            <li key={m.id} className="list-row is-card">{sel.box(m)}
+            <li key={m.id} className="list-row is-card memory-row">{sel.box(m)}
               {editing === m.id ? <div className="list-row-text"><MemoryEdit memory={m} onCancel={() => setEditing(null)} onSaved={(x) => { mutateBundle(bot.id, (b) => ({ ...b, memories: b.memories.map((y) => (y.id === x.id ? x : y)) })); setEditing(null); }} /></div> : <div className="list-row-text">
                 <span className={`memory-text ${m.status !== "active" ? `is-${m.status}` : ""}`}>{m.text}</span>
                 {m.quote && <span className="memory-quote">« {m.quote} »</span>}

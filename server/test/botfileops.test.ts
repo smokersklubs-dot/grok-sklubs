@@ -102,6 +102,28 @@ test("delete asks (confirm) and keeps a copy of a file", { skip: process.platfor
   assert.equal((await call("GET", `/bots/${bot}/files/versions?path=a.txt`)).json.versions.length, 1, "a copy is kept");
 });
 
+test("a deletion says which copy was kept, so that it can be undone; above the size limit it says that nothing was kept", async () => {
+  const { KEPT_COPY_MAX_BYTES } = await import("../src/clientshared/keptfiles.js");
+  assert.equal(ops.LIMITS.versionBytes, KEPT_COPY_MAX_BYTES, "the question asked in the app and the server follow the same limit");
+  const bytes = randomBytes(300);
+  writeFileSync(lib("facture été.pdf"), bytes);
+  const gone = await call("POST", `/bots/${bot}/files/delete`, { path: "facture été.pdf", confirm: true });
+  assert.equal(gone.status, 200);
+  assert.equal(gone.json.kept, (await call("GET", `/bots/${bot}/files/versions?path=${encodeURIComponent("facture été.pdf")}`)).json.versions[0].id);
+  assert.equal((await call("POST", `/bots/${bot}/files/versions/restore`, { path: "facture été.pdf", id: gone.json.kept })).status, 200);
+  assert.deepEqual(readFileSync(lib("facture été.pdf")), bytes, "the same file is back, byte for byte");
+  const before = ops.LIMITS.versionBytes;
+  ops.LIMITS.versionBytes = 100;
+  try {
+    const big = await call("POST", `/bots/${bot}/files/delete`, { path: "facture été.pdf", confirm: true });
+    assert.deepEqual([big.status, big.json.kept], [200, null], "nothing kept: said, not implied");
+    writeFileSync(lib("juste.bin"), Buffer.alloc(100));
+    assert.ok((await call("POST", `/bots/${bot}/files/delete`, { path: "juste.bin", confirm: true })).json.kept, "a file of exactly the limit is kept");
+  } finally { ops.LIMITS.versionBytes = before; }
+  assert.equal((await call("POST", `/bots/${bot}/files/folder`, { path: "vide" })).status, 200);
+  assert.equal((await call("POST", `/bots/${bot}/files/delete`, { path: "vide", confirm: true })).json.kept, null, "a folder has no copy");
+});
+
 test("extract a zip into a new folder next to it; zip-slip, links, too many files and bombs are refused with nothing written", async () => {
   writeFileSync(lib("pack.zip"), writeZip([{ name: "a/b.txt", data: "hello" }, { name: "c.txt", data: "world" }]));
   const r = await call("POST", `/bots/${bot}/files/extract`, { path: "pack.zip", confirm: true });
