@@ -39,6 +39,7 @@ import { closeSync, constants as FS, lstatSync, mkdirSync, mkdtempSync, openSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { config } from "./config.js";
+import { suspended } from "./hosted.js";
 import { q } from "./db.js";
 import { inLibrary, openLibraryFile, resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
 import { verifyOpenedUnder, type HeldFolder } from "./heldfolder.js";
@@ -224,8 +225,8 @@ export function deliveryBrief(taskId: string): string {
 const INTERNAL: RegExp[] = [
   /\b[a-z]{1,8}_[0-9a-f]{20}\b/i, // Sklubot ids (newId: task, idea, bot…)
   /\b(?:t[âa]che|task|id[ée]e|idea|carte|card)\s*(?:n[°o]\s*\.?|#|no\.|num[ée]ro|number)\s*\d+/iu,
-  /^\s*co-authored-by\s*:.*$/gim,
-  /^\s*(?:claude-session|signed-off-by-bot)\s*:.*$/gim,
+  /^[^\S\r\n]*co-authored-by\s*:.*$/gim, // within its line: thousands of blank lines are read once
+  /^[^\S\r\n]*(?:claude-session|signed-off-by-bot)\s*:.*$/gim,
   /generated (?:with|by) [^\n]*/gi,
   /\b(?:with|by|via|par|avec) sklubot\b/gi,
   /claude\.ai\/code[^\s)]*/gi,
@@ -241,7 +242,7 @@ export function internalRef(text: string): string {
 export function withoutInternalRefs(text: string): string {
   let s = text;
   for (const re of INTERNAL) s = s.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), "");
-  return s.replace(/\(\s*\)|\[\s*\]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+  return s.replace(/\(\s*\)|\[\s*\]/g, "").replace(/(?<![ \t])[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
 }
 
 // ── Git, run by the server in a folder of its own: of the bot's clone it only gets the stored commits ───────────────
@@ -278,6 +279,12 @@ const SHA = /^[0-9a-f]{40}$/;
 const MAX_GIT_FILES = 50_000, MAX_GIT_COPY = 200 * 1024 * 1024;
 /** Not there any more, a link, a socket: passed over, git says what is missing. */
 const NOTHING_TO_LEND = new Set(["ENOENT", "ELOOP", "ENXIO"]);
+/** Why the clone's git files could not be taken, with what to do about it. */
+function notLent(code: string): DeliveryError {
+  if (code === "ENOSPC" || code === "EDQUOT") return new DeliveryError(409, "The server's disk is full: nothing was sent. Tell the person who runs this server, then retry.");
+  if (code === "EFBIG") return new DeliveryError(400, "The project folder's git files are too large to be copied for the delivery: nothing was sent. Ask the bot to make a new clone in its library, then retry.");
+  return new DeliveryError(400, "The project folder's git files could not all be read: nothing was sent. Ask the bot to make a new clone in its library, then retry.");
+}
 /** Lends the clone's stored objects to `own`: plain files of the clone itself. A link lends nothing, nor does a pointer to another folder (info/alternates). */
 function lendObjects(own: string, botId: string, folder: string): void {
   let left = MAX_GIT_FILES;
@@ -296,7 +303,7 @@ function lendObjects(own: string, botId: string, folder: string): void {
           if (--left < 0) throw new DeliveryError(400, "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.");
           try { from.lend(file, path.join(own, "objects", name, file), copies); } catch (err) {
             const code = (err as NodeJS.ErrnoException).code;
-            if (code && !NOTHING_TO_LEND.has(code)) throw new DeliveryError(400, "The project folder's git files could not all be taken for the delivery (too large, not readable, or the server's disk is full): nothing was sent.");
+            if (code && !NOTHING_TO_LEND.has(code)) throw notLent(code);
           }
         }
       } finally { from.close(); }
@@ -327,7 +334,11 @@ function borrowCommits(own: string, botId: string, folder: string): string {
   mkdirSync(path.join(own, "refs", "sklubot"), { recursive: true });
   writeFileSync(path.join(own, "HEAD"), "ref: refs/heads/none\n");
   writeFileSync(path.join(own, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = true\n");
-  try { lendObjects(own, botId, folder); } catch (err) { if (err instanceof DeliveryError) throw err; return ""; }
+  try { lendObjects(own, botId, folder); } catch (err) {
+    if (err instanceof DeliveryError) throw err;
+    if (["ENOSPC", "EDQUOT"].includes((err as NodeJS.ErrnoException).code ?? "")) throw notLent("ENOSPC");
+    return "";
+  }
   writeFileSync(path.join(own, "refs", "sklubot", "head"), `${head}\n`); // what is already here: a fetch asks only for the rest
   if (read("objects/info/alternates").trim()) throw new DeliveryError(400, "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.");
   const shallow = read("shallow").split("\n").filter((l) => SHA.test(l)); // a clone made without its whole history
@@ -445,6 +456,7 @@ async function advance(taskId: string, own: string) {
   if (!d || !t || t.state !== "delivering") return;
   if (d.phase === "open") return poll(t, d);
   if (d.phase === "approval" || d.phase === "merged") return;
+  if (suspended(t.user_id)) return; // nothing leaves a suspended account: it goes on from here once the account is back
   const loc = users.localeOf(t.user_id);
   if (!t.bot_id) throw new DeliveryError(400, "This task has no bot: its project folder cannot be found.");
 

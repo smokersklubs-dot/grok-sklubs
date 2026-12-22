@@ -139,6 +139,10 @@ test("internal references: found in commit messages and stripped from what Sklub
   assert.match(pr.internalRef("idea #4 done"), /idea #4/);
   assert.equal(pr.internalRef("Fix #12: header overlaps on phones"), "", "a GitHub issue reference is not internal");
   assert.equal(pr.withoutInternalRefs("Le bouton est ajouté. Tâche n° 7 terminée.\nCo-Authored-By: Bot <b@x>"), "Le bouton est ajouté. terminée.");
+  assert.equal(pr.withoutInternalRefs("Un\n\n  Co-Authored-By: Bot <b@x>\nDeux   \n"), "Un\n\nDeux");
+  const at = Date.now(); // a commit message may hold 200 000 blank lines (git commit --cleanup=verbatim)
+  for (const long of ["\n", " ", "\r\n", "\u00a0", "( "]) { pr.internalRef(`a${long.repeat(200_000)}b`); pr.withoutInternalRefs(`a${long.repeat(200_000)}b`); }
+  assert.ok(Date.now() - at < 3000, `${Date.now() - at} ms`);
   assert.equal(pr.remoteRepo("git@github.com:Acme/Site.git"), "acme/site");
   assert.equal(pr.remoteRepo("https://github.com/acme/site"), "acme/site");
   assert.equal(pr.remoteRepo("https://evil.example/acme/site.git"), "");
@@ -345,7 +349,7 @@ test("on another disk the objects are copied, within a limit: a file that says i
     const t = await newTask("Bouton rond", "projets/site11");
     await call("a", "POST", "/board/tasks/launch", { ids: [t] });
     await wait(() => phase(t) === "open" || task(t).state === "blocked");
-    assert.match(task(t).note, /n'ont pas pu être repris/);
+    assert.match(task(t).note, /trop gros pour être copiés.*refaire un clone/);
     assert.deepEqual(readdirSync(there), [], "nothing is left behind");
     rmSync(huge);
     await call("a", "POST", `/board/tasks/${t}/delivery/retry`);
@@ -411,6 +415,22 @@ test("a clone without its whole history, with packed references, is delivered li
   await wait(() => phase(t) === "open" || task(t).state === "blocked");
   assert.equal(phase(t), "open", task(t).note);
   assert.equal(remoteHead("bas"), g(dir, "rev-parse", "HEAD"));
+});
+
+test("nothing leaves a suspended account: a delivery left half-way waits, and goes on once the account is back", async () => {
+  cloneFor("projets/site20");
+  const t = await newTask("Suspendu", "projets/site20"), b = q.get<{ id: string }>("SELECT id FROM users WHERE email = 'stranger@example.com'")!.id;
+  q.run("UPDATE board_tasks SET state = 'delivering', user_id = ? WHERE id = ?", b, t); // the first account runs the server: it is never suspended
+  const posts = gh.posts.length, { subscriptions } = await import("../src/hosted.js");
+  process.env.HOSTED_MODE = "1";
+  try {
+    subscriptions.ensure(b); subscriptions.update(b, { status: "suspended" });
+    await pr.sweepDeliveries();
+    assert.equal(phase(t), "idle"); assert.equal(remoteHead("suspendu"), ""); assert.equal(gh.posts.length, posts);
+    subscriptions.update(b, { status: "active" });
+    await pr.sweepDeliveries();
+    assert.equal(phase(t), "approval", task(t).note);
+  } finally { delete process.env.HOSTED_MODE; }
 });
 
 test("a pull request closed without merge stops the task (blocked), the idea stays open; a delivering task cannot be deleted", async () => {

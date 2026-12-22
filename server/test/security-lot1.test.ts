@@ -87,6 +87,15 @@ test("L47: a forced branch deletion is an irreversible command; a plain -d is no
   assert.equal(irreversibility(turn, "shell_run", { command: "git branch --delete --force wip" })?.kind, "command");
   assert.equal(destructiveCommand("git branch -d merged"), false);
   assert.equal(destructiveCommand("git branch --list"), false);
+  assert.equal(destructiveCommand("git branch -f -d wip"), true, "forced, whatever the order");
+  assert.equal(destructiveCommand("git branch -d merged; ls -D"), false, "another command's flag");
+});
+test("a very long command is judged at once, and asks", () => {
+  for (const text of ["git branch ".repeat(20_000), `git branch ${"-".repeat(200_000)}`, `git branch ${"-d ".repeat(60_000)}`, "rm ".repeat(60_000), "a ".repeat(100_000)]) {
+    const start = Date.now();
+    assert.equal(destructiveCommand(text), true, "too long to be read before saying yes");
+    assert.ok(Date.now() - start < 500, `${Date.now() - start} ms`);
+  }
 });
 
 // ── L45 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
