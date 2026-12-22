@@ -100,14 +100,32 @@ test("B-11: the backup is offered first and runs before anything is removed", ()
   assert.ok(kept.some((f) => f.startsWith("sklubot-env-")), "with a copy of .env");
 });
 
-test("docker-compose.vps.yml gives the server longer to stop than it takes to park its turns (Compose's default is 10 s)", () => {
-  const compose = readFileSync(path.join(repo, "docker-compose.vps.yml"), "utf8").replace(/\r\n/g, "\n");
-  const service = /^  sklubot:\n([\s\S]*?)(?=^  [\w-]+:\n)/m.exec(compose)?.[1] ?? "";
-  const grace = Number(/^    stop_grace_period: (\d+)s$/m.exec(service)?.[1] ?? 10);
+/** Every Compose file that starts the server, and that service (the Docker proxy uses the same image, with a command of its own). */
+function serverServices(): { file: string; name: string; body: string }[] {
+  const files = [repo, path.join(repo, "deploy")].flatMap((dir) => readdirSync(dir).filter((f) => /^docker-compose\..*\.yml$/.test(f)).map((f) => path.join(dir, f)));
+  return files.flatMap((file) => {
+    const text = `${readFileSync(file, "utf8").replace(/\r\n/g, "\n").split(/^services:\n/m)[1]?.split(/^\S/m)[0] ?? ""}`;
+    return text.split(/^(?=  [\w-]+:\n)/m).flatMap((body) => {
+      const name = /^  ([\w-]+):\n/.exec(body)?.[1];
+      return name && body.includes("dockerfile: Dockerfile.production") && !body.includes("dockerproxy.js") ? [{ file: path.relative(repo, file), name, body }] : [];
+    });
+  });
+}
+
+test("every Compose file gives the server longer to stop than it takes to park its turns (Compose's default is 10 s)", () => {
+  // Cut short, the server does not give its data folder back: the next one waits for the lock to expire (datalock.ts).
+  const services = serverServices();
+  for (const file of ["docker-compose.vps.yml", "docker-compose.coolify.yml", "docker-compose.preprod.yml", "deploy/docker-compose.qwen-test.coolify.yml"])
+    assert.ok(services.some((s) => s.file === file), `${file} starts the server`);
   const guard = readFileSync(path.join(repo, "server", "src", "agent", "restartguard.ts"), "utf8");
   const parking = Number(/GRACEFUL_STOP_SEC \?\? (\d+)/.exec(guard)?.[1]);
   assert.ok(parking > 0, "restartguard.ts names its default");
-  assert.ok(grace >= parking + 5, `Docker kills the server after ${grace} s, its turns may take ${parking} s to reach a safe point`);
+  for (const s of services) {
+    const grace = Number(/^    stop_grace_period: (\d+)s$/m.exec(s.body)?.[1] ?? 10);
+    assert.ok(grace >= parking + 5, `${s.file}: Docker kills ${s.name} after ${grace} s, its turns may take ${parking} s to reach a safe point`);
+    // The lock tells two servers apart by their machine's name: a fixed one would hide a second server.
+    assert.doesNotMatch(s.body, /^    hostname:/m, `${s.file}: ${s.name} keeps the name Docker gives it`);
+  }
 });
 
 test("bots-firewall.sh persist puts the rules back even when its service is already on (the Docteur gives this one command)", () => {

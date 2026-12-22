@@ -11,6 +11,9 @@ services:
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
+    # À l'arrêt, le serveur laisse jusqu'à 20 s aux réponses en cours pour finir leur étape (GRACEFUL_STOP_SEC), puis rend
+    # le dossier de données. Sans cette ligne, Docker Compose le coupe au bout de 10 s et le suivant attend une minute.
+    stop_grace_period: 30s
     mem_limit: 1g
     environment:
       PORT: "3000"
