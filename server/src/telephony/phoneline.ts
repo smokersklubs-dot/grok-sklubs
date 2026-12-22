@@ -157,7 +157,7 @@ function runLine(ws: WebSocket) {
     // The bot's replies in the call's thread are read out; an approval it waits for gets a short « one moment ».
     let reply = { seq: -1, held: false, check: (_: string): string | null => null };
     const readOut = (seq: number, text: string, streaming: boolean) => {
-      if (reply.seq !== seq) reply = { seq, held: false, check: phoneChecker(bots.byId(b.id) ?? b, thread, t.peer) };
+      if (reply.seq !== seq) reply = { seq, held: false, check: phoneChecker(bots.byId(b.id) ?? b, thread, t.peer, t.direction === "out" ? t.purpose : "") };
       if (reply.held) return;
       const what = reply.check(text);
       if (!what) { bridge!.session.botText(seq, text, streaming); return; }

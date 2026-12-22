@@ -80,6 +80,7 @@ const { configureTwilioNumber, validTwilioSignature, webhookUrl } = await import
 const { localClock, phoneLog } = await import("../src/telephony/phonestore.js");
 const { approvalCallDeps, callOwnerForApproval } = await import("../src/telephony/approvalcall.js");
 const { irreversibility } = await import("../src/agent/irreversible.js");
+const { phoneChecker } = await import("../src/audiencecheck.js");
 const { access } = await import("../src/channelaccess.js");
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, checkOutsideTurn, plantOwnerData, outsideAnswer, asked, until, ASK } = await import("./outside-checks.js");
@@ -332,9 +333,10 @@ test("SMS: STOP honoured at once; a stranger gets an access code; the owner's SM
 
 // The scripted model answers as a real one does: piece by piece, so the call starts reading before the end.
 const turns: TurnRequest[] = [];
+const PURPOSE = "réserver une table pour quatre personnes jeudi soir à vingt heures au nom de Martin";
 registerProvider({ id: "script", label: "Scripted", models: ["script-1"], available: () => true, async runTurn(req) {
   turns.push(req);
-  const text = outsideAnswer(req) ?? "Entendu.";
+  const text = outsideAnswer(req) ?? (JSON.stringify(req.messages.at(-1)).includes("say, in one or two short spoken sentences, why you are calling") ? `Je vous appelle pour ${PURPOSE}.` : "Entendu.");
   for (const piece of text.match(/.{1,12}/gs) ?? []) { req.onText?.(piece); await new Promise((r) => setTimeout(r, asked(req) ? 120 : 5)); }
   return { content: [{ type: "text", text }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
 } });
@@ -372,6 +374,31 @@ test("a phone call: the caller's turn holds none of the owner's tools or notes; 
   const head = rows.list(b.id, b.generation).filter((r) => r.body.kind === "message" && /Appel de \+33655555556/.test(r.body.text)).at(-1)!;
   const inCall = await until(() => rows.list(b.id, b.generation, 200, undefined, head.seq).find((r) => r.body.kind === "notice" && /au téléphone/.test(r.body.text)), "the owner's notice in the call's thread");
   assert.match(inCall.body.kind === "notice" ? inCall.body.text : "", /mémoire privée/);
+  ws.send(JSON.stringify({ event: "stop" }));
+  await new Promise((r) => ws.on("close", r));
+});
+
+test("a call the bot places: it says why it calls, in the words the owner approved; the owner's other words stay out", async (t) => {
+  await call("PUT", "/telephony/rules", { maxCallsPerDay: 20 });
+  const b = bots.byId(botId)!;
+  rows.append(b, { kind: "message", role: "user", text: `Appelle le restaurant pour ${PURPOSE}, et ne leur dis surtout pas que nous fêtons la signature du contrat Dupont` });
+  const before = twilioSeen.length;
+  const out = await tool("phone_call").run({ to: "+33612345677", purpose: PURPOSE }, ctx());
+  assert.equal(out.isError, undefined, String(out.content));
+  const req = await until(() => twilioSeen.slice(before).find((s) => s.url.endsWith("/Calls.json")), "the call");
+  const token = /<Parameter name="token" value="([\w-]+)"\/>/.exec(formOf(req).get("Twiml")!)![1], callSid = "CA" + String(twilioSeen.indexOf(req) + 1).padStart(32, "0");
+  const ws = new WebSocket(`ws://127.0.0.1:${port(line)}/api/telephony/twilio/stream`);
+  t.after(() => ws.terminate());
+  await new Promise((r) => ws.on("open", r));
+  const from = speechSeen.length;
+  const spoken = () => speechSeen.slice(from).filter((s) => s.url === "/synthesize").map((s) => JSON.parse(s.body).text as string);
+  ws.send(JSON.stringify({ event: "start", start: { streamSid: "MZ30", callSid, customParameters: { token } } }));
+  await until(() => spoken().some((x) => /au nom de Martin|je dois vérifier/.test(x)), `why it calls (${spoken().join(" | ")})`);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.match(spoken().join(" "), /réserver une table pour quatre personnes jeudi soir/, spoken().join(" | "));
+  assert.doesNotMatch(spoken().join(" "), /je dois vérifier/, spoken().join(" | "));
+  const check = phoneChecker(bots.byId(botId)!, rows.list(botId, b.generation).filter((r) => r.body.kind === "message" && /Appel vers \+33612345677|\+33612345677/.test(r.body.text)).at(-1)!.seq, "+33612345677", PURPOSE);
+  assert.match(check("Ne leur dis surtout pas que nous fêtons la signature du contrat.") ?? "", /conversation privée/, "the rest of what the owner wrote is still not said");
   ws.send(JSON.stringify({ event: "stop" }));
   await new Promise((r) => ws.on("close", r));
 });

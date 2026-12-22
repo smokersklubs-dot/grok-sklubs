@@ -9,7 +9,7 @@ import { tr } from "./i18n.js";
 import { pushLater } from "./push.js";
 import { body, fail } from "./routeinput.js";
 import type { RowBody } from "./shared.js";
-import { checkShare, findingsText, isHigh, shareChecker, type ShareCheck } from "./sharecheck.js";
+import { checkShare, findingsText, isHigh, shareChecker, words, type ShareCheck } from "./sharecheck.js";
 import type { AudienceHoldStatus, AudienceNoticeAction, ShareFinding } from "./sharechecktypes.js";
 import { audit, bots, newId, now, rows, users, type BotRecord } from "./store.js";
 
@@ -60,18 +60,28 @@ const toldRecently = (key: string) => { const t = Date.now(); if ((told.get(key)
 
 const placeOf = (g: Place) => `${g.name} (${CHANNEL_LABEL[g.channel]})`;
 
+/** A private message without the parts `toSay` holds too (4 words in a row at least): what the owner wrote around them stays private. */
+function besides(text: string, toSay: string): string[] {
+  const w = words(text), t = ` ${words(toSay).join(" ")} `, RUN = 4, shared = new Set<number>();
+  for (let i = 0; i + RUN <= w.length; i++) if (t.includes(` ${w.slice(i, i + RUN).join(" ")} `)) for (let k = 0; k < RUN; k++) shared.add(i + k);
+  return w.map((x, i) => (shared.has(i) ? "\n" : x)).join(" ").split("\n").filter((x) => x.trim());
+}
+
 /** The check of what one person outside reads or hears in this thread, and whether it holds the reply (see the header). */
-function personChecker(bot: BotRecord, g: Pick<Place, "name" | "threadSeq" | "threadGen">): (text: string) => ShareCheck & { held: boolean } {
+function personChecker(bot: BotRecord, g: Pick<Place, "name" | "threadSeq" | "threadGen">, toSay = ""): (text: string) => ShareCheck & { held: boolean } {
   const owner = users.byId(bot.userId), who = outsiderOf(bot, g.threadSeq ?? 0), ctx = placeContext(bot, g);
-  const known = [...ctx.known, owner && who ? outsidePrompt(bot, owner, who) : ""];
-  const check = shareChecker({ userId: bot.userId, botId: bot.id, locale: users.localeOf(bot.userId), audience: "external", known, privateTexts: ctx.privateTexts });
+  const known = [...ctx.known, toSay, owner && who ? outsidePrompt(bot, owner, who) : ""];
+  const check = shareChecker({ userId: bot.userId, botId: bot.id, locale: users.localeOf(bot.userId), audience: "external", known, privateTexts: toSay ? ctx.privateTexts.flatMap((x) => besides(x, toSay)) : ctx.privateTexts });
   const mail = owner?.email.toLowerCase() ?? "";
   const mailToo = !!mail && !known.join("\n").toLowerCase().includes(mail);
   return (text) => { const c = check(text); return { ...c, held: isHigh(c.findings) || (mailToo && text.toLowerCase().includes(mail)) }; };
 }
-/** What is read out on a phone call, checked as it is written: what must not be said, in words, or null (telephony/phoneline.ts). */
-export function phoneChecker(bot: BotRecord, thread: number, peer: string): (text: string) => string | null {
-  const check = personChecker(bot, { name: peer, threadSeq: thread, threadGen: bot.generation });
+/**
+ * What is read out on a phone call, checked as it is written: what must not be said, in words, or null (telephony/phoneline.ts).
+ * `purpose`: why the bot is calling, as the owner approved it on the call's card: it is there to be said, even in their own words.
+ */
+export function phoneChecker(bot: BotRecord, thread: number, peer: string, purpose = ""): (text: string) => string | null {
+  const check = personChecker(bot, { name: peer, threadSeq: thread, threadGen: bot.generation }, purpose);
   return (text) => { const c = check(text); return c.held ? findingsText(users.localeOf(bot.userId), c.findings) : null; };
 }
 
