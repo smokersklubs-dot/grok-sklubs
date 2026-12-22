@@ -125,7 +125,7 @@ test("the operator's suspension stops the work, the computer and the screens, an
   assert.equal((await setStatus(a.user.id, "suspended")).status, 200);
   await until(() => !on(a.bot.id), "the computer goes to sleep");
   await until(() => !isRunning(a.bot.id), "the turn stops");
-  assert.ok(cut > before);
+  await until(() => cut > before, "the model's answer is cut"); // the model's side hears of it a moment later
   assert.equal(jobs.running(a.bot.id).length, 0);
   await closed;
   assert.ok(existsSync(path.join(S, "made", containerName(a.bot.id))), "asleep, not removed");
