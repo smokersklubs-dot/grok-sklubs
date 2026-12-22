@@ -23,7 +23,7 @@ const MAX_BYTES = 400_000;
 export function deliverableUrls(report: string): string[] {
   const out: string[] = [];
   for (const m of String(report ?? "").matchAll(/https?:\/\/[^\s<>"'`)\]]+/gi)) {
-    const u = m[0].replace(/[.,;:!?»]+$/u, "");
+    const u = m[0].replace(/(?<![.,;:!?»])[.,;:!?»]+$/u, "");
     try { new URL(u); } catch { continue; }
     if (!out.includes(u)) out.push(u);
     if (out.length >= MAX_URLS) break;

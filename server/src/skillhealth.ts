@@ -3,6 +3,7 @@ import { routines } from "./routines.js";
 import type { CuratorSuggestion, SkillHealth, SkillHealthReport, SkillMaker, SkillScope, SkillState, SkillVersion } from "./skillhealthtypes.js";
 import { bots, newId, now, setSkillHooks, skills, skillText, type BotRecord } from "./store.js";
 import type { Skill } from "./shared.js";
+import { headingLine } from "./htmlscan.js";
 import { missingPrereqs } from "./skillplus.js";
 
 /**
@@ -201,6 +202,7 @@ export function botEditRefusal(existing: Skill, body: string): string | null {
 
 // ── Long skills by index then section (L132) ─────────────────────────────────────────────────────────────────────────
 export interface SkillSection { title: string; text: string }
+const HEADING = headingLine("#{1,4}");
 /** The parts of a skill's steps cut at its Markdown headings; the text before the first heading is "Introduction". */
 export function sectionsOf(body: string): SkillSection[] {
   const out: SkillSection[] = [];
@@ -208,7 +210,7 @@ export function sectionsOf(body: string): SkillSection[] {
   let fence = false;
   for (const line of body.split("\n")) {
     if (/^\s*```/.test(line)) fence = !fence;
-    const h = !fence && /^#{1,4}\s+(.+?)\s*#*\s*$/.exec(line);
+    const h = !fence && HEADING.exec(line);
     if (h) { if (cur.text.trim()) out.push(cur); cur = { title: h[1].trim(), text: line + "\n" }; }
     else cur.text += line + "\n";
   }

@@ -15,6 +15,8 @@
  * send them as images (markdownImages). Only http(s) addresses on a public host are kept; anything else stays a link.
  */
 
+import { headingLine } from "./htmlscan.js";
+
 const FENCE = /```([\w#+.-]*)[^\S\n]*\n?([\s\S]*?)```/g;
 const INLINE = /`([^`\n]+)`/g;
 const SAFE_URL = /^(https?:\/\/|mailto:|tg:\/\/)[^\s"<>]+$/i;
@@ -32,6 +34,7 @@ function protect(md: string, fence: (lang: string, body: string) => string, inli
   return { text, restore: (s: string) => s.replace(/\u0000(\d+)\u0000/g, (_m, i) => kept[Number(i)] ?? "") };
 }
 
+const HEADING = headingLine("\\s{0,3}#{1,6}");
 /** Line-level Markdown shared by both services: headings, bullets, rules, quotes (quote lines handed to `quote`). */
 function lines(text: string, heading: (s: string) => string, quote: (block: string[]) => string): string {
   const out: string[] = [];
@@ -41,7 +44,7 @@ function lines(text: string, heading: (s: string) => string, quote: (block: stri
     const q = /^\s{0,3}(?:>|&gt;)\s?(.*)$/.exec(line);
     if (q) { quoted.push(q[1]); continue; }
     flush();
-    const h = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    const h = HEADING.exec(line);
     if (h) { out.push(heading(h[1])); continue; }
     if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push("———"); continue; }
     out.push(line.replace(/^(\s*)[-*+]\s+(?=\S)/, "$1• "));
