@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync, writeSync, type Stats } from "node:fs";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { setImmediate as breathe } from "node:timers/promises";
@@ -292,7 +293,7 @@ export async function extractArchive(botId: string, relIn: unknown, signal?: Abo
     const relDir = path.posix.join(path.posix.dirname(rel), into).replace(/^\.\//, "");
     return { folder: relDir, files, bytes };
   } catch (err) {
-    rmSync(tmp, { recursive: true, force: true });
+    await rm(tmp, { recursive: true, force: true }); // not in one go: thousands of files and folders may be there
     throw refusal(err, signal);
   }
 }
