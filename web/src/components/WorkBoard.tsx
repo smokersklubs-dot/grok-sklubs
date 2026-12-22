@@ -349,7 +349,7 @@ function RunView({ run, onApprove, onStop }: { run: FlowRunView; onApprove: (ste
 }
 
 // ── Automations (L173) ────────────────────────────────────────────────────────────────────────────────────────
-const EVENTS = ["board.task_done", "board.task_blocked", "idea.resolved", "routine.run_ok", "routine.run_failed", "flow.page_changed", "flow.run_failed"] as const;
+const EVENTS = ["board.task_done", "board.task_blocked", "idea.resolved", "routine.run_ok", "routine.run_failed", "flow.page_changed", "flow.run_failed", "webhook.delivery_failed"] as const;
 const ACTIONS = ["notice", "flow", "routine", "webhook"] as const;
 const MODES = ["ai", "flow", "webhook", "notice", "script"] as const;
 

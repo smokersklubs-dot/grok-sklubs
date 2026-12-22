@@ -7135,6 +7135,7 @@ export const zh: PartialDict = {
   "auto.event.routine.run_failed": "例行任务失败",
   "auto.event.flow.page_changed": "关注的网页变化",
   "auto.event.flow.run_failed": "录制的流程停止",
+  "auto.event.webhook.delivery_failed": "出站 webhook 投递失败",
   "auto.action.notice": "发一条备注",
   "auto.action.flow": "重放流程",
   "auto.action.routine": "启动例行任务",

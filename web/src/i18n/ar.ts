@@ -8545,6 +8545,7 @@ export const ar: PartialDict = {
   "auto.event.routine.run_failed": "فشل روتين",
   "auto.event.flow.page_changed": "تغيّرت صفحة مراقبة",
   "auto.event.flow.run_failed": "توقف مسار مسجّل",
+  "auto.event.webhook.delivery_failed": "فشل تسليم خطاف ويب صادر",
   "auto.action.notice": "انشر ملاحظة",
   "auto.action.flow": "أعد تشغيل مسار",
   "auto.action.routine": "ابدأ روتينًا",

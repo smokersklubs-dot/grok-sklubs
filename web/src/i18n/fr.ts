@@ -8397,6 +8397,7 @@ export const fr: Dict = {
   "auto.event.routine.run_failed": "une routine a échoué",
   "auto.event.flow.page_changed": "une page surveillée a changé",
   "auto.event.flow.run_failed": "un parcours s'est arrêté",
+  "auto.event.webhook.delivery_failed": "un envoi de webhook sortant a échoué",
   "auto.action.notice": "publier une note",
   "auto.action.flow": "rejouer un parcours",
   "auto.action.routine": "lancer une routine",

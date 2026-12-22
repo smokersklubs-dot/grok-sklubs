@@ -8233,6 +8233,7 @@ export const ja: PartialDict = {
   "auto.event.routine.run_failed": "ルーティンが失敗",
   "auto.event.flow.page_changed": "監視中のページが変化",
   "auto.event.flow.run_failed": "記録したフローが停止",
+  "auto.event.webhook.delivery_failed": "送信ウェブフックの配信に失敗",
   "auto.action.notice": "メモを投稿",
   "auto.action.flow": "フローを再生",
   "auto.action.routine": "ルーティンを開始",
