@@ -122,7 +122,7 @@ const LOOK = new Set(["shape", "color", "type", "companion", "eyes", "accessory"
 const FORBIDDEN = /memor|souvenir|chat|conversation|histor|message|transcript|permission|autonom|approv|validation|trust|confiance|computer|ordinateur|machine|desktop|shell|vault|coffre|telegram|webhook|workspace|espace|email|mail|phone|telephone|address|adresse|url|endpoint|host|budget|plafond|spend|cost|voice|voix|tool|outil|access|acces|share|partage|primary|effort|owner|user|account|compte|file|fichier/;
 const secretKey = (k: string) => CREDENTIAL_KEY.test(k) || /(^|[^a-z])(api)?key$|^cle$|apikey|clef/.test(norm(k));
 const tidy = (s: string, n: number) => clip(s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{3,}/g, "\n\n").trim(), n);
-const oneLine = (s: string, n: number) => tidy(s.replace(/\s*\n\s*/g, " "), n);
+const oneLine = (s: string, n: number) => tidy(s.replace(/(?<!\s)\s*\n\s*/g, " "), n);
 const MODEL_REF = /^[a-z0-9][a-z0-9_.-]{0,40}:[A-Za-z0-9._/:@+-]{1,120}$/;
 
 // ── Reading ──────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -182,11 +182,11 @@ export function anchorsOf(claim: string, brand = ""): string[] {
   const out = new Set<string>(numbersOf(claim));
   const tokens = [...claim.matchAll(/[\p{L}][\p{L}\p{N}'’&.-]*/gu)];
   tokens.forEach((m, i) => {
-    const w = m[0].replace(/[.'’-]+$/, "");
+    const w = m[0].replace(/(?<![.'’-])[.'’-]+$/, "");
     const n = norm(w);
     if (n.length < 2 || own.has(n) || COMMON_CAPS.has(n)) return;
-    const caps = /^\p{Lu}{2,}[\p{Lu}\p{N}-]*$/u.test(w);
-    const proper = /^\p{Lu}\p{Ll}/u.test(w) && i > 0 && !/[.!?:]\s*$/.test(claim.slice(0, m.index ?? 0));
+    const caps = /^\p{Lu}{2}[\p{Lu}\p{N}-]*$/u.test(w);
+    const proper = /^\p{Lu}\p{Ll}/u.test(w) && i > 0 && !/[.!?:]/.test(claim.slice(0, m.index ?? 0).trimEnd().slice(-1));
     if ((caps || proper) && !STOP.has(n)) out.add(n);
   });
   return [...out];
@@ -196,7 +196,7 @@ export function anchorsOf(claim: string, brand = ""): string[] {
 function unitsOf(claim: string): string[] {
   const t = claim.replace(/[\u00a0\u202f]/g, " ").replace(/(\d)[ .'](?=\d{3}(?!\d))/g, "$1");
   const out: string[] = [];
-  for (const m of t.matchAll(/\d+(?:[.,]\d+)?\s*(?:%|\/\s*\d+)?\s*((?:[\p{L}'’-]+\s*){1,3})/gu)) {
+  for (const m of t.matchAll(/(?<!\d)\d+(?:[.,]\d+)?\s*(?:(?:%|\/\s*\d+)\s*)?((?:[\p{L}'’-]+\s*){1,3})/gu)) {
     const next = words(m[1])[0];
     if (next) out.push(next);
   }
@@ -220,7 +220,7 @@ export function supportedBy(claim: { text: string; kinds: FactCategory[] }, fact
     const fnums = new Set(numbersOf(body));
     const fkinds = [...kindsOf(f.text), f.category];
     if (!claim.kinds.some((k) => fkinds.some((x) => compatible(k, x)))) continue;
-    const anchored = anchors.every((a) => (/^\d/.test(a) ? fnums.has(a) : new RegExp(`(?<![\\p{L}\\p{N}])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(fn)));
+    const anchored = anchors.every((a) => (/^\d/.test(a) ? fnums.has(a) : fn.includes(a) && new RegExp(`(?<![\\p{L}\\p{N}])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(fn)));
     if (!anchored) continue;
     const has = (w: string) => fwords.some((x) => x.startsWith(stem(w)) || w.startsWith(stem(x)));
     const shared = cw.filter(has);

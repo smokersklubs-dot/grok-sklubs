@@ -38,7 +38,7 @@ export function normalize(s: string): string {
     .replace(/[’‘‛ʼ′`´]/g, "'").replace(/[«»“”„‟″"]/g, " ").replace(/[‐‑‒–—―−]/g, "-")
     .replace(/[^\p{L}\p{N}@.+_'#-]+/gu, " ")
     // A dot, dash or apostrophe that does not sit between two letters or digits is punctuation.
-    .replace(/(^|\s)[.'#-]+|[.'-]+(?=\s|$)/g, "$1")
+    .replace(/(^|\s)[.'#-]+|(?<![.'-])[.'-]+(?=\s|$)/g, "$1")
     .replace(/\s+/g, " ").trim();
 }
 

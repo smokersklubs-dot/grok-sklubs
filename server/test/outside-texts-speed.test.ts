@@ -21,6 +21,14 @@ const { amountsIn } = await import("../src/agent/grounding.js");
 const { looksSecret } = await import("../src/agent/sensitive.js");
 const { anonymise } = await import("../src/agent/anonymise.js");
 const { maskForReport } = await import("../src/reports.js");
+await import("../src/routes.js"); // the whole server first: the team files' modules import one another
+const { parseTeamFile, parseFrontMatter } = await import("../src/teamfile.js");
+const { parseSkillMd } = await import("../src/teammd.js");
+const { parseEnv } = await import("../src/projectimport.js");
+const { memoryFacts } = await import("../src/localimport.js");
+const { normalize } = await import("../src/agent/grounding.js");
+const { normBody } = await import("../src/native/mailproof.js");
+const { supportedBy } = await import("../src/claimcheck.js");
 
 const letter = (from: Partial<Parameters<typeof spamScore>[0]>) => spamScore({ subject: "", text: "", html: false, fromAddr: "a@b.fr", fromName: "", replyTo: "", auth: { spf: "pass", dkim: "pass", dmarc: "pass" }, links: 0, ...from });
 const READERS: Record<string, (text: string) => unknown> = {
@@ -71,4 +79,30 @@ test("the same addresses, secrets, files and spam words as with the former expre
     assert.equal(letter({ text }).score, Number(/\burgent\b.*\bpayment\b/i.test(text)) + Number(/\bcrypto\b.*\binvest/i.test(text)), said);
   }
   assert.ok(secrets > 1_000 && files > 100, `${secrets} secrets, ${files} files`);
+});
+
+test("a shared team file, a skill's header, an .env file or a claim: a long run of the same signs is read once", () => {
+  const team = (body: string) => () => { try { parseTeamFile(`---\nformat: sklubot-equipe\nversion: 1\n---\n${body}`); } catch { /* refused: only the time counts here */ } };
+  const read: [string, (run: string) => () => unknown][] = [
+    ["a heading", (r) => team(`## Bot: A${r}b\n### Skill: c${r}d\nx`)],
+    ["a header", (r) => () => [...parseFrontMatter(`a${r}b: c\nd: e${r}f`)]],
+    ["a skill", (r) => () => parseSkillMd(`---\nname: a${r}b\n---\nx`)],
+    ["an .env line", (r) => () => parseEnv(`A=b${r}c`)],
+    ["a memory list", (r) => () => memoryFacts(`- a${r}b`)],
+    ["a user's words", (r) => () => normalize(`a${r}b`)],
+    ["a mail's text", (r) => () => normBody(`a${r}b`)],
+    ["a claim", (r) => () => supportedBy({ text: `Nos ${r}!`, kinds: ["other"] }, [{ id: "f", text: `Nos ${r.slice(0, 40)}`, category: "other" }])],
+  ];
+  // Shorter first: a reader that goes back over the run is stopped by the first of them.
+  for (const n of [2500, 100_000]) for (const [name, make] of read) for (const sign of [" ", "\t", "\n", "-", ".", "#", "1", "A", "Aa "]) {
+    const run = make(sign.repeat(n)), t = performance.now();
+    run();
+    assert.ok(performance.now() - t < 1000, `${name}, ${n} × ${JSON.stringify(sign)}: ${Math.round(performance.now() - t)} ms`);
+  }
+  // What they read does not change.
+  const f = parseTeamFile("---\nformat: sklubot-equipe\nversion: 1\ntitle : Mon équipe   # à moi\n---\n##   Bot: Léa  ##  \n### Compétence: Tri # A #\n\n1. x\n");
+  assert.deepEqual([f.meta.title, f.bots[0].name, f.bots[0].skills[0].name], ["Mon équipe", "Léa", "Tri # A"]);
+  assert.deepEqual(parseEnv("A = b   # c\nB=d#e"), [{ name: "A", value: "b" }, { name: "B", value: "d#e" }]);
+  assert.deepEqual(memoryFacts("Note :\n\n  - un fait\n\n\n- deux faits"), ["Note :", "un fait", "deux faits"]);
+  assert.equal(normalize("Le « rendez-vous » -- d'Anne... "), "le rendez-vous d'anne");
 });

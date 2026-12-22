@@ -24,7 +24,7 @@ interface GmailExpectations { threadId?: string; cc?: string[]; bcc?: string[]; 
 export type ProofState = "verified" | "differs" | "missing" | "unchecked";
 export interface Proof { state: ProofState; fingerprint: string; sentFingerprint?: string; detail?: string }
 
-export const normBody = (s: string) => String(s ?? "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/[ \t]+$/, "")).join("\n").trim();
+export const normBody = (s: string) => String(s ?? "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/(?<![ \t])[ \t]+$/, "")).join("\n").trim();
 const normAddr = (a: string) => (angled(a) ?? a).trim().toLowerCase();
 
 export function mailFingerprint(m: MailText): string {
