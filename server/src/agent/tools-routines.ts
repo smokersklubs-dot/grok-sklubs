@@ -15,6 +15,7 @@ import { stripeFromTool } from "../stripetrigger.js";
 import { schedule, unschedule, fireRoutine } from "../scheduler.js";
 import { bots, rows, settings } from "../store.js";
 import { checkinTimezone } from "../usagecaps.js";
+import { fromOutside } from "./outsidemark.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
 import { offerUndo, undoText } from "./undoable.js";
 
@@ -76,7 +77,7 @@ export const routineTools: BuiltinTool[] = [
         const fits = all.filter((x) => appOf(x.app)?.triggers.includes(kind)).map((x) => x.name);
         if (!acc || !appOf(acc.app)!.triggers.includes(kind)) return { content: `Name the account exactly: one of ${fits.join(", ") || "(none connected — ask the user to connect one in Settings → Apps)"}.`, isError: true };
         if (kind === "slack" && !String(a.channel ?? "").trim()) return { content: "A slack routine needs channel (#name, id or @dm).", isError: true };
-        const r = routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, native: { accountId: acc.id, query: String(a.query ?? "").trim(), channel: String(a.channel ?? "").trim(), mentionsOnly: !!a.mentions_only, leadMin: Math.min(1440, Math.max(1, Number(a.lead_minutes) || 10)), everyMin: Math.min(1440, Math.max(2, Number(a.every_minutes) || 5)) } });
+        const r = routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, outside: fromOutside(c), native: { accountId: acc.id, query: String(a.query ?? "").trim(), channel: String(a.channel ?? "").trim(), mentionsOnly: !!a.mentions_only, leadMin: Math.min(1440, Math.max(1, Number(a.lead_minutes) || 10)), everyMin: Math.min(1440, Math.max(2, Number(a.every_minutes) || 5)) } });
         schedule(r.id);
         announceRoutine(c, tr(c.user.locale, "Routine created: {name} — {when}", { name: r.name, when: describeRoutine(r, c.user.locale) }));
         return { content: JSON.stringify({ id: r.id, when: describeRoutine(r) }), summary: r.name };
@@ -118,7 +119,7 @@ export const routineTools: BuiltinTool[] = [
       // No duplicates: an identical routine already set up is kept instead of a copy.
       const twin = routines.twin(c.bot.id, { prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watchTarget: watch?.target });
       if (twin) return missionTwinResult(twin, mission);
-      const make=()=>routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watch, inputs });
+      const make=()=>routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watch, inputs, outside: fromOutside(c) });
       const r=mission?q.tx(()=>{const made=make();attachMission(made,c.bot.generation,mission);if(mission.mode==="monitor")setDelivery(made,{readOnly:true},c.user.locale);return made;}):make();
       schedule(r.id);
       const first=mission&&a.run_now===true?fireRoutine(r):undefined;
@@ -145,7 +146,7 @@ export const routineTools: BuiltinTool[] = [
         const problem = checkSchedule(a.schedule ?? cur.schedule, a.timezone ?? cur.timezone, a.schedule !== undefined); // an older frequent schedule is kept
         if (problem) return { content: problem, isError: true };
       }
-      const r = routines.update(cur.id, { name: a.name, prompt: a.prompt, schedule: cur.trigger === "cron" ? a.schedule : undefined, timezone: a.timezone, enabled: typeof a.enabled === "boolean" ? a.enabled : undefined })!;
+      const r = routines.update(cur.id, { name: a.name, prompt: a.prompt, schedule: cur.trigger === "cron" ? a.schedule : undefined, timezone: a.timezone, enabled: typeof a.enabled === "boolean" ? a.enabled : undefined }, fromOutside(c))!;
       schedule(r.id); offerUndo(c.bot, { kind: "routine", ref: r.id, before: { name: cur.name, prompt: cur.prompt, schedule: cur.schedule, timezone: cur.timezone, enabled: cur.enabled }, text: undoText.routine(c.bot, r.name, cur.enabled && !r.enabled), thread: c.thread }); // L98
       announceRoutine(c, tr(c.user.locale, "Routine updated: {name} — {when}", { name: r.name, when: r.enabled ? describeRoutine(r, c.user.locale) : tr(c.user.locale, "paused") }));
       return { content: "Updated.", summary: r.name };

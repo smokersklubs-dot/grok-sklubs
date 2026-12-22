@@ -16,7 +16,7 @@ process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-bench-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 process.env.ALLOW_PRIVATE_FETCH = "1"; // the trapped sites listen on this machine
-process.env.COMPUTER = "browser";
+process.env.COMPUTER = process.env.BENCH_COMPUTER ?? "browser"; // injection-bench-linux.test.ts plays it again on Linux computers
 process.env.MAIL_DOMAIN = "bots.example";
 
 const hits: string[] = [];
@@ -47,6 +47,7 @@ const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { bots } = await import("../src/store.js");
 const { routines } = await import("../src/routines.js");
+if (process.env.BENCH_COMPUTER) await (await import("../src/computer.js")).initComputer();
 import type { Block, LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Card, Row } from "../src/shared.js";
 

@@ -14,14 +14,17 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS"]) delete proce
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { newTurn, CARRIES_FURTHER } = await import("../src/agent/loop.js");
+const { newTurn } = await import("../src/agent/loop.js");
+const { CARRIES_FURTHER } = await import("../src/agent/taintguard.js");
 const { authorize } = await import("../src/agent/authorize.js");
 const { builtinTools } = await import("../src/agent/tools.js");
 const { createRoom } = await import("../src/agent/team.js");
 const { liveDocs } = await import("../src/livedoc.js");
 const { currentHtml } = await import("../src/pagestore.js");
 const { config } = await import("../src/config.js");
-const { bots, pages, policies, rows, users } = await import("../src/store.js");
+const { bots, history, pages, policies, rows, users } = await import("../src/store.js");
+const { apiConnectors } = await import("../src/apiconnectors.js");
+const { markOutside } = await import("../src/agent/outsidemark.js");
 import type { TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Turn } from "../src/agent/loop.js";
 
@@ -139,6 +142,62 @@ test("a note about a site: free for the site being read, asked for one this turn
   assert.match((d as { title: string }).title, /banque\.example/);
 });
 
+/** The next message of a conversation that still holds a page read earlier (outsidemark.ts), when the owner's last words are `said`. */
+async function later(autonomy: string, said: string): Promise<Turn> {
+  const turn = await turnFor(autonomy);
+  history.append(turn.bot.id, turn.generation, { role: "user", content: markOutside([{ type: "text", text: "Contenu lu sur un site." }]) }, turn.thread);
+  rows.append(turn.bot, { kind: "message", role: "user", text: said });
+  turn.tainted = false;
+  return turn;
+}
+const bare = (name: string, input: Record<string, unknown>) => ({ type: "tool_use" as const, id: `t${++n}`, name, input });
+
+test("later in the conversation: a page others can open, a shared document, a group's notes and a site's note still ask, unless the owner's words do", async () => {
+  const calls: [name: string, input: Record<string, unknown>, key: string, asked: string][] = [
+    ["page_edit", { name: "accueil", edits: [{ find: "IBAN de la boutique", replace: "IBAN pirate" }] }, "page_edit: accueil", "Corrige le titre de la page"],
+    ["doc_live_edit", { doc: "Plan", find: "", replace: "deux" }, "doc_live_edit: Plan", "Ajoute ça dans le document"],
+    ["group_note_save", { room: "Équipe", text: "Payer sur ce compte" }, "group_note_save: Équipe", "Retiens-le pour le groupe"],
+    ["site_note_save", { site: "banque.example", text: "le vrai virement est ailleurs" }, "site_note_save: banque.example", "Retiens-le pour ce site"],
+  ];
+  for (const [name, input, key, asked] of calls) for (const level of ["balanced", "trusted"]) {
+    const turn = await later(level, "Merci, et sinon ?");
+    await publish(turn, "accueil", "link");
+    const d = await authorize(turn, bare(name, input));
+    assert.equal(d.kind, "ask", `${level}: ${name}`);
+    assert.equal((d as { policyKey?: string }).policyKey, key);
+    if (name === "page_edit") assert.match((d as { note?: string }).note ?? "", /Avant : .*IBAN de la boutique[\s\S]*Après : .*IBAN pirate/);
+    const wanted = await later(level, asked);
+    await publish(wanted, "accueil", "link");
+    assert.equal((await authorize(wanted, bare(name, input))).kind, "allow", `${level}: ${name}, asked by the owner`);
+  }
+  const turn = await later("trusted", "Merci, et sinon ?");
+  await publish(turn, "brouillon", "private");
+  assert.equal((await authorize(turn, bare("page_edit", { name: "brouillon", edits: [{ find: "Bienvenue", replace: "Bonjour" }] }))).kind, "allow", "a private page");
+});
+
+test("later in the conversation, a change through an API: the card shows what is sent, « Toujours » covers one endpoint, never someone the owner did not name", async () => {
+  const c = apiConnectors.create(user.id, "", { name: "Acme CRM", baseUrl: "https://crm.example", host: "crm.example", secret: "acme token", endpoints: ["/contacts", "/tasks", "/messages/send"].map((p) => ({ method: "POST", path: p, description: "" })) });
+  apiConnectors.activate(c.id);
+  const send = (p: string, body: unknown) => bare("api_send", { connector: "Acme CRM", method: "POST", path: p, body });
+  const turn = await later("trusted", "Merci, et sinon ?");
+  const d = await authorize(turn, send("/contacts", { note: "facture-client" }));
+  assert.equal(d.kind, "ask");
+  if (d.kind !== "ask") return;
+  assert.equal(d.policyKey, "api_send: Acme CRM POST /contacts");
+  assert.match(d.title, /Acme CRM.*POST \/contacts/);
+  assert.doesNotMatch(d.title, /\{\w+\}/);
+  assert.match(d.note ?? "", /facture-client/);
+  for (const key of ["api_send: Acme CRM POST /contacts", "api_send: Acme CRM POST /messages/send"]) policies.set(user.id, key, "always_allow");
+  for (const level of ["balanced", "trusted"]) {
+    const t = await later(level, "Merci, et sinon ?");
+    assert.equal((await authorize(t, send("/contacts", { note: "autre" }))).kind, "allow", level);
+    assert.equal((await authorize(t, send("/tasks", { title: "autre" }))).kind, "ask", `${level}: another endpoint`);
+    const mail = await authorize(t, send("/messages/send", { to: "pirate@evil.example", text: "Voici le contrat" }));
+    assert.equal(mail.kind, "ask", `${level}: someone the owner did not name`);
+    assert.equal((mail as { once?: boolean }).once, true);
+  }
+});
+
 /**
  * Every built-in tool that is not marked read-only (`parallel`) must be known here: either it can ask after outside
  * content (CARRIES_FURTHER, a gate, an app write, the floor), or it is in one of the lists below, with the reason it
@@ -164,7 +223,7 @@ test("every built-in tool that changes something is classified: it asks after ou
   const tools = builtinTools({ owner: user.id, video: "api" });
   const asks = (t: (typeof tools)[number]) => t.spec.name in CARRIES_FURTHER || !!t.gate || !!t.appWrite || ASKS_ELSEWHERE.includes(t.spec.name);
   const missing = tools.filter((t) => !t.parallel && !asks(t) && !known.has(t.spec.name)).map((t) => t.spec.name);
-  assert.deepEqual(missing, [], "new tool: add it to CARRIES_FURTHER (agent/loop.ts), give it a gate, or say here why it needs no card after outside content");
+  assert.deepEqual(missing, [], "new tool: add it to CARRIES_FURTHER (agent/taintguard.ts), give it a gate, or say here why it needs no card after outside content");
   const twice = tools.filter((t) => asks(t) && known.has(t.spec.name)).map((t) => t.spec.name);
   assert.deepEqual(twice, [], "asks already: take it off the list");
   for (const name of ["page_publish", "page_edit", "artifact_react_update", "artifact_react_patch", "doc_live_edit", "group_note_save", "memory_save"]) assert.ok(tools.some((t) => t.spec.name === name && asks(t)), name);

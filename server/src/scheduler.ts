@@ -209,7 +209,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? (event || opts.waited ? now() : null), opts.missed ?? 0, !!opts.byHand); // an event is its own due time (sendguard.ts)
   if (runWithoutAi(r, runId, payload)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "fired"; } // L173: a routine without AI (automations.ts): no model turn
-  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + missionContext(r) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, ...(missionRow(r.id)?{missionRoutine:r.id}:{}), tainted: !!missionRow(r.id) || (!!opts.outside && payload !== undefined), byHand: opts.byHand || undefined });
+  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + missionContext(r) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, ...(missionRow(r.id)?{missionRoutine:r.id}:{}), ...(routines.outside(r.id) ? { carried: true } : {}), tainted: !!missionRow(r.id) || (!!opts.outside && payload !== undefined), byHand: opts.byHand || undefined });
   emit(bot.userId, { type: "routines", botId: bot.id });
   return "fired";
 }

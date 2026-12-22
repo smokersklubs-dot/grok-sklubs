@@ -9,7 +9,7 @@ import type { BuiltinTool } from "./tools.js";
 
 /**
  * Changing what others already see, in a turn that read outside content: what was read may be steering the change, and
- * a visitor sees it at once. Publishing a page already asks then (loop.ts CARRIES_FURTHER); so does changing a page
+ * a visitor sees it at once. Publishing a page already asks then (taintguard.ts CARRIES_FURTHER); so does changing a page
  * anyone with the link can open — before it is saved, with the text before and after on the card. A private page is
  * changed freely. « Toujours » covers that page only.
  */
