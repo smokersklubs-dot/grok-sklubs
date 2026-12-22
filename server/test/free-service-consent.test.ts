@@ -89,7 +89,7 @@ async function say(who: Client, botId: string, text: string): Promise<Row[]> {
 }
 const said = (rows: Row[]) => rows.flatMap((r) => (r.body.kind === "message" && r.body.role === "assistant" ? [r.body.text] : []));
 const planCard = (rows: Row[]) => rows.map((r) => r.body).find((b): b is Extract<Row["body"], { kind: "notice" }> => b.kind === "notice" && b.action?.kind === "plan");
-const accept = (who: Client, freeServiceAccepted: boolean) => who("PUT", "/reliability", { freeServiceAccepted });
+const accept = (who: Client, yes: boolean) => who("PUT", "/reliability", { freeServiceAccepted: { Kilo: yes } });
 
 test("setup: an owner, two « own key » customers and one on the free plan", async () => {
   assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
@@ -139,7 +139,7 @@ test("a key taken away, a new account without a key, a free account: a clear car
     assert.match(card.text, /Kilo/, "names the service");
     if (name !== "free") assert.match(card.text, /gardé ton message/, "the message is kept for later");
     assert.match(card.text, /peut garder/); assert.match(card.text, /réutiliser/);
-    assert.equal((card.action as { freeService?: boolean }).freeService, true, "with the button to agree");
+    assert.deepEqual((card.action as { freeServices?: string[] }).freeServices, ["Kilo"], "with the button to agree");
   }
   assert.equal(opCalls, 0, "and never the operator's keys");
 });
@@ -159,10 +159,10 @@ test("a bot already set on the free service waits for the agreement too, and the
 });
 
 test("the agreement is explicit, dated, per account, and opens both paths", async () => {
-  assert.equal((await accept(byok, "yes" as unknown as boolean)).status, 400);
+  for (const wrong of [true, { Kilo: "yes" }, { Elsewhere: true }]) assert.equal((await byok("PUT", "/reliability", { freeServiceAccepted: wrong })).status, 400);
   const r = await accept(byok, true);
   assert.equal(r.status, 200, r.text);
-  assert.ok(Date.now() - r.json.freeServiceAt < 60_000);
+  assert.ok(Date.now() - r.json.freeServicesAccepted.Kilo < 60_000);
   assert.deepEqual(r.json.freeServices, ["Kilo"]);
   // The messages kept meanwhile go out by themselves, each answered; then the bot answers as usual.
   const answers = async () => said(await rowsOf(byok, botOf.byok)).length;
@@ -173,8 +173,8 @@ test("the agreement is explicit, dated, per account, and opens both paths", asyn
   assert.ok(q.get("SELECT 1 AS x FROM audit WHERE user_id = ? AND text LIKE '%free service%'", ids.byok), "written in the account's log");
   // Another setting saved later keeps the agreement; another account has none.
   await byok("PUT", "/reliability", { maxRetries: 0 });
-  assert.equal((await byok("GET", "/reliability")).json.freeServiceAt, r.json.freeServiceAt);
-  assert.equal((await free("GET", "/reliability")).json.freeServiceAt, null);
+  assert.deepEqual((await byok("GET", "/reliability")).json.freeServicesAccepted, r.json.freeServicesAccepted);
+  assert.deepEqual((await free("GET", "/reliability")).json.freeServicesAccepted, {});
   // The automatic backup of a model that fails, once agreed; the switch still turns it off.
   ownConnected = true; sentOut.length = 0;
   assert.deepEqual(modelChain({ model: ownRef(), fallbackModels: null, userId: ids.payer }), [ownRef()]);
@@ -191,11 +191,11 @@ test("the owner's private model is never continued elsewhere unless a backup was
 });
 
 test("taking the agreement back stops it at once", async () => {
-  assert.equal((await accept(byok, false)).json.freeServiceAt, null);
+  assert.deepEqual((await accept(byok, false)).json.freeServicesAccepted, {});
   sentOut.length = 0;
   assert.ok(planCard(await say(byok, botOf.byok, "Encore ?")));
   assert.deepEqual(sentOut, []);
-  assert.equal(settings.reliability(ids.byok).freeServiceAt, null);
+  assert.deepEqual(settings.reliability(ids.byok).freeServicesAccepted, {});
 });
 
 test("the card is written in every language of the app", async () => {

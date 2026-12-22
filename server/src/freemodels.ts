@@ -188,11 +188,11 @@ class FreeProvider implements LlmProvider {
    */
   readsImages(model: string) { if (model === FREE_ROUTER) return true; if (!visionFree) void refreshFreeToolModels(); return !!visionFree?.has(model); }
   /** On the server's key, OpenRouter's free models are an external service the account agrees to first (freeservice.ts). */
-  awaitsAgreement() { return !this.own && !freeServiceAccepted(this.userId); }
+  awaitsAgreement() { return !this.own && !freeServiceAccepted(this.userId, "OpenRouter"); }
   private probe(model: string) { return probeFree(this.userId, this.own, model); }
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     if (hostedMode() && suspended(this.userId)) throw new HostedStopError("suspended", this.userId);
-    if (!this.own) requireFreeService(this.userId);
+    if (!this.own) requireFreeService(this.userId, "OpenRouter");
     if (req.probe) return this.probe(req.model);
     if (ID.test(req.model)) await refreshFreePickerModels(this.userId);
     const model = pickFreeModel(req.model, req.tools.length > 0);
@@ -295,6 +295,6 @@ export function freeStopNotice(userId: string): RowBody {
 export function sharedFreeStatus(userId: string): { eligible: boolean; available: boolean; accepted: boolean; usedToday: number; cap: number; poolRemaining: number | null } {
   const eligible = sharedAllowed(userId);
   const used = usedToday(userId), cap = dailyCap();
-  return { eligible, accepted: freeServiceAccepted(userId), available: eligible && used < cap && (pool.remaining === null || pool.remaining > 0), usedToday: used, cap, poolRemaining: pool.remaining };
+  return { eligible, accepted: freeServiceAccepted(userId, "OpenRouter"), available: eligible && used < cap && (pool.remaining === null || pool.remaining > 0), usedToday: used, cap, poolRemaining: pool.remaining };
 }
 export const FREE_LINKS = { credits: OPENROUTER_PRESET.creditsUrl, privacy: "https://openrouter.ai/settings/privacy" };

@@ -361,7 +361,7 @@ export interface WatchNoticeAction { kind: "watch"; watch: "silent" | "stalled";
  * subscription bot that this person may not run; "limit": a plan limit (`limit` says which); "payment": the trial or the
  * paid period is over (grace period before suspension).
  */
-export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean; /** an external free service can be agreed to from this card (freeservice.ts) */ freeService?: true }
+export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; limit?: PlanLimitKind; resetAt?: number; contactUrl?: string; /** budget: the plan has no budget of its own (credits only) */ credits?: boolean; /** credits: false when the owner sells no credits (connect an own account instead) */ forSale?: boolean; /** free: the account's own OpenRouter limit (not the shared share) */ own?: boolean; /** the external free services this card names and offers to agree to (freeservice.ts) */ freeServices?: string[] }
 
 /** One file a turn changed (see the "files" card). */
 export interface FileChange { path: string; change: "added" | "modified" | "deleted"; added: number | null; removed: number | null; binary: boolean; oldSize: number | null; newSize: number | null }
@@ -517,7 +517,7 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
 export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
-  /** When the account agreed to the external free services, which may keep and reuse messages (freeservice.ts); null: never, or taken back. */ freeServiceAt: number | null; /** The external free services this server offers to the account. */ freeServices?: string[] }
+  /** When the account agreed to each external free service, which may keep and reuse messages, by its name (freeservice.ts); absent: never, or taken back. */ freeServicesAccepted: Record<string, number>; /** The external free services this server offers to the account. */ freeServices?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
 /** Which official API x_search uses: the X API v2 recent search (X_BEARER_TOKEN), xAI's x_search tool (XAI_API_KEY), or none. */

@@ -519,6 +519,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const guest = useStore((s) => !!s.bots[botId]?.access);
   const action = body.action;
   return (
     <div className={`notice is-${body.tone} ${action ? "has-action" : ""}`} data-seq={seq}>
@@ -537,7 +538,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
           {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : action.section === "pages" ? <><Icon name="shield" size={13} /> {t("claims.open")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
         </button>
       )}
-      {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} />}
+      {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} guest={guest} />}
       {action?.kind === "watch" && <WatchNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
       {action?.kind === "sublimit" && <SubLimitNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
       {action?.kind === "route" && <RouteNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}{action && <TurnNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}

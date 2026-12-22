@@ -171,12 +171,12 @@ test("before the account agrees, nothing goes to the free models on the server's
   const kept = await say(alice, ids.aliceBot, "Premier message");
   const card = kept.find((r) => r.body.kind === "notice")?.body as any;
   assert.match(card.text, /OpenRouter/); assert.match(card.text, /peut garder tes messages et les réutiliser/);
-  assert.deepEqual([card.action.reason, card.action.freeService], ["no_ai", true]);
+  assert.deepEqual([card.action.reason, card.action.freeServices], ["no_ai", ["OpenRouter"]]);
   assert.equal(chats.length, 0); assert.equal(opCalls, 0);
   const st = (await alice("GET", "/openrouter/status")).json.shared;
   assert.deepEqual([st.eligible, st.accepted], [true, false]);
   assert.ok((await alice("GET", "/models")).json.models.filter((m: any) => m.ref.startsWith("orfree:")).every((m: any) => m.unavailable));
-  for (const who of [alice, bob]) assert.equal((await who("PUT", "/reliability", { freeServiceAccepted: true })).status, 200);
+  for (const who of [alice, bob]) assert.equal((await who("PUT", "/reliability", { freeServiceAccepted: { OpenRouter: true } })).status, 200);
   await until(async () => (await rowsOf(alice, ids.aliceBot)).some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text.includes("réponse gratuite")), "the kept message answered");
   await idle(alice, ids.aliceBot);
   assert.equal((await alice("GET", "/openrouter/status")).json.shared.accepted, true);

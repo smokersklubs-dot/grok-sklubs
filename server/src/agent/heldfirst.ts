@@ -34,7 +34,7 @@ export function holdNoBrain(id: number | null, bot: BotRecord | null, trigger: T
   if (id !== null) botQueue.done(id);
   const text = tr(users.localeOf(bot.userId), "No AI model is connected yet, so I kept your message. It will go out by itself as soon as a model answers: connect one in Settings → Models.");
   const offer = freeServiceOffer(bot.userId);
-  rows.append(bot, { kind: "notice", tone: "warn", ...(offer ? { text: `${text} ${offer}`, action: { kind: "plan", reason: "no_ai", freeService: true } } : { text }) }, trigger.thread || undefined);
+  rows.append(bot, { kind: "notice", tone: "warn", ...(offer ? { text: `${text} ${offer.text}`, action: { kind: "plan", reason: "no_ai", freeServices: offer.names } } : { text }) }, trigger.thread || undefined);
   return true;
 }
 

@@ -67,12 +67,12 @@ export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages
     label: "FreeLLMAPI",
     available: () => true,
     // The first one answers a bot without a model: the account's own keys come before a service it has not agreed to.
-    models: freeServiceAccepted(userId) ? [KILO_FREE, ...own()] : [...own(), KILO_FREE],
-    awaitsAgreement: (id: string) => id === KILO_FREE && !freeServiceAccepted(userId),
+    models: freeServiceAccepted(userId, "Kilo") ? [KILO_FREE, ...own()] : [...own(), KILO_FREE],
+    awaitsAgreement: (id: string) => id === KILO_FREE && !freeServiceAccepted(userId, "Kilo"),
     async runTurn(req: TurnRequest) {
       const { model } = req;
       const anonymous = model === KILO_FREE;
-      if (anonymous) requireFreeService(userId);
+      if (anonymous) requireFreeService(userId, "Kilo");
       if (anonymous && req.probe) return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
       const route = routeFor(model);
       const saved = anonymous ? [] : savedFor(userId).filter((row) => FREE_LLM_PROVIDERS[row.provider] === route);
@@ -105,7 +105,7 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch) {
   function status(userId: string) {
     const connected = new Set(savedFor(userId).map((row) => row.provider));
     return {
-      available: freeLlmEnabled(), accepted: freeServiceAccepted(userId), freeRef: freeLlmRef(KILO_FREE), dailyLimit: DAILY_FREE_CALLS,
+      available: freeLlmEnabled(), accepted: freeServiceAccepted(userId, "Kilo"), freeRef: freeLlmRef(KILO_FREE), dailyLimit: DAILY_FREE_CALLS,
       providers: Object.entries(FREE_LLM_PROVIDERS).map(([id, route]) => ({ id, name: route.name, link: route.link, ref: freeLlmRef(route.model), connected: connected.has(id as FreeLlmProviderId) })),
     };
   }

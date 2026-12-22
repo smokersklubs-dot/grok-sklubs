@@ -121,7 +121,7 @@ export function OpenRouterFreePanel({ onChanged, onUseShared }: { onChanged?: ()
           </div>
           <p className="muted small">{t("orFree.why")}</p>
           {/* The service's free models need the account's agreement first (in Settings → Models: the switch above). */}
-          {st.shared.available && !st.shared.accepted && onUseShared && <FreeServiceAccept names="OpenRouter" onDone={onUseShared} />}
+          {st.shared.available && !st.shared.accepted && onUseShared && <FreeServiceAccept names={["OpenRouter"]} onDone={onUseShared} />}
           {st.shared.eligible && st.shared.accepted && (
             <p className={`small orc-share ${st.shared.available ? "" : "is-out"}`}>
               <Icon name="info" size={13} /> {st.shared.available ? t("orFree.share", { used: st.shared.usedToday, cap: st.shared.cap }) : t("orFree.shareOut")}

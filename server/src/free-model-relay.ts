@@ -41,8 +41,8 @@ function resolvedFamily(ref: string, userId: string): FreeFamily | null {
   } catch { return null; }
 }
 
-/** The external free services, once the account has agreed to them (freeservice.ts): never an unasked backup before that. */
-const freeServiceRefs = (userId: string): string[] => (freeServiceAccepted(userId) ? [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`] : []);
+/** The external free services this account has agreed to, each by its name (freeservice.ts): never an unasked backup before that. */
+const freeServiceRefs = (userId: string): string[] => [...(freeServiceAccepted(userId, "Kilo") ? [KILO_FREE_REF] : []), ...(freeServiceAccepted(userId, "OpenRouter") ? [`${FREE_ID}:${FREE_ROUTER}`] : [])];
 
 /** Try the connected NVIDIA trial models, then the existing free providers. NVIDIA sets limits per model. */
 export function automaticFreeBackups(ref: string, userId: string): string[] | null {

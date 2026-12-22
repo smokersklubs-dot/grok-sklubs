@@ -41,7 +41,7 @@ test("FreeLLMAPI is selectable without a key once agreed to, and personal creden
   const free = freeLlmRef("kilo-auto/free"), own = freeLlmRef("openrouter/free");
   // The service without a key may keep and reuse messages: each account agrees to it first (free-service-consent.test.ts).
   assert.equal(modelAvailable(free, first.id), false);
-  setFreeService(first.id, true);
+  setFreeService(first.id, { Kilo: true });
   assert.ok(modelAvailable(free, first.id));
   assert.equal(modelAvailable(free, second.id), false);
   assert.equal(modelAvailable(own, second.id), false);
@@ -84,7 +84,7 @@ test("free models call each service's own API directly: Kilo without a key, Open
     app.use("*", async (c, next) => { c.set("user", owner); await next(); });
     registerFreeLlmRoutes(app, async () => new Response(null, { status: 200 }));
     await app.request("/freellmapi/openrouter", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "sk-or-own-key" }) });
-    setFreeService(owner.id, true);
+    setFreeService(owner.id, { Kilo: true });
     const p = freeLlmProviderFor(owner.id)!;
     const ask = (model: string) => p.runTurn({ model, system: "s", messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }], tools: [], effort: "medium" } as any);
     const free = await ask("kilo-auto/free");

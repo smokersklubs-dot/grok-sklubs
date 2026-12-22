@@ -137,7 +137,7 @@ test("setup: the operator and a customer on the free plan", async () => {
   ids.aliceBot = (await alice("GET", "/bots")).json.bots.find((x: any) => x.primary).id;
   await free.refreshFreeToolModels();
   // The free models on the server's key answer an account that agreed to them (free-service-consent.test.ts).
-  for (const who of [owner, alice]) assert.equal((await who("PUT", "/reliability", { freeServiceAccepted: true })).status, 200);
+  for (const who of [owner, alice]) assert.equal((await who("PUT", "/reliability", { freeServiceAccepted: { OpenRouter: true } })).status, 200);
 });
 
 test("only the operator edits groups; bad groups are refused, in the person's language", async () => {

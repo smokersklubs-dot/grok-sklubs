@@ -12,7 +12,7 @@ import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { 
 import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
-import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js"; import { freeServiceNote, freeServicesFor, setFreeService } from "./freeservice.js";
+import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js"; import { freeServiceNote, freeServicesFor, isFreeServiceChoice, setFreeService } from "./freeservice.js";
 import { refreshFreePickerModels } from "./freemodels.js";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
@@ -1029,7 +1029,7 @@ api.put("/reliability", async (c) => {
   const b = await body(c);
   const int = (v: unknown, max: number) => (v === undefined ? undefined : Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : fail(400, `Pick a number from 0 to ${max}.`));
   if (b.fallbackModels !== undefined && !Array.isArray(b.fallbackModels)) fail(400, "fallbackModels must be a list.");
-  if (b.freeServiceAccepted !== undefined && typeof b.freeServiceAccepted !== "boolean") fail(400, "freeServiceAccepted must be true or false.");
+  if (b.freeServiceAccepted !== undefined && !isFreeServiceChoice(b.freeServiceAccepted)) fail(400, "freeServiceAccepted must be true or false.");
   settings.saveReliability(c.get("user").id, {
     ...(b.fallbackModels !== undefined ? { fallbackModels: cleanModelList(b.fallbackModels) } : {}),
     ...(b.maxRetries !== undefined ? { maxRetries: int(b.maxRetries, RELIABILITY_LIMITS.maxRetries) } : {}),

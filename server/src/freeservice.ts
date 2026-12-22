@@ -10,20 +10,28 @@ import { audit, now, settings, users } from "./store.js";
  * backups only read `freeServiceAccepted` to know what to offer. A model the account connected with its own key or its
  * own account is not concerned: that choice is made when connecting it.
  *
- * The date of the agreement is kept with the account's reliability settings (store.ts), and both the agreement and its
- * withdrawal are written in its activity log. PUT /reliability { freeServiceAccepted: true | false } (routes.ts).
+ * Each service is agreed to by its own name, the one the person read: agreeing to one opens no other. The date of each
+ * agreement is kept with the account's reliability settings (store.ts), and both the agreement and its withdrawal are
+ * written in its activity log. PUT /reliability { freeServiceAccepted: { Kilo: true | false, … } } (routes.ts).
  */
-interface FreeService { name: string; offeredTo(userId: string): boolean }
+export type FreeServiceName = "Kilo" | "OpenRouter";
+interface FreeService { name: FreeServiceName; offeredTo(userId: string): boolean }
 const services: FreeService[] = [];
 export const registerFreeService = (s: FreeService) => { services.push(s); };
 /** The external free services this server offers to this account, agreed to or not. */
-export const freeServicesFor = (userId: string): string[] => services.filter((s) => s.offeredTo(userId)).map((s) => s.name);
-export const freeServiceAccepted = (userId: string): boolean => settings.reliability(userId).freeServiceAt !== null;
+export const freeServicesFor = (userId: string): FreeServiceName[] => services.filter((s) => s.offeredTo(userId)).map((s) => s.name);
+export const freeServiceAccepted = (userId: string, name: FreeServiceName): boolean => settings.reliability(userId).freeServicesAccepted[name] !== undefined;
 
-export function setFreeService(userId: string, accepted: boolean): void {
-  if (accepted === freeServiceAccepted(userId)) return; // the date of the first agreement stays
-  settings.saveReliability(userId, { freeServiceAt: accepted ? now() : null });
-  audit(userId, "account", accepted ? "External free service accepted: it may keep and reuse messages" : "External free service: agreement withdrawn");
+/** Whether this is an answer to the question: known services, each true or false. */
+export const isFreeServiceChoice = (v: unknown): v is Partial<Record<FreeServiceName, boolean>> =>
+  !!v && typeof v === "object" && Object.entries(v).every(([name, yes]) => typeof yes === "boolean" && services.some((s) => s.name === name));
+export function setFreeService(userId: string, choice: Partial<Record<FreeServiceName, boolean>>): void {
+  for (const [name, accepted] of Object.entries(choice) as [FreeServiceName, boolean][]) {
+    const { [name]: since, ...others } = settings.reliability(userId).freeServicesAccepted;
+    if (accepted === (since !== undefined)) continue; // the date of the first agreement stays
+    settings.saveReliability(userId, { freeServicesAccepted: accepted ? { ...others, [name]: now() } : others });
+    audit(userId, "account", accepted ? `External free service ${name} accepted: it may keep and reuse messages` : `External free service ${name}: agreement withdrawn`);
+  }
 }
 
 /** No model this account may use yet: the turn ends with the card below (hosted.ts isHostedStop reads the name). */
@@ -32,8 +40,8 @@ export class NoAiError extends Error {
   readonly reason = "no_ai" as const;
   constructor(readonly userId: string) { super("This account has no AI model it may use yet: connect a key or an account in Settings → Models."); }
 }
-export function requireFreeService(userId: string): void {
-  if (!freeServiceAccepted(userId)) throw new NoAiError(userId);
+export function requireFreeService(userId: string, name: FreeServiceName): void {
+  if (!freeServiceAccepted(userId, name)) throw new NoAiError(userId);
 }
 
 export const freeServiceTexts: Record<Locale, { noAi: string; offer: string; note: string }> = {
@@ -91,15 +99,15 @@ export const freeServiceTexts: Record<Locale, { noAi: string; offer: string; not
 export const freeServiceNote = (locale: Locale | string | undefined) => byLocale(locale as Locale, freeServiceTexts).note;
 export const noAiText = (locale: Locale | string | undefined) => byLocale(locale as Locale, freeServiceTexts).noAi;
 
-/** The sentence that offers the external free service on a card, or null: none here, or already agreed to. */
-export function freeServiceOffer(userId: string): string | null {
-  const names = freeServicesFor(userId);
-  return names.length && !freeServiceAccepted(userId) ? byLocale(users.localeOf(userId), freeServiceTexts).offer.replace("{names}", names.join(", ")) : null;
+/** The sentence that offers the external free services on a card, and which ones it names; null: none here, or all agreed to. */
+export function freeServiceOffer(userId: string): { text: string; names: FreeServiceName[] } | null {
+  const names = freeServicesFor(userId).filter((name) => !freeServiceAccepted(userId, name));
+  return names.length ? { text: byLocale(users.localeOf(userId), freeServiceTexts).offer.replace("{names}", names.join(", ")), names } : null;
 }
 
 /** The card of a turn that found no AI for this account: connect one, or agree to the external free service. */
 export function noAiNotice(userId: string, contactUrl?: string): RowBody {
   const offer = freeServiceOffer(userId);
   const text = noAiText(users.localeOf(userId));
-  return { kind: "notice", tone: "warn", text: offer ? `${text} ${offer}` : text, action: { kind: "plan", reason: "no_ai", ...(offer ? { freeService: true } : {}), contactUrl } };
+  return { kind: "notice", tone: "warn", text: offer ? `${text} ${offer.text}` : text, action: { kind: "plan", reason: "no_ai", ...(offer ? { freeServices: offer.names } : {}), contactUrl } };
 }

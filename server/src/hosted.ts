@@ -622,7 +622,7 @@ export function stopNotice(userId: string, reason: HostedStopReason, opts: { mem
   else if (reason === "engines" && opts.member) body = hm(loc, "This bot runs on its owner's personal Claude or ChatGPT subscription, which only its owner may use. Ask its owner to give it an API model to share it.");
   else body = hm(loc, stopEnglish(reason, userId).text);
   const offer = reason === "byok" || creditsOnly ? freeServiceOffer(userId) : null; // nothing of its own to think with: both ways forward on the card
-  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: offer ? `${body} ${offer}` : body, action: { kind: "plan", reason, ...(offer ? { freeService: true } : {}), ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
+  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: offer ? `${body} ${offer.text}` : body, action: { kind: "plan", reason, ...(offer ? { freeServices: offer.names } : {}), ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
 }
 /** Background work (routines, check-ins, goals) is told once per account, reason and day, not at every attempt. */
 const toldToday = new Set<string>();

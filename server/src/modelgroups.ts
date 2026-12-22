@@ -1,7 +1,7 @@
 import { q } from "./db.js";
 import { classifyFailure } from "./agent/failures.js";
 import { FREE_ID, isFreeId } from "./freemodels.js";
-import { requireFreeService } from "./freeservice.js";
+import { NoAiError } from "./freeservice.js";
 import { accessOf, hostedMode, isHostedStop } from "./hosted.js";
 import { byLocale } from "./lang/index.js";
 import { awaitsAgreement, modelAvailable, ProviderError, resolveModel, setGroupRoute, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
@@ -158,7 +158,7 @@ class GroupProvider implements LlmProvider {
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     const g = modelGroups.offeredTo(this.userId).find((x) => x.name === req.model);
     const order = g ? orderForCall(this.userId, g) : [];
-    if (g && !order.length && g.members.some((m) => awaitsAgreement(m, this.userId))) requireFreeService(this.userId);
+    if (g && !order.length && g.members.some((m) => awaitsAgreement(m, this.userId))) throw new NoAiError(this.userId);
     if (!g || !order.length) throw new ProviderError(`No model of the group "${req.model}" is available for this account.`, { transient: false, status: 404 });
     let first: { ref: string; reason: ModelSwitchReason } | null = null;
     let last: unknown = null;

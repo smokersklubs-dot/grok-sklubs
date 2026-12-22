@@ -380,7 +380,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
     let healthFails = true, saveFails = true, releaseSave, saving;
     const saveStarted = new Promise((resolve) => { saving = resolve; });
     const saveResponse = new Promise((resolve) => { releaseSave = resolve; });
-    const settings = { freeRelay: true, fallbackModels: [], envFallbacks: [], maxRetries: 2, maxContinuations: 1, mutualAid: false, freeServiceAt: null, freeServices: ["Kilo"] };
+    const settings = { freeRelay: true, fallbackModels: [], envFallbacks: [], maxRetries: 2, maxContinuations: 1, mutualAid: false, freeServicesAccepted: {}, freeServices: ["Kilo", "OpenRouter"] };
     const agreements = [];
     await page.route("**/api/**", async (route) => {
       const request = route.request();
@@ -397,7 +397,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         if (request.method() === "GET") return route.fulfill({ json: settings });
         if (saveFails) { saving(); await saveResponse; return route.fulfill({ status: 503, json: { error: "Enregistrement momentanément indisponible." } }); }
         const { freeServiceAccepted, ...patch } = request.postDataJSON();
-        if (freeServiceAccepted !== undefined) { agreements.push(freeServiceAccepted); settings.freeServiceAt = freeServiceAccepted ? 1 : null; }
+        if (freeServiceAccepted !== undefined) { agreements.push(freeServiceAccepted); settings.freeServicesAccepted = freeServiceAccepted.Kilo ? { Kilo: 1 } : {}; }
         Object.assign(settings, patch);
         return route.fulfill({ json: settings });
       }
@@ -429,14 +429,15 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       await page.getByText("Enregistré", { exact: true }).waitFor();
       assert.equal(await retries.inputValue(), "4");
       // The external free service: off until the account agrees, and the agreement can be taken back.
-      const free = page.getByRole("switch", { name: "Service gratuit externe", exact: true });
+      const free = page.getByRole("switch", { name: "Service gratuit externe — Kilo", exact: true });
       await page.getByText(/^Kilo : un service extérieur.*Sans ton accord, rien ne lui est envoyé\.$/).waitFor();
       assert.equal(await free.getAttribute("aria-checked"), "false");
       await free.click();
-      await page.locator('[role="switch"][aria-checked="true"][aria-label="Service gratuit externe"]').waitFor();
+      await page.locator('[role="switch"][aria-checked="true"][aria-label="Service gratuit externe — Kilo"]').waitFor();
       await free.click();
-      await page.locator('[role="switch"][aria-checked="false"][aria-label="Service gratuit externe"]').waitFor();
-      assert.deepEqual(agreements, [true, false]);
+      await page.locator('[role="switch"][aria-checked="false"][aria-label="Service gratuit externe — Kilo"]').waitFor();
+      assert.deepEqual(agreements, [{ Kilo: true }, { Kilo: false }]);
+      assert.equal(await page.getByRole("switch", { name: "Service gratuit externe — OpenRouter", exact: true }).getAttribute("aria-checked"), "false", "each service is agreed to by its own name");
       await fits(page);
       assert.deepEqual(errors, []);
     } finally { releaseSave(); await page.close(); }

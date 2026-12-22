@@ -62,7 +62,7 @@ test("OpenRouter, Kilo, Workers Free and NVIDIA relay in order and execute tools
   const { user } = await call("POST", "/auth/signup", { email: "relay@example.com", password: "relay-password-1", locale: "fr" });
   assert.equal((await call("GET", "/reliability")).freeRelay, true);
   // The relay reaches the external free services only for an account that agreed to them (free-service-consent.test.ts).
-  assert.ok((await call("PUT", "/reliability", { freeServiceAccepted: true })).freeServiceAt);
+  assert.ok((await call("PUT", "/reliability", { freeServiceAccepted: { Kilo: true, OpenRouter: true } })).freeServicesAccepted.Kilo);
   const { publicRates } = await call("GET", "/model-prices");
   assert.deepEqual(publicRates.models.filter((rate: { model: string }) => rate.model === "minimaxai/minimax-m3.1-flash")
     .map(({ provider, input, output, cached }: { provider: string; input: number; output: number; cached: number }) => [provider, input, output, cached]),

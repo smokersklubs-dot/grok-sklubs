@@ -115,7 +115,7 @@ test("AI account controls use the selected bot and no longer offer Ergo", {
   assert.deepEqual([agreements, models], [[], []]);
   await card.getByRole("button", { name: "J'accepte le service gratuit externe", exact: true }).click();
   await card.getByRole("button", { name: "Utiliser sans clé", exact: true }).waitFor();
-  assert.deepEqual([agreements, models], [[{ freeServiceAccepted: true }], [{ model: "up-freellmapi:kilo-auto/free" }]]);
+  assert.deepEqual([agreements, models], [[{ freeServiceAccepted: { Kilo: true } }], [{ model: "up-freellmapi:kilo-auto/free" }]]);
   await card.getByPlaceholder("Colle la clé").fill("synthetic-invalid-key");
   await card.getByRole("button", { name: "Tester et enregistrer la clé", exact: true }).click();
   await card.getByText("Le fournisseur a refusé la clé.", { exact: true }).waitFor();
