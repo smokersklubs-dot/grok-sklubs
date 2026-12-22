@@ -101,7 +101,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   const talking = useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking" && alive && onScreen, small ? undefined : levelSource, level);
   // Operational work, waiting and speech always take precedence over playful reactions.
   const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
-  const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS);
+  const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS, look.intensity, look.followCursor, look.idle === "still");
   const mood = state === "speaking" && !talking ? "idle" : (plays && playMood) || companionMood(state);
 
   const name = bot.name?.trim() || "";
@@ -114,7 +114,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {/* Euphoria's warm light behind everything (it was an animated drop-shadow filter). */}
       {euphoric && <Layer className="chr-eu-glow" />}
       <Stack refs={stack}>
-        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && size >= OVERLAY_MIN ? mood : undefined} /></Layer>
+        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && size >= OVERLAY_MIN && !(mood === "idle" && look.idle === "still") ? mood : undefined} /></Layer>
       </Stack>
       {size >= OVERLAY_MIN && <Overlay state={state} shape={shape} />}
       {badge && (

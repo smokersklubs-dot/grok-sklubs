@@ -112,7 +112,7 @@ python3 scripts/companions/install-fin03-private-r2.py --archives /srv/fin03/arc
 python3 scripts/companions/install-fin03-private-r2.py --archives /srv/fin03/archives --staging /srv/fin03/staging-r2-v1 --offline --upload
 ```
 
-Vérifier le journal `fin03-object-receipts.jsonl` et le reçu `fin03-install-receipt.json`. Exiger 40 lignes uniques, statuts uploaded_verified ou already_verified, 4510587224 octets, SHA-256 identiques par objet, r2_upload_complete vrai. Une lecture ETag ou HTTP 200 ne suffit pas. Reprise après coupure : nouveau staging, même répertoire d'archives vérifiées, relecture des objets déjà présents, aucune duplication ni overwrite. Conserver preuves privées ; publier seulement des reçus expurgés (pas de credentials, URL signées ni ZIP).
+Vérifier le journal `fin03-object-receipts.jsonl` et le reçu `fin03-install-receipt.json`. Exiger 40 lignes uniques, statuts uploaded_verified ou already_verified, 4510587224 octets, SHA-256 identiques par objet, r2_upload_complete vrai. Une lecture ETag ou HTTP 200 ne suffit pas. Le compte privé migré peut disposer des objets sous originals/fin03/<artifactId>-<nom>.zip. La restauration essaie le chemin SHA canonique puis ce chemin exact seulement sur HTTP 404. Le reçu verified_r2_key indique le chemin effectivement relu et vérifié. Aucun second upload si le chemin migré contient les octets attendus. Reprise après coupure : nouveau staging, même répertoire d'archives vérifiées, relecture des objets déjà présents, aucune duplication ni overwrite. Conserver preuves privées ; publier seulement des reçus expurgés (pas de credentials, URL signées ni ZIP).
 
 ### 3.4 Restauration réelle
 

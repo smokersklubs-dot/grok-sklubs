@@ -35,6 +35,8 @@ jobs:
           npm ci --ignore-scripts --no-audit --fund=false
           npm ls mailauth fast-xml-parser --all
           node -e 'const p=require("./package-lock.json");const a=require("node:assert/strict");a.equal(p.packages["node_modules/mailauth"].version,"8.0.6");a.equal(p.packages["node_modules/fast-xml-parser"].version,"5.12.1");a.ok(Object.entries(p.packages).filter(([k])=>k.endsWith("/fast-xml-parser")).every(([,v])=>v.version==="5.12.1"));'
+      - name: Verify private FIN03 restoration without external credentials
+        run: python3 -m unittest discover -s scripts/companions -p test_install_fin03_private_r2.py
       # The mobile, desktop and bot tools have independent locks. A clean root audit says nothing about them.
       - name: Audit every committed full and production dependency tree
         shell: bash

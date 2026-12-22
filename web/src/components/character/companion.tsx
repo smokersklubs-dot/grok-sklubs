@@ -103,7 +103,8 @@ export function warmCompanionLoops(id: string, size: number) {
   const moods = available.get(id)?.moods;
   if (!moods?.length) return;
   warmed.add(key);
-  for (const m of moods) {
+  // A full collection can contain 34 loops. Only warm the common reactions; rarer gestures load on demand.
+  for (const m of moods.filter(m => ["idle", "wave", "joy", "think", "talk"].includes(m))) {
     const img = new Image();
     img.decoding = "async";
     img.onerror = () => markCompanionLoopMissing(id, m);

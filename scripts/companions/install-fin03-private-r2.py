@@ -31,9 +31,36 @@ def digest(path):
             print("digest: unreadable file, retrying:", path.name, flush=True)
             time.sleep(2)
 
-def artifact(root, aid, name, sha, size, offline=False, restore_base=None, token=None):
-    if not isinstance(aid, int) or not re.fullmatch("[a-f0-9]{64}", sha):
+def archive_keys(aid, name, sha):
+    if type(aid) is not int or aid <= 0 or not re.fullmatch("[a-f0-9]{64}", sha) or not re.fullmatch("fin03-original-[a-z0-9-]+", name):
         raise ValueError("Invalid artifact metadata")
+    filename = f"{aid}-{name}.zip"
+    return (f"originals/fin03/sha256/{sha}/{filename}", f"originals/fin03/{filename}")
+
+def read_remote(base, key, token, sha, size, destination=None):
+    """Only a missing object permits trying another key. Never mask a corrupt object."""
+    try:
+        response = urlopen(Request(base + key, headers={"Authorization": "Bearer " + token}), timeout=300)
+    except HTTPError as e:
+        if e.code == 404:
+            return False
+        raise
+    with response:
+        h = hashlib.sha256()
+        n = 0
+        for chunk in iter(lambda: response.read(1024 * 1024), b""):
+            n += len(chunk)
+            if n > size:
+                raise ValueError("Remote object exceeds expected size: " + key)
+            h.update(chunk)
+            if destination is not None:
+                destination.write(chunk)
+        if (h.hexdigest(), n) != (sha, size):
+            raise ValueError("Remote conflict: " + key)
+    return True
+
+def artifact(root, aid, name, sha, size, offline=False, restore_base=None, token=None, source_keys=None):
+    keys = archive_keys(aid, name, sha)
     path = root / f"{aid}-{name}.zip"
     legacy = root / f"github-actions-artifact-{aid}.zip"
     if path.is_symlink() or legacy.is_symlink():
@@ -51,10 +78,13 @@ def artifact(root, aid, name, sha, size, offline=False, restore_base=None, token
         try:
             with os.fdopen(fd, "wb") as f:
                 if restore_base:
-                    key = f"originals/fin03/sha256/{sha}/{aid}-{name}.zip"
-                    with urlopen(Request(restore_base + "/objects/" + key, headers={"Authorization": "Bearer " + token}), timeout=300) as response:
-                        import shutil
-                        shutil.copyfileobj(response, f, length=1024 * 1024)
+                    for key in keys:
+                        if read_remote(restore_base + "/objects/", key, token, sha, size, f):
+                            if source_keys is not None:
+                                source_keys[aid] = key
+                            break
+                    else:
+                        raise FileNotFoundError("Private R2 archive missing: " + path.name)
                 else:
                     subprocess.run(["gh", "api", "repos/%s/actions/artifacts/%s/zip" % (REPO, aid)], stdout=f, check=True, timeout=600)
                 f.flush()
@@ -70,31 +100,19 @@ def artifact(root, aid, name, sha, size, offline=False, restore_base=None, token
         raise ValueError("Existing archive mismatch; no overwrite: " + str(path))
     return path
 
-def r2_copy(path, key, sha, size, base, token):
-    url = base + key
+def r2_copy(path, key, sha, size, base, token, alternate=None):
+    if read_remote(base, key, token, sha, size):
+        return "already_verified", key
+    if alternate and read_remote(base, alternate, token, sha, size):
+        return "already_verified", alternate
     headers = {"Authorization": "Bearer " + token}
-    def verify():
-        try:
-            with urlopen(Request(url, headers=headers), timeout=180) as r:
-                h = hashlib.sha256(); n = 0
-                for chunk in iter(lambda: r.read(1024*1024), b""):
-                    h.update(chunk); n += len(chunk)
-                if (h.hexdigest(), n) != (sha, size):
-                    raise ValueError("Remote conflict: " + key)
-                return True
-        except HTTPError as e:
-            if e.code == 404:
-                return False
-            raise
-    if verify():
-        return "already_verified"
     with path.open("rb") as f:
-        with urlopen(Request(url, data=f, method="PUT", headers={**headers, "Content-Type":"application/octet-stream", "Content-Length":str(size)}), timeout=300) as r:
+        with urlopen(Request(base + key, data=f, method="PUT", headers={**headers, "Content-Type":"application/octet-stream", "Content-Length":str(size), "If-None-Match":"*"}), timeout=300) as r:
             if not json.load(r).get("success"):
                 raise ValueError("R2 upload failed")
-    if not verify():
+    if not read_remote(base, key, token, sha, size):
         raise ValueError("R2 object missing after upload")
-    return "uploaded_verified"
+    return "uploaded_verified", key
 
 def stage(z, root, coverage):
     for name in z.namelist():
@@ -162,18 +180,18 @@ def main():
         raise ValueError("Unexpected archive count")
     if sum(a["bytes"] for a in records) != 4510587224:
         raise ValueError("Unexpected archive volume")
-    coverage = {}; prepared = []
+    coverage = {}; prepared = []; source_keys = {}
     for a in records:
         aid, name, sha, size = a["artifactId"], a["name"], a["sha256"].removeprefix("sha256:"), a["bytes"]
         if not re.fullmatch("fin03-original-[a-z0-9-]+", name):
             raise ValueError("Unexpected archive name")
-        path = artifact(args.archives, aid, name, sha, size, args.offline, base if args.restore_r2 else None, token)
+        path = artifact(args.archives, aid, name, sha, size, args.offline, base if args.restore_r2 else None, token, source_keys)
         with zipfile.ZipFile(path) as z:
             if z.testzip() is not None:
                 raise ValueError("ZIP CRC mismatch")
             stage(z, args.staging, coverage)
-        key = "originals/fin03/sha256/%s/%s-%s.zip" % (sha, aid, name)
-        prepared.append({"path":path, "key":key, "sha256":sha, "bytes":size})
+        key, alternate = archive_keys(aid, name, sha)
+        prepared.append({"path":path, "key":key, "alternate":alternate, "sha256":sha, "bytes":size, "source_key":source_keys.get(aid)})
     if len(coverage) != 177 or any(not KEY_MOODS.issubset(m) or any(v != {"96","256"} for v in m.values()) for m in coverage.values()):
         raise ValueError("Incomplete staged animation collection")
     if sum(len(m) for m in coverage.values()) != 2850:
@@ -189,8 +207,8 @@ def main():
     results = []
     journal = args.staging / "fin03-object-receipts.jsonl"
     for a in prepared:
-        status = r2_copy(a["path"], a["key"], a["sha256"], a["bytes"], base + "/objects/", token) if args.upload else "local_verified"
-        results.append({k:v for k,v in a.items() if k != "path"} | {"status":status})
+        status, actual_key = r2_copy(a["path"], a["key"], a["sha256"], a["bytes"], base + "/objects/", token, a["alternate"]) if args.upload else ("local_verified", a["source_key"])
+        results.append({k:v for k,v in a.items() if k not in ("path", "alternate", "source_key")} | {"status":status, "verified_r2_key":actual_key})
         with journal.open("a", encoding="utf-8") as f:
             f.write(json.dumps(results[-1]) + "\n")
             f.flush()

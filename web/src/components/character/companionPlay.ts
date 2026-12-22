@@ -9,6 +9,8 @@
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CompanionMood } from "./companion";
+import { followPointer, pointerMovedAt } from "../../lib/pointer";
+import { companionPlayProfile } from "../../../../server/src/clientshared/companionPlayProfile";
 
 const TAP_REACTIONS: CompanionMood[] = ["giggle", "surprised", "wink", "laugh", "shy", "peace", "finger_guns", "heart_hands", "ninja_poof"];
 /** What it does on its own to catch the person's eye: waves, games, street poses and little-ninja tricks. */
@@ -39,7 +41,7 @@ function gazeAt(el: HTMLElement, x: number, y: number, has: ReadonlySet<Companio
  * `enabled`: a large, interactive, animated companion on a device that allows motion. `calm`: the bot is busy or
  * asleep, so it does not ask for games on its own (it still answers a tap).
  */
-export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean, moods: readonly CompanionMood[]): CompanionMood | null {
+export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: boolean, calm: boolean, moods: readonly CompanionMood[], intensity: number, followCursor: boolean, still: boolean): CompanionMood | null {
   const [override, setOverride] = useState<CompanionMood | null>(null);
   const calmRef = useRef(calm);
   calmRef.current = calm;
@@ -60,7 +62,9 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     let pressTimer: number | undefined;
     let tapTimes: number[] = [];
     let last: CompanionMood | undefined;
-    let raf = 0;
+    let lastPointer = 0;
+    let nextGaze: { x: number; y: number } | null = null;
+    const profile = companionPlayProfile(intensity, still);
     let lastHover = 0;
 
     const play = (mood: CompanionMood, ms: number) => {
@@ -68,6 +72,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       until = performance.now() + ms;
       setOverride(mood);
       window.clearTimeout(clear);
+      window.clearTimeout(gazeTimer);
       clear = window.setTimeout(() => { until = 0; setOverride(null); }, ms);
       scheduleDesire();
     };
@@ -76,26 +81,39 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     // Now and then, when nobody plays: a wave, a peekaboo, a bounce asking for a game.
     const scheduleDesire = () => {
       window.clearTimeout(desireTimer);
+      if (!profile.autonomous) return;
       desireTimer = window.setTimeout(() => {
         if (!busy() && !calmRef.current && desires.length && document.visibilityState === "visible") play(pick(desires, last), 3200);
         else scheduleDesire();
-      }, 22000 + Math.random() * 26000);
+      }, profile.minDelay + Math.random() * profile.jitter);
     };
 
     const look = (x: number, y: number, hold: number) => {
-      if (busy() || calmRef.current) return;
+      if (busy() || calmRef.current || !followCursor || document.visibilityState !== "visible") return;
       const g = gazeAt(el, x, y, has);
       setOverride(g);
       window.clearTimeout(gazeTimer);
       gazeTimer = window.setTimeout(() => { if (!busy()) setOverride(null); }, hold);
     };
 
-    // The mouse (or pen) anywhere on the page: it looks that way, at most once a frame.
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch" || raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; look(e.clientX, e.clientY, 2400); });
-      scheduleDesire();
-    };
+    // Shared pointer listener; at most 8 gaze measurements/s per visible companion.
+    const stopFollow = followCursor ? followPointer({
+      read(x, y) {
+        const moved = pointerMovedAt();
+        if (moved && moved !== lastPointer && moved - lastPointer >= 125) {
+          lastPointer = moved;
+          nextGaze = { x, y };
+        }
+        return false;
+      },
+      write() {
+        if (!nextGaze) return;
+        const { x, y } = nextGaze;
+        nextGaze = null;
+        look(x, y, 2400);
+        scheduleDesire();
+      },
+    }) : () => {};
     // A finger touching elsewhere on the screen: a quick glance toward it.
     const onTouchElsewhere = (e: PointerEvent) => {
       if (e.pointerType === "touch" && !el.contains(e.target as Node)) look(e.clientX, e.clientY, 1400);
@@ -107,7 +125,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
       window.clearTimeout(pressTimer);
       pressTimer = window.setTimeout(() => {
-        if (press && !press.rub && can("love")) { press.long = true; buzz(18); play("love", 2800); }
+        if (press && !press.rub && !calmRef.current && can("love")) { press.long = true; buzz(18); play("love", 2800); }
       }, LONG_PRESS_MS);
     };
     const onPressMove = (e: PointerEvent) => {
@@ -132,38 +150,51 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       if (tapTimes.length >= DIZZY_TAPS && can("dizzy")) { tapTimes = []; play("dizzy", 2600); return; }
       if (taps.length) play(pick(taps, last), 1700);
     };
-    const onCancel = () => { press = null; window.clearTimeout(pressTimer); window.clearTimeout(clear); until = 0; setOverride(null); };
+    const onCancel = () => {
+      const current = press;
+      press = null;
+      if (current && el.hasPointerCapture?.(current.id)) { try { el.releasePointerCapture(current.id); } catch { /* already released */ } }
+      window.clearTimeout(pressTimer); window.clearTimeout(clear); window.clearTimeout(gazeTimer);
+      until = 0; tapTimes = []; setOverride(null);
+    };
+    const onCaptureLost = (e: PointerEvent) => { if (press?.id === e.pointerId) onCancel(); };
+    const onVisibilityChange = () => { if (document.visibilityState !== "visible") onCancel(); };
     // The mouse arriving on it: a curious little tilt (not more than once in a while).
     const onEnter = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || !can("curious") || busy() || performance.now() - lastHover < 9000) return;
+      if (!profile.autonomous || !followCursor || e.pointerType !== "mouse" || !can("curious") || busy() || performance.now() - lastHover < 9000) return;
       lastHover = performance.now();
       play("curious", 1600);
     };
     const noMenu = (e: Event) => e.preventDefault(); // a long press is a hug, not the system menu
 
-    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("blur", onCancel);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pointerdown", onTouchElsewhere, { passive: true });
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onPressMove, { passive: true });
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onCancel);
+    el.addEventListener("lostpointercapture", onCaptureLost);
     el.addEventListener("pointerenter", onEnter);
     el.addEventListener("contextmenu", noMenu);
     scheduleDesire();
     return () => {
-      window.removeEventListener("pointermove", onMove);
+      stopFollow();
+      window.removeEventListener("blur", onCancel);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pointerdown", onTouchElsewhere);
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onPressMove);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onCancel);
+      el.removeEventListener("lostpointercapture", onCaptureLost);
       el.removeEventListener("pointerenter", onEnter);
       el.removeEventListener("contextmenu", noMenu);
       window.clearTimeout(clear); window.clearTimeout(gazeTimer); window.clearTimeout(desireTimer); window.clearTimeout(pressTimer);
-      if (raf) cancelAnimationFrame(raf);
+      onCancel();
       setOverride(null);
     };
-  }, [root, enabled, moods]);
+  }, [root, enabled, moods, intensity, followCursor, still]);
 
   return enabled ? override : null;
 }
