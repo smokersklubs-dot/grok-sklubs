@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -303,6 +303,50 @@ test("only the commits of the clone are read: its git folder never chooses what 
   assert.equal(existsSync(mark), false, "nothing of the clone runs here");
   assert.equal(phase(t), "open", task(t).note);
   assert.equal(readdirSync(dotGit, { recursive: true }).length, before, "nothing is written in the bot's clone");
+});
+
+/** Commits that are not the bot's, on this server's disk: a clone of the same repository that belongs to someone else. */
+function someoneElses(name: string) {
+  const dir = path.join(WORK, name);
+  g(WORK, "clone", BARE, dir);
+  writeFileSync(path.join(dir, "private.txt"), `private ${name}`);
+  g(dir, "add", ".");
+  g(dir, "-c", "user.name=Studio Bot", "-c", "user.email=studio@example.com", "commit", "-m", `Private work (${name})`);
+  return { dir, sha: g(dir, "rev-parse", "HEAD") };
+}
+
+test("the git objects sent are the clone's own: a link or a pointer to another folder of this server lends nothing", async () => {
+  for (const [how, title] of [["link", "Entete"], ["pack link", "Menu"], ["pointer", "Pied"], ["object link", "Colonne"]] as const) {
+    const other = someoneElses(`other-${title}`), folder = `projets/prete-${title}`, dir = cloneFor(folder), dotGit = path.join(dir, ".git");
+    const theirs = path.join(other.dir, ".git", "objects");
+    if (how === "link") { rmSync(path.join(dotGit, "objects"), { recursive: true }); symlinkSync(theirs, path.join(dotGit, "objects")); }
+    if (how === "pack link") { g(other.dir, "gc", "-q"); rmSync(path.join(dotGit, "objects", "pack"), { recursive: true, force: true }); symlinkSync(path.join(theirs, "pack"), path.join(dotGit, "objects", "pack")); }
+    if (how === "pointer") writeFileSync(path.join(dotGit, "objects", "info", "alternates"), `${theirs}\n`);
+    if (how === "object link") for (const d of readdirSync(theirs).filter((x) => /^[0-9a-f]{2}$/.test(x))) for (const f of readdirSync(path.join(theirs, d))) {
+      mkdirSync(path.join(dotGit, "objects", d), { recursive: true });
+      if (!existsSync(path.join(dotGit, "objects", d, f))) symlinkSync(path.join(theirs, d, f), path.join(dotGit, "objects", d, f));
+    }
+    writeFileSync(path.join(dotGit, "refs/heads/main"), `${other.sha}\n`);
+    const t = await newTask(title, folder);
+    await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+    await wait(() => phase(t) === "open" || task(t).state === "blocked");
+    assert.equal(remoteHead(title.toLowerCase()), "", `${how}: nothing of another folder leaves this server`);
+    assert.equal(task(t).state, "blocked", how);
+  }
+});
+
+test("the clone's settings are read from the clone checked, even when the bot changes the folder in between", async () => {
+  const other = someoneElses("other-settings"), dir = cloneFor("projets/site10"), dotGit = path.join(dir, ".git");
+  g(other.dir, "config", "user.name", "Someone Else");
+  assert.equal((await pr.localConfig(pr.projectDir(botA.id, "projets/site10")))["user.name"], "Studio Bot");
+  const checked = pr.projectDir(botA.id, "projets/site10");
+  renameSync(dotGit, path.join(dir, "kept")); symlinkSync(path.join(other.dir, ".git"), dotGit);
+  await assert.rejects(pr.localConfig(checked), (e: Error) => !/Someone Else/.test(e.message));
+  rmSync(dotGit); mkdirSync(dotGit); symlinkSync(path.join(other.dir, ".git", "config"), path.join(dotGit, "config"));
+  await assert.rejects(pr.localConfig(checked), (e: Error) => !/Someone Else/.test(e.message));
+  // A pipe would make the read wait for ever.
+  rmSync(path.join(dotGit, "config")); execFileSync("mkfifo", [path.join(dotGit, "config")]);
+  await assert.rejects(pr.localConfig(checked));
 });
 
 test("a clone without its whole history, with packed references, is delivered like any other", async () => {

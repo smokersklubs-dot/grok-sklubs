@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, constants as FS, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, copyFileSync, fstatSync, ftruncateSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { copyFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -137,6 +137,21 @@ export class HeldFolder {
   read(name: string): Buffer {
     const fd = this.openFile(name, FS.O_RDONLY);
     try { return readFileSync(fd); } finally { closeSync(fd); }
+  }
+
+  /** Gives `dest`, a new path of this server's own, a plain file of this folder: the same file, or a copy when they are not on the same disk. */
+  lend(name: string, dest: string): void {
+    if (this.fd !== null) try {
+      linkSync(this.at(name), dest); // of a link, the link itself: refused below
+      if (lstatSync(dest).isFile()) return;
+      unlinkSync(dest);
+      throw throughLink();
+    } catch (err) { if (!["EXDEV", "EPERM", "EMLINK"].includes(codeOf(err) ?? "")) throw err; }
+    const fd = this.openFile(name, FS.O_RDONLY);
+    try {
+      if (LINUX) copyFileSync(`/proc/self/fd/${fd}`, dest, FS.COPYFILE_EXCL);
+      else writeFileSync(dest, readFileSync(fd), { flag: "wx" });
+    } finally { closeSync(fd); }
   }
 
   /** Writes a plain file in its place, checked before it is emptied. `exclusive`: fails (EEXIST) if anything has that name. */

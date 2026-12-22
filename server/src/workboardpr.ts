@@ -35,12 +35,13 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { CloneDeliveryQueue, deliveryBaseRef, isDeliveryBranch } from "./competitor/delivery-isolation.js";
-import { closeSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants as FS, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { openLibraryFile, resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
+import { inLibrary, openLibraryFile, resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
+import { verifyOpenedUnder, type HeldFolder } from "./heldfolder.js";
 import { linuxExec } from "./linux.js";
 import { workspaceIdentity, workspaceCanPrepare, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
 import { programAvailable } from "./programs.js";
@@ -274,12 +275,34 @@ function git(own: string, args: string[], token = "", remote = ""): Promise<stri
 }
 const SHA = /^[0-9a-f]{40}$/;
 
+const MAX_GIT_FILES = 50_000;
+/** Lends the clone's stored objects to `own`: plain files of the clone itself. A link lends nothing, nor does a pointer to another folder (info/alternates). */
+function lendObjects(own: string, botId: string, folder: string): void {
+  let left = MAX_GIT_FILES;
+  inLibrary(botId, `${folder}/.git/objects/pack`, (objects) => {
+    for (const name of objects.names()) {
+      const kept = name === "pack" ? /^pack-[0-9a-f]{40}\.(?:pack|idx|rev)$/ : /^[0-9a-f]{2}$/.test(name) ? /^[0-9a-f]{38}$/ : null;
+      if (!kept) continue;
+      let from: HeldFolder;
+      try { from = objects.enter(name); } catch { continue; }
+      try {
+        mkdirSync(path.join(own, "objects", name), { recursive: true });
+        for (const file of from.names()) {
+          if (!kept.test(file)) continue;
+          if (--left < 0) throw new DeliveryError(400, "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.");
+          try { from.lend(file, path.join(own, "objects", name, file)); } catch { /* gone meanwhile, or not a plain file: git says what is missing */ }
+        }
+      } finally { from.close(); }
+    }
+  });
+}
+
 /**
  * The git folder a delivery works in: ours, bare, with our settings, emptied at each step. The clone's stored objects are
- * lent to it (read only); its HEAD is read as plain files. The bot can change its clone at any moment: git here never
+ * lent to it (lendObjects); its HEAD is read as plain files. The bot can change its clone at any moment: git here never
  * takes a setting, a reference or a hook from it, and writes nothing in it. Returns the commit to deliver, "" if none.
  */
-function borrowCommits(own: string, botId: string, folder: string, dir: string): string {
+function borrowCommits(own: string, botId: string, folder: string): string {
   const read = (p: string): string => {
     try {
       const { fd, size } = openLibraryFile(botId, `${folder}/.git/${p}`);
@@ -297,7 +320,7 @@ function borrowCommits(own: string, botId: string, folder: string, dir: string):
   mkdirSync(path.join(own, "refs", "sklubot"), { recursive: true });
   writeFileSync(path.join(own, "HEAD"), "ref: refs/heads/none\n");
   writeFileSync(path.join(own, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = true\n");
-  writeFileSync(path.join(own, "objects", "info", "alternates"), `${path.join(dir, ".git", "objects")}\n`);
+  try { lendObjects(own, botId, folder); } catch (err) { if (err instanceof DeliveryError) throw err; return ""; }
   writeFileSync(path.join(own, "refs", "sklubot", "head"), `${head}\n`); // what is already here: a fetch asks only for the rest
   const shallow = read("shallow").split("\n").filter((l) => SHA.test(l)); // a clone made without its whole history
   if (shallow.length) writeFileSync(path.join(own, "shallow"), `${shallow.join("\n")}\n`);
@@ -316,7 +339,15 @@ export function projectDir(botId: string, folder: string): string {
 /** The clone's own settings, read as a file (nothing runs); refused when one is not on the safe list. */
 export async function localConfig(dir: string): Promise<Record<string, string>> {
   if (!programAvailable("git")) throw new DeliveryError(409, "Git is not installed on this server: nothing was changed.");
-  const out = await new Promise<string>((resolve, reject) => execFile("git", ["config", "--file", path.join(dir, ".git", "config"), "--no-includes", "--list", "-z"], { env: gitEnv("", ""), timeout: 20_000 }, (e, so) => (e ? reject(e) : resolve(String(so)))));
+  let text = "";
+  try {
+    const file = path.join(dir, ".git", "config"), fd = openSync(file, FS.O_RDONLY | (FS.O_NOFOLLOW ?? 0) | (FS.O_NONBLOCK ?? 0));
+    try { if (verifyOpenedUnder(dir, fd, file).size > 1024 * 1024) throw new Error("too large"); text = readFileSync(fd, "utf8"); } finally { closeSync(fd); }
+  } catch { throw new DeliveryError(400, "The project folder “{folder}” is not a git clone in the bot's files: nothing was sent.", { folder: path.basename(dir) }); }
+  const out = await new Promise<string>((resolve, reject) => {
+    const child = execFile("git", ["config", "--file", "-", "--no-includes", "--list", "-z"], { env: gitEnv("", ""), timeout: 20_000 }, (e, so) => (e ? reject(e) : resolve(String(so))));
+    child.stdin?.on("error", () => { /* git ended before reading it all: its answer says so */ }).end(text);
+  });
   const cfg: Record<string, string> = {};
   for (const item of out.split("\0").filter(Boolean)) {
     const nl = item.indexOf("\n");
@@ -416,7 +447,7 @@ async function advance(taskId: string, own: string) {
   if (!origin || !sameRemote(origin, d.repo)) throw new DeliveryError(400, "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.", { repo: d.repo, origin: clip(origin.replace(/\/\/[^@/]+@/, "//"), 120) || "—" });
   const ident = { name: d.ident_name || cfg["user.name"] || "", email: d.ident_email || cfg["user.email"] || "" };
   if (!ident.name || !ident.email) throw new DeliveryError(400, "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.");
-  const head = borrowCommits(own, t.bot_id, d.folder, dir);
+  const head = borrowCommits(own, t.bot_id, d.folder);
   if (!head || (await git(own, ["cat-file", "-t", head]).catch(() => "")).trim() !== "commit") throw new DeliveryError(400, "The project folder has no commit yet.");
 
   // 2. The account and its right on the repository.
