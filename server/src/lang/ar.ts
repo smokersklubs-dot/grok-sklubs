@@ -2330,6 +2330,7 @@ export const ar: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "رمز فريق Sklubot مخفي. استخدمه عند طلب اتصال Claude Code على كمبيوترك.",
   "Tool not found.": "لم يُعثر على الأداة.",
   "This tool has changed. Reopen its latest version.": "تغيّرت هذه الأداة. أعد فتح أحدث إصدار منها.",
+  "This result predates a change. Resume the goal to check the revised request before approval.": "هذه النتيجة سابقة لآخر تغيير طلبته. استأنف الهدف ليأخذه البوت في الحسبان، ثم وافق.",
   "Unknown announce choice.": "خيار إعلان غير معروف.",
   "That step does not exist.": "هذه الخطوة غير موجودة.",
   "The export is missing or has changed. You can render it again.": "الملف المصدَّر مفقود أو تغيّر. يمكنك عرضه مرة أخرى.",

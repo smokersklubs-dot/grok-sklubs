@@ -514,7 +514,7 @@ export const feedback = {
 // `thread` 0 is the main conversation; a thread keeps its own history under the seq it hangs on.
 // Registered by memorykeep.ts. The visible transcript and its tool-call pairs remain
 // unchanged. Recheck derived history on each read, including pre-upgrade summaries.
-let summaryFilter: (botId: string) => (text: string) => string = () => (text) => text;
+let summaryFilter: (botId: string, generation: number, thread: number) => (text: string) => string = () => (text) => text;
 export const setSummaryFilter = (f: typeof summaryFilter) => { summaryFilter = f; };
 export const history = {
   load(botId: string, generation: number, thread = 0): ChatMessage[] {
@@ -527,7 +527,7 @@ export const history = {
         if (b.type !== "text") continue;
         const automatic = /^\[Automatic (?:summary of the earlier conversation|checkpoint[:\]])/.test(b.text);
         if (!automatic && !/^<compacted-summary>/m.test(b.text)) continue;
-        filter ??= summaryFilter(botId);
+        filter ??= summaryFilter(botId, generation, thread);
         b.text = filter(b.text) || "[Earlier summary withdrawn]";
       }
     }

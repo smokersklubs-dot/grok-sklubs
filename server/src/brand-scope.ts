@@ -36,7 +36,18 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS project_journal_scope ON project_design_journal(user_id, section_id, created_at);
 `);
-  if (!upgrading || !hasTable("bot_sections")) return;
+  if (!hasTable("bot_sections")) return;
+  // A fact proposed by a bot that works in a project waits there: approved in the account's space, it would not reach that
+  // bot. At every start: also the ones left behind by the first copy, and those of a bot moved into a project since.
+  if (hasTable("validated_facts") && hasTable("bots")) {
+    const waiting = "f.status = 'proposed' AND b.id = f.proposed_by_bot AND b.user_id = f.user_id AND b.section_id IS NOT NULL";
+    q.run(`INSERT OR IGNORE INTO project_facts (id, user_id, section_id, text, category, source, status, proposed_by_bot, proposed_by_name, created_at, validated_at, validated_by, retracted_at, updated_at)
+      SELECT f.id, f.user_id, b.section_id, f.text, f.category, f.source, f.status, f.proposed_by_bot, f.proposed_by_name, f.created_at, f.validated_at, f.validated_by, f.retracted_at, f.updated_at
+      FROM validated_facts f JOIN bots b ON ${waiting} JOIN bot_sections s ON s.id = b.section_id AND s.user_id = f.user_id
+      WHERE NOT EXISTS (SELECT 1 FROM project_facts p WHERE p.user_id = f.user_id AND p.section_id = b.section_id AND p.text = f.text)`);
+    q.run(`DELETE FROM validated_facts WHERE id IN (SELECT f.id FROM validated_facts f JOIN bots b ON ${waiting} JOIN project_facts p ON p.user_id = f.user_id AND p.section_id = b.section_id AND p.text = f.text)`);
+  }
+  if (!upgrading) return;
   if (hasTable("user_brand")) q.run(`INSERT INTO project_brand (user_id, section_id, data, updated_at)
     SELECT b.user_id, s.id, b.data, b.updated_at FROM user_brand b JOIN bot_sections s ON s.user_id = b.user_id`);
   if (hasTable("validated_facts")) q.run(`INSERT INTO project_facts (id, user_id, section_id, text, category, source, status, proposed_by_bot, proposed_by_name, created_at, validated_at, validated_by, retracted_at, updated_at)

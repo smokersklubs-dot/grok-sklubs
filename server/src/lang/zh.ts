@@ -1849,6 +1849,7 @@ export const zh: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Sklubot 团队令牌已隐藏。请在你电脑上的 Claude Code 连接提示中使用。",
   "Tool not found.": "找不到这个工具。",
   "This tool has changed. Reopen its latest version.": "这个工具刚刚更新了。请重新打开最新版本。",
+  "This result predates a change. Resume the goal to check the revised request before approval.": "这个结果早于你最近一次的修改要求。请先继续该目标，让机器人处理这项修改，然后再确认。",
   "Unknown announce choice.": "未知的通知方式。",
   "That step does not exist.": "那个步骤不存在。",
   "The export is missing or has changed. You can render it again.": "导出文件丢失或已更改。可以重新渲染。",

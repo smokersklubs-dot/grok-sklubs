@@ -291,6 +291,13 @@ test("a yes given on a card that did not say it, or that spoke of an earlier cop
   ran.n = 0;
   assert.match(String((await loop.runReserved(alone, c, undefined, "", hash, () => {})).content), /already went to/);
   assert.equal(ran.n, 0);
+  // « Lancer maintenant »: the owner pressed it and is there to answer, so they are asked.
+  const button = routines.create(turn.bot.id, { name: "À la main", prompt: "Envoie.", trigger: "webhook" });
+  const byHand = runs.start(button.id);
+  trackRun(byHand, button.id, null, 0, true);
+  const pressed = await authorize({ ...alone, spendKey: `routine:${byHand}`, repeats: new Map() }, c);
+  assert.equal(pressed.kind, "ask");
+  assert.match((pressed as { title: string }).title, /Déjà envoyé/);
 });
 
 // ── A bot on a subscription (Claude Code here): its tool calls come through agent/mcp.ts ──

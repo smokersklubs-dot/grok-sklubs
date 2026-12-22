@@ -21,7 +21,7 @@ import { readOnlyBlock } from "../routinedelivery.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
 import { shareGate } from "./sharegate.js";
-import { lastCopy, sentBefore } from "./sendguard.js";
+import { lastCopy, sentBefore, startedByHand } from "./sendguard.js";
 import { intlOf } from "../lang/index.js";
 import { userTimezone } from "../usagecaps.js";
 import type { RedactionOffer } from "../sharechecktypes.js";
@@ -112,7 +112,7 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
  * needed no card gets one when the owner started this work; in work nobody started it stays refused, with no card.
  */
 function resendGate(turn: Turn, call: ToolUseBlock, d: Decision): Decision {
-  if (d.kind === "block" || (d.kind === "allow" && (d.grant?.by === "retry" || turn.origin !== "user" || workUnattended(turn.bot.id)))) return d;
+  if (d.kind === "block" || (d.kind === "allow" && (d.grant?.by === "retry" || (turn.origin !== "user" && !startedByHand(turn.spendKey)) || workUnattended(turn.bot.id)))) return d;
   const sent = sentBefore(turn.bot.userId, call, turn.remote.get(call.name)?.remoteName, turn.spendKey);
   if (!sent) {
     // A new due time's own send: the card says nothing of the earlier copy, but keeps its date. Answered once the call has

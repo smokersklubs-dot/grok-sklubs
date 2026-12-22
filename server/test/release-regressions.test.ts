@@ -46,6 +46,11 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "MAX_BOTS", "
     INSERT INTO validated_facts (id, user_id, text, category, status, created_at, validated_at, validated_by, updated_at) VALUES ('vf_1', 'usr_old', 'Garantie 3 ans sur les moulins', 'guarantee', 'validated', 6, 6, 'usr_old', 6);
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 25) INSERT INTO design_journal SELECT 'dj_' || i, 'usr_old', 'colors', 'Accent #123456 partout, choix ' || i, '', 'user', NULL, 7 FROM n;
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 15) INSERT INTO validated_facts (id, user_id, text, category, status, created_at, updated_at) SELECT 'vp_' || i, 'usr_old', 'Proposition numéro ' || i, 'other', 'proposed', 8, 8 FROM n;`);
+  // A bot of the first project proposed a fact that still waits.
+  const cols = (old.prepare("PRAGMA table_info(bots)").all() as { name: string; type: string; notnull: number; dflt_value: unknown; pk: number }[]).filter((c) => c.name !== "section_id" && (c.pk || (c.notnull && c.dflt_value === null)));
+  old.prepare(`INSERT INTO bots (section_id, ${cols.map((c) => c.name)}) VALUES ('sec_1', ${cols.map(() => "?")})`)
+    .run(...cols.map((c) => (c.name === "id" ? "bot_old" : c.name === "user_id" ? "usr_old" : c.type === "TEXT" ? "Ancien" : 1)));
+  old.exec("INSERT INTO validated_facts (id, user_id, text, category, status, proposed_by_bot, created_at, updated_at) VALUES ('vp_bot', 'usr_old', 'Livré en 48 h', 'other', 'proposed', 'bot_old', 9, 9)");
   old.close();
 }
 
@@ -103,8 +108,10 @@ test("after the update, a bot placed in a project keeps the kit, the validated f
   // Once: what the owner changes in one project afterwards belongs to that project; a new project starts empty.
   const fact = facts.list("usr_old", "sec_1")[0];
   assert.notEqual(fact.id, facts.list("usr_old", "sec_2")[0].id);
-  // What still waits for the owner waits in one place, and a copy uses up none of the account's room.
-  assert.deepEqual(["sec_1", "sec_2"].map((s) => facts.list("usr_old", s).length), [1, 1]);
+  // What still waits for the owner waits in one place, where the bot that proposed it works; a copy uses up none of the account's room.
+  assert.deepEqual(["sec_1", "sec_2"].map((s) => facts.list("usr_old", s).map((f) => [f.text, f.status])), [
+    [["Livré en 48 h", "proposed"], ["Garantie 3 ans sur les moulins", "validated"]], [["Garantie 3 ans sur les moulins", "validated"]]].map((l, i) => facts.list("usr_old", ["sec_1", "sec_2"][i])[0]?.status === "validated" ? [...l].reverse() : l));
+  assert.ok(!facts.list("usr_old", null).some((f) => f.text === "Livré en 48 h"));
   const bot = make("sec_1");
   assert.ok(designJournal.add("usr_old", { topic: "layout", decision: "Deux colonnes" }, { kind: "bot", botId: bot.id }, "sec_1"));
   assert.ok(facts.propose("usr_old", bot, { text: "Ouvert le samedi", category: "other" }).created);
@@ -153,18 +160,20 @@ test("« Valider » closes a goal that waited before the update, or after a poli
   say(old.bot, "Super, merci !");
   assert.equal(goalAction(old.bot, old.g.id, "accept").status, "complete");
   const polite = waiting();
-  for (const t of ["Merci beaucoup", "Quelle heure est-il à Tokyo ?"]) say(polite.bot, t);
+  for (const t of ["Merci beaucoup", "Quelle heure est-il à Tokyo ?", "Merci. Quel est le prix total ?", "Super, garde-le comme ça", "Parfait, ne change rien !", "En fait c'est parfait",
+    "Great, keep it as is.", "Combien de temps garde-t-on ce tarif ?"]) say(polite.bot, t);
   assert.equal(goalAction(polite.bot, polite.g.id, "accept").status, "complete");
-  const changed = waiting();
-  say(changed.bot, "Finalement, 2 000 unités.");
-  assert.throws(() => goalAction(changed.bot, changed.g.id, "accept"), /predates a change/);
+  for (const t of ["Finalement, 2 000 unités.", "Merci ! Ajoute aussi 50 sacs.", "Super. Enlève la remise", "Tu peux remplacer le prix par 40 € ?", "Pourquoi pas un prix à 40 € ?", "Parfait, mais garde le logo d'avant", "Merci, sans la TVA"]) {
+    const changed = waiting();
+    say(changed.bot, t);
+    assert.throws(() => goalAction(changed.bot, changed.g.id, "accept"), /predates a change/, t);
+  }
 });
 
 test("a long conversation is condensed without losing the requests that share words with an archived note", async () => {
   const bot = make();
   const note = memories.add(bot.id, "Le client Durand veut un devis pour le carrelage.", "learned");
   q.run("UPDATE memories SET status = 'archived' WHERE id = ?", note.id);
-  assert.ok(trashNote("usr_old", memories.add(bot.id, "Le code du portail est rangé chez Mme Petit.", "chat").id));
   const said = ["Le client Durand veut un devis pour le carrelage, avant jeudi 15 h.", "Rappel : le code du portail est rangé chez Mme Petit."];
   const items: unknown[] = [];
   for (let i = 0; i < 10; i++) {
@@ -172,6 +181,7 @@ test("a long conversation is condensed without losing the requests that share wo
     say(bot, text);
     items.push({ role: "user", content: [{ type: "text", text }] }, { role: "assistant", content: [{ type: "text", text: "Réponse " + "x".repeat(2000) }] });
   }
+  assert.ok(trashNote("usr_old", memories.add(bot.id, "Le code du portail est rangé chez Mme Petit.", "chat").id));
   history.replace(bot.id, bot.generation, items as never, 0);
   const out = await compactIfNeeded(bot, true);
   assert.ok(out.changed);
@@ -179,6 +189,24 @@ test("a long conversation is condensed without losing the requests that share wo
   assert.match(summarised, /Durand veut un devis pour le carrelage, avant jeudi/, "the summary is written from it");
   assert.match(kept, /Durand veut un devis pour le carrelage, avant jeudi/, "and the owner's words travel with it");
   assert.doesNotMatch(kept, /code du portail/, "what the owner removed stays out");
+});
+
+test("a request written after a short note was removed is kept, even with the words of that note", async () => {
+  const bot = make();
+  const items: unknown[] = [];
+  const add = (text: string) => { say(bot, text); items.push({ role: "user", content: [{ type: "text", text }] }, { role: "assistant", content: [{ type: "text", text: "Réponse " + "x".repeat(2000) }] }); };
+  add("Livraison le mardi, merci de le noter.");
+  assert.ok(trashNote("usr_old", memories.add(bot.id, "Livraison le mardi", "chat").id));
+  q.run("UPDATE rows SET created_at = created_at - 5000 WHERE bot_id = ?", bot.id);
+  q.run("UPDATE memory_tombstones SET at = at - 1000 WHERE bot_id = ?", bot.id); // said, removed, then asked: seconds apart
+  add("Prévois la livraison le mardi 14 : 12 cartons.");
+  for (let i = 0; i < 8; i++) add(`Question numéro ${i} sur le chantier.`);
+  history.replace(bot.id, bot.generation, items as never, 0);
+  assert.ok((await compactIfNeeded(bot, true)).changed);
+  const kept = JSON.stringify(history.load(bot.id, bot.generation, 0)[0]);
+  assert.match(summarised, /mardi 14 : 12 cartons/);
+  assert.match(kept, /mardi 14 : 12 cartons/);
+  assert.doesNotMatch(summarised + kept, /merci de le noter/, "what was said before the removal stays out");
 });
 
 test("an e-mail Gmail accepted is told as sent, even when its copy could not be read back", async () => {

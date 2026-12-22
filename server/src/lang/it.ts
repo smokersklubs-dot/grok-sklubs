@@ -1849,6 +1849,7 @@ export const it: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Token di squadra Sklubot nascosto. Usalo alla richiesta di connessione di Claude Code sul tuo computer.",
   "Tool not found.": "Strumento non trovato.",
   "This tool has changed. Reopen its latest version.": "Questo strumento è appena cambiato. Riapri la sua ultima versione.",
+  "This result predates a change. Resume the goal to check the revised request before approval.": "Questo risultato è precedente alla tua ultima modifica. Riprendi l'obiettivo perché il bot ne tenga conto, poi conferma.",
   "Unknown announce choice.": "Scelta di annuncio sconosciuta.",
   "That step does not exist.": "Quel passaggio non esiste.",
   "The export is missing or has changed. You can render it again.": "L’esportazione manca o è cambiata. Puoi generarla di nuovo.",
