@@ -29,6 +29,8 @@ const { memoryFacts } = await import("../src/localimport.js");
 const { normalize } = await import("../src/agent/grounding.js");
 const { normBody } = await import("../src/native/mailproof.js");
 const { supportedBy } = await import("../src/claimcheck.js");
+const { looseJsonParse, scrub } = await import("../src/grokimport.js");
+const { repairJson } = await import("../src/llm/jsonrepair.js");
 const { sectionsOf } = await import("../src/skillhealth.js");
 const { toSlackMrkdwn, toTelegramHtml } = await import("../src/chatformat.js");
 const { publicLinksIn } = await import("../src/agent/links.js");
@@ -47,6 +49,7 @@ const READERS: Record<string, (text: string) => unknown> = {
   "what memory refuses to keep": looksSecret,
   "a procedure without its names": (s) => anonymise(s, ["Camille"]),
   "the copy sent with a report": (s) => maskForReport(s),
+  "the words of a file to import": (s) => scrub(s, "x", { stripped: [], placeholder: "·" }),
 };
 for (const [who, read] of Object.entries(READERS)) test(`${who}: 200 000 characters are read in well under a second`, () => {
   for (const unit of ["a", "1", "1 ", "1,1", " ", "\n", "a.", "-", "a@", "eyJ-", "password= ", "password=", "apikey", "apikey-", "](", "](a ", "urgent ", "crypto ", "MIT "]) for (const [start, end] of [["", ""], ["password=", ""], ["MIT", "x"], ["", "\n"]]) {
@@ -105,6 +108,8 @@ test("a shared team file, a skill's header, an .env file or a claim: a long run 
     ["a heading sent to a messaging service", (r) => () => [toTelegramHtml(`# a${r}b`), toSlackMrkdwn(`# a${r}b`)]],
     ["a web address", (r) => () => [publicLinksIn(`https://a.fr/${r}b`), deliverableUrls(`https://a.fr/${r}b`)]],
     ["a typed command", (r) => () => [directCpuCommand({ kind: "user", text: `cherche en ligne${r}b\nc` } as never), directCpuCommand({ kind: "user", text: `ouvre${r}b` } as never)]],
+    ["an export to import", (r) => () => { try { looseJsonParse(`{"a":[1,"x"${r}2`); } catch { /* refused: only the time counts here */ } }],
+    ["a model's call cut short", (r) => () => [repairJson(`{"a":1${r}2`), repairJson(`{"a":1,"b"${r}2`)]],
     ["a claim", (r) => () => supportedBy({ text: `Nos ${r}!`, kinds: ["other"] }, [{ id: "f", text: `Nos ${r.slice(0, 40)}`, category: "other" }])],
   ];
   // Shorter first: a reader that goes back over the run is stopped by the first of them.
@@ -124,6 +129,9 @@ test("a shared team file, a skill's header, an .env file or a claim: a long run 
   assert.equal(toTelegramHtml("  ###  Un # titre ##  \n#sans\n# #"), "<b>Un # titre</b>\n#sans\n<b>#</b>");
   assert.deepEqual(publicLinksIn("voir https://a.fr/b?c=1…», puis https://a.fr/d.e."), ["https://a.fr/b?c=1", "https://a.fr/d.e"]);
   assert.deepEqual(deliverableUrls("en ligne : https://a.fr/b!?"), ["https://a.fr/b"]);
+  const cx = { stripped: [], placeholder: "·" };
+  assert.deepEqual(["mdp Gmail : « abcd1 »", "code pin = «abc", "mdp est abc"].map((s) => scrub(s, "x", cx).text), ["mdp Gmail : « · »", "code pin = ·", "mdp est abc"]);
+  assert.deepEqual([looseJsonParse('{"a":[1,"x" : ').value, looseJsonParse('{"a":1,"b"').value, repairJson('{"a":1 , "b" : ')], [{ a: [1] }, { a: 1 }, { a: 1 }]);
   for (const [text, input] of [["cherche en ligne  :   un vélo bleu", { query: "un vélo bleu", allow_paid: false }], ["ouvre: https://a.fr/b", { url: "https://a.fr/b", new_tab: true }], ["cherche en ligne  a", undefined], ["cherche en ligne :un vélo", undefined]] as const)
     assert.deepEqual(directCpuCommand({ kind: "user", text } as never)?.input, input, text);
 });
