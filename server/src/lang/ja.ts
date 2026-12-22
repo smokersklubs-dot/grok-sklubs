@@ -1267,6 +1267,7 @@ export const ja: Record<string, string> = {
   "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "このアーカイブには同じ名前の項目が2つあるか、名前が長すぎます。拒否しました。何も展開されていません。",
   "Once extracted this archive would take more than {mb} MB: refused.": "展開するとこのアーカイブは {mb} MB を超えます。拒否しました。",
   "This archive has more than {n} files.": "このアーカイブには {n} 個を超えるファイルがあります。",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "このアーカイブにはフォルダーが多すぎるか、フォルダーの階層が深すぎます。拒否しました。何も展開されていません。",
   "This archive is too big to extract here.": "このアーカイブは大きすぎてここでは展開できません。",
   "This zip uses the 64-bit format, which is not handled here.": "この zip は 64 ビット形式を使っており、ここでは扱えません。",
   "This zip uses a compression method that is not handled here.": "この zip の圧縮方式はここでは扱えません。",

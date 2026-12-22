@@ -2877,6 +2877,7 @@ export const pt: Record<string, string> = {
   "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "Dois itens deste arquivo compactado têm o mesmo nome, ou um nome é longo demais: recusado, nada foi extraído.",
   "Once extracted this archive would take more than {mb} MB: refused.": "Depois de extraído, este arquivo compactado ocuparia mais de {mb} MB: recusado.",
   "This archive has more than {n} files.": "Este arquivo compactado tem mais de {n} arquivos.",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "Este arquivo compactado tem pastas demais, ou pastas aninhadas em profundidade demais: recusado, nada foi extraído.",
   "This archive is too big to extract here.": "Este arquivo compactado é grande demais para ser extraído aqui.",
   "This zip uses the 64-bit format, which is not handled here.": "Este zip usa o formato de 64 bits, que não é aceito aqui.",
   "This zip uses a compression method that is not handled here.": "Este zip usa um método de compactação que não é aceito aqui.",

@@ -163,8 +163,8 @@ test("an archive whose names cannot exist here, or whose directory is wrong: a r
   writeFileSync(lib("decalage.zip"), wrong);
   for (const name of ["doublon.zip", "doublon.tar", "dessous.zip", "dessous.tar", "long.zip", "long.tar", "chemin.zip", "decalage.zip"]) {
     const r = await extract(name);
-    assert.equal(r.status, 400, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
-    assert.match(r.json.error, name === "decalage.zip" ? /damaged or incomplete/ : /same name, or a name is too long/, name);
+    assert.equal(r.status, name === "chemin.zip" ? 413 : 400, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
+    assert.match(r.json.error, name === "decalage.zip" ? /damaged or incomplete/ : name === "chemin.zip" ? /too many folders/ : /same name, or a name is too long/, name);
     assert.ok(!existsSync(lib(name.replace(/\..*/, ""))), name);
   }
   writeFileSync(lib("coupee.tgz"), gzipSync(await tarOf([tarFile("a.txt", randomBytes(5000))])).subarray(0, 3000));
@@ -173,6 +173,27 @@ test("an archive whose names cannot exist here, or whose directory is wrong: a r
   for (const text of ["This archive is damaged or incomplete: nothing was extracted.", "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.", "Once extracted this archive would take more than {mb} MB: refused.", "This archive has more than {n} files."])
     for (const lang of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(lang, text, { mb: 200, n: 2000 }), tr("en", text, { mb: 200, n: 2000 }), `${lang}: ${text}`);
   assert.equal(tr("fr", "Once extracted this archive would take more than {mb} MB: refused.", { mb: 200 }), "Une fois extraite, cette archive prendrait plus de 200 Mo : refusée.");
+  assert.deepEqual(leftovers(), []);
+});
+
+test("the folders that names alone ask for are counted too, and cannot be nested without end", async () => {
+  const under = (n: number, depth: number) => Array.from({ length: n }, (_, i) => `f${i}/${"d/".repeat(depth - 1)}a.txt`);
+  const both = async (name: string, names: string[]) => { writeFileSync(lib(`${name}.zip`), writeZip(names.map((n) => ({ name: n, data: "x" })))); writeFileSync(lib(`${name}.tar`), await tarOf(names.map((n) => tarFile(n, "x")))); };
+  const was = ops.LIMITS.maxEntries;
+  await both("profond", under(2, 300)); await both("dossiers", under(20, 15)); await both("projet-java", under(20, 5));
+  try {
+    for (const name of ["profond.zip", "profond.tar", "dossiers.zip", "dossiers.tar"]) {
+      ops.LIMITS.maxEntries = name.startsWith("dossiers") ? 20 : was;
+      const r = await extract(name);
+      assert.equal(r.status, 413, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
+      assert.match(r.json.error, /too many folders/, name);
+      assert.ok(!existsSync(lib(name.replace(/\..*/, ""))), name);
+    }
+    ops.LIMITS.maxEntries = 20;
+    for (const name of ["projet-java.zip", "projet-java.tar"]) assert.equal((await extract(name)).json.files, 20, name);
+  } finally { ops.LIMITS.maxEntries = was; }
+  const text = "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.";
+  for (const lang of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(lang, text), text, lang);
   assert.deepEqual(leftovers(), []);
 });
 

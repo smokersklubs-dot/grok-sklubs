@@ -2877,6 +2877,7 @@ export const zh: Record<string, string> = {
   "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "此压缩包中有两个项目同名，或某个名称过长：已拒绝，未解压任何内容。",
   "Once extracted this archive would take more than {mb} MB: refused.": "解压后此压缩包将超过 {mb} MB：已拒绝。",
   "This archive has more than {n} files.": "此压缩包包含的文件超过 {n} 个。",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "此压缩包包含的文件夹过多，或文件夹嵌套过深：已拒绝，未解压任何内容。",
   "This archive is too big to extract here.": "此压缩包太大，无法在此解压。",
   "This zip uses the 64-bit format, which is not handled here.": "此 zip 使用 64 位格式，这里不支持。",
   "This zip uses a compression method that is not handled here.": "此 zip 使用的压缩方式在这里不受支持。",

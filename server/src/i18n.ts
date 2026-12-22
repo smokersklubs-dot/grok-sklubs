@@ -136,6 +136,7 @@ const FR: Record<string, string> = {
   "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "Deux éléments de cette archive portent le même nom, ou un nom est trop long : refusée, rien n'a été extrait.",
   "Once extracted this archive would take more than {mb} MB: refused.": "Une fois extraite, cette archive prendrait plus de {mb} Mo : refusée.",
   "This archive has more than {n} files.": "Cette archive contient plus de {n} fichiers.",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "Cette archive contient trop de dossiers, ou des dossiers trop imbriqués : refusée, rien n'a été extrait.",
   "This archive is too big to extract here.": "Cette archive est trop grosse pour être extraite ici.",
   "This zip uses the 64-bit format, which is not handled here.": "Ce zip utilise le format 64 bits, qui n'est pas pris en charge ici.",
   "This zip uses a compression method that is not handled here.": "Ce zip utilise une méthode de compression qui n'est pas prise en charge ici.",

@@ -1267,6 +1267,7 @@ export const ar: Record<string, string> = {
   "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "عنصران في هذا الأرشيف لهما الاسم نفسه، أو أن أحد الأسماء طويل جدًا: رُفض، ولم يُستخرج أي شيء.",
   "Once extracted this archive would take more than {mb} MB: refused.": "بعد الاستخراج سيشغل هذا الأرشيف أكثر من {mb} م.ب: رُفض.",
   "This archive has more than {n} files.": "يحتوي هذا الأرشيف على أكثر من {n} ملف.",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "يحتوي هذا الأرشيف على مجلدات كثيرة جدًا، أو مجلدات متداخلة أكثر من اللازم: رُفض، ولم يُستخرج أي شيء.",
   "This archive is too big to extract here.": "هذا الأرشيف كبير جدًا ولا يمكن استخراجه هنا.",
   "This zip uses the 64-bit format, which is not handled here.": "يستخدم ملف zip هذا تنسيق 64 بت، وهو غير مدعوم هنا.",
   "This zip uses a compression method that is not handled here.": "يستخدم ملف zip هذا طريقة ضغط غير مدعومة هنا.",

@@ -1267,6 +1267,7 @@ export const hi: Record<string, string> = {
   "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "इस आर्काइव में दो आइटम का नाम एक ही है, या कोई नाम बहुत लंबा है: अस्वीकार किया गया, कुछ भी एक्सट्रैक्ट नहीं हुआ।",
   "Once extracted this archive would take more than {mb} MB: refused.": "एक्सट्रैक्ट करने पर यह आर्काइव {mb} MB से ज़्यादा जगह लेगा: अस्वीकार किया गया।",
   "This archive has more than {n} files.": "इस आर्काइव में {n} से ज़्यादा फ़ाइलें हैं।",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "इस आर्काइव में बहुत ज़्यादा फ़ोल्डर हैं, या फ़ोल्डर बहुत गहराई तक एक-दूसरे के अंदर हैं: अस्वीकार किया गया, कुछ भी एक्सट्रैक्ट नहीं हुआ।",
   "This archive is too big to extract here.": "यह आर्काइव यहाँ एक्सट्रैक्ट करने के लिए बहुत बड़ा है।",
   "This zip uses the 64-bit format, which is not handled here.": "यह zip 64-बिट फ़ॉर्मेट का उपयोग करता है, जो यहाँ समर्थित नहीं है।",
   "This zip uses a compression method that is not handled here.": "यह zip ऐसी कम्प्रेशन विधि का उपयोग करता है जो यहाँ समर्थित नहीं है।",
