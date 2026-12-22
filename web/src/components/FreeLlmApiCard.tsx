@@ -62,7 +62,7 @@ export function FreeLlmApiCard({ botId, onChanged }: { botId: string; onChanged?
     <p className="muted small">{t("freeLlm.freeLimit", { n: status.dailyLimit })}</p>
     {status.accepted ? <button type="button" className="btn btn-small" disabled={busy || !botId || model === status.freeRef} onClick={() => void useModel(status.freeRef)}>
       {t(model === status.freeRef ? "freeLlm.inUse" : "freeLlm.tryFree")}
-    </button> : <FreeServiceAccept names={["Kilo"]} onDone={() => { setStatus({ ...status, accepted: true }); void useModel(status.freeRef); }} />}
+    </button> : <FreeServiceAccept names={["Kilo"]} onDone={() => { setStatus({ ...status, accepted: true }); onChanged?.(); void useModel(status.freeRef); }} />}
     <label className="field ai-key">
       <span className="field-label">{t("freeLlm.provider")}</span>
       <select className="input" disabled={busy} value={provider} onChange={(e) => { setProvider(e.target.value); setKey(""); setEditing(false); setError(""); setMessage(""); }}>

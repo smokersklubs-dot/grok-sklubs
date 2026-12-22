@@ -83,9 +83,10 @@ export function ModelsSection() {
   useEffect(() => {
     let active = true;
     setError(null);
-    api<ReliabilitySettings>("GET", "/reliability").then((r) => { if (active) setState(r); }, (e) => { if (active) setError(errText(e)); });
+    // `reload`: an agreement given on a card below shows on its switch here.
+    api<ReliabilitySettings>("GET", "/reliability").then((r) => { if (active && !savePending.current) setState(r); }, (e) => { if (active) setError(errText(e)); });
     return () => { active = false; };
-  }, [retry]);
+  }, [retry, reload]);
   const save = async (patch: Partial<ReliabilitySettings> & { freeServiceAccepted?: Record<string, boolean> }) => {
     if (!state || savePending.current) return;
     savePending.current = true; setSaving(true); setSaved(false);

@@ -41,6 +41,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       if (importer?.endsWith("/AppSettings.tsx") && ["./GoogleLogin", "./ServerUpdate", "./BackupSettings", "./SettingsNavigation"].includes(id)) return `\0settings-account-child:${id}`;
     },
     load(id) {
+      if (id === "\0settings-child:./AiAccounts") return "import React from 'react'; export const AiAccountCards = ({ onChanged }) => React.createElement('button', { type: 'button', onClick: onChanged }, 'Accord donné sur une carte');";
       if (id.startsWith("\0settings-child:")) return children[id.slice("\0settings-child:".length)].map((name) => `export const ${name} = () => null;`).join("\n");
       if (id === "\0settings-provider-keys") return "export const ProviderKeysBlock = () => null;";
       if (id === "\0settings-openrouter-card") return "export const OpenRouterCard = () => null;";
@@ -438,6 +439,10 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       await page.locator('[role="switch"][aria-checked="false"][aria-label="Service gratuit externe — Kilo"]').waitFor();
       assert.deepEqual(agreements, [{ Kilo: true }, { Kilo: false }]);
       assert.equal(await page.getByRole("switch", { name: "Service gratuit externe — OpenRouter", exact: true }).getAttribute("aria-checked"), "false", "each service is agreed to by its own name");
+      // Agreed to on the service's own card below: the switch says so at once, ready to take it back.
+      settings.freeServicesAccepted = { Kilo: 1 };
+      await page.getByRole("button", { name: "Accord donné sur une carte", exact: true }).click();
+      await page.locator('[role="switch"][aria-checked="true"][aria-label="Service gratuit externe — Kilo"]').waitFor({ timeout: 5000 });
       await fits(page);
       assert.deepEqual(errors, []);
     } finally { releaseSave(); await page.close(); }
