@@ -115,6 +115,18 @@ test("a bot's files and a team folder removed for good", LINUX, () => {
   untouched();
 });
 
+test("a name that is not valid text (an old zip opened in the bot's computer) is removed like the others", LINUX, () => {
+  const latin = (dir: string, name: number[]) => Buffer.concat([Buffer.from(`${dir}/`), Buffer.from(name)]);
+  const caf = [0x63, 0x61, 0x66, 0xe9]; // "café", one byte for the é
+  const put = (dir: string) => { mkdirSync(latin(dir, caf)); writeFileSync(Buffer.concat([latin(dir, caf), Buffer.from("/a.md")]), "x"); writeFileSync(latin(dir, [...caf, 0x2e, 0x74]), "x"); };
+  for (const dir of [lib("docs/dossier"), lib("docs"), workspaceOf(bot.id), team("docs")]) put(dir);
+  assert.equal(eraseHistory(bots.byId(bot.id)!, true).files, 3);
+  assert.deepEqual(real.readdirSync(lib("")), [], "the whole history erased with the bot's files");
+  mkdirSync(lib("docs")); put(lib("docs"));
+  removeWorkspace(bot.id); removeTeamFolder(user.id);
+  for (const dir of [path.join(config.workspaceDir, bot.id), path.join(config.dataDir, "team", user.id)]) assert.equal(existsSync(dir), false);
+});
+
 const key = generateIdentity();
 /** A backup of the data folder, checked then restored: the folder it gives back. */
 async function backedUp(name: string) {

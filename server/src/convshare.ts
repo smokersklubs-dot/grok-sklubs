@@ -66,7 +66,7 @@ export function eraseHistory(bot: BotRecord, files: boolean): { messages: number
   let gone = 0;
   if (files) {
     const folder = openLibraryFolder(bot.id, "");
-    try { for (const name of folder.names()) { try { folder.removeTree(name); gone++; } catch { /* a file in use stays: the count says so */ } } } finally { folder.close(); }
+    try { for (const name of folder.rawNames()) { try { folder.removeTree(name); gone++; } catch { /* a file in use stays: the count says so */ } } } finally { folder.close(); }
   }
   audit(bot.userId, "system", `${bot.name}: whole history erased by hand (${n.m} messages in ${n.c} conversations${files ? `, ${gone} files or folders` : ""})`, bot.id);
   return { messages: n.m, conversations: n.c, files: gone };

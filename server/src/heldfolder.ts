@@ -20,7 +20,7 @@ const NONBLOCK = FS.O_NONBLOCK ?? 0;
 const isInside = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 const throughLink = () => new Error("that path goes through a link, which is not allowed in the library");
 const codeOf = (err: unknown) => (err as NodeJS.ErrnoException)?.code;
-export const lstatOrNull = (p: string): Stats | null => { try { return lstatSync(p); } catch { return null; } };
+export const lstatOrNull = (p: string | Buffer): Stats | null => { try { return lstatSync(p); } catch { return null; } };
 
 /** Where a relative path is under `root`, by its words only. */
 function placeUnder(root: string, rel: string): string {
@@ -54,11 +54,25 @@ export function verifyOpenedUnder(root: string, fd: number, full: string): Stats
 }
 
 /** Opens a folder, never through a link. */
-function openDir(at: string): number {
+function openDir(at: string | Buffer): number {
   try { return openSync(at, FS.O_RDONLY | FS.O_DIRECTORY | NOFOLLOW); } catch (err) {
     if (codeOf(err) === "ELOOP" || (codeOf(err) === "ENOTDIR" && lstatOrNull(at)?.isSymbolicLink())) throw throughLink();
     throw err;
   }
+}
+
+/**
+ * Removes an entry of an open folder (its descriptor), with everything in it; of a link, the link itself. By the bytes of
+ * each name: a computer also writes names that are not valid text (an old zip), which a string cannot give back.
+ */
+function removeIn(fd: number, name: Buffer): void {
+  const at = Buffer.concat([Buffer.from(`/proc/self/fd/${fd}/`), name]);
+  try {
+    if (!lstatSync(at).isDirectory()) return unlinkSync(at);
+    const inner = openDir(at);
+    try { for (const n of readdirSync(`/proc/self/fd/${inner}`, { encoding: "buffer" })) removeIn(inner, n); } finally { closeSync(inner); }
+    rmdirSync(at);
+  } catch (err) { if (codeOf(err) !== "ENOENT") throw err; } // gone meanwhile
 }
 
 export class HeldFolder {
@@ -105,6 +119,8 @@ export class HeldFolder {
 
   /** The names in this folder. */
   names(): string[] { return readdirSync(this.here); }
+  /** The same as their bytes, for removeTree: none is missed, valid text or not. */
+  rawNames(): Buffer[] { return readdirSync(this.here, { encoding: "buffer" }); }
 
   private openFile(name: string, flags: number): number {
     const at = this.fd === null ? resolveUnder(this.root, path.relative(this.root, path.join(this.dir, name))) : this.at(name);
@@ -168,14 +184,10 @@ export class HeldFolder {
     } finally { copy.close(); }
   }
   /** Removes an entry with everything in it; of a link, the link itself, never what it names. Nothing to do when there is none. */
-  removeTree(name: string): void {
-    if (this.fd === null) return rmSync(this.at(name), { recursive: true, force: true });
-    if (!this.stat(name)?.isDirectory()) return this.remove(name);
-    try {
-      const inner = this.enter(name);
-      try { for (const n of inner.names()) inner.removeTree(n); } finally { inner.close(); }
-      this.removeDir(name);
-    } catch (err) { if (codeOf(err) !== "ENOENT") throw err; } // gone meanwhile
+  removeTree(name: string | Buffer): void {
+    const at = this.at(name.toString());
+    if (this.fd === null) rmSync(at, { recursive: true, force: true });
+    else removeIn(this.fd, Buffer.from(name));
   }
 }
 
