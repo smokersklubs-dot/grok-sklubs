@@ -5719,6 +5719,8 @@ export const ja: PartialDict = {
   "backup.stage.retention": "古いバックアップを整理中",
   "backup.lastOk": "前回のバックアップは {when} に成功：{size}、所要 {took}。",
   "backup.lastFailed": "前回のバックアップは {when} に失敗：{error}",
+  "backup.missed": "このバックアップに含められなかったファイルやフォルダー：{n}。サーバーに読み取り権限がないか、名前が読み取れません。サーバーのログに名前が記録されています。",
+  "backup.missedShort": "未収録：{n}",
   "backup.lastGood": "最後に成功したバックアップ：{when}。",
   "backup.never": "まだバックアップはありません。",
   "backup.failures": "{n} 回連続で失敗：設定を確認して「接続をテスト」を押してください。",

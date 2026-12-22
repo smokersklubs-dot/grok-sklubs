@@ -4592,6 +4592,8 @@ export const de: PartialDict = {
   "backup.stage.retention": "Alte Sicherungen werden aufgeräumt",
   "backup.lastOk": "Letzte Sicherung erfolgreich {when}: {size}, in {took}.",
   "backup.lastFailed": "Letzte Sicherung fehlgeschlagen {when}: {error}",
+  "backup.missed": "Dateien oder Ordner, die diese Sicherung nicht mitnehmen konnte: {n}. Der Server darf sie nicht lesen, oder ihr Name ist unlesbar. Das Serverprotokoll nennt sie.",
+  "backup.missedShort": "ausgelassen: {n}",
   "backup.lastGood": "Letzte erfolgreiche Sicherung: {when}.",
   "backup.never": "Noch keine Sicherung.",
   "backup.failures": "{n} Fehlschläge in Folge: Prüfe die Einstellungen und drücke „Verbindung testen“.",

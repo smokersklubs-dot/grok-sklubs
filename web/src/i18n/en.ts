@@ -5839,6 +5839,8 @@ export const en = {
   "backup.stage.retention": "pruning old backups",
   "backup.lastOk": "Last backup succeeded {when}: {size}, in {took}.",
   "backup.lastFailed": "Last backup failed {when}: {error}",
+  "backup.missed": "Files or folders this backup could not take: {n}. The server has no right to read them, or their name is not readable. The server’s log names them.",
+  "backup.missedShort": "left out: {n}",
   "backup.lastGood": "Last successful backup: {when}.",
   "backup.never": "No backup yet.",
   "backup.failures": "{n} failures in a row: check the settings and press “Test the connection”.",

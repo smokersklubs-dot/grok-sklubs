@@ -26,6 +26,8 @@ export interface TarEntry {
   uid?: number;
   gid?: number;
   size?: number; // files
+  /** Left out and told (stats.missed) when this server has no right to read it; without it, that is an error. */
+  mayMiss?: boolean;
   linkname?: string; // symlinks
   /** A file's content: a path to read, or the bytes. */
   source?: string;
@@ -84,12 +86,18 @@ export function entryHeader(e: TarEntry): Buffer {
   return Buffer.concat([header(`PaxHeaders/${shortName.replace(/\/$/, "").split("/").pop()!.slice(0, 80)}`, "x", { ...common, mode: 0o644, size: body.length }), body, pad(body.length) ?? Buffer.alloc(0), main]);
 }
 
-export interface TarStats { files: number; bytes: number; changed: string[]; /** Not saved: a name that is not valid text, or a path too long to be written. */ missed?: string[] }
+export interface TarStats { files: number; bytes: number; changed: string[]; /** Not saved: no right to read it, a name that is not valid text, or a path too long to be written. */ missed?: string[] }
 
+const refused = (err: unknown) => ["EACCES", "EPERM"].includes((err as NodeJS.ErrnoException)?.code ?? "");
+/** An error of the disk, told with the entry's name: the path it was opened by means nothing to anyone (/proc/self/fd/…). */
+function named(err: unknown, e: TarEntry): unknown {
+  const { code, syscall } = (err ?? {}) as NodeJS.ErrnoException;
+  return code && syscall ? Object.assign(new Error(`${code}: ${syscall} ${e.name}`, { cause: err }), { code, syscall }) : err;
+}
 /** Opens a listed file; null when what has its name now is no longer a plain file (gone, a link, a folder, a pipe). */
-async function openListed(file: string): Promise<FileHandle | null> {
+async function openListed(e: TarEntry): Promise<FileHandle | null> {
   let fh: FileHandle;
-  try { fh = await open(file, FS.O_RDONLY | (FS.O_NOFOLLOW ?? 0) | (FS.O_NONBLOCK ?? 0)); } catch (err) {
+  try { fh = await open(e.source!, FS.O_RDONLY | (FS.O_NOFOLLOW ?? 0) | (FS.O_NONBLOCK ?? 0)); } catch (err) {
     if (["ENOENT", "ENOTDIR", "ELOOP", "ENXIO"].includes((err as NodeJS.ErrnoException).code ?? "")) return null;
     throw err;
   }
@@ -105,14 +113,22 @@ async function openListed(file: string): Promise<FileHandle | null> {
 export async function* tarStream(entries: AsyncIterable<TarEntry> | Iterable<TarEntry>, stats: TarStats, onFile?: (name: string, sha256: string, size: number) => void, signal?: AbortSignal): AsyncGenerator<Buffer> {
   for await (const e of entries) {
     signal?.throwIfAborted();
-    yield entryHeader(e);
+    // Opened before its header goes out: a file that cannot be read is left out whole, and the rest is saved.
+    let opened: FileHandle | null = null;
+    if (e.type === "file" && !e.data && e.source && (e.size ?? 0) > 0) {
+      try { opened = await openListed(e); } catch (err) {
+        if (!e.mayMiss || !refused(err)) throw named(err, e);
+        (stats.missed ??= []).push(e.name); continue;
+      }
+    }
+    try { yield entryHeader(e); } catch (err) { await opened?.close(); throw err; }
     if (e.type !== "file") continue;
     const h = createHash("sha256");
     let sent = 0;
     if (e.data) { h.update(e.data); sent = e.data.length; if (e.data.length) yield e.data; }
     else if (e.source && (e.size ?? 0) > 0) {
       const want = e.size ?? 0;
-      const rs = (await openListed(e.source))?.createReadStream({ start: 0, end: want - 1, highWaterMark: 256 * 1024 }); // null: zero-filled below
+      const rs = opened?.createReadStream({ start: 0, end: want - 1, highWaterMark: 256 * 1024 }); // null: zero-filled below
       try {
         for await (const chunk of (rs ?? []) as AsyncIterable<Buffer>) {
           signal?.throwIfAborted();
@@ -121,7 +137,7 @@ export async function* tarStream(entries: AsyncIterable<TarEntry> | Iterable<Tar
           yield c;
           if (sent >= want) break;
         }
-      } finally { rs?.destroy(); }
+      } catch (err) { throw named(err, e); } finally { rs?.destroy(); }
       if (sent < want) {
         stats.changed.push(e.name);
         let left = want - sent;

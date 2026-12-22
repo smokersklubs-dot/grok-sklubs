@@ -197,13 +197,20 @@ const PATH_MAX = 4095;
 /**
  * The data folder, depth first, sorted (files with the size they have now; sockets and devices skipped). The bots'
  * computers write to some of its folders meanwhile: each one stays open while its files are read (heldfolder.ts), so that
- * only what is in it is saved. Closes `folder`.
+ * only what is in it is saved. What a bot made unreadable for this server is left out and told (missedText), never a reason
+ * to save nothing. Closes `folder`.
  */
 async function* walkData(folder: HeldFolder, root: string, dbPath: string, stats: TarStats, rel = ""): AsyncGenerator<TarEntry> {
+  // Removed or replaced meanwhile: nothing to save. No right to open it: told. A disk that fails stops the backup.
+  const leftOut = (err: unknown, what: string) => {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "EACCES" || code === "EPERM") (stats.missed ??= []).push(`data/${what}`);
+    else if (code && !["ENOENT", "ENOTDIR", "ELOOP"].includes(code)) throw Object.assign(new Error(`${code}: data/${what}`, { cause: err }), { code });
+  };
   try {
     const names: string[] = [];
     let dir;
-    try { dir = await opendir(folder.here); } catch { return; }
+    try { dir = await opendir(folder.here); } catch (err) { leftOut(err, rel); return; }
     // Removed meanwhile: nothing to save. A disk that fails to say what is in it stops the backup: it would not be whole.
     try { for await (const d of dir) names.push(d.name); } catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; return; }
     names.sort();
@@ -211,16 +218,16 @@ async function* walkData(folder: HeldFolder, root: string, dbPath: string, stats
       const r = rel ? `${rel}/${name}` : name;
       const a = path.join(root, r);
       let st;
-      if (Buffer.byteLength(a) > PATH_MAX) { (stats.missed ??= []).push(r); continue; }
-      try { st = await lstat(folder.at(name)); } catch { if (name.includes("\ufffd")) (stats.missed ??= []).push(r); continue; } // removed meanwhile, or a name that is not valid text
+      if (Buffer.byteLength(a) > PATH_MAX) { (stats.missed ??= []).push(`data/${r}`); continue; }
+      try { st = await lstat(folder.at(name)); } catch (err) { if (name.includes("\ufffd")) (stats.missed ??= []).push(`data/${r}`); else leftOut(err, r); continue; } // removed meanwhile, or a name that is not valid text
       if (excluded(r, a, st.isDirectory(), dbPath)) continue;
       const common = { name: `data/${r}`, mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
       if (st.isDirectory()) {
         yield { ...common, type: "dir" };
         let inner: HeldFolder;
-        try { inner = folder.enter(name); } catch { continue; } // removed or replaced meanwhile
+        try { inner = folder.enter(name); } catch (err) { leftOut(err, r); continue; }
         yield* walkData(inner, root, dbPath, stats, r);
-      } else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: folder.at(name) };
+      } else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: folder.at(name), mayMiss: true };
       else if (st.isSymbolicLink()) { try { yield { ...common, type: "symlink", linkname: await readlink(folder.at(name)) }; } catch { /* gone */ } }
     }
   } finally { folder.close(); }
@@ -228,7 +235,7 @@ async function* walkData(folder: HeldFolder, root: string, dbPath: string, stats
 
 /** What a backup could not save, for its log: "" when it took everything. */
 export const missedText = (stats: TarStats): string => (stats.missed?.length
-  ? `${stats.missed.length} file(s) or folder(s) NOT saved, their name is not valid text or their path is too long: ${stats.missed.slice(0, 5).map((n) => JSON.stringify(n.slice(-200))).join(", ")}${stats.missed.length > 5 ? "…" : ""}` : "");
+  ? `${stats.missed.length} file(s) or folder(s) NOT saved (this server has no right to read them, their name is not valid text or their path is too long): ${stats.missed.slice(0, 5).map((n) => JSON.stringify(n.slice(-200))).join(", ")}${stats.missed.length > 5 ? "…" : ""}` : "");
 
 /** The container's environment, for restoring SESSION_SECRET, DATA_KEYS (datakey.ts) and the API keys (only ever inside the encrypted archive). */
 function secretsFile(stamp: string, env: NodeJS.ProcessEnv): string {

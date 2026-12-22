@@ -4565,6 +4565,8 @@ export const zh: PartialDict = {
   "backup.stage.retention": "正在清理旧备份",
   "backup.lastOk": "上次备份成功 {when}：{size}，用时 {took}。",
   "backup.lastFailed": "上次备份失败 {when}：{error}",
+  "backup.missed": "此次备份未能包含的文件或文件夹：{n}。服务器无权读取它们，或其名称无法识别。服务器日志中列出了它们。",
+  "backup.missedShort": "未包含：{n}",
   "backup.lastGood": "上次成功备份：{when}。",
   "backup.never": "还没有备份。",
   "backup.failures": "连续失败 {n} 次：请检查设置并点击“测试连接”。",

@@ -203,7 +203,7 @@ test("Sauvegarder maintenant: a streamed, encrypted, multipart backup; status fo
   assert.equal(health.checks.backup.state, "ok");
   assert.equal(health.checks.backup.detail?.source, "app");
   const view = (await call("GET", "/settings/backup", ownerCookie)).json;
-  assert.equal(view.last.ok, true); assert.equal(view.history.length, 1); assert.equal(view.failures, 0); assert.equal(view.running, null);
+  assert.equal(view.last.ok, true); assert.equal(view.history.length, 1); assert.equal(view.last.missed, 1, "the owner sees that something was left out"); assert.equal(view.failures, 0); assert.equal(view.running, null);
   const remote = await call("GET", "/settings/backup/remote", ownerCookie);
   assert.deepEqual(remote.json.backups.map((b: any) => b.name), [firstName]);
 });

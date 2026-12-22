@@ -5773,6 +5773,8 @@ export const hi: PartialDict = {
   "backup.stage.retention": "पुराने बैकअप हटाए जा रहे हैं",
   "backup.lastOk": "आखिरी बैकअप {when} सफल रहा: {size}, {took} में।",
   "backup.lastFailed": "आखिरी बैकअप {when} फेल हुआ: {error}",
+  "backup.missed": "इस बैकअप में शामिल नहीं हो सकीं फ़ाइलें या फ़ोल्डर: {n}। सर्वर को उन्हें पढ़ने का अधिकार नहीं है, या उनका नाम पढ़ा नहीं जा सकता। सर्वर का लॉग उनके नाम बताता है।",
+  "backup.missedShort": "शामिल नहीं: {n}",
   "backup.lastGood": "आखिरी सफल बैकअप: {when}।",
   "backup.never": "अभी कोई बैकअप नहीं।",
   "backup.failures": "लगातार {n} बार फेल: सेटिंग्स जाँचें और “कनेक्शन टेस्ट करें” दबाएँ।",

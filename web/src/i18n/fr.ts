@@ -5841,6 +5841,8 @@ export const fr: Dict = {
   "backup.stage.retention": "tri des anciennes sauvegardes",
   "backup.lastOk": "Dernière sauvegarde réussie {when} : {size}, en {took}.",
   "backup.lastFailed": "Dernière sauvegarde en échec {when} : {error}",
+  "backup.missed": "Fichiers ou dossiers que cette sauvegarde n’a pas pu prendre : {n}. Le serveur n’a pas le droit de les lire, ou leur nom est illisible. Le journal du serveur les nomme.",
+  "backup.missedShort": "non pris : {n}",
   "backup.lastGood": "Dernière sauvegarde réussie : {when}.",
   "backup.never": "Aucune sauvegarde pour l'instant.",
   "backup.failures": "{n} échecs de suite : vérifie les réglages et appuie sur « Tester la connexion ».",

@@ -4592,6 +4592,8 @@ export const es: PartialDict = {
   "backup.stage.retention": "eliminando las copias antiguas",
   "backup.lastOk": "La última copia salió bien {when}: {size}, en {took}.",
   "backup.lastFailed": "La última copia falló {when}: {error}",
+  "backup.missed": "Archivos o carpetas que esta copia no pudo incluir: {n}. El servidor no tiene permiso para leerlos o su nombre es ilegible. El registro del servidor los nombra.",
+  "backup.missedShort": "no incluidos: {n}",
   "backup.lastGood": "Última copia correcta: {when}.",
   "backup.never": "Todavía no hay ninguna copia de seguridad.",
   "backup.failures": "{n} fallos seguidos: revisa los ajustes y pulsa «Probar la conexión».",

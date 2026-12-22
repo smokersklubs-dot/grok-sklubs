@@ -5935,6 +5935,8 @@ export const ar: PartialDict = {
   "backup.stage.retention": "تنظيف النسخ القديمة",
   "backup.lastOk": "نجحت آخر نسخة احتياطية {when}: {size}، في {took}.",
   "backup.lastFailed": "فشلت آخر نسخة احتياطية {when}: {error}",
+  "backup.missed": "ملفات أو مجلدات لم تتمكن هذه النسخة من تضمينها: {n}. لا يملك الخادم حق قراءتها، أو أن أسماءها غير مقروءة. يذكرها سجل الخادم بالاسم.",
+  "backup.missedShort": "غير مضمّنة: {n}",
   "backup.lastGood": "آخر نسخة احتياطية ناجحة: {when}.",
   "backup.never": "لا توجد نسخة احتياطية بعد.",
   "backup.failures": "{n} إخفاقات متتالية: تحقق من الإعدادات واضغط “اختبر الاتصال”.",
