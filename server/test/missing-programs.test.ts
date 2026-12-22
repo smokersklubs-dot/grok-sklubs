@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -12,10 +13,11 @@ process.env.SESSION_SECRET = "programs-secret-programs-secret-1234";
 process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 process.env.PUBLIC_URL = "https://sklubot.example";
+process.env.PLAYWRIGHT_BROWSERS_PATH = mkdtempSync(path.join(tmpdir(), "sklubot-nobrowser-")); // no browser installed
 for (const k of ["OPEN_SIGNUP", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "DATA_KEYS", "DATA_KEY", "AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS"]) delete process.env[k];
 
 const { api } = await import("../src/routes.js");
-const { bots, users } = await import("../src/store.js");
+const { bots, pages, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE, seal } = await import("../src/auth.js");
 const { q } = await import("../src/db.js");
 const { builtinTools } = await import("../src/agent/tools.js");
@@ -107,4 +109,18 @@ test("git: worktrees are not offered and a delivery says what is missing, never 
     await assert.rejects(localConfig(dir), (e: unknown) => e instanceof DeliveryError && /Git n'est pas installé/.test(dt("fr", e.message, e.vars)));
   });
   assert.equal((await call("GET", `/bots/${bot.id}/developer`)).json.worktrees, true, "outside the Linux computers mode, with git, they work");
+});
+
+test("page captures: the browser is told missing until this server has one", async () => {
+  mkdirSync(resolveInWorkspace(bot.id, "site"), { recursive: true });
+  writeFileSync(resolveInWorkspace(bot.id, "site/index.html"), "<h1>Tarifs</h1>");
+  pages.create(bot, "Tarifs", "site/index.html", "https://sklubot.example");
+  const capture = async () => (await call("GET", "/pages")).json.pages[0].capture;
+  assert.equal(await capture(), false, "no browser on this server: the page panel hides « Capture »");
+  const engine = createRequire(import.meta.url)("playwright") as { chromium: { executablePath(): string } };
+  const file = engine.chromium.executablePath();
+  assert.ok(file.startsWith(process.env.PLAYWRIGHT_BROWSERS_PATH!), "the test's own empty folder");
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, "");
+  assert.equal(await capture(), true);
 });

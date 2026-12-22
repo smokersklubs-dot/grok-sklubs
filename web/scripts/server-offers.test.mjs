@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-// A server without the ssh, op, bw or git program does not show the screens that need them
+// A server without the ssh, op, bw or git program, or without a browser, does not show the screens that need them
 // (server programs.ts). What was saved earlier can still be removed. Fictitious data only.
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -14,8 +14,10 @@ test("the bot's settings and the studio show SSH computers and worktrees only wh
   assert.match(read("../src/components/BotMachineTools.tsx"), /shownOffers\(/);
 });
 
-test("live vaults: shown only where they can work", () => {
+test("live vaults and captures: shown only where they can work", () => {
   assert.match(read("../src/components/ExtensionsPanels.tsx"), /shownVaults\(/);
+  assert.match(read("../src/components/PageVersions.tsx"), /<PageExports [^>]*capture=\{!!page\.capture\}/);
+  assert.match(read("../src/components/PageExtras.tsx"), /\{capture && <button/);
 });
 
 test("unknown or missing: hidden; saved SSH keys and connected vaults stay removable", async () => {
