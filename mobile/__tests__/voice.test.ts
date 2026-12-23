@@ -37,8 +37,8 @@ function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false) {
     play(id: number, b: string) { this.played.push([id, b]); }, stopPlayback() { this.stops++; }, setVolume(v: number) { this.volume = v; },
     onPcm(fn: (d: string, l: number) => void) { this.pcm = fn; return () => { this.pcm = null; }; },
     onPlayed(fn: (id: number) => void) { this.done = fn; return () => { this.done = null; }; },
-    output: null as null | ((id: number, level: number) => void),
-    onPlaybackLevel: meter ? (fn: (id: number, level: number) => void) => {
+    output: null as null | ((id: number, level: number, positionMs?: number) => void),
+    onPlaybackLevel: meter ? (fn: (id: number, level: number, positionMs?: number) => void) => {
       audio.output = fn; return () => { audio.output = null; };
     } : undefined,
   };
@@ -155,6 +155,33 @@ describe("server voice call (same protocol as the web)", () => {
       expect(ws.json().at(-1)).toEqual({ type: "played", id: 8 });
       expect(s.state.speaking).toBe(false);
     } finally { s.call.stop(); jest.useRealTimers(); }
+  });
+
+  it("selects visemes against native rendered PCM position, never against arrival time", () => {
+    const shapes: (string | null)[] = [];
+    const s = serverSetup({ outputViseme: shape => shapes.push(shape) }, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    ws.msg({ type: "audio", id: 8, text: "bonjour", ms: 500, visemes: { version: 1, durationMs: 500,
+      cues: [{ startMs: 0, endMs: 100, shape: "closed" }, { startMs: 100, endMs: 300, shape: "wide" }] } });
+    ws.msg(new Uint8Array([1]).buffer);
+    const id = s.audio.played.at(-1)![0];
+    expect(shapes).toEqual([]);
+    s.audio.output!(id, 0.1); // old native bridge: no rendered position
+    expect(shapes.at(-1)).toBeNull();
+    s.audio.output!(id, 0.1, 25);
+    expect(shapes.at(-1)).toBe("closed");
+    s.audio.output!(id, 0.2, 200);
+    expect(shapes.at(-1)).toBe("wide");
+    s.audio.output!(id, 0, 350);
+    expect(shapes.at(-1)).toBe("rest");
+    s.call.bargeIn();
+    expect(shapes.at(-1)).toBeNull();
+    const count = shapes.length;
+    s.audio.output!(id, 0.8, 200);
+    expect(shapes).toHaveLength(count);
+    s.call.stop();
   });
 
   it("explicitly identifies a legacy player without output measurement", () => {

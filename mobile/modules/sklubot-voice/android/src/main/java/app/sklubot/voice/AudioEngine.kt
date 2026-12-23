@@ -33,7 +33,7 @@ class AudioEngine(context: Context, private val events: Events) {
     interface Events {
         fun pcm(bytes: ByteArray, level: Double)
         fun played(id: Int)
-        fun outputLevel(id: Int, level: Double)
+        fun outputLevel(id: Int, level: Double, positionMs: Double)
         fun focus(state: String)
         fun error(where: String, message: String)
     }
@@ -233,7 +233,7 @@ class AudioEngine(context: Context, private val events: Events) {
             lastMeter = now
             val frame = head()
             val level = if (frame == 0L) 0.0 else Wav.playbackLevel(p, frame - 1) * volume
-            if (item.gen == generation.get()) events.outputLevel(item.id, level)
+            if (item.gen == generation.get()) events.outputLevel(item.id, level, frame * 1000.0 / p.sampleRate)
         }
         while (off < p.samples.size) {
             if (item.gen != generation.get()) return
@@ -250,7 +250,7 @@ class AudioEngine(context: Context, private val events: Events) {
             meter()
             try { Thread.sleep(20) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return }
         }
-        if (item.gen == generation.get()) { events.outputLevel(item.id, 0.0); events.played(item.id) }
+        if (item.gen == generation.get()) { events.outputLevel(item.id, 0.0, p.samples.size * 1000.0 / p.channels / p.sampleRate); events.played(item.id) }
     }
 
     companion object {
@@ -258,3 +258,4 @@ class AudioEngine(context: Context, private val events: Events) {
         const val FRAME = 320
     }
 }
+

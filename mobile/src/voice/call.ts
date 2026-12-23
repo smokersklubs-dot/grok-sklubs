@@ -13,6 +13,7 @@ import { DeviceCall } from "./deviceCall";
 import { voiceCallAvailable } from "./availability";
 import { voiceNative } from "./native";
 import { playbackMotion } from "./playbackMotion";
+import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes";
 import { ServerCall, type CallPatch, type CallStatus, type WsLike } from "./serverCall";
 import { recognitionLang, type CallLine } from "./text";
 
@@ -42,6 +43,8 @@ export const useCall = create<{ call: CallState | null }>(() => ({ call: null })
 
 export const callsAvailable = voiceCallAvailable(Platform.OS, voiceNative);
 
+const visemeChannel = new VisemeChannel();
+export const currentNativeViseme = (botId: string) => visemeChannel.read(botId);
 let session: ServerCall | DeviceCall | null = null;
 let subs: { remove(): void }[] = [];
 let callAttempt = 0;
@@ -60,6 +63,7 @@ function fail(message: string, blocked = false) {
 
 function stopSession() {
   playbackMotion.clear();
+  visemeChannel.clear();
   const s = session;
   session = null;
   for (const sub of subs) sub.remove();
@@ -159,6 +163,7 @@ function startServer(scope: CallScope) {
   const s = new ServerCall({
     active,
     outputLevel,
+    outputViseme: native.playbackLevelAvailable === true ? visemeChannel.begin(botId) : undefined,
     // React Native's WebSocket: (url, protocols, { headers }) — the session cookie goes in the headers.
     connect: () => new (WebSocket as unknown as new (u: string, p: undefined, o: { headers: Record<string, string> }) => WsLike)(wsUrl(origin, botId), undefined, { headers: client.authHeaders() }),
     audio: {
@@ -170,7 +175,7 @@ function startServer(scope: CallScope) {
       onPcm: (fn) => { const sub = native.addListener("onPcm", (e) => fn(e.data, e.level)); return () => sub.remove(); },
       onPlayed: (fn) => { const sub = native.addListener("onPlayed", (e) => fn(e.id)); return () => sub.remove(); },
       onPlaybackLevel: native.playbackLevelAvailable === true
-        ? (fn) => { const sub = native.addListener("onPlaybackLevel", (e) => fn(e.id, e.level)); return () => sub.remove(); }
+        ? (fn) => { const sub = native.addListener("onPlaybackLevel", (e) => fn(e.id, e.level, e.positionMs)); return () => sub.remove(); }
         : undefined,
     },
     lang: recognitionLang(bots[botId]?.voice, getLocale()),
@@ -182,6 +187,7 @@ function startServer(scope: CallScope) {
       if (!active() || session !== s) return;
       session = null;
       playbackMotion.clear();
+      visemeChannel.clear();
       if (reason === "unavailable" && Platform.OS === "android" && voiceNative?.recognitionAvailable()) { startDevice(scope); return; }
       if (reason === "session") { fail(t("api.unreachable")); return; }
       fail(t(reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
@@ -273,4 +279,5 @@ export function endCall() {
 
 /** The microphone was refused for good: only the phone's settings can allow it again. */
 export function openMicSettings() { void Linking.openSettings(); }
+
 

@@ -22,7 +22,7 @@ class SklubotVoiceModule : Module() {
     private fun engine(): AudioEngine = engine ?: AudioEngine(context, object : AudioEngine.Events {
         override fun pcm(bytes: ByteArray, level: Double) = sendEvent("onPcm", mapOf("data" to Base64.encodeToString(bytes, Base64.NO_WRAP), "level" to level))
         override fun played(id: Int) = sendEvent("onPlayed", mapOf("id" to id))
-        override fun outputLevel(id: Int, level: Double) = sendEvent("onPlaybackLevel", mapOf("id" to id, "level" to level))
+        override fun outputLevel(id: Int, level: Double, positionMs: Double) = sendEvent("onPlaybackLevel", mapOf("id" to id, "level" to level, "positionMs" to positionMs))
         override fun focus(state: String) = sendEvent("onFocus", mapOf("state" to state))
         override fun error(where: String, message: String) = sendEvent("onError", mapOf("where" to where, "message" to message))
     }).also { engine = it }
@@ -71,3 +71,4 @@ class SklubotVoiceModule : Module() {
         Function("stopSpeaking") { speech?.stopSpeaking(); Unit }
     }
 }
+

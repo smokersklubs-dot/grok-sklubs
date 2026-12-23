@@ -11,6 +11,7 @@ import { holdAndOffer, screen as screenSecrets } from "../pastedsecrets.js";
 import { audit, bots, laneKey, rows, type BotRecord, type UserRecord } from "../store.js";
 import { botAccess } from "../workspaces.js";
 import { Vad, wavDurationMs, wavOf } from "./vad.js";
+import { localVisemeAligner } from "./visemeAligner.js";
 import { sttFor, ttsFor, usesPrivateVoice, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
@@ -195,19 +196,19 @@ export class VoiceSession {
   constructor(private d: SessionDeps) {
     this.timer = new TurnTimer((t) => { this.json({ type: "latency", ...t }); d.latency?.(t); });
     this.speech = new SpeechQueue(rememberAcks(d.tts, d.phrases), {
-      audio: (id, wav, text) => {
+      audio: (id, wav, text, visemes) => {
         const epoch = this.epoch;
         // A streamed sentence carries its caption only once. Subsequent WAVs retain the existing audio/id protocol.
         if (text) {
           const last = this.transcript[this.transcript.length - 1];
           if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
         }
-        this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
+        this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav), ...(visemes ? { visemes } : {}) });
         if (this.awaitingReply && epoch === this.epoch) this.timer.mark("firstAudio");
         if (!this.closed && epoch === this.epoch) this.d.send(wav);
       },
       error: (err) => this.notice("call.ttsFailed", `text-to-speech: ${(err as Error).message}`),
-    });
+    }, localVisemeAligner(process.env.OLLOBU_PREPROD_VISEME_BINARY));
   }
 
   /** The bot is talking (audio queued or playing). */
@@ -754,3 +755,4 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
     else if (msg.type === "bye") { session.close(); ws.close(1000, "bye"); }
   });
 }
+

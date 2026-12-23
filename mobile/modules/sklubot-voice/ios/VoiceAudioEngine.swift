@@ -188,7 +188,7 @@ final class VoiceAudioEngine {
     for (id, segment) in segments {
       let frame = clock.sampleTime - segment.start
       if frame >= 0, frame < Int64(segment.envelope.frameCount) {
-        emit("onPlaybackLevel", ["id": id, "level": segment.envelope.level(at: frame) * Double(volume)])
+        emit("onPlaybackLevel", ["id": id, "level": segment.envelope.level(at: frame) * Double(volume), "positionMs": Double(frame) * 1000 / clock.sampleRate])
         return
       }
     }
@@ -298,3 +298,4 @@ final class VoiceAudioEngine {
     previousSession = nil
   }
 }
+

@@ -150,3 +150,35 @@ test("native visual meter isolates bot identity and call generation, including e
   channel.begin("a")(0.9);
   assert.equal(a.at(-1), 0);
 });
+
+
+test("acoustically aligned mouth shapes use actual audio position, close on gaps and reject invalid tracks", async () => {
+  const { rhubarbTrack, visemeAt, parseVisemeTrack, VISEMES, validateVisemeRig, VisemeChannel } =
+    await import("../../server/src/clientshared/companionVisemes.ts");
+  const track = rhubarbTrack({ mouthCues: [
+    { start: 0, end: 0.1, value: "A" },
+    { start: 0.1, end: 0.25, value: "D" },
+    { start: 0.3, end: 0.5, value: "F" },
+  ] }, 500);
+  assert.ok(track);
+  assert.deepEqual([0, 100, 250, 300, 500].map(ms => visemeAt(track, ms)), ["closed", "wide", "rest", "pucker", "rest"]);
+  assert.equal(visemeAt(null, 120), null);
+  assert.equal(parseVisemeTrack(track, 900), null);
+  assert.equal(rhubarbTrack({ mouthCues: [{ start: 0, end: 1, value: "Z" }] }, 1000), null);
+  assert.equal(rhubarbTrack({ mouthCues: [{ start: 0, end: 0.5, value: "A" }, { start: 0.3, end: 0.6, value: "B" }] }, 600), null);
+  for (const id of Object.keys(ANIMATED_COMPANIONS)) {
+    const rig = Object.fromEntries(VISEMES.map(shape => [shape, `/companions/visemes/256/${id}-${shape}.webp`]));
+    assert.ok(validateVisemeRig(id, rig));
+    assert.equal(validateVisemeRig(id, { ...rig, wide: "/companions/visemes/256/other-color-wide.webp" }), null);
+    assert.equal(validateVisemeRig(id, { rest: rig.rest }), null);
+  }
+  let now = 0;
+  const channel = new VisemeChannel(() => now);
+  const old = channel.begin("a");
+  old("wide"); assert.equal(channel.read("a"), "wide"); assert.equal(channel.read("b"), null);
+  now = 221; assert.equal(channel.read("a"), null);
+  const fresh = channel.begin("a");
+  old("teeth"); assert.equal(channel.read("a"), null);
+  fresh("pucker"); assert.equal(channel.read("a"), "pucker");
+  channel.clear(); fresh("wide"); assert.equal(channel.read("a"), null);
+});

@@ -1,5 +1,7 @@
 import { MAX_SPEECH_BYTES } from "./pcmstream.ts";
 import { wavDurationMs } from "./vad.ts";
+import type { VisemeAligner } from "./visemeAligner.js";
+import { parseVisemeTrack, type VisemeTrack } from "../clientshared/companionVisemes.ts";
 
 /** File synthesis stays callable for previews/notes; calls opt into the stream when the same provider supports it. */
 export type Tts = ((text: string, signal?: AbortSignal) => Promise<Buffer>) & {
@@ -13,7 +15,7 @@ const PREFETCH = 2;
 const SPEECH_TIMEOUT_MS = 30_000;
 
 interface Output {
-  audio(id: number, wav: Buffer, text: string): void;
+  audio(id: number, wav: Buffer, text: string, visemes?: VisemeTrack): void;
   error(error: unknown): void;
 }
 interface Job { text: string; signal: AbortSignal; release?: () => void }
@@ -47,7 +49,7 @@ export class SpeechQueue {
   private prefetching = 0;
   private slots = new Set<() => void>();
 
-  constructor(tts: Tts, output: Output) { this.tts = tts; this.output = output; }
+  constructor(tts: Tts, output: Output, private align?: VisemeAligner) { this.tts = tts; this.output = output; }
 
   get speaking() { return this.jobs.size > 0 || this.unplayed.size > 0; }
   idle() { return this.tail; }
@@ -155,8 +157,17 @@ export class SpeechQueue {
         pending.reduce((n, p) => n + p.ms, ms) <= PLAYBACK_WINDOW.ms)) break;
       await this.wait(this.wakes, signal);
     }
+    // A streaming chunk is not an utterance, so never guess its missing phonetic context.
+    let visemes: VisemeTrack | null = null;
+    if (this.align && !this.tts.stream) {
+      try { visemes = parseVisemeTrack(await this.align(wav, signal), ms); } catch { /* audio-only fallback */ }
+      signal.throwIfAborted();
+      if (this.closed) return;
+    }
     const id = ++this.nextId;
     this.unplayed.set(id, { bytes: wav.length, ms });
-    this.output.audio(id, wav, text);
+    if (visemes) this.output.audio(id, wav, text, visemes);
+    else this.output.audio(id, wav, text);
   }
 }
+
