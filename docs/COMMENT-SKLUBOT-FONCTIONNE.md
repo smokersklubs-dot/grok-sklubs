@@ -56,6 +56,26 @@ Un rapport de recherche peut être relancé tout seul chaque semaine ou chaque m
 Les routines et missions existent dans le code. Les rappels qui sonnent sur le téléphone n'ont pas été prouvés sur un vrai
 téléphone.
 
+## Les 8 modules d'un assistant généraliste, comparés à Sklubot
+
+Un assistant généraliste d'un cours d'apprentissage (chef d'orchestre, mémoire, recherche, écriture, code, images,
+organisation, actions web) se compare ainsi à Sklubot. « Codé » veut dire que le fichier existe dans le code ; je n'ai pas
+rejoué chaque pièce.
+
+| Module | Pièce de Sklubot | Niveau de preuve |
+|---|---|---|
+| Chef d'orchestre | Délégation en parallèle (`agent/parallel-delegation-runtime.ts`) et l'orchestrateur existant ; le modèle décide à qui confier, le code vérifie | codé ; 2 tests hors ligne passent (23/12) |
+| Mémoire | Notes modifiables, supprimables, restaurables, avec historique (`memoryroutes.ts`) ; faits validés par le propriétaire (`facts.ts`) | codé |
+| Recherche | Recherche web, lecture de pages, rapports et veille (`researchreports.ts`, `researchwatch.ts`) | codé |
+| Écriture | Documents et rapports (`reports.ts`, `livedoctools.ts`) | codé ; je n'ai pas trouvé de test de PDF |
+| Code | Espace d'exécution isolé (`codebox.ts`, `toolcode.ts`) | codé |
+| Images et animation | Fournisseurs d'images (Codex, Higgsfield), flux de création | codé ; 12 tests hors ligne passent (23/12) |
+| Organisation | Routines, missions, tâches en arrière-plan, planificateur (`routines.ts`, `bgtasks.ts`, `scheduler.ts`) | codé ; rappels non prouvés sur un vrai téléphone |
+| Actions web | Navigateur piloté et ordinateur du bot (`browser-cdp.ts`, `computer.ts`, `computerguard.ts`), accord avant toute action sensible | codé |
+
+La différence avec un petit projet d'apprentissage : chez Sklubot, c'est le modèle qui choisit les spécialistes, pas un
+comptage de mots-clés, et les actions sensibles passent par des cartes d'accord vérifiées par le serveur.
+
 ## Ce que je n'ai pas trouvé ou pas prouvé
 
 - Localisation de la personne pour la météo ou les trajets : je n'ai pas trouvé de fonction dédiée dans le code.
