@@ -13,8 +13,8 @@ public final class SklubotVoiceModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("SklubotVoice")
-    Events("onPcm", "onPlayed", "onFocus", "onError", "onSpeech", "onTts", "onHangUp")
-    Constants(["iosPreviewEnabled": Bundle.main.object(forInfoDictionaryKey: "SKLUBOTVoicePreview") as? Bool == true])
+    Events("onPcm", "onPlayed", "onPlaybackLevel", "onFocus", "onError", "onSpeech", "onTts", "onHangUp")
+    Constants(["playbackLevelAvailable": true, "iosPreviewEnabled": Bundle.main.object(forInfoDictionaryKey: "SKLUBOTVoicePreview") as? Bool == true])
 
     AsyncFunction("requestMicrophonePermission") { (promise: Promise) in
       let reply: (Bool) -> Void = { promise.resolve($0 ? "granted" : "blocked") }

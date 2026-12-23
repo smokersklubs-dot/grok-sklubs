@@ -9,6 +9,8 @@
  * No React, no native code here: unit-tested with fakes.
  */
 import { fromBase64, toBase64 } from "../lib/screen";
+import { parseVisemeTrack, visemeAt, type Viseme, type VisemeTrack } from "../../../server/src/clientshared/companionVisemes";
+import { SPEECH_STALE_MS } from "../../../server/src/clientshared/companionSpeechMotion";
 import { cutLast, handshakeStatus, reconnectDelay, withAssistantSentence, withFinal, withPartial, type CallLine } from "./text";
 
 export interface WsLike {
@@ -31,10 +33,11 @@ export interface AudioPort {
   setVolume(v: number): void;
   onPcm(fn: (data: string, level: number) => void): () => void;
   onPlayed(fn: (id: number) => void): () => void;
+  onPlaybackLevel?(fn: (id: number, level: number, positionMs?: number) => void): () => void;
 }
 
 export type CallStatus = "connecting" | "live" | "reconnecting" | "error";
-export interface CallPatch { status?: CallStatus; error?: string | null; hearing?: boolean; speaking?: boolean; listening?: boolean; providers?: string; bargedAt?: number; startedAt?: number }
+export interface CallPatch { status?: CallStatus; error?: string | null; hearing?: boolean; speaking?: boolean; outputAudible?: boolean | null; listening?: boolean; providers?: string; bargedAt?: number; startedAt?: number }
 
 export interface ServerCallDeps {
   active?(): boolean;
@@ -42,6 +45,9 @@ export interface ServerCallDeps {
   audio: AudioPort;
   lang: string;
   patch(p: CallPatch): void;
+  /** Optional presentation-only meter. Only accepted native playback events, never microphone PCM. */
+  outputLevel?(level: number): void;
+  outputViseme?(shape: Viseme | null): void;
   lines(fn: (l: CallLine[]) => CallLine[]): void;
   toast(message: string): void;
   /** Why it failed, in the user's words: "unavailable" (no voice service: the app may fall back), "ended", "session". */
@@ -52,13 +58,19 @@ export interface ServerCallDeps {
 }
 
 const OPEN = 1;
+// Native bridge IDs must not be reused across reconnects or calls (late queued events).
+let nextPlaybackId = 0;
 
 export class ServerCall {
   private ws: WsLike | null = null;
-  private expect: { id: number; text: string } | null = null;
+  private expect: { id: number; text: string; track: VisemeTrack | null } | null = null;
   /** Interruptions sent and not yet confirmed by `barge_in`: sentences the server sent before reading them are stale. */
   private unconfirmed = 0;
-  private playing = new Set<number>();
+  private playing = new Map<number, number>();
+  private visemes = new Map<number, VisemeTrack>();
+  private audible = false;
+  private outputQuiet = 0;
+  private outputTimer: ReturnType<typeof setTimeout> | undefined;
   private loud = 0;
   private quiet = 0;
   private ducked = false;
@@ -77,6 +89,10 @@ export class ServerCall {
     if (!this.d.audio.startCapture()) return false;
     this.offs.push(this.d.audio.onPcm((data, level) => this.onPcm(data, level)));
     this.offs.push(this.d.audio.onPlayed((id) => this.onPlayed(id)));
+    if (this.d.audio.onPlaybackLevel) {
+      this.offs.push(this.d.audio.onPlaybackLevel((id, level, positionMs) => this.onOutput(id, level, positionMs)));
+    }
+    this.d.patch({ outputAudible: this.d.audio.onPlaybackLevel ? false : null });
     this.open();
     return true;
   }
@@ -113,12 +129,50 @@ export class ServerCall {
     if (this.ducked && this.quiet >= 30) { this.ducked = false; this.d.audio.setVolume(1); }
   }
 
+  private onOutput(id: number, level: number, positionMs?: number) {
+    if (this.closed || this.suspended || this.d.active?.() === false || !this.playing.has(id) || !Number.isFinite(level) || level < 0 || level > 1) return;
+    this.outputQuiet = level < 0.018 ? this.outputQuiet + 1 : 0;
+    const audible = this.audible ? this.outputQuiet < 2 : level > 0.035;
+    if (audible !== this.audible) {
+      this.audible = audible;
+      this.d.patch({ outputAudible: audible });
+    }
+    this.d.outputLevel?.(audible ? level : 0);
+    this.d.outputViseme?.(positionMs === undefined ? null : visemeAt(this.visemes.get(id), positionMs));
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+    if (audible) this.outputTimer = setTimeout(() => {
+      this.outputTimer = undefined;
+      if (this.closed || this.d.active?.() === false || !this.audible) return;
+      this.audible = false;
+      this.outputQuiet = 0;
+      this.d.outputLevel?.(0);
+      this.d.outputViseme?.(null);
+      // Do not change the transport or acknowledge a chunk; just close the talking expression.
+      this.d.patch({ outputAudible: false });
+    }, SPEECH_STALE_MS);
+  }
+
+  private resetOutput() {
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+    this.audible = false;
+    this.outputQuiet = 0;
+    this.d.outputLevel?.(0);
+    this.d.outputViseme?.(null);
+    this.d.patch({ speaking: false, outputAudible: this.d.audio.onPlaybackLevel ? false : null });
+  }
+
   private onPlayed(id: number) {
     if (this.closed) return;
-    if (!this.playing.delete(id)) return;
+    const serverId = this.playing.get(id);
+    if (serverId === undefined) return;
+    this.playing.delete(id);
+    this.visemes.delete(id);
+    this.d.outputViseme?.(null);
     const ws = this.ws;
-    if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "played", id }));
-    if (!this.playing.size) this.d.patch({ speaking: false });
+    if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "played", id: serverId }));
+    if (!this.playing.size) this.resetOutput();
   }
 
   private onMessage(data: unknown) {
@@ -130,9 +184,11 @@ export class ServerCall {
       if (!head || this.unconfirmed || this.suspended || !(data instanceof ArrayBuffer)) return;
       // Only caption the first chunk, once its audio has actually arrived.
       if (head.text.trim()) this.d.lines((l) => withAssistantSentence(l, head.text));
-      this.playing.add(head.id);
-      this.d.audio.play(head.id, toBase64(new Uint8Array(data)));
+      const nativeId = this.d.audio.onPlaybackLevel ? ++nextPlaybackId : head.id;
+      this.playing.set(nativeId, head.id);
+      if (head.track) this.visemes.set(nativeId, head.track);
       this.d.patch({ speaking: true });
+      this.d.audio.play(nativeId, toBase64(new Uint8Array(data)));
       return;
     }
     let m: Record<string, unknown>;
@@ -151,7 +207,7 @@ export class ServerCall {
       case "final": this.d.lines((l) => withFinal(l, "user", String(m.text))); break;
       case "audio": {
         const text = typeof m.text === "string" ? m.text : "";
-        this.expect = this.unconfirmed || this.suspended ? null : { id: Number(m.id), text };
+        this.expect = this.unconfirmed || this.suspended ? null : { id: Number(m.id), text, track: parseVisemeTrack(m.visemes, Number(m.ms)) };
         break;
       }
       case "barge_in":
@@ -186,10 +242,11 @@ export class ServerCall {
 
   private stopAll() {
     this.playing.clear();
+    this.visemes.clear();
     this.expect = null;
     this.d.audio.stopPlayback();
     if (this.ducked) { this.ducked = false; this.d.audio.setVolume(1); }
-    this.d.patch({ speaking: false });
+    this.resetOutput();
   }
 
   private clearInput() {
@@ -219,6 +276,11 @@ export class ServerCall {
 
   private finish() {
     this.closed = true;
+    this.visemes.clear();
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+    this.d.outputLevel?.(0);
+    this.d.outputViseme?.(null);
     if (this.retryTimer !== null) (this.d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>)))(this.retryTimer);
     this.retryTimer = null;
     for (const off of this.offs) off();
@@ -237,3 +299,5 @@ export class ServerCall {
     else ws?.close();
   }
 }
+
+

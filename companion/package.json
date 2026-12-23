@@ -32,7 +32,8 @@
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win:zip": "electron-builder --win zip --publish never",
-    "icons": "electron scripts/make-icons.js"
+    "icons": "electron scripts/make-icons.js",
+    "postinstall": "node scripts/secure-plist-compat.mjs"
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",
@@ -51,7 +52,8 @@
     },
     "app-builder-lib": {
       "semver": "7.8.6"
-    }
+    },
+    "plist": "5.0.1"
   },
   "desktopName": "sklubot.desktop",
   "build": {

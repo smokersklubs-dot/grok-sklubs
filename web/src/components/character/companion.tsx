@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { companionFor } from "../../types";
 import { usePageVisible } from "../../lib/usePageVisible";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { ANIMATED_COMPANIONS, companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
+import { ANIMATED_COMPANIONS, COMPANION_LOOP_VERSION, companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
 export const COMPANION_PX = [96, 256] as const;
@@ -23,14 +23,14 @@ export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96)
 export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood, companionLoop } from "../../../../server/src/clientshared/companionAnimation";
 export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
-const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
+const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp?v=${COMPANION_LOOP_VERSION}`;
 
 // Coalesce a whole picker into one request. The server lists local files and
 // archive entries, never access keys. A listed image still has to load successfully.
 type Moods = readonly CompanionMood[];
-const available = new Map<string, { moods: Moods; until: number }>();
+const available = new Map<string, { moods: Moods; until: number; retryAt: number }>();
 const pending = new Map<string, Promise<Moods>>();
-const waiting = new Map<string, (moods: Moods) => void>();
+const waiting = new Map<string, { resolve: (moods: Moods) => void; retry: boolean }>();
 
 async function requestMoods(ids: string[]) {
   let index: Record<string, unknown> | null = null;
@@ -38,7 +38,8 @@ async function requestMoods(ids: string[]) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12_000);
   try {
-    const response = await fetch("/companions/animations.json?ids=" + ids.join(","), {
+    // On the first visit after an upgrade an older worker may still control this page.
+    const response = await fetch("/companions/animations.json?ids=" + ids.join(",") + "&v=" + COMPANION_LOOP_VERSION, {
       signal: controller.signal, credentials: "omit", cache: "no-store",
     });
     // Older static web builds and the standalone development server have no media route.
@@ -49,9 +50,14 @@ async function requestMoods(ids: string[]) {
   for (const id of ids) {
     const listed = index?.[id];
     const moods = ANIMATED_COMPANIONS[id].filter(m => legacy || (Array.isArray(listed) && listed.includes(m)));
-    available.set(id, { moods, until: Date.now() + 60_000 });
+    const waiter = waiting.get(id)!;
+    const now = Date.now();
+    // Archive discovery can outlive the server's first response. Only an empty
+    // index is eligible for one retry, shared across every view of this ID.
+    const retryAt = !moods.length && !waiter.retry ? now + 3_000 : 0;
+    available.set(id, { moods, until: now + 60_000, retryAt });
     pending.delete(id);
-    waiting.get(id)?.(moods);
+    waiter.resolve(moods);
     waiting.delete(id);
   }
 }
@@ -61,9 +67,13 @@ export function availableMoods(id: string): Promise<Moods> {
   if (!Object.hasOwn(ANIMATED_COMPANIONS, id)) return Promise.resolve([]);
   const cached = available.get(id);
   if (cached && cached.until > Date.now()) return Promise.resolve(cached.moods);
+  return queueMoods(id, false);
+}
+
+function queueMoods(id: string, retry: boolean): Promise<Moods> {
   const started = pending.get(id);
   if (started) return started;
-  const promise = new Promise<Moods>(resolve => waiting.set(id, resolve));
+  const promise = new Promise<Moods>(resolve => waiting.set(id, { resolve, retry }));
   pending.set(id, promise);
   if (!queued.size) window.setTimeout(() => {
     const ids = [...queued];
@@ -78,6 +88,7 @@ export function availableMoods(id: string): Promise<Moods> {
 export function markCompanionLoopMissing(id: string, mood: CompanionMood) {
   const entry = available.get(id);
   if (entry) entry.moods = entry.moods.filter(m => m !== mood);
+  for (const px of COMPANION_PX) decodedLoops.delete(animSrc(id, mood, px));
 }
 
 export function companionLoopSrc(id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number] = 256): string {
@@ -86,6 +97,9 @@ export function companionLoopSrc(id: string, mood: CompanionMood, px: (typeof CO
 
 /** Warm reactions only for interactive companions, never for a grid of idle previews. */
 const warmed = new Set<string>();
+// Only exact image URLs successfully loaded during this session are eligible for a direct switch.
+// A new/failed mood immediately falls back to the same neutral portrait (never an obsolete speaking loop).
+const decodedLoops = new Set<string>();
 export function warmCompanionLoops(id: string, size: number) {
   const px = size * (window.devicePixelRatio || 1) > 96 ? 256 : 96;
   const key = `${id}@${px}`;
@@ -93,11 +107,14 @@ export function warmCompanionLoops(id: string, size: number) {
   const moods = available.get(id)?.moods;
   if (!moods?.length) return;
   warmed.add(key);
-  for (const m of moods) {
+  // A full collection can contain 34 loops. Only warm common states and quiet micro-expressions; rarer gestures load on demand.
+  for (const m of moods.filter(m => ["idle", "wave", "joy", "think", "talk", "look_left", "look_right", "wink", "curious"].includes(m))) {
     const img = new Image();
     img.decoding = "async";
+    const url = animSrc(id, m, px);
+    img.onload = () => decodedLoops.add(url);
     img.onerror = () => markCompanionLoopMissing(id, m);
-    img.src = animSrc(id, m, px);
+    img.src = url;
   }
 }
 
@@ -126,26 +143,42 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
   useEffect(() => {
     if (!desired || !visible || reduced || !inView) return;
     let alive = true;
+    let retryTimer: number | undefined;
     const px = size * (window.devicePixelRatio || 1) > 96 ? 256 : 96;
     const probe = new Image();
     const reconnect = () => { available.delete(id); retry(n => n + 1); };
     window.addEventListener("online", reconnect);
-    void availableMoods(id).then(moods => {
+    const play = (moods: Moods) => {
       if (!alive) return;
-      if (!moods.includes(desired)) { setPlaying(null); return; }
+      if (!moods.includes(desired)) {
+        setPlaying(null);
+        const entry = available.get(id);
+        if (interactive && entry?.retryAt && navigator.onLine) {
+          retryTimer = window.setTimeout(() => {
+            if (!alive || !navigator.onLine) return;
+            // A second view may have already refreshed the same companion.
+            void (available.get(id) === entry ? queueMoods(id, true) : availableMoods(id)).then(play);
+          }, Math.max(0, entry.retryAt - Date.now()));
+        }
+        return;
+      }
       probe.decoding = "async";
-      probe.onload = () => { if (alive) { setPlaying(key); if (interactive) warmCompanionLoops(id, size); } };
+      probe.onload = () => { if (alive) { decodedLoops.add(animSrc(id, desired, px)); setPlaying(key); if (interactive) warmCompanionLoops(id, size); } };
       probe.onerror = () => { if (alive) { markCompanionLoopMissing(id, desired); setPlaying(null); } };
       probe.src = animSrc(id, desired, px);
-    });
+    };
+    void availableMoods(id).then(play);
     return () => {
       alive = false;
+      window.clearTimeout(retryTimer);
       window.removeEventListener("online", reconnect);
       probe.onload = null;
       probe.onerror = null;
     };
   }, [desired, visible, reduced, inView, id, key, size, interactive, online]);
-  const loop = visible && !reduced && inView && playing === key ? desired : null;
+  const targetPx = size * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) > 96 ? 256 : 96;
+  const cached = desired !== null && decodedLoops.has(animSrc(id, desired, targetPx)) && available.get(id)?.moods.includes(desired);
+  const loop = visible && !reduced && inView && (playing === key || cached) ? desired : null;
   const src = (px: (typeof COMPANION_PX)[number]) => loop ? animSrc(id, loop, px) : companionSrc(id, px);
   return (
     <img
@@ -164,3 +197,5 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
     />
   );
 }
+
+

@@ -11,6 +11,7 @@ import { NEW_BOT_COLOR } from "../lib/colors";
 import { connectorError } from "../lib/connectorError";
 import { openSignInWindow, onSignInDone, startSignIn } from "../lib/oauth";
 import { Avatar, BotAvatar } from "./Avatar";
+import { useCompanionChoice } from "./CompanionPicker";
 import { AccessoryChips, CharacterStage, EyeChips, JoyToggles, LookPicker, TypeCards } from "./CharacterEditor";
 
 export { LookPicker };
@@ -36,6 +37,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
     const taken = Object.values(useStore.getState().bots).filter((b) => b.kind === "agent" && !b.access).map((b) => companionFor(b));
     return { ...DEFAULT_CHARACTER, companion: pickCompanion(taken, taken.length) };
   });
+  const choice = useCompanionChoice({ shape, color, character });
   const [mode, setMode] = useState<BotMode>("personal");
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");
@@ -55,7 +57,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    if (!n || busy) return;
+    if (!n || busy || choice.pending) return;
     setBusy(true);
     setError(null);
     try {
@@ -92,7 +94,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="field">
           <span className="field-label">{t("createBot.look")}</span>
-          <LookPicker name={name} shape={shape} color={color} character={character} onShape={setShape} onColor={setColor} onCharacter={setCharacter} />
+          <LookPicker choice={choice} name={name} shape={shape} color={color} character={character} onShape={setShape} onColor={setColor} onCharacter={setCharacter} />
         </div>
         {character.type === "mascot" && (
           <>
@@ -137,7 +139,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
           </button>
           <span className="spacer" />
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy}>
+          <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy || !!choice.pending}>
             {t(busy ? "common.creating" : "createBot.submit")}
           </button>
         </div>

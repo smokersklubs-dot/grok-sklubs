@@ -4,7 +4,8 @@ import { MuteMenuItems } from "./ChatMute";
 import { ConversationsModal } from "./Conversations"; import { PinnedStrip } from "./MessagePinDelete";
 import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
 import { useT, type Key } from "../i18n";
-import { operationalState } from "../lib/agentProfile";
+import { useBotWorkState } from "../lib/botState";
+import { openAgent } from "../lib/workRoute";
 import { IDLE_LIVE, useStore } from "../store";
 import { accentStyle, companionAccent } from "../lib/colors";
 import { botTitle } from "../lib/format";
@@ -29,7 +30,7 @@ export function ChatView() {
   const bot = useStore((s) => (s.selectedId ? s.bots[s.selectedId] : undefined));
   const thread = useStore((s) => (s.selectedId ? s.threads[s.selectedId] : undefined));
   const live = useStore((s) => (s.selectedId ? s.live[s.selectedId] : undefined)) ?? IDLE_LIVE;
-  const headState = operationalState({ pause: bot?.pause, live });
+  const headState = useBotWorkState(bot?.id);
   const detailsOpen = useStore((s) => s.detailsOpen);
   const online = useStore((s) => s.online);
   const recording = useStore((s) => (s.selectedId ? s.recordings[s.selectedId] : null));
@@ -64,6 +65,8 @@ export function ChatView() {
   }
 
   const tint = companionAccent(bot); // « Compagnons »: the chat's accent from the companion's colour (lib/colors.ts)
+  const activityLabel = `${t("agentp.section.activity")} · ${bot.name} · ${t(`command.state.${headState}` as Key)}`;
+  const avatar = <BotAvatar bot={bot} size={24} badge named missionState={headState} />;
   const close = () => {
     setMenu(false);
     setConfirmNew(false);
@@ -75,12 +78,18 @@ export function ChatView() {
       <header className="chat-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
-          <button type="button" className="bot-pill" onClick={() => (menu ? close() : setMenu(true))} aria-haspopup="menu" aria-expanded={menu}>
-            <BotAvatar bot={bot} size={24} badge named />
-            <span className="truncate">{botTitle(bot)}</span>
-            <PausedBadge bot={bot} />
-            <Icon name="chevronDown" size={14} />
-          </button>
+          <div className="bot-pill" role="group" aria-label={bot.name}>
+            {bot.kind === "agent" && (
+              <button type="button" className="chat-activity" data-state={headState} title={activityLabel} aria-label={activityLabel}
+                onClick={() => { close(); openAgent(bot.id, "activity"); }}>{avatar}</button>
+            )}
+            <button type="button" className="chat-actions" onClick={() => (menu ? close() : setMenu(true))} aria-haspopup="menu" aria-expanded={menu}>
+              {bot.kind !== "agent" && avatar}
+              <span className="truncate">{botTitle(bot)}</span>
+              <PausedBadge bot={bot} />
+              <Icon name="chevronDown" size={14} />
+            </button>
+          </div>
           {/* Pixel Close V1 (mockups-claude-design/07-conversations.png): where the agent is, beside its name — its real
               state (lib/agentProfile.ts operationalState), never a made-up « online »; « En pause » is already in the pill. */}
           {bot.kind === "agent" && headState !== "paused" && <span className={`chat-head-state is-${headState}`}><span className="chat-head-dot" aria-hidden="true" />{t(`command.state.${headState}` as Key)}</span>}

@@ -362,6 +362,9 @@ export function teamWatchPass(bot: BotRecord, at = now()): PassTeam | null {
     get firstTitle() { return sent[0]?.title ?? null; },
     finish: () => ownerDigest(bot, sent),
     alert(input, raise) {
+      // The model may return after sharing, task state or watch permissions changed.
+      const current = bots.byId(bot.id);
+      if (!current || current.generation !== bot.generation || teamOf(current)?.workspaceId !== team.workspaceId || !watchSettings(team.workspaceId).enabled) return "The team context changed; discard this prepared alert.";
       if (sent.length >= PASS_MAX_ALERTS) return `${PASS_MAX_ALERTS} team alerts were already sent in this pass: stop.`;
       const str = (k: string, n: number) => clip(String(input[k] ?? "").trim(), n);
       const matter = str("matter_key", 80).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9:._-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -371,7 +374,7 @@ export function teamWatchPass(bot: BotRecord, at = now()): PassTeam | null {
       // Owner-only matters: the owner's nudge card, as before.
       if (isOwnerOnly(`${title}\n${text}\n${next}`)) { const r = raise(matter, title, `${text}\n${next}`); return r.ok ? `This is ${owner}'s matter only: raised to ${owner} as a nudge.` : r.reason ?? "Not raised."; }
       const taskId = str("task_id", 80);
-      const task = taskId ? b.byId.get(taskId) : undefined;
+      const task = taskId && b.byId.has(taskId) ? boardOf(current).byId.get(taskId) : undefined;
       if (taskId && !task) return `No open task "${taskId}" of your board: give one of the ids listed, or "person".`;
       let to: string;
       const person = str("person", 80);

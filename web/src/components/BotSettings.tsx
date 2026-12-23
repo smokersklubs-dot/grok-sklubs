@@ -24,6 +24,7 @@ import { useNative } from "./NativeApps";
 import { dateTime, money, nextRunLabel, relTime, shortDate, workDuration } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { Character } from "./Character";
+import { useCompanionChoice } from "./CompanionPicker";
 import { CharacterEditor } from "./CharacterEditor";
 import { BrainPicker } from "./Brain";
 import { BotFallbacks } from "./Reliability";
@@ -92,6 +93,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const autonomies = AUTONOMY_IDS.map((id) => ({ id, title: t(`autonomy.${id}.title`), text: t(`autonomy.${id}.text`) }));
   const modes = MODE_IDS.map((id) => ({ id, title: t(`mode.${id}.title`), text: t(`mode.${id}.text`) }));
   const [form, setForm] = useState<Form>(() => formOf(bot));
+  const choice = useCompanionChoice(form);
   const [lookOpen, setLookOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -132,7 +134,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
 
   const save = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!dirty || !form.name.trim() || saving) return;
+    if (!dirty || !form.name.trim() || saving || !!choice.pending) return;
     const patch: Partial<Form> = {};
     for (const k of changed) Object.assign(patch, { [k]: typeof form[k] === "string" && k !== "instructions" ? (form[k] as string).trim() : form[k] });
     // What the changed fields held before, so the save can be undone.
@@ -171,13 +173,14 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
         {!lookOpen && <Character bot={{ shape: form.shape, color: form.color, name: form.name || bot.name, character: form.character }} size={64} badge={bot.primary} interactive />}
         <div className="look-row-text">
           <span className="field-label">{t("look.heading")}</span>
-          <button type="button" className="btn btn-small" onClick={() => setLookOpen((v) => !v)} aria-expanded={lookOpen}>
+          <button type="button" className="btn btn-small" onClick={() => { choice.cancel(); setLookOpen((v) => !v); }} aria-expanded={lookOpen}>
             {t(lookOpen ? "bot.hideLook" : "bot.changeLook")}
           </button>
         </div>
       </div>
       {lookOpen && (
         <CharacterEditor
+          choice={choice}
           name={form.name || bot.name}
           shape={form.shape}
           color={form.color}
@@ -272,8 +275,8 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
 
       <div className={`save-bar ${dirty || note ? "is-visible" : ""}`}>
         <span className={`save-note ${note?.tone === "error" ? "is-error" : ""}`} role="status">{note ? note.text : dirty ? t("bot.unsaved") : ""}</span>
-        <button type="button" className="btn btn-ghost btn-small" disabled={!dirty || saving} onClick={() => setForm(formOf(bot))}>{t("bot.discard")}</button>
-        <button type="submit" className="btn btn-primary btn-small" disabled={!dirty || !form.name.trim() || saving}>{t(saving ? "common.saving" : "common.save")}</button>
+        <button type="button" className="btn btn-ghost btn-small" disabled={!dirty || saving} onClick={() => { choice.cancel(); setForm(formOf(bot)); }}>{t("bot.discard")}</button>
+        <button type="submit" className="btn btn-primary btn-small" disabled={!dirty || !form.name.trim() || saving || !!choice.pending}>{t(saving ? "common.saving" : "common.save")}</button>
       </div>
 
       {!isRoom && !bot.access && <ComputerChoice bot={bot} />}{!isRoom && !bot.access && <BotRelayDevice bot={bot} />}

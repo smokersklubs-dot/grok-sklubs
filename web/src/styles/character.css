@@ -393,6 +393,29 @@
 .type-cards.is-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* « Compagnons » picker (components/CompanionPicker.tsx): 18 shapes, then the colours of the chosen one. */
 .cmp-picker { display: flex; flex-direction: column; gap: 10px; }
+/* Keep all 18 positions stable. A grey silhouette or a slash requires a second choice. */
+.cmp-shape.needs-color img { filter: grayscale(1); opacity: .46; }
+.cmp-colors .swatch.needs-shape { position: relative; }
+.cmp-colors .swatch.needs-shape:not(.is-selected)::before {
+  content: ""; position: absolute; inset: 45% 7%; transform: rotate(-45deg);
+  border-radius: 2px; background: var(--surface); box-shadow: 0 0 0 1px var(--text);
+}
+.cmp-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cmp-summary .btn { flex: none; }
+/* Touch hit areas are 44px including the global ::after. Leave 16px between 28px swatches. */
+@media (pointer: coarse) {
+  .cmp-picker { container-type: inline-size; }
+  .cmp-picker .cmp-shapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cmp-colors-row .look-colors.cmp-colors { display: grid; grid-template-columns: repeat(4, 28px); width: 100%; max-width: 368px; justify-content: space-between; gap: 16px; padding: 8px; }
+  .cmp-colors .cmp-family { display: contents; }
+  @container (min-width: 284px) {
+    .cmp-picker .cmp-shapes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .cmp-colors-row .look-colors.cmp-colors { grid-template-columns: repeat(6, 28px); }
+  }
+  @container (min-width: 352px) {
+    .cmp-colors-row .look-colors.cmp-colors { grid-template-columns: repeat(8, 28px); }
+  }
+}
 .cmp-picker-hint { margin: 0; }
 .cmp-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .cmp-shape { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 2px; border-radius: var(--r-md); border: 1px solid transparent; }

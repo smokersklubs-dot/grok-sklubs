@@ -40,6 +40,14 @@ enum VoiceWavTests {
     var oversizedChunk = standard
     oversizedChunk.replaceSubrange(40..<44, with: [255, 255, 255, 255])
     precondition(VoiceWav.parse(oversizedChunk) == nil)
+    let samples = [Float](repeating: 0, count: 1920) + [Float](repeating: -0.5, count: 1921)
+    let envelope = samples.withUnsafeBufferPointer { VoicePlaybackEnvelope($0) }
+    precondition(envelope.level(at: 0) == 0)
+    precondition(envelope.level(at: 1919) == 0)
+    precondition(envelope.level(at: 1920) == 0.5)
+    precondition(envelope.level(at: 3840) == 0.5)
+    precondition(envelope.level(at: 3841) == 0)
+    precondition(envelope.level(at: -1) == 0)
     print("VoiceWav: valid PCM, metadata padding, stereo, 200 ms chunk and malformed/truncated limits passed")
   }
 }

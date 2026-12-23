@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useT, type Key } from "../i18n";
 import { OPERATIONAL, operationalState, PROFILE_SECTIONS } from "../lib/agentProfile";
-import { openAgent } from "../lib/workRoute";
+import { openAgent, useWorkRoute } from "../lib/workRoute";
 import { useStore } from "../store";
 import { AgentActivity, AgentBrain, AgentCapabilities, AgentIdentity, AgentLimits, AgentMemory, AgentVoice, type NightState } from "./AgentProfileSections";
 import { lazy, Suspense } from "react";
@@ -14,6 +14,11 @@ import { Icon } from "./Icon";
 import { Empty, IconButton, Loading, useTick } from "./ui";
 import "./AgentProfile.css";
 const Evolution = lazy(() => import("./CompanionEvolution").then(m=>({default:m.CompanionEvolution})));
+
+function focusSection(section: string) {
+  document.getElementById(`agent-${section}`)?.scrollIntoView({ block: "start" });
+  document.getElementById(`agent-${section}-h`)?.focus({ preventScroll: true });
+}
 
 /**
  * An agent's profile (refonte lot C, `?view=agents&agent=<id>`): the big companion is shown here only (small marks
@@ -34,7 +39,14 @@ export function AgentProfile({ id }: { id: string }) {
   const night = useNight(!!bot && !bot.access && bot.kind === "agent");
   const card = view?.cards.find((c) => c.botId === id) ?? null;
   const back = () => openAgent(null);
-  useEffect(() => { document.getElementById("agent-title")?.focus({ preventScroll: true }); }, [id]);
+  const [initialSection] = useState(() => useWorkRoute.getState().agentFocus);
+  const ready = !!bot;
+  useEffect(() => {
+    if (initialSection && ready) {
+      useWorkRoute.setState({ agentFocus: undefined });
+      focusSection(initialSection);
+    } else document.getElementById("agent-title")?.focus({ preventScroll: true });
+  }, [id, initialSection, ready]);
   if (!bot) {
     return (
       <section className="main dest-page agent-profile" aria-labelledby="agent-title">
@@ -51,12 +63,16 @@ export function AgentProfile({ id }: { id: string }) {
   const op = OPERATIONAL[state];
   const line = card ? nowLine(card, now, t) : null;
   const { selectBot, openBotSettings } = useStore.getState();
-  const sections = PROFILE_SECTIONS.filter((s) => s === "evolution" ? owned && bot.kind === "agent" : bot.kind === "agent" || s === "identity" || s === "activity");
+  // From a conversation, show Activity first. Loading the editor and capabilities above
+  // the target would otherwise push it off screen on WebKit after the initial jump.
+  const order = initialSection ? [initialSection, ...PROFILE_SECTIONS.filter(s => s !== initialSection)] : PROFILE_SECTIONS;
+  const sections = order.filter((s) => s === "evolution" ? owned && bot.kind === "agent" : bot.kind === "agent" || s === "identity" || s === "activity");
+  const activity = <AgentActivity bot={bot} />;
   return (
     <section className="main dest-page agent-profile" aria-labelledby="agent-title" data-agent={bot.id}>
       <header className="agent-hero">
         <IconButton icon="arrowLeft" label={t("agentp.back")} className="work-back" onClick={back} />
-        <div className="agent-hero-figure"><BotAvatar bot={bot} size={96} badge interactive /></div>
+        <div className="agent-hero-figure"><BotAvatar bot={bot} size={96} badge interactive missionState={state} /></div>
         <div className="agent-hero-text">
           <h1 id="agent-title" tabIndex={-1}>{bot.name}</h1>
           {bot.label && <p className="agent-hero-role">{bot.label}</p>}
@@ -75,12 +91,12 @@ export function AgentProfile({ id }: { id: string }) {
         {sections.map((s) => (
           <a key={s} href={`#agent-${s}`} className="agent-jump-link" onClick={(e) => {
             e.preventDefault();
-            document.getElementById(`agent-${s}`)?.scrollIntoView({ block: "start" });
-            document.getElementById(`agent-${s}-h`)?.focus({ preventScroll: true });
+            focusSection(s);
           }}>{t(`agentp.section.${s}` as Key)}</a>
         ))}
       </nav>
       <div className="dest-body agent-sections">
+        {initialSection && activity}
         <AgentIdentity bot={bot} />
         {bot.kind === "agent" && owned && <ErrorBoundary area="agent-evolution" compact>
           <Suspense fallback={<Loading/>}><Evolution key={bot.id} bot={bot}/></Suspense>
@@ -89,7 +105,7 @@ export function AgentProfile({ id }: { id: string }) {
         {bot.kind === "agent" && <AgentBrain bot={bot} />}
         {bot.kind === "agent" && <AgentCapabilities bot={bot} />}
         {bot.kind === "agent" && <AgentLimits bot={bot} night={night} />}
-        <AgentActivity bot={bot} />
+        {!initialSection && activity}
         {bot.kind === "agent" && <AgentMemory bot={bot} />}
       </div>
     </section>

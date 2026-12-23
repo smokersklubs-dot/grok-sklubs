@@ -5,7 +5,7 @@
 // - in the background (document.visibilityState "hidden") the characters start no timer and do not blink or glance;
 // - the system's « reduce motion » preference turned on DURING the session stops the CSS animations, the timers and the
 //   speaking loop at once, and turned off brings them back;
-// - while speaking, the companion plays its talk loop and the meter follows the real Web Audio graph,
+// - while speaking, the companion's talk loop and the meter follow the real Web Audio graph,
 //   silences included; every speaking character shares one frame loop;
 // - continuous motion runs on HTML layers the compositor can move on its own (transform and opacity only, no animation
 //   inside an SVG, no animated filter), and a change of expression never makes the body jump.
@@ -122,7 +122,7 @@ const waitForSpeakingLoop = async (page, message) => {
         reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         speaking: document.querySelectorAll(".chr.st-speaking").length,
         stopEnabled: stop ? !stop.disabled : null,
-        status: document.querySelector("[role=status]")?.textContent ?? "",
+        status: document.querySelector(".character-review-controls [role=status]")?.textContent ?? "",
       };
     }, before);
     assert.fail(`${message}: expected more than 10 speaking callbacks within 5000 ms (${JSON.stringify(state)})`);
@@ -192,18 +192,19 @@ test("reduce motion turned on during the session stops animations, timers and th
     await waitForSpeakingLoop(page, "the speaking loop starts");
     await page.emulateMedia({ reducedMotion: "reduce" });
     // Wait for the page to see the new preference (a slower machine takes longer than a fixed pause).
-    await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
+    await page.waitForFunction(() => /Mouvement réduit du système : actif/.test(document.querySelector(".character-review-controls [role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
     await page.waitForTimeout(150);
-    assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : actif/);
+    assert.match(await page.locator(".character-review-controls [role=status]").innerText(), /Mouvement réduit du système : actif/);
     assert.equal(await runningAnimations(page), 0, "no CSS animation left on a character");
     assert.equal(await characterTimers(page), 0, "no blink or glance timer");
     assert.equal(await framesDuring(page, 600), 0, "the speaking loop stopped");
-    // Speech stays visible, without motion: an open mouth.
+    // Keep the accessible speaking state, without running a talking loop.
     assert.equal(await page.locator(".chr.st-speaking").count() > 0, true);
+    assert.doesNotMatch(await page.locator(".character-review-large .cmp-art img").first().evaluate(img => img.currentSrc), /\/anim\//);
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector("[role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
+    await page.waitForFunction(() => /Mouvement réduit du système : inactif/.test(document.querySelector(".character-review-controls [role=status]")?.textContent ?? ""), null, { polling: 50, timeout: 5000 });
     await page.waitForTimeout(150);
-    assert.match(await page.locator("[role=status]").innerText(), /Mouvement réduit du système : inactif/);
+    assert.match(await page.locator(".character-review-controls [role=status]").innerText(), /Mouvement réduit du système : inactif/);
     // On a slow machine the control signal may have finished meanwhile: play it again so the loop has speech to follow.
     if (!(await page.locator(".chr.st-speaking").count())) {
       await page.getByRole("button", { name: "Jouer le signal de contrôle" }).click();
@@ -217,7 +218,7 @@ test("reduce motion turned on during the session stops animations, timers and th
   }
 });
 
-test("the speaking companion plays its talk loop while the real audio signal plays, and the meter follows its silences", { skip }, async () => {
+test("the companion rests during real Web Audio silences and talks again when the signal returns", { skip }, async () => {
   // Unified rendering (FIN03): Character is the official companion picture for every bot; the retired SVG
   // mascot mouth no longer exists. Speech is shown by the speaking state and, for an animated companion
   // (the review's pebble/indigo bot maps to boule-violet), its "talk" loop. The level itself is still
@@ -230,7 +231,7 @@ test("the speaking companion plays its talk loop while the real audio signal pla
     const root = document.querySelector(".character-review-large .chr");
     const img = root?.querySelector(".cmp-art img");
     const meter = document.querySelector(".character-review output")?.textContent ?? "";
-    return { level: parseInt(meter, 10), speaking: !!root?.classList.contains("st-speaking"), src: img?.currentSrc ?? "" };
+    return { level: parseInt(meter, 10), speaking: !!root?.classList.contains("st-speaking"), src: img?.currentSrc ? new URL(img.currentSrc).pathname : "" };
   });
   // Sample every 100 ms over the whole signal, so a playback that starts late on a busy machine does not shift
   // fixed-time samples into the wrong segment: find the sound, then the silence after it, then the louder part.
@@ -248,11 +249,35 @@ test("the speaking companion plays its talk loop while the real audio signal pla
   assert.ok(louder.level > sound.level, `louder sound measured louder (${louder.level} % > ${sound.level} %)`);
   // The speaking state spans the whole signal (silences included); the talk loop is the visual answer to speech.
   assert.ok(samples.slice(firstSound, silenceAt).every((x) => x.speaking), "speaking state held through the sound segment");
-  const talkSamples = samples.slice(firstSound, silenceAt).filter((x) => /\/anim\/.*-talk\.webp/.test(x.src));
+  const talking = x => /\/anim\/\d+\/boule-violet-talk\.webp$/.test(x.src);
+  const talkSamples = sounds.filter(talking);
   assert.ok(talkSamples.length >= Math.ceil(sounds.length / 2), `talk loop playing while speaking (${talkSamples.length}/${sounds.length} sound samples on the speaking loop)`);
-  assert.ok(silence.speaking, "still in speaking state during the signal's silence (the loop keeps talking; the meter alone rests)");
+  const resumedAt = samples.findIndex((x, i) => i > silenceAt && x.level > 5);
+  assert.ok(resumedAt > silenceAt, "second sound measured after silence");
+  for (const pause of samples.slice(silenceAt, resumedAt).filter(x => x.level === 0)) {
+    assert.ok(pause.speaking, "an audio pause must not end the speaking turn");
+    assert.match(pause.src, /\/companions\/(?:anim\/\d+\/boule-violet-idle|\d+\/boule-violet)\.webp$/, "same companion at rest during silence");
+  }
+  const resumed = samples.slice(resumedAt).filter(x => x.level > 5);
+  assert.ok(resumed.filter(talking).length >= Math.ceil(resumed.length / 2), "talk loop resumes with the sound");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("the companion can preview speech without audio and switch to thinking at phone width", { skip }, async () => {
+  const { page, ctx, errors } = await openReview({ width: 390, height: 844 });
+  try {
+    const large = page.locator(".character-review-large .chr").first();
+    await setState(page, "speaking");
+    await large.scrollIntoViewIfNeeded();
+    await large.locator('img[src*="-talk.webp?v="]').waitFor();
+    await setState(page, "thinking");
+    await large.scrollIntoViewIfNeeded();
+    await large.locator('img[src*="-think.webp?v="]').waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("characters scrolled out of view pause their animations, and resume when back in view", { skip }, async () => {

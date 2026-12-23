@@ -2,12 +2,12 @@ import type { Bot, Live } from "../../api/types";
 
 export type CharacterState = "idle" | "working" | "waiting" | "thinking" | "speaking" | "listening" | "happy" | "sleeping" | "euphoric";
 export type Look = Partial<Bot["character"]>;
-type Call = { status: string; speaking: boolean; muted: boolean };
+type Call = { status: string; speaking: boolean; muted: boolean; outputAudible?: boolean | null };
 
 /** Same real activity priorities as the web. A reply is not a verified success. */
 export function stateOf(live: Pick<Live, "running" | "awaiting"> & Partial<Pick<Live, "activity">> | undefined, call?: Call | null): CharacterState {
   if (live?.awaiting) return "waiting";
-  if (call?.status === "live" && call.speaking) return "speaking";
+  if (call?.status === "live" && call.speaking) return call.outputAudible === false ? (call.muted ? "idle" : "listening") : "speaking";
   if (live?.running) return !live.activity || live.activity.kind === "thinking" ? "thinking" : "working";
   if (call?.status === "live" && !call.muted) return "listening";
   return "idle";
@@ -39,9 +39,10 @@ export function motionFor(state: CharacterState, look: Look, size: number, allow
   if (state === "working") motion = { duration: familyOf(look) === "muse" ? 900 : 550, y: -5, angle: 0, stretch: 0.035 };
   else if (state === "thinking") motion = { duration: 1500, y: -2, angle: -5, stretch: 0.015 };
   else if (state === "waiting") motion = { duration: 2100, y: 0, angle: 4, stretch: 0 };
-  // Speaking on the phone is an ESTIMATE: a steady talking pulse while the reply plays (call.speaking). The native player
-  // (modules/sklubot-voice) reports no output level, so neither mouth nor body follows the sound itself; never lip-sync.
-  else if (state === "speaking") motion = { duration: 240, y: -1, angle: 0, stretch: 0.045 };
+  // No metronomic talking bounce: the actual rendered PCM drives a separate body envelope.
+  // Legacy/device TTS keeps only subtle posture and the existing raster talking loop.
+  else if (state === "speaking") motion = { duration: 1800, y: -0.6, angle: 0, stretch: 0 };
+  else if (state === "listening") motion = { duration: 2100, y: -0.8, angle: 1.6, stretch: 0.008 };
   else if (state === "happy" || state === "euphoric") motion = { duration: 400, y: -5, angle: 3, stretch: 0.04 };
   else if (state === "sleeping") motion = { duration: 3600, y: 0, angle: 0, stretch: 0.012 };
   else switch (look.idle ?? "breathe") {
@@ -103,3 +104,4 @@ export function blinkPlan(rand: () => number = Math.random): { delay: number; du
 /** A sine sampled for native interpolation: phase 0→1 to a smooth 0→1→0 swing (no corner at the turns). */
 export const SWING_IN = Array.from({ length: 13 }, (_, i) => i / 12);
 export const SWING_OUT = SWING_IN.map((p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * p));
+

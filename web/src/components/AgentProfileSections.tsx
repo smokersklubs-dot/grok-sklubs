@@ -9,12 +9,12 @@ import { useCreationList, useMissionList } from "../lib/useWorkData";
 import { openConversationTarget } from "../lib/workRoute";
 import { useStore } from "../store";
 import type { Autonomy, Bot, BotChannels, Character as CharacterLook, ModelOption } from "../types";
-import { companionFor, DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
+import { DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
 import { BotStyleField } from "./BotStyle";
 import { BrainPicker, SubscriptionBadge } from "./Brain";
 import { CapabilityRow } from "./Capability";
 import { CharacterEditor } from "./CharacterEditor";
-import { CompanionPicker, withCompanion } from "./CompanionPicker";
+import { CompanionPicker, useCompanionChoice, withCompanion } from "./CompanionPicker";
 import { CreationCard } from "./CreationsView";
 import { Icon, type IconName } from "./Icon";
 import { inboxTitle, useInbox } from "./InboxView";
@@ -72,6 +72,7 @@ export function AgentIdentity({ bot }: { bot: Bot }) {
   const owned = !bot.access;
   const [draft, setDraft] = useState<IdentityDraft>(() => identityDraft(bot));
   const [lookOpen, setLookOpen] = useState(false);
+  const choice = useCompanionChoice(draft);
   const s = useSectionSave(bot, "identity");
   useEffect(() => { setDraft(identityDraft(bot)); }, [bot.id, bot.name, bot.label, bot.description, bot.instructions, bot.shape, bot.color, bot.character]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = Object.keys(sectionPatch("identity", draft, bot)).length > 0;
@@ -92,11 +93,11 @@ export function AgentIdentity({ bot }: { bot: Bot }) {
       <div className="agent-look">
         <span className="field-label">{t("look.heading")}</span>
         {companion
-          ? <CompanionPicker value={companionFor({ shape: draft.shape, color: draft.color, character: draft.character })} onChange={(id) => set("character", withCompanion(draft.character, id))} size={40} />
+          ? <CompanionPicker choice={choice} onChange={(id) => set("character", withCompanion(draft.character, id))} size={40} />
           : (
             <>
-              <button type="button" className="btn btn-small" aria-expanded={lookOpen} onClick={() => setLookOpen((v) => !v)}>{t(lookOpen ? "bot.hideLook" : "bot.changeLook")}</button>
-              {lookOpen && <CharacterEditor name={draft.name || bot.name} shape={draft.shape} color={draft.color} character={draft.character} onShape={(v) => set("shape", v)} onColor={(v) => set("color", v)} onCharacter={(v) => set("character", v)} />}
+              <button type="button" className="btn btn-small" aria-expanded={lookOpen} onClick={() => { choice.cancel(); setLookOpen((v) => !v); }}>{t(lookOpen ? "bot.hideLook" : "bot.changeLook")}</button>
+              {lookOpen && <CharacterEditor choice={choice} name={draft.name || bot.name} shape={draft.shape} color={draft.color} character={draft.character} onShape={(v) => set("shape", v)} onColor={(v) => set("color", v)} onCharacter={(v) => set("character", v)} />}
             </>
           )}
       </div>
@@ -124,8 +125,8 @@ export function AgentIdentity({ bot }: { bot: Bot }) {
       <ErrorNote onDismiss={() => s.setError(null)}>{s.error}</ErrorNote>
       <div className="agent-save">
         {dirty && <span className="muted small" role="status">{t("bot.unsaved")}</span>}
-        <button type="button" className="btn btn-ghost btn-small" disabled={!dirty || s.busy} onClick={() => setDraft(identityDraft(bot))}>{t("bot.discard")}</button>
-        <button type="button" className="btn btn-primary btn-small" disabled={!dirty || !draft.name.trim() || s.busy} onClick={() => void s.save(draft)}>{t(s.busy ? "common.saving" : "agentp.saveIdentity")}</button>
+        <button type="button" className="btn btn-ghost btn-small" disabled={!dirty || s.busy} onClick={() => { choice.cancel(); setDraft(identityDraft(bot)); }}>{t("bot.discard")}</button>
+        <button type="button" className="btn btn-primary btn-small" disabled={!dirty || !draft.name.trim() || s.busy || !!choice.pending} onClick={() => void s.save(draft)}>{t(s.busy ? "common.saving" : "agentp.saveIdentity")}</button>
       </div>
       <BotStyleField bot={bot} />
     </Section>

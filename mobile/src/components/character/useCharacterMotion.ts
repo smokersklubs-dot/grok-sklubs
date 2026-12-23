@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing } from "react-native";
+import { playbackMotion } from "../../voice/playbackMotion";
+import { companionSpeechEnergy, SPEECH_ATTACK_MS, SPEECH_RELEASE_MS, SPEECH_STALE_MS, SPEECH_BODY_X, SPEECH_BODY_Y } from "../../../../server/src/clientshared/companionSpeechMotion";
 import { SWING_IN, SWING_OUT, blinkPlan, intensityOf, motionFor, type CharacterState, type Look } from "./model";
 
 /** A phase going 0→1 forever on the native driver, `period` ms a turn; a new period continues from where it was. */
@@ -34,11 +36,43 @@ const spring = (value: Animated.Value, toValue: number) => Animated.spring(value
  * The body's motion, all on the native driver: a smooth swing (sine) whose amplitudes — rise, tilt, stretch — spring
  * to the new expression's (follow-through) instead of snapping, plus a little squash of anticipation at each change.
  */
-export function useBodyMotion(state: CharacterState, look: Look, size: number, allowed: boolean) {
+/** Follow native rendered output on the native animation driver, not via a React render per sample.
+ * Missing samples release the body; switching state, bot or motion preferences cancels immediately.
+ */
+function useVoicePose(botId: string | undefined, enabled: boolean) {
+  const energy = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!enabled || !botId) { energy.setValue(0); return; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let animation: Animated.CompositeAnimation | undefined;
+    let target = 0;
+    const move = (next: number) => {
+      if (next === target) return;
+      const duration = next > target ? SPEECH_ATTACK_MS : SPEECH_RELEASE_MS;
+      target = next;
+      animation?.stop();
+      animation = Animated.timing(energy, { toValue: next, duration, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false });
+      animation.start();
+    };
+    const off = playbackMotion.subscribe(botId, (level) => {
+      clearTimeout(timer);
+      move(companionSpeechEnergy(level));
+      if (level > 0) timer = setTimeout(() => move(0), SPEECH_STALE_MS);
+    }, SPEECH_STALE_MS);
+    return () => { off(); clearTimeout(timer); animation?.stop(); energy.setValue(0); };
+  }, [botId, enabled, energy]);
+  return energy;
+}
+
+export function useBodyMotion(state: CharacterState, look: Look, size: number, allowed: boolean, botId?: string) {
   const { duration, y, angle, stretch } = motionFor(state, look, size, allowed);
   const phase = usePhase(duration * 2);
   const amp = useRef({ y: new Animated.Value(y), angle: new Animated.Value(angle), stretch: new Animated.Value(stretch), accent: new Animated.Value(0) }).current;
+  const previous = useRef(state);
   const first = useRef(true);
+  const conversational = state === "speaking" || state === "listening";
+  const voice = useVoicePose(botId, allowed && size >= 32 && conversational);
+  const voiceIntensity = intensityOf(look);
   useEffect(() => {
     if (!allowed) { amp.y.setValue(y); amp.angle.setValue(angle); amp.stretch.setValue(stretch); return; }
     const all = Animated.parallel([spring(amp.y, y), spring(amp.angle, angle), spring(amp.stretch, stretch)]);
@@ -46,22 +80,28 @@ export function useBodyMotion(state: CharacterState, look: Look, size: number, a
     return () => all.stop();
   }, [y, angle, stretch, allowed, amp]);
   useEffect(() => {
+    const before = previous.current;
+    previous.current = state;
     if (first.current) { first.current = false; return; }
-    if (!allowed || size < 32) return;
+    if (!allowed || size < 32 || (conversational && (before === "speaking" || before === "listening"))) {
+      amp.accent.setValue(0); return;
+    }
     amp.accent.setValue(1);
     const settle = spring(amp.accent, 0);
     settle.start();
     return () => settle.stop();
-  }, [state, allowed, size, amp]);
+  }, [state, allowed, size, amp, conversational]);
   const swing = phase.interpolate({ inputRange: SWING_IN, outputRange: SWING_OUT });
   const tilt = Animated.multiply(Animated.add(swing, -0.5), amp.angle).interpolate({ inputRange: [-1, 1], outputRange: ["-1deg", "1deg"], extrapolate: "extend" });
   const squashX = Animated.multiply(amp.accent, 0.03);
   const squashY = Animated.multiply(amp.accent, -0.04);
+  const speechX = Animated.multiply(voice, SPEECH_BODY_X * voiceIntensity);
+  const speechY = Animated.multiply(voice, SPEECH_BODY_Y * voiceIntensity);
   return { transform: [
     { translateY: Animated.multiply(swing, amp.y) },
     { rotate: tilt },
-    { scaleX: Animated.add(Animated.add(1, Animated.multiply(Animated.multiply(swing, amp.stretch), -0.6)), squashX) },
-    { scaleY: Animated.add(Animated.add(1, Animated.multiply(swing, amp.stretch)), squashY) },
+    { scaleX: Animated.add(Animated.add(Animated.add(1, Animated.multiply(Animated.multiply(swing, amp.stretch), -0.6)), squashX), speechX) },
+    { scaleY: Animated.add(Animated.add(Animated.add(1, Animated.multiply(swing, amp.stretch)), squashY), speechY) },
   ] };
 }
 
@@ -99,3 +139,5 @@ export function useMuseFlow(state: CharacterState, look: Look, animate: boolean)
     phase.interpolate({ inputRange: [0, 0.33, 0.66, 1], outputRange: [0, 0, 1, 0] }),
   ];
 }
+
+

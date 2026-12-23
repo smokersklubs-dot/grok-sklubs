@@ -629,6 +629,31 @@ test("nudges: a quiet read-only pass raises one nudge per matter, within the dai
   assert.equal((await call("POST", `/bots/${b.id}/nudges/run`)).json.result.status, "raised");
 });
 
+test("nudges: concurrent passes and revoked preferences cannot create stale or duplicate alerts", async () => {
+  let release!: () => void;
+  let entered!: () => void;
+  let wait = new Promise<void>(resolve => { release = resolve; });
+  let started = new Promise<void>(resolve => { entered = resolve; });
+  registerProvider({ id: "nudge-race", label: "Nudge race", models: ["m"], available: () => true, async runTurn() {
+    entered();
+    await wait;
+    return { content: ["first", "second"].map(key => ({ type: "tool_use" as const, id: key, name: "nudge_raise", input: { matter_key: key, title: "Concrete alert", body: "A verified event." } })), stopReason: "tool_use", model: "claude-haiku-5-5", usage: { inputTokens: 100, outputTokens: 100, cachedTokens: 0 } };
+  } });
+  const b = await fresh("Nudge race", { model: "nudge-race:m" });
+  await call("PATCH", `/bots/${b.id}`, { nudges: { enabled: true, perDay: 5, budgetUsd: 0.5 } });
+  const first = preparationPass(b.id);
+  await started;
+  assert.deepEqual(await preparationPass(b.id), { status: "skipped", reason: "already preparing" });
+  await call("PATCH", `/bots/${b.id}`, { nudges: { enabled: false } });
+  release();
+  assert.deepEqual(await first, { status: "skipped", reason: "off" });
+  assert.equal(nudges.forBot(b.id).length, 0);
+  await call("PATCH", `/bots/${b.id}`, { nudges: { enabled: true } });
+  wait = Promise.resolve();
+  assert.equal((await preparationPass(b.id)).status, "raised");
+  assert.equal(nudges.forBot(b.id).length, 1, "only one notification per pass");
+});
+
 test("nudges: do it / later / never — later comes back after the snooze, never closes the matter, do it starts a careful turn", async () => {
   const b = (await call("GET", "/bots")).json.bots.find((x: Bot) => x.name === "Nina") as Bot;
   await call("PATCH", `/bots/${b.id}`, { model: "script:script-1" });

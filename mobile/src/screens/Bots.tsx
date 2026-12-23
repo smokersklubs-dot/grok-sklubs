@@ -10,9 +10,10 @@ import { Character, useCharacterState } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { RelayOffBanner } from "../components/RelayOffBanner";
 import { PhoneRequestCard } from "../components/PhoneRequestCard";
-import { Empty, ErrorNote, Loading, tap, text } from "../components/ui";
+import { Button, Empty, ErrorNote, Loading, tap, text } from "../components/ui";
 import { useT } from "../i18n";
 import { listTime } from "../lib/format";
+import { openWeb } from "../lib/web";
 import { firstWords, sortBots } from "../state/reducers";
 import { useStore } from "../state/store";
 import { useTheme } from "../theme";
@@ -56,7 +57,8 @@ export function BotsScreen() {
   const error = useStore((s) => s.botsError);
   const online = useStore((s) => s.online);
   const [refreshing, setRefreshing] = useState(false);
-  const loaded = Object.keys(bots).length > 0 || error !== null;
+  const loaded = useStore((s) => s.botsLoaded);
+  const origin = useStore((s) => s.origin);
   const sections = useMemo(() => {
     const g = sortBots(Object.values(bots));
     return [
@@ -83,8 +85,7 @@ export function BotsScreen() {
       </View>
       <PhoneRequestCard />
       <RelayOffBanner />
-      {error && !Object.keys(bots).length ? <View style={{ padding: 16 }}><ErrorNote>{error}</ErrorNote></View> : null}
-      {!loaded ? <Loading /> : (
+      {!loaded && online && !error && !sections.length ? <Loading /> : (
         <SectionList
           sections={sections}
           keyExtractor={(b) => b.id}
@@ -92,7 +93,15 @@ export function BotsScreen() {
           renderSectionHeader={({ section }) => sections.length > 1 ? <Text style={[styles.section, { color: c.text3, backgroundColor: c.bg }]}>{section.title}</Text> : null}
           renderItem={({ item }) => <BotRow bot={item} onPress={() => nav.navigate("Chat", { botId: item.id })} />}
           ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginLeft: 74 }} />}
-          ListEmptyComponent={<Empty icon="bots" text={t("bots.empty")} />}
+          ListEmptyComponent={error || !online ? (
+            <View style={{ padding: 16, gap: 12 }}>
+              <ErrorNote>{error}</ErrorNote>
+              <Button label={t("common.tryAgain")} busy={refreshing} onPress={refresh} />
+            </View>
+          ) : (
+            <Empty icon="bots" text={t("bots.empty")} action={origin ?
+              <Button label={t("settings.openWeb")} onPress={() => void openWeb(origin, "/?view=agents&auth=login")} /> : null} />
+          )}
           contentContainerStyle={{ paddingBottom: 24 }}
           stickySectionHeadersEnabled={false}
         />

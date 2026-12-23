@@ -12,7 +12,7 @@ import { ArtifactLibrary } from "../components/ArtifactSheet";
 import { Character, useCharacterState } from "../components/Character";
 import { CompanionEvolution } from "../components/CompanionEvolution";
 import { Icon } from "../components/Icon";
-import { Card, Chip, Empty, ErrorNote, Loading, Row, Segmented, SectionTitle, tap } from "../components/ui";
+import { Button, Card, Chip, Empty, ErrorNote, Loading, Row, Segmented, SectionTitle, tap } from "../components/ui";
 import { errText, useT } from "../i18n";
 import { dayLabel, clockTime, fileSize, relTime } from "../lib/format";
 import { shareLibraryFile } from "../lib/files";
@@ -101,7 +101,7 @@ function Activity({ bot }: { bot: Bot }) {
           <SectionTitle>{t("details.computer")}</SectionTitle>
           <Card style={{ padding: 0 }}>
             <Row icon="monitor" title={t("details.openComputer")} subtitle={t("details.computerHint")} onPress={() => nav.navigate("Computer", { botId: bot.id })} />
-            {!bot.access ? <Row icon="settings" title={t("details.settingsWeb")} onPress={() => void openWeb(origin)} right={<Icon name="external" size={18} color={c.text3} />} /> : null}
+            {!bot.access ? <Row icon="settings" title={t("details.settingsWeb")} onPress={() => void openWeb(origin, `/?view=agents&agent=${encodeURIComponent(bot.id)}&auth=login`)} right={<Icon name="external" size={18} color={c.text3} />} /> : null}
           </Card>
         </>
       ) : null}
@@ -193,7 +193,7 @@ export function DetailsScreen() {
   const [tab, setTab] = useState<Tab>("activity");
   const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { void useStore.getState().loadBundle(botId); }, [botId]);
-  if (!bot) return null;
+  if (!bot) return <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}><Empty icon="bots" text={t("common.removedBot")} action={<Button label={t("common.back")} onPress={() => nav.goBack()} />} /></View>;
   const refresh = async () => { setRefreshing(true); await Promise.all([useStore.getState().loadBundle(botId), useStore.getState().loadBots()]); setRefreshing(false); };
   return (
     <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>

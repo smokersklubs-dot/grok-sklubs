@@ -12,6 +12,8 @@ import { useStore } from "../state/store";
 import { DeviceCall } from "./deviceCall";
 import { voiceCallAvailable } from "./availability";
 import { voiceNative } from "./native";
+import { playbackMotion } from "./playbackMotion";
+import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes";
 import { ServerCall, type CallPatch, type CallStatus, type WsLike } from "./serverCall";
 import { recognitionLang, type CallLine } from "./text";
 
@@ -24,6 +26,8 @@ export interface CallState {
   muted: boolean;
   speaker: boolean;
   speaking: boolean;
+  /** Null = legacy native/device TTS without a playback meter. */
+  outputAudible?: boolean | null;
   listening: boolean;
   hearing: boolean;
   lines: CallLine[];
@@ -39,6 +43,8 @@ export const useCall = create<{ call: CallState | null }>(() => ({ call: null })
 
 export const callsAvailable = voiceCallAvailable(Platform.OS, voiceNative);
 
+const visemeChannel = new VisemeChannel();
+export const currentNativeViseme = (botId: string) => visemeChannel.read(botId);
 let session: ServerCall | DeviceCall | null = null;
 let subs: { remove(): void }[] = [];
 let callAttempt = 0;
@@ -56,6 +62,8 @@ function fail(message: string, blocked = false) {
 }
 
 function stopSession() {
+  playbackMotion.clear();
+  visemeChannel.clear();
   const s = session;
   session = null;
   for (const sub of subs) sub.remove();
@@ -151,8 +159,11 @@ function startServer(scope: CallScope) {
   const { client, origin, bots } = useStore.getState();
   if (!client || !origin) { fail(t("api.unreachable")); return; }
   patch({ pipeline: "server" });
+  const outputLevel = native.playbackLevelAvailable === true ? playbackMotion.begin(botId) : undefined;
   const s = new ServerCall({
     active,
+    outputLevel,
+    outputViseme: native.playbackLevelAvailable === true ? visemeChannel.begin(botId) : undefined,
     // React Native's WebSocket: (url, protocols, { headers }) — the session cookie goes in the headers.
     connect: () => new (WebSocket as unknown as new (u: string, p: undefined, o: { headers: Record<string, string> }) => WsLike)(wsUrl(origin, botId), undefined, { headers: client.authHeaders() }),
     audio: {
@@ -163,6 +174,9 @@ function startServer(scope: CallScope) {
       setVolume: (v) => native.setVolume(v),
       onPcm: (fn) => { const sub = native.addListener("onPcm", (e) => fn(e.data, e.level)); return () => sub.remove(); },
       onPlayed: (fn) => { const sub = native.addListener("onPlayed", (e) => fn(e.id)); return () => sub.remove(); },
+      onPlaybackLevel: native.playbackLevelAvailable === true
+        ? (fn) => { const sub = native.addListener("onPlaybackLevel", (e) => fn(e.id, e.level, e.positionMs)); return () => sub.remove(); }
+        : undefined,
     },
     lang: recognitionLang(bots[botId]?.voice, getLocale()),
     patch: (p) => { fromSession(p); if (p.status === "live" && !get()?.startedAt) patch({ startedAt: Date.now() }); },
@@ -172,6 +186,8 @@ function startServer(scope: CallScope) {
     failed: (reason) => {
       if (!active() || session !== s) return;
       session = null;
+      playbackMotion.clear();
+      visemeChannel.clear();
       if (reason === "unavailable" && Platform.OS === "android" && voiceNative?.recognitionAvailable()) { startDevice(scope); return; }
       if (reason === "session") { fail(t("api.unreachable")); return; }
       fail(t(reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
@@ -188,7 +204,7 @@ function startDevice({ botId, active, authorized }: CallScope) {
   const { client, bots } = useStore.getState();
   if (Platform.OS !== "android" || !client || !native.recognitionAvailable()) { fail(t("call.noSpeech")); return; }
   const bot = bots[botId];
-  patch({ pipeline: "device", status: "connecting" });
+  patch({ pipeline: "device", status: "connecting", outputAudible: null });
   const enc = encodeURIComponent(botId);
   let revoked = false;
   const d = new DeviceCall({
@@ -263,3 +279,5 @@ export function endCall() {
 
 /** The microphone was refused for good: only the phone's settings can allow it again. */
 export function openMicSettings() { void Linking.openSettings(); }
+
+

@@ -381,3 +381,29 @@ test("unavailable loop answers a non-cacheable 404 (still picture fallback): key
   notCacheable(await noArchive.request("/companions/anim/96/lune-nuit-wave.webp"));
   assert.equal(log.ranges.length, 0);
 });
+
+test("preproduction combines the read-only mirror and build, always preferring bundled media", async t => {
+  const root = mkdtempSync(path.join(tmpdir(), "companion-mirror-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const roots = ["dist", "public"].map(name => path.join(root, name));
+  for (const [index, base] of roots.entries()) {
+    for (const px of ["96", "256"]) {
+      const dir = path.join(base, "companions", "anim", px);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "coeur-menthe-idle.webp"), webp(index ? "shadow" : "bundled"));
+      if (index) writeFileSync(path.join(dir, "poire-charbon-wave.webp"), webp("restored"));
+    }
+  }
+  const app = new Hono();
+  registerCompanionAnimRoute(app, { localRoots: roots, bucket: "", account: "", token: "" });
+  const result = await app.request("/companions/animations.json?ids=poire-charbon,coeur-menthe");
+  assert.deepEqual(await result.json(), { "poire-charbon": ["wave"], "coeur-menthe": ["idle"] });
+  for (const px of ["96","256"]) {
+    for (const [name, source] of [["coeur-menthe-idle", "bundled"], ["poire-charbon-wave", "restored"]]) {
+      const url = "/companions/anim/" + px + "/" + name + ".webp";
+      const r = await app.request(url);
+      assert.deepEqual(Buffer.from(await r.arrayBuffer()), webp(source));
+      assert.equal((await app.request(url, {headers: {"if-none-match":r.headers.get("etag")!}})).status,304);
+    }
+  }
+});
