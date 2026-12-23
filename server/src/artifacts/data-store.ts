@@ -207,7 +207,7 @@ export function deleteRecord(db: DatabaseSync, k: Key, id: string, revision: num
 
 /** Every entry of an app's scope, for a JSON backup (export) — the person's own data only. */
 export function exportRecords(db: DatabaseSync, page: string, principal: string, scope: Scope) {
-  const out: Record<string, { id: string; revision: number; value: unknown; createdAt: number; updatedAt: number }[]> = {};
+  const out: Record<string, { id: string; revision: number; value: unknown; createdAt: number; updatedAt: number }[]> = Object.create(null);
   for (const r of db.prepare("SELECT collection,id,revision,payload,created_at,updated_at FROM artifact_records WHERE page=? AND principal=? AND scope=? ORDER BY collection,created_at,id").iterate(page, principal, scope)) {
     const x = r as Record<string, unknown>;
     (out[String(x.collection)] ??= []).push(row(x));
