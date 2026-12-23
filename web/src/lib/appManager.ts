@@ -55,3 +55,11 @@ export function appTab(rows: AppRow[], tab: AppSource): AppRow[] {
 }
 
 export const appUrl = (token: string) => `/?app=${encodeURIComponent(token)}`;
+
+
+/** The app-mode iframe may only reuse a server response for the active account and page. */
+export function scopedAppState<T extends { kind: "loading" } | { kind: "ready" | "missing"; account: string; token: string }>(
+  state: T, account: string | undefined, token: string,
+): T | { kind: "loading" } {
+  return account && state.kind !== "loading" && state.account === account && state.token === token ? state : { kind: "loading" };
+}
