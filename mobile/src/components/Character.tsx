@@ -19,7 +19,7 @@ export { useCharacterState } from "./character/useCharacterState";
 export type { CharacterState };
 
 interface Props {
-  bot: Pick<Bot, "shape" | "color" | "name"> & { character?: Partial<Bot["character"]> | null };
+  bot: Pick<Bot, "shape" | "color" | "name"> & { character?: Partial<Bot["character"]> | null; id?: Bot["id"] };
   size?: number;
   state?: CharacterState;
   /** Only the focused conversation opts the small header into animated portraits. */
@@ -55,7 +55,7 @@ function CharacterImpl({ bot, size = 40, state = "idle", chatHeader = false }: P
   // Only the official collection is rendered, including historical bot records.
   const look = { ...bot.character, type: "companion" as const, companion: id };
   const allowed = useMotionAllowed();
-  const motion = useBodyMotion(state, look, size, allowed && (size >= 44 || (chatHeader && size >= 36)));
+  const motion = useBodyMotion(state, look, size, allowed && (size >= 44 || (chatHeader && size >= 36)), bot.id);
   const bubble = state === "waiting" && size >= 28 ? <G x="88" y="4">
     <Path d="M-10 -9 H10 A5 5 0 0 1 15 -4 V5 A5 5 0 0 1 10 10 H-3 L-8 15 L-7 10 H-10 A5 5 0 0 1 -15 5 V-4 A5 5 0 0 1 -10 -9 Z" fill={c.surface} stroke={c.borderStrong} strokeWidth={1.4} />
     <SvgText x="0" y="6" textAnchor="middle" fontSize="15" fontWeight="800" fill={c.text}>?</SvgText>
@@ -116,4 +116,5 @@ export function Logo({ size = 56 }: { size?: number }) {
 }
 
 export type { Colors };
+
 

@@ -12,6 +12,7 @@ import { useStore } from "../state/store";
 import { DeviceCall } from "./deviceCall";
 import { voiceCallAvailable } from "./availability";
 import { voiceNative } from "./native";
+import { playbackMotion } from "./playbackMotion";
 import { ServerCall, type CallPatch, type CallStatus, type WsLike } from "./serverCall";
 import { recognitionLang, type CallLine } from "./text";
 
@@ -58,6 +59,7 @@ function fail(message: string, blocked = false) {
 }
 
 function stopSession() {
+  playbackMotion.clear();
   const s = session;
   session = null;
   for (const sub of subs) sub.remove();
@@ -153,8 +155,10 @@ function startServer(scope: CallScope) {
   const { client, origin, bots } = useStore.getState();
   if (!client || !origin) { fail(t("api.unreachable")); return; }
   patch({ pipeline: "server" });
+  const outputLevel = native.playbackLevelAvailable === true ? playbackMotion.begin(botId) : undefined;
   const s = new ServerCall({
     active,
+    outputLevel,
     // React Native's WebSocket: (url, protocols, { headers }) — the session cookie goes in the headers.
     connect: () => new (WebSocket as unknown as new (u: string, p: undefined, o: { headers: Record<string, string> }) => WsLike)(wsUrl(origin, botId), undefined, { headers: client.authHeaders() }),
     audio: {
@@ -177,6 +181,7 @@ function startServer(scope: CallScope) {
     failed: (reason) => {
       if (!active() || session !== s) return;
       session = null;
+      playbackMotion.clear();
       if (reason === "unavailable" && Platform.OS === "android" && voiceNative?.recognitionAvailable()) { startDevice(scope); return; }
       if (reason === "session") { fail(t("api.unreachable")); return; }
       fail(t(reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
@@ -268,3 +273,4 @@ export function endCall() {
 
 /** The microphone was refused for good: only the phone's settings can allow it again. */
 export function openMicSettings() { void Linking.openSettings(); }
+

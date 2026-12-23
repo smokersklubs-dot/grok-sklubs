@@ -105,6 +105,58 @@ describe("server voice call (same protocol as the web)", () => {
     expect(s.audio.output).toBeNull();
   });
 
+  it("forwards only actual output energy to presentation and resets on interruption or replacement", () => {
+    const samples: number[] = [];
+    const s = serverSetup({ outputLevel: n => samples.push(n) }, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    ws.msg({ type: "audio", id: 8, text: "bonjour" });
+    ws.msg(new Uint8Array([1]).buffer);
+    const id = s.audio.played.at(-1)![0];
+    s.audio.pcm!(toBase64(new Uint8Array(640)), 0.9);
+    s.audio.output!(id + 1, 0.8);
+    s.audio.output!(id, NaN);
+    expect(samples).toEqual([]);
+    s.audio.output!(id, 0.08);
+    s.audio.output!(id, 0.25);
+    s.audio.output!(id, 0);
+    expect(samples).toEqual([0.08, 0.25, 0]);
+    s.call.bargeIn();
+    expect(samples.at(-1)).toBe(0);
+    const count = samples.length;
+    s.audio.output!(id, 0.8);
+    expect(samples).toHaveLength(count);
+    s.call.stop();
+    expect(samples.at(-1)).toBe(0);
+  });
+
+  it("settles the expression when playback measurements stop, without acknowledging the audio", () => {
+    jest.useFakeTimers();
+    const samples: number[] = [];
+    const s = serverSetup({ outputLevel: n => samples.push(n) }, true);
+    try {
+      s.call.start();
+      const ws = s.sockets[0];
+      ws.open(); ws.msg({ type: "ready" });
+      ws.msg({ type: "audio", id: 8, text: "bonjour" });
+      ws.msg(new Uint8Array([1]).buffer);
+      const id = s.audio.played.at(-1)![0];
+      s.audio.output!(id, 0.2);
+      jest.advanceTimersByTime(219);
+      expect(s.state.outputAudible).toBe(true);
+      jest.advanceTimersByTime(1);
+      expect(s.state).toMatchObject({ speaking: true, outputAudible: false });
+      expect(samples.at(-1)).toBe(0);
+      expect(ws.json().some(m => m.type === "played")).toBe(false);
+      s.audio.output!(id, 0.1);
+      expect(s.state.outputAudible).toBe(true);
+      s.audio.done!(id);
+      expect(ws.json().at(-1)).toEqual({ type: "played", id: 8 });
+      expect(s.state.speaking).toBe(false);
+    } finally { s.call.stop(); jest.useRealTimers(); }
+  });
+
   it("explicitly identifies a legacy player without output measurement", () => {
     const s = serverSetup();
     s.call.start();
@@ -598,3 +650,4 @@ describe("call text helpers", () => {
     expect([0, 1, 2, 3, 4, 5].map(reconnectDelay)).toEqual([1000, 2000, 4000, 8000, 15000, null]);
   });
 });
+

@@ -11,6 +11,7 @@ import { CARRY_MS, SPRING, blinkPlan, carryKeyframes, envelope, onFrame } from "
 import { followPointer, pointerMovedAt, reducedMotion } from "../../lib/pointer";
 import { isAway } from "../../lib/onScreen";
 import { afterDrive } from "./drive";
+import { companionSpeechEnergy, SPEECH_BODY_X, SPEECH_BODY_Y } from "../../../../server/src/clientshared/companionSpeechMotion";
 
 type El = RefObject<HTMLSpanElement | null>;
 const lids = (root: HTMLElement) => root.querySelectorAll<HTMLElement>(".chr-lid");
@@ -230,7 +231,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
         if (!small) set(sq, "transform", `scale(${(1 + 0.22 * b * amp).toFixed(4)})`);
       } else {
         set(m, "transform", `scale(${(0.85 + 0.25 * v).toFixed(3)}, ${(0.18 + 0.95 * v).toFixed(3)})`);
-        if (!small) set(sq, "transform", `scale(${(1 - 0.035 * b * amp).toFixed(4)}, ${(1 + 0.055 * b * amp).toFixed(4)})`);
+        if (!small) set(sq, "transform", `scale(${(1 + SPEECH_BODY_X * b * amp).toFixed(4)}, ${(1 + SPEECH_BODY_Y * b * amp).toFixed(4)})`);
       }
     };
     const clear = () => {
@@ -247,7 +248,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
       for (const w of waves) { w.style.transform = ""; w.style.animation = ""; }
     };
     if (!live) {
-      apply(fixed, fixed, -1);
+      apply(fixed, family === "mascot" ? companionSpeechEnergy(fixed) : fixed, -1);
       return clear;
     }
     for (const w of waves) { w.style.animation = "none"; for (const a of w.getAnimations()) a.cancel(); }
@@ -263,7 +264,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
         setAudible(next);
       }
       v = envelope(v, raw, dt, 18, 80);
-      b = envelope(b, raw, dt, 60, 220);
+      b = envelope(b, family === "mascot" ? companionSpeechEnergy(raw) : raw, dt, 60, 220);
       apply(v, b, time);
     });
     return () => {
@@ -334,3 +335,4 @@ export function useHandOver(state: CharacterState, o: { root: El; face: El; carr
     });
   }, [state, root, face, carry, accent, motion, jelly, amp, vu, calm]);
 }
+

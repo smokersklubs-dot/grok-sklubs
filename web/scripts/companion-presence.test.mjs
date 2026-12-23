@@ -101,3 +101,52 @@ test("personal motion preferences change cadence and expression without assignin
   const b = Array.from({ length: 20 }, (_, i) => companionAmbientReaction(moods, null, () => i / 20, bouncy).mood);
   assert.ok(!a.includes("wave") && b.includes("wave"));
 });
+
+
+test("speech energy follows real silence and increasing loudness without excessive body deformation", async () => {
+  const { companionSpeechEnergy, SPEECH_BODY_X, SPEECH_BODY_Y, SPEECH_ATTACK_MS, SPEECH_RELEASE_MS, SPEECH_STALE_MS } =
+    await import("../../server/src/clientshared/companionSpeechMotion.ts");
+  for (const invalid of [NaN, Infinity, -1, 0, 0.018]) assert.equal(companionSpeechEnergy(invalid), 0);
+  assert.ok(companionSpeechEnergy(0.04) > 0);
+  assert.ok(companionSpeechEnergy(0.1) > companionSpeechEnergy(0.04));
+  assert.ok(companionSpeechEnergy(0.2) > companionSpeechEnergy(0.1));
+  assert.equal(companionSpeechEnergy(1), 1);
+  assert.ok(Math.abs(SPEECH_BODY_X) < 0.05 && SPEECH_BODY_Y < 0.06);
+  assert.ok(SPEECH_ATTACK_MS < SPEECH_RELEASE_MS && SPEECH_STALE_MS > SPEECH_RELEASE_MS);
+});
+
+test("native visual meter isolates bot identity and call generation, including expired and late samples", async () => {
+  const { PlaybackMotionChannel } = await import("../../mobile/src/voice/playbackMotion.ts");
+  let time = 0;
+  const channel = new PlaybackMotionChannel(() => time);
+  const a = [], b = [];
+  const offA = channel.subscribe("a", n => a.push(n), 220);
+  const offB = channel.subscribe("b", n => b.push(n), 220);
+  const first = channel.begin("a");
+  first(0.2);
+  first(NaN);
+  first(-1);
+  first(2);
+  assert.deepEqual(a, [0, 0.2]);
+  assert.deepEqual(b, [0]);
+  time = 300;
+  const late = [];
+  const offLate = channel.subscribe("a", n => late.push(n), 220);
+  assert.deepEqual(late, [0], "no stale pose on remount");
+  offLate();
+  const second = channel.begin("a");
+  first(0.9);
+  second(0.4);
+  assert.deepEqual(a, [0, 0.2, 0, 0.4]);
+  const third = channel.begin("b");
+  second(0.8);
+  third(0.3);
+  assert.deepEqual(a, [0, 0.2, 0, 0.4, 0]);
+  assert.deepEqual(b, [0, 0.3]);
+  channel.clear();
+  third(0.9);
+  assert.deepEqual(b, [0, 0.3, 0]);
+  offA(); offB();
+  channel.begin("a")(0.9);
+  assert.equal(a.at(-1), 0);
+});

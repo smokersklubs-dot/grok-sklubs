@@ -9,6 +9,7 @@
  * No React, no native code here: unit-tested with fakes.
  */
 import { fromBase64, toBase64 } from "../lib/screen";
+import { SPEECH_STALE_MS } from "../../../server/src/clientshared/companionSpeechMotion";
 import { cutLast, handshakeStatus, reconnectDelay, withAssistantSentence, withFinal, withPartial, type CallLine } from "./text";
 
 export interface WsLike {
@@ -43,6 +44,8 @@ export interface ServerCallDeps {
   audio: AudioPort;
   lang: string;
   patch(p: CallPatch): void;
+  /** Optional presentation-only meter. Only accepted native playback events, never microphone PCM. */
+  outputLevel?(level: number): void;
   lines(fn: (l: CallLine[]) => CallLine[]): void;
   toast(message: string): void;
   /** Why it failed, in the user's words: "unavailable" (no voice service: the app may fall back), "ended", "session". */
@@ -64,6 +67,7 @@ export class ServerCall {
   private playing = new Map<number, number>();
   private audible = false;
   private outputQuiet = 0;
+  private outputTimer: ReturnType<typeof setTimeout> | undefined;
   private loud = 0;
   private quiet = 0;
   private ducked = false;
@@ -130,11 +134,26 @@ export class ServerCall {
       this.audible = audible;
       this.d.patch({ outputAudible: audible });
     }
+    this.d.outputLevel?.(audible ? level : 0);
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+    if (audible) this.outputTimer = setTimeout(() => {
+      this.outputTimer = undefined;
+      if (this.closed || this.d.active?.() === false || !this.audible) return;
+      this.audible = false;
+      this.outputQuiet = 0;
+      this.d.outputLevel?.(0);
+      // Do not change the transport or acknowledge a chunk; just close the talking expression.
+      this.d.patch({ outputAudible: false });
+    }, SPEECH_STALE_MS);
   }
 
   private resetOutput() {
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
     this.audible = false;
     this.outputQuiet = 0;
+    this.d.outputLevel?.(0);
     this.d.patch({ speaking: false, outputAudible: this.d.audio.onPlaybackLevel ? false : null });
   }
 
@@ -247,6 +266,9 @@ export class ServerCall {
 
   private finish() {
     this.closed = true;
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+    this.d.outputLevel?.(0);
     if (this.retryTimer !== null) (this.d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>)))(this.retryTimer);
     this.retryTimer = null;
     for (const off of this.offs) off();
@@ -265,3 +287,4 @@ export class ServerCall {
     else ws?.close();
   }
 }
+

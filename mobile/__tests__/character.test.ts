@@ -52,6 +52,15 @@ describe("the same bot on a phone", () => {
     expect(motionFor("working", {}, 18, true).duration).toBe(0);
   });
 
+  it("keeps breathing and listening subtle instead of an artificial speech metronome", () => {
+    const speech = motionFor("speaking", { intensity: 1 }, 88, true);
+    const listen = motionFor("listening", { idle: "bounce", intensity: 1 }, 88, true);
+    expect(speech.duration).toBeGreaterThan(1000);
+    expect(speech.stretch).toBe(0);
+    expect(listen.duration).toBeGreaterThan(1000);
+    expect(listen.stretch).toBeLessThan(0.01);
+  });
+
   it("keeps compatible contour command sequences for native SVG string interpolation", () => {
     const commands = BLOBS.map((d) => d.replace(/-?\d+(?:\.\d+)?/g, "n"));
     expect(new Set(commands).size).toBe(1);
@@ -74,3 +83,4 @@ describe("the same bot on a phone", () => {
     expect(doubles).toBeLessThan(0.25);
   });
 });
+
