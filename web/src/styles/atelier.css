@@ -786,3 +786,65 @@
   :root .creation-page .atelier, :root .app-settings .app-settings-main { border: 1px solid CanvasText; box-shadow: none; }
   :root .settings-nav-item.is-active, :root .theme-tile.is-selected, :root :is(.app-settings, .bot-settings) .choice.is-selected { outline: 2px solid Highlight; }
 }
+
+/* ======================================================================================================== */
+/* Finitions — the last gaps found against the mockups (B-*, P-*, S-*, K-*Dark), page by page at 1440 and 390,    */
+/* light and dark. Spacing, radii, title sizes, hairlines and alignment only: no new data, no new layout.          */
+/* Not touched here: the video studio (dark by choice), the Design Studio canvas, the public and first-run pages.  */
+/* ======================================================================================================== */
+
+/* ---------- Social Studio on a phone: the menu button in the header's flow, beside the title (as .dest-head) ----------
+   It was placed over the header's top corner with room kept above the title (social.css, 48 px), but a later rule
+   (« Pixel Close V1 ») brought the top padding back to 22 px, so the button sat on the first letter of the title, in
+   both directions. In the flow, it can no longer cover anything, whatever the padding, the language or the width. */
+@media (max-width: 720px) {
+  :root .sx-hero { align-items: flex-start; column-gap: 12px; }
+  /* Centred on the first line of the title (34 px line, 44 px button). */
+  :root .sx-hero-menu { position: static; flex: none; margin-block-start: -5px; }
+  :root .sx-hero-text { flex-basis: 160px; }
+  :root .sx-hero-actions { flex-basis: 100%; }
+}
+
+/* ---------- Automatisations: the page scrolls ----------
+   WorkflowStudio.css gives .wf-studio `overflow: auto`, but shell.css's `.main { overflow: hidden }` comes later in the
+   built stylesheet and wins: below about 1100 px wide (phone, tablet) the end of the page (the list of drafts, the
+   « Rien d'externe » note) could not be reached. On a computer the page fits and nothing changes. */
+:root .main.wf-studio { overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
+
+/* ---------- Sidebar top: the word « Sklubot » and the five actions side by side (B-Sidebar) ----------
+   On a computer the five actions (Annonces, Notifications, Rechercher, Nouveau, Replier) took 168 px and ran over the
+   end of « Sklubot » (14 px under the Annonces badge). Without gaps and at 30 px they fit beside the word. The pages
+   whose older, narrower sidebar hid the word (OwnerOverview.css: Missions, Agents, Applications, Connaissances, a
+   création) now have the same 284 px sidebar: the word comes back there, as on every mockup. A touch screen keeps its
+   44 px actions and the logo alone (adaptive.css). */
+@media (min-width: 721px) and (not (any-pointer: coarse)) {
+  :root .shell > .sidebar:not(.is-collapsed) .sidebar-brand { flex: none; }
+  :root .shell > .sidebar:not(.is-collapsed) .sidebar-top-actions { gap: 0; }
+  :root .shell > .sidebar:not(.is-collapsed) .sidebar-top-actions .icon-btn { width: 30px; }
+  :root .shell:has(.main) > .sidebar:not(.is-collapsed) .sidebar-top .sidebar-brand > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
+
+/* ---------- Missions, Agents, Applications, Connaissances: the same side margin as every other page ----------
+   From 1 180 px these four pages had a 12 px margin (left over from their narrower sidebar), so their title and cards
+   stood 10 px further left than on Accueil's tabs, Créations, Décisions, Agenda, the studios… (22 px, tokens.css). */
+@media (min-width: 1180px) {
+  :root .main:is(.apps-view, .knowledge-view, .missions-view, .agents-view) { --gutter: 22px; }
+}
+
+/* ---------- Aujourd'hui, Surveillance, Annonces, Centre de commandement: content under the title (P-Today) ----------
+   The blocks were centred in a 1 080 px column while the title stays at the page margin: 16 px apart at 1 440 px.
+   They now start under the title; the body has the page margin of the head (22 px, it had 20). */
+:root .main:is(.today-view, .command-view) > .tasks-body { padding-inline: var(--gutter); }
+:root .main .today-body > * { margin-inline: 0; }
+
+/* ---------- Aujourd'hui, Surveillance, Annonces on a phone: the title of every other page (28 px), a plain menu button ----------
+   Their title stayed at 20 px, and the menu button took the framed look meant for the refresh button beside
+   « Hier · Aujourd'hui ». (The Centre de commandement keeps its one-line 17 px title: on two lines it pushes the
+   Constellation's legend out of reach at 360 px, see check:responsive.) */
+:root .today-head > .icon-btn.only-mobile { background: transparent; box-shadow: none; }
+@media (max-width: 720px) {
+  :root .main.today-view .today-heading h1 {
+    font-family: var(--font); font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -0.03em;
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  }
+}
