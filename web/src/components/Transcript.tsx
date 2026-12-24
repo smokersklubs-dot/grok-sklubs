@@ -17,6 +17,7 @@ import { PagePreview } from "./PagePreview"; import { AnnotateButton } from "./I
 import { FirstTaskIdeas, MentionedFiles, previewable, usePreview } from "./SpendSkillsFiles"; import { BotWelcome } from "./BotWelcome"; import { SetupGuideOffer } from "./StepGuide";
 import { Avatar, BotAvatar } from "./Avatar";
 import { CardView } from "./Cards";
+import { openValidatedFacts } from "./ValidatedFacts"; // « Faits validés » buttons land on the facts, not on the brand charter
 import { GrantLine } from "./RulesAndNudges";
 import { Icon, Spinner } from "./Icon";
 import { ListenButton, ListenPlayer } from "./ListenControls";
@@ -534,7 +535,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
         </button>
       ) : action.status === "done" ? <em className="notice-done">{t("notice.continued")}</em> : null)}
       {action?.kind === "settings" && !readOnly && (
-        <button type="button" className="btn btn-small notice-action" onClick={() => useStore.getState().openAppSettings(action.section as AppSection)}>
+        <button type="button" className="btn btn-small notice-action" onClick={() => action.section === "pages" ? openValidatedFacts() : useStore.getState().openAppSettings(action.section as AppSection)}>
           {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : action.section === "pages" ? <><Icon name="shield" size={13} /> {t("claims.open")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
         </button>
       )}
