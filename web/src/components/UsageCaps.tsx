@@ -6,6 +6,7 @@ import { useStore } from "../store";
 import type { CapMode, CapPeriod, CapStateView, CapUnit, Card, UsageAmount, UsageCapsView } from "../types";
 import { Icon } from "./Icon";
 import { ErrorNote, Loading } from "./ui";
+import { openModelMenu } from "../lib/slashbuiltins";
 
 /*
  * Usage caps (server usagecaps.ts): today and this month per bot and for the account, with each cap's bar; the editor
@@ -267,7 +268,7 @@ export function CapCardView({ card, botId }: { card: Extract<Card, { type: "cap"
           )}
           <div className="card-actions">
             <button type="button" className="btn btn-ghost" disabled={busy !== null} onClick={() => void act("wait")} title={t("caps.waitTitle", { when: resets })}>{t("caps.wait")}</button>
-            <button type="button" className="btn btn-ghost" disabled={busy !== null} onClick={() => useStore.getState().openBotSettings(botId, "general")}>{t("caps.switchModel")}</button>
+            <button type="button" className="btn btn-ghost" disabled={busy !== null} onClick={() => { if (!openModelMenu(botId)) useStore.getState().openBotSettings(botId, "general"); }}>{t("caps.switchModel")}</button>
             <span className="spacer" />
             {card.canRaise && !raising && <button type="button" className="btn" disabled={busy !== null} onClick={() => setRaising(true)}>{t("caps.raise")}</button>}
             {card.held > 0 && <button type="button" className="btn btn-accent" disabled={busy !== null} onClick={() => void act("continue")}>{t(busy === "continue" ? "common.working" : "caps.continue")}</button>}

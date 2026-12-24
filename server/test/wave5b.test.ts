@@ -745,7 +745,7 @@ test("scoped rules: a rule for one routine (or a trigger kind) applies only to t
 });
 
 // ── 13. Memory confidence that grows by itself ──────────────────────────────
-test("memory confidence: mentioned once → confirmed when the user says it again; a contradiction contests it and asks which is right", async () => {
+test("memory confidence: mentioned once → confirmed when the user says it again; a contradiction in their words replaces it, without a card", async () => {
   const b = await fresh("Mémoire", { model: "memo:m" });
   const note = memories.add(b.id, "The user works at SKLUBS.", "learned", { quote: "je travaille chez SKLUBS" });
   assert.equal(note.confidence, "once");
@@ -762,21 +762,18 @@ test("memory confidence: mentioned once → confirmed when the user says it agai
   await consolidate(bots.byId(b.id)!);
   assert.equal(memories.owned(userId, note.id)!.confidence, "confirmed");
   assert.match(buildSystemPrompt(bots.byId(b.id)!, users.byId(userId)!, { connectorNames: [], browser: false, shell: false }), /\(confirmed\) The user works at SKLUBS\./);
-  // A contradiction in the user's own words: contested, and a card asks which is right.
+  // A contradiction in the user's own words: what they said last wins, without a card (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).
   rowStore.append(bots.byId(b.id)!, { kind: "message", role: "user", text: "Au fait, je travaille maintenant chez Acme." });
   memoFacts = [{ text: "The user works at Acme.", quote: "je travaille maintenant chez Acme", contradicts: "The user works at SKLUBS." }];
   await consolidate(bots.byId(b.id)!);
-  assert.equal(memories.owned(userId, note.id)!.status, "contested");
-  const q2 = await until(async () => cards(await rowsOf(b.id), "memory")[0], "memory card");
-  assert.equal((q2.card as any).newText, "The user works at Acme.");
+  assert.equal(memories.owned(userId, note.id)!.status, "archived", "kept in the history, out of use");
+  assert.ok(memories.list(b.id).some((m) => m.text === "The user works at Acme." && m.status === "active"));
+  assert.equal(cards(await rowsOf(b.id), "memory").length, 0, "no card asks the owner");
   // A contradiction quoted from somewhere else (not the user's words) changes nothing.
   memoFacts = [{ text: "The user lives in Lyon.", quote: "il habite à Lyon", contradicts: "The user works at Acme." }];
   await consolidate(bots.byId(b.id)!);
-  assert.equal(cards(await rowsOf(b.id), "memory").length, 1);
-  assert.equal((await call("POST", `/bots/${b.id}/cards/${q2.seq}/memory`, { choice: "new" })).status, 200);
-  assert.equal(memories.owned(userId, note.id)!.status, "archived");
-  const now = memories.list(b.id).find((m) => m.text === "The user works at Acme.")!;
-  assert.equal(now.confidence, "confirmed");
+  assert.ok(memories.list(b.id).some((m) => m.text === "The user works at Acme." && m.status === "active"), "an ungrounded contradiction changes nothing");
+  assert.ok(!memories.list(b.id).some((m) => m.text === "The user lives in Lyon."));
   // The user can confirm a note themselves; a search marks notes as used.
   const other = memories.add(b.id, "The user prefers short emails.", "chat");
   assert.equal((await call("PATCH", `/memories/${other.id}`, { confidence: "confirmed" })).json.memory.confidence, "confirmed");

@@ -199,7 +199,7 @@ test("L25: a message the owner types in the bot's chat also reaches its helper a
   const notes = await until(() => { const n = waitingNotes(helper.id); return n.length ? n : null; }, "relayed note");
   assert.ok(notes[0].text.startsWith(RELAY_PREFIX.replaceAll("{parent}", parent.name)));
   assert.match(notes[0].text, /RELAYED also check the prices/);
-  assert.ok((await notices(bot.id)).some((t) => /Also passed to the helper at work/.test(t)));
+  assert.ok(!(await notices(bot.id)).some((t) => /Also passed to the helper at work/.test(t)), "internal: no notice in the chat");
   interrupt(helper.id);
   await until(() => runningThreads(helper.id).length === 0, "helper stopped");
   await idle(bot.id);

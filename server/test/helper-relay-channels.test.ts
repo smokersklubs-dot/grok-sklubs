@@ -95,7 +95,7 @@ test("L25: the owner's Telegram message also reaches the helper at work", async 
   assert.equal(notes.length, 1);
   assert.ok(notes[0].text.startsWith(prefix));
   const notices = rows.list(botId, bots.byId(botId)!.generation, 200).filter((r) => r.body.kind === "notice" && /Also passed to the helper at work/.test(r.body.text));
-  assert.ok(notices.length >= 1, "the chat says the helper got it");
+  assert.equal(notices.length, 0, "internal: the helper gets it, the chat shows nothing (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
 });
 
 test("L25: a stranger's Telegram message never reaches the helper", async () => {

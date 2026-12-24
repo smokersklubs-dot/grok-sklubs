@@ -7043,6 +7043,7 @@ export const it: PartialDict = {
   "claims.dismiss": "Ignora",
   "claims.done": "Tutte le affermazioni sono state convalidate.",
   "claims.dismissed": "Ignorata.",
+  "proposal.declined": "Ignorato",
   "brand.save": "Salva",
   "brand.clear": "Rimuovi l'identità",
   "brand.clearConfirm": "Rimuoverla?",

@@ -8235,6 +8235,7 @@ export const hi: PartialDict = {
   "claims.dismiss": "नज़रअंदाज़ करें",
   "claims.done": "हर दावा सत्यापित हो गया।",
   "claims.dismissed": "नज़रअंदाज़ किया।",
+  "proposal.declined": "अनदेखा किया",
   "brand.save": "सेव करें",
   "brand.clear": "किट हटाएँ",
   "brand.clearConfirm": "इसे हटाएँ?",

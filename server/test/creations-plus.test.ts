@@ -97,7 +97,7 @@ test("L158: a budget per creation — spend shown, warned at 80 %, told to stop 
   assert.equal(cleared.json.budget, "none");
 });
 
-test("L158: a newer Craft Anything release is announced once per version, never installed; same or older: nothing", async () => {
+test("L158: a newer Craft Anything release is noted once per version (server log, not the chat), never installed; same or older: nothing", async () => {
   assert.equal(pinnedCraftVersion(), "0.6.1");
   assert.equal(compareVersions("v0.6.10", "0.6.9"), 1);
   assert.equal(compareVersions("0.6.1", "v0.6.1"), 0);
@@ -113,12 +113,10 @@ test("L158: a newer Craft Anything release is announced once per version, never 
   const notices = () => rows.list(botId, bot().generation, 200).filter((r) => r.body.kind === "notice" && /Craft Anything/.test(r.body.text)).length;
   const u = await noteCraftUpdate(bot(), 0, fake("v0.7.0"));
   assert.equal(u?.newer, true);
-  assert.equal(notices(), 1);
-  const last = rows.list(botId, bot().generation, 200).filter((r) => r.body.kind === "notice").at(-1)!;
-  assert.match(last.body.kind === "notice" ? last.body.text : "", /0\.7\.0.*0\.6\.1.*rien n'est installé tout seul/);
+  assert.equal(notices(), 0, "administration: nothing in the chat (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
   resetCraftCache();
-  await noteCraftUpdate(bot(), 0, fake("v0.7.0"));
-  assert.equal(notices(), 1, "once per version");
+  assert.equal((await noteCraftUpdate(bot(), 0, fake("v0.7.0")))?.newer, true);
+  assert.equal(notices(), 0);
   resetCraftCache();
   assert.equal(await craftUpdate(fake(null, 404)), null, "no release or an error: no alert");
   resetCraftCache();

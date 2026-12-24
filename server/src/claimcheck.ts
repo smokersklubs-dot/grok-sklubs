@@ -276,13 +276,16 @@ const MARKETING: RegExp[] = [
   rx("\\b(notre|nos|our|unser|unsere|nuestro|nuestra|nuestros|il nostro|la nostra|nosso|nossa)\\s+(marque|produit|produits|gamme|collection|equipe|savoir-faire|service|services|solution|solutions|offre|boutique|atelier|cafe|the|brand|product|products|range|team|store|shop|marke|produkt|marca|producto|prodotto|produto)\\b"),
   rx("\\b(fiche produit|page produit|description produit|product (page|description)|landing page|page d'accueil|slogan|accroche|tagline|baseline|post (linkedin|instagram|facebook)|publication|caption|legende|newsletter|e-?mailing|publicite|annonce|pitch|plaquette|brochure|communique de presse|press release|script (video|de la video)|storyboard|ad copy|banniere)\\b"),
   /(^|\s)#[\p{L}][\p{L}\p{N}_]{2,}/u,
-  /[✨🔥🚀💥🎉⭐️🌟💯✅👉🛒]/u,
 ];
+// Emojis only count together: one ⭐ (GitHub stars, a rating) or ✅ (a task done) is ordinary in an answer, while a post
+// uses several. Two different ones read as marketing.
+const EMOJI = /✨|🔥|🚀|💥|🎉|⭐|🌟|💯|✅|👉|🛒/gu;
 
-/** Whether a text reads as marketing or sales content (at least one cue), or names the brand. */
+/** Whether a text reads as marketing or sales content (at least one cue, or two different emojis), or names the brand. */
 export function looksMarketing(text: string, brand = ""): boolean {
   const n = norm(plainText(text));
   if (MARKETING.some((re) => re.test(n))) return true;
+  if (new Set(n.match(EMOJI) ?? []).size >= 2) return true;
   const b = norm(brand).trim();
   return b.length >= 3 && new RegExp(`(?<![\\p{L}\\p{N}])${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(n);
 }

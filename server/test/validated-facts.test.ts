@@ -103,6 +103,12 @@ test("marketing or not: cues, hashtags, product-page words, the brand's name; HT
   assert.equal(looksMarketing("Le fichier fait 98 % de la taille d'origine."), false);
   assert.equal(looksMarketing("Voici la fiche produit du moulin."), true);
   assert.equal(looksMarketing("Lumen torréfie chaque semaine.", "Lumen"), true);
+  // One emoji is not a cue: a research answer about someone else's repository (« 111 k ⭐ sur GitHub ») is not marketing.
+  const research = "Le dépôt contient 3 565 fichiers (version 0.27.4) :\n- Quickstart avec Node 24 + pnpm 10.33\n- 111 k ⭐ sur GitHub, licence Apache-2.0\nQu'est-ce qui vous intéresse ensuite ?";
+  assert.equal(looksMarketing(research), false);
+  assert.equal(looksMarketing("Tâche terminée ✅"), false);
+  // Several different ones still read as a social post.
+  assert.equal(looksMarketing("Le moulin Lumen est arrivé 🔥 4,8/5 ⭐ sur 2 000 avis 🚀"), true);
   const html = `<html><head><style>.n1{color:red}</style><script>var best = "n°1";</script></head><body><h1>Café&nbsp;Lumen</h1><p>N&deg;1 en <b>France</b></p></body></html>`;
   const text = htmlText(html);
   assert.ok(!text.includes("color") && !text.includes("var best"));
@@ -161,7 +167,7 @@ test("the instructions: nothing for an account without facts nor brand kit; the 
 });
 
 // ── In the bot's work ──
-test("a content tool's marketing claims are flagged (note for the bot, card for the owner), never removed; plain content is not", () => {
+test("a content tool's marketing claims are flagged for the bot (no card for the owner), never removed; plain content is not", () => {
   const bot = bots.create(userId, { name: "Pages pub", autonomy: "balanced" });
   const user = users.byId(userId)!;
   const tools = builtinTools();
@@ -172,12 +178,8 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   assert.match(out.content as string, /^Published at/, "the tool's own result is kept");
   assert.match(out.content as string, /\[Claims check\].*« Découvrez notre café » ?;? ?|\[Claims check\].*n°1 en France/s);
   assert.doesNotMatch(out.content as string, /Garantie 2 ans/, "a validated fact is not flagged");
-  const cards = rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card" && r.body.card.type === "claims");
-  assert.equal(cards.length, 1);
-  const card = (cards[0].body as any).card;
-  assert.equal(card.status, "pending");
-  assert.deepEqual(card.claims.map((c: any) => c.text), ["n°1 en France."]);
-  assert.match(card.where, /Accueil/);
+  // The bot corrects its own text from the note; the owner sees no card (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).
+  assert.equal(rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card").length, 0);
   // The same claim again in this turn: not flagged twice.
   const again = flagClaimsAfterTool(turn, { type: "tool_use", id: "t2", name: "page_edit", input: { name: "accueil", edits: [{ find: "x", replace: "Découvrez notre café, n°1 en France." }] } }, { content: "Edited" });
   assert.equal(again.content, "Edited");
@@ -185,12 +187,9 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   assert.equal(flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t3", name: "file_save", input: { filename: "notes/taille.md", content: "Le fichier fait 98 % de la taille d'origine." } }, { content: "Saved" }).content, "Saved");
   assert.equal(flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t4", name: "web_fetch", input: { url: "https://example.test", content: "N°1 en France, découvrez notre offre" } }, { content: "Page" }).content, "Page");
   assert.equal(flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t5", name: "page_publish", input: { html } }, { content: "Failed", isError: true }).content, "Failed");
-  // A reply that is a post: flagged under the reply.
+  // A reply that is a post: nothing is added under it either.
   flagClaimsInReply({ bot, user, thread: 0, lastText: "Voici ton post :\n\nNotre café est le leader du marché ! Plus de 50 000 clients. #cafe" });
-  const all = rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card" && r.body.card.type === "claims");
-  assert.equal(all.length, 2);
-  assert.equal((all[1].body as any).card.where, "cette réponse");
-  assert.deepEqual((all[1].body as any).card.claims.map((c: any) => c.kinds[0]), ["superlative", "figure"]);
+  assert.equal(rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card").length, 0, "no card under the reply");
   // Switched off: no card, no note.
   factSettings.setCheckClaims(userId, false);
   const off = flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t6", name: "artifact_create", input: { title: "Promo", html: "<p>Découvrez notre offre : la meilleure du marché</p>" } }, { content: "Created" });
@@ -198,19 +197,41 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   factSettings.setCheckClaims(userId, true);
 });
 
-test("fact_propose proposes (with a notice that opens the facts), claims_check lists backed and unbacked claims", async () => {
+test("fact_propose proposes (with Validate / Ignore in the conversation), claims_check lists backed and unbacked claims", async () => {
   const bot = bots.create(userId, { name: "Studio", autonomy: "balanced" });
   const user = users.byId(userId)!;
   const tool = (name: string) => builtinTools().find((t) => t.spec.name === name)!;
   const ctx: any = { bot, user, depth: 0, signal: new AbortController().signal, thread: 0 };
   const out = await tool("fact_propose").run({ text: "Torréfié à Lyon depuis 2012", category: "history", source: "Kbis" }, ctx);
   assert.equal(out.isError, undefined);
-  assert.match(String(out.content), /waits for the owner's validation/);
+  assert.match(String(out.content), /Validate and Ignore buttons/);
   const f = facts.list(userId).find((x) => x.text === "Torréfié à Lyon depuis 2012")!;
   assert.equal(f.status, "proposed");
   const notice = rows.all(bot.id, bot.generation).find((r) => r.body.kind === "notice")!;
-  assert.deepEqual((notice.body as any).action, { kind: "settings", section: "pages" });
+  assert.deepEqual((notice.body as any).action, { kind: "proposal", target: "fact", id: f.id, sectionId: null, status: "pending" }, "answered in place, never a jump to Réglages");
   assert.match((notice.body as any).text, /Studio propose un fait à valider/);
+  // Validated from the conversation (on other proposals: the first one stays pending for the route tests below).
+  const proposeAndFind = async (text: string) => {
+    await tool("fact_propose").run({ text, category: "award" }, ctx);
+    return { row: rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "notice").at(-1)!, fact: facts.list(userId).find((x) => x.text === text)! };
+  };
+  const a = await proposeAndFind("Prix du meilleur torréfacteur de Lyon 2024");
+  assert.deepEqual((a.row.body as any).action, { kind: "proposal", target: "fact", id: a.fact.id, sectionId: null, status: "pending" });
+  const url = `/bots/${bot.id}/rows/${a.row.seq}/proposal`;
+  assert.equal((await call("POST", url, { choice: "accept" }, other)).status, 404, "not another account's bot");
+  assert.equal((await call("POST", url, { choice: "maybe" })).status, 400);
+  const ok = await call("POST", url, { choice: "accept" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(ok.json.row.action.status, "accepted");
+  assert.equal(facts.byId(userId, a.fact.id)!.status, "validated");
+  assert.equal((rows.all(bot.id, bot.generation).find((r) => r.seq === a.row.seq)!.body as any).action.status, "accepted", "kept after a reload");
+  assert.equal((await call("POST", url, { choice: "decline" })).status, 409, "a validated fact is never deleted from the card");
+  assert.equal(facts.byId(userId, a.fact.id)!.status, "validated");
+  facts.remove(userId, a.fact.id);
+  // Ignored from the conversation: the proposal is deleted, nothing waits in the list.
+  const d = await proposeAndFind("Médaille d'or 2025");
+  assert.equal((await call("POST", `/bots/${bot.id}/rows/${d.row.seq}/proposal`, { choice: "decline" })).json.row.action.status, "declined");
+  assert.equal(facts.byId(userId, d.fact.id), null);
   const check = await tool("claims_check").run({ text: "Garantie 2 ans sur les moulins. Le leader français du café." }, ctx);
   assert.match(String(check.content), /BACKED « Garantie 2 ans sur les moulins\. »/);
   assert.match(String(check.content), /NOT VALIDATED « Le leader français du café\. »/);
@@ -249,10 +270,11 @@ test("routes: list, add, validate, retract, delete, switch, check — each accou
   assert.equal((await call("GET", "/facts", undefined, other)).json.facts.length, 0);
 });
 
-test("the card: the owner validates a claim as a fact (with a source), or dismisses it", async () => {
+test("a card already in a conversation still works: the owner validates a claim as a fact (with a source), or dismisses it", async () => {
   const bot = bots.create(userId, { name: "Carte", autonomy: "balanced" });
-  flagClaimsInReply({ bot, user: users.byId(userId)!, thread: 0, lastText: "Voici ta légende Instagram : Nos tasses sont 100 % compostables. Élu café de l'année par Gourmet Mag. #cafe" });
-  const row = rows.all(bot.id, bot.generation).find((r) => r.body.kind === "card")!;
+  // Posted before 22/12/2026, when the card was still shown.
+  const row = rows.append(bot, { kind: "card", card: { type: "claims", sectionId: null, where: "cette réponse", total: 2, status: "pending",
+    claims: [{ text: "Nos tasses sont 100 % compostables.", kinds: ["certification"] }, { text: "Élu café de l'année par Gourmet Mag.", kinds: ["award"] }] } as any });
   const card = (row.body as any).card;
   assert.equal(card.claims.length, 2);
   assert.equal((await call("POST", `/bots/${bot.id}/rows/${row.seq}/claims`, { action: "validate", index: 0 }, other)).status, 404, "not another account's bot");

@@ -135,16 +135,19 @@ test("audit 14: a routine's stop reason is a sentence in the reader's language w
 });
 
 // ── Audit 16: the learning notice without a model ─────────────────────────────────────────────────────────────────
-test("audit 16: the learning-failure notice names the missing model in French, with the remedy, never the raw English", async () => {
+test("audit 16: learning failures go to the server log, in words, never the raw English nor a notice in the chat", async () => {
   resetLearnFails();
   const b = (await call("POST", "/bots", { name: "Apprenti" })).json.bot;
   const bot = bots.byId(b.id)!;
   const err = new Error("No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.");
   for (let i = 1; i < LEARN_FAIL_NOTICE; i++) learnFailed(bot, err);
-  assert.equal(learnFailed(bot, err), true);
-  const notice = rows.list(bot.id, bot.generation, 50).map((r) => r.body).find((x) => x.kind === "notice") as { text: string };
-  assert.match(notice.text, /aucun modèle d'IA n'est branché : branche un modèle dans Réglages → Modèles/);
-  assert.doesNotMatch(notice.text, /ANTHROPIC_API_KEY|No model provider/);
+  const logged: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => { logged.push(a.join(" ")); };
+  try { assert.equal(learnFailed(bot, err), true); } finally { console.warn = warn; }
+  assert.equal(rows.list(bot.id, bot.generation, 50).filter((r) => r.body.kind === "notice").length, 0, "nothing in the chat (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
+  assert.match(logged.join("\n"), /no AI model is connected/);
+  assert.doesNotMatch(logged.join("\n"), /ANTHROPIC_API_KEY|No model provider/);
 });
 
 // ── Audit 3 and 5: API refusals in the caller's language; a full disk said clearly ────────────────────────────────

@@ -8318,6 +8318,7 @@ export const en = {
   "claims.dismiss": "Ignore",
   "claims.done": "Every claim was validated.",
   "claims.dismissed": "Ignored.",
+  "proposal.declined": "Ignored",
   "brand.save": "Save",
   "brand.clear": "Remove the kit",
   "brand.clearConfirm": "Remove it?",

@@ -26,6 +26,9 @@ export type { WorkSummary } from "./skillpassprivacy.js";
 q.run("CREATE TABLE IF NOT EXISTS skill_pass (bot_id TEXT PRIMARY KEY, at INTEGER NOT NULL)");
 
 export const MIN_TOOLS = 5;
+/** The automatic pass after a turn: off since 22/12/2026 (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md). Kept, with its
+ *  privacy rules, for « Apprendre maintenant » and for the tests that switch it on. */
+export const skillPassSwitch = { automatic: false };
 const DAY = 86_400_000;
 const SYSTEM = "You read a finished piece of work by an AI assistant: the person's request and the actions it took. Decide whether the procedure is worth keeping as a reusable skill (a task likely to come back, with several steps on a site or an app, pitfalls or a final check). Answer with JSON only: {\"worth\": false} or {\"worth\": true, \"name\": \"short name\", \"when\": \"when to use it, one line\", \"steps\": \"numbered steps with pitfalls and the final check\", \"example\": \"an example request a person could type to use it\"}. Write in the person's language. Never copy names, addresses, amounts, account numbers or message contents: use placeholders.";
 
@@ -67,6 +70,8 @@ export async function proposeSkillFromWork(bot: BotRecord, work: WorkSummary, o:
 
 /** Turn end (loop.ts): a person's request that took real work, without a skill offered by the bot itself. Never waits. */
 export function maybeProposeSkill(bot: BotRecord, trigger: Trigger, turn: { toolsRun?: number; repeats: Map<string, number>; tainted: boolean; generation?: number; thread?: number; origin?: string }) {
+  // No card the owner did not ask for (AGENTS.md, rule 0): the pass runs only from « Apprendre maintenant » (/apprendre).
+  if (!skillPassSwitch.automatic) return;
   if (trigger.kind !== "user" || trigger.member || trigger.api || trigger.continuation || turn.tainted
     || (turn.origin !== undefined && turn.origin !== "user") || (turn.toolsRun ?? 0) < MIN_TOOLS
     || (turn.generation !== undefined && turn.generation !== bot.generation)

@@ -8320,6 +8320,7 @@ export const fr: Dict = {
   "claims.dismiss": "Ignorer",
   "claims.done": "Toutes les allégations ont été validées.",
   "claims.dismissed": "Ignorée.",
+  "proposal.declined": "Ignoré",
   "brand.save": "Enregistrer",
   "brand.clear": "Retirer la charte",
   "brand.clearConfirm": "La retirer ?",

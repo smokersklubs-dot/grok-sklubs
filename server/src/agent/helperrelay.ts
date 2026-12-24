@@ -41,6 +41,6 @@ export function relayToHelpers(bot: BotRecord, words: string, runningThreads: (b
     steer(h, laneKey(h.id, thread), thread, note, [], async (): Promise<Block[]> => [{ type: "text", text: note }]);
     got.push(h.name);
   }
-  if (got.length) rows.append(bot, { kind: "notice", tone: "info", text: tr(users.localeOf(bot.userId), "Also passed to the helper at work: {names}.", { names: got.join(", ") }) });
+  // Internal: the helpers get the words; nothing is shown in the chat (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).
   return got;
 }

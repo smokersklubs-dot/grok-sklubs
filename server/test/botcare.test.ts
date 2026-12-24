@@ -138,7 +138,7 @@ test("shortcuts: the bot notes one; the owner sees it with its bot; no moment to
 });
 
 // ── 3. Il me manque une capacité ──
-test("capability_gap: a card in the chat, a line for the owner, the same need counted once; nothing goes out", async () => {
+test("capability_gap: listed for the owner in Settings → Team (no notice in the chat), the same need counted once; nothing goes out", async () => {
   const b = await fresh("Agenda");
   const realFetch = globalThis.fetch; let calls = 0;
   globalThis.fetch = (async (...args: Parameters<typeof fetch>) => { calls++; return realFetch(...args); }) as typeof fetch;
@@ -149,9 +149,7 @@ test("capability_gap: a card in the chat, a line for the owner, the same need co
   } finally { globalThis.fetch = realFetch; }
   assert.equal(calls, 0, "no network");
   const all = q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind = 'notice'", b.id).map((x) => JSON.parse(x.body));
-  assert.equal(all.length, 2);
-  assert.match(all[0].text, /Capacité manquante notée pour toi : Lire mon agenda Google/);
-  assert.deepEqual(all[0].action, { kind: "settings", section: "team" });
+  assert.equal(all.length, 0, "no notice the owner did not ask for (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
   const gaps = (await call("GET", "/capability-gaps")).json.items;
   assert.equal(gaps.length, 1);
   assert.equal(gaps[0].times, 2);

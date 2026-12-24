@@ -97,3 +97,13 @@ Ces leçons viennent d'une correction réelle : dictée et appel sur iPhone en p
 7. **Comparer aux maquettes avant de changer un look.** Fournir des captures avant/après aux mêmes données, sur PC et sur téléphone (exemple : PR #366 face aux maquettes Higgsfield). Le propriétaire choisit ; un changement de style n'entre pas sans son accord.
 8. **Dire ce qui n'est pas prouvé.** Un essai simulé n'est pas un essai sur un vrai iPhone. Annoncer séparément ce qui est codé, ce qui est testé hors ligne et ce qui est vérifié sur l'appareil ou en préprod.
 9. **Interaction claire pour un non-développeur.** Un appui commence, un appui finit. Tout enregistrement montre un retour visible (vagues, chrono, ce qui va se passer). Ne jamais imposer de garder le doigt appuyé.
+
+## Actions dans la conversation : une décision se prend sur place · 22 décembre 2026
+
+Demande du propriétaire, après la carte « Allégations à vérifier » : son seul vrai bouton ouvrait Réglages au lieu de valider (PR #371). Vaut pour Claude, Codex et toute autre session.
+
+0. **Pas de carte non demandée.** Une carte ou une notice n'apparaît que si l'utilisateur l'a demandée, ou si elle débloque son travail en cours (une erreur, une limite atteinte). Un bot ne propose pas de lui-même un changement de l'application (thème, réglage, nouvelle fonction) : Grok ou Claude ne le font pas, et un utilisateur non initié s'y perd. Toute carte et toute source de notice sont classées dans `web/scripts/conversation-surfaces-guard.test.mjs` ; plan et décisions : [FIN03-CARTES-NON-DEMANDEES](docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).
+1. **Une décision se prend dans le fil.** Un bouton de carte ou de notice qui demande de valider, accepter, refuser, ignorer ou choisir fait l'action là où il est, avec un retour visible. Il n'envoie ni dans Réglages ni dans les réglages d'un bot.
+2. **Réglages seulement pour une configuration impossible dans le fil** : clé API, paiement ou abonnement, mot de passe, compte à relier, plafond à relever. Le libellé dit où il mène.
+3. **L'action principale ressemble à un bouton.** Ce qui fait l'action ne doit pas être un texte gris pendant qu'un bouton visible fait autre chose.
+4. **Garde automatique** : `web/scripts/conversation-settings-guard.test.mjs` compte chaque saut vers Réglages depuis le fil, côté web et côté notices du serveur. Un saut nouveau fait échouer le test. Une configuration s'ajoute à la liste avec sa raison ; une décision se corrige sur place. `DECISIONS_A_CORRIGER` liste la dette connue et ne peut que diminuer ; elle est vide depuis le 22 décembre 2026 (fait proposé et thème proposé : Valider/Appliquer ou Ignorer dans le fil ; « Changer de modèle » : menu au-dessus de la zone de saisie).

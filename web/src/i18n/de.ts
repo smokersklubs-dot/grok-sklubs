@@ -7043,6 +7043,7 @@ export const de: PartialDict = {
   "claims.dismiss": "Ignorieren",
   "claims.done": "Alle Aussagen wurden bestätigt.",
   "claims.dismissed": "Ignoriert.",
+  "proposal.declined": "Ignoriert",
   "brand.save": "Speichern",
   "brand.clear": "Markenauftritt entfernen",
   "brand.clearConfirm": "Entfernen?",

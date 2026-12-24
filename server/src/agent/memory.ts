@@ -315,14 +315,32 @@ export function parseFacts(answer: string): { text: string; quote: string; contr
   } catch { return null; }
 }
 
-/** The user contradicted a note: it becomes "contested" and a small card asks which is right (once per note). */
-export function askWhichIsRight(bot: BotRecord, old: Memory, newText: string, quote: string, until?: string) {
-  const open = rows.list(bot.id, bot.generation, 200).some((r) => r.body.kind === "card" && r.body.card.type === "memory" && r.body.card.memoryId === old.id && r.body.card.status === "pending");
-  if (open) return;
-  memories.setStatus(old.id, "contested");
-  noteHistory(old.id, bot.id, "status", old.status, "contested", "bot");
-  rows.append(bot, { kind: "card", card: { type: "memory", memoryId: old.id, oldText: old.text, oldUntil: old.until ?? null, newText: clip(newText, 500), until: until ?? old.until ?? null, quote: clip(quote, 300), status: "pending" } }, 0);
-  bots.bumpUnread(bot.id);
+/**
+ * The user's own words contradict a note, and the change was not applied in place earlier (memorymarks.ts updateInPlace).
+ * No card asks the owner (AGENTS.md rule 0; docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md):
+ *  - an ordinary note: what the user said last wins, as Grok or ChatGPT would do. The old note is archived with its history
+ *    (Settings → Memory brings it back);
+ *  - a pinned or sensitive note, or a text the owner removed from memory before: nothing changes, the note is marked
+ *    « contested » (the bot relies on it no more and asks in its reply if it matters; Settings → Memory, « Contestées »).
+ */
+export function askWhichIsRight(bot: BotRecord, old: Memory, newText: string, quote: string, until?: string): "replaced" | "contested" {
+  if (old.pinned || old.category || memoryKeep.buried(bot.id, newText)) {
+    if (old.status !== "contested") {
+      memories.setStatus(old.id, "contested");
+      noteHistory(old.id, bot.id, "status", old.status, "contested", "bot");
+      emit(bot.userId, { type: "memories", botId: bot.id });
+    }
+    return "contested";
+  }
+  q.tx(() => {
+    memories.setStatus(old.id, "archived");
+    noteHistory(old.id, bot.id, "status", old.status, "archived", "bot");
+    const fresh = memories.add(bot.id, clip(newText, 500), "learned", { quote: clip(quote, 300), category: sensitiveCategory(newText) });
+    const keepUntil = until ?? old.until ?? null;
+    if (keepUntil) setMarks(bot.userId, fresh, { until: keepUntil }, "bot");
+  });
+  emit(bot.userId, { type: "memories", botId: bot.id });
+  return "replaced";
 }
 
 // ── Import and export ────────────────────────────────────────────────────────

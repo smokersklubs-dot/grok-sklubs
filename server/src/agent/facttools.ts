@@ -67,7 +67,14 @@ function unsupported(turn: object, bot: BotRecord, text: string): { text: string
 }
 
 const CARD_CLAIMS = 12;
+/**
+ * Off since 22/12/2026: the owner never sees an « Allégations à vérifier » card they did not ask for (AGENTS.md rule 0,
+ * docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md). The check still runs: the bot gets the note and corrects its own text,
+ * and the owner can ask for claims_check. Cards already in a conversation keep working (POST …/claims).
+ */
+export const CLAIMS_CARD = false;
 function postCard(bot: BotRecord, thread: number | undefined, where: string, claims: { text: string; kinds: FactCategory[] }[]) {
+  if (!CLAIMS_CARD) return;
   const card: ClaimsCard = { type: "claims", sectionId: brandSection(bot), where: clip(where, 120), claims: claims.slice(0, CARD_CLAIMS), total: claims.length, status: "pending" };
   rows.append(bot, { kind: "card", card }, thread);
 }
@@ -109,7 +116,7 @@ export const factTools: BuiltinTool[] = [
   {
     spec: {
       name: "fact_propose",
-      description: "Propose a fact for the current project's or workspace's « faits validés » (a certification, a figure, a client reference, an award, a guarantee…) that you want to state in marketing content. You can only PROPOSE: the owner validates it (or not) in Settings → Pages → Validated facts. Until then never present it as true. Give where the proof is (a certificate number, a document, a page) in source.",
+      description: "Propose a fact for the current project's or workspace's « faits validés » (a certification, a figure, a client reference, an award, a guarantee…) that you want to state in marketing content. You can only PROPOSE: the owner validates it (or not) with the buttons shown in this conversation, or later in Settings → Pages → Validated facts. Until then never present it as true. Give where the proof is (a certificate number, a document, a page) in source.",
       inputSchema: obj({
         text: str("The fact in one sentence, exactly as it may be stated, e.g. « Café certifié Agriculture Biologique par Ecocert »"),
         category: { type: "string", enum: [...FACT_CATEGORIES], description: CATEGORY_HELP },
@@ -123,10 +130,10 @@ export const factTools: BuiltinTool[] = [
         if (!created) return { content: `This fact is already in the base, ${fact.status === "validated" ? "validated by the owner: you may state it" : fact.status === "retracted" ? "retracted by the owner: do not state it" : "waiting for the owner's validation"}.`, summary: clip(fact.text, 80) };
         const loc = c.user.locale;
         const text = tr(loc, "{bot} proposes a fact to validate: “{text}”", { bot: c.bot.name, text: clip(fact.text, 200) });
-        rows.append(c.bot, { kind: "notice", tone: "info", text, action: { kind: "settings", section: "pages" } }, c.thread);
+        rows.append(c.bot, { kind: "notice", tone: "info", text, action: { kind: "proposal", target: "fact", id: fact.id, sectionId: brandSection(c.bot), status: "pending" } }, c.thread); // validated or ignored in the conversation
         audit(c.bot.userId, "account", text, c.bot.id);
         emit(c.bot.userId, { type: "pages" }); // the facts list lives in Réglages → Pages
-        return { content: "Proposed. It waits for the owner's validation (Settings → Pages → Validated facts): do not state it as true until then.", summary: clip(fact.text, 80) };
+        return { content: "Proposed. The owner sees it in this conversation with Validate and Ignore buttons: do not state it as true until they validate it.", summary: clip(fact.text, 80) };
       } catch (e) {
         if (e instanceof FactError) return { content: e.message, isError: true };
         throw e;

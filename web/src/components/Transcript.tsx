@@ -4,6 +4,7 @@ import { ChatReportExport } from "./ReportExport";
 import { QueuedNotes } from "./QueuedNotes"; import { PlannedWaits } from "./PlannedWaits";
 import { RelayEventRow } from "./RelayEventRow"; import { ownWordsOf } from "../../../server/src/clientshared/newworkwords";
 import { api, enc, errText } from "../api";
+import { ProposalNoticeActions } from "./ProposalNotice";
 import { t, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Thread } from "../store";
 import { REACTIONS, type ActivityKind, type Attachment, type Bot, type Live, type Origin, type Reaction, type ReactionEmoji, type Row, type RowBody } from "../types";
@@ -538,6 +539,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
           {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : action.section === "pages" ? <><Icon name="shield" size={13} /> {t("claims.open")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
         </button>
       )}
+      {action?.kind === "proposal" && <ProposalNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
       {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} guest={guest} />}
       {action?.kind === "watch" && <WatchNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
       {action?.kind === "sublimit" && <SubLimitNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
