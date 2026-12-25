@@ -3663,4 +3663,6 @@ export const hi: Record<string, string> = {
   "That person is not in this workspace.": "यह व्यक्ति इस स्पेस में नहीं है।",
   "That is a lot of items for one day: wait a little.": "एक दिन के लिए बहुत सारी प्रविष्टियाँ हैं: थोड़ा रुकें।",
   "This workspace already has as many sharing rules as it can keep.": "इस स्पेस में साझा करने के नियम पहले ही अधिकतम हैं।",
+  "Checking a quote": "कोटेशन जाँचता है",
+  "Converting a time": "समय बदलता है",
 };

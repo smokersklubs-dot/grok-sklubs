@@ -3526,4 +3526,6 @@ export const it: Record<string, string> = {
   "That person is not in this workspace.": "Questa persona non è in questo spazio.",
   "That is a lot of items for one day: wait a little.": "Sono molti elementi per un giorno: aspetta un po'.",
   "This workspace already has as many sharing rules as it can keep.": "Questo spazio ha già tutte le regole di condivisione che può conservare.",
+  "Checking a quote": "Controlla un preventivo",
+  "Converting a time": "Converte un orario",
 };

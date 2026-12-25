@@ -3663,4 +3663,6 @@ export const ar: Record<string, string> = {
   "That person is not in this workspace.": "هذا الشخص ليس في هذه المساحة.",
   "That is a lot of items for one day: wait a little.": "عدد العناصر كبير ليوم واحد: انتظر قليلًا.",
   "This workspace already has as many sharing rules as it can keep.": "بلغت هذه المساحة الحد الأقصى من قواعد المشاركة.",
+  "Checking a quote": "يراجع عرض سعر",
+  "Converting a time": "يحوّل التوقيت",
 };

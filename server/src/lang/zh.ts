@@ -3526,4 +3526,6 @@ export const zh: Record<string, string> = {
   "That person is not in this workspace.": "此人不在这个空间里。",
   "That is a lot of items for one day: wait a little.": "一天内条目太多：请稍等。",
   "This workspace already has as many sharing rules as it can keep.": "这个空间的共享规则已达上限。",
+  "Checking a quote": "核对报价",
+  "Converting a time": "换算时间",
 };

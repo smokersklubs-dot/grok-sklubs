@@ -18,4 +18,6 @@ export const PARTNER_FR: Record<string, string> = {
   "That person is not in this workspace.": "Cette personne n'est pas dans cet espace.",
   "That is a lot of items for one day: wait a little.": "Cela fait beaucoup d'éléments pour une journée : attends un peu.",
   "This workspace already has as many sharing rules as it can keep.": "Cet espace a déjà autant de règles de partage qu'il peut en garder.",
+  "Checking a quote": "Vérifie un devis",
+  "Converting a time": "Convertit une heure",
 };

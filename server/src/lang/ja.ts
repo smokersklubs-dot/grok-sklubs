@@ -3663,4 +3663,6 @@ export const ja: Record<string, string> = {
   "That person is not in this workspace.": "その人はこのスペースにいません。",
   "That is a lot of items for one day: wait a little.": "1日に共有する項目が多すぎます。少し待ってください。",
   "This workspace already has as many sharing rules as it can keep.": "このスペースの共有ルールは上限に達しています。",
+  "Checking a quote": "見積もりを確認",
+  "Converting a time": "時刻を換算",
 };
