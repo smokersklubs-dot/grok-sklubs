@@ -1,5 +1,9 @@
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: Record<string, string> = {
+  "Job does not exist.": "बैकग्राउंड टास्क मौजूद नहीं है।",
+  "Select Claude Code, Codex or OpenCode.": "Claude Code, Codex या OpenCode चुनें।",
+  "Select an authorized SSH profile.": "अनुमति प्राप्त SSH प्रोफ़ाइल चुनें।",
+  "Coding CLI is not installed or available in this computer. Install the official CLI in your sandbox first.": "इस कंप्यूटर पर कोडिंग CLI इंस्टॉल नहीं है या उपलब्ध नहीं है। पहले अपने अलग-थलग सैंडबॉक्स में आधिकारिक CLI इंस्टॉल करें।",
   "Too many attempts. Wait a few minutes and try again.": "बहुत ज़्यादा कोशिशें। कुछ मिनट रुकें और फिर से कोशिश करें।",
   "This account has no payment request waiting for a check.": "इस अकाउंट में जाँच के लिए कोई भुगतान अनुरोध नहीं है।",
   "This payment request is too recent to conclude. Check again in ten minutes.": "यह भुगतान अनुरोध नतीजे के लिए बहुत नया है। दस मिनट बाद फिर से जाँचें।",

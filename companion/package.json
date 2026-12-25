@@ -32,10 +32,13 @@
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win:zip": "electron-builder --win zip --publish never",
-    "icons": "electron scripts/make-icons.js"
+    "icons": "electron scripts/make-icons.js",
+    "postinstall": "node scripts/patch-plist-interop.cjs && node scripts/patch-node-pty-cleanup.cjs"
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "ws": "8.23.2"
   },
   "devDependencies": {
@@ -51,7 +54,8 @@
     },
     "app-builder-lib": {
       "semver": "7.8.6"
-    }
+    },
+    "plist": "5.0.1"
   },
   "desktopName": "sklubot.desktop",
   "build": {
@@ -72,7 +76,8 @@
     },
     "asar": {
       "unpack": [
-        "node_modules/@jitsi/robotjs/**"
+        "node_modules/@jitsi/robotjs/**",
+        "node_modules/node-pty/**"
       ]
     },
     "nativeModules": {
@@ -183,5 +188,8 @@
       "title": "Sklubot"
     },
     "publish": null
+  },
+  "optionalDependencies": {
+    "node-pty": "1.1.0"
   }
 }

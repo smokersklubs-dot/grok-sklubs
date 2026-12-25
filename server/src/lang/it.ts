@@ -1,5 +1,9 @@
 /** Testi in italiano (dare del tu, come in francese). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Record<string, string> = {
+  "Job does not exist.": "Il processo in background non esiste.",
+  "Select Claude Code, Codex or OpenCode.": "Seleziona Claude Code, Codex o OpenCode.",
+  "Select an authorized SSH profile.": "Seleziona un profilo SSH autorizzato.",
+  "Coding CLI is not installed or available in this computer. Install the official CLI in your sandbox first.": "Lo strumento di programmazione da riga di comando non è installato o disponibile su questo computer. Installa prima lo strumento ufficiale nella tua sandbox.",
   "Mission “{title}”: entrusted to me, starting…": "Missione «{title}»: affidata a me, inizio…",
   "Mission “{title}”": "Missione «{title}»",
   "Artifact not found.": "Creazione non trovata.",

@@ -36,7 +36,7 @@ import { watchOutput, watchProgress } from "./watch.js";
 export interface AcpAgent { label: string; provider: string; command: string[]; install: string }
 /** The ACP agents Sklubot knows how to launch (commands checked against each tool's ACP documentation). */
 export const ACP_AGENTS: Record<string, AcpAgent> = {
-  opencode: { label: "OpenCode", provider: "OpenCode (ACP)", command: ["opencode", "acp"], install: "npm i -g opencode-ai" },
+  opencode: { label: "OpenCode", provider: "OpenCode (ACP)", command: ["opencode", "acp"], install: "npm i -g opencode-ai@1.19.6" },
   gemini: { label: "Gemini", provider: "Gemini (ACP)", command: ["gemini", "--acp"], install: "npm i -g @google/gemini-cli" },
   copilot: { label: "Copilot", provider: "Copilot (ACP)", command: ["copilot", "--acp", "--stdio"], install: "npm i -g @github/copilot" },
 };

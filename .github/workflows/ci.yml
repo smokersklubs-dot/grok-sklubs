@@ -18,6 +18,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  terminal-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: bash scripts/ci/docker-hub-mirror.sh
+      - run: npm ci
+      - name: Build the native personal desktop
+        run: |
+          npm run computer:build || { sleep 30; npm run computer:build; } || {
+            docker build -t sklubot-desktop --build-arg BASE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim docker/desktop
+          }
+      - name: Verify the installed OpenCode CLI and its actual ACP transport offline
+        run: |
+          docker run --rm --network none --entrypoint sh sklubot-desktop -c 'test "$(opencode --version)" = 1.19.6'
+          docker run --rm --network none -i --entrypoint node sklubot-desktop --input-type=module < scripts/ci/opencode-acp.mjs
+      - name: Real API, personal Docker, tmux and owner isolation; no skips
+        working-directory: server
+        env:
+          SKLUBOT_REQUIRE_DOCKER: '1'
+        run: npx --no-install tsx --test --test-timeout=180000 test/native-terminal*.test.ts test/terminal*.test.ts test/developer-studio.test.ts
+      - name: Web reconnect never replays input
+        run: node --test web/scripts/native-terminal-stream.test.mjs
+
   security-audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

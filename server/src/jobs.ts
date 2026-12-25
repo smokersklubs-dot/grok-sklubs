@@ -2,7 +2,9 @@ import { config } from "./config.js";
 import { q } from "./db.js";
 import { jobMaxMsOf } from "./freeshare.js";
 import { tr } from "./i18n.js";
-import { computerReady, containerName, docker, holdMachine, onComputerStopping } from "./linux.js";
+import { computerReady, containerName, docker, holdMachine, onComputerStopping, withPersonalTerminalComputer } from "./linux.js";
+import { workspaceOf } from "./computer.js";
+import { terminalDisplay } from "./competitor/terminal-display.js";
 import type { BotJob } from "./shared.js";
 import { bots, clip, newId, now, paused, users } from "./store.js";
 
@@ -152,6 +154,25 @@ export function parseRead(raw: string): { exit: number | null; size: number; tai
 async function readJob(name: string, id: string, bytes: number) {
   const r = await docker(["exec", name, "sh", "-c", READ_SCRIPT, "sh", id, String(bytes)], { timeoutMs: 15_000, maxBytes: bytes + 4096 });
   return parseRead(r.stdout.toString("utf8"));
+}
+
+/** Read-only owner observation. No wake, no job status/notification update, no execution or replay.
+ * Log stays on the personal computer; bounded plain output remains untrusted text. */
+export async function ownerJobOutput(bot:{id:string;userId:string},id:string):Promise<{job:BotJob;available:boolean;output:string;size:number}|null> {
+  if(!/^j[a-f0-9]{10}$/.test(id))return null;
+  const row=jobs.row(id);
+  if(!row||row.bot_id!==bot.id||row.user_id!==bot.userId)return null;
+  const job=toJob(row);
+  const unavailable={job,available:false,output:"",size:0};
+  try {
+    const read=await withPersonalTerminalComputer(bot.id,bot.userId,workspaceOf(bot.id),false,async name=>{
+      const r=await docker(["exec",name,"sh","-c",`d=${JOBS_DIR}; [ -f "$d/$1.log" ] || exit 2; ${READ_SCRIPT}`,"sh",id,String(OUTPUT_TAIL)],{timeoutMs:10000,maxBytes:OUTPUT_TAIL+4096});
+      if(r.code!==0||r.timedOut)return null;
+      return parseRead(r.stdout.toString("utf8"));
+    });
+    if(!read)return unavailable;
+    return {job:jobs.byId(id)??job,available:true,output:terminalDisplay(read.tail).plain,size:read.size};
+  }catch{return unavailable;}
 }
 
 /** What a job looks like to the model: status, exit code, run time and the end of its output. */

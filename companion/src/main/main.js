@@ -31,6 +31,7 @@ const { createAccessibilityCaps } = require('./capabilities/accessibility');
 const i18n = require('./i18n');
 const { AppSettings } = require('./app-settings');
 const { createAppShell } = require('./app-window');
+const {closeOwnerTerminals}=require('./owner-terminal-window');
 const { migrateRelaisDir } = require('./desktop-core');
 const { createKeepAwake } = require('./keep-awake');
 const { createAutoLink, waitForCode, originOf } = require('./auto-link');
@@ -268,7 +269,7 @@ app.on('window-all-closed', () => {
 });
 // macOS: a click on the Dock icon reopens the window.
 app.on('activate', () => { if (appShell) appShell.show(); });
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; closeOwnerTerminals(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 
 function quit() {

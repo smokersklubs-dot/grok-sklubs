@@ -1,5 +1,9 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
+  "Job does not exist.": "后台任务不存在。",
+  "Select Claude Code, Codex or OpenCode.": "请选择 Claude Code、Codex 或 OpenCode。",
+  "Select an authorized SSH profile.": "请选择已获授权的 SSH 配置。",
+  "Coding CLI is not installed or available in this computer. Install the official CLI in your sandbox first.": "此计算机未安装编程命令行工具，或该工具不可用。请先在你的沙盒中安装官方命令行工具。",
   "Mission “{title}”: entrusted to me, starting…": "任务“{title}”：已交给我，开始执行…",
   "Mission “{title}”": "任务“{title}”",
   "Artifact not found.": "找不到作品。",
