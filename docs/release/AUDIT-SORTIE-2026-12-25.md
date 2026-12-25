@@ -68,3 +68,14 @@ Cette branche a 270 commits de retard sur `main`.
 4. **Décider des 10 PR ouvertes**, puis figer un commit candidat avec une CI entièrement verte, `security-audit` compris.
 5. **Déployer ce candidat** en préproduction, puis en production, et reprendre PLAN-100 à la phase 1 (décisions du
    propriétaire : tarifs, comptes Paddle, Play, Apple, certificats).
+
+## Suite du 25/12 : G01 corrigé sur la branche, pas encore dans `main`
+
+`mobile/package.json` force `domutils` en `4.1.2` (première série sans les six avis GHSA). `npm audit` du mobile :
+0 vulnérabilité. `npm run qa` du mobile : 36 suites Jest, 222 tests réussis, puis 15, 7 et 3 tests Node réussis.
+
+Limite connue : `css-select` 5.2.2 ne fonctionne plus avec son adaptateur par défaut sous `domutils` 4. Seul
+`react-native-svg` l'utilise, toujours avec son propre adaptateur (`src/css/css.tsx`), et ce cas a été essayé à la main.
+L'application n'appelle ni `SvgCss` ni `SvgXml`. Aucun essai sur un vrai téléphone.
+
+La porte G01 ne repasse à PARTIEL qu'une fois ce correctif fusionné et `security-audit` vert sur `main`.
