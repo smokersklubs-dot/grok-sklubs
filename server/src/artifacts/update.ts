@@ -13,6 +13,8 @@ import { linkTurnObject } from "../agent/missionlinks.js"; // §7 automatic link
 import { invalidInput, validate } from "./schema.js";
 import { artifactUpdateSchema, toolSchema } from "./schemas.js";
 import { changedPage, pageUnchanged } from "./revision.js";
+import { db } from "../db.js";
+import { savedDataNote } from "./data-store.js";
 
 /**
  * P0-3 — artifact_update: several files of an artifact changed in ONE new version; the files not listed stay exactly
@@ -97,8 +99,10 @@ export const artifactUpdateTool: BuiltinTool = {
     const kept = html !== before ? checkNothingLost(c, { token: page.token, title: page.title, path: rel }, { html: before, files: beforeFiles }, html) : "";
     const untouched = [HTML, ...next.map((f) => f.file)].filter((f) => !touched.includes(f) && (f === HTML || files.has(f)));
     const now = pageVersions.list(c.bot.id, rel)[0];
+    // ART-11: saved data outlives the code; say so at once if the new code no longer names a collection that holds entries.
+    const dataNote = savedDataNote(db, page.token, [html, ...next.map((f) => f.content)]);
     return withPageCheck({
-      content: `Updated ${touched.join(", ")} in one new version (version id ${now?.id}). Unchanged: ${untouched.length ? untouched.join(", ") : "nothing else"}. The previous version is kept (${pageLimits(c.user.id).versions} versions at most).${credits ? creditsNote(credits) : ""}${blockedSourcesNote(c.bot.id, rel, html, next)}${kept ? `\n\n${kept}` : ""}`,
+      content: `Updated ${touched.join(", ")} in one new version (version id ${now?.id}). Unchanged: ${untouched.length ? untouched.join(", ") : "nothing else"}. The previous version is kept (${pageLimits(c.user.id).versions} versions at most).${credits ? creditsNote(credits) : ""}${blockedSourcesNote(c.bot.id, rel, html, next)}${dataNote}${kept ? `\n\n${kept}` : ""}`,
       summary: `${page.title} · ${touched.length}`,
     }, c, html, next.map((f) => ({ path: f.file, content: f.content })));
   },

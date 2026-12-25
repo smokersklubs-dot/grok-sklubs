@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { validTerminalId } from "./terminal-protocol.js";
+import { rollback } from "../sqltx.js";
 
 type Owner = {id:string;userId:string};
 type Action = "list"|"create"|"capture"|"input"|"close";
@@ -15,7 +16,7 @@ export function terminalRegistry(db:DatabaseSync) {
   function transaction<T>(fn:()=>T):T {
     db.exec("BEGIN IMMEDIATE");
     try {const value=fn();db.exec("COMMIT");return value;}
-    catch(e){db.exec("ROLLBACK");throw e;}
+    catch(e){rollback(db);throw e;}
   }
   function acquire(owner:Owner,action:Action):string|null {
     const token=randomUUID();

@@ -14,9 +14,11 @@ import { Vad, wavDurationMs, wavOf } from "./vad.js";
 import { sttFor, ttsFor, usesPrivateVoice, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
-import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
+import { ACK_AFTER_MS, callPhrases, amendedAnswer, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 import { SpeechQueue } from "./speechqueue.js";
+import { CLOSE_TOO_MANY_CALLS, takeCallSlot } from "./callslots.js";
+import { latencyLine, TurnTimer, type TurnLatency } from "./latency.js";
 import { voiceBudgetBlock } from "./budget.js";
 import { cancelPendingStarts, listDevices, stopSession } from "../relay.js";
 import { stopCommand } from "../agent/stopcommand.js";
@@ -39,7 +41,7 @@ import { previewSpokenTarget } from "../relay-scene.js";
  *                   text  {"type":"played","id":N} · {"type":"interrupt"} · {"type":"mute","on":bool} · {"type":"bye"}
  *  server → client  text  {"type":"ready","callId","stt","tts","voice"?} · {"type":"vad","speaking":bool} · {"type":"partial","text"}
  *                         {"type":"final","text"} · {"type":"barge_in"} · {"type":"audio","id","text","mime","ms"} (followed by
- *                         one binary message: the WAV) · {"type":"error","message"}
+ *                         one binary message: the WAV) · {"type":"notice","key"} (a web i18n key: call.sttFailed, call.ttsFailed…)
  */
 
 export const VOICE_PATH = /^\/api\/voice\/([\w-]{1,80})$/;
@@ -86,8 +88,39 @@ export function takeSentences(buf: string, final: boolean): { sentences: string[
   return { sentences, rest: final ? "" : rest.replace(/^\s+/, "") };
 }
 
+/** The first clause of `buf` once it is at least `min` characters long (cut at « , » or « — »), and what follows. */
+export function firstClause(buf: string, min = 40): { piece: string; rest: string } | null {
+  for (const m of buf.matchAll(/(,|\s[—–])\s/g)) {
+    if (m.index! < min) continue;
+    return { piece: buf.slice(0, m.index! + (m[1] === "," ? 1 : 0)).trim(), rest: buf.slice(m.index! + m[0].length) };
+  }
+  return null;
+}
+
+/**
+ * The call's acknowledgements are always the same few words: with a whole-file voice (Piper…) each is synthesized once per
+ * call, then replayed, so it no longer takes the voice's CPU from the answer's first sentence. Streaming voices are unchanged.
+ */
+export function rememberAcks(tts: Tts, phrases?: CallPhrases): Tts {
+  const acks = new Set(phrases ? [0, 1, 2, 3, 4, 5].map((n) => phrases.ack(n)) : []);
+  if (!acks.size || tts.stream) return tts;
+  const memo = new Map<string, Promise<Buffer>>();
+  return (text, signal) => {
+    if (!acks.has(text)) return tts(text, signal);
+    let wav = memo.get(text);
+    if (!wav) {
+      wav = tts(text, signal);
+      memo.set(text, wav);
+      wav.catch(() => { if (memo.get(text) === wav) memo.delete(text); });
+    }
+    return wav;
+  };
+}
+
 export interface SessionDeps {
   send(data: string | Buffer): void;
+  /** A measured turn (voice/latency.ts): logged by the transport. */
+  latency?(t: TurnLatency): void;
   stt: Stt;
   tts: Tts;
   /** Posts what the user said to the bot. */
@@ -116,8 +149,8 @@ export interface SessionDeps {
   decide?(approvalId: string, allow: boolean): void;
 }
 
-/** An approval card the call is waiting on: `voice`: it may be answered by voice; `tries`: unclear answers so far. */
-interface PendingApproval { id: string; voice: boolean; tries: number; announcement?: string }
+/** An approval card the call is waiting on: `voice`: it may be answered by voice; `tries`: unclear answers so far. `question`: a question card, answered by the next words like any message. */
+interface PendingApproval { id: string; voice: boolean; tries: number; announcement?: string; question?: boolean }
 
 export interface TranscriptLine { role: "user" | "assistant"; text: string }
 
@@ -139,10 +172,13 @@ export class VoiceSession {
   private partialTimer: ReturnType<typeof setInterval> | null = null;
   private previewRequest?: AbortController;
   private utterance = 0;
-  // Owner STT can complete out of order. An earlier final may still be a Stop.
+  // STT can complete out of order. On the owner's call an earlier final may still be a Stop.
   private readonly pendingFinals = new Set<number>();
-  private heldFinal?: { text: string; approval: PendingApproval | null };
+  /** The words of each segment of the sentence being said (a pause cuts it), joined once every segment is transcribed. */
+  private readonly heldFinals = new Map<number, { text: string; approval: PendingApproval | null }>();
   private failedFinal = false;
+  /** Gives up the segments of the current group still waiting for the speech service (voice/sttqueue.ts). */
+  private finalsGroup = new AbortController();
   private finalDeadline?: ReturnType<typeof setTimeout>;
   closed = false;
   bargeIns = 0;
@@ -154,10 +190,15 @@ export class VoiceSession {
   /** Per assistant row: sentences and characters already read (a long answer stops after SPOKEN_SENTENCES). */
   private spoken = new Map<number, { n: number; chars: number }>();
   approval: PendingApproval | null = null;
+  /** Question cards already said out loud. */
+  private readonly asked = new Set<string>();
   private approvalAtStart: PendingApproval | null = null;
+  /** Latency of each turn, step by step (voice/latency.ts). */
+  readonly timer: TurnTimer;
 
   constructor(private d: SessionDeps) {
-    this.speech = new SpeechQueue(d.tts, {
+    this.timer = new TurnTimer((t) => { this.json({ type: "latency", ...t }); d.latency?.(t); });
+    this.speech = new SpeechQueue(rememberAcks(d.tts, d.phrases), {
       audio: (id, wav, text) => {
         const epoch = this.epoch;
         // A streamed sentence carries its caption only once. Subsequent WAVs retain the existing audio/id protocol.
@@ -166,9 +207,10 @@ export class VoiceSession {
           if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
         }
         this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
+        if (this.awaitingReply && epoch === this.epoch) this.timer.mark("firstAudio");
         if (!this.closed && epoch === this.epoch) this.d.send(wav);
       },
-      error: (err) => this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` }),
+      error: (err) => this.notice("call.ttsFailed", `text-to-speech: ${(err as Error).message}`),
     });
   }
 
@@ -185,17 +227,21 @@ export class VoiceSession {
   }
 
   private json(o: Record<string, unknown>) { if (!this.closed) this.d.send(JSON.stringify(o)); }
+  /** A call problem the user can act on: a translated key for the screen (web lib/voice.ts), the details in the server log. */
+  private notice(key: "call.sttFailed" | "call.sttOverlap" | "call.ttsFailed", detail: string) {
+    console.warn(`voice call: ${detail}`);
+    this.json({ type: "notice", key });
+  }
 
   onAudio(pcm: Int16Array) {
     if (this.closed || this.muted) return;
-    // While the bot talks, the user must speak longer to cut it off (its own echo, a cough).
-    this.vad.setStartMs(this.speaking ? this.d.bargeIn.minSpeechMs : 100);
+    // While the bot talks or works on the answer, the user must speak longer to cut it off (its own echo, a cough, a click).
+    this.vad.setStartMs(this.speaking || (this.awaitingReply && this.d.botBusy()) ? this.d.bargeIn.minSpeechMs : 100);
     for (const e of this.vad.push(pcm)) {
       if (e.type === "start") {
         this.utterance++;
         // A spoken answer must refer to the same question from speech onset through final STT.
         this.approvalAtStart = this.approval?.announcement ? null : this.approval;
-        this.heldFinal = undefined;
         this.json({ type: "vad", speaking: true });
         if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) {
           // Don't cancel work on a syllable or discard an unresolved Stop. Only a streamed answer
@@ -208,7 +254,8 @@ export class VoiceSession {
       } else {
         this.stopPartials();
         this.json({ type: "vad", speaking: false });
-        if (e.ms >= MIN_UTTERANCE_MS) void this.transcribe(e.audio, this.approvalAtStart);
+        if (e.ms >= MIN_UTTERANCE_MS) { this.timer.speechEnded(); void this.transcribe(e.audio, this.approvalAtStart); }
+        else this.releaseFinals();
         this.approvalAtStart = null;
       }
     }
@@ -223,6 +270,7 @@ export class VoiceSession {
     for (const seq of this.cursor.keys()) this.silenced.add(seq);
     this.cursor.clear(); this.buffers.clear(); this.spoken.clear();
     this.json({ type: "barge_in" });
+    this.timer.abandon();
     if (interrupt && this.d.botBusy()) this.d.interrupt();
     this.awaitingReply = false;
   }
@@ -247,23 +295,24 @@ export class VoiceSession {
 
   private startPartials() {
     if (!this.d.partials || this.partialTimer) return;
+    const fast = process.env.SKLUBOT_FAST_VOICE_STT === "1";
     this.partialTimer = setInterval(() => {
       if (this.previewRequest || this.pendingFinals.size || !this.vad.isSpeaking) return;
       const audio = this.vad.current();
       if (audio.length < SAMPLE_RATE * 0.8) return;
       // Aborting HTTP cannot preempt a decode already running in whisper.cpp.
-      // During a pause reserve that worker for the final instead of queuing a duplicate.
-      if (process.env.SKLUBOT_FAST_VOICE_STT === "1" &&
-          (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 4)) return;
+      // During a pause reserve that worker for the final instead of queuing a duplicate. Fast mode also keeps each
+      // preview short (≤ 2.5 s of audio, every 2 s), so the final never waits long behind one.
+      if (fast && (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 2.5)) return;
       const request = this.previewRequest = new AbortController();
       const epoch = this.epoch, utterance = this.utterance;
-      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
+      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal, true).then((text) => {
         if (request.signal.aborted || !text || this.closed || this.muted || epoch !== this.epoch || this.utterance !== utterance || !this.vad.isSpeaking) return;
         const partial = text.slice(-1024);
         this.json({ type: "partial", text: partial });
         this.d.onPartial?.(partial);
       }, () => {}).finally(() => { if (this.previewRequest === request) this.previewRequest = undefined; });
-    }, 1000);
+    }, fast ? 2000 : 1000);
   }
   private stopPartials() {
     if (this.partialTimer) clearInterval(this.partialTimer);
@@ -275,15 +324,24 @@ export class VoiceSession {
 
   private discardFinals() {
     this.pendingFinals.clear();
-    this.heldFinal = undefined;
+    this.heldFinals.clear();
     this.failedFinal = false;
+    this.finalsGroup.abort();
+    this.finalsGroup = new AbortController();
     clearTimeout(this.finalDeadline);
     this.finalDeadline = undefined;
   }
 
+  /**
+   * An earlier segment could not be checked (empty, late or too many): the words held with it are not released, since it
+   * may have been a Stop. Only that group is dropped. The microphone keeps listening (the sentence in progress is not
+   * cut) and nothing is sent as a barge-in: the user did not talk over the bot.
+   */
   private invalidOverlap() {
-    this.stopTurn();
-    this.json({ type: "error", message: "speech-to-text: overlapping speech could not be verified" });
+    const lost = this.pendingFinals.size > 0 || this.heldFinals.size > 0;
+    this.discardFinals();
+    this.stopPartials();
+    if (lost) this.notice("call.sttOverlap", "speech-to-text: overlapping speech could not be verified");
   }
 
   private async transcribe(audio: Int16Array, approval: PendingApproval | null) {
@@ -294,37 +352,57 @@ export class VoiceSession {
       // Match the realtime call's bound on unresolved earlier utterances.
       if (this.pendingFinals.size > 8) { this.invalidOverlap(); return; }
       if (this.pendingFinals.size) this.finalDeadline ??= setTimeout(() => this.invalidOverlap(), 12_000);
-      this.pendingFinals.add(utterance);
     }
+    this.pendingFinals.add(utterance);
     let text = "";
-    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); }
+    const group = this.finalsGroup.signal;
+    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE), AbortSignal.any([group, AbortSignal.timeout(30_000)]))).trim(); this.timer.mark("stt"); }
     catch (err) {
+      if (group.aborted) return; // given up with its group (Stop, mute, too late): already said, or nothing to say
       if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
-      else if (!current()) return;
-      this.json({ type: "error", message: `speech-to-text: ${(err as Error).message}` });
+      else if (!current()) {
+        // A member's superseded segment is simply dropped: it must not stay pending and hold back every later sentence.
+        if (!owner && this.pendingFinals.delete(utterance)) this.releaseFinals();
+        return;
+      }
+      this.notice("call.sttFailed", `speech-to-text: ${(err as Error).message}`);
     }
     // Mute, close and explicit Stop retire the whole group, even after unmute.
-    if (owner && !this.pendingFinals.delete(utterance)) return;
+    if (!this.pendingFinals.delete(utterance)) return;
+    // whisper.cpp decodes one segment at a time: the deadline covers the next decode, not the whole queue.
+    if (owner) {
+      clearTimeout(this.finalDeadline);
+      this.finalDeadline = this.pendingFinals.size ? setTimeout(() => this.invalidOverlap(), 12_000) : undefined;
+    }
     // Whisper's usual hallucinations on silence or noise are not words.
     if (/^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) text = "";
     if (!owner) {
-      if (text && current()) this.acceptFinal(text, approval);
+      if (text) this.heldFinals.set(utterance, { text, approval });
+      this.releaseFinals();
       return;
     }
     // A confirmed Stop alone may preempt newer speech. Check access again via
     // the same owner callback, without publishing any superseded transcript.
     if (stopCommand(text)) {
-      if (current()) this.acceptFinal(text, approval);
+      if (current()) { this.discardFinals(); this.acceptFinal(text, approval); }
       else if (this.d.onUserTranscript?.(text)) this.stopTurn();
       else this.discardFinals();
       return;
     }
     if (!text && !current() && !this.failedFinal) { this.invalidOverlap(); return; }
-    if (text && current()) this.heldFinal = { text, approval };
-    if (this.pendingFinals.size) return;
-    const latest = !this.failedFinal && this.heldFinal;
+    if (text) this.heldFinals.set(utterance, { text, approval });
+    this.releaseFinals();
+  }
+
+  /**
+   * A pause in the middle of a sentence cuts it into segments: once none is still being said or transcribed, their words
+   * go to the bot together, in the order spoken (the card of the latest one decides a yes / no). A failed STT drops them.
+   */
+  private releaseFinals() {
+    if (this.pendingFinals.size || this.vad.isSpeaking) return;
+    const held = this.failedFinal ? [] : [...this.heldFinals].sort((a, b) => a[0] - b[0]).map(([, h]) => h);
     this.discardFinals();
-    if (latest) this.acceptFinal(latest.text, latest.approval);
+    if (held.length) this.acceptFinal(held.map((h) => h.text).join(" "), held[held.length - 1].approval);
   }
 
   private acceptFinal(text: string, approval: PendingApproval | null) {
@@ -335,6 +413,7 @@ export class VoiceSession {
     if (approval !== this.approval) {
       if (clearYesNo(text)) return;
     } else if (this.answerApproval(text)) return;
+    if (this.approval?.question) this.approval = null; // these words are the answer: the bot works again
     this.awaitingReply = true;
     this.askedAt = Date.now();
     this.answered = false;
@@ -356,6 +435,11 @@ export class VoiceSession {
       this.say(this.d.phrases.say(yn));
       return true;
     }
+    if (amendedAnswer(text)) {
+      a.voice = false;
+      this.say(this.d.phrases.say("correction"));
+      return false; // forward the complete correction, never decide the old card
+    }
     if (!shortUtterance(text)) return false;
     a.tries++;
     if (a.tries >= 2) { a.voice = false; this.say(this.d.phrases.say("giveUp")); } else this.say(this.d.phrases.say("unclear"));
@@ -365,10 +449,18 @@ export class VoiceSession {
   /** L154: an approval card of this conversation is waiting (or was answered: `gone`). The call says it once. */
   approvalAsked(id: string, title: string, voice: boolean) {
     if (this.closed || this.approval?.id === id || !this.d.phrases) return;
-    this.approval = { id, voice: voice && !!this.d.decide, tries: 0 };
+    const byVoice = voice && !!this.d.decide;
+    this.waitFor({ id, voice: byVoice, tries: 0, announcement: this.d.phrases.say(byVoice ? "ask" : "onScreen", { title: speakableText(title).slice(0, 160) }) });
+  }
+  /** A question card of this conversation, said once. `onScreen`: it has to be read (what cannot be undone, a plan, several questions). */
+  questionAsked(id: string, question: string, onScreen: boolean) {
+    if (this.closed || this.asked.has(id) || !this.d.phrases || (this.approval && !this.approval.question)) return;
+    this.asked.add(id);
+    this.waitFor({ id, voice: false, tries: 0, question: true, announcement: this.d.phrases.say(onScreen ? "questionOnScreen" : "question", { title: speakableText(question).slice(0, 240) }) });
+  }
+  private waitFor(card: PendingApproval) {
+    this.approval = card;
     this.answered = true; // the bot waits for the user: no « je travaille encore » meanwhile
-    const t = speakableText(title).slice(0, 160);
-    this.approval.announcement = this.d.phrases.say(this.approval.voice ? "ask" : "onScreen", { title: t });
     this.announceApproval();
   }
   private announceApproval() {
@@ -413,11 +505,16 @@ export class VoiceSession {
     if (text.length < done) return;
     const fresh = (this.buffers.get(seq) ?? "") + text.slice(done);
     this.cursor.set(seq, text.length);
-    const { sentences, rest } = takeSentences(fresh, !streaming);
+    let { sentences, rest } = takeSentences(fresh, !streaming);
+    // The first words of an answer play sooner: a long first sentence is read from its first clause (whole-file voices
+    // such as Piper wait for the whole piece). That clause does not count as one of the SPOKEN_SENTENCES.
+    const clause = streaming && !sentences.length && !this.spoken.has(seq) ? firstClause(rest) : null;
+    if (clause) { sentences = [clause.piece]; rest = clause.rest; }
     this.buffers.set(seq, rest);
     for (const s of sentences) {
       const say = speakableText(s);
       if (!say) continue;
+      this.timer.mark("firstText");
       this.answered = true;
       this.lastSpokeAt = Date.now();
       // L154: a long answer is read in short; the whole of it is in the chat already.
@@ -431,10 +528,17 @@ export class VoiceSession {
         if (!streaming) this.awaitingReply = false;
         return;
       }
-      this.spoken.set(seq, { n: done.n + 1, chars: done.chars + say.length });
+      this.spoken.set(seq, { n: done.n + (clause ? 0 : 1), chars: done.chars + say.length });
       this.speak(say);
     }
     if (!streaming) { this.buffers.delete(seq); this.silenced.add(seq); this.cursor.delete(seq); this.spoken.delete(seq); }
+  }
+
+  /** The rest of this reply is not read out (telephony/phoneline.ts: it quotes something private); what was said stays said. */
+  hush(seq: number) {
+    this.silenced.add(seq);
+    this.buffers.delete(seq); this.cursor.delete(seq); this.spoken.delete(seq);
+    this.awaitingReply = false;
   }
 
   /** One native queue handles streamed pieces and whole-file providers in sentence order. */
@@ -444,6 +548,7 @@ export class VoiceSession {
   idle() { return this.speech.idle(); }
 
   close() {
+    this.timer.abandon();
     this.closed = true;
     this.approvalAtStart = this.approval = null;
     this.discardFinals();
@@ -471,7 +576,10 @@ export function voiceUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   if (privateViewOf(access.bot, user.id, access.owner) !== null) { refuse(socket, 403, "Forbidden"); return true; }
   if (voiceBudgetBlock(access.bot.userId, access.bot.id)) { refuse(socket, 429, "Voice Budget Reached"); return true; }
   if (voiceStatus(access.bot.userId, access.bot.id).mode !== "server") { refuse(socket, 409, "Conflict"); return true; }
-  wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, () => userForToken(token)?.id === user.id, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
+  const release = takeCallSlot(user.id);
+  socket.once("close", () => release?.()); // an upgrade that fails never opens the call: its place is freed too
+  if (!release) { wss.handleUpgrade(req, socket, head, (ws) => ws.close(CLOSE_TOO_MANY_CALLS, "too many calls")); return true; }
+  wss.handleUpgrade(req, socket, head, (ws) => { ws.once("close", release); runCall(ws, access.bot, user, () => userForToken(token)?.id === user.id, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }); });
   return true;
 }
 
@@ -542,6 +650,12 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
         else session.approvalGone(c.approvalId);
         continue;
       }
+      if (r.body.kind === "card" && r.body.card.type === "question" && r.seq > startSeq) {
+        const c = r.body.card;
+        if (c.status === "pending") session.questionAsked(`q${r.seq}`, c.question, !!(c.irreversible || c.plan || c.questions?.length));
+        else session.approvalGone(`q${r.seq}`);
+        continue;
+      }
       if (r.seq <= startSeq || r.body.kind !== "message" || r.body.role !== "assistant") continue;
       watch.botActive(); // item 5: the bot answering counts as activity
       session.botText(r.seq, r.body.text, !!r.body.streaming);
@@ -596,7 +710,9 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
     // The words the caller said, posted in the bot's chat as their voice message (classic call and real-time delegation).
     const post = (said: string): number => {
       const b = currentAccess()?.bot;
-      if (!b || voiceBudgetBlock(bot.userId, bot.id)) { ws.close(4403, "call unavailable"); return Number.MAX_SAFE_INTEGER; }
+      if (!b) { ws.close(4403, "call unavailable"); return Number.MAX_SAFE_INTEGER; }
+      // The budget ran out mid-call: same code as the periodic check, so the screen says "budget" and not "access".
+      if (voiceBudgetBlock(bot.userId, bot.id)) { ws.close(4029, "voice budget reached"); return Number.MAX_SAFE_INTEGER; }
       // A secret spoken aloud (a password read out) is masked like a typed one; only the owner is offered the vault.
       const screened = screenSecrets(said, user.locale);
       const text = screened.text;
@@ -632,6 +748,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
       const current = bots.byId(bot.id)!;
       session = new VoiceSession({
         send, stt, tts, partials: settings.stt.provider === "whisper-cpp", bargeIn: settings.bargeIn,
+        latency: (t) => console.info(latencyLine(callId || "call", t)),
         submit: (said) => { post(said); }, onUserTranscript: spokenStop, onPartial: preview, steerOnSpeech: !member,
         canInterruptReply: () => !member && !!currentAccess()?.owner && plainVoiceReply(getLive(bot.id), bot.id, listDevices(user.id)),
         interrupt: () => { if (!member && currentAccess()?.owner) interrupt(laneKey(bot.id, 0)); }, // a voice call is the main chat: only its turn stops (lanes.ts)

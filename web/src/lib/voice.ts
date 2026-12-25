@@ -5,14 +5,18 @@
  * stopped for good when the server confirms (`barge_in`) — the server also cancels the bot's generation.
  * Protocol: server/src/voice/session.ts and docs/API.md.
  */
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { useStore, type CallLine, type CallState } from "../store";
-import { voiceAudioStarted, voiceStopped } from "./voiceLevel";
+import { micLevel, voiceAudioStarted, voiceStopped } from "./voiceLevel";
 import { createAudioLevelSource } from "./audioLevel";
 import { createReplyGate, type ReplyGate } from "./replyGate";
 import { createOrderedAudioQueue, type OrderedAudioQueue } from "./orderedAudio";
 import { voiceMark } from "./voiceDiagnostics";
 import { micConstraints, setPreferredMic, watchMic } from "./micchoice"; // L154 choice of microphone, reconnection
+
+/** The call's own notices (server voice/callwatch.ts, voice/session.ts): a translated key, never raw server text. */
+export const CALL_NOTICES = ["call.silenceWarn", "call.sttFailed", "call.sttOverlap", "call.ttsFailed"] as const;
+type CallNotice = (typeof CALL_NOTICES)[number];
 
 interface Conn {
   botId: string;
@@ -26,7 +30,7 @@ interface Conn {
   sources: Map<number, AudioBufferSourceNode>;
   /** Stale replies (sent before an interruption was confirmed, or cut while decoding) are never played. */
   gate: ReplyGate;
-  audioQueue: OrderedAudioQueue<{ id: number; data: ArrayBuffer; ticket: number }>;
+  audioQueue: OrderedAudioQueue<{ id: number; data: ArrayBuffer; ticket: number; text: string }>;
   /** The next audio header waiting for its binary WAV. */
   expect: { id: number; text: string } | null;
   playAt: number;
@@ -38,6 +42,10 @@ interface Conn {
   source?: MediaStreamAudioSourceNode;
   input?: AudioNode;
   unwatch?: () => void;
+  /** The end of the bot's speech, held a moment so a short gap between two chunks is not shown as « Écoute ». */
+  idleTimer?: ReturnType<typeof setTimeout>;
+  /** Removes the listeners that wake a suspended audio context (iPhone) on a touch or when the page shows again. */
+  unwake?: () => void;
 }
 const MIC_BASE: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
 
@@ -61,8 +69,28 @@ let lineId = 100_000;
 let primed: AudioContext | null = null;
 export function primeCallAudio(): void {
   dropPrimedAudio();
+  // iPhone (Safari 16.4+): otherwise page audio follows the silent switch and the bot's reply can stay mute.
+  // "play-and-record": microphone and speaker together, like a phone call. Elsewhere the object is missing: no change.
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== "play-and-record") session.type = "play-and-record";
+  } catch { /* not supported */ }
   if (typeof AudioContext === "undefined") return;
   try { primed = new AudioContext(); void primed.resume().catch(() => undefined); } catch { primed = null; }
+}
+/** Output boost for the bot's voice: about +8 dB, then a limiter just under full scale. */
+export const VOICE_BOOST = 2.5;
+export function loudStage(ctx: BaseAudioContext): { input: GainNode; output: DynamicsCompressorNode } {
+  const input = ctx.createGain();
+  input.gain.value = VOICE_BOOST;
+  const output = ctx.createDynamicsCompressor();
+  output.threshold.value = -6;
+  output.knee.value = 4;
+  output.ratio.value = 20;
+  output.attack.value = 0.002;
+  output.release.value = 0.2;
+  input.connect(output);
+  return { input, output };
 }
 export function dropPrimedAudio(): void {
   const p = primed;
@@ -90,6 +118,7 @@ function stopAll(c: Conn): void {
   c.playAt = 0;
   c.gain.gain.setValueAtTime(1, c.ctx.currentTime);
   c.ducked = false;
+  clearTimeout(c.idleTimer);
   voiceMark("playback-stopped");
   if (conn === c) { voiceStopped(); patch({ speaking: false }); }
 }
@@ -125,6 +154,16 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     primed = null;
     attempt.ctx = ctx;
     await ctx.resume().catch(() => undefined);
+    // iPhone: a context made before the microphone opened can stay stopped once it is open. While the microphone
+    // captures, Safari lets a new context play without a tap: replace it.
+    if (ctx.state !== "running" && opening === attempt) {
+      void ctx.close().catch(() => undefined);
+      ctx = new AudioContext();
+      attempt.ctx = ctx;
+      await ctx.resume().catch(() => undefined);
+    }
+    // iPhone: opening the microphone or another sound interrupts the context ("interrupted"); start it again afterwards.
+    ctx.onstatechange = () => { if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined); };
     if (opening !== attempt) return true;
     await ctx.audioWorklet.addModule("/voice-worklet.js");
   } catch {
@@ -140,11 +179,15 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "sklubot-capture");
   const gain = ctx.createGain();
-  gain.connect(ctx.destination);
+  // Louder voice: iPhone lowers page audio while the microphone is open (echo cancellation). A pre-gain lifts the
+  // voice and a limiter (DynamicsCompressorNode, Web Audio API) keeps the peaks from clipping.
+  const loud = loudStage(ctx);
+  gain.connect(loud.input);
+  loud.output.connect(ctx.destination);
   const outputMeter = ctx.createAnalyser();
   outputMeter.fftSize = 1024;
-  // A parallel analysis branch preserves the playback path and measures the ducked output too.
-  gain.connect(outputMeter);
+  // A parallel analysis branch preserves the playback path and measures what goes to the speaker (the mouth follows it).
+  loud.output.connect(outputMeter);
   // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
   // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
   const lp1 = ctx.createBiquadFilter();
@@ -159,10 +202,23 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   node.connect(sink);
   sink.connect(ctx.destination);
   const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), gate: createReplyGate(),
-    audioQueue: createOrderedAudioQueue(({ id, data, ticket }) => play(c, id, data, ticket), { onError: () => failAudio(c) }),
+    audioQueue: createOrderedAudioQueue(({ id, data, ticket, text }) => play(c, id, data, ticket, text), { onError: () => failAudio(c) }),
     expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
   conn = c;
   voiceMark("call-started");
+  // iPhone: after a notification, Siri or the lock screen, Safari may refuse the resume() of onstatechange (no gesture)
+  // and the context stays « suspended » or « interrupted »: the bot's voice is silent. A touch, or the page showing
+  // again, resumes it.
+  const wake = () => { if (!c.closed && c.ctx.state !== "running" && c.ctx.state !== "closed") void c.ctx.resume().catch(() => undefined); };
+  const onVisible = () => { if (document.visibilityState === "visible") wake(); };
+  document.addEventListener("pointerdown", wake, true);
+  document.addEventListener("touchend", wake, true);
+  document.addEventListener("visibilitychange", onVisible);
+  c.unwake = () => {
+    document.removeEventListener("pointerdown", wake, true);
+    document.removeEventListener("touchend", wake, true);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
   c.unwatch = watchMic(stream, () => void switchMic(c, "", true));
   patch({ pipeline: "server" });
 
@@ -171,6 +227,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     const call = getCall();
     if (!call || call.botId !== c.botId || call.muted) return;
     if (ws.readyState === WebSocket.OPEN) ws.send(e.data.pcm);
+    micLevel(e.data.level);
     // Instant duck: the user's voice over the bot's lowers it right away; the server decides whether it is a barge-in.
     const loud = e.data.level > 0.04;
     c.loudFrames = loud ? c.loudFrames + 1 : 0;
@@ -193,7 +250,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       const ticket = head ? c.gate.ticket() : null;
       if (head && ticket !== null) {
         voiceMark("chunk-received", { audioId: head.id });
-        if (!c.audioQueue.enqueue({ id: head.id, data: e.data as ArrayBuffer, ticket })) failAudio(c);
+        if (!c.audioQueue.enqueue({ id: head.id, data: e.data as ArrayBuffer, ticket, text: head.text })) failAudio(c);
       }
       return;
     }
@@ -203,34 +260,53 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     else if (m.type === "partial") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: false }]);
     else if (m.type === "final") { voiceMark("transcript-final-received"); setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]); }
     else if (m.type === "audio") {
+      // The caption is shown when its sound starts (play), not now: the server may be up to 12 chunks ahead.
       c.expect = { id: Number(m.id), text: String(m.text ?? "") };
-      if (c.expect.text.trim() && c.gate.ticket() !== null) setLines((lines) => { // continuation chunks carry no new caption
-        const finals = lines.filter((l) => l.final);
-        const last = finals[finals.length - 1];
-        // Sentences of the same reply join one caption line.
-        if (last?.role === "assistant" && !last.cut) return [...finals.slice(0, -1), { ...last, text: `${last.text} ${m.text}` }];
-        return [...finals, { id: ++lineId, role: "assistant", text: String(m.text), final: true }];
-      });
     } else if (m.type === "barge_in") {
       voiceMark("barge-in-confirmed");
       c.gate.confirmed();
       stopAll(c);
-      setLines((lines) => lines.map((l, i) => (i === lines.length - 1 && l.role === "assistant" ? { ...l, cut: true } : l)));
+      // The bot's last reply is cut, even when the user's partial line already follows it.
+      setLines((lines) => { const i = lines.findLastIndex((l) => l.final && l.role === "assistant"); return i < 0 ? lines : lines.map((l, j) => (j === i ? { ...l, cut: true } : l)); });
       patch({ bargedAt: Date.now() });
-    } else if (m.type === "error") useStore.getState().showToast(String(m.message));
-    else if (m.type === "notice" && m.key === "call.silenceWarn") useStore.getState().showToast(t("call.silenceWarn")); // server voice/callwatch.ts
+    } else if (m.type === "error") {
+      // The server's message is a technical English text (server voice/session.ts): kept for diagnosis, not shown.
+      console.warn("voice server error:", String(m.message));
+      useStore.getState().showToast(t("call.serverError"));
+    }
+    else if (m.type === "notice" && CALL_NOTICES.includes(m.key as CallNotice)) useStore.getState().showToast(t(m.key as CallNotice)); // server voice/callwatch.ts, voice/session.ts
   };
   ws.onclose = (e) => {
     if (c.closed) return;
     teardown(c);
     if (e.code === 1000) return;
     if (!ready && onEarlyFail?.()) return;
-    patch({ status: "error", error: e.code === 4409 || e.code === 1006 ? t("call.serverUnavailable") : e.code === 4010 ? t("call.silenceEnded") : e.code === 4011 ? t("call.noAudio") : t("call.ended"), listening: false, speaking: false });
+    patch({ status: "error", error: t(closeReason(e.code, ready)), listening: false, speaking: false });
   };
   return true;
 }
 
-async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Promise<void> {
+/** Adds a reply's sentence to the captions (continuation chunks carry no new caption). */
+function caption(text: string): void {
+  if (!text.trim()) return;
+  setLines((lines) => {
+    const finals = lines.filter((l) => l.final);
+    const last = finals[finals.length - 1];
+    // Sentences of the same reply join one caption line.
+    if (last?.role === "assistant" && !last.cut) return [...finals.slice(0, -1), { ...last, text: `${last.text} ${text}` }];
+    return [...finals, { id: ++lineId, role: "assistant", text, final: true }];
+  });
+}
+
+/** Why the server ended the call, in words (close codes: server/src/voice/session.ts). */
+export function closeReason(code: number, ready: boolean): Key {
+  if (code === 1006 && ready) return "call.connectionLost"; // the network dropped during the call: not a setting to change
+  const reasons: Record<number, Key> = { 4409: "call.serverUnavailable", 1006: "call.serverUnavailable", 4010: "call.silenceEnded",
+    4011: "call.noAudio", 4429: "call.busy", 4029: "call.budgetReached", 4000: "call.tooLong", 4403: "call.accessRevoked" };
+  return reasons[code] ?? "call.ended";
+}
+
+async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text = ""): Promise<void> {
   if (c.closed || conn !== c || !c.gate.valid(ticket)) return;
   let buf: AudioBuffer;
   try {
@@ -244,7 +320,8 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Pro
   const src = c.ctx.createBufferSource();
   src.buffer = buf;
   src.connect(c.gain);
-  const at = Math.max(c.ctx.currentTime + 0.02, c.playAt);
+  // A reply's first chunk starts 0.1 s ahead: a little margin so a slightly late next chunk follows without a gap.
+  const at = Math.max(c.ctx.currentTime + 0.1, c.playAt);
   c.playAt = at + buf.duration;
   c.sources.set(id, src);
   src.onended = () => {
@@ -253,9 +330,16 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Pro
     if (c.closed || conn !== c) return;
     voiceMark("chunk-ended", { audioId: id });
     if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
-    if (!c.sources.size) { voiceStopped(); patch({ speaking: false }); }
+    // Held 350 ms: the next chunk, a little late, keeps « Parle » and the Interrupt button instead of making them blink.
+    if (!c.sources.size) {
+      clearTimeout(c.idleTimer);
+      c.idleTimer = setTimeout(() => { if (!c.closed && conn === c && !c.sources.size) { voiceStopped(); patch({ speaking: false }); } }, 350);
+    }
   };
+  clearTimeout(c.idleTimer);
   src.start(at);
+  // The caption appears with its sound; dropped if the reply is cut before (words never heard are never shown).
+  setTimeout(() => { if (!c.closed && conn === c && c.gate.valid(ticket)) caption(text); }, Math.max(0, at - c.ctx.currentTime) * 1000);
   voiceMark("chunk-scheduled", { audioId: id, startsInMs: Math.max(0, at - c.ctx.currentTime) * 1000 });
   voiceAudioStarted(c.outputLevel);
   patch({ speaking: true });
@@ -273,6 +357,8 @@ export function serverBargeIn(): void {
 export function serverMute(on: boolean): void {
   const c = conn;
   if (!c || c.closed) return;
+  // Muted while the bot was ducked under the user's voice: the worklet stops counting quiet frames, so lift it here.
+  if (on && c.ducked) { c.ducked = false; c.loudFrames = 0; c.gain.gain.setTargetAtTime(1, c.ctx.currentTime, 0.05); }
   if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "mute", on }));
 }
 
@@ -285,7 +371,13 @@ async function switchMic(c: Conn, id: string, lost = false): Promise<boolean> {
   let next: MediaStream;
   try { next = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(MIC_BASE, id) }); } catch {
     if (c.closed || conn !== c) return false;
-    patch({ status: "error", error: t("call.micLost") });
+    // The user picked a busy or refused microphone: the current one still works, so the call goes on with it.
+    if (!lost) { useStore.getState().showToast(t("call.micSwitchFailed")); return false; }
+    // No microphone any more: end the call for real (socket, audio, playback), not just its screen.
+    teardown(c);
+    if (c.ws.readyState === WebSocket.OPEN) { c.ws.send(JSON.stringify({ type: "bye" })); c.ws.close(1000, "mic-lost"); }
+    else if (c.ws.readyState === WebSocket.CONNECTING) c.ws.close();
+    patch({ status: "error", error: t("call.micLost"), listening: false, speaking: false });
     return false;
   }
   if (c.closed) { next.getTracks().forEach((tr) => tr.stop()); return false; }
@@ -309,6 +401,7 @@ export async function changeCallMic(id: string): Promise<void> {
 
 function teardown(c: Conn): void {
   c.unwatch?.();
+  c.unwake?.();
   c.closed = true;
   voiceMark("call-closed");
   stopAll(c);

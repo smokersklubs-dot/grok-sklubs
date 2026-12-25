@@ -43,7 +43,7 @@ function AgentsList() {
   // Unknown counts (offline, an error) show « — »; the skills are the ones installed for at least one agent (GET /api/skills-library).
   const online = useStore((st) => st.online);
   const known = online && !!cards && !error;
-  const library = useServerData("/skills-library", parseInstalledSkills, ["roster"]);
+  const library = useServerData("/skills-library?installed=1", parseInstalledSkills, ["roster"]);
   const skills = online && !library.error ? library.data : null;
   const openSkills = () => useStore.getState().openAppSettings("skills");
   return (
@@ -99,7 +99,7 @@ function AgentsList() {
   );
 }
 
-/** The installed skills (GET /api/skills-library), only those added to at least one agent; null when the answer is not as expected. */
+/** The installed skills (GET /api/skills-library?installed=1), only those added to at least one agent; null when the answer is not as expected. */
 function parseInstalledSkills(raw: unknown): { id: string; title: string; addedTo: number }[] | null {
   if (!raw || typeof raw !== "object" || !("skills" in raw) || !Array.isArray(raw.skills)) return null;
   const result: { id: string; title: string; addedTo: number }[] = [];

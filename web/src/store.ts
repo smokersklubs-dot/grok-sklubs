@@ -2,14 +2,14 @@ import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
 import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
-import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
+import { api, apiUpload, errText, SEND_TIMEOUT_MS, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
 import { applyTheme } from "./lib/theme";
 import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
-import { deviceStore, forgetAll } from "./lib/artifactOffline";
+import { deviceStore, forgetAll } from "./lib/artifactOffline"; import { untilAnswered } from "./lib/untilAnswered";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
 
@@ -23,12 +23,12 @@ export type ModalState =
   | { kind: "createRoom" }
   | { kind: "search"; mode?: "chat" }
   | { kind: "duplicate"; botId: string }
-  | { kind: "templates"; tab?: "gallery" | "file" | "url"; open?: string } | { kind: "catalogue"; tab?: "bots" | "skills" }
+  | { kind: "templates"; tab?: "gallery" | "file" | "url"; open?: string } | { kind: "catalogue"; tab?: "bots" | "skills" | "community" }
   | { kind: "exportTemplate"; sectionId?: string; botIds?: string[] }
   | { kind: "teamMdImport" } | { kind: "teamMdShare"; sectionId?: string; botIds?: string[] }
   | { kind: "connectors"; catalogId?: string; prefill?: { name: string; botId: string; seq: number } };
-export type BotSettingsTab = "general" | "skills" | "memories" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
-export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "email" | "account" | "subscription" | "admin" | "doctor";
+export type BotSettingsTab = "general" | "skills" | "memories" | "identity" | "evolution" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
+export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "telephony" | "email" | "account" | "subscription" | "admin" | "doctor";
 /** Hosted mode (server/src/hosted.ts): only present when the server runs with HOSTED_MODE=1. */
 export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
 
@@ -76,6 +76,7 @@ export { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS };
 
 export const IDLE_LIVE: Live = { running: false, activity: null, awaiting: null, startedAt: null, queued: 0 };
 const PAGE = 200;
+const ME_TIMEOUT_MS = 15_000; // the first request: past this, the server is said not to answer and is asked again
 const PREF_KEY = "sklubot.prefs";
 
 interface Prefs { selectedId: string | null; detailsOpen: boolean; sidebarCollapsed: boolean; theme: Theme }
@@ -125,7 +126,8 @@ const prefs = readPrefs();
 const narrow = typeof window !== "undefined" && window.innerWidth < 1100;
 
 interface Store {
-  boot: "loading" | "signedOut" | "ready";
+  /** "unreachable": /me got no usable answer (network, server restarting); it is asked again until it does. */
+  boot: "loading" | "unreachable" | "signedOut" | "ready";
   user: User | null;
   signupOpen: boolean;
   /** A fresh install: the first account needs the setup code printed by the installer. */
@@ -378,7 +380,7 @@ export const useStore = create<Store>((set, get) => ({
       if (get().boot === "ready") window.location.reload();
     });
     try {
-      const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; serverOwner?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
+      const me = await untilAnswered(() => api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; serverOwner?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`, undefined, AbortSignal.timeout(ME_TIMEOUT_MS)), () => set({ boot: "unreachable" })); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
       set({ publicSignup: { landing: me.landing === true, turnstileSiteKey: me.turnstileSiteKey ?? null }, imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: withMoneyRate(me.hosted ?? null), serverOwner: me.user ? me.serverOwner === true : null, sentinel: me.sentinel === true, ...(me.firstBot ? { firstBot: me.firstBot } : {}) });
       if (me.user) {
         set({ signupOpen: me.signupOpen });
@@ -502,7 +504,7 @@ export const useStore = create<Store>((set, get) => ({
       threads: { ...s.threads, [id]: { ...(s.threads[id] ?? emptyThread(s.bots[id]?.generation ?? 0)), loading: true, error: null } },
     }));
     try {
-      const r = await api<{ generation: number; rows: Row[] }>("GET", `/bots/${id}/rows`);
+      const r = await api<{ generation: number; rows: Row[] }>("GET", `/bots/${id}/rows`, undefined, AbortSignal.timeout(SEND_TIMEOUT_MS)); // never a spinner without end
       set((s) => {
         const cur = s.threads[id];
         if (!cur) return {};

@@ -1,6 +1,5 @@
 # Préproduction privée de Sklubot (réception SS22–SS24 du Social Studio) — à côté de la production sur le même Coolify.
-# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, pas de voix locale,
-# inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
+# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
 # pour une deuxième instance : ses volumes et réseaux ont des noms fixes (sklubot_data…) et seraient PARTAGÉS.
 # La publication réelle n'est ouverte que pour les réseaux de SKLUBOT_SOCIAL_REMOTE_NETWORKS (server/src/social-local-policy.ts).
 services:
@@ -12,10 +11,23 @@ services:
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
+    # À l'arrêt, le serveur laisse jusqu'à 20 s aux réponses en cours pour finir leur étape (GRACEFUL_STOP_SEC), puis rend
+    # le dossier de données. Sans cette ligne, Docker Compose le coupe au bout de 10 s et le suivant attend une minute.
+    stop_grace_period: 30s
     mem_limit: 1g
     environment:
       PORT: "3000"
+      # Serveur figé (il ne répond plus du tout) : arrêté puis relancé au bout de ce délai, en secondes. 0 : jamais.
+      FREEZE_RESTART_SEC: "${SKLUBOT_FREEZE_RESTART_SEC:-180}"
+      # Alerte « aucune sauvegarde » de /api/health : 0 si les sauvegardes se font ailleurs (docs/SAUVEGARDE.md).
+      BACKUP_EXPECTED: "${BACKUP_EXPECTED:-}"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
+      # Facultatif : autres noms d'hôte acceptés par l'API en plus de PUBLIC_URL, sans « https:// », séparés par des virgules
+      # (l'ancien domaine, avant d'en changer). Vide : seulement PUBLIC_URL, comme avant.
+      SKLUBOT_HOST_ALLOWLIST: "${SKLUBOT_HOST_ALLOWLIST:-}"
+      # Facultatif : téléphone entrant (SMS, appels) → message au bot routé ; éteint sans le secret (.env.example).
+      AGENTPHONE_WEBHOOK_SECRET: "${AGENTPHONE_WEBHOOK_SECRET:-}"
+      SKLUBOT_PHONE_ROUTES: "${SKLUBOT_PHONE_ROUTES:-}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
       # Facultatif : lecture des animations originales du coffre privé, uniquement par le serveur.
@@ -28,17 +40,64 @@ services:
       # Code demandé à la création du premier compte (à lire dans Coolify, jamais dans Git).
       SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
       EMAIL_VERIFICATION: "0"
-      HOSTED_MODE: "0"
+      # Mode hébergé et paiement Paddle : éteints par défaut, à activer seulement pour la recette sandbox
+      # (SKLUBOT_HOSTED_MODE=1, SKLUBOT_PADDLE_ENV=sandbox et les clés du compte Paddle de TEST, jamais celles du réel).
+      HOSTED_MODE: "${SKLUBOT_HOSTED_MODE:-0}"
+      PADDLE_ENV: "${SKLUBOT_PADDLE_ENV:-}"
+      PADDLE_API_KEY: "${SKLUBOT_PADDLE_API_KEY:-}"
+      PADDLE_WEBHOOK_SECRET: "${SKLUBOT_PADDLE_WEBHOOK_SECRET:-}"
+      PADDLE_CLIENT_TOKEN: "${SKLUBOT_PADDLE_CLIENT_TOKEN:-}"
+      PADDLE_PRODUCT_ID: "${SKLUBOT_PADDLE_PRODUCT_ID:-}"
+      PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
+      PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       MAX_DESKTOPS: "0"
-      VOICE_LOCAL: "0"
-      VOICE_KOKORO: "0"
+      # Voix serveur de la préproduction (services ci-dessous) ; Kokoro allumé, Pocket et OmniVoice éteints.
+      VOICE_LOCAL: "1"
+      VOICE_STT_URL: "http://whisper:8080"
+      VOICE_TTS_URL: "http://piper:5000"
+      VOICE_KOKORO: "1"
+      VOICE_KOKORO_URL: "http://kokoro:8880"
+      # Dictée plus rapide (audio_ctx 512) : ≈ 1,6 s par phrase au lieu de ≈ 3,6 s, même précision (banc de la session voix).
+      SKLUBOT_FAST_VOICE_STT: "1"
+      VOICE_POCKET: "0"
+      VOICE_OMNIVOICE: "0"
       SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
+      # Social Studio SO01 : application officielle de l'éditeur par réseau (connexion en un clic pour tous ; docs/SOCIAL-RESEAUX.md).
+      SOCIAL_APP_FACEBOOK_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_FACEBOOK_CLIENT_ID:-}"
+      SOCIAL_APP_FACEBOOK_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_FACEBOOK_CLIENT_SECRET:-}"
+      SOCIAL_APP_INSTAGRAM_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_INSTAGRAM_CLIENT_ID:-}"
+      SOCIAL_APP_INSTAGRAM_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_INSTAGRAM_CLIENT_SECRET:-}"
+      SOCIAL_APP_INSTAGRAM_LOGIN_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_INSTAGRAM_LOGIN_CLIENT_ID:-}"
+      SOCIAL_APP_INSTAGRAM_LOGIN_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_INSTAGRAM_LOGIN_CLIENT_SECRET:-}"
+      SOCIAL_APP_THREADS_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_THREADS_CLIENT_ID:-}"
+      SOCIAL_APP_THREADS_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_THREADS_CLIENT_SECRET:-}"
+      SOCIAL_APP_LINKEDIN_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_LINKEDIN_CLIENT_ID:-}"
+      SOCIAL_APP_LINKEDIN_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_LINKEDIN_CLIENT_SECRET:-}"
+      SOCIAL_APP_LINKEDIN_PAGE_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_LINKEDIN_PAGE_CLIENT_ID:-}"
+      SOCIAL_APP_LINKEDIN_PAGE_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_LINKEDIN_PAGE_CLIENT_SECRET:-}"
+      SOCIAL_APP_X_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_X_CLIENT_ID:-}"
+      SOCIAL_APP_X_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_X_CLIENT_SECRET:-}"
+      SOCIAL_APP_TIKTOK_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_TIKTOK_CLIENT_ID:-}"
+      SOCIAL_APP_TIKTOK_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_TIKTOK_CLIENT_SECRET:-}"
+      SOCIAL_APP_YOUTUBE_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_YOUTUBE_CLIENT_ID:-}"
+      SOCIAL_APP_YOUTUBE_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_YOUTUBE_CLIENT_SECRET:-}"
+      SOCIAL_APP_PINTEREST_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_PINTEREST_CLIENT_ID:-}"
+      SOCIAL_APP_PINTEREST_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_PINTEREST_CLIENT_SECRET:-}"
+      SOCIAL_APP_PINTEREST_SANDBOX: "${SKLUBOT_SOCIAL_APP_PINTEREST_SANDBOX:-}"
+      SOCIAL_APP_REDDIT_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_REDDIT_CLIENT_ID:-}"
+      SOCIAL_APP_REDDIT_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_REDDIT_CLIENT_SECRET:-}"
+      SOCIAL_APP_REDDIT_REDDIT_USER: "${SKLUBOT_SOCIAL_APP_REDDIT_REDDIT_USER:-}"
+      SOCIAL_APP_GOOGLE_BUSINESS_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_GOOGLE_BUSINESS_CLIENT_ID:-}"
+      SOCIAL_APP_GOOGLE_BUSINESS_CLIENT_SECRET: "${SKLUBOT_SOCIAL_APP_GOOGLE_BUSINESS_CLIENT_SECRET:-}"
       SKLUBOT_FAST_COMPUTER_OBSERVATION: "${SKLUBOT_FAST_COMPUTER_OBSERVATION:-0}"
       SKLUBOT_LIVE_TEXT: "${SKLUBOT_LIVE_TEXT:-0}"
       SKLUBOT_RELAY_VISION_MODEL: "${SKLUBOT_RELAY_VISION_MODEL:-}"
       SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
     volumes:
       - sklubot_preprod_data_v2:/data
+    # Le serveur n'est pas le premier processus du conteneur : s'il se fige, son gardien (server/src/freezeguard.ts) peut
+    # l'arrêter, et Docker le relance. Un conteneur seulement « unhealthy » n'est jamais relancé par Docker.
+    init: true
     read_only: true
     tmpfs:
       - /tmp
@@ -53,6 +112,7 @@ services:
       - "127.0.0.1:13090:3000"
     networks:
       - sklubot_net
+      - preprod_speech
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
@@ -60,6 +120,111 @@ services:
       retries: 3
       start_period: 60s
 
+  # Télécharge une fois le modèle Whisper (volume propre à la préproduction), puis s'arrête. Échec : la dictée passe
+  # par le navigateur, rien ne casse.
+  preprod-whisper-model:
+    image: "ghcr.io/ggml-org/whisper.cpp:main@sha256:203ed2a39087406689e78ea5a664fef7ae596ee548f3323a4ffc63169da84933"
+    restart: "no"
+    environment:
+      WHISPER_MODEL: "${SKLUBOT_PREPROD_WHISPER_MODEL:-small}"
+    command: ["f=/models/ggml-$$WHISPER_MODEL.bin; if [ -s \"$$f\" ]; then echo \"Modèle déjà présent : $$f\"; exit 0; fi; ./models/download-ggml-model.sh \"$$WHISPER_MODEL\" /models || { rm -f \"$$f\"; echo 'Téléchargement du modèle impossible.'; }; exit 0"]
+    volumes:
+      - sklubot_preprod_whisper_models:/models
+    mem_limit: 256m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - sklubot_net
+
+  # 6 fils : avec 2, small mettait plus de 12 s pour 3 s de voix (mesuré le 21/12/2026), l'appel abandonnait la phrase.
+  preprod-whisper:
+    image: "ghcr.io/ggml-org/whisper.cpp:main@sha256:203ed2a39087406689e78ea5a664fef7ae596ee548f3323a4ffc63169da84933"
+    restart: unless-stopped
+    depends_on:
+      preprod-whisper-model:
+        condition: service_completed_successfully
+    environment:
+      WHISPER_MODEL: "${SKLUBOT_PREPROD_WHISPER_MODEL:-small}"
+    command: ["f=/models/ggml-$$WHISPER_MODEL.bin; if [ ! -s \"$$f\" ]; then echo \"Modèle absent ($$f) : redéploie pour le télécharger.\"; sleep 300; exit 1; fi; exec whisper-server --host 0.0.0.0 --port 8080 -t 6 -m \"$$f\" -l auto"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -m 5 http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - sklubot_preprod_whisper_models:/models:ro
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1500m
+    cpu_shares: 512
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      preprod_speech:
+        aliases: [whisper]
+
+  # Même image Piper que la production (docker/piper), construite sous un autre nom pour ne pas toucher celle de la prod.
+  preprod-piper:
+    build:
+      context: docker/piper
+    image: sklubot-preprod-piper
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/voices', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 900m
+    cpu_shares: 256
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      preprod_speech:
+        aliases: [piper]
+
+
+  # Kokoro-FastAPI (Apache-2.0), modèle Kokoro-82M (Apache-2.0) inclus dans l'image : rien n'est téléchargé au démarrage.
+  # Même définition que la production (docker-compose.coolify.yml), sur le réseau interne de la préproduction.
+  preprod-kokoro:
+    image: "ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0"
+    restart: unless-stopped
+    environment:
+      DOWNLOAD_MODEL: "false"
+      HF_HUB_OFFLINE: "1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8880/health', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/api/temp_files:uid=1000,gid=1000
+      - /home/appuser:uid=1000,gid=1000
+    mem_limit: 2g
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      preprod_speech:
+        aliases: [kokoro]
 
 volumes:
   # V2 (16/12/2026) : base vide, à la demande du propriétaire. L'ancien volume « sklubot_preprod_data » avait été migré
@@ -67,8 +232,14 @@ volumes:
   # Il n'est PAS supprimé : il reste sur la machine, intact, pour une conversion éventuelle (offline-quota-v50, PR #267).
   sklubot_preprod_data_v2:
     name: sklubot_preprod_data_v2
+  sklubot_preprod_whisper_models:
+    name: sklubot_preprod_whisper_models
 
 networks:
   # Réseau de la production où tourne cloudflared. Seul le nom « sklubot-preprod » y est ajouté, jamais « sklubot ».
   sklubot_net:
     external: true
+  # Interne : l'application de préproduction et ses services de voix seulement (pas Internet, pas la production).
+  preprod_speech:
+    name: sklubot_preprod_speech
+    internal: true

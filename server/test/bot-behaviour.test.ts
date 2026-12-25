@@ -73,6 +73,13 @@ test("item 1: the method block carries the missing behaviour rules, and a bot in
     [/compare the result with what you expected.*revise/i, "compare to expectation and revise"],
     [/refuses sign-ins from your server.*Relais.*ask the user/i, "site refuses server sign-ins"],
     [/label example data.*never describe an app's menus/i, "label example data, never invent menus"],
+    [/route each request by its subject.*teammate.*one short question/i, "routing by subject"],
+    [/prefer a connected app \(MCP\), then an authorized API, then the browser/i, "tool order MCP, API, browser"],
+    [/before any send or publish.*recipient.*duplicates.*evidence.*draft/i, "check before sending"],
+    [/after 2 materially different failed attempts.*stop.*tell the user/i, "bounded attempts then stop and tell"],
+    [/passage from a document.*check it applies.*date or version.*covers this case/i, "applicability check"],
+    [/scheduled or repeated job.*already handled.*skip it.*never act twice/i, "skip already handled items"],
+    [/short report: decisions taken, who does what next, and dates/i, "report with decisions, owners, deadlines"],
   ];
   for (const [re, what] of rules) assert.match(METHOD_BLOCK, re, what);
   const added = METHOD_BLOCK.split("\n").filter((l) => l.startsWith("- ")).slice(8);

@@ -439,3 +439,359 @@ test("a new cancellation event from an old subscription cannot undo an operator'
   assert.equal(q.get<{ n: number }>("SELECT count(*) n FROM admin_audit WHERE target_id=? AND action='subscription'", c.user.id)?.n, audits);
   assert.ok(q.get("SELECT 1 FROM billing_events WHERE event_id=?", late.event_id));
 });
+
+test("a late transaction response cannot reopen a checkout already closed by signed webhooks", async () => {
+  const u = client(), txn = ident("txn", counter++);
+  let createdResult, canceledResult;
+  paddle._setPaddleFetch(async (_url, init) => {
+    const c = { user: u, txn, body: JSON.parse(String(init.body)) };
+    createdResult = (await hook(eventFor(c))).json.result;
+    const canceled = eventFor(c, { status: "canceled", current_billing_period: null });
+    canceled.event_type = "subscription.canceled";
+    canceledResult = (await hook(canceled)).json.result;
+    return Response.json({ data: { id: txn, checkout: { url: `https://bots.example.test/paiement?_ptxn=${txn}` } } }, { status: 201 });
+  });
+  const result = await request(u.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(createdResult, "subscription_updated");
+  assert.equal(canceledResult, "subscription_updated");
+  assert.equal(result.status, 409);
+  assert.equal((result.json as any).code, "reconciliation_required");
+  assert.equal((result.json as any).url, undefined);
+  assert.equal(checkoutRow(txn)?.state, "closed");
+  assert.equal(subscriptions.get(u.id)?.status, "suspended");
+  assert.notEqual((await checkout(u)).txn, txn);
+});
+
+test("reopening a stored checkout checks the site, product and transaction without creating another charge", async () => {
+  const c = await checkout(), other = await checkout(), before = providerCalls;
+  const row = checkoutRow(c.txn), original = row.checkout_url;
+  const save = (link: string, product = row.product_id) => q.run(
+    "UPDATE paddle_subscription_checkouts SET checkout_url=?, product_id=? WHERE id=?", link, product, row.id);
+  for (const [link, product] of [
+    [original.replace("bots.example.test", "old.example.test"), row.product_id],
+    [original.replace(c.txn, other.txn), row.product_id],
+    [original + "&_ptxn=" + c.txn, row.product_id],
+    [original, ident("pro", 999)],
+  ]) {
+    save(link, product);
+    const result = await request(c.user.id, "POST", "/billing/subscription/checkout", form);
+    assert.equal(result.status, 409);
+    assert.equal((result.json as any).code, "reconciliation_required");
+    assert.equal((result.json as any).url, undefined);
+    const view = (await request(c.user.id, "GET", "/billing/subscription")).json as any;
+    assert.equal(view.reconciliationRequired, true);
+    assert.equal(view.canCancelCheckout, true);
+    assert.equal(checkoutRow(c.txn)?.state, "open");
+  }
+  save(original + "&unexpected=discard");
+  const valid = await request(c.user.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(valid.status, 200);
+  assert.equal((valid.json as any).url, original);
+  assert.equal(providerCalls, before);
+  assert.equal(checkoutRow(other.txn)?.state, "open");
+  assert.equal(subscriptions.get(c.user.id)?.planId, "free");
+});
+
+test("an operator hold during checkout creation blocks the link while preserving unpaid cancellation", async () => {
+  const user = client(), txn = ident("txn", counter++);
+  paddle._setPaddleFetch(async () => {
+    adminActions.setStatus({ id: owner.id, label: owner.email }, user.id, "suspended");
+    return Response.json({ data: { id: txn, checkout: { url: `https://bots.example.test/paiement?_ptxn=${txn}` } } }, { status: 201 });
+  });
+  const result = await request(user.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(result.status, 403);
+  assert.equal((result.json as any).code, "operator_hold");
+  assert.equal((result.json as any).url, undefined);
+  assert.equal(checkoutRow(txn)?.state, "open");
+  assert.equal(((await request(user.id, "GET", "/billing/subscription")).json as any).canCancelCheckout, true);
+});
+
+// ── A payment request the provider refused, or whose answer was lost ─────────────────────────────────────────────
+const pendingRow = (userId: string) => q.get<any>("SELECT * FROM paddle_subscription_checkouts WHERE user_id=? ORDER BY rowid DESC LIMIT 1", userId);
+const auditOf = (userId: string, action: string) => q.all<{ actor_id: string; detail: string }>("SELECT actor_id,detail FROM admin_audit WHERE target_id=? AND action=? ORDER BY id", userId, action);
+const paddleAnswers = (status: number, body: unknown) => paddle._setPaddleFetch(async () => typeof body === "string" ? new Response(body, { status }) : Response.json(body, { status }));
+const reconcile = (userId: string, as: string | null = owner.id) => request(as, "POST", `/admin/customers/${userId}/reconcile-checkout`, {});
+/** A request whose answer never came back, made `minutes` ago. */
+async function lost(minutes: number) {
+  const user = client();
+  let body: any;
+  paddle._setPaddleFetch(async (_url, init) => { body = JSON.parse(String(init.body)); throw new Error("connection lost"); });
+  assert.equal((await request(user.id, "POST", "/billing/subscription/checkout", form)).status, 502);
+  q.run("UPDATE paddle_subscription_checkouts SET created_at=?, updated_at=? WHERE user_id=?", Date.now() - minutes * 60_000, Date.now() - minutes * 60_000, user.id);
+  return { user, txn: ident("txn", counter++), body, row: pendingRow(user.id) };
+}
+/** Paddle's list of transactions, by pages, and its answer to a cancellation. */
+function paddleHas(pages: any[][], opts: { cancel?: "canceled" | "completed"; status?: number; meta?: (page: number) => unknown } = {}) {
+  const calls: { method: string; url: URL }[] = [];
+  paddle._setPaddleFetch(async (raw, init) => {
+    const url = new URL(raw); calls.push({ method: init.method!, url });
+    assert.equal(url.origin, "https://sandbox-api.paddle.com");
+    if (url.pathname === "/transactions") {
+      assert.equal(init.method, "GET");
+      if (opts.status) return Response.json({ error: { type: "api_error", code: "internal_error" } }, { status: opts.status });
+      const page = Number(url.searchParams.get("after") ?? 0), next = new URL(url); next.searchParams.set("after", String(page + 1));
+      return Response.json({ data: pages[page] ?? [], meta: opts.meta ? opts.meta(page) : { pagination: { per_page: 30, next: next.href, has_more: page < pages.length - 1, estimated_total: 1 } } });
+    }
+    return Response.json({ data: { id: url.pathname.split("/")[2], status: opts.cancel ?? "canceled", subscription_id: null } });
+  });
+  return calls;
+}
+
+for (const status of [400, 401, 403, 404, 422, 429]) test(`a refusal by the payment service (${status}) releases the request: the customer can try again`, async () => {
+  const u = client();
+  paddleAnswers(status, { error: { type: "request_error", code: "refused", detail: "fixture" } });
+  const refused = await request(u.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(refused.status, 502); assert.equal((refused.json as any).code, "provider_unavailable");
+  assert.equal(pendingRow(u.id).state, "closed"); assert.equal(pendingRow(u.id).transaction_id, null);
+  assert.match(auditOf(u.id, "subscription-checkout-refused")[0]!.detail, new RegExp(String(status)));
+  assert.equal(((await request(u.id, "GET", "/billing/subscription")).json as any).reconciliationRequired, false);
+  const again = await checkout(u);
+  assert.equal(checkoutRow(again.txn)?.state, "open");
+});
+
+test("an answer that does not say what happened keeps the request waiting for a check", async () => {
+  const cases: [number, unknown][] = [[408, { error: { code: "timeout" } }], [500, { error: { code: "internal_error" } }], [503, "unavailable"],
+    [409, { error: { code: "conflict" } }], [403, "<html>refused by something else</html>"], [201, "not JSON"], [201, { data: {} }]];
+  for (const [status, body] of cases) {
+    const u = client(); paddleAnswers(status, body);
+    const r = await request(u.id, "POST", "/billing/subscription/checkout", form);
+    assert.equal((r.json as any).code, "reconciliation_required", `${status}`);
+    assert.equal(pendingRow(u.id).state, "uncertain", `${status}`);
+    assert.equal((await request(u.id, "POST", "/billing/subscription/checkout", form)).status, 409);
+  }
+});
+
+test("repeated refusals are limited: the customer waits before asking the payment service again", async () => {
+  const u = client(); let calls = 0;
+  paddle._setPaddleFetch(async () => { calls++; return Response.json({ error: { code: "refused" } }, { status: 403 }); });
+  for (let i = 0; i < 10; i++) assert.equal((await request(u.id, "POST", "/billing/subscription/checkout", form)).status, 502);
+  const r = await request(u.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(r.status, 429); assert.equal((r.json as any).code, "throttled"); assert.equal(calls, 10);
+});
+
+for (const [name, link] of [["missing", null], ["unexpected", "https://elsewhere.example/paiement?_ptxn=txn"]] as const)
+  test(`a transaction created with a ${name} payment link keeps its id, and can be canceled`, async () => {
+    const u = client(), txn = ident("txn", counter++);
+    paddleAnswers(201, { data: { id: txn, checkout: { url: link } } });
+    assert.equal((await request(u.id, "POST", "/billing/subscription/checkout", form)).status, 502);
+    assert.equal(checkoutRow(txn)?.state, "uncertain"); assert.equal(checkoutRow(txn)?.user_id, u.id);
+    assert.equal(((await request(u.id, "GET", "/billing/subscription")).json as any).canCancelCheckout, true);
+    paddleHas([]);
+    assert.equal((await request(u.id, "POST", cancelPath, { confirm: true })).status, 200);
+    assert.equal(checkoutRow(txn)?.state, "closed");
+    assert.equal(checkoutRow((await checkout(u)).txn)?.state, "open");
+  });
+
+test("an operator check closes a request the payment service does not know, and unblocks the account", async () => {
+  const l = await lost(30), actor = { id: owner.id, label: owner.email };
+  assert.throws(() => adminActions.setPlan(actor, l.user.id, "byok"), /reconcile/);
+  assert.equal(((await request(owner.id, "GET", "/admin/customers")).json as any).customers.find((c: any) => c.id === l.user.id).checkoutToCheck, true);
+  // Another transaction made at the same time, for another request, is not this one's.
+  const calls = paddleHas([[{ id: ident("txn", 901), status: "ready", subscription_id: null, custom_data: { sklubot_checkout: "sch_other" } }], [{ id: ident("txn", 902), status: "completed", subscription_id: null, custom_data: null }]]);
+  const r = await reconcile(l.user.id);
+  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal((r.json as any).checkout, "closed");
+  assert.deepEqual(calls.map(c => c.method), ["GET", "GET"], "every page is read before concluding");
+  const from = Date.parse(calls[0]!.url.searchParams.get("created_at[GTE]")!), to = Date.parse(calls[0]!.url.searchParams.get("created_at[LTE]")!);
+  assert.ok(from < l.row.created_at && to > l.row.created_at, "the time the request was made is inside the period asked for");
+  assert.equal(pendingRow(l.user.id).state, "closed");
+  assert.equal(auditOf(l.user.id, "subscription-checkout-check").at(-1)!.actor_id, owner.id);
+  assert.equal(((await request(owner.id, "GET", "/admin/customers")).json as any).customers.find((c: any) => c.id === l.user.id).checkoutToCheck, undefined);
+  adminActions.setPlan(actor, l.user.id, "byok");
+  assert.equal(subscriptions.get(l.user.id)?.planId, "byok");
+});
+
+test("an operator check cancels the unpaid transaction it finds before closing the request", async () => {
+  const l = await lost(1);
+  const calls = paddleHas([[{ id: l.txn, status: "ready", subscription_id: null, custom_data: l.body.custom_data }]]);
+  assert.equal(((await reconcile(l.user.id)).json as any).checkout, "closed");
+  assert.deepEqual(calls.map(c => `${c.method} ${c.url.pathname}`), ["GET /transactions", `PATCH /transactions/${l.txn}`]);
+  assert.equal(checkoutRow(l.txn)?.state, "closed"); assert.match(auditOf(l.user.id, "subscription-checkout-check").at(-1)!.detail, new RegExp(l.txn));
+  assert.equal(checkoutRow((await checkout(l.user)).txn)?.state, "open");
+});
+
+test("an operator check never closes a paid request: it is attached, and its notification then opens the plan", async () => {
+  const l = await lost(30);
+  paddleHas([[{ id: l.txn, status: "completed", subscription_id: ident("sub", 777), custom_data: l.body.custom_data }]]);
+  const r = await reconcile(l.user.id);
+  assert.equal(r.status, 200); assert.equal((r.json as any).checkout, "kept");
+  assert.equal(checkoutRow(l.txn)?.state, "uncertain"); assert.equal(checkoutRow(l.txn)?.id, l.row.id);
+  assert.throws(() => q.run("DELETE FROM users WHERE id=?", l.user.id), /reconcile/);
+  assert.equal((await hook(eventFor({ user: l.user, body: l.body, txn: l.txn }))).json.result, "subscription_updated");
+  assert.equal(checkoutRow(l.txn)?.state, "bound"); assert.equal(subscriptions.get(l.user.id)?.status, "active");
+  assert.equal((await reconcile(l.user.id)).status, 409, "a bound subscription has nothing left to check");
+});
+
+test("an operator check concludes nothing when the payment service does not answer completely", async context => {
+  const scenarios: [string, () => void][] = [
+    ["service unavailable", () => { paddleHas([], { status: 503 }); }],
+    ["connection lost", () => { paddle._setPaddleFetch(async () => { throw new Error("connection lost"); }); }],
+    ["page count missing", () => { paddleHas([[]], { meta: () => ({}) }); }],
+    ["next page elsewhere", () => { paddleHas([[], []], { meta: () => ({ pagination: { has_more: true, next: "https://elsewhere.example/transactions?after=1" } }) }); }],
+    ["endless pages", () => { paddleHas([[]], { meta: page => ({ pagination: { has_more: true, next: `https://sandbox-api.paddle.com/transactions?after=${page + 1}` } }) }); }],
+  ];
+  for (const [name, provider] of scenarios) await context.test(name, async () => {
+    const l = await lost(30); provider();
+    const r = await reconcile(l.user.id);
+    assert.equal(r.status, 502); assert.equal((r.json as any).code, "provider_unavailable");
+    assert.deepEqual(pendingRow(l.user.id), l.row);
+  });
+  await context.test("cancellation not confirmed", async () => {
+    const l = await lost(30);
+    paddleHas([[{ id: l.txn, status: "ready", subscription_id: null, custom_data: l.body.custom_data }]], { cancel: "completed" });
+    assert.equal((await reconcile(l.user.id)).status, 502);
+    assert.equal(checkoutRow(l.txn)?.state, "uncertain", "the transaction found stays attached, so the check can be done again");
+  });
+  await context.test("request too recent", async () => {
+    const l = await lost(2); paddleHas([[]]);
+    const r = await reconcile(l.user.id);
+    assert.equal(r.status, 409); assert.equal((r.json as any).code, "reconciliation_early"); assert.deepEqual(pendingRow(l.user.id), l.row);
+  });
+});
+
+test("the check is for operators only, and only on a request that waits for one", async () => {
+  const l = await lost(30), calls = paddleHas([[]]);
+  assert.equal((await reconcile(l.user.id, null)).status, 401);
+  assert.equal((await reconcile(l.user.id, l.user.id)).status, 404);
+  assert.equal((await reconcile(client().id)).status, 409);
+  assert.equal(calls.length, 0); assert.deepEqual(pendingRow(l.user.id), l.row);
+  const open = await checkout(); paddleHas([[]]);
+  assert.equal((await reconcile(open.user.id)).status, 409); assert.equal(checkoutRow(open.txn)?.state, "open");
+});
+
+test("a request cut off by a stop is marked for a check; one still being opened is left alone", async () => {
+  const cut = await lost(5), recent = await lost(0);
+  q.run("UPDATE paddle_subscription_checkouts SET state='creating' WHERE id IN (?,?)", cut.row.id, recent.row.id);
+  const { sweepCutCheckouts } = await import("../src/billing/subscriptions.js");
+  assert.equal(sweepCutCheckouts(), 1); assert.equal(sweepCutCheckouts(), 0);
+  assert.equal(pendingRow(cut.user.id).state, "uncertain"); assert.equal(pendingRow(recent.user.id).state, "creating");
+  assert.equal(auditOf(cut.user.id, "subscription-checkout-cut").length, 1);
+  paddleHas([[]]); assert.equal(((await reconcile(cut.user.id)).status), 409, "five minutes is too recent to conclude");
+});
+
+// ── Refunds and disputes of subscription payments ────────────────────────────────────────────────────────────────
+const { addPrepaid, budgetEur, monthBounds, operatorBlock, planBaseEur, prepaidLeftEur, prepaidUseByMonth, stopNotice } = await import("../src/hosted.js");
+const DAY = 86_400_000;
+let adjCounter = 1;
+function adjustment(c: { txn: string }, changes: any = {}) {
+  const n = eventCounter++;
+  return { event_id: ident("evt", n), event_type: "adjustment.created", occurred_at: new Date().toISOString(),
+    data: { id: ident("adj", adjCounter++), action: "refund", type: "full", status: "approved", transaction_id: c.txn, subscription_id: ident("sub", Number(c.txn.slice(-6))),
+      customer_id: ident("ctm", Number(c.txn.slice(-6))), currency_code: "EUR", totals: { subtotal: "3250", tax: "650", total: "3900", currency_code: "EUR" }, ...changes } };
+}
+/** Paddle's payment of a renewal, and the subscription's new period. */
+function renewal(c: Awaited<ReturnType<typeof checkout>>, from: number, to: number) {
+  const txn = ident("txn", counter++), period = { starts_at: new Date(from).toISOString(), ends_at: new Date(to).toISOString() };
+  const updated = eventFor(c, { current_billing_period: period }); updated.event_type = "subscription.updated";
+  const paid = { event_id: ident("evt", eventCounter++), event_type: "transaction.completed", occurred_at: new Date().toISOString(), data: {
+    id: txn, status: "completed", origin: "subscription_recurring", subscription_id: updated.data.id, customer_id: updated.data.customer_id, currency_code: "EUR", billing_period: period, details: { totals: { total: "3900", grand_total: "3900", currency_code: "EUR" } } } };
+  return { txn, updated, paid };
+}
+const refundLines = (userId: string) => q.all<{ action: string; detail: string }>("SELECT action,detail FROM admin_audit WHERE target_id=? AND action IN ('subscription-refund','subscription-dispute','subscription-adjustment') ORDER BY id", userId);
+const spend = (userId: string, usd: number, at = Date.now()) => q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, est_cost_usd, payer) VALUES (?, 'fixture', ?, 'fixture', 0, 0, 0, ?, 0, 'operator')", userId, at, usd);
+
+test("a total refund of the current period removes that period's AI budget, leaves the account open and is written once", async () => {
+  const c = await checkout(); await hook(eventFor(c)); spend(c.user.id, 5);
+  const spent = 5 * hostedSettings.get().usdToEur;
+  assert.equal(budgetEur(c.user.id), 20); assert.equal(operatorBlock(c.user.id), null);
+  const refund = adjustment(c);
+  assert.equal((await hook(refund)).status, 200);
+  assert.equal(subscriptions.get(c.user.id)?.status, "active", "the account is not suspended");
+  assert.ok(Math.abs(budgetEur(c.user.id) - spent) < 0.001, `what is left of the budget is gone: ${budgetEur(c.user.id)}`);
+  assert.equal(operatorBlock(c.user.id), "budget");
+  assert.equal((stopNotice(c.user.id, "budget") as any).action.resetAt, undefined, "the notice does not promise a new budget on the 1st");
+  const lines = refundLines(c.user.id);
+  assert.equal(lines.length, 1); assert.equal(lines[0]!.action, "subscription-refund");
+  for (const part of [refund.data.id, c.txn, "39.00 EUR", "total", "approved"]) assert.ok(lines[0]!.detail.includes(part), `${part}: ${lines[0]!.detail}`);
+  // Told again: the same event, then another event about the same adjustment.
+  await hook(refund); await hook({ ...refund, event_id: ident("evt", eventCounter++), event_type: "adjustment.updated" });
+  assert.equal(refundLines(c.user.id).length, 1);
+  // Credits paid apart still work, and are not eaten by what was spent before the refund.
+  addPrepaid(c.user.id, 10, { source: "manual", actor: null });
+  assert.equal(operatorBlock(c.user.id), null); assert.equal(prepaidLeftEur(c.user.id), 10);
+});
+
+test("a partial, pending or rejected refund, and a dispute, are written in the administration log and change nothing", async () => {
+  const c = await checkout(); await hook(eventFor(c)); const before = subscriptions.get(c.user.id);
+  const cases: [any, string, string[]][] = [
+    [{ type: "partial", totals: { total: "1000", currency_code: "EUR" } }, "subscription-refund", ["10.00 EUR", "partial", "approved"]],
+    [{ status: "pending_approval" }, "subscription-refund", ["39.00 EUR", "total", "pending_approval"]],
+    [{ status: "rejected" }, "subscription-refund", ["rejected"]],
+    [{ action: "chargeback_warning" }, "subscription-dispute", ["chargeback_warning"]],
+    [{ action: "chargeback" }, "subscription-dispute", ["39.00 EUR", "total", "approved"]],
+    [{ action: "chargeback_reverse" }, "subscription-dispute", ["chargeback_reverse"]],
+    [{ totals: null, type: null }, "subscription-refund", ["amount unknown"]],
+  ];
+  for (const [changes, action, parts] of cases) {
+    assert.equal((await hook(adjustment(c, changes))).json.result, "logged", JSON.stringify(changes));
+    const line = refundLines(c.user.id).at(-1)!;
+    assert.equal(line.action, action); for (const part of parts) assert.ok(line.detail.includes(part), `${part}: ${line.detail}`);
+    assert.equal(budgetEur(c.user.id), 20); assert.equal(operatorBlock(c.user.id), null); assert.deepEqual(subscriptions.get(c.user.id), before);
+  }
+  assert.equal(refundLines(c.user.id).length, cases.length);
+});
+
+test("a pending refund counts once it is approved, and partial refunds that add up to the payment are a total refund", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  const pending = adjustment(c, { status: "pending_approval" });
+  await hook(pending); assert.equal(budgetEur(c.user.id), 20);
+  await hook({ ...pending, event_id: ident("evt", eventCounter++), event_type: "adjustment.updated", data: { ...pending.data, status: "approved" } });
+  assert.equal(budgetEur(c.user.id), 0); assert.equal(refundLines(c.user.id).length, 2);
+  const d = await checkout(); await hook(eventFor(d));
+  await hook(adjustment(d, { type: "partial", totals: { total: "1900", currency_code: "EUR" } })); assert.equal(budgetEur(d.user.id), 20);
+  await hook(adjustment(d, { type: "partial", totals: { total: "2000", currency_code: "EUR" } })); assert.equal(budgetEur(d.user.id), 0);
+});
+
+test("a renewal is recognised: its refund removes its budget, and the next paid period gives the budget back", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  const now = Date.now(), second = renewal(c, now - DAY, now + 40 * DAY);
+  assert.equal((await hook(second.paid)).status, 200); await hook(second.updated);
+  // The first payment's period is over: its refund is written, the paid period keeps its budget.
+  assert.equal((await hook(adjustment(c))).json.result, "logged"); assert.equal(budgetEur(c.user.id), 20);
+  assert.equal((await hook(adjustment({ txn: second.txn }, { subscription_id: second.updated.data.id }))).json.result, "budget_removed");
+  assert.equal(budgetEur(c.user.id), 0);
+  await hook({ ...eventFor(c, { current_billing_period: second.updated.data.current_billing_period }), event_type: "subscription.updated" });
+  assert.equal(budgetEur(c.user.id), 0, "another notice about the same period changes nothing");
+  const third = renewal(c, now + 40 * DAY, now + 70 * DAY); await hook(third.updated); await hook(third.paid);
+  assert.equal(budgetEur(c.user.id), 20);
+});
+
+test("a refund on an unknown payment of a known subscription is written, and nothing is removed on a guess", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  const other = adjustment({ txn: ident("txn", counter++) }, { subscription_id: ident("sub", Number(c.txn.slice(-6))) });
+  assert.equal((await hook(other)).json.result, "logged"); assert.match(refundLines(c.user.id)[0]!.detail, /period unknown/);
+  assert.equal(budgetEur(c.user.id), 20);
+  const foreign = await hook(adjustment({ txn: ident("txn", counter++) }, { subscription_id: ident("sub", 888) }));
+  assert.equal(foreign.status, 200); assert.equal(foreign.json.result, "ignored", "another product's payment is not ours");
+});
+
+test("a refund received before its subscription is kept for later, then applied", async () => {
+  const c = await checkout(), refund = adjustment(c);
+  assert.equal((await hook(refund)).status, 503); assert.equal(refundLines(c.user.id).length, 0);
+  await hook(eventFor(c)); assert.equal(budgetEur(c.user.id), 20);
+  assert.equal((await hook(refund)).status, 200); assert.equal(budgetEur(c.user.id), 0);
+});
+
+test("once the refunded subscription is canceled, an account the operator opens again by hand has its plan's budget", async () => {
+  for (const [status, periodEnd, budget] of [["active", undefined, 20], ["active", Date.now() + 5 * DAY, 20], ["trial", undefined, hostedSettings.get().trialBudgetEur]] as const) {
+    const c = await checkout(); await hook(eventFor(c)); await hook(adjustment(c));
+    // While the subscription still runs at the payment service, saving the same status again does not undo the refund.
+    adminActions.setStatus({ id: owner.id, label: owner.email }, c.user.id, "active");
+    assert.equal(budgetEur(c.user.id), 0);
+    const canceled = eventFor(c, { status: "canceled", current_billing_period: null }); canceled.event_type = "subscription.canceled";
+    await hook(canceled);
+    assert.equal(subscriptions.get(c.user.id)?.status, "suspended"); assert.equal(budgetEur(c.user.id), 0);
+    adminActions.setStatus({ id: owner.id, label: owner.email }, c.user.id, status, periodEnd);
+    assert.equal(budgetEur(c.user.id), budget, `${status} ${periodEnd ?? "without a date"}`); assert.equal(operatorBlock(c.user.id), null);
+  }
+});
+
+test("after a refund, months are counted right: the plan paid what came before it, credits pay what comes after", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  addPrepaid(c.user.id, 30, { source: "manual", actor: null });
+  spend(c.user.id, 10); await hook(adjustment(c));
+  const next = monthBounds(monthBounds().end).start + DAY;
+  assert.equal(planBaseEur(c.user.id, next), 0, "no plan budget next month while nothing new is paid");
+  const months = prepaidUseByMonth(c.user.id, next);
+  assert.equal(months.find(m => m.month === monthBounds().label)?.fromCreditsEur, 0, "the credits did not pay what the plan covered");
+  assert.equal(prepaidLeftEur(c.user.id, next), 30);
+});

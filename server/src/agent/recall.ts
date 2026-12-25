@@ -82,19 +82,22 @@ export function stem(w: string): string {
 
 /** The meaningful words of a text, stemmed, in order (with repeats). */
 export function tokenize(text: string): string[] {
-  const out: string[] = [];
-  for (const [stemmed] of words(text)) out.push(stemmed);
-  return out;
+  return termsOf(text);
 }
 
-/** [stem, word as folded] for each meaningful word. */
-function words(text: string): [string, string][] {
-  const out: [string, string][] = [];
+/** Only the query needs the word as folded alongside each stem. Avoid allocating
+ * pairs and then discarding them for every word of thousands of candidate notes. */
+function termsOf(text: string, originals?: string[]): string[] {
+  const out: string[] = [];
   for (const w of fold(text).replace(ELISION, "$1").match(/[\p{L}\p{N}]+/gu) ?? []) {
-    // Chinese has no spaces: a whole sentence is one "word". Its pairs of characters are the words instead (I02).
-    if (hasCjk(w)) { for (const b of cjkBigrams(w)) if (!CJK_STOP.has(b)) out.push([b, b]); for (const l of w.split(CJK_SPLIT).filter((x) => x.length >= 2)) out.push([stem(l), l]); continue; }
+    if (hasCjk(w)) {
+      for (const b of cjkBigrams(w)) if (!CJK_STOP.has(b)) { out.push(b); originals?.push(b); }
+      for (const l of w.split(CJK_SPLIT)) if (l.length >= 2) { out.push(stem(l)); originals?.push(l); }
+      continue;
+    }
     if ((w.length < 2 && !/\d/.test(w)) || STOP_WORDS.has(w)) continue;
-    out.push([stem(w), w]);
+    out.push(stem(w));
+    originals?.push(w);
   }
   return out;
 }
@@ -119,13 +122,25 @@ export interface RankedNote<N extends RankableNote = Memory> {
  * newer note comes first.
  */
 export function rankNotes<N extends RankableNote>(notes: readonly N[], query: string, opts: { now?: number; limit?: number; minRelevance?: number } = {}): RankedNote<N>[] {
-  const queryWords = words(query);
+  const originals: string[] = [];
+  const queryWords = termsOf(query, originals).map((token, i): [string, string] => [token, originals[i]]);
   const hits = rankTerms(notes, queryWords, opts, false);
   if (hits.length || !queryWords.some(([s]) => equivalents.has(s))) return hits;
   return rankTerms(notes, queryWords, opts, true);
 }
 
 const equivalents = conceptIndex(stem, true);
+// The fallback and repeated searches of the same pool can reuse tokenization.
+// A weak key cannot retain a removed note. Check the text on every read so an
+// in-place correction takes effect immediately, even when the object id is reused.
+const tokensByNote = new WeakMap<RankableNote, { text: string; tokens: string[] }>();
+function noteTokens(note: RankableNote): string[] {
+  const hit = tokensByNote.get(note);
+  if (hit && hit.text === note.text) return hit.tokens;
+  const tokens = tokenize(note.text);
+  tokensByNote.set(note, { text: note.text, tokens });
+  return tokens;
+}
 function rankTerms<N extends RankableNote>(notes: readonly N[], queryWords: [string, string][],
   opts: { now?: number; limit?: number; minRelevance?: number }, glossary: boolean): RankedNote<N>[] {
   const key = (s: string) => glossary ? equivalents.get(s) ?? s : s;
@@ -141,7 +156,7 @@ function rankTerms<N extends RankableNote>(notes: readonly N[], queryWords: [str
   let total = 0, count = 0;
   for (const note of notes) {
     if (note.status === "archived") continue;
-    const tokens = tokenize(note.text);
+    const tokens = noteTokens(note);
     count++;
     total += tokens.length;
     let tf: Uint16Array | null = null;

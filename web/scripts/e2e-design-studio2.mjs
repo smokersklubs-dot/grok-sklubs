@@ -13,7 +13,7 @@ await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const results = []; const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok, extra }); console.log(ok ? "PASS" : "FAIL", name, extra); };
-const doc = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("sklubs.design.draft.v1") || "null"));
+const doc = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("sklubot.offline.v1.canvix.gallery") || "null"));
 const settle = (p) => p.waitForTimeout(900);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", acceptDownloads: true });

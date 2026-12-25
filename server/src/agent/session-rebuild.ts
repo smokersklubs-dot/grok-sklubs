@@ -2,7 +2,7 @@ import { tr } from "../i18n.js";
 import type { Engine } from "../shared.js";
 import { rows } from "../store.js";
 import type { Turn } from "./loop.js";
-import { projectTranscript } from "./session-projections.js";
+import { ownerTranscript } from "./decision-context.js";
 
 /**
  * A subscription tool (Claude Code, Codex) keeps the conversation in a session of its own, in the bot's computer. When
@@ -23,15 +23,12 @@ const toolName = (engine: Engine) => (engine === "codex" ? "Codex" : "Claude Cod
 /** The recent conversation of a turn, for a brand-new session: "" when there is nothing stored before `prompt`. */
 export function rebuiltContext(turn: Pick<Turn, "bot" | "generation" | "thread" | "engineCaller" | "origin">, prompt: string): string {
   if (turn.engineCaller || turn.origin === "api" || turn.origin === "member") return "";
-  const lines = rows.recentMessages(turn.bot.id, turn.generation, REBUILD_MAX_MESSAGES, turn.thread).flatMap(({ body }) =>
-    body.kind === "message" && body.text && !body.streaming ? [{ who: body.role === "user" ? (body.origin?.kind === "bot" ? body.origin.name : "User") : "You", text: body.text.replace(/\s+/g, " ").trim() }] : []);
-  // The message this turn answers is already in the prompt: not said twice.
-  const last = lines[lines.length - 1];
-  if (last && last.who === "User" && prompt.includes(last.text.slice(0, 200))) lines.pop();
-  // Newest first while filling the budget, so the most recent messages are the ones that stay.
-  const kept = projectTranscript(lines, { maxMessages: REBUILD_MAX_MESSAGES, maxCharsPerLine: REBUILD_MAX_MESSAGE_CHARS, maxChars: REBUILD_MAX_CHARS });
+  const kept = ownerTranscript(turn.bot, turn.generation, turn.thread, {
+    maxMessages: REBUILD_MAX_MESSAGES, maxCharsPerLine: REBUILD_MAX_MESSAGE_CHARS,
+    maxChars: REBUILD_MAX_CHARS, assistant: "You", prompt,
+  });
   if (!kept.length) return "";
-  return `[System: your earlier session with this tool was lost (your computer was reset, or the session expired), so this is a brand-new session and you remember nothing of it by yourself. Below is the recent conversation, oldest first, rebuilt from what Sklubot stored: older messages may be missing and long ones are shortened. Use it as context only. Do not redo work it shows as done — check the current state first when it matters. The message to answer comes after it.]\n${kept.join("\n")}\n[End of the rebuilt conversation.]\n\n`;
+  return `[System: your earlier session with this tool was lost (your computer was reset, or the session expired), so this is a brand-new session and you remember nothing of it by yourself. Below is the recent conversation, oldest first, rebuilt from what Sklubot stored: older messages may be missing and long ones are shortened. Use it as context only. Do not redo work it shows as done — check the current state first when it matters. The message to answer comes after it.]\n${kept}\n[End of the rebuilt conversation.]\n\n`;
 }
 
 /**

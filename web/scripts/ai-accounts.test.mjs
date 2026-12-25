@@ -58,6 +58,7 @@ test("AI account controls use the selected bot and no longer offer Ergo", {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let signedIn = false;
+  const agreements = [], models = [];
   await page.route("**/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/connect-subscription") return route.fulfill({ json: {
@@ -65,9 +66,11 @@ test("AI account controls use the selected bot and no longer offer Ergo", {
       bots: [{ id: "bot-one", name: "Premier", primary: true, model: "" }, { id: "bot-two", name: "Deuxième", primary: false, model: "" }],
     } });
     if (pathname === "/api/freellmapi") return route.fulfill({ json: {
-      available: true, freeRef: "up-freellmapi:kilo-auto/free", dailyLimit: 30,
+      available: true, accepted: agreements.length > 0, freeRef: "up-freellmapi:kilo-auto/free", dailyLimit: 30,
       providers: [{ id: "openrouter", name: "OpenRouter", link: "https://openrouter.ai/keys", ref: "up-freellmapi:openrouter/free", connected: false }],
     } });
+    if (pathname === "/api/reliability") { agreements.push(route.request().postDataJSON()); return route.fulfill({ json: {} }); }
+    if (pathname === "/api/bots/bot-two" && route.request().method() === "PATCH") { models.push(route.request().postDataJSON()); return route.fulfill({ json: {} }); }
     if (pathname === "/api/freellmapi/openrouter") return route.fulfill({ status: 400, json: { error: "Le fournisseur a refusé la clé." } });
     if (pathname === "/api/connect-subscription/status") return route.fulfill({ json: { signedIn } });
     if (pathname === "/api/connect-subscription/start") {
@@ -106,6 +109,13 @@ test("AI account controls use the selected bot and no longer offer Ergo", {
   assert.deepEqual(uses, [{ botId: "bot-two", engine: "codex" }]);
   assert.equal(await page.getByRole("heading", { name: "Amazon Ergo 1.0", exact: true }).count(), 0);
   const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "FreeLLMAPI", exact: true }) });
+  // The service without a key says what it may do with the messages, and is used only once agreed to.
+  await card.getByText(/^Kilo : un service extérieur.*peut garder tes messages et les réutiliser/).waitFor();
+  assert.equal(await card.getByRole("button", { name: "Utiliser sans clé", exact: true }).count(), 0);
+  assert.deepEqual([agreements, models], [[], []]);
+  await card.getByRole("button", { name: "J'accepte le service gratuit externe", exact: true }).click();
+  await card.getByRole("button", { name: "Utiliser sans clé", exact: true }).waitFor();
+  assert.deepEqual([agreements, models], [[{ freeServiceAccepted: { Kilo: true } }], [{ model: "up-freellmapi:kilo-auto/free" }]]);
   await card.getByPlaceholder("Colle la clé").fill("synthetic-invalid-key");
   await card.getByRole("button", { name: "Tester et enregistrer la clé", exact: true }).click();
   await card.getByText("Le fournisseur a refusé la clé.", { exact: true }).waitFor();

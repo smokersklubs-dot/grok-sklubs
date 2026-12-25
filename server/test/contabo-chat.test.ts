@@ -90,6 +90,8 @@ test("a conversation is checked: alternating turns, user first and last, bounded
 test("the answer keeps the final text only and reports truncation and speed", () => {
   assert.equal(finalAnswer("<think>calcul</think>\n42"), "42");
   assert.equal(finalAnswer("<think>pas fini"), "");
+  assert.equal(finalAnswer("<|channel|>thought\ncalcul interne<channel|>42"), "42");
+  assert.equal(finalAnswer("<|start|>assistant<|channel|>analysis<|message|>calcul<|end|><|start|>assistant<|channel|>final<|message|>42"), "42");
   const r = readReply(reply("Réponse", "length"), MODEL, 1200);
   assert.deepEqual([r.answer, r.truncated, r.completionTokens, r.tokensPerSecond, r.elapsedMs], ["Réponse", true, 12, 2.5, 1200]);
   assert.throws(() => readReply({ ...reply("x"), model: "autre" }, MODEL, 1));

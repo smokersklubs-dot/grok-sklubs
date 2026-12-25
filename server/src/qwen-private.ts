@@ -4,7 +4,7 @@ import { performance } from "node:perf_hooks";
 import { chooseModel, ContaboPilotError, PILOT_DEFAULT_MODEL, validateConfig, type PilotConfig } from "./contabo-pilot.js";
 import { pilotModel, pilotModels } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
-import { HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
+import { PRIVATE_COMPANION_WORKSPACE, HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
 import { isOperator, ownerAccountId } from "./hosted.js";
 import { qwenBudgetContext } from "./qwen-models.js";
 import { localize } from "./lang/index.js";
@@ -374,7 +374,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     const sum = await orchestratorTurn(config, turns as { role: "user" | "assistant"; content: string }[], thinking ? "think" : "fast", (e) => {
       if (e.type === "answer") req.onText?.(e.text);
       else if (e.type === "thinking") { reasoningChars += e.text.length; req.onReasoning?.(e.text); }
-    }, signal, { instructions: system.content, maxTokens, workspace: "grokbot", model, priority: req.executionPriority, onActivity: () => req.onActivity?.(),
+    }, signal, { instructions: system.content, maxTokens, workspace: PRIVATE_COMPANION_WORKSPACE, model, priority: req.executionPriority, onActivity: () => req.onActivity?.(),
       // Only the instance owner's own turns may run on the owner's GPU (the orchestrator still keeps SKLUBS/MEKOpack data,
       // the other modes and any unavailable GPU on Contabo); operators and customers stay on the server.
       ...(req.userId && req.userId === ownerAccountId() ? { subject: "owner" as const } : {}) });

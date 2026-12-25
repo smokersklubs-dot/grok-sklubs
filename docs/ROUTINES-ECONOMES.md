@@ -62,3 +62,18 @@ mesuré : seul le nombre de passages sautés est compté.
   `POST /routines/:id/precheck/try`), branché dans `dueRoutine` de `server/src/scheduler.ts`.
 - Interface : `web/src/components/RoutinePrecheck.tsx`.
 - Tests : `server/test/routine-precheck.test.ts`, `web/scripts/routine-precheck.test.mjs`.
+
+## La semaine de l'équipe
+
+Où : Réglages du bot → Routines → **Semaine**.
+
+Toutes les routines planifiées et ponctuelles de **tous tes bots** sur une semaine : les jours en colonnes, les heures en
+lignes ; chaque passage avec la tête, le nom et la couleur de son bot, et une lune pour une routine « Travail lourd » que le
+mode nuit garde pour la nuit (Réglages → Points quotidiens → Mode nuit, pour toute l'équipe ou les bots cochés). Un clic
+ouvre la routine dans les réglages de son bot. Les routines qui guettent un événement (un e-mail, un paiement Stripe, une
+page qui change, un webhook) sont listées à part, avec ce qu'elles attendent. Sur téléphone, la semaine devient une liste
+par jour. Les heures sont celles de ton appareil ; ce sont les mêmes que dans le flux d'agenda (`.ics`).
+
+Pour les développeurs : `server/src/routineweek.ts` (`GET /routines/week?from=<ms>&days=7`, mêmes horaires que
+`runTimes` de `server/src/routineical.ts`) ; interface `web/src/components/RoutineWeek.tsx` ; test
+`server/test/routine-week.test.ts`.

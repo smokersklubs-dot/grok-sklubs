@@ -1,7 +1,9 @@
 import { readLibraryFile, storeBytes } from "../computer.js";
 import { q } from "../db.js";
+import { addressesIn, dropTags, replaceBlocks } from "../htmlscan.js";
 import { tr } from "../i18n.js";
 import type { ToolUseBlock } from "../llm/index.js";
+import { staysPrivate } from "./pagepath.js";
 import { checkShare, findingsText, isHigh, prefLinesOf } from "../sharecheck.js";
 import type { RedactionOffer, ShareFinding } from "../sharechecktypes.js";
 import { clip, users } from "../store.js";
@@ -29,14 +31,13 @@ import type { Turn } from "./loop.js";
  * added to a card that asks anyway. A "Retry" or an approval the owner already gave for this exact action is kept.
  */
 
-const ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 /** Domains of public mailboxes: sharing one with the owner does not make a recipient a colleague. */
 const PUBLIC_MAIL = /^(?:gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|web|orange|free|laposte|sfr|wanadoo|bbox|neuf|yandex|mail|qq|163|126|zoho|tutanota|fastmail)\./i;
 const TEXT_FILE = /\.(?:txt|md|markdown|csv|tsv|json|html?|xml|eml|log|ics|vcf|ya?ml|ini|rtf)$/i;
 const MAX_FILE = 1_000_000;
 export const REDACTED_FOLDER = "expurge";
 
-const addresses = (v: unknown): string[] => [...String(Array.isArray(v) ? v.join(",") : v ?? "").matchAll(ADDRESS)].map((m) => m[0].toLowerCase());
+const addresses = (v: unknown): string[] => [...addressesIn(String(Array.isArray(v) ? v.join(",") : v ?? ""))].map((m) => m[0].toLowerCase());
 const domainOf = (a: string) => a.slice(a.lastIndexOf("@") + 1).toLowerCase();
 
 /** The owner and the people of the workspaces they belong to. */
@@ -57,7 +58,7 @@ export function outsideRecipients(userId: string, recipients: string[]): string[
 interface Plan { fields: Record<string, string>; editable: boolean; known: string[]; outside: string[]; files: string[] }
 
 /** What this call would send out, or null when it sends nothing outside (or to the team only). */
-function planOf(turn: Pick<Turn, "user" | "remote">, call: ToolUseBlock): Plan | null {
+function planOf(turn: Pick<Turn, "user" | "bot" | "remote">, call: ToolUseBlock): Plan | null {
   const a = call.input;
   const name = turn.remote.get(call.name)?.remoteName ?? call.name;
   const str = (k: string) => (typeof a[k] === "string" ? String(a[k]) : "");
@@ -69,7 +70,7 @@ function planOf(turn: Pick<Turn, "user" | "remote">, call: ToolUseBlock): Plan |
     return { fields: { subject: str("subject"), body: str("body") }, editable: true, known: [...recipients, users.byId(turn.user.id)?.email ?? ""], outside, files };
   }
   if (name === "slack_post") return { fields: { text: str("text") }, editable: true, known: [], outside: [], files: [] };
-  if (call.name === "page_publish" && a.visibility !== "private") return { fields: { html: str("html").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ") }, editable: false, known: [], outside: [], files: [] };
+  if (call.name === "page_publish" && !staysPrivate(turn.bot.id, a)) return { fields: { html: dropTags(replaceBlocks(str("html"), /<(script|style)/, " ")).replace(/&nbsp;/g, " ") }, editable: false, known: [], outside: [], files: [] };
   return null;
 }
 

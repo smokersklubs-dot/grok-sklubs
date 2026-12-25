@@ -34,7 +34,7 @@ type Tab = "activity" | "tasks" | "library";
 
 export function routineWhen(r: Routine): string {
   if (!r.enabled) return t("routine.paused");
-  if (r.trigger === "webhook") return t("routine.webhookWhen");
+  if (r.trigger === "webhook") return r.describe || t("routine.webhookWhen"); // a ready-made one (« Paiement Stripe ») says what it waits for
   if (r.native) return r.describe;
   if (r.trigger === "watch") return r.watch ? t(r.watch.kind === "url" ? "routine.watchUrl" : r.watch.kind === "folder" ? "routine.watchFolder" : "routine.watchFile", { target: r.watch.kind === "url" ? hostName(r.watch.target) : r.watch.target }) : t("routine.watchWhen");
   if (r.trigger === "once") return r.runAt ? t("routine.once", { date: dateTime(r.runAt, r.timezone || undefined) }) : t("routine.onceNoDate");
@@ -261,8 +261,6 @@ function ComputerSection({ bot }: { bot: Bot }) {
   const liveKey = `${bot.id}-${desktop?.open}`;
   const [liveFailedFor, setLiveFailedFor] = useState<string | null>(null);
   const [liveUp, setLiveUp] = useState(false);
-  // L149: the same reconnection as the large view (1, 2, 4, 8, 15 s, then a button); never opened: screenshots.
-  const recon = useLiveReconnect(liveKey, () => setLiveFailedFor(liveKey));
   const live = linux && !!desktop?.open && tabVisible && !viewerOpen && liveFailedFor !== liveKey;
   const { url, status, refresh } = useScreen(bot.id, 4000, engine && !(live && liveUp));
   const [busy, setBusy] = useState<"tidy" | "wake" | null>(null);
@@ -304,6 +302,13 @@ function ComputerSection({ bot }: { bot: Bot }) {
     setPanelControl(false);
     void lease.handBack();
   }, [lease]);
+  // The thumbnail is read-only. Once the live panel closes, it cannot retain control of the bot.
+  const showThumbnail = () => {
+    setLiveUp(false);
+    setLiveFailedFor(liveKey);
+    if (panelControl) handBackFromPanel();
+  };
+  const recon = useLiveReconnect(liveKey, showThumbnail);
   const resetFromPanel = async () => {
     await api("POST", `/bots/${bot.id}/desktop/tidy`);
     setLiveUp(false);
@@ -339,6 +344,7 @@ function ComputerSection({ bot }: { bot: Bot }) {
               label={t("viewer.screenAlt", { name: bot.name })}
               onConnect={() => { setLiveUp(true); recon.connected(); }}
               onClose={() => { setLiveUp(false); recon.dropped(); }}
+              onAuthRefused={showThumbnail}
             />
             {liveUp && <ClickTrail botId={bot.id} />}
             {!liveUp && !recon.gaveUp && <span className="screen-hero-wait"><span className="dot-inline dot-pulse" /></span>}
@@ -569,7 +575,7 @@ export function LibraryTab({ bot }: { bot: Bot }) {
           {path ? t("library.emptyFolder") : t("library.emptyRoot", { name: bot.name })}
         </Empty>
       )}
-      {!error && entries && entries.length > 0 && <LibraryList bot={bot} path={path} entries={entries} onOpenDir={setPath} reload={() => setTick((n) => n + 1)} />}{/* platform item 7 (LibraryFiles.tsx) */}
+      {!error && entries && <LibraryList bot={bot} path={path} entries={entries} onOpenDir={setPath} reload={() => setTick((n) => n + 1)} />}{/* platform item 7 (LibraryFiles.tsx) */}
       <TeamFolderSection />
     </section>
   );

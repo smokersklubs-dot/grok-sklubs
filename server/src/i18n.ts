@@ -1,4 +1,4 @@
-import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js"; import { PRECHECK_FR } from "./routineprechecki18n.js"; import { TABLEAU_FR } from "./tableaui18n.js"; import { FACTS_FR } from "./factsi18n.js"; import { BRIEF_FR } from "./teambriefi18n.js"; import { SHARECHECK_FR } from "./sharechecki18n.js"; import { CHANNELHANDOFF_FR } from "./channelhandoffi18n.js"; import { WATCH_FR } from "./teamwatchi18n.js";
+import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js"; import { PRECHECK_FR } from "./routineprechecki18n.js"; import { TABLEAU_FR } from "./tableaui18n.js"; import { FACTS_FR } from "./factsi18n.js"; import { BRIEF_FR } from "./teambriefi18n.js"; import { SHARECHECK_FR } from "./sharechecki18n.js"; import { CHANNELHANDOFF_FR } from "./channelhandoffi18n.js"; import { WATCH_FR } from "./teamwatchi18n.js"; import { TELEPHONY_FR } from "./telephony/i18n.js";
 
 /**
  * Texts the server itself writes into a chat (notices, event lines, step labels, approval titles).
@@ -12,6 +12,7 @@ const FR: Record<string, string> = {
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",
   "Too many changes. Wait a minute.": "Trop de modifications. Attends une minute.",
   "Request too large.": "La demande est trop volumineuse.",
+  "An export is already being prepared for your account. Try again when it is done.": "Un export est déjà en préparation pour ton compte. Réessaie quand il est terminé.",
   "JSON is nested too deeply.": "Le JSON contient trop de niveaux imbriqués.",
   "Invalid JSON.": "JSON non valide.",
   "Expected an object.": "Un objet JSON est attendu.",
@@ -36,6 +37,7 @@ const FR: Record<string, string> = {
   "Commenting is disabled.": "Les commentaires sont désactivés.",
   "Write 1 to 2000 characters.": "Écris entre 1 et 2 000 caractères.",
   "Too many copies. Wait a minute.": "Trop de copies. Attends une minute.",
+  "(copy)": "(copie)",
   "Invalid React project.": "Projet React non valide.",
   "Only invited editors can propose changes.": "Seuls les éditeurs invités peuvent proposer des modifications.",
   "Provide changed source up to 512 KiB.": "Fournis un code source modifié de 512 Kio maximum.",
@@ -130,6 +132,16 @@ const FR: Record<string, string> = {
   "This archive holds a link or a special file: refused, nothing was extracted.": "Cette archive contient un lien ou un fichier spécial : refusée, rien n'a été extrait.",
   "This archive is protected by a password: it cannot be extracted here.": "Cette archive est protégée par un mot de passe : elle ne peut pas être extraite ici.",
   "This zip file is damaged, or an entry is bigger than it says.": "Ce fichier zip est abîmé, ou un élément est plus gros qu'annoncé.",
+  "This archive is damaged or incomplete: nothing was extracted.": "Cette archive est abîmée ou incomplète : rien n'a été extrait.",
+  "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.": "Deux éléments de cette archive portent le même nom, ou un nom est trop long : refusée, rien n'a été extrait.",
+  "Once extracted this archive would take more than {mb} MB: refused.": "Une fois extraite, cette archive prendrait plus de {mb} Mo : refusée.",
+  "This archive has more than {n} files.": "Cette archive contient plus de {n} fichiers.",
+  "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.": "Cette archive contient trop de dossiers, ou des dossiers trop imbriqués : refusée, rien n'a été extrait.",
+  "This archive is too big to extract here.": "Cette archive est trop grosse pour être extraite ici.",
+  "This zip uses the 64-bit format, which is not handled here.": "Ce zip utilise le format 64 bits, qui n'est pas pris en charge ici.",
+  "This zip uses a compression method that is not handled here.": "Ce zip utilise une méthode de compression qui n'est pas prise en charge ici.",
+  "This archive has a file name with control characters: refused.": "Un nom de fichier de cette archive contient des caractères de contrôle : refusée.",
+  "This archive puts files outside its folder (an absolute path): refused, nothing was extracted.": "Cette archive place des fichiers hors de son dossier (un chemin absolu) : refusée, rien n'a été extrait.",
   "Confirm first.": "Confirme d'abord.",
   "{app} asks you a question": "{app} te pose une question",
   "That question does not exist.": "Cette question n'existe pas.",
@@ -150,6 +162,7 @@ const FR: Record<string, string> = {
   "It is to {what}. It works once, for 10 minutes.": "Il sert à {what}. Il marche une fois, pendant 10 minutes.",
   "turn off the second factor before sensitive approvals": "couper la double vérification avant les approbations sensibles",
   "approve an action of your bot that cannot be undone": "approuver une action de ton bot qu'on ne peut pas annuler",
+  "link a messaging service or a phone number to your bots": "relier une messagerie ou un numéro de téléphone à tes bots",
   "If you did not ask for it, do not give it to anyone, and change your password.": "Si tu ne l'as pas demandé, ne le donne à personne et change ton mot de passe.",
   "E-mail codes are not on for this account (Settings → Security), or this server cannot send e-mails.": "Les codes par e-mail ne sont pas activés pour ce compte (Réglages → Sécurité), ou ce serveur ne peut pas envoyer d'e-mails.",
   "This server cannot send e-mails yet (no SMTP account).": "Ce serveur ne peut pas encore envoyer d'e-mails (pas de compte SMTP).",
@@ -169,6 +182,7 @@ const FR: Record<string, string> = {
   // Bot API (botapi.ts, agent/authorize.ts).
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "Un programme l'a demandé par l'API du bot : une action irréversible demande ton propre oui.",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "Personne n'a lancé ce travail (une routine, une tâche de fond ou un autre bot) : une action irréversible attend ton propre oui.",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "Déjà envoyé à {to} le {date}. Autoriser {bot} à renvoyer ce même message ?",
   "Allow {bot} to do this while you were away?": "Autoriser {bot} à faire ceci en ton absence ?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "Autoriser {bot} à faire ceci ? Un programme l'a demandé par l'API du bot.",
   "Bot API": "API du bot",
@@ -293,8 +307,8 @@ const FR: Record<string, string> = {
   "time limit reached": "limite de temps atteinte",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.":
     "J'ai arrêté ce tour au bout de {min} minutes : c'est la durée maximale d'un tour sur un abonnement. Ce que j'ai déjà fait est gardé. Appuie sur Continuer, ou dis-moi simplement de continuer, pour reprendre.",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.":
-    "Tous les ordinateurs de ce serveur sont occupés en ce moment, le mien n'a donc pas pu démarrer. Rien n'a été arrêté. Dis-moi de continuer dans quelques minutes.",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.":
+    "Tous les ordinateurs de ce serveur sont occupés en ce moment, le mien n'a donc pas pu démarrer. Rien n'a été arrêté et rien n'est perdu. Je continuerai tout seul dès qu'un se libère. Tu peux aussi appuyer sur Continuer plus tard.",
   // Wave 7: Agent Reach, credential relay, key health, provider chains, paid tools, temporary links, project import.
   "Searching with Agent Reach": "Cherche avec Agent Reach", "Reading with Agent Reach": "Lit avec Agent Reach", "Checking Agent Reach": "Vérifie Agent Reach",
   "Transcribing a video": "Transcrit une vidéo", "Publishing a temporary link": "Publie un lien temporaire",
@@ -494,6 +508,8 @@ const FR: Record<string, string> = {
   "After outside content, actions on your own computer always ask.": "Après du contenu extérieur, toute action sur ton ordinateur demande ton accord.",
   "After outside content, writing to someone you never named always asks ({names}).": "Après du contenu extérieur, écrire à quelqu'un que tu n'as jamais nommé demande toujours ton accord ({names}).",
   "After outside content, Sklubot cannot see who this goes to, so it asks.": "Après du contenu extérieur, Sklubot ne voit pas à qui cela part : il demande.",
+  "After outside content, a change in a connected service always asks, unless every word of it is yours.": "Après du contenu extérieur, une modification dans un service connecté demande toujours ton accord, sauf si chaque mot vient de toi.",
+  "Your words do not say which item this is about.": "Tes mots ne disent pas de quel élément il s'agit.",
   "This bot is set to always ask.": "Ce bot est réglé pour toujours demander.",
   "The automatic reviewer is not available, so I ask.": "Le relecteur automatique n'est pas disponible, je te demande donc.",
   "Reviewer: {reason}": "Relecteur : {reason}",
@@ -546,6 +562,7 @@ const FR: Record<string, string> = {
   "The ACP agent {agent} stopped ({reason}).": "L'agent ACP {agent} s'est arrêté ({reason}).",
   "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "L'agent ACP de ce bot n'est pas connu de Sklubot. Choisis un autre agent ACP ou modèle.",
   "Sklubot itself had a problem": "Sklubot lui-même a eu un souci",
+  "The server has no free disk space left": "Le serveur n'a plus de place sur son disque",
   // L23 (agent/craft-run.ts, creative-tools.ts).
   "Craft Anything answered these questions on its own (first choice):": "Craft Anything a répondu seul à ces questions (premier choix) :",
   "It refused these requests on its own (nothing outside the project was done):": "Il a refusé seul ces demandes (rien n'a été fait hors du projet) :",
@@ -578,7 +595,21 @@ const FR: Record<string, string> = {
   "Allow {bot} to run a command on the server itself?": "Autoriser {bot} à exécuter une commande sur le serveur lui-même ?",
   "This server": "Ce serveur",
   "Outside content": "Contenu extérieur",
+  "{bot} has read outside content. Allow it to change “{page}”, a page others can open?": "{bot} a lu du contenu extérieur. L'autoriser à modifier « {page} », une page que d'autres peuvent ouvrir ?",
+  "change “{page}”, a page others can open": "modifier « {page} », une page que d'autres peuvent ouvrir",
+  "Before: {text}": "Avant : {text}",
+  "After: {text}": "Après : {text}",
+  "save a note for a group": "garder une note pour un groupe",
+  "write in a shared document": "écrire dans un document partagé",
+  "{bot} has read outside content. Allow it to save a note about {site}, a site it did not open?": "{bot} a lu du contenu extérieur. L'autoriser à garder une note sur {site}, un site qu'il n'a pas ouvert ?",
+  "save a note about {site}": "garder une note sur {site}",
   "{bot} has read outside content. Allow it to open {host}?": "{bot} a lu du contenu extérieur. L'autoriser à ouvrir {host} ?",
+  "{bot} has read outside content. Allow it to open an address of {host} that carries information?": "{bot} a lu du contenu extérieur. L'autoriser à ouvrir une adresse de {host} qui contient des informations ?",
+  "open an address of {host} that carries information": "ouvrir une adresse de {host} qui contient des informations",
+  "Full address: {url}": "Adresse complète : {url}",
+  "{bot} has read outside content. Allow it to run a command that sends something to {host}?": "{bot} a lu du contenu extérieur. L'autoriser à lancer une commande qui envoie quelque chose à {host} ?",
+  "{bot} has read outside content. Allow it to run a command that sends something out?": "{bot} a lu du contenu extérieur. L'autoriser à lancer une commande qui envoie quelque chose à l'extérieur ?",
+  "run a command that sends something out": "lancer une commande qui envoie quelque chose à l'extérieur",
   "open {host}": "ouvrir {host}",
   "{bot} has read outside content. Allow it to search every bot's conversations?": "{bot} a lu du contenu extérieur. L'autoriser à chercher dans les conversations de tous les bots ?",
   "search every bot's conversations": "chercher dans les conversations de tous les bots",
@@ -715,6 +746,7 @@ const FR: Record<string, string> = {
   "No model is set up yet.": "Aucun modèle n'est encore configuré.",
   "The model did not answer in time.": "Le modèle n'a pas répondu à temps.",
   "The model is not answering: {detail}": "Le modèle ne répond pas : {detail}",
+  "no readable answer": "aucune réponse lisible", "error {code}": "erreur {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "Mon modèle {model} ne répond pas ({detail}). Je continue avec le modèle de secours {next}.",
   "The quota for {model} is used up. I am continuing with {next}.": "Le quota de {model} est atteint. Je continue avec {next}.",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} est temporairement indisponible. Je continue avec {next}.",
@@ -750,12 +782,16 @@ const FR: Record<string, string> = {
   "create a bot": "créer un bot", "Team": "Équipe",
   "Role: {role} · Model: {model}. A bot can create at most {n} bots a day; you can delete it at any time.": "Rôle : {role} · Modèle : {model}. Un bot peut en créer au plus {n} par jour ; tu peux le supprimer quand tu veux.",
   "Allow {bot} to switch these tools back on: {groups}?": "Autoriser {bot} à réactiver ces outils : {groups} ?",
+  "Allow {bot} to remove {n} line(s) from its instructions?": "Autoriser {bot} à retirer {n} ligne(s) de ses instructions ?",
+  "remove lines from its instructions": "retirer des lignes de ses instructions",
+  "Removed: {lines}. The earlier version is kept either way.": "Retiré : {lines}. L’ancienne version est gardée dans tous les cas.",
   "switch tools back on": "réactiver des outils", "Its settings": "Ses réglages",
   "{bot} has read outside content. Allow it to change its own settings?": "{bot} a lu du contenu extérieur. L'autoriser à modifier ses propres réglages ?",
   "change its own settings": "modifier ses propres réglages",
   "{bot} created this bot.": "{bot} a créé ce bot.", "{bot} created a new bot: {name} ({role}).": "{bot} a créé un nouveau bot : {name} ({role}).",
   "instructions": "consignes", "look": "apparence", "tools": "outils",
   "{bot} changed its own settings: {what}.": "{bot} a modifié ses propres réglages : {what}.",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot} : identité modifiée ({what}) ; la version précédente est gardée.",
   // Spec 06: bot HQ update
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "L'équipe est pleine : cette installation accueille {n} bots au plus. Retire un bot pour en créer un autre.",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "Ce lien de connexion a expiré ou a déjà servi. Demandes-en un nouveau (il vaut 15 minutes et ne sert qu'une fois).",
@@ -805,6 +841,7 @@ const FR: Record<string, string> = {
   "This address gives a web page, not a team file. Use the file's raw address.": "Cette adresse donne une page web, pas un fichier d'équipe. Utilise l'adresse brute du fichier (« Raw » sur GitHub).",
   "This is not a Sklubot team file (its format is “{format}”).": "Ce n'est pas un fichier d'équipe Sklubot (son format est « {format} »).",
   "This file has no bot: each bot starts with a line “## Bot: its name”.": "Ce fichier n'a aucun bot : chaque bot commence par une ligne « ## Bot: son nom ».",
+  "This project already has its own brand.": "Ce projet a déjà sa propre marque.",
   "That section does not exist.": "Cette section n'existe pas.", "That bot does not exist.": "Ce bot n'existe pas.",
   "There is no bot to export here.": "Il n'y a aucun bot à exporter ici.", "My team": "Mon équipe", "Your file": "Ton fichier",
   "That is not a full address (it should start with https://).": "Ce n'est pas une adresse complète (elle doit commencer par https://).",
@@ -865,6 +902,7 @@ const FR: Record<string, string> = {
   "it installs or removes software for the whole computer": "elle installe ou retire un logiciel pour tout l'ordinateur", "it touches disks": "elle touche aux disques", "it changes file permissions outside the project": "elle change les droits de fichiers hors du projet",
   "it runs a script downloaded from the internet": "elle lance un script téléchargé sur Internet", "it opens your computer to the network": "elle ouvre ton ordinateur au réseau",
   "it touches the files that run when your computer or shell starts": "elle touche aux fichiers lancés au démarrage de l'ordinateur ou du terminal", "it works outside your project folders": "elle travaille hors de tes dossiers de projet",
+  "it is too long to be checked": "elle est trop longue pour être vérifiée",
   "started in the background (job {job})": "lancée en arrière-plan (tâche {job})", "background job {job}": "tâche de fond {job}",
   "background command stopped": "commande de fond arrêtée", "saved login filled": "identifiant enregistré rempli", "code": "code",
   "Allow {bot} to fill the saved {field} of {item} on {device}?": "Autoriser {bot} à remplir le {field} enregistré de {item} sur {device} ?", "fill a saved login on {device}": "remplir un identifiant enregistré sur {device}",
@@ -897,7 +935,7 @@ const FR: Record<string, string> = {
 };
 
 
-Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
+Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR, TELEPHONY_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {
   return localizeVars(locale, english, FR, vars); // other languages: lang/<code>.ts (docs/LANGUES.md)
 }

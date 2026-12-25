@@ -12,9 +12,10 @@ test("server voice for calls: dictation goes through the server too", () => {
   assert.equal(dictationRoute({ ...base, serverMode: true, serverDictation: true, browser: true }), "server");
 });
 
-test("browser recognition first when the server only offers dictation", () => {
-  assert.equal(dictationRoute({ ...base, serverDictation: true, browser: true }), "browser");
-  assert.equal(dictationRoute({ ...base, browser: true }), "browser");
+test("the server writes the dictation whenever it can (punctuation), even when the browser could recognise", () => {
+  assert.equal(dictationRoute({ ...base, serverDictation: true, browser: true }), "server");
+  assert.equal(dictationRoute({ ...base, browser: true }), "browser", "no server speech-to-text: the browser's own");
+  assert.equal(dictationRoute({ ...base, serverDictation: true, browser: true, recorder: false }), "browser", "cannot record: the browser's own");
 });
 
 test("no recognition in the browser (iOS Safari, Firefox): the server, else the 'unavailable' notice", () => {

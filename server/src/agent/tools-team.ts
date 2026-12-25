@@ -4,8 +4,8 @@ import { config } from "../config.js";
 import { subscriptionEnginesFor } from "../hosted.js";
 import { isValidTimezone } from "../cron.js";
 import { tr } from "../i18n.js";
-import { modelAvailable, type ToolSpec } from "../llm/index.js";
-import { fetchProblem, guardedFetch } from "../net.js";
+import { defaultModelRef, modelAvailable, modelLabel, type ToolSpec } from "../llm/index.js";
+import { fetchProblem, guardedFetch } from "../net.js"; import { firstText } from "../textdecode.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, COMPANION_IDS, isCompanionId, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
 import { childBotAutonomy } from "../botdefaults.js";
@@ -110,7 +110,7 @@ export async function fetchSkillMarkdown(url: string, signal: AbortSignal): Prom
   const type = (res.headers.get("content-type") ?? "").toLowerCase();
   if (type && !/text\/|markdown|octet-stream/.test(type)) { await res.body?.cancel().catch(() => {}); throw new Error(`That is not a text file (${type}).`); }
   if (Number(res.headers.get("content-length") ?? 0) > 200_000) { await res.body?.cancel().catch(() => {}); throw new Error("That file is too large (200 kB at most)."); }
-  const md = await res.text();
+  const md = await firstText(res, 3 * 200_000 + 1); // at most 3 bytes a character: what is cut here is over the limit below
   if (md.length > 200_000) throw new Error("That file is too large (200 kB at most).");
   if (/^\s*<(!doctype|html)/i.test(md)) throw new Error("That address gives a web page, not a markdown file. Use the file's raw address.");
   const parsed = parseSkillMarkdown(md);
@@ -205,6 +205,18 @@ export function selfPatch(bot: BotRecord, a: Record<string, unknown>): { patch: 
   return { patch, turnsOn };
 }
 
+/** Chantier 6: lines of the current instructions that the new text drops (blank lines and spacing aside). Removing what
+ *  the owner wrote is the owner's call, so self_update asks them first when this is not empty; adding never asks. */
+export function removedLines(before: string, after: string): string[] {
+  const norm = (l: string) => l.replace(/\s+/g, " ").trim();
+  const words = (l: string) => l.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const next = after.split("\n").map((l) => new Set(words(l)));
+  // A line is kept when one line of the new text still holds all its words (« Be brief. » → « Be brief and cheerful. »);
+  // a word gone (« ne jamais », a figure, a name) means the owner's line changed meaning: it counts as removed.
+  const kept = (l: string) => { const w = words(l); return !w.length || next.some((n) => w.every((x) => n.has(x))); };
+  return [...new Set(before.split("\n").map(norm).filter((l) => l && !kept(l)))];
+}
+
 /** The settings self_update can touch, as they are now (kept on the revision so the user can undo it). */
 export const selfSnapshot = (b: BotRecord) => ({ instructions: b.instructions, shape: b.shape, color: b.color, character: b.character, disabledTools: b.disabledTools });
 
@@ -219,12 +231,12 @@ export const botTools: BuiltinTool[] = [
     activity: "messaging", label: "Creating a bot", group: "team", audited: true, detail: (a) => String(a.name ?? ""),
     gate: (a, ctx) => {
       const creator = bots.byId(ctx.botId);
-      const defaultModel = creator?.model;
+      const model = String(a.model ?? "").trim() || creator?.model || defaultModelRef(); // what the new bot will run on (store.ts bots.create)
       return {
         key: "bot_create", strict: ctx.tainted,
         title: ctx.tainted ? "{bot} has read outside content. Allow it to create a new bot, {name}?" : "Allow {bot} to create a new bot, {name}?",
         reason: "create a bot", source: "Team",
-        vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: String(a.model ?? "").trim() || defaultModel || "default", n: String(config.botCreatePerDay) },
+        vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: modelLabel(model, creator?.userId), n: String(config.botCreatePerDay) },
         note: "Role: {role} · Model: {model}. A bot can create at most {n} bots a day; you can delete it at any time.",
       };
     },
@@ -253,7 +265,7 @@ export const botTools: BuiltinTool[] = [
       return { content: `Created ${created.name} (${created.label || "no role"}). It is on the team now: talk to it with bot_message.`, summary: created.name };
     },
   }),
-  tool("self_update", "Change your own settings: your standing instructions, your look, or switch whole families of your tools on or off. Use it when the user asks you to change how you work or look. Your autonomy, model and name stay as the user set them. The user can undo the change in one click; switching a family of tools back on that the user switched off asks them first.",
+  tool("self_update", "Change your own settings: your standing instructions, your look, or switch whole families of your tools on or off. Use it when the user asks you to change how you work or look. Your autonomy, model and name stay as the user set them. The user can undo the change in one click; removing any line from your instructions, or switching a family of tools back on that the user switched off, asks them first.",
     obj({
       instructions: str("Your new standing instructions, in full (they replace the current ones)"),
       look: LOOK_SCHEMA,
@@ -263,7 +275,10 @@ export const botTools: BuiltinTool[] = [
     gate: (a, ctx) => {
       const self = bots.byId(ctx.botId);
       if (!self) return null;
-      const { turnsOn } = selfPatch(self, a);
+      const { turnsOn, patch } = selfPatch(self, a);
+      const gone = typeof patch.instructions === "string" ? removedLines(self.instructions, patch.instructions) : [];
+      if (gone.length) return { key: "self_update: remove", strict: true, title: "Allow {bot} to remove {n} line(s) from its instructions?", reason: "remove lines from its instructions", source: "Its settings",
+        vars: { n: String(gone.length), lines: clip(gone.map((l) => `« ${clip(l, 120)} »`).join(" · "), 600) }, note: "Removed: {lines}. The earlier version is kept either way." };
       if (turnsOn.length) return { key: "self_update: tools", strict: true, title: "Allow {bot} to switch these tools back on: {groups}?", reason: "switch tools back on", source: "Its settings", vars: { groups: turnsOn.join(", ") } };
       if (ctx.tainted) return { key: "self_update", strict: true, title: "{bot} has read outside content. Allow it to change its own settings?", reason: "change its own settings", source: "Outside content", vars: {} as Record<string, string> };
       return null;
@@ -312,7 +327,7 @@ export const xTools: BuiltinTool[] = [
     activity: "searching", label: "Searching X", group: "web", outside: true, audited: true, detail: (a) => clip(String(a.query ?? ""), 40),
     run: async (a, c: ToolContext) => {
       try {
-        const r = await xSearch({ query: String(a.query), max: Number(a.max_results) || undefined, sort: a.sort === "relevancy" ? "relevancy" : a.sort === "recency" ? "recency" : undefined, fromDate: a.from_date ? String(a.from_date) : undefined, toDate: a.to_date ? String(a.to_date) : undefined, handles: a.handles, excludeHandles: a.exclude_handles }, c.signal, c.user.id);
+        const r = await xSearch({ query: String(a.query), max: Number(a.max_results) || undefined, sort: a.sort === "relevancy" ? "relevancy" : a.sort === "recency" ? "recency" : undefined, fromDate: a.from_date ? String(a.from_date) : undefined, toDate: a.to_date ? String(a.to_date) : undefined, handles: a.handles, excludeHandles: a.exclude_handles }, c.signal, c.user.id, c.bot.id);
         return { content: formatXResult(r), summary: r.provider === "x" ? `${r.posts.length} posts` : `${r.citations.length} sources · xAI` };
       } catch (err) {
         if (c.signal.aborted) throw err;

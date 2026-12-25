@@ -17,6 +17,9 @@ import { findSecrets } from "./shared.js";
 export type DoctorSeverity = "ok" | "info" | "warn" | "critical";
 export interface DoctorFinding { checkId: string; severity: DoctorSeverity; title: string; detail: string; remediation?: string; scope: "install" | "account" }
 
+/** The host's firewall for the bots' computers, as an awake computer sees it (botswall.ts); « unused »: no Linux computers. */
+export type BotsWall = "unused" | "unchecked" | "open" | "closed";
+
 /** What a path's mode says (POSIX bits). `exists: false`: the path is not there (no finding). */
 export interface PathPerms { exists: boolean; isSymlink: boolean; mode: number }
 const perms = (p: PathPerms) => ({ worldWritable: (p.mode & 0o002) !== 0, groupWritable: (p.mode & 0o020) !== 0, worldReadable: (p.mode & 0o004) !== 0, groupReadable: (p.mode & 0o040) !== 0 });
@@ -29,11 +32,14 @@ export interface DoctorFacts {
     publicUrl: string;
     trustProxy: boolean;
     openSignup: boolean;
+    /** Hosted mode (hosted.ts): the server's accounts are customers. */
+    hosted: boolean;
     allowedEmails: number;
     setupCode: boolean;
     users: number;
     dataKey: "DATA_KEYS" | "DATA_KEY" | "SESSION_SECRET";
     hostShell: boolean;
+    botsWall: BotsWall;
     freeBytes: number | null;
     dataDir: PathPerms;
     database: PathPerms;
@@ -89,6 +95,11 @@ export function doctorFindings(f: DoctorFacts): DoctorFinding[] {
     line("install", "auth.open_signup", i.openSignup && remote && i.allowedEmails === 0 ? "warn" : false, "doctor.signup", "doctor.signup.detail");
     line("install", "data.encryption_key", i.dataKey === "SESSION_SECRET" ? "info" : false, "doctor.dataKey", "doctor.dataKey.detail");
     line("install", "exec.host_shell", i.hostShell ? "warn" : false, "doctor.hostShell", "doctor.hostShell.detail");
+    // L189: the host's firewall for the bots' computers. Seen open: critical once strangers have accounts here, only told on
+    // one's own machine. Not looked at (no computer awake): said as such, never « OK ».
+    if (i.botsWall === "unchecked" && remote) line("install", "net.bots_wall", "info", "doctor.botsWallUnchecked", "doctor.botsWallUnchecked.detail");
+    else if (i.botsWall === "open" || i.botsWall === "closed")
+      line("install", "net.bots_wall", i.botsWall === "open" ? (!remote ? "info" : i.openSignup || i.hosted ? "critical" : "warn") : false, "doctor.botsWall", "doctor.botsWall.detail", "sudo bash deploy/bots-firewall.sh persist");
     line("install", "disk.free", i.freeBytes !== null && i.freeBytes < 2 * 1024 ** 3 ? (i.freeBytes < 512 * 1024 ** 2 ? "critical" : "warn") : false, "doctor.disk", "doctor.disk.detail");
     const b = i.backup;
     const stale = !b.configured || !b.enabled ? "warn" : b.failures > 0 || !b.lastOkAt || f.now - b.lastOkAt > 3 * DAY ? "warn" : false;

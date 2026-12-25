@@ -1,3 +1,4 @@
+import { brandSection, requestedSection } from "./brand-scope.js";
 import type { Context, Hono } from "hono";
 import { emit } from "./bus.js";
 import { brandName, checkForUser, FactError, facts, factSettings } from "./facts.js";
@@ -29,11 +30,11 @@ export function registerFactsRoutes(api: Hono<E>, ownAgent: (c: Context<E>) => B
   const guard = async <T>(c: Context<E>, f: () => T | Promise<T>) => {
     try { return await f(); } catch (e) { if (e instanceof FactError) return no(c, e.status, e.message); throw e; }
   };
-  api.get("/facts", (c) => { c.header("Cache-Control", "private, no-store"); return c.json({ facts: facts.list(user(c).id), checkClaims: factSettings.checkClaims(user(c).id) }); });
+  api.get("/facts", (c) => { c.header("Cache-Control", "private, no-store"); return c.json({ facts: facts.list(user(c).id, requestedSection(c)), checkClaims: factSettings.checkClaims(user(c).id) }); });
   api.post("/facts", async (c) => {
     const b = await body(c);
     return guard(c, () => {
-      const fact = facts.addByOwner(user(c).id, b);
+      const fact = facts.addByOwner(user(c).id, b, requestedSection(c, b));
       audit(user(c).id, "account", tr(user(c).locale, "Validated fact added: “{text}”", { text: clip(fact.text, 200) }));
       changed(user(c).id);
       return c.json({ fact });
@@ -41,25 +42,25 @@ export function registerFactsRoutes(api: Hono<E>, ownAgent: (c: Context<E>) => B
   });
   api.put("/facts/:id", async (c) => {
     const b = await body(c);
-    return guard(c, () => { const fact = facts.update(user(c).id, c.req.param("id"), b); changed(user(c).id); return c.json({ fact }); });
+    return guard(c, () => { const fact = facts.update(user(c).id, c.req.param("id"), b, requestedSection(c, b)); changed(user(c).id); return c.json({ fact }); });
   });
   api.post("/facts/:id/validate", async (c) => {
     const b = await body(c);
     return guard(c, () => {
-      const fact = facts.validate(user(c).id, c.req.param("id"), b);
+      const fact = facts.validate(user(c).id, c.req.param("id"), b, requestedSection(c, b));
       audit(user(c).id, "account", tr(user(c).locale, "Fact validated: “{text}”", { text: clip(fact.text, 200) }));
       changed(user(c).id);
       return c.json({ fact });
     });
   });
   api.post("/facts/:id/retract", (c) => guard(c, () => {
-    const fact = facts.retract(user(c).id, c.req.param("id"));
+    const fact = facts.retract(user(c).id, c.req.param("id"), requestedSection(c));
     audit(user(c).id, "account", tr(user(c).locale, "Fact retracted: “{text}”", { text: clip(fact.text, 200) }));
     changed(user(c).id);
     return c.json({ fact });
   }));
   api.delete("/facts/:id", (c) => {
-    if (!facts.remove(user(c).id, c.req.param("id"))) return no(c, 404, "That fact does not exist.");
+    if (!facts.remove(user(c).id, c.req.param("id"), requestedSection(c))) return no(c, 404, "That fact does not exist.");
     changed(user(c).id);
     return c.json({ ok: true });
   });
@@ -70,8 +71,10 @@ export function registerFactsRoutes(api: Hono<E>, ownAgent: (c: Context<E>) => B
     return c.json({ checkClaims: factSettings.checkClaims(user(c).id) });
   });
   api.post("/facts/check", async (c) => {
-    const text = String((await body(c)).text ?? "").slice(0, 60_000);
-    return c.json({ claims: checkForUser(user(c).id, text), marketing: looksMarketing(text, brandName(user(c).id)) });
+    const b = await body(c);
+    const sectionId = requestedSection(c, b);
+    const text = String(b.text ?? "").slice(0, 60_000);
+    return c.json({ claims: checkForUser(user(c).id, text, sectionId), marketing: looksMarketing(text, brandName(user(c).id, sectionId)) });
   });
   api.post("/bots/:id/rows/:seq/claims", async (c) => {
     const bot = ownAgent(c);
@@ -87,12 +90,15 @@ export function registerFactsRoutes(api: Hono<E>, ownAgent: (c: Context<E>) => B
       return c.json({ card: next });
     }
     if (b.action !== "validate") return no(c, 400, "action must be validate or dismiss.");
+    const sectionId = brandSection(bot);
+    // A card asked before projects had their own facts names none: it is still the owner's to answer.
+    if (card.sectionId !== undefined && card.sectionId !== sectionId) return no(c, 409, "This bot changed project. Check the claim again.");
     const i = Number(b.index);
     const claim = Number.isInteger(i) ? card.claims[i] : undefined;
     if (!claim) return no(c, 400, "That claim is not on the card.");
     return guard(c, () => {
       // The owner's own words: the claim as written, or their correction of it.
-      const fact = facts.addByOwner(user(c).id, { text: typeof b.text === "string" && b.text.trim() ? b.text : claim.text, category: b.category ?? claim.kinds[0] ?? "other", source: b.source ?? "" });
+      const fact = facts.addByOwner(user(c).id, { text: typeof b.text === "string" && b.text.trim() ? b.text : claim.text, category: b.category ?? claim.kinds[0] ?? "other", source: b.source ?? "" }, sectionId);
       audit(user(c).id, "account", tr(user(c).locale, "Fact validated: “{text}”", { text: clip(fact.text, 200) }), bot.id);
       const claims = card.claims.map((x, k) => (k === i ? { ...x, validated: true } : x));
       const next: ClaimsCard = { ...card, claims, status: claims.every((x) => x.validated) && card.total <= claims.length ? "done" : "pending" };

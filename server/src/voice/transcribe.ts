@@ -18,7 +18,8 @@ import { sttFor } from "./providers.js";
  * cannot see it, 403 when their role does not allow talking); without it, the caller's own. Behind the session, the
  * same-site Origin check and the e-mail gate like every /api route (routes.ts).
  *
- * Limits: 60 s of audio at most (≈ 1.9 MB), 0.25 s at least; 12 clips a minute and 120 an hour per caller, 60 a minute on
+ * Limits: 60 s of audio at most (≈ 1.9 MB), 0.25 s at least; 30 clips a minute and 300 an hour per caller (mode dictée sends
+ * one piece per pause, an imported file one piece per 55 s: the total audio is the same as one long clip), 60 a minute on
  * one account's services, 2 at a time per caller; the transcription itself gives up after 45 s.
  */
 
@@ -30,8 +31,8 @@ export const TRANSCRIBE_MAX_BYTES = TRANSCRIBE_SAMPLE_RATE * 2 * TRANSCRIBE_MAX_
 const STT_TIMEOUT_MS = 45_000;
 
 export const transcribeLimits = {
-  perMinute: new RateWindow(12, 60_000),
-  perHour: new RateWindow(120, 60 * 60_000),
+  perMinute: new RateWindow(30, 60_000),
+  perHour: new RateWindow(300, 60 * 60_000),
   perOwner: new RateWindow(60, 60_000),
 };
 const inFlight = new Map<string, number>();

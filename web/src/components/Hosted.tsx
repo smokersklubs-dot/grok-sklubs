@@ -7,15 +7,18 @@ import { AdminCapsEditor } from "./UsageCaps";
 import { CreditsSection } from "./Credits";
 import { SubscriptionPayments } from "./SubscriptionPayments";
 import { AdminRevokeSessions } from "./TwoFactor";
-import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { FreeServiceAccept } from "./FreeService"; import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, enc, errText } from "../api";
 import { useStore } from "../store"; import { colon, euros, sideText, intlTag, t as tr, type Locale } from "../i18n";
 import type { AdminAuditEntry, AdminCustomer, HostedAccountView, HostedNoticeAction, HostedPlan, HostedSettings, PlanInviteView, SubscriptionStatus } from "../types";
 import { Icon } from "./Icon";
+import { PagesModeration } from "./PagesModeration";
 import { CopyButton, ErrorNote, Loading, Toggle } from "./ui";
 import "./Hosted.css";
 import { storeApp } from "../lib/storeApp";
+import { linkedPlan } from "../lib/signupPlan";
+import { missingLegal, sellsSomething } from "../../../server/src/clientshared/legalDetails";
 
 const TEXT = {
   fr: {
@@ -43,7 +46,7 @@ const TEXT = {
     pricing: "Tarifs", terms: "CGU / CGV", legal: "Mentions légales", privacy: "Confidentialité",
     // Admin
     adminIntro: "Le journal conserve chaque modification.",
-    tabCustomers: "Clients", tabPlans: "Offres", tabInvites: "Invitations", tabProviders: "Clés prêtées", tabSettings: "Réglages", tabAudit: "Journal",
+    tabCustomers: "Clients", tabPlans: "Offres", tabInvites: "Invitations", tabProviders: "Clés prêtées", tabSettings: "Réglages", tabPages: "Pages", tabAudit: "Journal",
     cName: "Compte", cPlan: "Offre", cStatus: "Statut", cSpend: "Dépenses du mois", cActivity: "Activité", cBots: "Bots", cComputers: "Ordinateurs allumés",
     operator: "Opérateur", owner: "Propriétaire", never: "jamais",
     manage: "Gérer", close: "Fermer",
@@ -56,6 +59,7 @@ const TEXT = {
     payments: "Paiement en ligne des crédits", payProvider: "Fournisseur : Paddle (revendeur officiel, il gère la TVA)", payEnv: "Mode : {env}", envSandbox: "test (sandbox, aucun vrai paiement)", envProduction: "réel (production)",
     paymentsOn: "Branché : les boutons « Acheter » ouvrent le paiement Paddle.", paymentsOff: "Paiement indisponible. Les clients voient ton contact. Tu peux ajouter les crédits manuellement.", payMissing: "Configuration manquante · {vars}", amount: "Montant (€)", note: "Note (facultatif)", addCredit: "Ajouter",
     aTrial: "Prolonger l'essai", days: "Jours", extend: "Prolonger",
+    aCheckout: "Paiement d'abonnement à vérifier", checkoutHint: "La réponse de Paddle à une demande de paiement de ce client n'est pas connue. La vérification cherche cette demande chez Paddle : elle la ferme si rien n'existe ou si rien n'a été payé, sinon elle la garde. Le client peut ensuite recommencer.", checkoutCheck: "Vérifier avec Paddle", checkoutClosed: "Demande fermée : rien n'a été payé. Le client peut recommencer.", checkoutKept: "Paddle a une transaction en cours ou payée pour cette demande : elle reste rattachée au compte. Dans Paddle, renvoie les notifications de cette transaction pour ouvrir l'offre.",
     aOperator: "Opérateur du serveur", operatorHint: "Un opérateur voit cette page et gère les clients. Seule la personne propriétaire peut nommer des opérateurs.",
     done: "C'est fait.",
     newPlan: "Nouvelle offre", planId: "Identifiant", kind: "Type", kFree: "Gratuit · clés du service", kIncluded: "Payant · clés du service", kByok: "Payant · clés du client",
@@ -71,9 +75,10 @@ const TEXT = {
     sMoney: "Argent", rate: "Taux USD → EUR (1 $ = … €)", rateHint: "Les prix des modèles sont en dollars ; ce taux convertit en euros. Mets-le à jour toi-même.",
     trialDays: "Jours d'essai (offres payantes)", graceDays: "Jours de grâce après un impayé", trialBudget: "Budget IA maximal pendant l'essai (€)", contactUrl: "Contact pour changer d'offre / recharger (https:// ou mailto:)", defaultPlan: "Offre par défaut à l'inscription",
     engines: "Autoriser les abonnements personnels Claude Code et Codex", enginesHint: "Chaque client se connecte avec son compte. Ton abonnement reste privé.",
-    sEstimates: "Estimations pour les services sans prix par appel (USD)", estHint: "Ce sont tes estimations, pas des prix de fournisseur : elles servent à compter les images, vidéos et la voix faites avec les clés du service.",
-    imageUsd: "Image", videoUsd: "Vidéo (si le service ne donne pas son prix)", sttUsd: "Voix → texte, par minute", ttsUsd: "Texte → voix, pour 1000 caractères",
-    sLegal: "Informations légales (pages CGU et mentions légales)", legalHint: "Les champs vides apparaissent comme [À COMPLÉTER]. Ces pages sont des modèles à faire valider par un professionnel.",
+    sEstimates: "Estimations pour les services sans prix par appel (USD)", estHint: "Ce sont tes estimations, pas des prix de fournisseur : elles servent à compter les images, vidéos, voix et recherches faites avec les clés du service.",
+    imageUsd: "Image", videoUsd: "Vidéo (si le service ne donne pas son prix)", sttUsd: "Voix → texte, par minute", ttsUsd: "Texte → voix, pour 1000 caractères", xSearchUsd: "Recherche sur X", webSearchUsd: "Recherche web (Brave)",
+    sLegal: "Informations légales (pages CGU et mentions légales)", legalHint: "Un champ vide n'apparaît pas sur les pages publiques : elles disent que l'information n'est pas encore publiée. Ces pages sont des modèles à faire valider par un professionnel.",
+    legalMissing: "Tes pages légales sont incomplètes. Il manque :", legalFill: "Compléter",
     lCompany: "Raison sociale ou nom", lLegalForm: "Forme juridique", lCapital: "Capital social", lAddress: "Adresse du siège", lSiret: "SIREN / SIRET, RCS", lVat: "N° de TVA", lDirector: "Directeur·rice de la publication", lEmail: "E-mail de contact", lPhone: "Téléphone", lHost: "Hébergeur (nom, adresse, téléphone)", lMediator: "Médiateur de la consommation",
     saveSettings: "Enregistrer les réglages",
     auditEmpty: "Rien pour l'instant.", system: "planificateur",
@@ -81,7 +86,7 @@ const TEXT = {
     choosePlan: "Choisis ton offre", trial: "{days} jours d'essai", budgetIncluded: "{budget} € de budget IA / mois", ownKeys: "Tes propres clés d'API",
     accept: "J'accepte les {terms} et la {privacy}.", acceptTerms: "CGU / CGV", acceptPrivacy: "politique de confidentialité",
     mustAccept: "Coche la case pour accepter les CGU.",
-    invitedPlan: "Ton compte sera créé avec l'offre « {plan} ».",
+    invitedPlan: "Ton compte sera créé avec l'offre « {plan} ».", closedPlan: "L'offre « {plan} » n'est pas encore ouverte. En attendant, ton compte commence avec l'offre gratuite.",
     // Notices
     nTopUp: "Recharger / changer d'offre", nOwnKey: "Utiliser ma propre clé", nWait: "ou attendre le {date}", nSubscription: "Crédits", nAddKey: "Ajouter ma clé", nBrain: "Choisir un modèle d'API", nBuyCredits: "Acheter des crédits", nConnectSub: "Connecter mon abonnement",
   },
@@ -109,7 +114,7 @@ const TEXT = {
     linksTitle: "Documents",
     pricing: "Pricing", terms: "Terms", legal: "Legal notice", privacy: "Privacy",
     adminIntro: "Every change is recorded in the log.",
-    tabCustomers: "Customers", tabPlans: "Plans", tabInvites: "Invitations", tabProviders: "Lent keys", tabSettings: "Settings", tabAudit: "Log",
+    tabCustomers: "Customers", tabPlans: "Plans", tabInvites: "Invitations", tabProviders: "Lent keys", tabSettings: "Settings", tabPages: "Pages", tabAudit: "Log",
     cName: "Account", cPlan: "Plan", cStatus: "Status", cSpend: "Monthly spend", cActivity: "Activity", cBots: "Bots", cComputers: "Computers awake",
     operator: "Operator", owner: "Owner", never: "never",
     manage: "Manage", close: "Close",
@@ -122,6 +127,7 @@ const TEXT = {
     payments: "Online payment for credits", payProvider: "Provider: Paddle (merchant of record, handles VAT)", payEnv: "Mode: {env}", envSandbox: "test (sandbox, no real payment)", envProduction: "live (production)",
     paymentsOn: "Connected: the “Buy” buttons open the Paddle checkout.", paymentsOff: "Payments unavailable. Customers see your contact link. You can still add credits manually.", payMissing: "Missing configuration · {vars}", amount: "Amount (€)", note: "Note (optional)", addCredit: "Add",
     aTrial: "Extend the trial", days: "Days", extend: "Extend",
+    aCheckout: "Subscription payment to check", checkoutHint: "Paddle's answer to a payment request from this customer is not known. The check looks for this request at Paddle: it closes it if nothing exists or nothing was paid, otherwise it keeps it. The customer can then try again.", checkoutCheck: "Check with Paddle", checkoutClosed: "Request closed: nothing was paid. The customer can try again.", checkoutKept: "Paddle has a transaction in progress or paid for this request: it stays attached to the account. In Paddle, send this transaction's notifications again to open the plan.",
     aOperator: "Server operator", operatorHint: "An operator sees this page and manages customers. Only the owner can make operators.",
     done: "Done.",
     newPlan: "New plan", planId: "ID", kind: "Kind", kFree: "Free · the service's keys", kIncluded: "Paid · the service's keys", kByok: "Paid · the customer's keys",
@@ -137,16 +143,17 @@ const TEXT = {
     sMoney: "Money", rate: "USD → EUR rate ($1 = … €)", rateHint: "Model prices are in dollars; this rate converts them to euros. Keep it up to date yourself.",
     trialDays: "Trial days (paid plans)", graceDays: "Grace days after a missed payment", trialBudget: "Maximum AI budget during the trial (€)", contactUrl: "Contact to change plan / top up (https:// or mailto:)", defaultPlan: "Default plan at sign-up",
     engines: "Allow personal Claude Code and Codex subscriptions", enginesHint: "Your own subscription is never used by other accounts' bots, whatever happens.",
-    sEstimates: "Estimates for services without a price per call (USD)", estHint: "These are your estimates, not provider prices: they count the pictures, videos and voice made with the service's keys.",
-    imageUsd: "Picture", videoUsd: "Video (when the service gives no price)", sttUsd: "Speech → text, per minute", ttsUsd: "Text → speech, per 1000 characters",
-    sLegal: "Legal details (terms and legal notice pages)", legalHint: "Empty fields show as [À COMPLÉTER]. These pages are templates to be checked by a professional.",
+    sEstimates: "Estimates for services without a price per call (USD)", estHint: "These are your estimates, not provider prices: they count the pictures, videos, voice and searches made with the service's keys.",
+    imageUsd: "Picture", videoUsd: "Video (when the service gives no price)", sttUsd: "Speech → text, per minute", ttsUsd: "Text → speech, per 1000 characters", xSearchUsd: "Search on X", webSearchUsd: "Web search (Brave)",
+    sLegal: "Legal details (terms and legal notice pages)", legalHint: "An empty field is left out of the public pages: they say the detail is not published yet. These pages are templates to be checked by a professional.",
+    legalMissing: "Your legal pages are incomplete. Missing:", legalFill: "Fill in",
     lCompany: "Company or name", lLegalForm: "Legal form", lCapital: "Share capital", lAddress: "Registered address", lSiret: "Registration (SIREN / SIRET, RCS)", lVat: "VAT number", lDirector: "Publication director", lEmail: "Contact e-mail", lPhone: "Phone", lHost: "Host (name, address, phone)", lMediator: "Consumer mediator",
     saveSettings: "Save the settings",
     auditEmpty: "Nothing yet.", system: "scheduler",
     choosePlan: "Choose your plan", trial: "{days}-day trial", budgetIncluded: "€{budget} AI budget / month", ownKeys: "Your own API keys",
     accept: "I accept the {terms} and the {privacy}.", acceptTerms: "terms of service", acceptPrivacy: "privacy policy",
     mustAccept: "Tick the box to accept the terms of service.",
-    invitedPlan: "Your account will be created on the \"{plan}\" plan.",
+    invitedPlan: "Your account will be created on the \"{plan}\" plan.", closedPlan: "The \"{plan}\" plan is not open yet. In the meantime, your account starts on the free plan.",
     nTopUp: "Top up / change plan", nOwnKey: "Use my own key", nWait: "or wait until {date}", nSubscription: "Credits", nAddKey: "Add my key", nBrain: "Choose an API model", nBuyCredits: "Buy credits", nConnectSub: "Connect my subscription",
   },
 } as const;
@@ -189,6 +196,7 @@ export function HostedLinks({ className = "signin-links" }: { className?: string
       <a href={hosted.links.terms}>{h("terms")}</a>
       <a href={hosted.links.legal}>{h("legal")}</a>
       <a href={hosted.links.privacy}>{h("privacy")}</a>
+      <a href="/licences">{tr("lp.foot.licences")}</a>
     </p>
   );
 }
@@ -333,36 +341,56 @@ function PlanCards({ plans, current, selected, onSelect, trialDays, name }: { pl
 
 export interface HostedSignup { plan?: string; planInvite?: string; acceptTerms: boolean }
 
+export type LinkedPlan = { plan: HostedPlan; closed: boolean } | null;
 /**
- * The hosted part of the sign-up step (hosted mode only): everyone starts on the free plan (the server's default), so no
+ * The plan a pricing link named (?plan=), read on the first sign-in screen, before any way to sign up is used. One that
+ * cannot be paid yet is dropped from the form (the server would refuse it): the account then starts on the open, free one.
+ */
+export function useLinkedPlan(value: HostedSignup, onChange: (v: HostedSignup) => void): LinkedPlan {
+  const hosted = useStore((s) => s.hosted);
+  const loc = useLoc();
+  const [named, setNamed] = useState<LinkedPlan>(null);
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+  useEffect(() => {
+    if (!hosted || value.planInvite || !value.plan) return;
+    setNamed(null);
+    // The selection and terms live in SignIn. A late response changes the label, and drops a plan that cannot be paid yet
+    // (the server would refuse it): the account then starts on the server's default, open plan.
+    let live = true;
+    api<{ plans: HostedPlan[]; payable: boolean }>("GET", `/plans?locale=${loc}`).then((r) => {
+      if (!live) return;
+      const found = linkedPlan(r.plans, value.plan, r.payable);
+      setNamed(found);
+      if (found?.closed) latest.current.onChange({ ...latest.current.value, plan: undefined });
+    }, () => undefined);
+    return () => { live = false; };
+  }, [hosted, value.plan, value.planInvite, loc]);
+  return named;
+}
+export function PlanNotice({ plan, closed }: { plan: HostedPlan; closed: boolean }) {
+  const h = useH();
+  const loc = useLoc();
+  return <p className="signin-notice is-invite" role="status"><Icon name="star" size={16} /><span>{h(closed ? "closedPlan" : "invitedPlan", { plan: planName(plan, loc) })}</span></p>;
+}
+
+/**
+ * The hosted part of the sign-up step (hosted mode only): the server picks its default unless a link selects a plan. No
  * plan picker — only what a link fixed (a plan invitation, or ?plan= from the pricing page) and one compact line to
  * accept the terms, which the server requires (hosted.ts signupChoice).
  */
-export function HostedSignupFields({ value, onChange, missing }: { value: HostedSignup; onChange: (v: HostedSignup) => void; missing?: boolean }) {
+export function HostedSignupFields({ value, onChange, missing, linked = null }: { value: HostedSignup; onChange: (v: HostedSignup) => void; missing?: boolean; linked?: LinkedPlan }) {
   const hosted = useStore((s) => s.hosted);
   const h = useH();
-  const loc = useLoc();
-  const [named, setNamed] = useState<HostedPlan | null>(null);
   const [invitePlan, setInvitePlan] = useState<HostedPlan | null>(null);
-  useEffect(() => {
-    if (!hosted || value.planInvite) return;
-    const wanted = new URLSearchParams(location.search).get("plan");
-    if (!wanted) return;
-    api<{ plans: HostedPlan[]; defaultPlan: string }>("GET", `/plans?locale=${loc}`).then((r) => {
-      const pick = r.plans.find((p) => p.id === wanted);
-      if (pick) { onChange({ ...value, plan: pick.id }); if (pick.id !== r.defaultPlan) setNamed(pick); }
-    }, () => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hosted]);
   useEffect(() => {
     if (!value.planInvite) return;
     api<{ invite: { plan: HostedPlan } }>("GET", `/plan-invites/${enc(value.planInvite)}`).then((r) => setInvitePlan(r.invite.plan), () => setInvitePlan(null));
   }, [value.planInvite]);
   if (!hosted) return null;
-  const shown = invitePlan ?? named;
   return (
     <div className="hosted-signup">
-      {shown && <p className="signin-notice is-invite" role="status"><Icon name="star" size={16} /><span>{h("invitedPlan", { plan: planName(shown, loc) })}</span></p>}
+      {invitePlan ? <PlanNotice plan={invitePlan} closed={false} /> : linked && <PlanNotice {...linked} />}
       <label className={`hosted-terms ${missing ? "is-missing" : ""}`}>
         <input type="checkbox" checked={value.acceptTerms} onChange={(e) => onChange({ ...value, acceptTerms: e.target.checked })} required aria-invalid={missing || undefined} />
         <span>{splitAccept(h("accept", { terms: "\u0001", privacy: "\u0002" }), <a href={hosted.links.terms} target="_blank" rel="noopener noreferrer">{h("acceptTerms")}</a>, <a href={hosted.links.privacy} target="_blank" rel="noopener noreferrer">{h("acceptPrivacy")}</a>)}</span>
@@ -378,7 +406,7 @@ export function useHostedMustAccept(): string { const h = useH(); return h("must
 /* ---------- Notice buttons ---------- */
 
 /** The way forward under a notice the plan stopped some work with (Transcript.tsx). */
-export function PlanNoticeActions({ action }: { action: HostedNoticeAction }) {
+export function PlanNoticeActions({ action, guest }: { action: HostedNoticeAction; /** Someone else's bot: only its owner may agree for it. */ guest?: boolean }) {
   const h = useH();
   const loc = useLoc();
   const openAppSettings = useStore((s) => s.openAppSettings);
@@ -405,9 +433,10 @@ export function PlanNoticeActions({ action }: { action: HostedNoticeAction }) {
           {action.resetAt && <em className="notice-done">{h("nWait", { date: day(action.resetAt, loc) })}</em>}
         </>
       )}
-      {action.reason === "byok" && <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("models")}><Icon name="key" size={13} /> {h("nAddKey")}</button>}
+      {(action.reason === "byok" || action.reason === "no_ai") && <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("models")}><Icon name="key" size={13} /> {h("nAddKey")}</button>}
       {(action.reason === "suspended" || action.reason === "payment" || action.reason === "limit") && (contact && action.reason !== "limit" ? <><a className="btn btn-small notice-action" href={contact} target="_blank" rel="noopener noreferrer"><Icon name="star" size={13} /> {h("upgrade")}</a>{sub}</> : sub)}
       {action.reason === "engines" && <button type="button" className="btn btn-small notice-action" onClick={() => openAppSettings("models")}><Icon name="brain" size={13} /> {h("nBrain")}</button>}
+      {action.freeServices && !guest && <FreeServiceAccept names={action.freeServices} explain={false} />}
     </div>
   );
 }
@@ -418,7 +447,7 @@ interface Overview {
   customers: AdminCustomer[]; plans: HostedPlan[]; settings: HostedSettings; invites: PlanInviteView[]; audit: AdminAuditEntry[];
   providers: { id: string; name: string; models: string[]; hasKey: boolean; lent: boolean }[]; owner: boolean; me: string; payments?: boolean; paymentsInfo?: { provider: string; env: "sandbox" | "production" | null; missing: string[] };
 }
-type AdminTab = "customers" | "plans" | "invites" | "providers" | "settings" | "audit";
+type AdminTab = "customers" | "pages" | "plans" | "invites" | "providers" | "settings" | "audit";
 
 export function AdminSection({ title }: { title: string }) {
   const h = useH();
@@ -427,10 +456,11 @@ export function AdminSection({ title }: { title: string }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("customers");
+  const missing = data ? missingLegal(data.settings.legal, sellsSomething(data.plans, data.settings.creditsForSale)) : [];
   const reload = () => api<Overview>("GET", "/admin/overview").then(setData, (e) => setError(errText(e)));
   useEffect(() => { void reload(); }, [tick]);
-  const tabs: { id: AdminTab; label: TextKey; icon: "users" | "star" | "send" | "key" | "settings" | "history" }[] = [
-    { id: "customers", label: "tabCustomers", icon: "users" }, { id: "plans", label: "tabPlans", icon: "star" }, { id: "invites", label: "tabInvites", icon: "send" },
+  const tabs: { id: AdminTab; label: TextKey; icon: "users" | "globe" | "star" | "send" | "key" | "settings" | "history" }[] = [
+    { id: "customers", label: "tabCustomers", icon: "users" }, { id: "pages", label: "tabPages", icon: "globe" }, { id: "plans", label: "tabPlans", icon: "star" }, { id: "invites", label: "tabInvites", icon: "send" },
     { id: "providers", label: "tabProviders", icon: "key" }, { id: "settings", label: "tabSettings", icon: "settings" }, { id: "audit", label: "tabAudit", icon: "history" },
   ];
   return (
@@ -453,10 +483,17 @@ export function AdminSection({ title }: { title: string }) {
             }}><Icon name={t.icon} size={15} /> {h(t.label)}</button>
         ))}
       </div>
+      {missing.length > 0 && (
+        <div className="action-row hosted-legal" role="status">
+          <p className="small">{h("legalMissing")} {LEGAL_FIELDS.filter(([k]) => missing.includes(k)).map(([, label]) => h(label)).join(", ")}</p>
+          {tab !== "settings" && <button type="button" className="btn btn-small" onClick={() => setTab("settings")}>{h("legalFill")}</button>}
+        </div>
+      )}
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <div role="tabpanel" id={base + "-panel"} aria-labelledby={base + tab} tabIndex={0}>
       {!data && !error && <Loading />}
       {data && tab === "customers" && <CustomersTab data={data} onChange={(d) => setData({ ...data, ...d })} onError={setError} />}
+      {data && tab === "pages" && <PagesModeration onError={setError} />}
       {data && tab === "plans" && <PlansTab plans={data.plans} onChange={(plans) => setData({ ...data, plans })} onError={setError} />}
       {data && tab === "invites" && <InvitesTab data={data} onChange={(invites) => setData({ ...data, invites })} onError={setError} />}
       {data && tab === "providers" && <ProvidersTab data={data} onChange={setData} onError={setError} />}
@@ -524,6 +561,12 @@ function CustomerActions({ c, data, onChange, onError }: { c: AdminCustomer; dat
   const [days, setDays] = useState("7");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [checked, setChecked] = useState<"closed" | "kept" | null>(null);
+  const checkPayment = async () => {
+    setBusy(true); onError(null); setDone(false);
+    try { const r = await api<{ checkout: "closed" | "kept"; customers: AdminCustomer[]; audit: AdminAuditEntry[] }>("POST", `/admin/customers/${enc(c.id)}/reconcile-checkout`, {}); setChecked(r.checkout); onChange({ customers: r.customers, audit: r.audit }); }
+    catch (e) { onError(errText(e)); } finally { setBusy(false); }
+  };
   const run = async (method: string, path: string, body: unknown) => {
     setBusy(true); onError(null); setDone(false);
     try { const r = await api<{ customers: AdminCustomer[]; audit: AdminAuditEntry[] }>(method, `/admin/customers/${enc(c.id)}${path}`, body); onChange({ customers: r.customers, audit: r.audit }); setDone(true); }
@@ -542,6 +585,13 @@ function CustomerActions({ c, data, onChange, onError }: { c: AdminCustomer; dat
   return (
     <div className="hosted-manage">
       <div className="hosted-manage-grid">
+        {(c.checkoutToCheck || checked) && (
+          <div className="hosted-box">
+            <p className="field-label">{h("aCheckout")}</p>
+            <p className="muted small" role="status">{h(checked === "closed" ? "checkoutClosed" : checked === "kept" ? "checkoutKept" : "checkoutHint")}</p>
+            {c.checkoutToCheck && <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void checkPayment()}>{h("checkoutCheck")}</button>}
+          </div>
+        )}
         <div className="hosted-box">
           <label className="field-label" htmlFor={ids.plan}>{h("aPlan")}</label>
           <div className="row-gap">
@@ -762,6 +812,7 @@ function ProvidersTab({ data, onChange, onError }: { data: Overview; onChange: (
   );
 }
 
+const LEGAL_FIELDS: [keyof HostedSettings["legal"], TextKey][] = [["company", "lCompany"], ["legalForm", "lLegalForm"], ["capital", "lCapital"], ["address", "lAddress"], ["siret", "lSiret"], ["vat", "lVat"], ["director", "lDirector"], ["email", "lEmail"], ["phone", "lPhone"], ["host", "lHost"], ["mediator", "lMediator"]];
 function SettingsTab({ data, onChange, onError }: { data: Overview; onChange: (s: HostedSettings) => void; onError: (e: string | null) => void }) {
   const h = useH();
   const loc = useLoc();
@@ -782,7 +833,6 @@ function SettingsTab({ data, onChange, onError }: { data: Overview; onChange: (s
       {hint && <p className="field-hint">{h(hint)}</p>}
     </div>
   );
-  const LEGAL: [keyof HostedSettings["legal"], TextKey][] = [["company", "lCompany"], ["legalForm", "lLegalForm"], ["capital", "lCapital"], ["address", "lAddress"], ["siret", "lSiret"], ["vat", "lVat"], ["director", "lDirector"], ["email", "lEmail"], ["phone", "lPhone"], ["host", "lHost"], ["mediator", "lMediator"]];
   return (
     <div className="hosted-settings">
       <h3 className="pane-heading">{h("sMoney")}</h3>
@@ -818,12 +868,14 @@ function SettingsTab({ data, onChange, onError }: { data: Overview; onChange: (s
         {num("videoUsd", s.estimates.videoUsd, (n) => upd({ estimates: { ...s.estimates, videoUsd: n } }))}
         {num("sttUsd", s.estimates.sttUsdPerMinute, (n) => upd({ estimates: { ...s.estimates, sttUsdPerMinute: n } }))}
         {num("ttsUsd", s.estimates.ttsUsdPer1kChars, (n) => upd({ estimates: { ...s.estimates, ttsUsdPer1kChars: n } }))}
+        {num("xSearchUsd", s.estimates.xSearchUsd, (n) => upd({ estimates: { ...s.estimates, xSearchUsd: n } }))}
+        {num("webSearchUsd", s.estimates.webSearchUsd, (n) => upd({ estimates: { ...s.estimates, webSearchUsd: n } }))}
       </div>
       <h3 className="pane-heading">{h("sLegal")}</h3>
       <p className="field-hint">{h("legalHint")}</p>
       <div className="hosted-form-grid">
-        {LEGAL.map(([k, label]) => (
-          <div key={k} className="field"><label className="field-label" htmlFor={`${base}-l-${k}`}>{h(label)}</label><input id={`${base}-l-${k}`} className="input" maxLength={400} value={s.legal[k]} placeholder="[À COMPLÉTER]" onChange={(e) => upd({ legal: { ...s.legal, [k]: e.target.value } })} /></div>
+        {LEGAL_FIELDS.map(([k, label]) => (
+          <div key={k} className="field"><label className="field-label" htmlFor={`${base}-l-${k}`}>{h(label)}</label><input id={`${base}-l-${k}`} className="input" maxLength={400} value={s.legal[k]} onChange={(e) => upd({ legal: { ...s.legal, [k]: e.target.value } })} /></div>
         ))}
       </div>
       <div className="hosted-actions">

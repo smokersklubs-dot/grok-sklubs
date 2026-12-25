@@ -28,6 +28,7 @@ import { appsFor } from "./native/vendors.js";
 import { slack } from "./slack.js";
 import { whatsapp } from "./whatsapp.js";
 import { imessage } from "./imessage.js";
+import { twilioLink } from "./telephony/twiliochannel.js"; import { whatsappCloud } from "./telephony/whatsappcloud.js";
 import { bots, users, type BotRecord, type UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
@@ -45,7 +46,7 @@ function journalFor(userId: string, prefixes: string[], names: Map<string, strin
 
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent" && !b.hidden);
 const appsOn = (b: BotRecord) => !(b.disabledTools ?? []).includes("apps");
-const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/\/+$/, ""); } catch { return ""; } };
+const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/(?<!\/)\/+$/, ""); } catch { return ""; } };
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return null; } };
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 
@@ -77,7 +78,7 @@ export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog
       log: withLog(a.id) ? journalFor(user.id, [`${a.app}_${labelKey(a.label) || "main"}__`.replace(/[^a-zA-Z0-9_-]/g, "_")], names) : [],
     });
   }
-  // FIN03 has no Twilio account engine. WhatsApp and iMessage are bot channels below (whatsapp.ts, imessage.ts), never invented accounts.
+  // WhatsApp, iMessage and the telephony channels (Twilio, WhatsApp Business) are bot channels below, never invented accounts.
   // The agents' own channels: one page per kind of channel, the agents connected to it and where they answer.
   const channels: { id: string; name: string; on: (b: BotRecord) => { identity: string | null; ok: boolean } | null; service: string }[] = [
     { id: "channel-telegram", name: "Telegram", service: "telegram", on: (b) => (b.telegram ? { identity: `@${b.telegram}`, ok: true } : null) },
@@ -85,6 +86,8 @@ export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog
     { id: "channel-discord", name: "Discord", service: "discord", on: (b) => { const s = safe(() => discord.status(b), null); return s?.connected ? { identity: s.botUser, ok: s.online } : null; } },
     { id: "channel-whatsapp", name: "WhatsApp", service: "whatsapp", on: (b) => { const s = safe(() => whatsapp.status(b), null); return s?.connected ? { identity: s.number, ok: s.online } : null; } },
     { id: "channel-imessage", name: "iMessage", service: "imessage", on: (b) => { const s = safe(() => imessage.status(b), null); return s?.connected ? { identity: s.service, ok: s.online } : null; } },
+    { id: "channel-twilio", name: "Twilio", service: "twilio", on: (b) => { const s = safe(() => twilioLink.status(b), null); return s?.connected ? { identity: s.number, ok: s.webhooksSet } : null; } },
+    { id: "channel-whatsapp-cloud", name: "WhatsApp Business", service: "whatsapp_cloud", on: (b) => { const s = safe(() => whatsappCloud.status(b), null); return s?.connected ? { identity: s.displayNumber ?? s.phoneNumberId, ok: s.verified } : null; } },
     { id: "channel-email", name: "E-mail", service: "email", on: (b) => { const s = safe(() => imap.status(b), null); return s?.connected ? { identity: s.username, ok: true } : null; } },
   ];
   for (const ch of channels) {

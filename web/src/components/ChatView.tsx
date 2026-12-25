@@ -31,6 +31,7 @@ export function ChatView() {
   const live = useStore((s) => (s.selectedId ? s.live[s.selectedId] : undefined)) ?? IDLE_LIVE;
   const headState = operationalState({ pause: bot?.pause, live });
   const detailsOpen = useStore((s) => s.detailsOpen);
+  const online = useStore((s) => s.online);
   const recording = useStore((s) => (s.selectedId ? s.recordings[s.selectedId] : null));
   const { toggleDetails, openViewer, openBotSettings, resetConversation, showToast, setMobileNav, openModal, openFind } = useStore.getState();
   const finding = useStore((s) => !!s.find && s.find.botId === s.selectedId);
@@ -69,7 +70,8 @@ export function ChatView() {
   };
 
   return (
-    <section className={`main chat ${tint?.className ?? ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
+    <section className={`main chat ${tint?.className ?? ""}${wallpaper.value.kind !== "none" && surface === "discussion" ? " has-wallpaper" : ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
+      {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active viewer={wallpaper.identity.viewer} quiet={(thread?.rows?.length ?? 0) > 0} />}
       <header className="chat-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
@@ -162,6 +164,7 @@ export function ChatView() {
               {t(recording.status === "recording" ? "teach.rec" : recording.status === "processing" ? "teach.processingShort" : "teach.reviewShort")}
             </button>
           )}
+          {wallpaper.available && <IconButton icon="image" label={wallpaper.labels[0]} className="chat-wallpaper-btn" active={wallpaper.value.kind !== "none"} onClick={wallpaper.show} />}
           <IconButton icon="command" label={t("palette.open")} title={`${t("palette.open")} (${modKey}K)`} onClick={() => openModal({ kind: "search" })} />
           {!detailsOpen && <IconButton icon="panel" label={t("chat.showDetails")} onClick={() => toggleDetails(true)} />}
         </span>
@@ -169,21 +172,22 @@ export function ChatView() {
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
       <MissionChip missions={missions} />
       {bot.kind==="agent"&&bot.primary&&!bot.access&&<PrimaryMissionBriefs key={bot.id} botId={bot.id}/>}
-      {finding && <FindBar key={bot.id} botId={bot.id} />}
+      {finding && <FindBar key={`find ${bot.id}`} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />
       {convs && <ConversationsModal bot={bot} onClose={() => setConvs(false)} />}<SelfCheckHost />
       {missions.length > 0 && <SurfaceTabs surface={surface} onChange={setSurface} results={missions[0]?.creationCount ?? 0} />}
       <div className={`chat-body-row chat-discussion${wallpaper.value.kind !== "none" ? " has-wallpaper" : ""}`} hidden={surface !== "discussion"}>
-        <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />
         <Transcript bot={bot} thread={thread} live={live} /><PassageBar bot={bot} />
         <FilePreviewPanel />
       </div>
       {surface !== "discussion" && missions[0] && <SurfaceBody surface={surface} mission={missions[0]} />}
       <CallBar botId={bot.id} />
+      {/* The server is lost: said here too, since on a phone the sidebar and the details panel are closed (same line as DetailsPanel). */}
+      {online === false && <p className="muted small" role="status">{t("details.serverLostHint")} <button type="button" className="btn btn-small" onClick={() => { void import("../events").then((m) => m.retryEvents()); }}><Icon name="refresh" size={12} /> {t("common.tryAgain")}</button></p>}
       {bot.access && !bot.access.canTalk ? (
         <div className="composer-readonly" role="note"><Icon name="eye" size={15} /> {t("ws.readOnly", { owner: bot.access.ownerName })}</div>
       ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer key={`${bot.id}:${bot.generation}`} bot={bot} live={live} /></>}
-      {wallpaper.open && <ChatWallpaperDialog key={JSON.stringify(wallpaper.identity)} identity={wallpaper.identity} onClose={wallpaper.close} onSave={wallpaper.save}/>}
+      {wallpaper.open && <ChatWallpaperDialog key={JSON.stringify(wallpaper.identity)} identity={wallpaper.identity} onClose={wallpaper.close} onSave={wallpaper.save} onPreview={wallpaper.preview}/>}
     </section>
   );
 }

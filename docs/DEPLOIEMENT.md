@@ -45,7 +45,7 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   sert que leurs outils (`/mcp/…`) et le relais d'identifiants (`/egress/…`) : ni le port 3000, ni le courrier, ni le
   proxy Docker, ni la voix, ni les autres ordinateurs. Le port web n'a plus du tout `/mcp/` ni `/egress/`.
 - Toutes les données sont dans le volume `sklubot_data` (base, fichiers des bots), plus un volume `sklubot-home-*` par
-  ordinateur. **Sauvegarde** : `deploy/backup.sh` en SSH sur le serveur (copie en ligne, secrets chiffrés, rotation,
+  ordinateur. **Sauvegarde** : `deploy/backup.sh` en SSH sur le serveur (copie en ligne, archive chiffrée, rotation,
   copie distante), exercice de restauration `deploy/restore-drill.sh`, et une tâche planifiée Coolify en complément :
   voir [SAUVEGARDE.md](SAUVEGARDE.md#coolify).
 - Surveillance : `/api/health` (public, rapide) répond `{"ok":true,"status":"ok"|"degraded","code":"…","version":"…","commit":"…","builtAt":"…"}` — `degraded`
@@ -97,6 +97,11 @@ tout autre nom est ignoré). Jamais un modèle payant, même en secours. Elle ne
 qui n'ont pas connecté leur propre OpenRouter (en auto-hébergé sans mode hébergé : à tous les comptes, quand ils n'ont
 pas d'autre modèle). Elle n'est jamais montrée ni écrite dans un journal. Code : `server/src/freemodels.ts`.
 
+Le modèle gratuit **sans clé** (Kilo) est **éteint par défaut**, image de production comprise, parce que ce service peut
+garder et réutiliser les messages. `SKLUBOT_FREELLMAPI_ENABLED=1` l'allume (Coolify ou `.env`, puis redéploie) ; avec les
+fichiers compose du dépôt, c'est ce nom-là qui compte, pas `FREELLMAPI_ENABLED`. Éteint, les clés gratuites Gemini ou
+OpenRouter reliées par la carte FreeLLMAPI ne répondent plus non plus : prévois un autre modèle pour ces comptes.
+
 **2. Une seule réserve pour tout le monde.** OpenRouter compte les requêtes gratuites **par compte OpenRouter**, pas par
 clé (« créer d'autres comptes ou clés ne change pas les limites ») : tous les comptes Sklubot qui passent par la clé du
 serveur se partagent **une seule réserve** : 20 requêtes par minute, et **50 par jour** tant que le compte OpenRouter de
@@ -132,6 +137,14 @@ requête : `FREE_DATA_COLLECTION=deny` (ou `allow`) et `FREE_ZDR=1` (conservatio
 dit si ça marche. Dis-le dans ta politique de confidentialité : les messages envoyés aux modèles gratuits passent par
 OpenRouter et ses fournisseurs.
 
+Chaque compte doit d'abord **donner son accord** : tant qu'il ne l'a pas fait, rien ne part vers un service gratuit
+externe (OpenRouter avec la clé du serveur, ou Kilo quand `FREELLMAPI_ENABLED=1`), ni comme secours automatique d'un
+autre modèle, ni faute d'autre modèle. Le bot garde le message et affiche une carte : connecter une clé ou un compte,
+ou accepter le service gratuit en sachant qu'il peut garder et réutiliser les messages. L'accord se donne service par
+service, par son nom : accepter OpenRouter n'ouvre pas Kilo. Il est daté, écrit dans l'activité du compte, et se retire
+dans Réglages → Modèles. Les comptes créés avant ce changement doivent eux aussi le donner. Code :
+`server/src/freeservice.ts`.
+
 **5. L'essai réel (à faire une fois la clé posée).** `OPENROUTER_API_KEY=sk-or-… node scripts/release/openrouter-free-check.mjs`
 liste les modèles gratuits qui savent utiliser des outils, fait un petit tour de bot avec un outil sur `openrouter/free`
 et sur 3 modèles `:free`, et écrit PASS/FAIL, la durée et le modèle qui a répondu. Sans clé, il écrit « NO KEY — NOT
@@ -156,6 +169,32 @@ et si possible `GET {adresse}/models` pour la liste des modèles).
 - Tant que rien n'est réglé, « Mon service » n'apparaît nulle part et aucun bot ne peut s'en servir. Une fois réglé, ses
   modèles s'appellent `monservice:<modèle>` (par exemple dans `DEFAULT_MODEL`) et apparaissent dans le choix du modèle
   de chaque bot. Code : `server/src/monservice.ts`, `server/src/monserviceroutes.ts`.
+
+### Fournisseurs prêts à l'emploi (Réglages → Modèles)
+
+Une tuile par fournisseur compatible OpenAI : « Ajouter » remplit l'adresse, « Créer une clé » ouvre la page de clés du
+fournisseur, tu colles la clé puis « Tester ». Chaque adresse est lue sur la documentation officielle (source et date
+dans `server/src/modelpresets.ts`, test `server/test/provider-presets.test.ts`) : OpenAI, xAI, Mistral, Groq, Together,
+Fireworks, Gemini, Cerebras, Kimi (Moonshot), Z.AI (GLM), SambaNova, NVIDIA Build, Cloudflare, DeepSeek, OpenRouter, Ollama et
+LM Studio (en local), et depuis le 09/12/2026 :
+
+| Fournisseur | Adresse | Clé (nom donné par sa doc) | Modèles proposés (tapés à la main, le premier pré-rempli) | Où lu |
+|---|---|---|---|---|
+| Perplexity | `https://api.perplexity.ai` (sans `/v1`) | `PERPLEXITY_API_KEY`, [console](https://console.perplexity.ai/project/keys) | `sonar`, `sonar-pro`, `sonar-reasoning-pro`, `sonar-deep-research` | [docs.perplexity.ai](https://docs.perplexity.ai/docs/sonar/openai-compatibility) |
+| Qwen (Alibaba Model Studio, région Singapour) | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `DASHSCOPE_API_KEY`, [console](https://modelstudio.console.alibabacloud.com/model/settings/api-key) | `qwen-plus`, `qwen-max`, `qwen-flash` | [alibabacloud.com](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) |
+| MiniMax (international) | `https://api.minimax.io/v1` | `MINIMAX_API_KEY`, [console](https://platform.minimax.io/user-center/basic-information/interface-key) | `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3` | [platform.minimax.io](https://platform.minimax.io/docs/api-reference/text-openai-api) |
+
+**À vérifier** (lu le 09/12/2026, ces fournisseurs changent vite) :
+
+- Aucun des trois ne documente de liste des modèles (`GET /models`) : le nom du modèle se tape, les noms ci-dessus ne sont
+  que des suggestions. Vérifie-les sur la page des modèles du fournisseur avant de t'en servir.
+- Perplexity annonce la fin du « Sonar Chat Completions » au 27/09/2026 : les appels continuent, reformulés vers son
+  « Agent API ». Si un modèle `sonar…` est refusé, regarde sa page des modèles.
+- Qwen : Alibaba recommande maintenant une adresse propre à ton espace de travail
+  (`https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`) ; l'ancienne adresse ci-dessus « reste
+  utilisable » selon sa doc. Une clé ne marche que dans sa région (Singapour ici ; Pékin : `dashscope.aliyuncs.com`, à
+  taper toi-même). Tu peux remplacer l'adresse après avoir ajouté la tuile.
+- MiniMax : pour la Chine, l'adresse est `https://api.minimaxi.com/v1` (à taper toi-même).
 
 ### Pages des bots sur leur propre adresse (facultatif, recommandé)
 
@@ -284,19 +323,37 @@ sans bac à sable (hôte qui interdit les espaces de noms utilisateur : sur Ubun
 sans bac à sable mais pas en root). Pour vérifier un ordinateur : `docker exec sklubot-<bot> cat /tmp/sklubot-browser-sandbox`
 doit répondre `on`.
 
-### Isoler encore plus les ordinateurs des bots (facultatif, sur l'hôte)
+### Isoler les ordinateurs des bots du serveur (pare-feu de l'hôte)
 
-Coolify ne laisse pas une application toucher au pare-feu de la machine. Sans règle de pare-feu, un ordinateur de
-bot peut encore joindre l'hôte (SSH, le tableau de bord de Coolify, une base qui écoute sur toutes les adresses), le
-service de métadonnées du fournisseur cloud (`169.254.169.254`) et les réseaux privés. Pour couper cela (Internet et
-le DNS restent ouverts), en SSH sur la machine, une fois :
+**Obligatoire dès que des inconnus peuvent avoir un compte** (inscriptions ouvertes ou mode hébergé), recommandé
+partout ailleurs. Les ordinateurs des bots sont séparés entre eux par Sklubot, mais leur accès au serveur lui-même et à
+son réseau privé se ferme sur la machine : ni Coolify ni Sklubot ne peuvent toucher à son pare-feu, et **un déploiement
+Coolify ne le pose donc jamais**. `deploy/install.sh` (VPS sans Coolify) le propose pendant l'installation.
+
+Les règles coupent l'hôte, les adresses internes du fournisseur (`169.254.0.0/16`) et les réseaux privés ; Internet et le
+DNS restent ouverts. Sur un réseau privé, le port 53 ne s'ouvre que vers les serveurs DNS de la machine (`/etc/resolv.conf`,
+ou ceux de `systemd-resolved`, et le réglage `dns` de Docker), lus quand les règles sont posées. Relance donc la commande
+`persist` si ces serveurs changent ; sur une machine déjà protégée, recopie d'abord la dernière version du script. En SSH
+sur la machine, une fois :
 
 ```bash
-cd /chemin/vers/une/copie/du/dépôt      # ou copie seulement deploy/bots-firewall.sh
-sudo bash deploy/bots-firewall.sh on       # règles iptables (chaîne DOCKER-USER et INPUT, interface sklubot-bots)
-sudo bash deploy/bots-firewall.sh persist  # les remet à chaque démarrage (service systemd)
-sudo bash deploy/bots-firewall.sh status   # vérifier ;  … off  pour les retirer
+# Un dossier qui reste : le service posé par « persist » relit le script à cet endroit à chaque démarrage.
+sudo mkdir -p /opt/sklubot-firewall/deploy      # puis copies-y deploy/bots-firewall.sh de ce dépôt
+cd /opt/sklubot-firewall
+ip link show sklubot-bots                       # l'interface visée par les règles doit exister (réseau sklubot_bots)
+sudo bash deploy/bots-firewall.sh persist       # pose les règles et les remet à chaque démarrage (service systemd)
+sudo bash deploy/bots-firewall.sh status        # les affiche ;  … off  pour les retirer
 ```
+
+**Vérifier.** Réglages → **Docteur** (propriétaire du serveur) regarde l'effet depuis un ordinateur de bot allumé :
+« Les ordinateurs des bots n'atteignent pas le serveur » si rien ne répond, « Le pare-feu des ordinateurs des bots n'est
+pas en place » sinon (critique quand les inscriptions sont ouvertes ou en mode hébergé), « pas vérifié » quand aucun
+ordinateur n'est allumé, ou quand un autre pare-feu de la machine empêche de conclure. Ce contrôle ne bloque rien. Il
+reste un indice ; la preuve est `status`, sur le serveur.
+
+**Effet de bord** : un programme de l'ordinateur d'un bot qui joignait une machine de ton réseau privé ou de Tailscale
+(`100.64.0.0/10`) n'y arrive plus. **En attendant de pouvoir le poser** sur un serveur ouvert :
+`SKLUBOT_FREE_COMPUTERS_MAX=0` (pas d'ordinateur pour l'offre Gratuite) ou `SKLUBOT_OPEN_SIGNUP=0`, puis redéploie.
 
 ### Taille maximale des envois au niveau du proxy (tâche 13)
 
@@ -393,6 +450,10 @@ qui a refusé. Ensuite, vérifie qu'une conversation affiche toujours ses répon
 - Chrome en root : le navigateur des bots ne tourne jamais en root (`open-browser.sh` le lance sous un compte à part, avec son propre bac à sable) ; s'il refuse de démarrer, `docker/desktop/open-browser.sh` le relance sans bac à sable et Réglages → Sécurité le dit (L48).
 - Pas fait ici : un plafond « heures d'ordinateur » séparé, l'arrêt automatique des conteneurs sans bot (voir A-FAIRE L95).
 
+### Serveur figé : il est relancé tout seul
+
+Docker relance un conteneur qui s'est arrêté, pas un conteneur « unhealthy ». Un gardien surveille donc le serveur de l'intérieur (`server/src/freezeguard.ts`) : s'il ne répond plus du tout pendant `SKLUBOT_FREEZE_RESTART_SEC` secondes (180 par défaut, `0` : jamais ; un nombre sous 5, comme `1` pour « allumé », vaut 180), il l'arrête et Docker le relance ; le journal le dit (`[freeze guard]`). Un serveur seulement chargé, qui démarre, met à jour ses données, attend en mode sûr ou s'arrête proprement n'est jamais touché. Il lui faut `init: true` sur le service (déjà dans les fichiers Compose d'ici ; avec `docker run` : `--init`) : sans cela, ou sans délai réglé, le journal dit au démarrage que le gardien est éteint. Les conversations coupées par l'arrêt ne reprennent qu'une fois le gardien en place.
+
 ### Mises à jour automatiques (option, éteinte par défaut — L168)
 
 Pour un Sklubot installé chez toi (VPS) seulement. `deploy/auto-update.sh` ne fait **rien** tant que tu ne l'as pas allumé, et n'installe que des versions **signées** :
@@ -454,17 +515,17 @@ Ton serveur a une page publique **Télécharger Sklubot** : `https://ton-adresse
 connexion et dans **Réglages › Général › Applications Sklubot**). Elle repère le système du visiteur pour mettre le bon
 bouton en avant et liste :
 
-- l'**application Android** : l'appli native (`mobile/`, `sklubot-complet-<version>.apk`) dès qu'une version GitHub
-  la contient ; sinon l'ancienne « appli web Android » (`android/`, fichier `web/public/download/sklubot.apk`), avec
-  une phrase qui dit ses limites (pas de dictée ni d'appel vocal). L'ancien lien `/download/sklubot.apk` renvoie
-  (redirection 302) vers l'appli native quand elle existe, sinon il sert l'ancien fichier (`server/src/apkdownload.ts`) ;
+- l'**application Android** : l'appli native (`mobile/`, variante standard `sklubot-android-<version>.apk`) dès qu'une
+  version GitHub la contient ; sinon l'appli web à installer sur l'écran d'accueil. L'ancien lien `/download/sklubot.apk`
+  renvoie (redirection 302) vers l'appli native quand elle existe, sinon vers `/telecharger` (`server/src/apkdownload.ts`).
+  L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 ;
 - l'**application pour ordinateur** Windows, macOS, Linux (avec le Relais intégré) : les fichiers déposés dans
   `web/public/download/` sous le nom `Sklubot-<version>-<os>.<ext>` (par exemple `Sklubot-1.0.0-linux.AppImage`,
   `Sklubot-1.0.0-win.exe`, `Sklubot-1.0.0-mac.dmg`), la version la plus récente de chaque type ; à défaut, un lien vers la
   [page des versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) ;
 - les étapes pour l'**iPhone et l'iPad** (écran d'accueil, pas d'application native).
 
-La liste vient de `GET /api/downloads` (public, aucune donnée personnelle). Les mêmes fichiers d'ordinateur sont aussi
+La liste vient de `GET /api/downloads` (public, aucune donnée personnelle) ; rien n'est inventé : une plateforme sans fichier le dit, et la commande d'installation Linux en une ligne n'apparaît que si le serveur en déclare une (`install`). La page suit la DA de la page d'accueil (`web/src/components/DownloadPage.tsx`, sections dans `web/src/components/download/`, styles `lx-*.css`, `download.css`, `dlx.css`). Les mêmes fichiers d'ordinateur sont aussi
 proposés dans **Réglages › Ordinateurs** pour installer le Relais.
 
 Les fichiers pour ordinateur pèsent 100 à 160 Mo : GitHub refuse tout fichier de plus de 100 Mo dans un dépôt, donc
@@ -527,29 +588,24 @@ l'utilisateur installe lui-même la nouvelle version. (Pas d'electron-updater, `
 Le test automatique sur téléphone virtuel (`.github/workflows/android.yml`) tourne en mode démo, sans son et avec la
 clé de débogage : micro, voix, notifications et l'APK signé se vérifient à la main ([RECETTE.md](RECETTE.md#limites-du-test-android-githubworkflowsandroidyml)).
 
-Deux applis Android existent. **L'appli native** (`mobile/`, celle que la CI teste : dictée, appel vocal, contrôle du
-téléphone) est proposée dès qu'une version GitHub contient `sklubot-complet-<version>.apk` (aujourd'hui la 1.1.0 du
-16/11/2026). Sinon, c'est **l'ancienne « appli web Android »** (`android/`, version 1.3.0 du 16/11/2026), décrite
-ci-dessous. Elles ont deux noms de paquet différents (`fr.sklubot.app.complet` et `fr.sklubot.android`) : la nouvelle
-s'installe **à côté** de l'ancienne, qu'on peut ensuite désinstaller.
+L'appli Android est **l'appli native** (`mobile/`, celle que la CI teste : dictée, appel vocal ; contrôle du téléphone
+dans la variante « complet », voir `mobile/README.md`). Elle est proposée dès qu'une version GitHub contient sa
+variante standard (`sklubot-android-<version>.apk`) ; sinon `/telecharger` propose l'appli web à installer sur l'écran
+d'accueil. L'ancienne « appli web Android » (`android/`, une fenêtre sur Sklubot, paquet `fr.sklubot.android`) a été
+retirée le 17/12/2026 ; ceux qui l'ont encore peuvent la désinstaller et installer l'appli native.
 
 1. Sur le téléphone, ouvre Sklubot dans le navigateur → **Réglages → Général → Sur ton téléphone →
    Télécharger l'APK** : la page `https://ton-adresse/telecharger` s'ouvre et propose le bon fichier (l'ancien lien
-   `https://ton-adresse/download/sklubot.apk` marche toujours).
+   `https://ton-adresse/download/sklubot.apk` y renvoie).
 2. Ouvre le fichier et autorise l'installation depuis cette source.
-3. Au premier lancement, saisis l'adresse de ton Sklubot. Pour en changer plus tard : appui long sur
-   l'icône de l'application → **Changer de serveur**.
-
-L'ancienne appli web Android affiche ton Sklubot en plein écran et gère l'envoi de fichiers, les téléchargements
-et le bouton retour. La dictée et l'appel vocal n'y fonctionnent pas (la reconnaissance vocale du
-navigateur n'existe pas dans ce type d'application) : utilise Chrome pour cela.
+3. Au premier lancement, saisis l'adresse de ton Sklubot.
 
 ### Laisser tes bots utiliser ton téléphone (facultatif)
 
-L'application Android peut aussi relier **ton téléphone** à Sklubot, comme un ordinateur avec Sklubot Relais : tes bots
+L'application Android, dans sa variante « complet » (`fr.sklubot.app.complet`, `mobile/README.md`), peut aussi relier **ton téléphone** à Sklubot, comme un ordinateur avec Sklubot Relais : tes bots
 peuvent alors le regarder et s'en servir pour toi, avec ton accord sur le téléphone.
 
-1. Mets à jour l'application (même lien que ci-dessus), puis ouvre-la une fois pour choisir ton serveur. **Le relais exige
+1. Installe la variante « complet », puis ouvre-la une fois pour choisir ton serveur. **Le relais exige
    une adresse en `https`.**
 2. Appui long sur l'icône → **Contrôle du téléphone** (ou dans Sklubot : Réglages → Ordinateurs → **Relier ce téléphone**).
 3. **Active le service d'accessibilité** : bouton « Ouvrir les réglages d'accessibilité », choisis « Sklubot — contrôle du
@@ -583,28 +639,8 @@ applications.
 
 ### Recompiler l'APK
 
-Il faut le kit de développement Android (plateforme 35) et Java 17 ou plus récent. Le relais téléphone est écrit en
-Kotlin (greffon Gradle `org.jetbrains.kotlin.android`) et utilise OkHttp ; Gradle les télécharge.
-
-```bash
-cd android
-echo "sdk.dir=/chemin/vers/android-sdk" > local.properties
-gradle testDebugUnitTest      # tests JVM du relais (règles d'accord, protocole) et rendu des écrans (Robolectric)
-gradle assembleRelease
-cp app/build/outputs/apk/release/app-release.apk ../web/public/download/sklubot.apk
-```
-
-Pour signer, crée `android/keystore.properties` (jamais commité) :
-
-```properties
-storeFile=/chemin/vers/sklubot-release.jks
-storePassword=…
-keyAlias=sklubot
-keyPassword=…
-```
-
-**Garde précieusement le fichier de clé et son mot de passe** : une mise à jour de l'application ne
-s'installe par-dessus l'ancienne que si elle est signée avec la même clé.
+L'APK se construit depuis `mobile/` (Expo) : étapes et signature dans `mobile/README.md`, ou par le workflow
+`.github/workflows/android.yml` ci-dessous.
 
 ### Publier l'appli Android depuis GitHub (action du propriétaire)
 

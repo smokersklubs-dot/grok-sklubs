@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ComposerMeta } from "./ComposerMeta"; import { archiveKind, longPasteFile, prepareFiles } from "../lib/attachplus";
-import { api, errText } from "../api";
+import { api, errText, SEND_TIMEOUT_MS } from "../api";
 import { t, useT } from "../i18n";
 import { useStore, type Upload } from "../store";
 import type { Bot, Live, Row, SkillRef } from "../types";
@@ -8,7 +8,8 @@ import { findSecrets } from "../../../server/src/shared";
 import { botTitle, fileSize } from "../lib/format";
 import { callPossible, endCall, startCall } from "../lib/call";
 import { canRecognize, recognitionLang } from "../lib/speech";
-import { canRecord, useDictation } from "../lib/dictation";
+import { canRecord, useDictation } from "../lib/dictation"; import { DictationBar } from "./DictationBar";
+import { useDictationPrefs } from "../lib/dictationPrefs"; import { AUDIO_IMPORT_ACCEPT, transcribeAudioFile } from "../lib/audioImport";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote, Menu, MenuItem, useEscape } from "./ui";
 import { PauseBanner } from "./Pause";
@@ -96,13 +97,12 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
   useEffect(() => {
     let dead = false;
     const load = () => api<{ goal: PillGoal | null }>("GET", `/bots/${bot.id}/goals?thread=${thread}&open=1`)
-      .then((r) => { if (!dead) setGoal(r.goal); }, () => undefined);
+      .then((r) => { if (!dead) { setGoal(r.goal); setError(null); } }, () => undefined);
     load();
     const timer = setInterval(load, 20_000);
     return () => { dead = true; clearInterval(timer); };
   }, [bot.id, thread]);
   if (!goal) return null;
-  if (error) return <p className="card-error" role="alert">{error}</p>;
   const act = async (action: "pause" | "resume" | "stop" | "accept" | "decline") => {
     setBusy(true); setError(null);
     try {
@@ -133,6 +133,7 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
           {resumable && <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("resume")}><Icon name="play" size={12} /> {t(goal.status === "limit" ? "goal.resumeMore" : "goal.resume")}</button>}
         </>
       )}
+      {error && <span className="card-error" role="alert">{error}</span>}
     </div>
   );
 }
@@ -201,7 +202,6 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   }, [bot.id]);
   const picker = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
-  const pressStarted = useRef<{ at: number; started: boolean } | null>(null);
   const recall = useRef<RecallState | null>(null); // L136: ↑ / ↓ bring back your earlier messages (lib/recall.ts)
   useEffect(() => { recall.current = null; }, [bot.id]);
 
@@ -228,7 +228,49 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
 
   // Neither the browser's recognition nor the server's works here: say so, with the way to Settings → Voice.
   const [micUnavailable, setMicUnavailable] = useState(false);
-  const dictation = useDictation(bot.id, recognitionLang(bot.voice), insertAtCaret, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); });
+  // Mode dictée: the words go into the box while the user talks. A running guess (partial) keeps its place in the box
+  // and is replaced by the next guess, then by the final words; final words are inserted where the caret is.
+  const livePhrase = useRef<{ start: number; len: number } | null>(null);
+  /** The draft before the dictation started (✕ puts it back) and whether the words still belong to that dictation. */
+  const beforeDictation = useRef<{ draft: string; live: boolean } | null>(null);
+  const dictated = useCallback((text: string, partial = false) => {
+    if (beforeDictation.current && !beforeDictation.current.live) return;
+    const lp = livePhrase.current;
+    if (!lp) {
+      if (!partial) { insertAtCaret(text); return; }
+      const el = area.current;
+      const cur = useStore.getState().drafts[bot.id] ?? "";
+      const pos = el ? el.selectionEnd : cur.length;
+      const lead = cur.slice(0, pos) && !/\s$/.test(cur.slice(0, pos)) ? " " : "";
+      setDraft(bot.id, cur.slice(0, pos) + lead + cur.slice(pos));
+      livePhrase.current = { start: pos + lead.length, len: 0 };
+    }
+    const at = livePhrase.current!;
+    const cur = useStore.getState().drafts[bot.id] ?? "";
+    setDraft(bot.id, cur.slice(0, at.start) + text + cur.slice(at.start + at.len));
+    const caret = at.start + text.length;
+    if (partial) at.len = text.length; else livePhrase.current = null;
+    requestAnimationFrame(() => area.current?.setSelectionRange(caret, caret));
+  }, [bot.id, insertAtCaret, setDraft]);
+  const autoSend = useDictationPrefs((s) => s.autoSend);
+  const [autoSendAsk, setAutoSendAsk] = useState(0);
+  const dictation = useDictation(bot.id, recognitionLang(bot.voice), dictated, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); },
+    (heard) => { livePhrase.current = null; if (heard && autoSend) setAutoSendAsk((n) => n + 1); });
+  // « Importer un fichier audio »: its words land in the box (never sent by themselves).
+  const audioPicker = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState<string | null>(null);
+  const importAudio = async (file: File) => {
+    setError(null);
+    setImporting(t("dictation.import.progress", { done: 0, total: 1 }));
+    try {
+      const text = await transcribeAudioFile(bot.id, recognitionLang(bot.voice), file, (done, total) => setImporting(t("dictation.import.progress", { done, total })));
+      if (text) insertAtCaret(text); else setError(t("dictation.import.empty"));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setImporting(null);
+    }
+  };
   const skillCmd = useSkillCommand(bot.id, draft, bot.kind === "agent");
   const mentions = useComposerMentions(bot, draft, area, anyModal || menu || skillCmd.open); const slash = useSlashCommands(bot, draft, (text) => { setDraft(bot.id, text); requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }, anyModal || menu || skillCmd.open || mentions.open, (b: Builtin) => void runLocal(b.action === "model" ? "model" : b.action === "learn" ? "learn" : "retry")); // L152
   const enterMode = useEnterMode((s) => s.mode);
@@ -331,6 +373,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
 
   // Lot 4 / L58 (UI part): sent while the bot works → a short « Noté » under the box, so you know it was taken.
   const [noted, setNoted] = useState(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoSendAsk) void send(); }, [autoSendAsk]);
   const send = async () => {
     if (!canSend || sendingNow.current) return;
     sendingNow.current = true;
@@ -344,7 +388,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       const paths = sent.map((u) => u.attachment?.path).filter((p): p is string => !!p);
       // One key per message, the same again if this send is retried after a lost reply: never two messages (sendKey.ts).
       const keys = sendKeysFor(bot.id);
-      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, undefined, userId);
+      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, AbortSignal.timeout(SEND_TIMEOUT_MS), userId); // a dead connection ends in « Réessayer », never a stuck button (same clientKey: no duplicate)
       keys.done();
       const current = useStore.getState();
       if (current.user?.id !== userId || current.bots[bot.id]?.generation !== bot.generation ||
@@ -389,12 +433,23 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     }
   };
 
+  const startDictation = () => {
+    beforeDictation.current = { draft: useStore.getState().drafts[bot.id] ?? "", live: true };
+    livePhrase.current = null;
+    dictation.start();
+  };
+  const cancelDictation = () => {
+    const was = beforeDictation.current;
+    dictation.cancel();
+    livePhrase.current = null;
+    if (was) { was.live = false; setDraft(bot.id, was.draft); }
+  };
   const micToggle = () => {
-    if (dictation.state === "idle") dictation.start();
+    if (dictation.state === "idle") startDictation();
     else if (dictation.state === "recording") dictation.stop();
   };
+  const silenceMs = useDictationPrefs((s) => s.silenceMs);
 
-  const coarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const micLabel = !canRecognize() && !canRecord()
     ? t("composer.micUnsupported")
     : dictation.state === "recording"
@@ -485,6 +540,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
         </div>
       )}
       {attachNote && uploads.length > 0 && <p className="muted small attach-note" role="status">{attachNote}</p>}
+      <input ref={audioPicker} type="file" accept={AUDIO_IMPORT_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importAudio(f); }} />
+      {importing && <p className="muted small attach-note" role="status">{importing}</p>}
       {uploads.length > 0 && (
         <ul className="uploads" aria-label={t("composer.attachments")}>
           {uploads.map((u) => (
@@ -509,7 +566,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
         </div>
       )}
       {bot.kind === "agent" && !bot.access && <ComposerMeta bot={bot} live={live} />}{/* L150 model per conversation, L138 context gauge */}
-      <div className="composer">
+      <div className={`composer${dictation.state !== "idle" ? " is-dictating" : ""}`}>
         <div className="menu-wrap">
           <button type="button" className="icon-btn composer-plus" aria-label={t("composer.more")} title={t("composer.more")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
             <Icon name="plus" size={20} />
@@ -525,6 +582,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             >
               {t("composer.attach")}
             </MenuItem>
+            <MenuItem icon="mic" onClick={() => { setMenu(false); audioPicker.current?.click(); }}>{t("dictation.import.menu")}</MenuItem>
             {bot.kind === "agent" && <MenuItem icon="monitor" onClick={() => { setMenu(false); setScreenAsk(true); }}>{t("screenask.open")}</MenuItem>}
             {bot.kind === "agent" && shown("artifact") && <MenuItem icon="globe" onClick={() => {
               setMenu(false);
@@ -560,7 +618,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           </Menu>
           <PollCreatorHost botId={bot.id} thread={live.thread ?? 0} />
           {screenAsk && <ScreenAsk botId={bot.id} onClose={() => setScreenAsk(false)} />}
-          {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={bot.id} botId={bot.id} close={() => setMeetingOnline(null)} />}
+          {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={`online ${bot.id}`} botId={bot.id} close={() => setMeetingOnline(null)} />}
           <input
             ref={picker}
             type="file"
@@ -620,7 +678,6 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             }
           }}
           aria-autocomplete="list"
-          aria-expanded={skillCmd.open || mentions.open}
           aria-controls={mentions.open ? mentions.listId : undefined}
           aria-activedescendant={mentions.activeId}
         />
@@ -628,49 +685,22 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           type="button"
           className={`icon-btn composer-mic is-${dictation.state}`}
           aria-label={micLabel}
-          title={`${micLabel} · ${t(coarsePointer ? "composer.pttHintMobile" : "composer.pttHint")}`}
+          title={micLabel}
           aria-pressed={dictation.state === "recording"}
           disabled={dictation.state === "transcribing" || inCall}
-          onPointerDown={(e) => {
-            if (e.button !== 0) return;
-            const wasIdle = dictation.state === "idle";
-            const touch = e.pointerType === "touch" || e.pointerType === "pen";
-            pressStarted.current = { at: Date.now(), started: wasIdle, touch } as typeof pressStarted.current;
-            if (wasIdle) {
-              dictation.start();
-              if (touch) { try { navigator.vibrate?.(10); } catch { /* no vibration API */ } }
-            }
-          }}
-          onPointerUp={() => {
-            const p = pressStarted.current as ({ at: number; started: boolean; touch?: boolean } | null);
-            pressStarted.current = null;
-            if (!p) return;
-            // Mobile push-to-talk: releasing the finger always stops (no tap-to-toggle latch).
-            if (p.touch) { if (p.started) { dictation.stop(); try { navigator.vibrate?.(10); } catch { /* no vibration API */ } } return; }
-            if (!p.started || Date.now() - p.at > 500) dictation.stop();
-          }}
-          onPointerCancel={() => {
-            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
-            pressStarted.current = null;
-            if (p?.touch && p.started) dictation.stop();
-          }}
-          onPointerLeave={() => {
-            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
-            if (p?.touch && p.started) { pressStarted.current = null; dictation.stop(); }
+          onClick={() => {
+            // One tap starts, one tap (or ✓ in the bar below the text) ends: no holding the finger down.
+            if (dictation.state === "idle") { try { navigator.vibrate?.(10); } catch { /* no vibration API */ } }
+            micToggle();
           }}
           onContextMenu={(e) => e.preventDefault()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              micToggle();
-            }
-          }}
         >
           {dictation.state === "transcribing" ? <Spinner size={18} /> : <Icon name="mic" size={19} />}
         </button>
         <button type="button" className={`composer-action ${action.cls}`} aria-label={action.label} title={action.label} onClick={action.run} disabled={action.disabled}>
           <Icon name={action.icon} size={19} />
         </button>
+        {dictation.state !== "idle" && <DictationBar state={dictation.state} level={dictation.level} silenceMs={silenceMs} onCancel={cancelDictation} onDone={dictation.stop} />}
       </div>
       {dragging && (
         <div className="composer-drop" aria-hidden="true">

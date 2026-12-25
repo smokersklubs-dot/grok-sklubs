@@ -3,7 +3,7 @@
  * app until the address is confirmed (VerifyEmailGate), and the page the e-mail's link opens (/?verify_email=…).
  */
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { api, errText } from "../api";
+import { api, ApiError, errText } from "../api";
 import { LOCALES, useT } from "../i18n";
 import { useStore } from "../store";
 import type { User } from "../types";
@@ -165,17 +165,50 @@ export function VerifyEmailGate() {
   );
 }
 
+/** True when the server asks for the account's password before it confirms a link (code "confirm_password"). */
+export const asksPassword = (e: unknown): e is ApiError => e instanceof ApiError && e.code === "confirm_password";
+
+/**
+ * A confirmation link opened in a browser that is not signed in to the account: the server's explanation (`why`), then the
+ * account's password. `confirm` sends it with the link and handles a good answer; a wrong password can be typed again.
+ */
+export function ConfirmPassword({ why, confirm }: { why: string; confirm: (password: string) => Promise<void> }) {
+  const t = useT();
+  const id = useId();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || !password) return;
+    setBusy(true); setError(null);
+    try { await confirm(password); } catch (err) { setError(errText(err)); setPassword(""); }
+    setBusy(false);
+  };
+  return (
+    <form className="verify-gate-change" onSubmit={(e) => void submit(e)} noValidate>
+      <p className="field-hint" role="status">{why}</p>
+      <div className="field">
+        <label className="field-label" htmlFor={id}>{t("verify.password")}</label>
+        <input id={id} className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={1024} autoFocus />
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      <button type="submit" className="btn btn-primary btn-block" disabled={busy || !password}>{busy ? t("verify.pageChecking") : t("common.confirm")}</button>
+    </form>
+  );
+}
+
 /** The page of the verification link: confirms, then offers to open the app (signed in or not). */
 export function VerifyEmailPage({ token, onDone }: { token: string; onDone: () => void }) {
   const t = useT();
   const locale = useStore((s) => s.locale);
-  const [state, setState] = useState<"checking" | "ok" | "failed">("checking");
+  const [state, setState] = useState<"checking" | "password" | "ok" | "failed">("checking");
   const [error, setError] = useState<string | null>(null);
+  const confirmed = () => { setState("ok"); void refreshUser().catch(() => undefined); };
+  const failed = (e: unknown) => { setState(asksPassword(e) ? "password" : "failed"); setError(errText(e)); };
+  const send = (password?: string) => api("POST", "/auth/verify-email", { token, locale, ...(password ? { password } : {}) });
   useEffect(() => {
-    api("POST", "/auth/verify-email", { token, locale }).then(
-      () => { setState("ok"); void refreshUser().catch(() => undefined); },
-      (e) => { setState("failed"); setError(errText(e)); },
-    );
+    send().then(confirmed, failed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
   return (
@@ -188,8 +221,9 @@ export function VerifyEmailPage({ token, onDone }: { token: string; onDone: () =
         <h2 className="signin-title">{t("verify.pageTitle")}</h2>
         {state === "checking" && <p role="status" className="muted">{t("verify.pageChecking")}</p>}
         {state === "ok" && <p role="status" className="signin-notice is-invite"><Icon name="check" size={16} /><span>{t("verify.pageOk")}</span></p>}
-        <ErrorNote>{error}</ErrorNote>
-        {state !== "checking" && <button type="button" className="btn btn-primary btn-block" onClick={onDone}>{t("verify.pageOpen")}</button>}
+        {state === "password" && <ConfirmPassword why={error ?? ""} confirm={(password) => send(password).then(confirmed, (e) => { if (asksPassword(e)) throw e; failed(e); })} />}
+        {state === "failed" && <ErrorNote>{error}</ErrorNote>}
+        {(state === "ok" || state === "failed") && <button type="button" className="btn btn-primary btn-block" onClick={onDone}>{t("verify.pageOpen")}</button>}
       </div>
     </main>
   );

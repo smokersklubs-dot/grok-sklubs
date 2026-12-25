@@ -177,3 +177,19 @@ test("every API refusal written as fail(status, \"…\") has its text in every l
   }
   assert.deepEqual(left, []);
 });
+
+test("every hosted-mode text written as hm(locale, \"…\") has its text in every language, the suspended account's refusal included", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const { hm } = await import("../src/hosted.js");
+  const { suspendedText } = await import("../src/hostedroutes.js");
+  const src = path.join(import.meta.dirname, "..", "src");
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") ? [p] : []; });
+  const left: string[] = [];
+  const others = ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const;
+  for (const l of others) if (suspendedText(l) === suspendedText("en")) left.push(`${l} suspendedText`);
+  for (const file of walk(src)) for (const m of readFileSync(file, "utf8").matchAll(/\bhm\([^,()"]+(?:\([^()]*\))?, "((?:[^"\\]|\\.)*)"/g)) {
+    const en = JSON.parse(`"${m[1]}"`) as string;
+    for (const l of others) if (hm(l, en) === hm("en", en)) left.push(`${l} ${path.relative(src, file)}: ${en}`);
+  }
+  assert.deepEqual(left, []);
+});

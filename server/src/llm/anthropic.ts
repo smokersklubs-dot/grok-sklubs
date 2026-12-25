@@ -124,6 +124,13 @@ export function buildParams(req: TurnRequest, keepReasoning = true): BetaParams 
   return params;
 }
 
+/** The API counts what was read from and written to its cache apart from the rest of the prompt: one total here. */
+const tokensOf = (u: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null }) => ({
+  inputTokens: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+  outputTokens: u.output_tokens,
+  cachedTokens: u.cache_read_input_tokens ?? 0,
+});
+
 export class AnthropicProvider implements LlmProvider {
   readonly id = PROVIDER_ID;
   readonly label = "Anthropic Claude";
@@ -178,11 +185,14 @@ export class AnthropicProvider implements LlmProvider {
     {
       for await (const event of stream) {
         req.onActivity?.(); // any event, pings included: the stream is alive
-        if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
+        // The prompt's tokens are known from the first event (https://platform.claude.com/docs/en/build-with-claude/streaming).
+        if (event.type === "message_start") req.onUsage?.(tokensOf(event.message.usage));
+        else if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
           req.onToolStart?.(event.content_block.id, event.content_block.name);
         } else if (event.type === "content_block_delta") {
           if (event.delta.type === "text_delta") req.onText?.(event.delta.text);
           else if (event.delta.type === "thinking_delta") req.onReasoning?.(event.delta.thinking);
+          else if (event.delta.type === "input_json_delta") req.onToolInput?.(event.delta.partial_json.length);
         }
       }
       const msg = await stream.finalMessage();
@@ -210,11 +220,7 @@ export class AnthropicProvider implements LlmProvider {
         model: msg.model,
         sources: [...sources.values()],
         detail: stop === "refusal" ? (msg.stop_details?.explanation ?? "The model declined this request.") : undefined,
-        usage: {
-          inputTokens: msg.usage.input_tokens + (msg.usage.cache_creation_input_tokens ?? 0) + (msg.usage.cache_read_input_tokens ?? 0),
-          outputTokens: msg.usage.output_tokens,
-          cachedTokens: msg.usage.cache_read_input_tokens ?? 0,
-        },
+        usage: tokensOf(msg.usage),
       };
     }
   }

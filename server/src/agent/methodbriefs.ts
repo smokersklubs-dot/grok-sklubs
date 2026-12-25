@@ -129,9 +129,9 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     en: "Identify the blocking decision, offer two choices and their consequences. Check that independent work proceeds without waiting.",
   },
   "methode-de-travail": {
-    keywords: "méthodologie checklist",
-    fr: "Définis le livrable et son test de réception. Exécute par étapes réversibles, vérifie chaque résultat et conclus par la preuve ou le blocage précis.",
-    en: "Define the deliverable and its acceptance test. Work in reversible steps, check each result and close with evidence or the precise blocker.",
+    keywords: "méthodologie checklist nuée swarm audit agents plusieurs-agents cause-racine root-cause mise-en-ligne release",
+    fr: "Définis le livrable et son test de réception. Pars de la preuve de la personne et cherche la cause avant de corriger. Exécute par étapes réversibles, une mise en ligne à la fois, vérifie ce qui tourne vraiment. Pour un grand chantier, découpe en zones, fais revérifier chaque constat par un second agent. Conclus par la preuve ou le blocage précis.",
+    en: "Define the deliverable and its acceptance test. Start from the person's evidence and find the cause before fixing. Work in reversible steps, one release at a time, and check what is really running. For a large job, split into areas and have a second agent recheck each finding. Close with evidence or the precise blocker.",
   },
   "pages-soignees": {
     keywords: "brochure dépliant leaflet",
@@ -452,6 +452,11 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     keywords: "indicateurs KPI dashboard",
     fr: "Définis chaque indicateur par sa formule, sa source, sa période et ses filtres. Recalcule un échantillon et vérifie les cas sans données ou à dénominateur nul.",
     en: "Define each metric by formula, source, period and filters. Recompute a sample and test missing data and zero denominators.",
+  },
+  "refonte-design-complete": {
+    keywords: "refonte complète redesign premium toutes pages tous écrans inventaire overhaul",
+    fr: "Inventorie chaque page, fenêtre, réglage et état depuis la source avant de dessiner. Fixe la charte en jetons, fais choisir une direction, dessine jour et nuit, recompte la couverture puis code par lots avec captures.",
+    en: "Inventory every page, dialog, setting and state from the source before drawing. Fix the charter as tokens, get a direction chosen, draw light and dark, recount coverage, then code in batches with screenshots.",
   },
 };
 

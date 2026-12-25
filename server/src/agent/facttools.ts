@@ -1,3 +1,4 @@
+import { brandSection } from "../brand-scope.js";
 import { emit } from "../bus.js";
 import { deepClaims, looksMarketing, plainText, supportedBy } from "../claimcheck.js";
 import { brandName, checkForUser, FactError, facts, factSettings } from "../facts.js";
@@ -53,10 +54,12 @@ export function contentOf(input: Record<string, unknown>, budget = 60_000): stri
 const flagged = new WeakMap<object, Set<string>>();
 
 /** The claims of `text` no validated fact backs, minus those already flagged in this turn; null when nothing to flag. */
-function unsupported(turn: object, userId: string, text: string): { text: string; kinds: FactCategory[] }[] | null {
-  if (!text.trim() || !factSettings.checkClaims(userId) || !looksMarketing(text, brandName(userId))) return null;
+function unsupported(turn: object, bot: BotRecord, text: string): { text: string; kinds: FactCategory[] }[] | null {
+  const { userId } = bot;
+  const sectionId = brandSection(bot);
+  if (!text.trim() || !factSettings.checkClaims(userId) || !looksMarketing(text, brandName(userId, sectionId))) return null;
   const seen = flagged.get(turn) ?? new Set<string>();
-  const out = checkForUser(userId, text).filter((c) => !c.supported && !seen.has(c.text.toLowerCase()));
+  const out = checkForUser(userId, text, sectionId).filter((c) => !c.supported && !seen.has(c.text.toLowerCase()));
   if (!out.length) return null;
   for (const c of out) seen.add(c.text.toLowerCase());
   flagged.set(turn, seen);
@@ -65,13 +68,13 @@ function unsupported(turn: object, userId: string, text: string): { text: string
 
 const CARD_CLAIMS = 12;
 function postCard(bot: BotRecord, thread: number | undefined, where: string, claims: { text: string; kinds: FactCategory[] }[]) {
-  const card: ClaimsCard = { type: "claims", where: clip(where, 120), claims: claims.slice(0, CARD_CLAIMS), total: claims.length, status: "pending" };
+  const card: ClaimsCard = { type: "claims", sectionId: brandSection(bot), where: clip(where, 120), claims: claims.slice(0, CARD_CLAIMS), total: claims.length, status: "pending" };
   rows.append(bot, { kind: "card", card }, thread);
 }
 
 /** The note added to the tool's result for the model (English, like every instruction to the model). */
 export const flagNote = (claims: { text: string }[]) =>
-  `[Claims check] This content states ${claims.length} commercial claim(s) that no validated fact of the account backs: ${claims.slice(0, CARD_CLAIMS).map((c) => `« ${clip(c.text, 160)} »`).join("; ")}. They are flagged to the owner, not removed. Rewrite the content without them (or with only what the validated facts say), or, if one is true, propose it with fact_propose (with where the proof is) and tell the owner it waits for their validation. Never present it as a fact meanwhile.`;
+  `[Claims check] This content states ${claims.length} commercial claim(s) that no validated fact in this project or workspace backs: ${claims.slice(0, CARD_CLAIMS).map((c) => `« ${clip(c.text, 160)} »`).join("; ")}. They are flagged to the owner, not removed. Rewrite the content without them (or with only what the validated facts say), or, if one is true, propose it with fact_propose (with where the proof is) and tell the owner it waits for their validation. Never present it as a fact meanwhile.`;
 
 /** After a content tool went through (loop.ts afterTool): flags its unbacked marketing claims. */
 export function flagClaimsAfterTool(turn: { bot: BotRecord; user: UserRecord; thread?: number; builtin: Map<string, BuiltinTool>; remote: Map<string, { remoteName: string; connectorName: string }> }, call: ToolUseBlock, out: ToolOutput): ToolOutput {
@@ -80,7 +83,7 @@ export function flagClaimsAfterTool(turn: { bot: BotRecord; user: UserRecord; th
   if (!(CONTENT_TOOLS.has(call.name) || (remote && CONTENT_APP.test(remote.remoteName)))) return out;
   if (call.name === "file_save" && !TEXT_FILE.test(String(call.input?.filename ?? ""))) return out;
   try {
-    const claims = unsupported(turn, turn.bot.userId, contentOf(call.input ?? {}));
+    const claims = unsupported(turn, turn.bot, contentOf(call.input ?? {}));
     if (!claims) return out;
     const loc = turn.user.locale;
     const label = turn.builtin.get(call.name)?.label;
@@ -95,7 +98,7 @@ export function flagClaimsAfterTool(turn: { bot: BotRecord; user: UserRecord; th
 export function flagClaimsInReply(turn: { bot: BotRecord; user: UserRecord; thread?: number; lastText: string }): void {
   try {
     if (turn.bot.kind !== "agent" || !turn.lastText) return;
-    const claims = unsupported(turn, turn.bot.userId, turn.lastText);
+    const claims = unsupported(turn, turn.bot, turn.lastText);
     if (claims) postCard(turn.bot, turn.thread, tr(turn.user.locale, "this reply"), claims);
   } catch { /* never in the way of a reply */ }
 }
@@ -106,7 +109,7 @@ export const factTools: BuiltinTool[] = [
   {
     spec: {
       name: "fact_propose",
-      description: "Propose a fact for the account's « faits validés » (a certification, a figure, a client reference, an award, a guarantee…) that you want to state in marketing content. You can only PROPOSE: the owner validates it (or not) in Settings → Pages → Validated facts. Until then never present it as true. Give where the proof is (a certificate number, a document, a page) in source.",
+      description: "Propose a fact for the current project's or workspace's « faits validés » (a certification, a figure, a client reference, an award, a guarantee…) that you want to state in marketing content. You can only PROPOSE: the owner validates it (or not) in Settings → Pages → Validated facts. Until then never present it as true. Give where the proof is (a certificate number, a document, a page) in source.",
       inputSchema: obj({
         text: str("The fact in one sentence, exactly as it may be stated, e.g. « Café certifié Agriculture Biologique par Ecocert »"),
         category: { type: "string", enum: [...FACT_CATEGORIES], description: CATEGORY_HELP },
@@ -133,16 +136,17 @@ export const factTools: BuiltinTool[] = [
   {
     spec: {
       name: "claims_check",
-      description: "Check a marketing or sales text (a post, a product page, a slogan, a script) against the account's validated facts before you deliver it: lists its commercial claims and which ones no validated fact backs. deep: true also asks a small model for implicit claims (only when the account has one).",
+      description: "Check a marketing or sales text (a post, a product page, a slogan, a script) against the validated facts of the current project or workspace before you deliver it: lists its commercial claims and which ones no validated fact backs. deep: true also asks a small model for implicit claims (only when the account has one).",
       inputSchema: obj({ text: str("The text (HTML is read as its visible words)"), deep: { type: "boolean", description: "Also look for implicit claims with a small model" } }, ["text"]),
     },
     activity: "planning", label: "Checking claims", parallel: true, detail: (a) => clip(String(a.text ?? ""), 50),
     run: async (a, c) => {
       const text = String(a.text ?? "");
       if (!text.trim()) return { content: "Give the text to check.", isError: true };
-      const list = facts.validated(c.bot.userId);
-      const brand = brandName(c.bot.userId);
-      const claims = checkForUser(c.bot.userId, text);
+      const sectionId = brandSection(c.bot);
+      const list = facts.validated(c.bot.userId, sectionId);
+      const brand = brandName(c.bot.userId, sectionId);
+      const claims = checkForUser(c.bot.userId, text, sectionId);
       let deepNote = "";
       if (a.deep === true) {
         const ref = sideModelRef(c.bot);

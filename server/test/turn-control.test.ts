@@ -93,7 +93,7 @@ async function until<T>(probe: () => Promise<T | undefined | false | null> | T |
 const rowsOf = async (id: string): Promise<Row[]> => (await call("GET", `/bots/${id}/rows?limit=500`)).json.rows;
 const running = async (id: string) => !!(await call("GET", "/bots")).json.live[id]?.running;
 const idle = (id: string) => until(async () => !(await running(id)), "idle");
-const notices = async (id: string) => (await rowsOf(id)).filter((r) => r.body.kind === "notice").map((r) => (r.body.kind === "notice" ? r.body.text : ""));
+const notices = async (id: string) => (await rowsOf(id)).filter((r) => r.body.kind === "notice" || (r.body.kind === "event" && r.body.quiet)).map((r) => (r.body.kind === "notice" || r.body.kind === "event" ? r.body.text : ""));
 
 let bot: Bot;
 test("setup", async () => {
@@ -257,7 +257,7 @@ test("L72: « Continuer seul jusqu'au bout » carries a long chat task over the 
   assert.equal((await rowsOf(bot.id)).filter(r => r.body.kind === "step" && r.body.tool === "file_save" && r.body.status === "done").length, 9);
 });
 
-const dbNotices = (id: string) => q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind = 'notice' ORDER BY seq", id).map((r) => JSON.parse(r.body).text as string);
+const dbNotices = (id: string) => q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind IN ('notice', 'event') ORDER BY seq", id).map((r) => JSON.parse(r.body).text as string);
 
 test("L84 contract: only a report that reads as partial is checked", () => {
   for (const r of ["Here are the first 3 of 10.", "J'ai traité 4/12 factures.", "Il reste 3 fournisseurs à appeler.", "Pas encore de réponse du site.", "Done so far: the list."]) assert.equal(looksUnfinished(r), true, r);

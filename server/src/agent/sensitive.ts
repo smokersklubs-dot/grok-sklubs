@@ -1,6 +1,6 @@
 import { findSecrets, type SensitiveCategory } from "../shared.js";
 import { rows, settings, type BotRecord } from "../store.js";
-import { normalize, typedByUser } from "./grounding.js";
+import { findQuote, normalize, typedByUser } from "./grounding.js";
 import { hasCjk } from "./cjk.js";
 
 /**
@@ -30,7 +30,7 @@ const PATTERNS: [SensitiveCategory, RegExp][] = [
   // Street first, number after (es, it, pt: « calle Mayor 12 », « via Roma 5 », « rua Augusta 100 »; de: « Hauptstraße 5 »).
   // The street's name must start with a capital, so « via email 24 h » is not an address.
   ["location", /\b(?:[Cc]alle|[Aa]venida|[Vv]ia|[Vv]iale|[Pp]iazza|[Cc]orso|[Rr]ua|[Tt]ravessa|[Pp]ra[cç]a)\s+\p{Lu}[\p{L}' .-]{1,30}?,?\s+\d{1,4}\b/u],
-  ["location", /\p{L}{3,}(?:straße|strasse|weg|platz|allee|gasse)\s+\d{1,4}\b/iu],
+  ["location", /(?<!\p{L})\p{L}{3,}(?:straße|strasse|weg|platz|allee|gasse)\s+\d{1,4}\b/iu],
 ];
 
 /** A word on word boundaries; a Chinese word anywhere (no spaces between Chinese words). */
@@ -54,24 +54,54 @@ function luhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
+export const MEMORY_SECRET_REFUSAL = "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.";
+
 /** Lines that look like a password, a key or a card number: never remembered, never imported. */
 export function looksSecret(text: string): boolean {
   // The formats a pasted message is masked for (shared.ts findSecrets): provider keys, tokens, "password: …".
   if (findSecrets(text).length) return true;
+  // Spoken dictation and chat often have no colon between the label and the credential.
+  if (/\b(?:password|passwd|passcode|mot de passe|mdp|code pin|pin code|api[_ -]?key|cl[eé] (?:d['’]?)?api|contrase[ñn]a|passwort|kennwort|senha|palavra-passe|chave (?:de )?api)\s+(?:est|is|es|ist|è|é)\s+\S+/iu.test(text) ||
+      /(?:密码|口令|密钥|秘钥|令牌|验证码)是\s*\S+/u.test(text)) return true;
   if (/\b(password|passwd|mot de passe|mdp|passcode|code pin|pin code|api[_ -]?key|cl[eé] (d'?)?api|secret|token|contrase[ñn]a|clave (de )?api|passwort|kennwort|api-schl[üu]ssel|parola d'ordine|chiave api|senha|palavra-passe|chave (de )?api)(?![\p{L}])[^\n:=：]{0,30}[:=：]\s*\S+/iu.test(text)) return true;
   if (/(?:密码|口令|密钥|秘钥|令牌|验证码)[^\n:=：]{0,10}[:=：]\s*\S+/u.test(text)) return true;
   for (const m of text.matchAll(/\b(?:\d[ -]?){13,19}\b/g)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d)) return true; }
   if (/\b(sk|pk|rk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}\b/.test(text)) return true;
-  // A long random-looking token (letters and digits mixed, 24+ characters, no spaces).
-  return /\b(?=[A-Za-z0-9_\-]{24,}\b)(?=[^\s]*\d)(?=[^\s]*[a-z])(?=[^\s]*[A-Z])[A-Za-z0-9_\-]{24,}\b/.test(text);
+  // A long random-looking token (24+ characters) and, from there to the next space, letters of both cases and a digit: the
+  // first such token of a run without spaces sees all that the next ones see.
+  return text.split(/\s+/).some((run) => {
+    const at = run.search(/\b(?<![A-Za-z0-9_]-*)[A-Za-z0-9_\-]{24,}\b/), rest = at < 0 ? "" : run.slice(at);
+    return /\d/.test(rest) && /[a-z]/.test(rest) && /[A-Z]/.test(rest);
+  });
+}
+
+// A negated request is never consent. Match the verb itself, not negatives in
+// the fact to remember ("retiens que je ne livre pas le samedi").
+export function refusesMemory(text: string): boolean {
+  const n = normalize(text);
+  return /\b(?:(?:ne |n')(?:retiens|memorise|enregistre|garde|note)(?: surtout)? (?:pas|plus|jamais)|ne (?:pas|jamais) (?:retenir|memoriser|enregistrer|garder|noter)|(?:don't|do not|never) (?:remember|memorize|keep|save|store|note)|no (?:recuerdes|recuerda|memorices|apuntes)|(?:merk|merke) dir (?:das )?nicht|non (?:ricordare|memorizzare|memorizza)|nao (?:lembre|guarde|memorize))\b/.test(n)
+    || /(?:别|不要|不能)(?:记住|记下|保存)/.test(n);
 }
 
 /** The user's last message asks, in so many words, to remember something. */
-export function explicitRemember(bot: BotRecord, thread = 0): boolean {
+export function explicitRemember(bot: BotRecord, thread = 0, project = false): boolean {
   const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
-  if (!last || last.body.kind !== "message") return false;
+  if (!last || last.body.kind !== "message" || refusesMemory(last.body.text)) return false;
   const n = normalize(last.body.text);
+  // Mentioning a project is not itself a request to share a private note.
+  if (project) {
+    if (/\b(?:ne (?:partage|diffuse) pas|sans partager|pas pour|don't share|do not share|not for|private|privee?)\b/.test(n)) return false;
+    const shared = /\b(?:(?:pour|dans|avec|cote) (?:(?:la memoire|les notes) (?:du |de ce |de cette |de notre |de l'))?(?:tout |toute )?(?:le |la |ce |cette |notre |l')?(?:projet|equipe)|(?:for|in|with) (?:the |this |our )?(?:whole |entire )?(?:project|team)|para (?:todo |toda )?(?:el |o |a )?(?:proyecto|equipo|projeto|equipe)|fur (?:das )?(?:ganze |gesamte )?(?:projekt|team)|per (?:tutto |tutta )?(?:il |la )?(?:progetto|squadra|team))\b/.test(n);
+    if (!shared && !/(?:给|为|在)(?:这个)?(?:项目|团队)/.test(n)) return false;
+  }
   return /\b(retiens|retenir|souviens|souviens-toi|rappelle-toi|memorise|memoriser|note bien|garde en memoire|n'oublie pas|remember|memorize|keep in mind|note that|don't forget|recuerda|acuerdate|no olvides|apunta|merk dir|merke dir|vergiss nicht|ricorda|ricordati|non dimenticare|memorizza|lembre|lembra|lembre-se|nao esqueca|memorize)\b/.test(n) || /记住|记下|别忘了|不要忘记/.test(n);
+}
+
+/** The note is a piece of what the owner themselves wrote last, word for word (grounding.ts). What a page or a command
+ * said cannot pass for it: the only proof left in a subscription bot's turn, always counted as having read outside content. */
+export function inOwnWords(bot: BotRecord, thread: number, text: string): boolean {
+  const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
+  return last?.body.kind === "message" && !!findQuote(text, [{ seq: last.seq, text: last.body.text, at: last.createdAt }]);
 }
 
 /**
@@ -82,6 +112,8 @@ export function explicitForget(bot: BotRecord, thread = 0): boolean {
   const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
   if (!last || last.body.kind !== "message") return false;
   const n = normalize(last.body.text);
+  if (/\b(?:(?:ne |n')(?:oublie|oublies|efface|supprime|retire)(?: surtout)? (?:pas|plus|jamais)|ne (?:pas|jamais) (?:oublier|effacer|supprimer|retirer)|(?:don't|do not|never) (?:forget|delete|erase|remove)|no (?:olvides|borres|elimines)|(?:vergiss|losche) (?:das )?nicht|non (?:dimenticare|cancellare)|nao (?:esqueca|apague))\b/.test(n)
+      || /(?:别|不要|不能)(?:忘记|忘掉|删除|删掉)/.test(n)) return false;
   return /\b(oublie|oublies|oublier|oubliez|efface|effacer|effacez|supprime|supprimer|supprimez|retire|retirer|forget|delete|erase|remove|olvida|olvidate|borra|elimina|vergiss|losche|entferne|dimentica|dimenticati|cancella|rimuovi|esqueca|esquece|apague|apaga|remova)\b/.test(n) || /忘记|忘掉|删除|删掉/.test(n);
 }
 
@@ -89,7 +121,7 @@ export type MemoryVerdict = { ok: true; category: SensitiveCategory | null } | {
 
 /** Whether a note may be kept (`explicit`: the user asked to remember it, in their own words). Reasons for the model, in English. */
 export function memoryVerdict(userId: string, text: string, explicit: boolean): MemoryVerdict {
-  if (looksSecret(text)) return { ok: false, reason: "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault." };
+  if (looksSecret(text)) return { ok: false, reason: MEMORY_SECRET_REFUSAL };
   const category = sensitiveCategory(text);
   if (!category) return { ok: true, category: null };
   if (settings.memory(userId).allowSensitive[category] || explicit) return { ok: true, category };

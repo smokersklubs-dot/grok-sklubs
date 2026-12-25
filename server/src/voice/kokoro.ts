@@ -1,4 +1,4 @@
-import { guardedFetch } from "../net.js";
+import { guardedFetch } from "../net.js"; import { firstJson } from "../textdecode.js";
 import type { KokoroVoice } from "../shared.js";
 import { completeWav } from "./fish.js";
 import { collectAudio, pcmWavs } from "./pcmstream.js";
@@ -115,7 +115,7 @@ export async function kokoroVoices(e: KokoroEndpoint): Promise<KokoroVoice[]> {
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.voices;
   const res = await go(e, `${e.url}/v1/audio/voices`, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`Kokoro answered ${res.status}`);
-  const j = (await res.json()) as { voices?: unknown };
+  const j = (await firstJson(res)) as { voices?: unknown };
   const raw = Array.isArray(j.voices) ? j.voices : [];
   // Current shape [{id, name, overall_grade?}]; the legacy one (?legacy=true, before 0.3) was plain strings.
   const voices = raw.map((v) => (typeof v === "string" ? kokoroVoiceOf(v) : v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string" ? kokoroVoiceOf((v as { id: string }).id, (v as { overall_grade?: unknown }).overall_grade) : null))

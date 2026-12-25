@@ -87,8 +87,9 @@ function DiffView({ name, d, botId, title }: { name: string; d: Diff; botId?: st
   );
 }
 
-/** L157: one HTML file that opens offline, an A4 sheet to save as PDF, a picture of the whole page or of one element. */
-export function PageExports({ token, title }: { token: string; title: string }) {
+/** L157: one HTML file that opens offline, an A4 sheet to save as PDF, a picture of the whole page or of one element
+ * (`capture`: only where the server has a browser). */
+export function PageExports({ token, title, capture }: { token: string; title: string; capture: boolean }) {
   const t = useT();
   const [capturing, setCapturing] = useState(false);
   const [selector, setSelector] = useState("");
@@ -96,7 +97,7 @@ export function PageExports({ token, title }: { token: string; title: string }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enc = encodeURIComponent(token);
-  const capture = async () => {
+  const take = async () => {
     setBusy(true); setError(null);
     try {
       const res = await fetch(`/api/pages/${enc}/capture`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ selector, dark, width: 1280 }) });
@@ -113,12 +114,12 @@ export function PageExports({ token, title }: { token: string; title: string }) 
     <div className="page-exports">
       <a className="btn btn-small" href={`/api/pages/${enc}/standalone`} download><Icon name="download" size={13} /> {t("c7.page.standalone")}</a>
       <a className="btn btn-small" href={`/api/pages/${enc}/a4`} target="_blank" rel="noopener noreferrer"><Icon name="file" size={13} /> {t("c7.page.a4")}</a>
-      <button type="button" className="btn btn-small" aria-expanded={capturing} onClick={() => setCapturing((v) => !v)}><Icon name="image" size={13} /> {t("c7.page.capture")}</button>
-      {capturing && (
+      {capture && <button type="button" className="btn btn-small" aria-expanded={capturing} onClick={() => setCapturing((v) => !v)}><Icon name="image" size={13} /> {t("c7.page.capture")}</button>}
+      {capture && capturing && (
         <div className="page-capture">
           <label className="small">{t("c7.page.selector")}<input className="input" value={selector} maxLength={200} placeholder={t("c7.page.selectorPh")} onChange={(e) => setSelector(e.target.value)} /></label>
           <label className="small toggle-line"><input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} /> {t("c7.page.dark")}</label>
-          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void capture()}>{busy ? "…" : t(selector.trim() ? "c7.page.captureEl" : "c7.page.captureFull")}</button>
+          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void take()}>{busy ? "…" : t(selector.trim() ? "c7.page.captureEl" : "c7.page.captureFull")}</button>
         </div>
       )}
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>

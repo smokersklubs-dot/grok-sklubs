@@ -3,12 +3,13 @@ import { computerKind } from "../computer.js";
 import { config } from "../config.js";
 import { q } from "../db.js";
 import { LIVE_HEALTH_SQL } from "../healthlive.js";
-import { hostedMode, hostedSettings, isOperator, monthBounds, plans } from "../hosted.js";
-import { backupStatus, checkDocker } from "../monitor.js";
+import { hostedMode, hostedSettings, isOperator, monthBounds, planBudgetOf, plans } from "../hosted.js";
+import { backupStatus, checkDocker, manualBackup } from "../monitor.js";
 import { schedulerBeat } from "../scheduler.js";
 import { mailConfigured } from "../accountmail.js";
 import { turnstileKeys, verificationWanted } from "../publicsignup.js";
-import type { SentinelSeverity } from "../shared.js";
+import { pageReports } from "../pagemoderation.js";
+import type { SentinelSeverity, SubscriptionStatus } from "../shared.js";
 import { countSignals } from "./signals.js";
 
 /**
@@ -30,6 +31,8 @@ import { countSignals } from "./signals.js";
  *  - disk_low          free space of the data folder under DISK_FREE_MIN_MB or 10 %: warn; under 256 MB: critical
  *  - backup            last backup failed, or ≥ 2 in-app failures in a row: critical; last success older than 26 h: warn, 72 h: critical
  *  - hosted_budget     hosted mode: customer accounts that spent their month's AI budget: info
+ *  - computer_storage  hosted mode: accounts whose computers were turned off over their plan's storage in 24 h (signals): warn
+ *  - page_report       hosted mode: reports about public pages waiting in Administration → Pages: warn
  *  - docker            Linux computers: /_ping through the proxy fails: critical; refused/failed Docker calls in 1 h ≥ 5 warn, ≥ 30 critical
  *  - cost_spike        an account's spend in the last 24 h ≥ 3× its daily average of the 7 days before and ≥ 5 $: warn; ≥ 6× and ≥ 20 $: critical
  *  - login_failures    failed password sign-ins in 15 min: ≥ 20 in all or ≥ 10 from one address warn; ≥ 100 critical
@@ -180,7 +183,9 @@ const backup: Detector = {
     const failures = app?.enabled ? app.failures : 0;
     if (status?.ok === false || failures >= t.failures) out.push({ fingerprint: "backup:failed", kind: "backup", severity: "critical", count: Math.max(1, failures), params: { v: "failed", failures: Math.max(1, failures) } });
     // Age of the last success: the in-app history when there is one, else the status file (deploy/backup.sh).
-    const lastOk = q.get<{ at: number | null }>("SELECT MAX(finished_at) AS at FROM backup_runs WHERE ok = 1")?.at ?? (status?.ok ? status.at : null);
+    const scheduled = q.get<{ at: number | null }>("SELECT MAX(finished_at) AS at FROM backup_runs WHERE ok = 1")?.at ?? (status?.ok ? status.at : null);
+    // One made by hand since counts, as in /api/health; not while the automatic backup is on: that one has to run.
+    const lastOk = scheduled && !app?.enabled ? Math.max(scheduled, manualBackup()?.at ?? 0) : scheduled;
     const configured = !!app?.enabled || !!status;
     if (configured && lastOk) {
       const hours = Math.floor((now - lastOk) / H);
@@ -199,18 +204,25 @@ const hostedBudget: Detector = {
     const rate = hostedSettings.get().usdToEur;
     const trialBudget = hostedSettings.get().trialBudgetEur;
     let n = 0;
-    for (const s of q.all<{ user_id: string; plan_id: string; status: string; spent: number | null; credit: number | null }>(
-      `SELECT s.user_id, s.plan_id, s.status,
+    for (const s of q.all<{ user_id: string; plan_id: string; status: SubscriptionStatus; period_end: number | null; spent: number | null; credit: number | null }>(
+      `SELECT s.user_id, s.plan_id, s.status, s.period_end,
          (SELECT SUM(cost_usd + est_cost_usd) FROM usage u WHERE u.user_id = s.user_id AND u.payer = 'operator' AND u.at >= ?) AS spent,
          (SELECT SUM(amount_eur) FROM credit_topups c WHERE c.user_id = s.user_id AND c.month = ?) AS credit
        FROM subscriptions s WHERE s.status != 'suspended'`, month.start, month.label)) {
       if (isOperator(s.user_id)) continue;
-      const plan = plans.get(s.plan_id);
-      const base = !plan || plan.kind === "byok" ? 0 : s.status === "trial" ? Math.min(plan.aiBudgetEur, trialBudget) : plan.aiBudgetEur;
+      const base = planBudgetOf({ status: s.status, periodEnd: s.period_end }, plans.get(s.plan_id), trialBudget);
       const spent = s.spent ?? 0;
       if (spent > 0 && spent * rate >= base + (s.credit ?? 0) - 1e-9) n++;
     }
     return n ? [{ fingerprint: "hosted_budget", kind: "hosted_budget", severity: "info", count: n, params: { n } }] : [];
+  },
+};
+
+const computerStorage: Detector = {
+  name: "computer_storage",
+  run({ now }) {
+    const n = countSignals("storage_stop", now - 24 * H).length;
+    return n ? [{ fingerprint: "computer_storage", kind: "computer_storage", severity: "warn", count: n, params: { n } }] : [];
   },
 };
 
@@ -307,4 +319,12 @@ const scheduler: Detector = {
 };
 
 /** In the order they run (the cheapest and most telling first; the scan stops starting new ones past its time box). */
-export const DETECTORS: Detector[] = [scheduler, diskLow, queueStuck, backup, errorRate, loginFailures, turnFailures, engineWatch, toolErrors, routineFailures, connectorAuth, costSpike, hostedBudget, publicSignup, docker];
+const pageReport: Detector = {
+  name: "page_report",
+  run() {
+    const n = hostedMode() ? pageReports.openCount() : 0;
+    return n ? [{ fingerprint: "page_report", kind: "page_report", severity: "warn", count: n, params: { n } }] : [];
+  },
+};
+
+export const DETECTORS: Detector[] = [scheduler, diskLow, queueStuck, backup, errorRate, loginFailures, turnFailures, engineWatch, toolErrors, routineFailures, connectorAuth, costSpike, hostedBudget, computerStorage, pageReport, publicSignup, docker];

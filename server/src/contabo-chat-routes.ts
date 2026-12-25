@@ -7,7 +7,7 @@ import { ChatInputError, chatContaboPilot, checkConversation, pilotModel } from 
 import { isChatMode, streamTurn, type StreamEvent } from "./contabo-chat-stream.js";
 import { chatPage } from "./contabo-chat-page.js";
 import {
-  isOrchestratorMode, orchestratorCapabilities, orchestratorTurn, OrchestratorError, readOrchestratorConfig, type TurnEvent,
+  PRIVATE_COMPANION_WORKSPACE, isOrchestratorMode, orchestratorCapabilities, orchestratorTurn, OrchestratorError, readOrchestratorConfig, type TurnEvent,
 } from "./contabo-orchestrator.js";
 
 /**
@@ -146,7 +146,7 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
       if (central) {
         inFlight = true;
         ownsSlot = true;
-        return c.json({ outcome: "answered", ...(await orchestratorTurn(central, turns, "think", () => {}, c.req.raw.signal, { instructions })) });
+        return c.json({ outcome: "answered", ...(await orchestratorTurn(central, turns, "think", () => {}, c.req.raw.signal, { instructions, workspace: PRIVATE_COMPANION_WORKSPACE })) });
       }
       const { config, maxTokens } = chatConfig(env);
       inFlight = true;
@@ -191,7 +191,7 @@ export function registerContaboChatRoutes<E extends ChatEnv>(api: Hono<E>, envir
         const summary = central
           ? await orchestratorTurn(central, turns, chosen as Parameters<typeof orchestratorTurn>[2], (e: TurnEvent) => {
             void send(e.type, e.type === "phase" ? { phase: e.phase, label: e.label } : e.type === "reset" ? {} : { text: e.text });
-          }, controller.signal, { instructions })
+          }, controller.signal, { instructions, workspace: PRIVATE_COMPANION_WORKSPACE })
           : await streamTurn(config as PilotConfig, turns, chosen as Parameters<typeof streamTurn>[2], (e: StreamEvent) => {
             void send(e.type, e.type === "phase" ? { phase: e.phase } : { text: e.text });
           }, controller.signal, instructions);

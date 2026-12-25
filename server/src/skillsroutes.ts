@@ -3,14 +3,15 @@ import { RateWindow } from "./hardening.js";
 import type { Locale } from "./shared.js";
 import { commitGithub, githubImportAllowed, GithubError, previewGithub } from "./skillsgithub.js";
 import { registerSkillScanRoutes } from "./skillscanroutes.js";
+import { registerCommunityRoutes } from "./communityroutes.js";
 import { registerSkillHealthRoutes } from "./skillhealthroutes.js"; import { registerSkillPlusRoutes } from "./skillplus.js"; import { registerSkillPassRoutes } from "./agent/skillpass.js";
-import { addFromLibrary, LibraryError, libraryFor } from "./skillslibrary.js";
+import { addFromLibrary, installedFromLibrary, LibraryError, libraryFor } from "./skillslibrary.js";
 import type { UserRecord } from "./store.js";
 
 /**
  * « Bibliothèque de compétences » (skillslibrary.ts, skillsgithub.ts, docs/COMPETENCES.md), registered after the
  * session check. Everything acts on the signed-in account's own bots only.
- *   GET  /skills-library                       the bundled skills, in the account's language, and whether GitHub import is allowed
+ *   GET  /skills-library[?installed=1]         the bundled skills, in the account's language (installed=1: those a bot has, no texts), and whether GitHub import is allowed
  *   POST /skills-library/:id/add               { target: "all" | botId } adds it (idempotent)
  *   POST /skills-library/github/preview        { url } the SKILL.md files of a public github.com repository (nothing saved)
  *   POST /skills-library/github/commit         { previewId, paths, target } imports the chosen ones as drafts
@@ -44,6 +45,7 @@ const writes = new RateWindow(60, 60_000);
 export function registerSkillsLibraryRoutes(api: Hono<any>) {
   registerSkillScanRoutes(api); // « Contrôle de sécurité des compétences » (skillscanroutes.ts)
   registerSkillHealthRoutes(api); // « Santé des compétences », « Catalogue de l'équipe », banc d'essai (skillhealthroutes.ts)
+  registerCommunityRoutes(api); // « Communauté », the public marketplace of this server (community.ts)
   registerSkillPlusRoutes(api); registerSkillPassRoutes(api); // prerequisites, example (skillplus.ts); « Apprendre maintenant » (agent/skillpass.ts)
   const handle = (fn: (c: Context, user: UserRecord, b: Record<string, any>) => Promise<Response> | Response) => async (c: Context) => {
     const user = c.get("user") as UserRecord;
@@ -63,7 +65,7 @@ export function registerSkillsLibraryRoutes(api: Hono<any>) {
   };
   const target = (b: Record<string, any>) => (typeof b.target === "string" && b.target ? b.target : "all");
 
-  api.get("/skills-library", handle((c, user) => c.json({ skills: libraryFor(user.id, user.locale), github: githubImportAllowed(user.id) })));
+  api.get("/skills-library", handle((c, user) => c.json({ skills: c.req.query("installed") === "1" ? installedFromLibrary(user.id, user.locale) : libraryFor(user.id, user.locale), github: githubImportAllowed(user.id) })));
   api.post("/skills-library/:id/add", handle((c, user, b) => c.json({ report: addFromLibrary(user.id, c.req.param("id")!, target(b), user.locale) })));
   api.post("/skills-library/github/preview", handle(async (c, user, b) => {
     if (previews.over(user.id)) throw new GithubError(429, "Too many lookups. Wait a little and try again.");

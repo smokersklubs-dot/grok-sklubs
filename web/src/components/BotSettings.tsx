@@ -4,7 +4,7 @@ import { tabInSimple, useSimpleMode } from "../lib/simplemode";
 import { PortableImport } from "./PortableImport";
 import { MemoryFocusField } from "./MemoryFocus"; import { MemoryPlaces } from "./MemoryPlaces";
 import { ShortRepliesField } from "./ShortReplies"; import { ModelModesField } from "./ModelModes";
-import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare"; import { BotShareLink } from "./BotShareLink"; import { BotWorktrees } from "./BotWorktrees"; import { BotAnnotations } from "./BotAnnotations"; import { BotSshComputers } from "./BotSshComputers";
+import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare"; import { BotShareLink } from "./BotShareLink"; import { BotMachineTools } from "./BotMachineTools"; import { BotAnnotations } from "./BotAnnotations";
 import { BotReachTab } from "./KeysHealthLinks";
 import { BotCapsField } from "./UsageCaps";
 import { LocalToolsTab } from "./LocalTools"; import { PluginsPanel, RemoteAgentsPanel } from "./ExtensionsPanels";
@@ -14,7 +14,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, enc, errText } from "../api";
 import { tn, useT } from "../i18n";
 import { useStore, type BotSettingsTab } from "../store";
-import { BotEmailTab, BotSharingTab } from "./WorkspacesMailVoice"; import { BotSecurityTab } from "./SecurityLot1";
+import { BotEmailTab, BotSharingTab } from "./WorkspacesMailVoice"; import { BotSecurityTab, useLinkCode } from "./SecurityLot1";
+import { BotIdentity } from "./BotIdentity"; import { BotEvolution } from "./BotEvolution"; // SOUL.md / MEMORY.md / HEARTBEAT.md over the real stores
 import { DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
 import { BotSpendField, ConfidenceBadge, RoutineExtras } from "./SpendSkillsFiles";
 import { RoomWhoAnswers } from "./RoomRouting"; import { RoomNotes } from "./RoomNotes"; import { RoomLimits } from "./RoomLimits"; import { RoomUsage } from "./RoomUsage"; import { SkillTry } from "./SkillTry";
@@ -31,11 +32,12 @@ import { Icon, Spinner } from "./Icon";
 import { MODE_IDS } from "./Modals";
 import { SkillImportForm, SkillRowCheck, useBotScans } from "./SkillScan"; import { CuratorCard, DuplicateHint, SkillHealthLine, SkillHealthPanel, useSkillHealth } from "./SkillHealth";
 import { ConfirmButton, CopyButton, copyText, Empty, ErrorNote, IconButton, Loading, Modal, Toggle, useTick } from "./ui";
+import { useAutonomyText } from "./useAutonomyText";
 import { BotRulesAndNudges } from "./RulesAndNudges";
 import { NoLearnRow, PromptInspector, SummaryView, ToProfileButton } from "./MemoryInsight"; // L80, L88, L137, L138
 import { runNote } from "./Pause"; import { RoutineSavings } from "./RoutinePrecheck";
 import { BotVoicePicker } from "./VoicePicker";
-import { HookSecurity } from "./HookSecurity";
+import { HookSecurity } from "./HookSecurity"; import { NewStripeTrigger } from "./StripeTrigger"; import { RoutineModeSwitch, RoutineWeek, useFocusRoutine, useRoutineMode } from "./RoutineWeek";
 import { RoutineMore, WorkModels } from "./RoutineEditor"; import { NewWork } from "./NewWork"; import { RoutineCalendarFeed } from "./RoutineParams";
 import { MemoryEdit } from "./MemoryEdit";
 import { TelegramVoiceText } from "./TelegramVoiceText"; import { BotChannelsTab } from "./BotChannels";
@@ -88,7 +90,8 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const video = useStore((s) => s.video);
   const t = useT();
   const efforts = EFFORT_IDS.map((id) => ({ id, title: t(`effort.${id}.title`), text: t(`effort.${id}.text`) }));
-  const autonomies = AUTONOMY_IDS.map((id) => ({ id, title: t(`autonomy.${id}.title`), text: t(`autonomy.${id}.text`) }));
+  const autonomyText = useAutonomyText();
+  const autonomies = AUTONOMY_IDS.map((id) => ({ id, title: t(`autonomy.${id}.title`), text: autonomyText(id) }));
   const modes = MODE_IDS.map((id) => ({ id, title: t(`mode.${id}.title`), text: t(`mode.${id}.text`) }));
   const [form, setForm] = useState<Form>(() => formOf(bot));
   const [lookOpen, setLookOpen] = useState(false);
@@ -326,9 +329,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
 
       <BotStyleField bot={bot} /><ShortRepliesField bot={bot} /><ModelModesField bot={bot} /><BotCareFields bot={bot} /> {/* L69 named modes (ModelModes.tsx) ; L161 photo, shared role, identity, set aside, what it can read and write (BotCare.tsx) */}
       {!isRoom && !bot.access && <BotShareLink bot={bot} />}
-      {!isRoom && !bot.access && <BotWorktrees bot={bot} />}
-      {!isRoom && !bot.access && <BotAnnotations bot={bot} />}
-      {!isRoom && !bot.access && <BotSshComputers bot={bot} />}
+      {!isRoom && !bot.access && <BotMachineTools bot={bot}><BotAnnotations bot={bot} /></BotMachineTools>}
       <BotDangerZone bot={bot} isRoom={isRoom} onDeleted={() => { onClose(); void loadBots(); }} /> {/* L144: export, what goes, trash (BotLifecycle.tsx) */}
       <ErrorNote>{actionError}</ErrorNote>
     </form>
@@ -671,7 +672,7 @@ function Memories({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
       {shown && shown.length > 0 && (
         <ul className="list">
           {shown.map((m) => (
-            <li key={m.id} className="list-row is-card">{sel.box(m)}
+            <li key={m.id} className="list-row is-card memory-row">{sel.box(m)}
               {editing === m.id ? <div className="list-row-text"><MemoryEdit memory={m} onCancel={() => setEditing(null)} onSaved={(x) => { mutateBundle(bot.id, (b) => ({ ...b, memories: b.memories.map((y) => (y.id === x.id ? x : y)) })); setEditing(null); }} /></div> : <div className="list-row-text">
                 <span className={`memory-text ${m.status !== "active" ? `is-${m.status}` : ""}`}>{m.text}</span>
                 {m.quote && <span className="memory-quote">« {m.quote} »</span>}
@@ -773,7 +774,7 @@ function RoutineItem({ r, onNote, onError }: { r: Routine; onNote: (t: string) =
   const now = useTick(30_000, r.trigger === "watch" || !!r.native);
   const next = !r.enabled ? t("routine.paused") : r.trigger === "webhook" || r.trigger === "watch" ? null : r.nextRunAt ? t("routine.next", { when: nextRunLabel(r.nextRunAt, r.timezone || undefined) }) : null;
   return (
-    <li className="routine">
+    <li className="routine" id={`routine-${r.id}`} tabIndex={-1}>
       <div className="routine-head">
         <div className="list-row-text">
           <span className="list-row-title">
@@ -1014,6 +1015,9 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
   }, [note]);
   const routines = bundle?.routines;
   const [adding, setAdding] = useState(false);
+  const [stripe, setStripe] = useState(false); // « Paiement Stripe » (StripeTrigger.tsx)
+  const [mode, setMode] = useRoutineMode(bot.id); // « Liste » / « Semaine » of the whole team (RoutineWeek.tsx)
+  useFocusRoutine(bot.id, !!routines, mode);
   return (
     <div className="settings-pane">
       <div className="pane-intro">
@@ -1027,10 +1031,16 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
         </button>
         {adding && <NewAppTrigger bot={bot} onDone={(msg) => { setAdding(false); setNote(msg); }} />}
       </div>
+      <div className="disclosure">
+        <button type="button" className="disclosure-toggle" aria-expanded={stripe} onClick={() => setStripe((v) => !v)}><Icon name="chevronRight" size={14} className={stripe ? "is-rotated" : ""} /> {t("stripe.title")}</button>
+        {stripe && <NewStripeTrigger bot={bot} onDone={(msg) => { setStripe(false); setNote(msg); }} />}
+      </div>
       <ErrorNote>{error}</ErrorNote>
-      {!routines && <Loading />}
-      {routines && routines.length === 0 && <Empty icon="clock" title={t("routine.emptyTitle")}>{t("routine.emptyText")}</Empty>}
-      {routines && routines.length > 0 && (
+      <RoutineModeSwitch mode={mode} onChange={setMode} />
+      {mode === "week" && <RoutineWeek onOpen={(botId) => (botId === bot.id ? setMode("list") : useStore.getState().openBotSettings(botId, "routines"))} />}
+      {mode === "list" && !routines && <Loading />}
+      {mode === "list" && routines && routines.length === 0 && <Empty icon="clock" title={t("routine.emptyTitle")}>{t("routine.emptyText")}</Empty>}
+      {mode === "list" && routines && routines.length > 0 && (
         <ul className="list">
           {routines.map((r) => (
             <RoutineItem key={r.id} r={r} onNote={setNote} onError={setError} />
@@ -1089,6 +1099,7 @@ function Telegram({ bot }: { bot: Bot }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, bot.id]);
 
+  const link2fa = useLinkCode();
   const connect = async (e: FormEvent) => {
     e.preventDefault();
     const value = token.trim();
@@ -1096,7 +1107,7 @@ function Telegram({ bot }: { bot: Bot }) {
     setBusy(true);
     setError(null);
     try {
-      const s = await api<TelegramStatus>("PUT", `/bots/${bot.id}/telegram`, { token: value });
+      const s = await api<TelegramStatus>("PUT", `/bots/${bot.id}/telegram`, { token: value, ...link2fa.body });
       if (!alive.current) return;
       setStatus(s);
       setToken("");
@@ -1104,7 +1115,7 @@ function Telegram({ bot }: { bot: Bot }) {
     } catch (err) {
       if (alive.current) setError(errText(err));
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) { setBusy(false); link2fa.clear(); }
     }
   };
 
@@ -1156,6 +1167,7 @@ function Telegram({ bot }: { bot: Bot }) {
             </div>
             <p className="field-hint">{t("telegram.tokenHint")}</p>
           </div>
+          {link2fa.field}
           <ErrorNote>{error}</ErrorNote>
           <div className="row-end">
             <button type="submit" className="btn btn-primary btn-small" disabled={!token.trim() || busy}>{t(busy ? "common.connecting" : "telegram.connect")}</button>
@@ -1290,12 +1302,14 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
   if (!bot) return null;
 
   const isRoom = bot.kind === "room";
-  const tabs: { id: BotSettingsTab; label: string; icon: "settings" | "book" | "brain" | "clock" | "send" | "mail" | "users" | "globe" | "wrench" | "key" | "shield" | "chat"; count?: number }[] = isRoom
+  const tabs: { id: BotSettingsTab; label: string; icon: "settings" | "book" | "brain" | "clock" | "send" | "mail" | "users" | "globe" | "wrench" | "key" | "shield" | "chat" | "star"; count?: number }[] = isRoom
     ? [{ id: "general", label: t("botSettings.tab.general"), icon: "settings" }]
     : [
         { id: "general", label: t("botSettings.tab.general"), icon: "settings" },
         { id: "skills", label: t("botSettings.tab.skills"), icon: "book", count: bundle?.skills.length },
         { id: "memories", label: t("botSettings.tab.memories"), icon: "brain", count: bundle?.memories.length },
+        { id: "identity", label: t("botSettings.tab.identity"), icon: "star" },
+        { id: "evolution", label: t("botSettings.tab.evolution"), icon: "brain" }, // « Intelligence et évolution » (BotEvolution.tsx)
         { id: "routines", label: t("botSettings.tab.routines"), icon: "clock", count: bundle?.routines.length },
         // Local tool servers run on the bot's computer: its owner manages them (a shared bot's members do not see the tab).
         ...(bot.access ? [] : [{ id: "localTools" as const, label: t("botSettings.tab.localTools"), icon: "wrench" as const }]),
@@ -1341,6 +1355,7 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
           {active === "general" && <General key={bot.id} bot={bot} onClose={closeBotSettings} />}
           {active === "skills" && <Skills bot={bot} bundle={bundle} />}
           {active === "memories" && <Memories bot={bot} bundle={bundle} />}
+          {active === "identity" && <BotIdentity bot={bot} bundle={bundle} />}{active === "evolution" && <BotEvolution key={bot.id} bot={bot} />}
           {active === "routines" && <Routines bot={bot} bundle={bundle} />}
           {active === "localTools" && <><LocalToolsTab key={bot.id} bot={bot} /><div className="settings-pane"><PluginsPanel bot={bot} /><RemoteAgentsPanel /></div></>}{/* L174 plugins, L172 other agents */}
           {active === "reach" && <BotReachTab key={bot.id} bot={bot} />}

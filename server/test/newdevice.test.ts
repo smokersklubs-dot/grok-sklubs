@@ -101,6 +101,7 @@ test("« Ce n'est pas moi » from the e-mail: the page only shows a button; the 
   const phoneSession = alerts()[0]!.session_hash;
   assert.ok(q.get("SELECT 1 FROM sessions WHERE token_hash = ?", phoneSession));
   const pageRes = await site.request(`/securite/pas-moi?t=${token}`);
+  assert.equal(pageRes.headers.get("referrer-policy"), "same-origin", "with no-referrer a browser sends « Origin: null » and its form is refused");
   const html = await pageRes.text();
   assert.equal(pageRes.status, 200);
   assert.match(html, /C&#39;est bien toi/);

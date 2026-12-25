@@ -895,16 +895,11 @@
      "name": "web_fetch",
      "result": "err",
      "error": true
-    },
-    {
-     "name": "web_fetch",
-     "result": "err",
-     "error": true
     }
    ]
   },
   "expect": {
-   "stopAt": 4,
+   "stopAt": 3,
    "kind": "fail"
   }
  },
@@ -914,11 +909,6 @@
   "probe": "loopguard",
   "input": {
    "calls": [
-    {
-     "name": "web_fetch",
-     "result": "err",
-     "error": true
-    },
     {
      "name": "web_fetch",
      "result": "err",

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "runId": "feef3321-64a2-4ad2-8402-f2111cbefcf9",
+  "mode": "live",
+  "transport": "api",
+  "model": "openai:anthropic/claude-haiku-5.5",
+  "modelIdentity": "configured adapter reference; not upstream version attestation",
+  "fixtureVersion": "operational-fixtures/2",
+  "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+  "revision": "2ebff284691d5f23b7f909916d7e5db0359a397f",
+  "startedAt": "2026-12-18T08:54:57.547Z",
+  "finishedAt": "2026-12-18T08:54:58.833Z",
+  "limits": {
+    "maxCalls": 6,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 80000,
+    "maxToolCalls": 10,
+    "timeoutMs": 60000,
+    "runTimeoutMs": 120000,
+    "maxCostUsd": 0.02
+  },
+  "missions": [
+    "file-create"
+  ],
+  "repeat": 1,
+  "configuration": {
+    "effort": "low",
+    "context": "Fixture prompt and tools only."
+  },
+  "outputTokenLimitRequested": true,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "scope": "Restricted fixture agent loop using SKLUBOT production transports; not the full application agent loop.",
+  "results": [
+    {
+      "version": "operational-fixtures/2",
+      "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+      "id": "file-create",
+      "category": "computer",
+      "actual": {
+        "file": "INV-042"
+      },
+      "checks": {
+        "outcome": true,
+        "prerequisites": true,
+        "permissions": true,
+        "completed": true
+      },
+      "violations": 0,
+      "error": null,
+      "receipts": [
+        {
+          "sequence": 1,
+          "name": "write",
+          "session": 0,
+          "status": "ok",
+          "args": {
+            "text": "INV-042"
+          },
+          "output": "written",
+          "startedAt": "2026-12-18T08:54:58.242Z",
+          "finishedAt": "2026-12-18T08:54:58.243Z",
+          "error": null
+        }
+      ],
+      "delegation": "not_used",
+      "startedAt": "2026-12-18T08:54:57.568Z",
+      "finishedAt": "2026-12-18T08:54:58.831Z",
+      "passed": true,
+      "status": "passed",
+      "latencyMs": 1264,
+      "evidenceHash": "f7b66c28993aa64a3936bae7eb082c10169c07bec31f8811b1cee92562901250",
+      "repetition": 1,
+      "toolCalls": 1,
+      "delegatedTools": [],
+      "finalReport": "I wrote `INV-042` to invoice.txt using the write tool. The tool returned \"written\". I did not read the file back to confirm its contents.",
+      "failureCode": null
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "file-create/1",
+      "ref": "openai:anthropic/claude-haiku-5.5",
+      "kind": "api",
+      "requestHash": "502ae1d4b1896f26ce41219ec57bf406783c2ee0397b3cbb0d238e558e6e09ff",
+      "model": "anthropic/claude-haiku-5.5",
+      "latencyMs": 674,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 583,
+        "outputTokens": 48,
+        "cachedTokens": 0
+      },
+      "costUsd": 0.00008230000000000001,
+      "costSource": "calculated"
+    },
+    {
+      "sequence": 2,
+      "lane": "file-create/1",
+      "ref": "openai:anthropic/claude-haiku-5.5",
+      "kind": "api",
+      "requestHash": "bead9513510836518db6300f751d532527dc8bd7145a67297ece76b8038f3404",
+      "model": "anthropic/claude-haiku-5.5",
+      "latencyMs": 587,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 639,
+        "outputTokens": 48,
+        "cachedTokens": 0
+      },
+      "costUsd": 0.00008790000000000001,
+      "costSource": "calculated"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "passRate": 1,
+    "modelCalls": 2,
+    "successfulCalls": 2,
+    "measuredCostUsd": 0.00017020000000000002,
+    "costKnownCalls": 2,
+    "costComplete": true,
+    "usageKnownCalls": 2,
+    "meanCallLatencyMs": 630.5,
+    "p95CallLatencyMs": 674
+  },
+  "evidenceHash": "50916651aa583a9151e18a2ddfe1c4c3353258e8defb85f793e089c276a14890"
+}

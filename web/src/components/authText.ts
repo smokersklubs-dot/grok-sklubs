@@ -8,6 +8,9 @@ const TEXT = {
   fr: {
     title: "Connexion ou inscription",
     lead: "Gratuit pour commencer. Ton équipe de bots t'attend.",
+    // This server takes no new account: nothing on the way speaks of creating one.
+    titleClosed: "Connexion",
+    leadClosed: "Ton équipe de bots t'attend.",
     or: "ou",
     email: "Adresse e-mail",
     continue: "Continuer",
@@ -16,6 +19,7 @@ const TEXT = {
     passwordTitleNoMail: "Ton mot de passe",
     passwordLead: "Tu as un mot de passe ? Entre-le. Sinon, reçois un lien par e-mail : il te connecte, ou crée ton compte si tu es nouveau.",
     passwordLeadNoMail: "Entre le mot de passe de ton compte.",
+    passwordLeadClosed: "Tu as un mot de passe ? Entre-le. Sinon, reçois un lien par e-mail pour te connecter à ton compte.",
     signIn: "Se connecter",
     signingIn: "Connexion…",
     sendLink: "Recevoir un lien de connexion par e-mail",
@@ -56,6 +60,8 @@ const TEXT = {
   en: {
     title: "Sign in or sign up",
     lead: "Free to start. Your team of bots is waiting.",
+    titleClosed: "Sign in",
+    leadClosed: "Your team of bots is waiting.",
     or: "or",
     email: "E-mail address",
     continue: "Continue",
@@ -64,6 +70,7 @@ const TEXT = {
     passwordTitleNoMail: "Your password",
     passwordLead: "Have a password? Enter it. Otherwise, get a link by e-mail: it signs you in, or creates your account if you are new.",
     passwordLeadNoMail: "Enter your account's password.",
+    passwordLeadClosed: "Have a password? Enter it. Otherwise, get a link by e-mail to sign in to your account.",
     signIn: "Sign in",
     signingIn: "Signing in…",
     sendLink: "E-mail me a sign-in link",

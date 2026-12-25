@@ -7,9 +7,10 @@
  * Never provision from arbitrary custom_data, an unregistered checkout, or a browser redirect. */
 import { emit } from "../bus.js";
 import { q } from "../db.js";
-import { adminLog, hostedSettings, isOperator, plans, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
+import { adminLog, hostedSettings, isOperator, plans, stopIfSuspended, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
 import { now, users } from "../store.js";
 import { minorUnits, paddleKeys } from "./paddle.js";
+import { keepSubscriptionPayment } from "./subscription-refunds.js";
 import type { PaddleSubscriptionRecord, SubscriptionCheckout } from "./subscription-types.js";
 
 const EVENTS = new Set(["subscription.created", "subscription.updated", "subscription.activated", "subscription.trialing",
@@ -91,6 +92,7 @@ export function handleSubscriptionEvent(event: any): string | null {
       q.run("UPDATE paddle_subscription_checkouts SET transaction_id=?,state='bound',updated_at=? WHERE id=?", data.transaction_id, now(), checkout.id);
       q.run(`INSERT INTO paddle_subscriptions(id,user_id,checkout_id,customer_id,status,event_at,event_id,period_end,cancel_at)
         VALUES(?,?,?,?,?,?,?,?,?)`, data.id, checkout.user_id, checkout.id, data.customer_id, data.status, at, event.event_id, end, cancelAt);
+      if (end !== null) keepSubscriptionPayment(data.transaction_id, end, checkout.amount_minor);
     } else q.run("UPDATE paddle_subscriptions SET status=?,event_at=?,event_id=?,period_end=?,cancel_at=? WHERE id=?", data.status, at, event.event_id, end, cancelAt, data.id);
     const sameUnpaidEpisode = data.status === "past_due" && bound?.status === "past_due";
     const status = subscriptionOperatorHeld(checkout.user_id) ? "suspended" : data.status === "active" ? "active" : data.status === "trialing" ? "trial" : data.status === "past_due"
@@ -107,6 +109,6 @@ export function handleSubscriptionEvent(event: any): string | null {
     receipt(); changedUser = checkout.user_id;
     return "subscription_updated";
   });
-  if (changedUser) emit(changedUser, { type: "usage" });
+  if (changedUser) { stopIfSuspended(changedUser); emit(changedUser, { type: "usage" }); }
   return result;
 }

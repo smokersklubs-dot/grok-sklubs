@@ -43,6 +43,8 @@ services:
       VOICE_STT_URL: "http://whisper:8080"
       VOICE_TTS_PROVIDER: "piper"
       VOICE_TTS_URL: "http://piper:5000"
+      # Ce profil hors ligne n'emploie que Whisper et Piper : Kokoro de la préproduction de base éteint ici.
+      VOICE_KOKORO: "0"
       VOICE_POCKET: "0"
       VOICE_OMNIVOICE: "0"
       SKLUBOT_REALTIME_INTERNAL: "0"

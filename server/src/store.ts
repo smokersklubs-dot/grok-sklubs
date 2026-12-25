@@ -512,10 +512,26 @@ export const feedback = {
 
 // ── Model-facing history ─────────────────────────────────────────────────────
 // `thread` 0 is the main conversation; a thread keeps its own history under the seq it hangs on.
+// Registered by memorykeep.ts. The visible transcript and its tool-call pairs remain
+// unchanged. Recheck derived history on each read, including pre-upgrade summaries.
+let summaryFilter: (botId: string, generation: number, thread: number) => (text: string) => string = () => (text) => text;
+export const setSummaryFilter = (f: typeof summaryFilter) => { summaryFilter = f; };
 export const history = {
   load(botId: string, generation: number, thread = 0): ChatMessage[] {
-    return q.all<{ role: string; content: string }>("SELECT role, content FROM history WHERE bot_id = ? AND generation = ? AND thread = ? ORDER BY id", botId, generation, thread)
+    const messages: ChatMessage[] = q.all<{ role: string; content: string }>("SELECT role, content FROM history WHERE bot_id = ? AND generation = ? AND thread = ? ORDER BY id", botId, generation, thread)
       .map((r) => ({ role: r.role as ChatMessage["role"], content: JSON.parse(r.content) }));
+    let filter: ReturnType<typeof summaryFilter> | undefined;
+    for (const message of messages) {
+      if (message.role !== "user") continue;
+      for (const b of message.content) {
+        if (b.type !== "text") continue;
+        const automatic = /^\[Automatic (?:summary of the earlier conversation|checkpoint[:\]])/.test(b.text);
+        if (!automatic && !/^<compacted-summary>/m.test(b.text)) continue;
+        filter ??= summaryFilter(botId, generation, thread);
+        b.text = filter(b.text) || "[Earlier summary withdrawn]";
+      }
+    }
+    return messages;
   },
   append(botId: string, generation: number, msg: ChatMessage, thread = 0) {
     q.run("INSERT INTO history (bot_id, generation, role, content, thread) VALUES (?, ?, ?, ?, ?)", botId, generation, msg.role, JSON.stringify(msg.content), thread);
@@ -697,11 +713,15 @@ export const policies = {
 q.run("CREATE TABLE IF NOT EXISTS lane_paused (lane TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, state TEXT NOT NULL)");
 q.run("CREATE TABLE IF NOT EXISTS lane_active_turns (lane TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, started_at INTEGER NOT NULL, acted INTEGER NOT NULL DEFAULT 0)");
 const laneBot = (key: string) => key.split("~")[0];
+/** What a paused turn kept. An unreadable line holds nothing to resume: that bot goes on, and the others are recovered as usual. */
+function pausedState<T>(key: string, state: string): T | null {
+  try { return JSON.parse(state) as T; } catch (err) { console.error(`[paused] ${key}: unreadable, left aside:`, (err as Error).message); return null; }
+}
 export const paused = {
   get<T>(botId: string): T | null {
     const k = laneDbKey(botId);
     const r = k.includes("~") ? q.get<{ state: string }>("SELECT state FROM lane_paused WHERE lane = ?", k) : q.get<{ state: string }>("SELECT state FROM paused WHERE bot_id = ?", k);
-    return r ? (JSON.parse(r.state) as T) : null;
+    return r ? pausedState<T>(k, r.state) : null;
   },
   set: (botId: string, state: unknown) => {
     const k = laneDbKey(botId);
@@ -710,7 +730,7 @@ export const paused = {
   },
   clear: (botId: string) => { const k = laneDbKey(botId); q.run(k.includes("~") ? "DELETE FROM lane_paused WHERE lane = ?" : "DELETE FROM paused WHERE bot_id = ?", k); },
   /** Every lane of this bot that waits on an approval: its key ("bot" for the main chat, else "bot~thread") and its state. */
-  lanes: <T>(botId: string) => [...q.all<{ k: string; state: string }>("SELECT bot_id AS k, state FROM paused WHERE bot_id = ?", botId), ...q.all<{ k: string; state: string }>("SELECT lane AS k, state FROM lane_paused WHERE bot_id = ?", botId)].map((r) => ({ key: r.k, state: JSON.parse(r.state) as T })),
+  lanes: <T>(botId: string) => [...q.all<{ k: string; state: string }>("SELECT bot_id AS k, state FROM paused WHERE bot_id = ?", botId), ...q.all<{ k: string; state: string }>("SELECT lane AS k, state FROM lane_paused WHERE bot_id = ?", botId)].flatMap((r) => { const state = pausedState<T>(r.k, r.state); return state === null ? [] : [{ key: r.k, state }]; }),
   clearLanes: (botId: string) => q.run("DELETE FROM lane_paused WHERE bot_id = ?", botId),
 };
 
@@ -747,7 +767,7 @@ export const settings = {
   reliability(userId: string): Omit<ReliabilitySettings, "envFallbacks"> {
     const raw = (safeJson(q.get<{ reliability: string }>("SELECT reliability FROM settings WHERE user_id = ?", userId)?.reliability ?? "{}") ?? {}) as Record<string, unknown>;
     const int = (v: unknown, max: number, fallback: number) => (Number.isInteger(v) ? Math.min(max, Math.max(0, v as number)) : fallback);
-    return { fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false };
+    return { fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false, freeServicesAccepted: Object.fromEntries(Object.entries(raw.freeServicesAccepted ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) };
   },
   saveReliability(userId: string, f: Partial<Omit<ReliabilitySettings, "envFallbacks">>) {
     const cur = settings.reliability(userId);
@@ -1048,6 +1068,8 @@ export const revisions = {
   },
   byId: (id: string) => { const r = q.get("SELECT * FROM bot_revisions WHERE id = ?", id); return r ? toRevision(r) : null; },
   markUndone: (id: string) => q.run("UPDATE bot_revisions SET undone_at = ? WHERE id = ?", now(), id),
+  /** Chantier 7: a bot's kept versions, newest first (self_update, SOUL.md, settings, restores). */
+  list: (botId: string, limit = 30) => q.all("SELECT * FROM bot_revisions WHERE bot_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?", botId, Math.min(100, limit)).map(toRevision),
 };
 
 // ── Reminders already sent for work left waiting ─────────────────────────────

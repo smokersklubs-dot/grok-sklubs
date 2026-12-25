@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, apiBlob, enc, errText } from "../api";
 import { t, useT, type Key } from "../i18n";
 import { useStore } from "../store";
@@ -362,13 +362,16 @@ export function AutomationsPanel({ data }: { data?: { triggers: EventTrigger[]; 
   const [form, setForm] = useState({ event: "board.task_done", botId: bots[0]?.id ?? "", action: "notice", target: "" });
   const load = useCallback(async () => {
     if (data) return;
-    try {
-      setList((await api<{ triggers: EventTrigger[] }>("GET", "/triggers")).triggers);
-      setFlows((await api<{ flows: FlowView[] }>("GET", "/flows")).flows);
-      const all: { id: string; name: string; botId: string }[] = [];
-      for (const b of bots.slice(0, 12)) for (const r of (await api<{ routines: { id: string; name: string }[] }>("GET", `/bots/${b.id}/routines`)).routines) all.push({ ...r, botId: b.id });
-      setRoutines(all);
-    } catch (e) { toast(e); }
+    // In parallel, each on its own: one bot whose routines fail (deleted meanwhile, a passing error) no longer empties
+    // the flows and the other routines (the triggers' names would all read « ? »).
+    const routinesOf = Promise.allSettled(bots.slice(0, 12).map((b) => api<{ routines: { id: string; name: string }[] }>("GET", `/bots/${b.id}/routines`).then((r) => r.routines.map((x) => ({ ...x, botId: b.id })))));
+    const [tr, fl] = await Promise.allSettled([api<{ triggers: EventTrigger[] }>("GET", "/triggers"), api<{ flows: FlowView[] }>("GET", "/flows")]);
+    const rs = await routinesOf;
+    if (tr.status === "fulfilled") setList(tr.value.triggers);
+    if (fl.status === "fulfilled") setFlows(fl.value.flows);
+    setRoutines(rs.flatMap((r) => r.status === "fulfilled" ? r.value : []));
+    const failed = [tr, fl, ...rs].find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) toast(failed.reason);
   }, [data, bots.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); await load(); } catch (e) { toast(e); } };
@@ -540,6 +543,7 @@ function GuestForm({ onCreate }: { onCreate: (name: string, canWrite: boolean) =
 }
 
 // ── Lessons (L70) ─────────────────────────────────────────────────────────────────────────────────────────────
+const Impact = lazy(()=>import("./CompanionEvolution").then(m=>({default:m.MethodResults})));
 export function LessonsPanel({ data }: { data?: WeekReview }) {
   const t = useT();
   const [week, setWeek] = useState<WeekReview | null>(data ?? null);
@@ -555,6 +559,7 @@ export function LessonsPanel({ data }: { data?: WeekReview }) {
         <li><strong>{week.failure}</strong><span>{t("lessons.failure")}</span></li>
         {week.perBot.map((b) => <li key={b.botId}><strong>{b.success}/{b.success + b.failure}</strong><span>{b.name}</span></li>)}
       </ul>
+      {!!week.methods?.length && <Suspense fallback={<Loading/>}><Impact methods={week.methods}/></Suspense>}
       <h4>{t("lessons.proposals")}</h4>
       {!week.proposals.length && <p className="muted">{t("lessons.none")}</p>}
       {week.proposals.map((p) => (

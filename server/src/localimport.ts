@@ -65,7 +65,7 @@ export function frontMatter(text: string): { meta: Record<string, string>; body:
 /** Facts of a memory file: Hermes « § » entries, else list items, else paragraphs. Headings and empty lines dropped. */
 export function memoryFacts(text: string): string[] {
   const body = frontMatter(text).body;
-  const parts = /\n§\n/.test(`\n${body}\n`) ? body.split(/\r?\n§\r?\n/) : /^\s*[-*•]\s+/m.test(body) ? body.split(/\r?\n(?=\s*[-*•]\s+)/) : body.split(/\r?\n\s*\r?\n/);
+  const parts = /\n§\n/.test(`\n${body}\n`) ? body.split(/\r?\n§\r?\n/) : /^[^\S\r\n\u2028\u2029]*[-*•]\s/m.test(body) ? body.split(/\r?\n(?<=(?:^|\S)[^\S\n]*\n)\s*(?=[-*•]\s)/) : body.split(/\r?\n\s*\r?\n/);
   return parts.map((p) => p.replace(/^#+\s.*$/gm, "").replace(/^\s*[-*•]\s+/, "").replace(/\s+/g, " ").trim()).filter((p) => p.length > 2 && !/^_.*_$/.test(p)).slice(0, 50);
 }
 

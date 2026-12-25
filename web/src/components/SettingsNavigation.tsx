@@ -3,7 +3,7 @@ import { useStore, type AppSection } from "../store";
 import { Icon, type IconName } from "./Icon";
 import { listedInSimple, useSimpleMode } from "../lib/simplemode";
 import "./SimpleMode.css";
-import { EnterKeySetting } from "./ChatInputPrefs";
+import { DictationSetting, EnterKeySetting } from "./ChatInputPrefs";
 
 type Entry = [AppSection, IconName, string?];
 const groups: { title: Key; entries: Entry[] }[] = [
@@ -19,7 +19,7 @@ const groups: { title: Key; entries: Entry[] }[] = [
     ["models", "brain", "chatgpt codex claude abonnement subscription cerveau llm api"],
     ["computer", "monitor", "ordinateur linux cloud navigateur browser"], ["devices", "cursor", "ordinateur pc windows mac relais relay"],
     ["connectors", "plug", "plugins extensions integrations"], ["vault", "key", "mots de passe passwords"], ["masking", "shield", "masquage secrets cles keys mask redact"],
-    ["permissions", "shield"], ["rules", "book"], ["keys", "shield"], ["email", "mail"],
+    ["permissions", "shield"], ["rules", "book"], ["keys", "shield"], ["email", "mail"], ["telephony", "phone", "telephonie telephone appels calls sms whatsapp twilio numero number"],
   ] },
   { title: "settings.group.owner", entries: [
     ["account", "user"], ["doctor", "wrench", "docteur diagnostic dépannage securite security health santé"], ["usage", "chart", "facturation billing"], ["subscription", "star"], ["surveillance", "shield"], ["admin", "shield"],
@@ -65,5 +65,5 @@ export function KeyboardShortcuts() {
   const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   return <><h2>{t("settings.section.shortcuts")}</h2><dl className="settings-shortcuts">
     {shortcuts.map(([key, combo]) => <div key={key}><dt>{t(key)}</dt><dd><kbd>{modifier} + {combo}</kbd></dd></div>)}
-  </dl><EnterKeySetting /></>;
+  </dl><EnterKeySetting /><DictationSetting /></>;
 }

@@ -1,7 +1,7 @@
 /**
  * Social Studio — the HTTP every network module goes through.
  *
- * By default guardedFetch (net.ts): public addresses only, so a Mastodon instance, a WordPress site or a Postiz server
+ * By default guardedFetch (net.ts): public addresses only, so a Mastodon instance, or a WordPress site
  * typed by the owner can never make the server call its own network. Each call has a timeout; what happened is told
  * precisely, because publishing depends on it:
  *  - no answer at all, or the connection cut after the request left → AmbiguousError: the post may exist; the publisher
@@ -10,7 +10,7 @@
  *  - an answer → returned as is; `ok()` turns a refusal into a ProviderError (429 / 5xx retryable, 4xx not).
  * Tests replace the transport with `setSocialTransport` (recorded fixtures, no network).
  */
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { ANSWER_BYTES, firstBytes, firstText } from "./textdecode.js";
 import { AmbiguousError, ProviderError, type Http, type HttpReq, type HttpRes } from "./social-types.js";
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -50,7 +50,7 @@ export const socialHttp: Http = async (req) => {
     if (NOT_SENT.test(msg)) throw new ProviderError(`Unreachable: ${msg.trim()}`, 0, true, "unreachable");
     throw new AmbiguousError(ctl.signal.aborted ? "No answer before the timeout." : `Connection lost: ${msg.trim()}`);
   } finally { clearTimeout(timer); }
-  const text = await res.text().catch(() => "");
+  const text = await firstText(res, ANSWER_BYTES).catch(() => "");
   let json: unknown = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = null; }
   const out: Record<string, string> = {};
@@ -89,8 +89,8 @@ export async function fetchBytes(url: string, maxBytes: number): Promise<{ bytes
   try {
     const res = await transport(url, { method: "GET", signal: ctl.signal });
     if (!res.ok) throw new ProviderError(`Media download: HTTP ${res.status}`, res.status, res.status >= 500, "media");
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > maxBytes) throw new ProviderError(`Media is ${buf.length} bytes, more than ${maxBytes}.`, 413, false, "media");
+    const buf = await firstBytes(res, maxBytes + 1);
+    if (buf.length > maxBytes) throw new ProviderError(`Media is more than ${maxBytes} bytes.`, 413, false, "media");
     return { bytes: buf, type: res.headers.get("content-type") ?? "application/octet-stream" };
   } finally { clearTimeout(timer); }
 }

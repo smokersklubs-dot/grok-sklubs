@@ -1,3 +1,5 @@
+import { dropComments, dropTags, replaceBlocks, replaceTags, replaceTo } from "../htmlscan.js"; import { firstText } from "../textdecode.js";
+
 /**
  * L75 — web_fetch reads a page as Markdown when it can (agent-browser audit, "read": `Accept: text/markdown`, `.md`,
  * `llms.txt`; our own code):
@@ -43,34 +45,32 @@ export function markdownCopyOf(url: string): string {
 }
 
 const decode = (s: string) => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 32)).replace(/&amp;/g, "&");
-const flat = (s: string) => decode(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+const flat = (s: string) => decode(dropTags(s)).replace(/\s+/g, " ").trim();
 
 /** Light HTML → Markdown: enough structure for a model (headings, links with addresses, lists, emphasis, code, quotes). */
 export function htmlToMarkdown(html: string, base = ""): string {
   const abs = (href: string) => { try { return base ? new URL(decode(href), base).toString() : decode(href); } catch { return decode(href); } };
-  let s = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|noscript|svg|template|head|iframe)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<(nav|footer)\b[\s\S]*?<\/\1>/gi, (m) => (m.length > 4000 ? " " : m));
+  let s = replaceBlocks(dropComments(html, ""), /<(script|style|noscript|svg|template|head|iframe)/, " ");
+  s = replaceBlocks(s, /<(nav|footer)\b/, (b) => (b.all.length > 4000 ? " " : b.all));
   // Code first, so what is inside is kept as written.
   const code: string[] = [];
-  s = s.replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_, body: string) => { code.push(decode(body.replace(/<[^>]+>/g, ""))); return `\n\n\u0000${code.length - 1}\u0000\n\n`; });
-  s = s.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_, body: string) => `\`${flat(body)}\``);
-  s = s.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n: string, body: string) => `\n\n${"#".repeat(Number(n))} ${flat(body)}\n\n`);
-  s = s.replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, body: string) => {
+  s = replaceBlocks(s, /<(pre)/, ({ body }) => { code.push(decode(dropTags(body, ""))); return `\n\n\u0000${code.length - 1}\u0000\n\n`; }, { tag: true });
+  s = replaceBlocks(s, /<(code)/, ({ body }) => `\`${flat(body)}\``, { tag: true });
+  s = replaceBlocks(s, /<(h[1-6])/, ({ name, body }) => `\n\n${"#".repeat(Number(name[1]))} ${flat(body)}\n\n`, { tag: true });
+  s = replaceBlocks(s, /<(a)\b/, ({ parts: [href], body }) => {
     const text = flat(body);
     if (!text) return " ";
     return /^(javascript:|#)/i.test(href) ? text : `[${text.replace(/[[\]]/g, "")}](${abs(href)})`;
-  });
-  s = s.replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _t, body: string) => { const t = flat(body); return t ? `**${t}**` : " "; });
-  s = s.replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _t, body: string) => { const t = flat(body); return t ? `*${t}*` : " "; });
-  s = s.replace(/<li[^>]*>/gi, "\n- ").replace(/<\/li>/gi, "");
-  s = s.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, body: string) => `\n\n> ${flat(body)}\n\n`);
-  s = s.replace(/<img\b[^>]*alt\s*=\s*["']([^"']+)["'][^>]*>/gi, (_, alt: string) => ` [image: ${decode(alt)}] `);
+  }, { tag: /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/ });
+  s = replaceBlocks(s, /<(strong|b)\b/, ({ body }) => { const t = flat(body); return t ? `**${t}**` : " "; }, { tag: true });
+  s = replaceBlocks(s, /<(em|i)\b/, ({ body }) => { const t = flat(body); return t ? `*${t}*` : " "; }, { tag: true });
+  s = replaceTo(s, ">", /<li[^>]*>/gi, "\n- ").replace(/<\/li>/gi, "");
+  s = replaceBlocks(s, /<(blockquote)/, ({ body }) => `\n\n> ${flat(body)}\n\n`, { tag: true });
+  s = replaceTags(s, /<img\b/, /<img\b[^>]*alt\s*=\s*["']([^"']+)["'][^>]*>/, ([, alt]) => ` [image: ${decode(alt)}] `);
   s = s.replace(/<(br)\s*\/?>/gi, "\n").replace(/<\/(p|div|section|article|tr|ul|ol|table|header|main|h[1-6])>/gi, "\n\n").replace(/<\/t[dh]>/gi, " | ");
-  s = decode(s.replace(/<[^>]+>/g, " "));
+  s = decode(dropTags(s));
   s = s.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `\`\`\`\n${code[Number(i)].replace(/\n+$/, "")}\n\`\`\``);
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `\`\`\`\n${code[Number(i)].replace(/(?<!\n)\n+$/, "")}\n\`\`\``);
 }
 
 type Get = (url: string, accept: string) => Promise<Response>;
@@ -81,7 +81,7 @@ async function textOf(get: Get, url: string): Promise<{ url: string; type: strin
     const r = await get(url, MARKDOWN_ACCEPT);
     const type = r.headers.get("content-type") ?? "";
     if (!r.ok || !/text|markdown/i.test(type) || /html/i.test(type)) { await r.body?.cancel().catch(() => undefined); return null; }
-    return { url: r.url || url, type, text: (await r.text()).slice(0, 60_000) };
+    return { url: r.url || url, type, text: (await firstText(r, 200_000)).slice(0, 60_000) };
   } catch { return null; }
 }
 /** What web_fetch reads before (or instead of) the page: the site's llms.txt, the page's own Markdown copy. */

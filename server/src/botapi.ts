@@ -7,7 +7,7 @@ import { q } from "./db.js";
 import { subscribe } from "./bus.js";
 import { clientAddress } from "./net.js";
 import { RateWindow } from "./hardening.js";
-import { audit, bots, clip, newId, now, paused, rows, sha256, users, type BotRecord, type UserRecord } from "./store.js";
+import { audit, bots, clip, laneKey, newId, now, paused, rows, sha256, users, type BotRecord, type UserRecord } from "./store.js";
 import { pauses } from "./pauses.js";
 import { attachmentAt, storeBytes } from "./computer.js"; // extension uploads (2026-12-13): a file into the bot's library, then a message with it
 import { capHolds } from "./usagecaps.js";
@@ -198,7 +198,7 @@ function cleanText(c: Caller, raw: unknown, what: "text" | "objective"): string 
 export function botInfo(c: Caller) {
   const p = pauses.of(c.bot);
   return {
-    bot: { id: c.bot.id, name: c.bot.name, label: c.bot.label, description: c.bot.description, paused: !!p, busy: isBusy(c.bot.id), waitingForOwner: !!paused.get(c.bot.id) },
+    bot: { id: c.bot.id, name: c.bot.name, label: c.bot.label, description: c.bot.description, paused: !!p, busy: isBusy(c.bot.id), waitingForOwner: paused.lanes(c.bot.id).length > 0 },
     key: { id: c.key.id, name: c.key.name, scopes: c.key.scopes },
   };
 }
@@ -235,7 +235,7 @@ export function readMessages(c: Caller, o: { after?: unknown; thread?: unknown; 
   return { thread, messages, next: messages.length ? messages[messages.length - 1].seq : after, more: partial || found.length > limit };
 }
 
-/** The largest file a program may upload for a message (the browser extension's screenshots). */
+/** The largest file a program may upload for a message (a screenshot, a document). */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 /** Stores one uploaded file in the bot's library (folder « uploads ») and returns its attachment, for sendMessage. */
@@ -401,7 +401,7 @@ export function replyState(c: Caller, seq: number): { status: ReplyStatus; seq: 
     const m = apiMessage(c, r);
     if (m) replies.push(m);
   }
-  const status: ReplyStatus = paused.get(bot.id) ? "needs_approval" : pauses.of(bot) ? "paused" : writing || isBusy(bot.id) ? "working" : replies.length ? "done" : "no_reply";
+  const status: ReplyStatus = paused.get(laneKey(bot.id, thread)) ? "needs_approval" : pauses.of(bot) ? "paused" : writing || isBusy(bot.id) ? "working" : replies.length ? "done" : "no_reply";
   return { status, seq, thread, replies, reply: replies.map((r) => r.text).join("\n\n") };
 }
 
@@ -439,7 +439,7 @@ export async function waitReply(c: Caller, seq: number, timeoutS: unknown, signa
 // ── HTTP ─────────────────────────────────────────────────────────────────────
 export function apiClientIp(c: Context): string {
   const env = c.env as { incoming?: IncomingMessage } | undefined;
-  return clientAddress(config.trustProxy, env?.incoming?.socket?.remoteAddress, c.req.header("x-forwarded-for"));
+  return clientAddress(config.trustProxy, env?.incoming?.socket?.remoteAddress, c.req.header("x-forwarded-for"), c.req.header("cf-connecting-ip"));
 }
 const callerOf = (c: Context): Caller => authenticate(c.req.header("authorization"), apiClientIp(c), pickLocale(undefined, c.req.header("accept-language")));
 
@@ -488,7 +488,7 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
     return c.json(out, 202);
   };
   api.post("/v1/bot/messages", handle((c) => once(c, "messages", (caller, b) => { const out = sendMessage(caller, b); return { ...out, wait: `/api/v1/bot/messages/${out.seq}/wait` }; })));
-  // A file for a message (the browser extension's screenshots): multipart field "file", stored in the bot's library.
+  // A file for a message (a screenshot, a document): multipart field "file", stored in the bot's library.
   api.post("/v1/bot/attachments", handle(async (c) => {
     const caller = callerOf(c);
     const form = await c.req.formData().catch(() => null);

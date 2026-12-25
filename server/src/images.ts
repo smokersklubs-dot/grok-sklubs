@@ -1,4 +1,4 @@
-import { guardedFetch } from "./net.js"; import { KIE_BASE, kieDownload, kieKey, kieRun } from "./kie.js"; import { HIGGSFIELD_BASE, higgsfieldKey, higgsfieldModel, higgsfieldRun } from "./higgsfield.js"; import { labelAiImage } from "./aimedia.js";
+import { guardedFetch } from "./net.js"; import { KIE_BASE, kieDownload, kieKey, kieRun } from "./kie.js"; import { HIGGSFIELD_BASE, higgsfieldKey, higgsfieldModel, higgsfieldRun } from "./higgsfield.js"; import { labelAiImage } from "./aimedia.js"; import { ANSWER_BYTES, firstBytes, firstJson, firstText } from "./textdecode.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,7 +12,9 @@ import path from "node:path";
 export interface ImageService {
   baseUrl: string; apiKey: string; model: string; /** The account's own key (mediakeys.ts). */ ownKey?: boolean;
   /** How it is called: "api" (images/generations, the default), "kie" (kie.ts), "openrouter" (POST {base}/images), "codex" (local Codex CLI on the operator's ChatGPT subscription, SKLUBOT_CODEX_IMAGE=1) or "higgsfield" (higgsfield.ts, IMAGE_PROVIDERS=higgsfield + API key id/secret + model path). */
-  kind?: "api" | "kie" | "openrouter" | "codex" | "higgsfield";
+  kind?: "api" | "kie" | "openrouter" | "codex" | "higgsfield" | "higgsfield-app";
+  /** "higgsfield-app" only: the user's signed-in Higgsfield app (higgsfield-app.ts), called through connectors.ts. */
+  connectorId?: string;
   /** Shown in the activity log when another service had to take over. */
   label?: string;
 }
@@ -27,6 +29,8 @@ function apiImageService(): ImageService | null {
 }
 const DEFAULT_IMAGE_ORDER = ["kie", "openrouter", "api"] as const;
 const IMAGE_KINDS = [...DEFAULT_IMAGE_ORDER, "codex", "higgsfield"] as const;
+/** True when the operator listed "higgsfield-app" in IMAGE_PROVIDERS: each account's own signed-in Higgsfield app may then make pictures (mediakeys.ts). */
+export const higgsfieldAppListed = () => (process.env.IMAGE_PROVIDERS ?? "").split(/[\s,;]+/).some((x) => x.trim().toLowerCase() === "higgsfield-app");
 type ImageKind = (typeof IMAGE_KINDS)[number];
 function serverImage(kind: ImageKind): ImageService | null {
   const e = process.env;
@@ -72,11 +76,22 @@ export async function generateImage(prompt: string, signal?: AbortSignal, via?: 
     const bytes = await kieDownload(got.urls[0], MAX_IMAGE_BYTES, signal);
     return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd: got.costUsd };
   }
+  if (svc.kind === "higgsfield-app") {
+    if (!svc.connectorId) throw new Error("Higgsfield app is not signed in");
+    const { connectors } = await import("./connectors.js"); const { higgsfieldAppImage } = await import("./higgsfield-app.js");
+    const id = svc.connectorId;
+    const got = await higgsfieldAppImage(async (tool, args, sig) => { const r = await connectors.call(id, tool, args, undefined, sig); return { text: r.text, isError: r.isError }; }, { prompt, signal, model: svc.model });
+    const img = await guardedFetch(got.urls[0], { signal: AbortSignal.timeout(60_000) });
+    if (!img.ok) throw new Error(`could not download the generated image (${img.status})`);
+    const bytes = await firstBytes(img, MAX_IMAGE_BYTES + 1);
+    if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error("Higgsfield image is empty or too large");
+    return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd: got.costUsd };
+  }
   if (svc.kind === "higgsfield") {
     const got = await higgsfieldRun({ key: svc.apiKey, baseUrl: svc.baseUrl, model: svc.model, prompt, signal });
     const img = await guardedFetch(got.urls[0], { signal: AbortSignal.timeout(60_000) });
     if (!img.ok) throw new Error(`could not download the generated image (${img.status})`);
-    const bytes = Buffer.from(await img.arrayBuffer());
+    const bytes = await firstBytes(img, MAX_IMAGE_BYTES + 1);
     if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error("Higgsfield image is empty or too large");
     return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd: got.costUsd };
   }
@@ -91,8 +106,8 @@ export async function generateImage(prompt: string, signal?: AbortSignal, via?: 
     body: JSON.stringify(body),
     signal: timed(signal, 180_000),
   });
-  if (!res.ok) throw new Error(`the image service answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
-  const j = (await res.json()) as { data?: { b64_json?: string; url?: string }[]; usage?: { cost?: number } };
+  if (!res.ok) throw new Error(`the image service answered ${res.status}: ${(await firstText(res).catch(() => "")).slice(0, 300)}`);
+  const j = (await firstJson(res, ANSWER_BYTES)) as { data?: { b64_json?: string; url?: string }[]; usage?: { cost?: number } };
   const costUsd = typeof j.usage?.cost === "number" ? j.usage.cost : null;
   const first = j.data?.[0];
   if (first?.b64_json) { const mime = sniff(Buffer.from(first.b64_json.slice(0, 16), "base64")); return { bytes: await labelAiImage(Buffer.from(first.b64_json, "base64"), mime), mime, costUsd }; } // L30: "generated by AI" (aimedia.ts)
@@ -100,7 +115,8 @@ export async function generateImage(prompt: string, signal?: AbortSignal, via?: 
     // The link comes from the service's answer: fetched like any outside address, never into the local network.
     const img = await guardedFetch(first.url, { signal: AbortSignal.timeout(60_000) });
     if (!img.ok) throw new Error(`could not download the generated image (${img.status})`);
-    const bytes = Buffer.from(await img.arrayBuffer());
+    const bytes = await firstBytes(img, ANSWER_BYTES + 1);
+    if (bytes.length > ANSWER_BYTES) throw new Error("the generated image is too large to keep");
     return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd };
   }
   throw new Error("the image service returned no image");

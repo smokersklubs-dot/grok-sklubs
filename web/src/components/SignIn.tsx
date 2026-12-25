@@ -8,6 +8,7 @@
  *  3. create: name, password, the terms (hosted mode), Turnstile (open servers) — and the setup code for the very first
  *     account of a fresh install, which starts here.
  *  4. sent: the link is on its way.
+ * A server closed to new accounts, without a valid invitation: the same steps, in words that only speak of signing in.
  * Links keep working: ?auth=login|signup and ?plan= open step 1, ?invite= (a workspace) and ?plan_invite= are noted, a
  * workspace invitation opens step 3 with its address, ?second=1 is the two-factor step, ?link=expired a notice.
  * L44: step 1 also offers « Se connecter avec une clé d'accès » where the browser has passkeys (Passkeys.tsx).
@@ -24,7 +25,8 @@ import { ForgotPassword } from "./AccountRecovery";
 import { SecondStep } from "./TwoFactor";
 import { PasskeySignInButton } from "./Passkeys";
 import { TurnstileWidget } from "./Turnstile";
-import { HostedLinks, HostedSignupFields, type HostedSignup } from "./Hosted";
+import { signupOffer } from "../lib/signupPlan";
+import { HostedLinks, HostedSignupFields, PlanNotice, useLinkedPlan, type HostedSignup } from "./Hosted";
 import { useA } from "./authText";
 import "../styles/auth.css";
 
@@ -74,11 +76,17 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
   useEffect(() => { api<{ mail: boolean }>("GET", "/auth/password/status").then((r) => setMail(r.mail), () => setMail(true)); }, []);
   // Hosted mode: an operator's plan invitation (/?plan_invite=…) or a plan from the pricing page (?plan=…), and the terms.
   const hostedOn = useStore((s) => !!s.hosted);
-  const [planInvite] = useState(() => new URLSearchParams(location.search).get("plan_invite") ?? "");
-  const [hostedForm, setHostedForm] = useState<HostedSignup>(() => ({ acceptTerms: false, planInvite: planInvite || undefined }));
+  const [hostedForm, setHostedForm] = useState<HostedSignup>(() => signupOffer(location.search));
+  const { planInvite } = hostedForm;
+  const linkedPlan = useLinkedPlan(hostedForm, setHostedForm);
   // The very first account (the owner) needs no plan and no terms: the owner writes them.
   const hostedSignup = hostedOn && !setupCodeRequired;
-  const canCreate = signupOpen || !!invite || !!planInvite;
+  // An operator's invitation opens a closed server while it is valid (the server refuses the others).
+  const [planInviteGone, setPlanInviteGone] = useState(false);
+  useEffect(() => {
+    if (planInvite && !signupOpen) api("GET", `/plan-invites/${encodeURIComponent(planInvite)}`).catch((e: unknown) => setPlanInviteGone(e instanceof ApiError && e.status === 404));
+  }, [planInvite, signupOpen]);
+  const canCreate = signupOpen || !!invite || (!!planInvite && !planInviteGone);
   const turnstileKey = useStore((s) => s.publicSignup.turnstileSiteKey);
   // Open servers: links and open sign-ups need the anti-robot check (not the first account, not a workspace invitation).
   const needsTurnstile = !!turnstileKey && !setupCodeRequired && (step === "password" || (step === "create" && !invite && !planInvite));
@@ -191,13 +199,13 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
       <form className="auth-form" onSubmit={submitEmail} noValidate>
         <AuthBrand />
         <div className="auth-head">
-          <h1 className="auth-title">{a("title")}</h1>
-          <p className="auth-lead">{a("lead")}</p>
+          <h1 className="auth-title">{a(canCreate ? "title" : "titleClosed")}</h1>
+          <p className="auth-lead">{a(canCreate ? "lead" : "leadClosed")}</p>
         </div>
         {notices}
+        {canCreate && hostedSignup && linkedPlan?.closed && <PlanNotice {...linkedPlan} />}
         <GoogleSignInButton primary divider="after" invite={invite ? inviteToken : undefined} onError={setError} onEnabled={setGoogle}
           hosted={hostedSignup ? { plan: hostedForm.plan, planInvite: hostedForm.planInvite, acceptTerms: false } : undefined} />
-        {hostedSignup && <div hidden><HostedSignupFields value={hostedForm} onChange={setHostedForm} /></div>}
         <div className="field">
           <label className="field-label" htmlFor={ids.email}>{a("email")}</label>
           <input id={ids.email} className="input auth-input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus={!google} placeholder={t("signin.emailPlaceholder")} />
@@ -216,7 +224,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
         <AuthBrand />
         <div className="auth-head">
           <h1 className="auth-title">{a(mail ? "passwordTitle" : "passwordTitleNoMail")}</h1>
-          <p className="auth-lead">{a(mail ? "passwordLead" : "passwordLeadNoMail")}</p>{/* audit 15: no e-mail link offered when the server cannot send one */}
+          <p className="auth-lead">{a(!mail ? "passwordLeadNoMail" : canCreate ? "passwordLead" : "passwordLeadClosed")}</p>{/* audit 15: no e-mail link offered when the server cannot send one */}
         </div>
         {emailChip}
         {notices}
@@ -289,7 +297,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
         <input id={ids.newPassword} className="input auth-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         <p className="field-hint">{t("signin.passwordHint")}</p>
       </div>
-      {hostedSignup && <div ref={termsRef}><HostedSignupFields value={hostedForm} onChange={(v) => { setHostedForm(v); if (v.acceptTerms) setTermsMissing(false); }} missing={termsMissing} /></div>}
+      {hostedSignup && <div ref={termsRef}><HostedSignupFields linked={linkedPlan} value={hostedForm} onChange={(v) => { setHostedForm(v); if (v.acceptTerms) setTermsMissing(false); }} missing={termsMissing} /></div>}
       {turnstile}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" className="btn btn-primary btn-block auth-btn" disabled={busy !== null}>{busy === "create" ? a("creating") : a("create")}</button>

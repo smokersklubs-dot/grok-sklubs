@@ -15,3 +15,4 @@
 .floor-code { display: grid; gap: 4px; margin: 8px 0; max-width: 220px; }
 .floor-code .field-label { display: flex; align-items: center; gap: 4px; }
 .floor-code .input { min-height: 44px; letter-spacing: 0.1em; }
+.link-code { max-width: 420px; }

@@ -87,7 +87,7 @@ export function deniedName(name: string): AppGroup | null {
   return null;
 }
 
-const lowerPath = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+const lowerPath = (p: string) => p.replace(/\\/g, "/").replace(/(?<!\/)\/+$/, "").toLowerCase();
 const baseOf = (p: string) => lowerPath(p).split("/").pop() || "";
 
 export function keepOutHit(a: Active, g: Pick<OwnerGuard, "keepApps" | "keepFolders">): string | null {
@@ -285,8 +285,12 @@ export { DESTRUCTIVE_COMMAND };
 const normFolder = (p: string) => lowerPath(String(p || ""));
 export const inProjects = (cwd: string, projects: string[]) => { const c = normFolder(cwd); return projects.some((p) => { const n = normFolder(p); return !!n && (c === n || c.startsWith(n + "/")); }); };
 
+/** Beyond this, a command is not searched for what it does: it is asked. */
+const MAX_CHECKED = 20_000;
+
 export function commandFloor(command: string, cwd: string, projects: string[] = []): { kind: string } | null {
   const c = String(command ?? "");
+  if (c.length > MAX_CHECKED) return { kind: "long" };
   if (DESTRUCTIVE_COMMAND.some((re) => re.test(c))) return { kind: "delete" };
   for (const f of FLOOR_EXTRA) if (f.re.test(c)) return { kind: f.kind };
   if (cwd && projects.length && !inProjects(cwd, projects)) return { kind: "outside" };
@@ -306,7 +310,7 @@ export function commandPrefix(command: string): string {
 export const FLOOR_LABEL: Record<string, string> = {
   delete: "it deletes or overwrites data", git: "it rewrites git history", admin: "it asks for administrator rights", install: "it installs or removes software for the whole computer",
   disk: "it touches disks", perms: "it changes file permissions outside the project", remote_script: "it runs a script downloaded from the internet", network: "it opens your computer to the network",
-  startup: "it touches the files that run when your computer or shell starts", outside: "it works outside your project folders",
+  startup: "it touches the files that run when your computer or shell starts", outside: "it works outside your project folders", long: "it is too long to be checked",
 };
 
 // ── Vault fill on the user's computer (same as guard.js vaultVerdict) ────────

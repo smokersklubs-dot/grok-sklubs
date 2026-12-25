@@ -3,6 +3,7 @@ import { registerFloorEmailRoutes } from "./flooremail.js";
 import { registerPrivateBotRoutes } from "./agent/privatebots.js";
 import { registerElicitationRoutes } from "./mcpelicit.js";
 import { registerBotFileRoutes } from "./botfileops.js";
+import { registerDeveloperStudioRoutes } from "./developerstudio.js";
 import { registerServerUpdateRoutes } from "./serverupdate.js";
 import { registerMemberChatRoutes } from "./memberchats.js";
 import { registerQrSignInPrivate, registerQrSignInPublic } from "./qrsignin.js";
@@ -25,6 +26,7 @@ export function registerPlatformPrivate(api: Hono<any>) {
   registerPrivateBotRoutes(api);
   registerElicitationRoutes(api);
   registerBotFileRoutes(api);
+  registerDeveloperStudioRoutes(api);
   registerServerUpdateRoutes(api);
   registerMemberChatRoutes(api);
 }

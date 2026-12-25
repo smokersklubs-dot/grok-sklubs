@@ -9,7 +9,9 @@ import { openLibraryFile } from "./computer.js";
 import { config } from "./config.js";
 import { ConvError, foldersOf, listConversations, reopenConversation, RETENTION_DAYS, retentionDays, setRetentionDays, updateConversation } from "./convs.js";
 import { bell, clearBell, markBellRead } from "./notifyrules.js";
-import { OFFICE_EXT, OFFICE_LIMITS, OfficeError, officePreview } from "./officepreview.js";
+import { OFFICE_EXT, OFFICE_LIMITS, OfficeError } from "./officepreview.js";
+import { officePreviewJson } from "./officeworker.js";
+import { CloneDeliveryQueue } from "./competitor/delivery-isolation.js";
 import { a4Html, capturePage, CaptureError, lineDiff, standaloneHtml } from "./pageextras.js";
 import { forExport } from "./artifacts/standalone-runtime.js";
 import { pageFiles, pageVersions, type PageFile } from "./pagefiles.js"; import { currentHtml } from "./pagestore.js"; import { A4_CSP } from "./pagea4.js";
@@ -116,21 +118,26 @@ export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) 
     const row = rows.get(bot.id, bot.generation, Number(c.req.param("seq")));
     if (!row || row.body.kind !== "message") return no(c, 404, "That message does not exist.");
     if (row.body.streaming) return no(c, 409, "Wait until this message is finished.");
-    // Hidden from the conversation (and its exports and search); what the bot already read is not rewritten.
-    return c.json({ row: rows.rewrite(bot, bot.generation, row.seq, { kind: "message", role: row.body.role, text: "", deleted: true }) });
+    // Hidden from the conversation (and its exports and search); what the bot already read is not rewritten. Whose message it
+    // was stays: a thread hanging on it is still with that person (agent/outsiders.ts).
+    return c.json({ row: rows.rewrite(bot, bot.generation, row.seq, { kind: "message", role: row.body.role, text: "", deleted: true, ...(row.body.origin ? { origin: row.body.origin } : {}) }) });
   });
 
-  // ── L148: Excel / Word / PowerPoint previews (read as data, never run) ──
+  // ── L148: Excel / Word / PowerPoint previews (read as data, never run, beside the server; one at a time per account) ──
+  const previews = new CloneDeliveryQueue();
   api.get("/bots/:id/files/office-preview", async (c) => {
     const bot = ownBot(c);
     const rel = c.req.query("path") ?? "";
     if (!OFFICE_EXT.test(rel)) return no(c, 400, "Only Word, Excel and PowerPoint files (.docx, .xlsx, .pptx) can be previewed.");
-    let f: ReturnType<typeof openLibraryFile>;
-    try { f = openLibraryFile(bot.id, rel); } catch { return no(c, 404, "That file does not exist."); }
-    let buf: Buffer;
-    try { if (f.size > OFFICE_LIMITS.fileBytes) return no(c, 413, "This file is too large to preview."); buf = readFileSync(f.fd); } finally { closeSync(f.fd); }
-    c.header("Cache-Control", "private, no-store");
-    return c.json(await guardIn(c)(() => officePreview(buf, rel.split(".").pop() ?? "")));
+    const signal = c.req.raw.signal;
+    const preview = await guardIn(c)(() => previews.run(bot.userId, async () => {
+      let f: ReturnType<typeof openLibraryFile>;
+      try { f = openLibraryFile(bot.id, rel); } catch { return no(c, 404, "That file does not exist."); }
+      let buf: Buffer;
+      try { if (f.size > OFFICE_LIMITS.fileBytes) return no(c, 413, "This file is too large to preview."); buf = readFileSync(f.fd); } finally { closeSync(f.fd); }
+      try { return await officePreviewJson(buf, rel.split(".").pop() ?? "", signal); } catch (err) { if (signal.aborted) return no(c, 400, "Stopped."); throw err; }
+    }));
+    return c.body(preview, 200, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
   });
 
   // ── L157: pages ──

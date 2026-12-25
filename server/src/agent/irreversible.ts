@@ -1,5 +1,8 @@
 import { committingKind, seenTarget } from "./bind.js";
+import { apiAction } from "./apiaction.js";
 import { actionKind, normalize } from "./grounding.js";
+import { staysPrivate } from "./pagepath.js";
+import { withoutFileTexts } from "./shellsend.js";
 import type { Turn } from "./loop.js";
 
 /**
@@ -40,18 +43,33 @@ const COMMIT_WORDS = ["confirmer", "valider", "soumettre", "signer", "confirm", 
 
 /**
  * Shell commands that delete or overwrite for good. Matched as whole commands (at the start, or after ; & | ( or `),
- * so "firmware" or "--format" do not count. A heuristic: it adds a warning, it never lets a command through.
+ * so "firmware" or "--format" do not count. A heuristic: it adds a warning, it never lets a command through. The second
+ * line is for the words that mean nothing else (rm, shred…), wherever a shell takes a command: a line of its own, after
+ * then, do, xargs, -exec, sudo -n…, in sh -c "…", in ssh host "…", in docker exec, or by its path (/bin/rm) — not a line of
+ * a commit message, nor what grep looks for.
  */
 export const DESTRUCTIVE_COMMAND = [ // also the base of the Relais command floor (relayguard.ts, companion guard.js)
   /(^|[;&|(`]|\$\()\s*(sudo\s+)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|dd|truncate|del|erase|rd|format|remove-item|srm)\b/i,
-  /\bgit\s+(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
+  /(^|[;&|(`{]|(?<!\bcommit\b[^"'\n]{0,80}[\s=]["'][^"']{0,400})\n|\$\(|[\s;&|(`{](then|do|else|xargs|-exec(dir)?|exec|command|env|time|timeout|nohup|setsid|nice|ionice|sudo|doas|busybox)\s|(?<!\b(grep|rg)(\s+-\w+){0,4})\s-l?c\s+["']|(?<!\bcommit\b[^"'\n;&|]{0,80}[\s=]["'][^"'`$]{0,400})\b(ssh|(docker|podman|kubectl)\s+(\S+\s+){0,5}?(exec|run))\s[^;&|\n]{1,200}?(?<!(?<!\b(ssh|exec|run)\s+(-\S*[^\spieuwloFJ]\s+|-\S*[pieuwloFJ]\s+([^-\s]\S*\s+)?)*(\S+@)?[\w.-]*)\b(npm|pnpm|yarn|bun|git)(?=\s+rm\s+(?!-\w*[rf])))[\s"'])[ \t]*((then|do|else|xargs|exec|command|env|time|timeout|nohup|setsid|nice|ionice|sudo|doas|busybox|\w+=\S*|-u[ \t]+[\w-]+|-\S+|\d+(\.\d+)?[smhd]?|[{}%]{1,2})[ \t]+){0,6}(([\w.~-]*\/)+|\\)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|srm)(?=\s|$)/i,
+  /\bgit\s+(-\S+\s+(\S+\s+)?){0,4}(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
   /\b(drop\s+(table|database|schema)|delete\s+from|truncate\s+table)\b/i,
   /\bcurl\b[^;&|]*\s-X\s*DELETE\b/i,
   /\bfind\b[^;&|]*\s-delete\b/i,
 ];
 /** L47 (mattpocock audit): a forced branch deletion loses its unmerged commits. Kept apart from DESTRUCTIVE_COMMAND, whose list the Relais mirrors (its own "git" floor already has it). */
-export const BRANCH_DELETE = /\bgit\s+branch\b[^;&|]*\s(?:-D\b|--delete\s+(?:[^;&|]*\s)?--force\b|--force\s+(?:[^;&|]*\s)?--delete\b|-d\s+(?:[^;&|]*\s)?(?:-f|--force)\b|-[a-zA-Z]*D[a-zA-Z]*\b)/;
-export const destructiveCommand = (command: string) => DESTRUCTIVE_COMMAND.some((re) => re.test(command)) || BRANCH_DELETE.test(command);
+const forcedBranchDelete = (command: string) => command.split(/[;&|]/).some((part) => {
+  const at = part.search(/\bgit\s+branch\b/);
+  if (at < 0) return false;
+  const flags = part.slice(at).split(/\s+/).slice(2);
+  const has = (re: RegExp) => flags.some((f) => re.test(f));
+  return has(/^-[a-zA-Z]*D[a-zA-Z]*\b/) || (has(/^(?:--delete\b|-[a-zA-Z]*d)/) && has(/^(?:--force\b|-[a-zA-Z]*f)/));
+});
+/** Longer than any command a person would check: it counts as one that deletes, rather than holding the server while it is read. */
+const LONG_COMMAND = 40_000;
+export const destructiveCommand = (whole: string): boolean => {
+  const command = withoutFileTexts(whole); // a page or a script it writes down is not what it runs
+  return command.length > LONG_COMMAND || DESTRUCTIVE_COMMAND.some((re) => re.test(command)) || forcedBranchDelete(command);
+};
 
 /** The irreversibility of a name-described action (a built-in app action, a connector tool, an API path). */
 function byName(name: string): Irreversible | null {
@@ -64,7 +82,7 @@ function byName(name: string): Irreversible | null {
   }
 }
 
-export function irreversibility(turn: Pick<Turn, "builtin" | "remote">, name: string, input: Record<string, unknown> = {}): Irreversible | null {
+export function irreversibility(turn: Pick<Turn, "builtin" | "remote"> & Partial<Pick<Turn, "user" | "bot">>, name: string, input: Record<string, unknown> = {}): Irreversible | null {
   if (name === "screen_click" || name === "element_click") {
     const seen = seenTarget(input);
     const kind = seen ? committingKind(seen.label) : null;
@@ -91,15 +109,16 @@ export function irreversibility(turn: Pick<Turn, "builtin" | "remote">, name: st
   }
   if (!turn.builtin.has(name)) return null;
   switch (name) {
+    case "ssh_exec": return destructiveCommand(String(input.command ?? "")) ? of("command") : null; // the owner's SSH computer, like their own
     case "bot_email_send": return of("send");
+    case "phone_call": return { kind: "send", reason: "placing this phone call contacts the recipient and may incur a charge." };
+    case "sms_send": case "whatsapp_send": return of("send");
     case "card_fill": return of("pay");
     case "routine_delete": return of("delete");
-    case "page_publish": return input.visibility === "private" ? null : of("publish");
-    case "api_send": {
-      // DELETE deletes; a POST is judged by its path (/messages/send, /payments…); PUT and PATCH edit what exists.
-      const method = String(input.method ?? "").toUpperCase();
-      return method === "DELETE" ? of("delete") : method === "POST" ? byName(String(input.path ?? "").replace(/[^a-zA-Z0-9]+/g, "_")) : null;
-    }
+    case "page_publish": return (turn.bot ? staysPrivate(turn.bot.id, input) : input.visibility === "private") ? null : of("publish");
+    case "api_send":
+      // DELETE deletes; a POST is judged by its path (/messages/send, /payments…); PUT and PATCH edit what exists (apiaction.ts).
+      return byName(apiAction(input, turn.user?.id));
     case "shell_run": case "my_command": return destructiveCommand(String(input.command ?? "")) ? of("command") : null;
     default: return null;
   }

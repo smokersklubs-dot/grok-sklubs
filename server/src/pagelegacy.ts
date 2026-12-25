@@ -1,4 +1,5 @@
 import { q } from "./db.js";
+import { tags } from "./htmlscan.js";
 import { PAGE_FONTS, PAGE_IMAGES, pageFiles, STRICT_CDNS } from "./pagefiles.js";
 import { currentHtml } from "./pagestore.js";
 import { now } from "./store.js";
@@ -25,18 +26,19 @@ q.run("CREATE TABLE IF NOT EXISTS page_legacy_scan (id INTEGER PRIMARY KEY CHECK
 const ALLOWED = new Set<string>([...STRICT_CDNS, ...PAGE_FONTS, ...PAGE_IMAGES].map((u) => new URL(u).host));
 // Addresses a browser loads by itself: src/poster/srcset/data of media and scripts, <link href> (style sheets, icons,
 // preloads), CSS url() and @import, and ES module imports. Plain links (<a href>) are navigation, not loads.
-const PATTERNS = [
-  /<(?:script|img|source|video|audio|track|iframe|embed|object|input|image|use)\b[^>]*?\s(?:src|poster|data|href|xlink:href)\s*=\s*["']?\s*(https?:)?\/\/([^/"'\s>?#]+)/gi,
-  /\ssrcset\s*=\s*["'][^"']*?(https?:)?\/\/([^/"'\s,?#]+)/gi,
-  /<link\b[^>]*?\shref\s*=\s*["']?\s*(https?:)?\/\/([^/"'\s>?#]+)/gi,
-  /url\(\s*["']?\s*(https?:)?\/\/([^/"'\s)?#]+)/gi,
-  /@import\s+["'](https?:)?\/\/([^/"'\s?#]+)/gi,
-  /\b(?:from|import)\s*\(?\s*["'](https?:)?\/\/([^/"'\s?#]+)/gi,
+const LOADS = /<(?:script|img|source|video|audio|track|iframe|embed|object|input|image|use)\b/;
+const PATTERNS: [RegExp | null, RegExp][] = [ // [the beginning of the tag it is read in, the address]
+  [LOADS, /<(?:script|img|source|video|audio|track|iframe|embed|object|input|image|use)\b[^>]*?\s(?:src|poster|data|href|xlink:href)\s*=\s*(?:["']\s*)?(https?:)?\/\/([^/"'\s>?#]+)/gi],
+  [null, /\ssrcset\s*=\s*["'][^"']*?(https?:)?\/\/([^/"'\s,?#]+)/gi],
+  [/<link\b/, /<link\b[^>]*?\shref\s*=\s*(?:["']\s*)?(https?:)?\/\/([^/"'\s>?#]+)/gi],
+  [null, /url\(\s*(?:["']\s*)?(https?:)?\/\/([^/"'\s)?#]+)/gi],
+  [null, /@import\s+["'](https?:)?\/\/([^/"'\s?#]+)/gi],
+  [null, /\b(?:from|import)\s*(?:\(\s*)?["'](https?:)?\/\/([^/"'\s?#]+)/gi],
 ];
 /** The outside hosts a page (HTML and its text files) loads that the strict policy refuses, sorted, without duplicates. */
 export function blockedHosts(texts: string[]): string[] {
   const out = new Set<string>();
-  for (const t of texts) for (const re of PATTERNS) for (const m of t.matchAll(re)) { const h = m[2].toLowerCase(); if (!ALLOWED.has(h)) out.add(h); }
+  for (const t of texts) for (const [open, re] of PATTERNS) for (const m of open ? tags(t, open, re) : t.matchAll(re)) { const h = m[2].toLowerCase(); if (!ALLOWED.has(h)) out.add(h); }
   return [...out].sort();
 }
 

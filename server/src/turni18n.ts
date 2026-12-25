@@ -19,6 +19,10 @@ export const TURN_FR: Record<string, string> = {
   "This note was already sent again, or is gone.": "Cette note a déjà été renvoyée, ou n'existe plus.",
   // L63 (agent/stopcommand.ts)
   "{n} helper(s)": "{n} assistant(s)", "{n} background task(s)": "{n} tâche(s) de fond", "{n} teammate(s) working for me": "{n} coéquipier(s) qui travaillai(en)t pour moi",
+  "Stopped at your request.": "Arrêtée à ta demande.",
+  "Heavy routine: postponed to {time}, when the night window opens.": "Routine lourde : reportée à {time}, à l'ouverture de la plage de nuit.",
+  "Too many items already wait for this routine: skipped.": "Trop d'éléments attendent déjà cette routine : passé.",
+  "{n} planned new try(ies) of a routine": "{n} nouvel(s) essai(s) de routine prévu(s)",
   " Also stopped: {list}.": " Arrêté aussi : {list}.", "Also stopped: {list}.": "Arrêté aussi : {list}.",
   "Everything is stopped.": "Tout est arrêté.",
   " {n} waiting message(s) or follow-up(s) were cancelled.": " {n} message(s) ou suite(s) en attente annulé(s).",

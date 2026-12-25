@@ -10,7 +10,7 @@ import "./MemoryPlaces.css";
  * L88 (server agent/memoryplaces.ts): « Documents de {bot} » — texts given once and searched by the bot (docs_search) —
  * and « Notes sur les sites » — notes tied to a website, given back to every bot when it opens that site.
  */
-interface Doc { id: string; name: string; chars: number; createdAt: number }
+interface Doc { projectId?: string | null; id: string; name: string; chars: number; createdAt: number; version?: string; market?: string; validFrom?: string; validUntil?: string; appliesTo?: string }
 interface SiteNote { id: string; host: string; text: string; botName: string | null; createdAt: number }
 
 export function MemoryPlaces({ bot }: { bot: Bot }) {
@@ -35,7 +35,21 @@ export function MemoryPlaces({ bot }: { bot: Bot }) {
           <ul className="mem-places-list">
             {docs.map((d) => (
               <li key={d.id}>
-                <span className="mem-places-main"><strong>{d.name}</strong> <span className="muted small">{t("places.chars", { n: d.chars.toLocaleString() })} · {relTime(d.createdAt)}</span></span>
+                <span className="mem-places-main">
+                  <strong>{d.name}</strong>{" "}
+                  <span className="muted small">{[
+                    d.projectId !== undefined && d.projectId !== bot.sectionId && t("places.docOtherProject"),
+                    t("places.chars", { n: d.chars.toLocaleString() }),
+                    relTime(d.createdAt),
+                    d.version && t("places.docVersionShort", { v: d.version }),
+                    d.market,
+                    d.validFrom && (`${d.validFrom} → ${d.validUntil || "…"}`),
+                    !d.validFrom && d.validUntil && t("places.docUntilShort", { d: d.validUntil }),
+                    d.validUntil && d.validUntil < new Date().toISOString().slice(0, 10) && t("places.docExpired"),
+                    d.appliesTo,
+                  ].filter(Boolean).join(" · ")}</span>
+                </span>
+                {d.projectId !== undefined && d.projectId !== bot.sectionId && <button type="button" className="btn btn-small" onClick={() => void run(() => api("POST", `/docbase/${enc(d.id)}/here`))}>{t("places.docUseHere")}</button>}
                 <button type="button" className="btn btn-ghost btn-small" onClick={() => void run(() => api("DELETE", `/docbase/${enc(d.id)}`))}>{t("places.remove")}</button>
               </li>
             ))}
@@ -78,6 +92,11 @@ export function DocForm({ botId, onAdded }: { botId: string; onAdded: () => void
   const t = useT();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const [version, setVersion] = useState("");
+  const [market, setMarket] = useState("");
+  const [validFrom, setValidFrom] = useState("");
+  const [validUntil, setValidUntil] = useState("");
+  const [appliesTo, setAppliesTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -94,9 +113,14 @@ export function DocForm({ botId, onAdded }: { botId: string; onAdded: () => void
     setError(null);
     setBusy(true);
     try {
-      await api("POST", "/docbase", { kind: "bot", id: botId, name, text });
+      await api("POST", "/docbase", { kind: "bot", id: botId, name, text, version, market, validFrom, validUntil, appliesTo });
       setName("");
       setText("");
+      setVersion("");
+      setMarket("");
+      setValidFrom("");
+      setValidUntil("");
+      setAppliesTo("");
       onAdded();
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
@@ -104,6 +128,15 @@ export function DocForm({ botId, onAdded }: { botId: string; onAdded: () => void
     <form className="mem-places-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={t("places.docName")} aria-label={t("places.docName")} />
       <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("places.docText")} aria-label={t("places.docText")} />
+      <input className="input" value={version} maxLength={40} onChange={(e) => setVersion(e.target.value)} placeholder={t("places.docVersion")} aria-label={t("places.docVersion")} />
+      <input className="input" value={market} maxLength={2} pattern="[a-zA-Z]{2}" onChange={(e) => setMarket(e.target.value.toUpperCase())} placeholder={t("places.docMarket")} aria-label={t("places.docMarket")} />
+      <label className="field-label">{t("places.docValidFrom")}
+        <input className="input" type="date" value={validFrom} max={validUntil || undefined} onChange={(e) => setValidFrom(e.target.value)} />
+      </label>
+      <label className="field-label">{t("places.docValidUntil")}
+        <input className="input" type="date" value={validUntil} min={validFrom || undefined} onChange={(e) => setValidUntil(e.target.value)} />
+      </label>
+      <input className="input" value={appliesTo} maxLength={200} onChange={(e) => setAppliesTo(e.target.value)} placeholder={t("places.docAppliesTo")} aria-label={t("places.docAppliesTo")} />
       <input ref={file} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void pick(f); }} />
       <button type="button" className="btn btn-ghost btn-small" onClick={() => file.current?.click()}>{t("places.docFile")}</button>
       <button className="btn btn-small" disabled={busy || !name.trim() || !text.trim()}>{t("places.addDoc")}</button>

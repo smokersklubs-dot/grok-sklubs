@@ -11,7 +11,7 @@ import type { ToolSpec } from "../llm/types.js";
 import { alwaysAllowed, costNote, imageCost, refundNotice, videoCost } from "../mediacost.js";
 import { follow, keepResult, mediaJobs, pct, resumeJob } from "../mediajobs.js";
 import { anyVideoApi, imageServiceFor, imageServicesFor, videoServicesFor } from "../mediakeys.js";
-import { fetchProblem, guardedFetch } from "../net.js"; import { botFetch, exitProblem } from "../botroute.js"; // L169 the bot's exit
+import { fetchProblem, guardedFetch } from "../net.js"; import { botFetch, exitProblem } from "../botroute.js"; import { firstBytes } from "../textdecode.js"; // L169 the bot's exit
 import { noteHost } from "../netjournal.js";
 import { netGate } from "../netpolicy.js";
 import type { Connector } from "../shared.js";
@@ -324,7 +324,7 @@ export const videoTools: BuiltinTool[] = [
       const mime = mediaKind(type) ? type : fromName ? ({ mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" } as Record<string, string>)[fromName] : "";
       if (!mime || !mediaKind(mime)) { await res.body?.cancel().catch(() => {}); return { content: `That address is not a video or a picture (${type || "unknown type"}).`, isError: true }; }
       if (Number(res.headers.get("content-length") ?? 0) > 200_000_000) { await res.body?.cancel().catch(() => {}); return { content: "That file is too large (200 MB at most).", isError: true }; }
-      const raw = Buffer.from(await res.arrayBuffer());
+      const raw = await firstBytes(res, 200_000_001);
       if (raw.length > 200_000_000) return { content: "That file is too large (200 MB at most).", isError: true };
       const kind = mediaKind(mime)!;
       // Audit OGAI §5 item 2: generated media get the AI marker; existing provenance is never stripped (aiprovenance.ts).

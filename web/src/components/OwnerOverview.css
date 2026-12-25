@@ -143,6 +143,8 @@
   .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-top-actions{gap:0;}
   .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-top-actions .icon-btn{width:26px;height:30px;}
   .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-brand{font-size:15px;gap:7px;}
+  /* These sidebars (242–280 px) cannot hold the word « Sklubot » and five actions: the logo alone stays, the word stays for screen readers (it ran under the badges). */
+  .shell:has(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-brand>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page){--gutter:12px;--xfield-art-width:min(63%,720px);}
   :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head{padding-block:14px 12px;}
   :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head h1{font-size:32px;line-height:36px;font-weight:750;}

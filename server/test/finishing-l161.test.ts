@@ -238,6 +238,10 @@ test("failing disk: the probe names the problem; the server waits in safe mode (
   assert.match(html, /Le disque des données est plein/);
   assert.match(html, /The data disk is full/);
   assert.match(html, /rien n'est effacé/);
+  // A guide named on the card exists in the repository (both languages).
+  const named = safeModePage(p3, 30).match(/docs\/[\w./-]+\.md/g) ?? [];
+  assert.equal(named.length, 2, "French and English");
+  for (const doc of named) assert.ok(existsSync(path.join(import.meta.dirname, "..", "..", doc)), `${doc} does not exist`);
   // In-process: the card answers while the problem lasts; one line, however many looks; then it lets the start go on.
   let looks = 0;
   const lines: string[] = [];
@@ -284,6 +288,41 @@ test("failing disk: the real server entry point serves the safe-mode card, then 
     assert.match(out, /The disk is fine again/);
     assert.ok(existsSync(path.join(dataDir, "sklubot.db")), "the database opens only now");
   } finally { child.kill("SIGKILL"); }
+});
+
+test("failing disk: asked to stop (docker stop, a new deployment), the server in safe mode stops at once, with code 0", async () => {
+  const { spawn } = await import("node:child_process");
+  const base = mkdtempSync(path.join(tmpdir(), "sklubot-diskstop-"));
+  const blocker = path.join(base, "disk");
+  writeFileSync(blocker, "x");
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
+      cwd: path.join(import.meta.dirname, ".."),
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "DB_PATH")), DATA_DIR: path.join(blocker, "data"), SESSION_SECRET: "disk-secret-disk-secret-disk-secret-0", NO_SCHEDULER: "1", COMPUTER: "browser", PORT: "0", DISK_BOOT_RETRY_SEC: "30", DISK_BOOT_MIN_MB: "0" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { out += d; });
+    try {
+      await until(() => /\[safe mode\] page at http:\/\/localhost:(\d+)\//.test(out), "the safe-mode page", 60_000);
+      // Someone has the page open (kept alive): it does not hold the stop back.
+      await (await fetch(`http://localhost:${/localhost:(\d+)\//.exec(out)![1]}/`)).text();
+      const ended = new Promise<[number | null, NodeJS.Signals | null]>((r) => child.once("exit", (code, sig) => r([code, sig])));
+      const t0 = Date.now();
+      child.kill(signal);
+      // Killed by the signal ([null, signal]) means nobody listened: in a container (process 1) it would be ignored.
+      assert.deepEqual(await ended, [0, null], signal);
+      assert.ok(Date.now() - t0 < 5_000, "at once, not at the next look");
+      assert.match(out, new RegExp(`\\[safe mode\\] ${signal}`));
+    } finally { child.kill("SIGKILL"); }
+  }
+  const { holdWhileDiskFails } = await import("../src/diskboot.js");
+  const count = () => process.listenerCount("SIGTERM") + process.listenerCount("SIGINT");
+  const before = count();
+  let looks = 0;
+  await holdWhileDiskFails({ probe: () => (looks++ < 1 ? { kind: "full", dir: base, detail: "x", freeMb: 1 } : null), port: 0, retryMs: 20, log: () => {} });
+  assert.equal(count(), before, "once the disk is fine, the server's own stop (index.ts) is the only one");
 });
 
 // ── 1. Themes created by the bot ──
@@ -374,7 +413,7 @@ test("notes archive: a zip of Markdown files, one per note by state, with the in
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-notes-"));
   writeFileSync(path.join(dir, "n.zip"), res.buf);
   const py = spawnSync("python3", ["-I", "-c", "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); print(len(z.namelist()))", path.join(dir, "n.zip")], { encoding: "utf8" });
-  if (py.status === 0) assert.equal(py.stdout.trim(), "None\n6", "a standard zip reader finds no error");
+  if (py.status === 0) assert.equal(py.stdout.trim().replace(/\r\n/g, "\n"), "None\n6", "a standard zip reader finds no error");
 });
 
 // ── 3. Global recap ──

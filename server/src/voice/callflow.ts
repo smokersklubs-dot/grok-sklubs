@@ -6,7 +6,8 @@ import { needsFloorCode } from "../floorapproval.js";
  * Hermes audits, our own code). Pure helpers used by voice/session.ts:
  *
  *  - the short sentences the call says by itself (an immediate « D'accord, je regarde. », « Je travaille encore. » every
- *    30 s while the bot works, « La suite est écrite dans le chat. » after a long answer, the approval question);
+ *    30 s while the bot works, « La suite est écrite dans le chat. » after a long answer, the approval or the question of
+ *    a card);
  *  - `clearYesNo`: a spoken approval counts only when the whole utterance is a clear « oui » or « non » (a few polite
  *    words allowed: « oui merci », « non, pas maintenant »). « oui mais… », « non… enfin oui » or anything longer is not an
  *    answer;
@@ -24,7 +25,10 @@ const PHRASES = {
     rest: "La suite est écrite dans le chat.",
     ask: "J'ai besoin de ton accord : {title}. Dis oui ou non.",
     onScreen: "J'ai besoin de ton accord pour : {title}. Celui-là se valide à l'écran.",
+    question: "J'ai une question : {title} Réponds-moi, ou choisis à l'écran.",
+    questionOnScreen: "J'ai une question : {title} Celle-là se répond à l'écran.",
     unclear: "Je n'ai pas compris. Dis juste oui ou non, ou réponds à l'écran.",
+    correction: "J’ai entendu une précision. Je suspends l’accord vocal. Vérifie la demande à l’écran.",
     giveUp: "Je laisse la demande à l'écran : réponds-y quand tu veux.",
     yes: "C'est noté, j'y vais.",
     no: "D'accord, je ne le fais pas.",
@@ -36,7 +40,10 @@ const PHRASES = {
     rest: "The rest is written in the chat.",
     ask: "I need your approval: {title}. Say yes or no.",
     onScreen: "I need your approval for: {title}. That one is approved on the screen.",
+    question: "I have a question: {title} Answer me, or choose on the screen.",
+    questionOnScreen: "I have a question: {title} That one is answered on the screen.",
     unclear: "I didn't get that. Just say yes or no, or answer on the screen.",
+    correction: "I heard a change. Voice approval is paused. Review the request on screen.",
     giveUp: "I'll leave the request on the screen: answer it whenever you like.",
     yes: "Noted, I'm doing it.",
     no: "Okay, I won't do it.",
@@ -66,11 +73,13 @@ export const STILL_WORKING_MS = 30_000;
 export const SPOKEN_SENTENCES = 3;
 export const SPOKEN_CHARS = 420;
 
-const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "'").replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
-const YES = new Set(["oui", "ouais", "oui oui", "oui merci", "oui vas y", "oui c'est bon", "oui d'accord", "oui s'il te plait", "oui je confirme", "je confirme", "d'accord", "vas y",
-  "yes", "yeah", "yep", "yes please", "yes go ahead", "go ahead", "yes i confirm", "i confirm", "okay yes", "ok yes"]);
+// Keep every number, currency sign and non-Latin word. An unknown suffix may be
+// a condition or a correction, and must never disappear during normalisation.
+const fold = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/[。！!.,，…;:"«»“”¡¿\s-]+/g, " ").trim();
+const YES = new Set(["oui", "ouais", "oui oui", "oui merci", "oui vas y", "oui c'est bon", "oui d'accord", "oui s'il te plait", "oui s'il te plaît", "oui je confirme", "je confirme", "d'accord", "vas y",
+  "yes", "yeah", "yep", "yes please", "yes go ahead", "go ahead", "yes i confirm", "i confirm", "okay yes", "ok yes", "sí", "sì", "sim", "ja", "是", "是的", "同意", "确认"]);
 const NO = new Set(["non", "non non", "non merci", "non pas maintenant", "non surtout pas", "surtout pas", "non annule", "annule", "non laisse tomber", "laisse tomber", "pas maintenant",
-  "no", "nope", "no thanks", "no thank you", "not now", "no don't", "don't", "cancel", "no cancel"]);
+  "no", "nope", "no thanks", "no thank you", "not now", "no don't", "don't", "cancel", "no cancel", "nein", "não", "不", "不是", "不同意", "取消"]);
 
 /** "yes" / "no" when the whole utterance is a clear answer; null otherwise (never a guess). */
 export function clearYesNo(said: string): "yes" | "no" | null {
@@ -80,6 +89,9 @@ export function clearYesNo(said: string): "yes" | "no" | null {
   if (NO.has(s)) return "no";
   return null;
 }
+
+/** An amended answer must not leave the original card open to a subsequent bare yes. « Oui ? » amends nothing: asked again. */
+export const amendedAnswer = (said: string) => !clearYesNo(said.replace(/[?？]/g, " ")) && (/[\p{N}\p{Sc}%]/u.test(said) || /^(?:(?:oui|ouais|yes|sí|sì|sim|ja|non|no|nein|não)\b|是|同意|确认|不同意)/u.test(fold(said)));
 
 /** Few words, no clear answer: probably meant as one (asked again), rather than a new request for the bot. */
 export const shortUtterance = (said: string) => fold(said).split(" ").filter(Boolean).length <= 4;

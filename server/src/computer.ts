@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { closeSync, constants as FS, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, mkdirSync, openSync, readFileSync, realpathSync, type Stats } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
+import { libraryFileName, fitFileName, STORED_NAME_CHARS } from "./filenames.js";
+import { HeldFolder, inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder } from "./heldfolder.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
 import { layoutExpression } from "./artifact-design.js";
@@ -38,21 +40,46 @@ let kind: ComputerState["kind"] = "none";
 export const computerKind = () => kind;
 /** True when bots have a screen to look at and act on. */
 export const browserAvailable = () => kind !== "none";
+/** Why no computer can start for now ("": they are set up), for the health check (monitor.ts). */
+let trouble = "";
+export const computersTrouble = () => trouble;
 
-export async function initComputer(owners: Map<string, string> = new Map()): Promise<string> {
+/**
+ * `retryMs` (the server, index.ts): with COMPUTER=linux and Docker not answering, only the computers are missing, so the
+ * rest of the server starts all the same — the same state as when Docker stops while it runs: a bot that needs its
+ * computer is told so, and the health check and the Sentinelle say Docker does not answer. Docker is asked again every
+ * `retryMs` until the computers are set up. Without it (a command line), it is an error.
+ */
+export async function initComputer(owners: Map<string, string> = new Map(), opts: { retryMs?: number } = {}): Promise<string> {
   const want = config.computer;
   if (want !== "browser") {
     const ready = await linuxReady();
-    if (ready.ok) {
+    if (ready.ok || (want === "linux" && opts.retryMs)) {
       kind = "linux";
       onMachinesChanged((userId) => announce(userId));
       onSharedChanged((userId) => announce(userId));
       setWorkspaceSource(workspaceOf);
-      // H2: the bots' own network (made once); a problem with it is said, never hidden.
-      const netProblem = await ensureBotsNetwork();
-      if (netProblem) console.error(`[computers] ${netProblem}`);
-      await adoptMachines(new Map([...owners, ...sharedOwners()]));
-      return `Computers: a Linux desktop per bot (containers)${config.botLink === "socket" ? `, on their own network ${config.botsNetwork}, reaching this server through their own socket` : ""}`;
+      const setUp = async () => {
+        // H2: the bots' own network (made once); a problem with it is said, never hidden.
+        const netProblem = await ensureBotsNetwork();
+        if (netProblem) console.error(`[computers] ${netProblem}`);
+        const listed = await adoptMachines(new Map([...[...owners].filter(([id]) => bots.byId(id)), ...sharedOwners()]));
+        if (!listed && opts.retryMs) throw new Error("Docker did not list the computers");
+      };
+      trouble = ready.ok ? "" : ready.reason;
+      if (!trouble) try { await setUp(); } catch (err) { if (!opts.retryMs) throw err; trouble = (err as Error).message; }
+      const what = "Computers: a Linux desktop per bot (containers)";
+      if (!trouble) return `${what}${config.botLink === "socket" ? `, on their own network ${config.botsNetwork}, reaching this server through their own socket` : ""}`;
+      const later = () => void setTimeout(async () => {
+        const again = await linuxReady();
+        let why = again.reason;
+        if (again.ok) try { await setUp(); trouble = ""; console.log("[computers] Docker answers: the bots' computers are available again."); return; } catch (err) { why = (err as Error).message; }
+        if (why !== trouble) console.error(`[computers] none can start for now: ${why}`);
+        trouble = why;
+        later();
+      }, opts.retryMs).unref();
+      later();
+      return `${what}, but none can start for now: ${trouble}. Everything else works; looking again every ${Math.max(1, Math.round(opts.retryMs! / 1000))} s.`;
     }
     if (want === "linux") throw new Error(`COMPUTER=linux was requested but ${ready.reason}.`);
     kind = loadEngine() ? "browser" : "none";
@@ -403,7 +430,6 @@ export async function closeAllDesktops() {
 
 /** The library's real location (a data folder reached through a link is fine; links inside the library are not). */
 const realRootOf = (botId: string) => realpathSync(workspaceOf(botId));
-const isInside = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 
 // ── The team folder (wave 8) ─────────────────────────────────────────────────
 /**
@@ -423,7 +449,11 @@ setTeamFolderSource((botId, userId) => {
   return teamDirOf(userId);
 });
 /** The account is deleted: its team folder goes with it. */
-export const removeTeamFolder = (userId: string) => rmSync(path.join(config.dataDir, "team", safeId(userId)), { recursive: true, force: true });
+export const removeTeamFolder = (userId: string) => removeShared(path.join(config.dataDir, "team"), safeId(userId));
+/** Removes a folder that computers may still write to: only what it holds goes, whatever they change meanwhile. */
+function removeShared(base: string, name: string) {
+  if (lstatOrNull(path.join(base, name))) inFolderOf(realpathSync(base), name, (folder, n) => folder.removeTree(n));
+}
 /** Whether this bot's computer gets the team folder (its owner switched it on). */
 export const teamEnabledFor = (bot: { userId: string }) => kind === "linux" && settings.team(bot.userId).enabled;
 
@@ -448,6 +478,8 @@ export function openTeamFile(userId: string, rel: string): { fd: number; full: s
   try { return { fd, full, size: verifyOpenedUnder(root, fd, full).size }; } catch (err) { closeSync(fd); throw err; }
 }
 export const resolveInTeam = (userId: string, rel: string) => resolveUnder(realTeamRoot(userId), rel);
+/** The same as inLibrary, for a path of the account's team folder. */
+export const inTeamFolder = <T>(userId: string, rel: string, fn: (folder: HeldFolder, name: string) => T, create = false): T => inFolderOf(realTeamRoot(userId), rel, fn, create);
 
 /**
  * A shell command that may read the team folder, where other bots write (wave 8): its output is outside content for the
@@ -461,37 +493,19 @@ export function readsTeamFolder(command: string): boolean {
 const NOFOLLOW = FS.O_NOFOLLOW ?? 0;
 // Opening a pipe would otherwise wait for a writer forever and freeze the server.
 const NONBLOCK = FS.O_NONBLOCK ?? 0;
-const lstatOrNull = (p: string): Stats | null => { try { return lstatSync(p); } catch { return null; } };
 
 /** Resolves a user- or model-supplied relative path inside the bot's folder, refusing anything that escapes it or goes through a link. */
 export function resolveInWorkspace(botId: string, rel: string): string {
   return resolveUnder(realRootOf(botId), rel);
 }
-function resolveUnder(root: string, rel: string): string {
-  if (/[\0-\x1f]/.test(rel)) throw new Error("invalid path");
-  const full = path.resolve(root, rel.replace(/^[/\\]+/, ""));
-  if (!isInside(root, full)) throw new Error("that path is outside this bot's folder");
-  let cur = root;
-  for (const seg of path.relative(root, full).split(path.sep).filter(Boolean)) {
-    cur = path.join(cur, seg);
-    const st = lstatOrNull(cur);
-    if (!st) break; // the rest does not exist yet
-    if (st.isSymbolicLink()) throw new Error("that path goes through a link, which is not allowed in the library");
-  }
-  return full;
-}
+/** A folder of the library, held open (heldfolder.ts). The caller closes it. */
+export const openLibraryFolder = (botId: string, rel: string): HeldFolder => HeldFolder.open(realRootOf(botId), rel);
+/** Runs `fn` with the folder that holds a path of the library kept open, and the path's last name in it: what `fn` does stays there (heldfolder.ts). */
+export const inLibrary = <T>(botId: string, rel: string, fn: (folder: HeldFolder, name: string) => T, create = false): T => inFolderOf(realRootOf(botId), rel, fn, create);
 
 /** After opening: a plain file, really inside the library (catches a link swapped in after the path was checked). */
 function verifyOpened(botId: string, fd: number, full: string): Stats {
   return verifyOpenedUnder(realRootOf(botId), fd, full);
-}
-function verifyOpenedUnder(root: string, fd: number, full: string): Stats {
-  const st = fstatSync(fd);
-  if (!st.isFile()) throw new Error("that is not a regular file");
-  let actual: string;
-  try { actual = readlinkSync(`/proc/self/fd/${fd}`); } catch { actual = realpathSync(full); }
-  if (!isInside(root, actual)) throw new Error("that path is outside this bot's folder");
-  return st;
 }
 
 /** Opens a library file for reading. The caller closes the descriptor (a read stream given `fd` does it). */
@@ -507,26 +521,18 @@ export function readLibraryFile(botId: string, rel: string): Buffer {
 }
 
 /** Writes a library file. `exclusive`: fail if anything already has that name. Returns the full path. */
-/** Hosted mode (hosted.ts): the account's plan may limit its storage. Throws before anything is written when it is full. */
+/** Hosted mode (hosted.ts): the account's plan may limit its storage. Throws before anything is written when it is full. Below zero: that much was just deleted. */
 let libraryWriteGuard: (botId: string, bytes: number, checkOnly?: boolean) => void = () => {};
 export const setLibraryWriteGuard = (fn: typeof libraryWriteGuard) => { libraryWriteGuard = fn; };
+/** The app's files (botfileops.ts): keeps what a file held before the bot writes over it. */
+let keepReplaced: (botId: string, rel: string, folder: HeldFolder, name: string, data: string | Buffer) => void = () => {};
+export const setReplacedKeeper = (fn: typeof keepReplaced) => { keepReplaced = fn; };
 export const checkLibraryUpload = (botId: string, bytes: number, checkOnly = false) => libraryWriteGuard(botId, bytes, checkOnly);
 
 function writeLibraryFile(botId: string, rel: string, data: string | Buffer, exclusive = false): string {
   libraryWriteGuard(botId, typeof data === "string" ? Buffer.byteLength(data) : data.length);
   const full = resolveInWorkspace(botId, rel);
-  mkdirSync(path.dirname(full), { recursive: true });
-  resolveInWorkspace(botId, rel); // a link may have appeared while the folders were made
-  const fd = openSync(full, FS.O_WRONLY | FS.O_CREAT | NOFOLLOW | NONBLOCK | (exclusive ? FS.O_EXCL : 0), 0o644);
-  try {
-    try { verifyOpened(botId, fd, full); } catch (err) {
-      // Lost a race against a swapped-in link: nothing was written. A file this call just created is removed again.
-      if (exclusive) { try { unlinkSync(readlinkSync(`/proc/self/fd/${fd}`)); } catch { /* best effort */ } }
-      throw err;
-    }
-    ftruncateSync(fd, 0);
-    writeFileSync(fd, data);
-  } finally { closeSync(fd); }
+  inLibrary(botId, rel, (folder, name) => { if (!exclusive) keepReplaced(botId, rel, folder, name, data); folder.write(name, data, exclusive); }, true);
   return full;
 }
 
@@ -534,20 +540,21 @@ export function listFiles(botId: string, rel = ""): FileEntry[] {
   return listUnder(realRootOf(botId), rel);
 }
 function listUnder(root: string, rel: string): FileEntry[] {
-  const dir = resolveUnder(root, rel);
-  if (!lstatOrNull(dir)?.isDirectory()) return [];
-  // Only plain files and folders are listed; links and other special files are left out.
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => !e.name.startsWith(".") && (e.isFile() || e.isDirectory()))
-    .flatMap((e) => {
-      const st = lstatOrNull(path.join(dir, e.name));
-      return st && (st.isFile() || st.isDirectory()) ? [{ name: e.name, size: st.size, modifiedAt: st.mtimeMs, dir: st.isDirectory() }] : [];
-    })
-    .sort((a, b) => Number(b.dir) - Number(a.dir) || b.modifiedAt - a.modifiedAt);
+  if (!lstatOrNull(resolveUnder(root, rel))?.isDirectory()) return [];
+  const folder = HeldFolder.open(root, rel);
+  try {
+    // Only plain files and folders are listed; links and other special files are left out.
+    return folder.names().filter((name) => !name.startsWith("."))
+      .flatMap((name) => {
+        const st = folder.stat(name);
+        return st && (st.isFile() || st.isDirectory()) ? [{ name, size: st.size, modifiedAt: st.mtimeMs, dir: st.isDirectory() }] : [];
+      })
+      .sort((a, b) => Number(b.dir) - Number(a.dir) || b.modifiedAt - a.modifiedAt);
+  } finally { folder.close(); }
 }
 
 export function saveFile(botId: string, name: string, content: string): string {
-  const clean = name.split(/[/\\]/).map((seg) => seg.replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 120)).filter((s) => s && s !== "." && s !== "..").join("/") || "untitled.txt";
+  const clean = name.split(/[/\\]/).map(libraryFileName).filter((s) => s && s !== "." && s !== "..").join("/") || "untitled.txt";
   writeLibraryFile(botId, clean, content);
   return clean;
 }
@@ -569,22 +576,22 @@ export const isInlineAudio = (mime: string) => ["audio/wav", "audio/mpeg", "audi
 
 /** Describes a file in the bot's library for showing it in the chat, or null if it is not a plain file there. */
 export function attachmentAt(botId: string, rel: string): Attachment | null {
-  let full: string;
-  try { full = resolveInWorkspace(botId, rel); } catch { return null; }
-  const st = lstatOrNull(full);
-  if (!st?.isFile()) return null;
-  const clean = path.relative(realRootOf(botId), full).split(path.sep).join("/");
-  return { name: path.basename(full), path: clean, mime: mimeOf(full), size: st.size };
+  try {
+    const full = resolveInWorkspace(botId, rel);
+    const st = inLibrary(botId, rel, (folder, name) => folder.stat(name));
+    if (!st?.isFile()) return null;
+    const clean = path.relative(realRootOf(botId), full).split(path.sep).join("/");
+    return { name: path.basename(full), path: clean, mime: mimeOf(full), size: st.size };
+  } catch { return null; }
 }
 
 /** Stores an uploaded or generated file in the library without ever overwriting an existing one. */
 export function storeLibraryFile(botId: string, folder: string, name: string, write: (target: string) => void, isReplay?: (full: string) => boolean): Attachment {
-  const base = name.replace(/[^a-zA-Z0-9._ -]/g, "_").replace(/^\.+/, "").slice(-100) || "file";
+  const base = libraryFileName(name).replace(/^\.+/, "") || "file";
   const dir = resolveInWorkspace(botId, folder);
   const rel = path.relative(realRootOf(botId), dir).split(path.sep).join("/");
   for (let i = 1; i < 10_000; i++) {
-    const dot = base.lastIndexOf(".");
-    const candidate = i === 1 ? base : dot > 0 ? `${base.slice(0, dot)}-${i}${base.slice(dot)}` : `${base}-${i}`;
+    const candidate = fitFileName(base, i === 1 ? "" : `-${i}`, STORED_NAME_CHARS);
     const target = rel ? `${rel}/${candidate}` : candidate;
     const existing = path.join(dir, candidate);
     if (lstatOrNull(existing)) {
@@ -635,7 +642,7 @@ export async function imageForModel(botId: string, a: Attachment, budget: number
 }
 
 export function removeWorkspace(botId: string) {
-  for (const base of [config.workspaceDir, config.profileDir]) rmSync(path.join(base, safeId(botId)), { recursive: true, force: true });
+  for (const base of [config.workspaceDir, config.profileDir]) removeShared(base, safeId(botId));
 }
 
 // ── Shell ────────────────────────────────────────────────────────────────────

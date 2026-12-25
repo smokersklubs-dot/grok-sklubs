@@ -1,3 +1,4 @@
+import { recordMemoryProof } from "./memoryproof.js";
 /**
  * L85 — a receipt under the reply, made WITHOUT a model: what the bot's final words claim is compared with the tools that
  * actually ran in the turn. Two gaps are shown in one small line under the reply, only when there is one:
@@ -7,17 +8,17 @@
  * Audit DS-Bot #63: the same line also carries the claim marks of claims.ts (code adapted from DS-Bot, Apache-2.0):
  * a Markdown link to a file that is not on the bot's computer, and work announced while nothing runs.
  */
+import { noteReminder } from "./reminderproof.js";
 import { rows, type BotRecord, type UserRecord } from "../store.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
 import { lt } from "./looptext.js";
 import { announcesWork, fileRefs, filePresenceProofs, onComputer, type Claims, type FilePresenceProofs } from "./claims.js";
-import { computerKind, workspaceOf, openLibraryFile } from "../computer.js";
+import { computerKind, workspaceOf, openLibraryFile, resolveInWorkspace } from "../computer.js";
 import { diskScript } from "../linux.js";
 import { jobs } from "../jobs.js";
 import { bgTasks } from "./bgtasks.js";
-import { statSync, closeSync, readSync } from "node:fs";
-import path from "node:path";
+import { lstatSync, closeSync, readSync } from "node:fs";
 
 export type ActKind = "sent" | "deleted" | "paid" | "published" | "scheduled" | "saved" | "created";
 
@@ -26,7 +27,7 @@ const TOOL_KINDS: [ActKind, RegExp][] = [
   ["paid", /card_fill|(^|_)pay(ment)?($|_)/],
   ["published", /publish/],
   ["deleted", /delete|trash|(^|_)remove($|_)/],
-  ["scheduled", /routine_create|event_create|calendar_create|wait_later|reminder/],
+  ["scheduled", /routine_create|event_create|calendar_create|wait_later|(^|_)(create|add|set)_reminder|reminder_(create|add|set)/],
   ["sent", /(^|_)(send|reply|forward)($|_)|bot_message|room_post|mail_send|__send|__reply/],
   ["saved", /file_save|memory_save|_write$|upload/],
   ["created", /_create$|image_generate|video_generate/],
@@ -101,7 +102,9 @@ const ranIn = new WeakMap<object, { name: string; ok: boolean }[]>();
 /** Called once per tool that ran in a turn (loop.ts afterTool). */
 export function noteToolForReceipt(turn: object, call: ToolUseBlock, out: ToolOutput): void {
   const list = ranIn.get(turn) ?? [];
-  list.push({ name: call.name, ok: !out.isError });
+  noteReminder(turn, call, out);
+  recordMemoryProof(turn, call, out);
+  list.push({ name: call.name, ok: !out.isError && out.summary !== "cancelled" });
   ranIn.set(turn, list);
 }
 
@@ -129,11 +132,10 @@ let existsOnComputer = async (bot: BotRecord, paths: string[]): Promise<(boolean
     if (lines.length !== paths.length) return paths.map(() => null);
     return paths.map((_, i) => lines[i] === "1" ? true : lines[i] === "0" ? false : null);
   }
-  const ws = workspaceOf(bot.id);
   return paths.map((p) => {
     const rel = p.startsWith("/root/") ? p.slice(6) : p === "/root" ? "" : null;
     if (rel === null) return null;
-    try { statSync(path.join(ws, rel)); return true; }
+    try { lstatSync(resolveInWorkspace(bot.id, rel)); return true; } // outside its folder, or through a link: not looked at, unknown
     catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       return code === "ENOENT" || code === "ENOTDIR" ? false : null;

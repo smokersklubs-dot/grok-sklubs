@@ -1,34 +1,31 @@
+import { brandSection } from "../brand-scope.js";
 import { closeSync, readSync } from "node:fs"; import { cdnWarning } from "../cdnintegrity.js"; // L45
 import { emit } from "../bus.js";
 import { openLibraryFile, saveFile } from "../computer.js"; import { currentHtml } from "../pagestore.js"; import { blockedSourcesNote } from "../pagelegacy.js"; // S1, S3
+import { pageBlocked } from "../pagemoderation.js";
 import { invalidInput, validate } from "../artifacts/schema.js"; import { artifactCreateSchema, toolSchema } from "../artifacts/schemas.js"; import { artifactUpdateTool } from "../artifacts/update.js"; // P0-2, P0-3
 import { config as appConfig } from "../config.js";
 import type { ToolSpec } from "../llm/types.js";
 import { checkFiles, cleanFileName, FILE_EXT, STRICT_CDNS, pageFiles, pageLimits, PageFileError, pageVersions } from "../pagefiles.js";
 import { atelierTokens } from "../artifact-design.js"; import { brandCss } from "../brandkit.js";
 import { bots, pages, randomToken, rows } from "../store.js";
-import { withPageCheck } from "../pagecheck.js"; // L56
+import { withPageCheck } from "../pagecheck.js"; import { afterHead } from "../pagewebgl.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
 import type { BuiltinTool, ToolContext } from "./tools.js";
+import { editChanges, pageChangeGate } from "./onlinewrites.js"; import { pathOf } from "./pagepath.js"; export { pathOf };
 import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a published page/artifact joins the turn's mission
 import { changedPage, pageUnchanged } from "../artifacts/revision.js";
 
 /**
  * page_publish / page_edit: a bot publishes a web page (HTML, plus text files next to it) and changes it with exact
  * replacements. Every publish and edit keeps a version (pagefiles.ts). Publishing for anyone with the link asks the
- * user's approval (irreversible.ts); a private page does not. L56: after page_publish and page_edit the saved page is
+ * user's approval unless their words ask for it (taintguard.ts publishVerdict); a private page does not. L56: after page_publish and page_edit the saved page is
  * checked automatically (pagecheck.ts) and the short report, with a picture at phone and computer width, goes back.
  */
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 const str = (description: string) => ({ type: "string", description });
 const version = { type: "integer", minimum: 1, description: "Pass the version returned by page_source to reject a stale read or edit." };
 const tool = (name: string, description: string, schema: ToolSpec["inputSchema"], rest: Omit<BuiltinTool, "spec">): BuiltinTool => ({ spec: { name, description, inputSchema: schema }, ...rest });
-export function pathOf(botId: string, name: unknown, creatingArtifact = false): string {
-  const slug = String(name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60) || "page";
-  const artifactPath = `artifacts/${slug}.html`;
-  if (creatingArtifact || (slug.startsWith("artifact-") && pages.forPath(botId, artifactPath, appConfig.publicUrl))) return artifactPath;
-  return `pages/${slug}.html`;
-}
 const EXTS = Object.keys(FILE_EXT).map((e) => `.${e}`).join(", ");
 
 const fileSchema = { type: "array", description: `Optional text files next to the HTML: [{"path": "css/site.css", "content": "…"}] (${EXTS}; 20 files, 1 MB each, 5 MB in all at most; less on a free plan)`, items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } };
@@ -62,6 +59,7 @@ export function publishPage(a: Record<string, unknown>, c: Pick<ToolContext, "bo
   let files;
   try { files = checkFiles(c.user.id, a.files, Buffer.byteLength(html)); } catch (err) { if (err instanceof PageFileError) return { content: `${err.message} Nothing was published.`, isError: true }; throw err; }
   const target = pathOf(c.bot.id, a.name, creatingArtifact);
+  if (pageBlocked(c.bot.id, target)) return { content: "The operator of this service took this page down: its address shows nothing. Nothing was published. Tell the user, who can contact the support of the service.", isError: true };
   const before = pages.forPath(c.bot.id, target, appConfig.publicUrl) ? snapshotOf(c.bot.id, target) : null; // L157 « rien de perdu »
   const rel = saveFile(c.bot.id, target, html);
   const existing = pages.forPath(c.bot.id, rel, appConfig.publicUrl);
@@ -71,7 +69,7 @@ export function publishPage(a: Record<string, unknown>, c: Pick<ToolContext, "bo
   pageFiles.replace(c.bot.id, rel, files);
   pageVersions.record(c.user.id, c.bot.id, rel, html, existing ? "published again" : "published");
   const kept = existing ? checkNothingLost(c, { token: page.token, title: page.title, path: rel }, before, html) : ""; // L157 (pagekeep.ts)
-  const journal = existing ? "" : journalNoteForNewPage(c.user.id, html + "\n" + files.map((f) => f.content).join("\n")); // L157 (designjournal.ts)
+  const journal = existing ? "" : journalNoteForNewPage(c.user.id, html + "\n" + files.map((f) => f.content).join("\n"), brandSection(c.bot)); // L157 (designjournal.ts)
   if (!existing) {
     const chatUrl = creatingArtifact ? appConfig.publicUrl + "/?artifact=" + page.token : page.url;
     rows.append(c.bot, { kind: "message", role: "assistant", page: { token: page.token, title: page.title, open: creatingArtifact }, text: `[${String(a.title).replace(/[\[\]\r\n]/g, " ").slice(0, 120) || "Artefact"}](${chatUrl})` }, c.thread);
@@ -126,13 +124,13 @@ export const pageTools: BuiltinTool[] = [
       const files = Array.isArray(a.files) ? [...a.files] : [];
       let html = String(a.html ?? "");
       if (!html.trim()) return { content: "Provide a complete HTML document.", isError: true };
-      const brand = a.theme === "brand" ? brandCss(c.user.id) : null;
+      const brand = a.theme === "brand" ? brandCss(c.user.id, brandSection(c.bot)) : null;
       if (a.theme === "brand" && !brand) return { content: "The owner has no brand kit yet (Settings → Pages → Brand kit). Leave theme out, or ask them for their colours and fonts.", isError: true };
       if (a.theme === "atelier-zero" || brand) {
         const sheet = brand ? "brand.css" : "atelier-zero.css";
         files.push({ path: sheet, content: brand ?? atelierTokens() });
         const link = `<link rel="stylesheet" href="${sheet}">`;
-        html = /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + link) : html.replace(/^(\s*<!doctype[^>]*>)?/i, (start) => start + link);
+        html = afterHead(html, link) ?? html.replace(/^(\s*<!doctype[^>]*>)?/i, (start) => start + link);
       }
       const result = await publishPage({ ...a, name, html, files, visibility: "private" }, c, true);
       return result.isError ? result : { ...result, content: `Artifact name: ${name}. ${result.content}` };
@@ -164,6 +162,7 @@ export const pageTools: BuiltinTool[] = [
       name: str("The page's file name, as given to page_publish"), file: str("Optional: a file of the page (e.g. css/site.css) instead of its HTML"), version,
       edits: { type: "array", description: "[{\"find\": \"exact old text\", \"replace\": \"new text\"}], applied in order (at most 20)", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"] } },
     }, ["name", "edits"]), {
+    gate: pageChangeGate((botId, a) => pathOf(botId, a.name), editChanges), // after outside content, a page others can open: the text before and after
     activity: "saving", label: "Editing a page", group: "pages", audited: true, detail: (a) => String(a.file ? `${a.name} · ${a.file}` : a.name ?? ""),
     run: async (a, c) => {
       const rel = pathOf(c.bot.id, a.name);

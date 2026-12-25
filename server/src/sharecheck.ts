@@ -1,4 +1,4 @@
-import { q } from "./db.js";
+import { q } from "./db.js"; import { addressesIn } from "./htmlscan.js";
 import { tr } from "./i18n.js";
 import { findSecrets, type Locale } from "./shared.js";
 import type { ShareFinding, ShareFindingKind } from "./sharechecktypes.js";
@@ -14,7 +14,7 @@ import { hiddenValuesOf, memories } from "./store.js";
  *    except those the audience already knows (said in that group, the email's own recipients…);
  *  - sentences: a line of the bot's private memory or of a person's private preferences (memberprefs.ts) quoted word for
  *    word (8 words in a row, or the whole line when it is shorter), words from a private conversation (8 words in a row
- *    of a message someone wrote in another thread: groups only), an internal cost or spending figure (groups only), an
+ *    of a message someone wrote in another thread: groups, contacts and calls), an internal cost or spending figure (groups only), an
  *    internal marker (« confidentiel », « usage interne », « internal only »… — taken out in a group, only flagged for an
  *    email: a document marked internal is not made shareable by removing the word).
  * Nothing here decides: the callers hold the message and show the owner both versions (audiencecheck.ts for groups,
@@ -29,7 +29,7 @@ export interface ShareContext {
   audience: Audience;
   /** What this audience already knows (its own messages, the recipients' addresses): not a finding when repeated. */
   known: string[];
-  /** Private messages (other threads) whose words must not be repeated: groups only. */
+  /** Private messages (other threads) whose words must not be repeated: a group, an outside contact, a phone call. */
   privateTexts?: string[];
   /** Extra private lines (a person's preferences) checked like memory lines. */
   prefLines?: string[];
@@ -42,14 +42,13 @@ export const isHigh = (findings: ShareFinding[]) => findings.some((f) => HIGH.ha
 
 const RUN = 8;
 const fold = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const words = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const words = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(?<![\w+@.])(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{1,4}\)?[\s.-]?){2,6}\d{2,4}(?![\w@])/g;
 const IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g;
 const CARD = /\b(?:\d[ -]?){12,18}\d\b/g;
 const INTERNAL = /\b(?:strictement confidentiel|confidentiel|usage interne|interne uniquement|ne pas diffuser|ne pas transmettre|internal only|internal use only|confidential|do not share|do not forward|not for distribution|vertraulich|nur fur den internen gebrauch|nicht weitergeben|confidencial|solo uso interno|uso interno|no difundir|riservato|confidenziale|non divulgare|nao divulgar)\b|内部使用|机密|保密/;
-const AMOUNT = /(?:[€$£]\s?\d|\d[\d\s.,]*\s?(?:€|eur\b|euros?\b|\$|usd\b|dollars?\b)|\b\d[\d\s.,]*\s?(?:tokens?|credits?|credits)\b)/i;
+const AMOUNT = /(?:[€$£]\s?\d|(?<!\d[\s.,]*)\d[\d\s.,]*\s?(?:€|eur\b|euros?\b|\$|usd\b|dollars?\b)|(?<!\b\d+[\s.,]+)\b\d[\d\s.,]*\s?(?:tokens?|credits?|credits)\b)/i;
 const COST_WORDS = /\b(?:cout|couts|coute|coutent|cost|costs|depense|depenses|depenserai|spent|spend|spending|budget|facture|facturation|invoice|marge|margin|salaire|salary|tarif interne|prix d'achat|purchase price|kosten|ausgaben|gasto|gastos|costo|costi|custo|custos|成本|花费|预算)\b/;
 
 function luhn(digits: string): boolean {
@@ -84,7 +83,7 @@ function spans(text: string, ctx: ShareContext): Span[] {
   const said = (v: string) => knownCompact.includes(v.replace(/[\s-]/g, "").toLowerCase());
   for (const m of text.matchAll(IBAN)) if (/\d{6,}/.test(m[0].replace(/\s/g, "")) && !said(m[0])) add("iban", m.index ?? 0, m[0]);
   for (const m of text.matchAll(CARD)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d) && !said(d)) add("card", m.index ?? 0, m[0]); }
-  for (const m of text.matchAll(EMAIL)) if (!knownFold.includes(m[0].toLowerCase())) add("email", m.index ?? 0, m[0]);
+  for (const m of addressesIn(text)) if (!knownFold.includes(m[0].toLowerCase())) add("email", m.index ?? 0, m[0]);
   for (const m of text.matchAll(PHONE)) {
     const d = m[0].replace(/\D/g, "");
     if (d.length < 9 || d.length > 15) continue;
@@ -127,7 +126,7 @@ class Quotes {
 /** Sentences (and lines) with their place in the text. */
 function sentences(text: string): { start: number; end: number; text: string }[] {
   const out: { start: number; end: number; text: string }[] = [];
-  const re = /[^\n.!?。！？]+(?:[.!?。！？]+|$)/g;
+  const re = /(?<![^\n.!?。！？])[^\n.!?。！？]+(?:[.!?。！？]+|$)/g;
   for (const m of text.matchAll(re)) { if (m[0].trim()) out.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, text: m[0] }); }
   return out;
 }
@@ -138,7 +137,19 @@ const memoryLines = (botId: string) => memories.usable(botId, 500).map((m) => m.
 export const prefLinesOf = (botId: string) => q.all<{ text: string }>("SELECT text FROM member_prefs WHERE bot_id = ?", botId).map((r) => r.text);
 
 /** The check: what was found, and the text with those parts replaced by « [retiré] ». */
-export function checkShare(text: string, ctx: ShareContext): ShareCheck {
+export const checkShare = (text: string, ctx: ShareContext): ShareCheck => shareChecker(ctx)(text);
+
+/** The same check for a text that grows (a reply read out as it is written): the private lines are gathered once. */
+export function shareChecker(ctx: ShareContext): (text: string) => ShareCheck {
+  const knownWords = ` ${words(ctx.known.join("\n")).join(" ")} `;
+  const quotes = new Quotes(knownWords);
+  for (const l of memoryLines(ctx.botId)) quotes.add(l, "memory", true);
+  for (const l of ctx.prefLines ?? prefLinesOf(ctx.botId)) quotes.add(l, "member_pref", true);
+  for (const t of ctx.privateTexts ?? []) quotes.add(t, "private_chat", false);
+  return (text) => checkWith(text, ctx, quotes);
+}
+
+function checkWith(text: string, ctx: ShareContext, quotes: Quotes): ShareCheck {
   const placeholder = tr(ctx.locale, "[removed]");
   const counts = new Map<ShareFindingKind, ShareFinding>();
   const note = (kind: ShareFindingKind, example: string) => { const f = counts.get(kind); if (f) f.count++; else counts.set(kind, { kind, count: 1, example }); };
@@ -147,11 +158,6 @@ export function checkShare(text: string, ctx: ShareContext): ShareCheck {
     note(s.kind, s.kind === "email" || s.kind === "phone" ? s.value.trim() : masked(s.value.replace(/\s/g, "")));
     cut.push(s);
   }
-  const knownWords = ` ${words(ctx.known.join("\n")).join(" ")} `;
-  const quotes = new Quotes(knownWords);
-  for (const l of memoryLines(ctx.botId)) quotes.add(l, "memory", true);
-  for (const l of ctx.prefLines ?? prefLinesOf(ctx.botId)) quotes.add(l, "member_pref", true);
-  if (ctx.audience === "group") for (const t of ctx.privateTexts ?? []) quotes.add(t, "private_chat", false);
   for (const s of sentences(text)) {
     const folded = fold(s.text);
     let kind: ShareFindingKind | null = quotes.find(s.text);

@@ -112,7 +112,7 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     assert.equal(job.mode, "THINK");
     assert.equal(job.objective, "Salue-moi.");
     assert.equal(job.priority, "interactive");
-    assert.equal(job.workspace_id, "grokbot");
+    assert.equal(job.workspace_id, "sklubs-private", "unscoped turns excluded even without any brand in the objective");
     assert.equal(job.model, "qwen4-35b-a3b");
     assert.equal(res.model, "qwen4-35b-a3b");
     assert.ok(job.max_tokens >= 64 && job.max_tokens <= 32768);
@@ -131,6 +131,8 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     await quick(owner.id);
     await quick(other.id);
     assert.equal(o.jobs[2].subject, "owner");
+    assert.equal(o.jobs[2].workspace_id, "sklubs-private");
+    assert.equal(o.jobs[3].workspace_id, "sklubs-private", "other companions also opt out, independently of GPU routing");
     assert.equal(o.jobs[3].subject, undefined);
   } finally { stop(o); }
 });

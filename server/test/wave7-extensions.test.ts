@@ -196,7 +196,7 @@ test("L179 Bitwarden live: API key login, unlock with the password variable, per
   assert.equal(calls[2].env.BW_PASSWORD, "master-fake");
   assert.ok(!calls[2].args.includes("master-fake"), "the password is never an argument");
   assert.equal(calls[4].env.BW_SESSION, "session-key-fake");
-  assert.match(calls[0].env.BITWARDENCLI_APPDATA_DIR, /vault-cli\/bitwarden\//);
+  assert.match(calls[0].env.BITWARDENCLI_APPDATA_DIR.replaceAll("\\", "/"), /vault-cli\/bitwarden\//);
 });
 
 // ── L177 ──

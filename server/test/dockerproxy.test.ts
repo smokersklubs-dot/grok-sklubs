@@ -21,6 +21,8 @@ test("H3: the containers Sklubot really creates (a computer, a throwaway disk ch
   // With a size limit (M2) and gVisor allowed by the operator.
   const b = desktopBody();
   b.HostConfig.StorageOpt = { size: "20G" };
+  // The size of its log (`--log-opt max-size=10m`): the driver stays the host's.
+  b.HostConfig.LogConfig = { Type: "", Config: { "max-size": "10m" } };
   assert.equal(checkCreate(b, q(), policy), null);
   b.HostConfig.Runtime = "runsc";
   assert.match(checkCreate(b, q(), policy)!, /runtime runsc/);
@@ -273,4 +275,47 @@ test("size limits: Docker answers read whole are capped (502), streamed ones are
     assert.equal(logsRes.status, 200);
     assert.equal(logsRes.text.length, BIG.length);
   } finally { small.closeAllConnections(); small.close(); }
+});
+
+test("two installations on one Docker: the proxy reaches its own computers, never the other installation's", async () => {
+  const mounts = (home: string, data: string) => [{ Type: "volume", Name: `sklubot-home-${home}`, Destination: "/root" }, { Type: "volume", Name: data, Destination: "/root/files" }];
+  const all = [
+    { Names: ["/sklubot-bot_new"], Labels: { sklubot: "desktop", "sklubot.install": "sklubot_data" }, Mounts: mounts("bot_new", "sklubot_data") },
+    { Names: ["/sklubot-fc-bot_old"], Labels: { sklubot: "desktop" }, Mounts: mounts("fc-bot_old", "sklubot_data") }, // made before the label
+    { Names: ["/sklubot-fc-bot_other"], Labels: { sklubot: "desktop", "sklubot.install": "autre_data" }, Mounts: mounts("fc-bot_other", "autre_data") },
+    { Names: ["/sklubot-fc-bot_other2"], Labels: { sklubot: "desktop" }, Mounts: mounts("fc-bot_other2", "autre_data") },
+  ];
+  const acted: string[] = [];
+  const sock2 = process.platform === "win32" ? `\\\\.\\pipe\\sklubot-proxy2-${process.pid}` : path.join(dir, "docker2.sock");
+  const daemon = http.createServer((req, res) => {
+    const answer = (status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+    if (/\/containers\/json/.test(req.url ?? "")) return answer(200, all);
+    const one = /\/containers\/([^/?]+)\/json/.exec(req.url ?? "");
+    if (one) { const c = all.find((x) => x.Names[0] === `/${one[1]}`); return c ? answer(200, { Config: { Labels: c.Labels }, Mounts: c.Mounts }) : answer(404, { message: "No such container" }); }
+    acted.push(`${req.method} ${req.url}`);
+    answer(200, {});
+  });
+  await new Promise<void>((r) => daemon.listen(sock2, () => r()));
+  const own = createDockerProxy({ socketPath: sock2, policy, log: () => {} });
+  await new Promise<void>((r) => own.listen(0, "127.0.0.1", () => r()));
+  try {
+    const at = `http://127.0.0.1:${(own.address() as net.AddressInfo).port}/v1.56/containers`;
+    const listed = await (await fetch(`${at}/json?all=1`)).json() as { Names: string[] }[];
+    assert.deepEqual(listed.map((c) => c.Names[0]), ["/sklubot-bot_new", "/sklubot-fc-bot_old"]);
+    for (const name of ["sklubot-bot_new", "sklubot-fc-bot_old"]) {
+      assert.equal((await fetch(`${at}/${name}/start`, { method: "POST" })).status, 200, `${name} is woken`);
+      assert.equal((await fetch(`${at}/${name}?force=1`, { method: "DELETE" })).status, 200, `${name} is removed`);
+    }
+    for (const name of ["sklubot-fc-bot_other", "sklubot-fc-bot_other2"]) for (const [method, url] of [["POST", `${name}/stop`], ["POST", `${name}/exec`], ["DELETE", `${name}?force=1`], ["GET", `${name}/logs`]] as const)
+      assert.equal((await fetch(`${at}/${url}`, { method, ...(url.endsWith("exec") ? { body: "{}" } : {}) })).status, 404, `${method} ${url}`);
+    assert.ok(!acted.some((a) => /other/.test(a)), "Docker was never asked to act on them");
+  } finally { own.closeAllConnections(); own.close(); daemon.closeAllConnections(); daemon.close(); }
+  // Created with its own name only; one without (an older server during a deploy) is still accepted.
+  const b = desktopBody(), q = new URLSearchParams("name=sklubot-bot_1");
+  b.Labels["sklubot.install"] = "sklubot_data";
+  assert.equal(checkCreate(b, q, policy), null);
+  b.Labels["sklubot.install"] = "autre_data";
+  assert.match(checkCreate(b, q, policy)!, /another installation/);
+  delete b.Labels["sklubot.install"];
+  assert.equal(checkCreate(b, q, policy), null);
 });

@@ -28,7 +28,7 @@ export function folderSnapshot(botId: string, folder: string): Record<string, nu
       count++;
     }
   };
-  walk(folder.replace(/\/+$/, ""), 0);
+  walk(folder.replace(/(?<!\/)\/+$/, ""), 0);
   return out;
 }
 

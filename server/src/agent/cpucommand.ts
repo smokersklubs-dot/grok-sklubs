@@ -1,4 +1,7 @@
-import { requestedPages } from "./navigation.js";
+import { QWEN_PRIVATE_ID } from "../llm/index.js";
+import type { Turn } from "./loop.js";
+import { prepareMemory } from "./memoryproof.js";
+import { requestedPages, trackPages } from "./navigation.js";
 import { randomUUID } from "node:crypto";
 import type { Trigger } from "./turn-request.js";
 import { tr } from "../i18n.js";
@@ -24,7 +27,7 @@ export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
       trigger.member || trigger.goal || trigger.skill || trigger.voice || trigger.attachments?.length) return;
   // Parse only the direct public request. Network policy and tool approvals still apply.
   const text = trigger.text.trim();
-  const url = /^(ouvre|lis|résume|resume|analyse|open|read|summarize)(?: (?:cette page|ce lien|ce site|this page|this link))?\s*:?\s+(https:\/\/[^\s]{1,2048})$/iu.exec(text);
+  const url = /^(ouvre|lis|résume|resume|analyse|open|read|summarize)(?: (?:cette page|ce lien|ce site|this page|this link))?(?:\s*:)?\s+(https:\/\/[^\s]{1,2048})$/iu.exec(text);
   // Recovery may re-read one public URL only before any recorded action.
   // Never replay browser interactions, searches, creation or quota continuations.
   if (trigger.continuation && (trigger.continuation !== "restart" || !url || /^(?:ouvre|open)$/i.test(url[1]))) return;
@@ -34,7 +37,7 @@ export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
       input: open ? { url: url[2], new_tab: true } : { url: url[2] } };
   }
   if (trigger.continuation) return;
-  const query = /^(?:(?:cherche|recherche|trouve) (?:sur (?:le web|internet)|en ligne)|search (?:the web|online)(?: for)?)\s*:?\s+(.{3,240})$/iu.exec(text)?.[1]?.trim();
+  const query = /^(?:(?:cherche|recherche|trouve) (?:sur (?:le web|internet)|en ligne)|search (?:the web|online)(?: for)?)(?:\s*:)?\s+(.{3,240})$/iu.exec(text)?.[1]?.trim();
   if (query && query.length >= 3 && !/[@:/\\<>{}\[\]\x00-\x1f]|\b[\w.-]+\.[a-z]{2,}\b/iu.test(query) && !screen(query, "fr").secrets.length)
     return { type: "tool_use", id: "search_" + randomUUID(), name: "search_web", input: { query, allow_paid: false } };
   const read = /^(?:lis (?:cette page|ces pages)|read (?:this page|these pages))[ \t]*:[ \t]*(.{1,4096})$/iu.exec(trigger.text.trim());
@@ -69,4 +72,31 @@ export function cpuReceipt(locale: string, command: { id: string; name: string }
     return tr(locale, "Your private montage is ready to edit in the Studio. Open it to export the MP4.");
   if (command.name === "deep_research_start")
     return tr(locale, "Research queued. Follow it in Deep research. The report will appear here.");
+}
+
+/** Keep the original application restrictions even when the model is text-only. */
+export function prepareNativeCommand(turn: Turn, trigger: Trigger, eligible: boolean) {
+  const { bot } = turn;
+  prepareMemory(turn, trigger, eligible && !bot.parentId);
+  if (eligible && (!turn.tainted || trigger.continuation === "restart") && turn.origin === "user" && turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":")) {
+    const pages = cpuPageBatch(trigger);
+    if (pages.length && turn.builtin.has("web_fetch") && !bot.disabledTools.includes("web")) {
+      turn.cpuPages = pages;
+      trackPages(turn, requestedPages(trigger));
+    }
+    const cmd = directCpuCommand(trigger);
+    if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web") &&
+        !(cmd.name === "browser_open" && bot.disabledTools.includes("computer")))
+      turn.cpuCommand = cmd;
+  }
+}
+
+export function takeNativeCommand(turn: Turn, provider: string, initial: boolean) {
+  const cmd = turn.cpuCommand;
+  const cpu = provider === QWEN_PRIVATE_ID;
+  const direct = initial && cmd && (cpu || cmd.name === "memory_save") &&
+    turn.tools.some(t => t.name === cmd.name) ? cmd : undefined;
+  const pages = initial && cpu && turn.tools.some(t => t.name === "web_fetch") ? turn.cpuPages : undefined;
+  turn.cpuCommand = turn.cpuPages = undefined;
+  return { direct, nativeCalls: pages ?? (direct ? [direct] : undefined) };
 }

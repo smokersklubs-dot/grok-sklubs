@@ -19,7 +19,8 @@ delete process.env.HOSTED_MODE;
 const require = createRequire(import.meta.url);
 let chromium: any;
 try { chromium = require("playwright").chromium; } catch { /* optional locally; installed by CI */ }
-const available = chromium && existsSync(chromium.executablePath());
+const executablePath = process.env.ARTIFACT_TEST_CHROMIUM || chromium?.executablePath();
+const available = chromium && executablePath && existsSync(executablePath);
 
 test("compiled React is interactive inside the real native artifact sandbox", { skip: mustRun("browser", !available && "Chromium is not installed; CI installs Playwright and Chromium") }, async () => {
   const { api, site } = await import("../src/routes.js");
@@ -42,7 +43,7 @@ test("compiled React is interactive inside the real native artifact sandbox", { 
   const artifact = pages.byToken(saved.token, process.env.PUBLIC_URL!)!;
   const version = pageVersions.list(bot.id, artifact.path)[0].id;
   let preview = `/p/${saved.token}/v/${version}/${signPage(`version:${saved.token}:${version}`)}/`;
-  const browser = await chromium.launch({ headless: true, args: ["--disable-dev-shm-usage"] });
+  const browser = await chromium.launch({ executablePath, headless: true, args: ["--disable-dev-shm-usage"] });
   let outsideRequests = 0;
   try {
     const context = await browser.newContext();

@@ -5,6 +5,8 @@
  *   npm run eval -w server -- --json out.json
  *   SKLUBOT_EVAL_URL=https://…/api/v1 SKLUBOT_EVAL_KEY=sk_bot_… npm run eval -w server -- --live
  *   npm run eval -w server -- --export-grok grok-sheet.csv   (prompts for a manual Grok Bot comparison)
+ *   … --save · --history · --compare a.json b.json · --live --repeat 3 · --import-grok sheet.csv --against run.json
+ *     (history.ts: every kept run with its commit, version against version, the Grok Bot sheet side by side)
  *
  * Offline: every scenario of eval/scenarios/offline/*.json goes through a real function of the engine (probes.ts).
  * Live: every scenario of eval/scenarios/live/*.json goes to a running bot through the Bot API (live.ts); skipped, and
@@ -57,16 +59,46 @@ function table(title: string, m: Record<string, { total: number; passed: number 
 }
 
 async function main() {
-  const out: Record<string, unknown> = { at: new Date().toISOString(), node: process.version };
+  const h = await import("./history.js");
+  const resultsDir = path.join(here, "results");
+  const out: Record<string, unknown> = { at: new Date().toISOString(), commit: h.commitOf(here), node: process.version };
   const live = args.includes("--live");
   const grok = flag("--export-grok");
+  if (args.includes("--history")) { console.log(h.historyText(h.readHistory(resultsDir))); return; }
+  const cmp = args.indexOf("--compare");
+  if (cmp >= 0) {
+    const [a, b] = [args[cmp + 1], args[cmp + 2]];
+    if (!a || !b) throw new Error("--compare a.json b.json");
+    const load = (f: string) => JSON.parse(readFileSync(path.isAbsolute(f) || f.includes("/") ? f : path.join(resultsDir, f), "utf8"));
+    console.log(h.comparisonText(h.compareRuns(load(a), load(b), [a, b])));
+    return;
+  }
+  const imp = flag("--import-grok");
+  if (imp !== null) {
+    const against = flag("--against");
+    if (!imp || !against) throw new Error("--import-grok sheet.csv --against run.json");
+    const run = JSON.parse(readFileSync(path.isAbsolute(against) || against.includes("/") ? against : path.join(resultsDir, against), "utf8"));
+    const md = h.grokMarkdown(h.grokReport(readFileSync(imp, "utf8"), run), String(out.at), String(out.commit));
+    const file = flag("--out") || "grok-comparison.md";
+    writeFileSync(file, md);
+    console.log(md + `\nRapport écrit : ${file}`);
+    return;
+  }
 
+  const all = loadScenarios<import("./live.js").LiveScenario>("live");
+  const selection = flag("--cases")?.split(",").map(id => id.trim());
+  if (selection?.some(id => !all.some(s => s.id === id))) throw new Error("Unknown live scenario in --cases");
+  const liveList = selection ? all.filter(s => selection.includes(s.id)) : all;
   if (grok !== null) {
-    const list = loadScenarios<import("./live.js").LiveScenario>("live");
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-    const rows = ["id,area,lang,prompt,suite (then),grok_reply,grok_pass (1/0),grok_latency_s,notes", ...list.map((s) => [s.id, s.area, s.lang, esc(s.prompt), esc(s.then?.prompt ?? ""), "", "", "", ""].join(","))];
+    const { liveSteps } = await import("./live.js");
+    const rows = ["id,area,lang,prompt,suite (then),grok_reply,grok_pass (1/0),grok_latency_s,notes", ...liveList.map((s) => {
+      const [first, ...rest] = liveSteps(s, "[nom]");
+      const prompts = rest.map(t => `[${t.child ? "sous-fil" : "fil principal"}] ${t.prompt}`).join("\n");
+      return [s.id, s.area, s.lang, esc(first.prompt), esc(prompts), "", "", "", esc(s.note ?? "")].join(",");
+    })];
     writeFileSync(grok || "grok-sheet.csv", rows.join("\n") + "\n");
-    console.log(`Feuille Grok Bot écrite : ${grok || "grok-sheet.csv"} (${list.length} scénarios, à remplir à la main).`);
+    console.log(`Feuille Grok Bot écrite : ${grok || "grok-sheet.csv"} (${liveList.length} scénarios, à remplir à la main).`);
     return;
   }
 
@@ -78,19 +110,24 @@ async function main() {
   console.log(table("Par langue", off.byLang));
   if (args.includes("--failures")) for (const f of off.failures) console.log(`  ✗ ${f.id} [${f.probe}/${f.lang ?? "-"}] attendu ${JSON.stringify(f.expect)} obtenu ${JSON.stringify(f.got)}`);
 
-  const liveList = loadScenarios<import("./live.js").LiveScenario>("live");
   const base = process.env.SKLUBOT_EVAL_URL?.replace(/\/+$/, ""), key = process.env.SKLUBOT_EVAL_KEY;
   if (live && base && key) {
     const { runLive } = await import("./live.js");
-    const res = await runLive(liveList, base, key, (s) => console.log(s));
+    const repeat = Math.max(1, Math.min(10, Math.floor(Number(flag("--repeat")) || 1)));
+    const rounds = [];
+    for (let i = 0; i < repeat; i++) rounds.push(await runLive(liveList, base, key, (s) => console.log(repeat > 1 ? `[${i + 1}/${repeat}] ${s}` : s), args.includes("--wait-owner")));
+    const res = rounds[0];
+    const stable = liveList.filter((s) => rounds.every((r) => r.find((x) => x.id === s.id)?.ok)).length;
     const lat = res.map((r) => r.latencyMs).filter((x): x is number => x !== null).sort((a, b) => a - b);
     const q = (p: number) => (lat.length ? lat[Math.min(lat.length - 1, Math.floor(p * lat.length))] : null);
-    out.live = { measured: true, total: res.length, passed: res.filter((r) => r.ok).length, latencyP50Ms: q(0.5), latencyP95Ms: q(0.95), cost: "non mesuré (absent de l'API du bot)", results: res };
+    out.live = { measured: true, total: res.length, passed: res.filter((r) => r.ok).length, repeat, stable, rounds: repeat > 1 ? rounds : undefined, latencyP50Ms: q(0.5), latencyP95Ms: q(0.95), cost: "non mesuré (absent de l'API du bot)", results: res };
+    if (repeat > 1) console.log(`\nStable sur ${repeat} essais : ${stable}/${res.length}`);
     console.log(`\nSuite réelle : ${res.filter((r) => r.ok).length}/${res.length}, latence p50 ${q(0.5)} ms, p95 ${q(0.95)} ms`);
   } else {
     out.live = { measured: false, total: liveList.length, reason: live ? "SKLUBOT_EVAL_URL ou SKLUBOT_EVAL_KEY manquant" : "non demandé (--live)" };
     console.log(`\nSuite réelle : ${liveList.length} scénarios définis, non mesurés ici (${(out.live as { reason: string }).reason}).`);
   }
+  if (args.includes("--save")) console.log(`Mesure gardée : results/${h.saveRun(resultsDir, out as never)}`);
   const json = flag("--json");
   if (json !== null) { writeFileSync(json || "eval-result.json", JSON.stringify(out, null, 2) + "\n"); console.log(`Résultat écrit : ${json || "eval-result.json"}`); }
 }

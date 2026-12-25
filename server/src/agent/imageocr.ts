@@ -3,7 +3,7 @@ import { q } from "../db.js";
 import { setCurrentBot, setImageOcr, setReadingStore, setReadingUsage, CACHE_MAX } from "../llm/imagetext.js";
 import { linuxExec } from "../linux.js";
 import { now, rowScope } from "../store.js";
-import { record } from "../usage.js";
+import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 
 /**
  * The server side of llm/imagetext.ts (pictures read for text-only models): where readings are kept (one table, per
@@ -24,7 +24,7 @@ setReadingStore({
   },
 });
 setCurrentBot(() => rowScope.getStore()?.botId ?? null);
-setReadingUsage((userId, botId, model, usage) => record(userId, botId, model, usage));
+setReadingUsage((userId, botId, model, usage) => record(userId, botId, model, usage), recordCut);
 
 /** The picture goes in on standard input (base64), never on a command line; Tesseract reads French and English. */
 const OCR_STDIN = `set -u
@@ -32,7 +32,7 @@ command -v tesseract >/dev/null 2>&1 || exit 40
 tmp=$(mktemp -d /tmp/sklubot-read.XXXXXX); trap 'rm -rf "$tmp"' EXIT
 base64 -d > "$tmp/in" || exit 41
 convert "$tmp/in[0]" -colorspace Gray -resize 200% "png:$tmp/a.png" 2>/dev/null || exit 42
-tesseract "$tmp/a.png" stdout -l fra+eng 2>/dev/null || exit 44`;
+OMP_THREAD_LIMIT=1 timeout --foreground -k 2 80 tesseract "$tmp/a.png" stdout -l fra+eng 2>/dev/null || exit 44`;
 
 setImageOcr(async (botId, userId, img, signal) => {
   if (computerKind() !== "linux") return null;

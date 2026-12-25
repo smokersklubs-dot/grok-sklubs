@@ -7,15 +7,41 @@
  *
  * Only a block that opens the reply (leading spaces allowed) is taken: a tag written later — in a code sample about such
  * tags, say — stays as written. A block never closed (the answer was cut off) is all reasoning.
+ *
+ * Harmony/channel spellings (local deepseek/qwen through a wrong chat template): `<|channel|>thought … <channel|>final…`,
+ * `<|start|>assistant<|channel|>analysis<|message|>…<|end|>`. Same rule: only at the opening of the reply is the
+ * thought channel taken as reasoning and the final channel marker dropped; the client's chat never sees either.
+ * `stripLeakedReasoning` is the whole-text safety net for paths that stored the raw text anyway (a routine result
+ * posted from another lane): there the special channel tokens are removed wherever they appear, because they are
+ * never user content.
  */
-const OPEN = /^\s*<(think|thinking)>/i;
-/** The longest opening tag ("<thinking>"), with room for leading spaces before we decide. */
-const DECIDE_AT = 64;
+const OPEN_THINK = /^\s*<((?:think|thinking))>/i;
+const OPEN_CHANNEL = /^\s*(?:<\|start\|>\s*assistant\s*)?<\|?channel\|?>\s*(?:thought|thinking|analysis)\s*(?:<\|message\|>)?/i;
+const OPEN_FINAL = /^\s*(?:<\|start\|>\s*assistant\s*)?<\|?channel\|?>\s*final\s*(?:<\|message\|>)?/i;
+/** Closers of a thought channel block, in the spellings the local templates actually emit. */
+const CHANNEL_CLOSERS = ["<channel|>", "<|channel|>", "<|end|>", "<|endoftext|>"];
+/** Space-stripped openings a reply may still be arriving as (split across chunks). */
+const CANDIDATES: string[] = (() => {
+  const out = ["<think>", "<thinking>", "<|start|>assistant"];
+  for (const chan of ["<|channel|>", "<channel|>"])
+    for (const word of ["thought", "analysis", "thinking", "final"]) {
+      out.push(chan + word, chan + word + "<|message|>", "<|start|>assistant" + chan + word, "<|start|>assistant" + chan + word + "<|message|>");
+    }
+  return out;
+})();
+
+/** Is this buffer still possibly the start of a reasoning/final opening (more chunks may complete it)? */
+function couldBeOpening(buf: string): boolean {
+  const t = buf.replace(/\s+/g, "").toLowerCase();
+  if (!t) return true;
+  if (!t.startsWith("<")) return false;
+  return CANDIDATES.some((c) => c.startsWith(t));
+}
 
 export class ThinkSplitter {
   private state: "start" | "think" | "text" = "start";
   private buf = "";
-  private close = "";
+  private closers: string[] = [];
   /** The answer's text, without the reasoning block. */
   text = "";
   /** The reasoning taken out of it. */
@@ -25,32 +51,46 @@ export class ThinkSplitter {
   private emitText(d: string) { if (!d) return; this.text += d; this.onText?.(d); }
   private emitReasoning(d: string) { if (!d) return; this.reasoning += d; this.onReasoning?.(d); }
 
-  push(delta: string): void {
-    if (this.state === "text") return this.emitText(delta);
-    this.buf += delta;
-    if (this.state === "start") {
-      const m = OPEN.exec(this.buf);
-      if (m) { this.state = "think"; this.close = `</${m[1].toLowerCase()}>`; this.buf = this.buf.slice(m[0].length); }
-      // Still possibly the start of an opening tag: wait for more.
-      else if (this.buf.length < DECIDE_AT && /^\s*(<[a-z]{0,8})?$/i.test(this.buf)) return;
-      else { this.state = "text"; const b = this.buf; this.buf = ""; return this.emitText(b); }
+  /** Consume as much of the buffer as can be decided now; with `final`, everything left is decided. */
+  private drain(final: boolean): void {
+    for (;;) {
+      if (this.state === "text") { const b = this.buf; this.buf = ""; this.emitText(b); return; }
+      if (this.state === "start") {
+        const fin = OPEN_FINAL.exec(this.buf);
+        // A final marker only just completed might still grow a `<|message|>`: wait for the next chunk (not at the end).
+        if (fin && (final || /message/i.test(fin[0]) || this.buf.slice(fin[0].length).trim() !== "")) {
+          this.buf = this.buf.slice(fin[0].length); this.state = "text"; continue;
+        }
+        const think = OPEN_THINK.exec(this.buf);
+        if (think) { this.closers = [`</${think[1].toLowerCase()}>`]; this.buf = this.buf.slice(think[0].length); this.state = "think"; continue; }
+        const chan = OPEN_CHANNEL.exec(this.buf);
+        if (chan) { this.closers = CHANNEL_CLOSERS; this.buf = this.buf.slice(chan[0].length); this.state = "think"; continue; }
+        if (!final && couldBeOpening(this.buf)) return;
+        this.state = "text"; continue;
+      }
+      // Inside a reasoning block: everything up to a closing tag is reasoning; keep a tail that may start the tag.
+      const lower = this.buf.toLowerCase();
+      let at = -1, closeLen = 0;
+      for (const c of this.closers) { const i = lower.indexOf(c); if (i >= 0 && (at < 0 || i < at)) { at = i; closeLen = c.length; } }
+      if (at >= 0) {
+        this.emitReasoning(this.buf.slice(0, at));
+        this.buf = this.buf.slice(at + closeLen).replace(/^\s+/, "");
+        this.closers = [];
+        this.state = "start";
+        continue;
+      }
+      if (final) { this.emitReasoning(this.buf); this.buf = ""; this.state = "text"; return; }
+      const keep = Math.max(...this.closers.map((c) => c.length)) - 1;
+      if (this.buf.length > keep) { this.emitReasoning(this.buf.slice(0, this.buf.length - keep)); this.buf = this.buf.slice(-keep); }
+      return;
     }
-    // Inside the block: everything up to the closing tag is reasoning; keep a tail that may be the start of the tag.
-    const lower = this.buf.toLowerCase();
-    const at = lower.indexOf(this.close);
-    if (at >= 0) {
-      this.emitReasoning(this.buf.slice(0, at));
-      const rest = this.buf.slice(at + this.close.length).replace(/^\s+/, "");
-      this.buf = "";
-      this.state = "text";
-      return this.emitText(rest);
-    }
-    const keep = this.close.length - 1;
-    if (this.buf.length > keep) { this.emitReasoning(this.buf.slice(0, this.buf.length - keep)); this.buf = this.buf.slice(-keep); }
   }
+
+  push(delta: string): void { this.buf += delta; this.drain(false); }
 
   /** The end of the stream: what is still held goes where it belongs. */
   end(): void {
+    this.drain(true);
     if (this.state === "think") this.emitReasoning(this.buf);
     else this.emitText(this.buf);
     this.buf = "";
@@ -64,4 +104,19 @@ export function splitThink(text: string): { text: string; reasoning: string } {
   s.push(text);
   s.end();
   return { text: s.text, reasoning: s.reasoning };
+}
+
+/**
+ * The final answer only, for a text stored or posted whole: a leading reasoning block (any spelling) is dropped, and
+ * stray channel special tokens anywhere in it are removed — they are never something a client should read. A `<think>`
+ * tag in the middle of a genuine answer (a code sample) is kept, as in `splitThink`.
+ */
+export function stripLeakedReasoning(text: string): string {
+  let t = splitThink(text).text;
+  // A thought channel that opened mid-text (a lane that stored the raw stream): its block, closed or not, is not the reply.
+  t = t.replace(/<\|?channel\|?>\s*(?:thought|thinking|analysis)\s*(?:<\|message\|>)?[\s\S]*?(?:<\|?channel\|?>|<\|end\|>|<\|endoftext\|>)/gi, "");
+  t = t.replace(/<\|?channel\|?>\s*(?:thought|thinking|analysis)\s*(?:<\|message\|>)?[\s\S]*$/i, "");
+  t = t.replace(/(?:<\|start\|>\s*assistant\s*)?<\|?channel\|?>\s*final\s*(?:<\|message\|>)?/gi, "");
+  t = t.replace(/<\|(?:start\|>|end\|>|endoftext\|>|message\|>)/gi, "");
+  return t.trim();
 }

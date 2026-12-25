@@ -29,6 +29,8 @@ try {
 const WIDTHS = [[360, 740], [390, 844], [768, 1024], [1440, 900]]; // 1440: a normal computer screen (« doit marcher »: every screen scrolls)
 const PAGES = [
   "section=chat",
+  // Developer Studio (DeveloperStudio.tsx, docs/cleanroom/16-bolt-developer-studio.md): tiles, reasons and limits, also right to left.
+  "section=app&mock=xfield&view=developer", "section=app&mock=xfield&view=developer&ui=ar",
   // Right to left and the new scripts (docs/LANGUES.md): Arabic mirrors the whole page, Japanese and Hindi use system fonts.
   "section=app&mock=xfield&view=home&ui=ar", "section=app&mock=xfield&view=missions&ui=ar", "section=app&mock=xfield&view=creations&creation=demo_cre_site&ui=ar", "section=app&mock=xfield&settings=general&ui=ar", "section=studio&ui=ar", "section=chat&ui=ar", "section=landing&ui=ar&theme=dark&lang=en",
   "section=app&mock=xfield&view=home&ui=ja", "section=app&mock=xfield&view=missions&ui=hi&theme=dark&lang=en",
@@ -46,6 +48,8 @@ const PAGES = [
   "section=canaux&long=1",
   "section=canaux&theme=dark&lang=en",
   "section=canaux&empty=1",
+  "section=fonctions", "section=fonctions&long=1&theme=dark&lang=en", "section=fonctions&empty=1", "section=fonctions&view=stripe", "section=fonctions&view=ask", "section=fonctions&view=night", "section=fonctions&view=providers", "section=fonctions&ui=ar", "section=fonctions&view=ask&ui=ar", // « fonctions » (GalleryFeatures.tsx): week, Stripe, ask matrix, night shift, providers
+  "section=telephonie", "section=telephonie&view=connected&long=1", "section=telephonie&view=settings", "section=telephonie&ui=ar", "section=telephonie&view=settings&ui=ar", "section=telephonie&view=connected&theme=dark&lang=en", // telephony channels and Settings → Telephony (GalleryTelephony.tsx)
   "section=chat&long=1&running=1",
   "section=chat&long=1&running=tasks",
   "section=chat&panel=thread",
@@ -125,7 +129,7 @@ const PAGES = [
   "section=ecran&long=1", "section=ecran&theme=dark&lang=en", "section=salons&long=1", // L149, L155, L167 (GalleryScreen.tsx, GalleryRooms.tsx)
   "section=studio", "section=studio&tab=film&long=1&theme=dark&lang=en", "section=studio&tab=text", "section=studio&tab=layers", // video editor (GalleryStudio.tsx)
 ];
-const SCROLLERS = "pre, .xf-filter-pills, .readers-scroll, .final-home-tabs, .premium-xfield, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .ln-mq"; // .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora, .ln-mq: decorative boxes of the public pages that clip their glow / scrolling ribbon on purpose (overflow: hidden) .xf-filter-pills, .readers-scroll, .final-home-tabs: the X-Field pages' filter pills, « Qui lit quoi » table and Accueil's tabs scroll sideways on a phone on purpose; .premium-xfield: the pages' Higgsfield header, drawn wider than the column and clipped by its own box (overflow: hidden)
+const SCROLLERS = "pre, .xf-filter-pills, .readers-scroll, .final-home-tabs, .premium-xfield, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .lx-clip"; // .lx-clip: the landing page's ribbons, scene strip, calendar and companion rows clip or scroll their own overflow on purpose; .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora: decorative box of the public pages that clips its glow on purpose (overflow: hidden) .xf-filter-pills, .readers-scroll, .final-home-tabs: the X-Field pages' filter pills, « Qui lit quoi » table and Accueil's tabs scroll sideways on a phone on purpose; .premium-xfield: the pages' Higgsfield header, drawn wider than the column and clipped by its own box (overflow: hidden)
 
 const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
 await server.listen();

@@ -3,9 +3,11 @@ import { config } from "../config.js";
 import { setLive } from "../bus.js";
 import { tr } from "../i18n.js";
 import type { Block, ChatMessage, LlmProvider, TextBlock, ToolSpec } from "../llm/index.js";
+import { blockChars, estimateTokens } from "../llm/estimate.js";
 import { toolsForCall } from "../llm/toolsearch.js";
 import { clip, history, newId, rows, type BotRecord } from "../store.js";
 import { record } from "../usage.js";
+import { recordCut } from "./cutcalls.js";
 import { compactAtTokensFor, userWordsBlock } from "./compactlines.js";
 import { qwenPrivateContextOf } from "../qwen-models.js";
 import { freeModelFamily } from "../free-model-relay.js";
@@ -97,19 +99,7 @@ export function trimImages(messages: ChatMessage[], keep = config.keepScreenshot
 export const prepareMessages = (messages: ChatMessage[]) => pruneOldToolResults(trimImages(messages));
 
 // ── Size of a request ──
-/** A rough count of tokens (about 4 characters each; a picture ~1,600 tokens). */
-export function estimateTokens(system: string, tools: ToolSpec[], messages: ChatMessage[]): number {
-  let chars = system.length + JSON.stringify(tools).length;
-  for (const m of messages) for (const b of m.content) chars += blockChars(b);
-  return Math.ceil(chars / 4);
-}
-function blockChars(b: Block): number {
-  if (b.type === "text") return b.text.length;
-  if (b.type === "image") return 6400;
-  if (b.type === "tool_use") return JSON.stringify(b.input).length + 40;
-  if (b.type === "tool_result") return b.content.reduce((n, c) => n + (c.type === "text" ? c.text.length : 6400), 20);
-  return 0; // provider-private reasoning: not resent as text
-}
+export { estimateTokens } from "../llm/estimate.js";
 
 /** The context window of the configured connection, bounded by the published limit for curated free models. */
 export function contextWindowOf(userId: string, modelRef: string): number {
@@ -239,7 +229,7 @@ export async function compactHistory(t: CompactionTarget, retainChars: number): 
   if (cut === null) return false;
   const older = all.slice(0, cut);
   const request: ChatMessage[] = [...prepareMessages(older), { role: "user", content: [{ type: "text", text: COMPACTION_INSTRUCTION }] }];
-  const res = await t.provider.runTurn({ model: t.model, system: t.system, tools: t.tools, effort: "low", maxTokens: 8000, messages: request, signal: t.signal });
+  const res = await t.provider.runTurn({ model: t.model, system: t.system, tools: t.tools, effort: "low", maxTokens: 8000, messages: request, signal: t.signal, onCut: (c) => recordCut(t.bot.userId, t.bot.id, c) });
   record(t.bot.userId, t.bot.id, res.model, res.usage);
   const summary = res.content.filter((b): b is TextBlock => b.type === "text").map((b) => b.text).join("").trim();
   if (!summary) return false;
@@ -247,7 +237,8 @@ export async function compactHistory(t: CompactionTarget, retainChars: number): 
   // Audit DS-Bot #74: the user's own messages of the condensed part follow the checkpoint word for word (compactlines.ts).
   const checkpoint: ChatMessage = { role: "user", content: [{ type: "text", text: `${CHECKPOINT_PREAMBLE}\n${SUMMARY_OPEN}\n${clip(summary, 60_000)}\n${SUMMARY_CLOSE}${userWordsBlock({ id: t.bot.id, generation: t.generation }, all.slice(cut), t.thread)}` }] };
   history.replace(t.bot.id, t.generation, [checkpoint, ...all.slice(cut)], t.thread);
-  rows.append(t.bot, { kind: "notice", tone: "info", text: tr(t.locale, "This work was getting too long for my model's memory, so I summarised its earlier steps to carry on.") }, t.thread || undefined);
+  // Internal narration: a quiet progress line (kept in the thread's technical rows, never shown in the chat).
+  rows.append(t.bot, { kind: "event", event: "progress", quiet: true, text: tr(t.locale, "This work was getting too long for my model's memory, so I summarised its earlier steps to carry on.") }, t.thread || undefined);
   return true;
 }
 

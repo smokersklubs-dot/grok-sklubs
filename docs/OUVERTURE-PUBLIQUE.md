@@ -11,7 +11,7 @@ d'ordinateurs gratuits (`server/test/public-signup-off.test.ts` le vérifie).
 Code : `server/src/publicsignup.ts` (page d'accueil, Turnstile, limites, vérification obligatoire, nettoyage des comptes
 non confirmés, première prise en main), `server/src/freecomputers.ts` (ordinateurs gratuits),
 `server/src/migrations/013-public-signup.ts`, `014-email-gate.ts`,
-`web/src/components/Landing.tsx`, `Turnstile.tsx`, `VerifyEmail.tsx`, `Onboarding.tsx`.
+`web/src/components/Landing.tsx` (sections dans `web/src/components/landing/`, DA décrite dans [DESIGN.md](DESIGN.md)), `Turnstile.tsx`, `VerifyEmail.tsx`, `Onboarding.tsx`.
 Tests : `server/test/public-signup.test.ts`, `public-signup-off.test.ts`, `google-login.test.ts`, `free-computers.test.ts`,
 et la suite d'isolation (`isolation.test.ts`, rejouée en mode hébergé : elle vérifie route par route qu'un compte non
 confirmé reçoit 403 partout sauf sur les routes permises). Captures : `docs/screenshots/ouverture-publique/`.
@@ -72,9 +72,12 @@ chaque variable `SKLUBOT_…` au serveur ; sur un VPS installé avec l'installat
 | `SKLUBOT_UNVERIFIED_ACCOUNT_TTL_HOURS` | 5 | Heures avant qu'un compte jamais confirmé soit **supprimé automatiquement** (1 à 720). |
 | `SKLUBOT_FREE_PLAN_COMPUTER` | (pool) | `personal` pour revenir à l'ancien fonctionnement (un ordinateur personnel par compte Gratuit). |
 | `SKLUBOT_FREE_COMPUTERS_MAX` | 1 | Ordinateurs gratuits allumés **en même temps sur tout le serveur**. `0` : l'offre Gratuite n'a aucun ordinateur (outils web seulement). |
+| `SKLUBOT_FREE_PLAN_DESKTOPS` | la moitié de `MAX_DESKTOPS` (au moins 1) | Avec `personal` : ordinateurs allumés en même temps pour **tous** les comptes Gratuits ensemble ; le reste est gardé aux comptes payants. |
+| `SKLUBOT_FREE_PLAN_JOB_HOURS` | 1 | Durée max d'une tâche de fond d'un compte Gratuit, en heures (les autres : `SKLUBOT_JOB_MAX_HOURS`, 6). |
+| `SKLUBOT_FREE_PLAN_HOURS_MONTH` | (aucun) | Heures d'ordinateur par mois d'un compte Gratuit. Une heure de tâche après ce plafond, même un ordinateur qui travaille s'endort (rien n'est effacé). |
 | `SKLUBOT_FREE_COMPUTER_IDLE_MIN` | 5 | Minutes sans usage avant qu'un ordinateur gratuit soit effacé. |
 | `SKLUBOT_FREE_COMPUTER_MEMORY` / `_CPUS` | 1g / 1 | Taille d'un ordinateur gratuit (un ordinateur payant garde `DESKTOP_MEMORY`, 2 Go par défaut). |
-| `MAX_DESKTOPS` | 4 | Ordinateurs allumés en tout (payants + gratuits). Sur 8 Go de mémoire : 3, avec 1 gratuit. |
+| `MAX_DESKTOPS` | 4 | Ordinateurs allumés en tout (payants + gratuits). Sur 8 Go de mémoire, sans les voix du serveur : 3, avec 1 gratuit ; avec elles, prévoir 16 Go ([CAPACITE.md](CAPACITE.md)). |
 
 Dans **Administration → Offres** (mode hébergé), pour l'offre « Gratuit » : 1 ou 2 bots, 3 routines, 1 Go, un petit
 budget IA (2 €). Prête-lui un fournisseur bon marché (Administration → Clés prêtées) plutôt que tes clés les plus chères.
@@ -162,6 +165,9 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
       [MODE-HEBERGE.md](MODE-HEBERGE.md)) ; adresse de contact remplie.
 - [ ] `MAX_DESKTOPS` et `FREE_COMPUTERS_MAX` tiennent dans la mémoire du serveur (chaque ordinateur payant : 2 Go ;
       gratuit : 1 Go), avec de la marge pour Sklubot lui-même.
+- [ ] **Pare-feu des ordinateurs des bots en place sur le serveur** (obligatoire ; Coolify ne le pose pas) :
+      [DEPLOIEMENT.md](DEPLOIEMENT.md), « Isoler les ordinateurs des bots du serveur ». Allume l'ordinateur d'un bot, puis
+      Réglages → **Docteur** : la ligne doit être « OK », pas « pas vérifié ».
 - [ ] Sauvegarde automatique active et testée ([SAUVEGARDE.md](SAUVEGARDE.md)).
 - [ ] Les alertes de la Surveillance t'arrivent (Réglages → Surveillance).
 
@@ -177,6 +183,7 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
 | `EMAIL_VERIFICATION` | `0` : pas de vérification d'adresse (risqué) |
 | `UNVERIFIED_ACCOUNT_TTL_HOURS` | heures avant la suppression d'un compte non confirmé (défaut 5) |
 | `FREE_PLAN_COMPUTER` | `personal` : ancien fonctionnement de l'offre Gratuite |
+| `FREE_PLAN_DESKTOPS`, `FREE_PLAN_JOB_HOURS`, `FREE_PLAN_HOURS_MONTH` | part des ordinateurs, tâches de fond et heures par mois de l'offre Gratuite |
 | `FREE_COMPUTERS_MAX`, `FREE_COMPUTER_IDLE_MIN`, `FREE_COMPUTER_MEMORY`, `FREE_COMPUTER_CPUS` | ordinateurs gratuits |
 | `GOOGLE_LOGIN_CLIENT_ID`, `GOOGLE_LOGIN_CLIENT_SECRET` | « Continuer avec Google » |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | e-mails du serveur |
@@ -186,7 +193,7 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
 | Route | Qui | Rôle |
 |---|---|---|
 | `GET /api/public/landing` | public, seulement avec `OPEN_SIGNUP=1` (sinon 404) | modèles (titres, descriptions, apparences), offres, présence de Turnstile et de la vérification |
-| `POST /api/auth/verify-email` | public (le jeton est le secret ; même origine exigée) | confirme l'adresse (et crée le premier bot) ; ne connecte personne |
+| `POST /api/auth/verify-email` | public (le jeton est le secret ; même origine exigée) | confirme l'adresse (et crée le premier bot) ; ne connecte personne ; hors du navigateur connecté au compte, demande son mot de passe (`code: "confirm_password"`) |
 | `POST /api/account/verify-email/resend` | compte connecté | renvoie le lien (3 par quart d'heure) |
 | `POST /api/onboarding/commit`, `POST /api/onboarding/skip` | compte connecté, une seule fois | première prise en main (`commit` accepte `label`, le rôle du premier bot) |
 | `POST /api/auth/email-link`, `POST /api/auth/email-link/use` | public (même origine ; le jeton est le secret) | lien de connexion / d'inscription par e-mail (`server/src/emaillink.ts`) |

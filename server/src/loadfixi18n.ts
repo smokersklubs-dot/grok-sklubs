@@ -1,6 +1,7 @@
 /** French texts of the load fixes (docs/CAPACITE.md): a computer that cannot be had (agent/computerblock.ts). */
 export const LOADFIX_FR: Record<string, string> = {
   "The server's disk is almost full ({mb} MB free), so I could not get a computer to work on. Nothing was lost. Free some space on the server (or ask its owner to), then press Continue.": "Le disque du serveur est presque plein ({mb} Mo libres) : je n'ai donc pas pu avoir d'ordinateur pour travailler. Rien n'est perdu. Libère de la place sur le serveur (ou demande à son propriétaire de le faire), puis appuie sur Continuer.",
+  "The computers this service keeps for the free plan are all busy right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.": "Les ordinateurs que le service garde pour l'offre Gratuit sont tous occupés en ce moment : le mien n'a donc pas pu démarrer. Rien n'a été arrêté et rien n'est perdu. Je reprends tout seul dès qu'un se libère. Tu peux aussi appuyer sur Continuer plus tard.",
   "all computers are busy": "tous les ordinateurs sont occupés",
   "the server's disk is almost full": "le disque du serveur est presque plein",
   // D-23 (accountcomputers.ts): each account's share of the computers.

@@ -32,7 +32,8 @@ import type { MeetingHands } from "../src/meetingbot/helper.js";
 import type { PageLook } from "../src/meetingbot/driver.js";
 
 setMediaTestHooks({ linux: true });
-after(() => { setMediaTestHooks(null); setMeetingDeps(null); setPlanCheck(null); setCalendarSource(null); rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); });
+after(() => { setMediaTestHooks(null); setMeetingDeps(null); setPlanCheck(null); setCalendarSource(null); // On Windows the database is still open here and cannot be removed: the temporary folder stays.
+  try { rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); } catch (e) { if (process.platform !== "win32") throw e; } });
 
 const jars: Record<string, string> = { a: "", b: "" };
 async function call(who: "a" | "b", method: string, url: string, body?: unknown) {
@@ -253,6 +254,7 @@ test("meeting_join now refuses when the plan does not include meetings", async (
   const r = await tool("meeting_join").run({ url: "https://meet.google.com/abc-defg-hij" }, ctx());
   assert.equal(r.isError, true);
   assert.match(String(r.content), /Your plan does not include meetings/);
+  assert.doesNotMatch(String(r.content), /[Cc]hange plan/, "no plan may include them: the plans say so themselves");
   setPlanCheck(null);
 });
 

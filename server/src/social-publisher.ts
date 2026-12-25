@@ -15,6 +15,7 @@
  * Retryable refusals (429, 5xx before sending) back off 1, 5, 15, 60 minutes; five tries at most.
  */
 import { config } from "./config.js";
+import { suspended } from "./hosted.js";
 import { socialHttp } from "./social-http.js";
 import { NETWORKS, rateOf } from "./social-registry.js";
 import { blocking } from "./social-text.js";
@@ -39,6 +40,8 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const owner = d.owner_id, target = `${d.post_id}/${d.account_id}`;
     const fail = (error: string, status: "failed" | "needs_check" | "draft" = "failed") => { pub.set(d, { status, lease_until: null, next_try_at: null, last_error: error }); pub.audit(owner, "publisher", `publish.${status}`, target, error); return status; };
 
+    // Nothing leaves a suspended account; the post waits as a draft rather than going out weeks later.
+    if (suspended(owner)) return fail("Not sent: the account was suspended at that time. Approve it again.", "draft");
     if (!pub.approval(p, d)) return fail("No owner approval for this exact content, account and time: approve it again.", "draft");
     let acct;
     try { acct = store.accounts.ctx(owner, d.account_id); } catch (e) { return fail(msg(e)); }
@@ -134,13 +137,13 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     } finally { running = false; }
   }
 
-  /** Reads back what the networks say of posts still processing (videos, scheduled, Postiz queue). */
+  /** Reads back what the networks say of posts still processing (videos, scheduled posts). */
   async function verify(): Promise<void> {
     for (const d of pub.toVerify(clock())) {
       try {
         const acct = store.accounts.ctx(d.owner_id, d.account_id);
         const mod = NETWORKS[acct.network];
-        if (!mod.status || !d.external_id) { pub.set(d, { remote_status: "unknown", verified_at: clock() }); continue; }
+        if (!mod?.status || !d.external_id) { pub.set(d, { remote_status: "unknown", verified_at: clock() }); continue; }
         const s = await mod.status(http, acct, d.external_id);
         pub.set(d, { remote_status: s.status, verified_at: clock(), ...(s.url ? { external_url: s.url } : {}), ...(s.status === "failed" ? { status: "failed", last_error: s.detail ?? "the network rejected it after accepting it" } : {}) });
       } catch (e) { pub.set(d, { verified_at: clock(), last_error: `check: ${msg(e)}` }); }
@@ -155,7 +158,7 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
       if (d.status !== "published" || !d.externalId) continue;
       const acct = store.accounts.ctx(ownerId, d.accountId);
       const mod = NETWORKS[acct.network];
-      if (!mod.metrics || !mod.caps.metrics) { out[d.accountId] = "unavailable"; continue; }
+      if (!mod?.metrics || !mod.caps.metrics) { out[d.accountId] = "unavailable"; continue; }
       if (clock() - store.metrics.fetchedAt(ownerId, postId, d.accountId) < 10 * 60_000 && d.metrics) { out[d.accountId] = d.metrics; continue; }
       try { const m = await mod.metrics(http, acct, d.externalId); store.metrics.save(ownerId, postId, d.accountId, m); out[d.accountId] = m; }
       catch (e) { out[d.accountId] = { error: msg(e) }; }
@@ -170,7 +173,7 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     if (!d?.externalId || d.status !== "published") throw new ProviderError("Nothing published to delete.", 409, false);
     const acct = store.accounts.ctx(ownerId, accountId);
     const mod = NETWORKS[acct.network];
-    if (!mod.remove || !mod.caps.delete) throw new ProviderError("This network's API does not allow deleting a post.", 400, false, "unsupported");
+    if (!mod?.remove || !mod.caps.delete) throw new ProviderError("This network's API does not allow deleting a post.", 400, false, "unsupported");
     await mod.remove(http, acct, d.externalId);
     const row = pub.delivery(postId, accountId)!;
     pub.set(row, { remote_status: "deleted", last_error: null });

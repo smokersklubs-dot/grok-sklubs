@@ -89,6 +89,13 @@ export function parseMarkdown(src: string): Block[] {
   return parseLines(lines);
 }
 
+/** « ## Title ## »: the title without the signs that close it. Read once: a line may be thousands of spaces. */
+function headingText(rest: string): string {
+  const t = rest.trimEnd();
+  let end = t.length;
+  while (end && t[end - 1] === "#") end--;
+  return t.slice(0, end).trim();
+}
 function parseLines(lines: string[]): Block[] {
   const blocks: Block[] = [];
   let para: string[] = [];
@@ -108,8 +115,8 @@ function parseLines(lines: string[]): Block[] {
       continue;
     }
     if (!line.trim()) { flushPara(); continue; }
-    const h = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-    if (h) { flushPara(); blocks.push({ t: "h", level: h[1].length, c: parseInline(h[2]) }); continue; }
+    const h = /^#{1,6}(?=\s)/.exec(line);
+    if (h) { flushPara(); blocks.push({ t: "h", level: h[0].length, c: parseInline(headingText(line.slice(h[0].length))) }); continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushPara(); blocks.push({ t: "hr" }); continue; }
     if (/^\s*>/.test(line)) {
       flushPara();

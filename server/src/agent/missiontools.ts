@@ -8,6 +8,7 @@ import { q } from "../db.js";
 import { bots, clip, newId, now, type BotRecord } from "../store.js";
 import { creations as trajStore, slugOf } from "./creations.js";
 import { resolveTurnMission } from "./missionlinks.js";
+import { recordMissionLesson } from "./worklessons.js";
 import {
   creationDetail, creationReaders, creationRow, creationSummary, ensureCreationVersions,
   getCreationVersionRow, insertCreationVersion, insertMissionRow, missionDetail, missionReaders,
@@ -20,6 +21,8 @@ import {
   type CreationVersion, type VersionFile,
 } from "../missiontypes.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
+import { missionResultExists } from "./missionproof.js";
+import { addPromises, keepPromise, PROOF_KINDS, promisesText, unkeptPromises } from "../missionpromises.js";
 
 const err = (content: string): ToolOutput => ({ content, isError: true, summary: "not done" });
 const TERMINAL: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
@@ -61,6 +64,7 @@ export const missionTools: BuiltinTool[] = [
           helpers: { type: "array", items: { type: "string" }, description: "Other bots of the account helping" },
           status: { type: "string", enum: [...MISSION_STATUSES] },
           constraints: { type: "object", description: "budgetUsd (number|null), deadline (ms epoch, ISO string or null), approvals (\"default\" or \"ask_first\")" },
+          promises: { type: "array", items: { type: "string" }, description: "What will be true when the mission is done, one checkable statement each (at most 10). Each one needs its own proof before the mission can be marked done." },
         },
         required: ["title"],
       },
@@ -72,6 +76,7 @@ export const missionTools: BuiltinTool[] = [
         if (!title) return err("Give the mission a title.");
         const helpers = [...new Set((Array.isArray(a.helpers) ? a.helpers : []).filter((h): h is string => typeof h === "string" && h !== c.bot.id && accountBot(c, h) != null))];
         const status = (MISSION_STATUSES as readonly string[]).includes(String(a.status)) ? String(a.status) : "draft";
+        if (status === "done") return err("A new mission has no proof attached yet: create it with another status, attach the result with mission_update, then mark it done.");
         const constraints = parseConstraints(c.user, a.constraints);
         const at = now();
         const m: MissionRow = {
@@ -83,8 +88,10 @@ export const missionTools: BuiltinTool[] = [
           rev: 1, created_at: at, updated_at: at, ended_at: TERMINAL.has(status) ? at : null,
         };
         insertMissionRow(m);
+        if (a.promises !== undefined) addPromises(m.id, a.promises, { kind: "bot", id: c.bot.id });
         recordEvent("mission", m.id, 1, actorBot(c), "created", title, {}, missionReaders(m));
-        return { content: `Mission created.\n${JSON.stringify(missionSummary(m))}`, summary: clip(title, 60) };
+        const promised = promisesText(m.id);
+        return { content: `Mission created.\n${JSON.stringify(missionSummary(m))}${promised ? `\nPromises to prove:\n${promised}` : ""}`, summary: clip(title, 60) };
       } catch (e) {
         return err((e as Error).message);
       }
@@ -93,7 +100,7 @@ export const missionTools: BuiltinTool[] = [
   {
     spec: {
       name: "mission_update",
-      description: "Update the mission you work on: status, progress and its note, title or goal, responsible bot, helpers, constraints, or one link (decision, execution, page, file, source, routine). Without missionId it targets the mission linked to this conversation. With no change at all it returns the mission's state and constraints.",
+      description: "Update the mission you work on: status, progress and its note, title or goal, responsible bot, helpers, constraints, or one link (decision, execution, page, file, source, routine). For done, attach the result (completed execution, current nonempty library file, page, or rendered creation). Without missionId it targets the mission linked to this conversation. With no change at all it returns the mission's state and constraints.",
       inputSchema: {
         type: "object",
         properties: {
@@ -107,6 +114,9 @@ export const missionTools: BuiltinTool[] = [
           helpers: { type: "array", items: { type: "string" } },
           constraints: { type: "object", description: "budgetUsd, deadline, approvals — partial" },
           link: { type: "object", description: "{kind, ref, label?} — kind: conversation, message, decision, execution, creation, page, file, source, routine" },
+          promises: { type: "array", items: { type: "string" }, description: "Add promises: what will be true at the end, one checkable statement each (at most 10 per mission)." },
+          keep: { type: "object", description: "Back one promise with its proof: {promiseId, kind, ref, label?} — kind: execution, decision, page, creation or file (same proofs as done). Refused when the proof cannot be verified." },
+          lesson: { type: "string", description: "When the mission ends (done, failed, blocked, uncertain): what you learned, in one or two sentences — what worked, what failed and why. It is kept with the proof and shown to the owner, who validates or rejects it." },
         },
       },
     },
@@ -132,20 +142,48 @@ export const missionTools: BuiltinTool[] = [
           linkLabel = clip(String(l.label ?? ""), 200);
           if (linkKind === "decision") {
             const ap = q.get<{ bot_id: string; generation: number; seq: number }>("SELECT bot_id, generation, seq FROM approvals WHERE id = ?", linkRef);
-            if (!ap) return err("That decision does not exist.");
+            if (!ap || ap.bot_id !== c.bot.id) return err("That decision does not exist.");
             linkTarget = { botId: ap.bot_id, generation: ap.generation, thread: 0, seq: ap.seq };
+          } else if (linkKind === "file" || linkKind === "page") {
+            linkTarget = { botId: c.bot.id, generation: c.bot.generation, thread: c.thread ?? 0, seq: null };
           } else if (linkKind === "message" || linkKind === "conversation") {
             const parts = linkRef.replace(/^(message|conversation):/, "").split(":");
+            if (parts[0] !== c.bot.id) return err("Only your own conversation can be linked.");
             if (parts.length >= 2 && parts[0]) linkTarget = { botId: parts[0], generation: Number(parts[1]) || 0, thread: 0, seq: parts[2] !== undefined ? Number(parts[2]) : null };
           }
         }
-        const has = ["title", "goal", "status", "progress", "progressNote", "botId", "helpers", "constraints"].some((k) => a[k] !== undefined) || linkKind != null;
+        const has = ["title", "goal", "status", "progress", "progressNote", "botId", "helpers", "constraints", "lesson", "promises", "keep"].some((k) => a[k] !== undefined) || linkKind != null;
         if (!has) {
+          const promised = promisesText(row.id);
           return {
-            content: `Mission ${row.title} (${row.status}) rev ${row.rev}. Constraints: ${JSON.stringify(parseConstraints(c.user, undefined, row))} — nothing changed.`,
+            content: `Mission ${row.title} (${row.status}) rev ${row.rev}. Constraints: ${JSON.stringify(parseConstraints(c.user, undefined, row))}${promised ? `\nPromises:\n${promised}` : ""} — nothing changed.`,
             summary: clip(row.title, 60),
           };
         }
+        const mission = row;
+        const verify = (l: { kind: string; ref: string; target_bot_id: string | null }) => missionResultExists(mission, c.bot.id, helpersOf(mission), l);
+        if (a.promises !== undefined && TERMINAL.has(row.status)) return err("This mission has ended: its promises can no longer change.");
+        if (a.promises !== undefined && !addPromises(row.id, a.promises, { kind: "bot", id: c.bot.id }).added && a.status === undefined && a.keep === undefined)
+          return err("No promise added: write a new checkable statement (at most 10 per mission).");
+        if (a.keep && typeof a.keep === "object") {
+          const k = a.keep as Record<string, unknown>;
+          const kind = String(k.kind ?? "");
+          const ref = typeof k.ref === "string" ? clip(k.ref.trim(), 500) : "";
+          const promiseId = Number(k.promiseId);
+          if (!(PROOF_KINDS as readonly string[]).includes(kind) || !ref) return err("That proof does not work: give keep {promiseId, kind (execution, decision, page, creation or file), ref}.");
+          const proof = { kind, ref, target_bot_id: c.bot.id };
+          if (!verify(proof)) return err(`Promise #${promiseId} not kept: that ${kind} cannot be verified (it must exist now, come from this mission's bots and be made after the mission started). Nothing changed.`);
+          const label = clip(String(k.label ?? ""), 200);
+          if (!keepPromise(row.id, promiseId, proof, label)) return err(`Promise #${promiseId} does not exist on this mission.\n${promisesText(row.id)}`);
+          q.run("INSERT OR IGNORE INTO work_links (object_kind, object_id, kind, ref, label, target_bot_id, created_at) VALUES ('mission', ?, ?, ?, ?, ?, ?)", row.id, kind, ref, label, c.bot.id, now());
+        }
+        if (a.status === "done" && row.status !== "done") {
+          const unkept = unkeptPromises(row.id, verify);
+          if (unkept.length) return err(`Not marked done: ${unkept.length} promise(s) have no proof that holds now:\n${unkept.map((p) => `- #${p.id} ${p.text}`).join("\n")}\nBack each one with keep {promiseId, kind, ref}, or set status uncertain and say what is missing.`);
+        }
+        if (a.status === "done" && row.status !== "done" &&
+            !missionResultExists(row, c.bot.id, helpersOf(row), linkKind ? { kind: linkKind, ref: linkRef, target_bot_id: linkTarget?.botId ?? c.bot.id } : undefined))
+          return err("Not marked done: no proof is attached that can be verified. Supply a completed execution from this mission or a current file, page or creation. An approval alone or an unsupported source is insufficient. Otherwise set status uncertain and say what is missing.");
         const next: MissionRow = { ...row, rev: row.rev + 1, updated_at: now() };
         let change = "updated";
         if (typeof a.title === "string" && clip(a.title.trim(), 200)) next.title = clip(a.title.trim(), 200);
@@ -182,7 +220,17 @@ export const missionTools: BuiltinTool[] = [
           if (inserted && change === "updated") change = "linked";
         }
         recordEvent("mission", next.id, next.rev, actorBot(c), change, next.title, linkKind ? { linkKind, ref: linkRef } : {}, missionReaders(next));
-        return { content: JSON.stringify(missionSummary(next)), summary: clip(next.title, 60) };
+        if (change === "status" || typeof a.lesson === "string") {
+          const helpers = helpersOf(next);
+          const proofs = q.all<{ kind: string; ref: string; label: string; target_bot_id: string | null }>(
+            `SELECT kind, ref, label, target_bot_id FROM work_links WHERE object_kind = 'mission' AND object_id = ?
+              AND kind IN ('execution','decision','page','creation','file') ORDER BY created_at, id`, next.id)
+            .filter((l) => missionResultExists(next, c.bot.id, helpers, l))
+            .map((l) => `${l.kind}: ${l.label || l.ref}`);
+          recordMissionLesson({ id: next.id, userId: next.user_id, botId: c.bot.id, title: next.title, goal: next.goal, status: next.status, note: next.progress_note ?? "", lesson: typeof a.lesson === "string" ? a.lesson : "", proofs });
+        }
+        const promised = promisesText(next.id);
+        return { content: `${JSON.stringify(missionSummary(next))}${promised ? `\nPromises:\n${promised}` : ""}`, summary: clip(next.title, 60) };
       } catch (e) {
         return err((e as Error).message);
       }

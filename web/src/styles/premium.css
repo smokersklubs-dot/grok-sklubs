@@ -1,0 +1,52 @@
+/* « Passe premium » (audit design, December 2026): the last details that separate a polished interface from an
+   average one, measured against the production stylesheets of the leading chat apps (one thread column, quiet
+   hairlines, no cut-off text, headings that break evenly). Loaded after the structural sheets; selectors start
+   with :root so a lazy component sheet does not undo them. Colours only from tokens.css. */
+
+/* Typography: headings break into even lines, paragraphs avoid a lone last word. */
+:root :is(h1, h2, h3, .modal-head h2, .tasks-head h1) { text-wrap: balance; }
+:root :is(p, li, .muted, .hint) { text-wrap: pretty; }
+/* A placeholder or value too long for its field ends with « … » instead of a hard cut. */
+:root :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select) { text-overflow: ellipsis; }
+
+/* Above the composer: the model and reasoning pickers keep their full label; the account notice takes its own
+   centred line (as on a phone) instead of squeezing them into « Modèle … » and « R… ». */
+:root .main.chat .composer-meta:has(> .subscription-meta) { flex-wrap: wrap; row-gap: 6px; }
+:root .composer-meta > .subscription-meta { order: 9; flex: 1 0 100%; justify-content: center; text-align: center; }
+:root .composer-meta > .subscription-meta .subscription-meta { justify-content: center; }
+@container controls (min-width: 431px) {
+  :root .composer-meta > .menu-wrap { flex: none; }
+}
+
+/* Conversation header: the call, wallpaper, palette and panel buttons sit on a small glass plate so they stay
+   readable over the X-Field artwork in both themes. The artwork is not drawn on a phone (xfield-unified.css). */
+@media (min-width: 721px) {
+  :root .main > .chat-head .chat-head-right {
+    gap: 2px; padding: 2px; border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+  }
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  :root .main > .chat-head .chat-head-right { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Page headers over the X-Field artwork (Accueil, Missions…): the refresh button wears the same glass plate as the
+   date beside it, so it no longer fades into the light beams. */
+:root .xf-head-actions > .icon-btn { width: 44px; height: 44px; border-radius: 14px; background: var(--xf-glass); box-shadow: var(--xf-card-shadow); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text); }
+:root .xf-head-actions > .icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--surface) 92%, transparent); }
+/* The sentence under the page title keeps its contrast where the artwork is brightest (dark theme). */
+:root[data-theme="dark"] .xf-head-text > p { text-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 80%, transparent), 0 0 12px color-mix(in srgb, var(--bg) 55%, transparent); }
+
+/* Page headers on a phone (Centre de commandement, Aujourd'hui, Surveillance…): the title keeps its line next to
+   the menu button and the controls move to the next line, instead of « Centre de … ». */
+@media (max-width: 720px) {
+  :root .main > .tasks-head > div:has(> :is(h1, h2)) { flex: 1 1 calc(100% - 52px); min-width: 0; }
+}
+
+/* Sidebar: « Créer un bot » and « Partir d'un modèle » line up with the navigation rows (same icon column, same
+   row height) instead of a 38 px circle pushing their label to the right. */
+:root .sidebar .cta-row { gap: 10px; padding: 9px 10px; min-height: 38px; font-weight: 550; }
+:root .sidebar .cta-row-icon { width: 19px; height: 19px; border-radius: 0; }
+@media (any-pointer: coarse) { :root .sidebar .cta-row { min-height: 44px; } }

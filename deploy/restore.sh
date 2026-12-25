@@ -7,7 +7,10 @@
 # « avant-restauration-<date>-<nom> », à effacer soi-même quand tout marche (voir docs/SAUVEGARDE.md).
 # Le fichier .env doit être celui de la sauvegarde (même SKLUBOT_SESSION_SECRET), sinon le coffre et les connexions ne s'ouvrent plus.
 # Les secrets sont dans l'archive (secrets.env.age ou secrets.env.enc) ou à part (secrets/…) : voir docs/SAUVEGARDE.md.
-# Archives des deux formats : l'ancien (base dans data.tar.gz) et le nouveau (copie en ligne de la base : db.sqlite).
+# Archives chiffrées en entier (….tar.age, ….tar.enc) : il faut la clé privée age (SKLUBOT_BACKUP_AGE_IDENTITY=<fichier>)
+# ou la phrase de passe (SKLUBOT_BACKUP_PASSPHRASE_FILE=<fichier>, sinon demandée au clavier). Une mauvaise clé arrête
+# tout avant de toucher aux données. Archives en clair (….tar) des deux formats : l'ancien (base dans data.tar.gz) et le
+# nouveau (copie en ligne de la base : db.sqlite) ; elles restent acceptées.
 # Et celles de la sauvegarde automatique de l'application (sklubot-auto-….tar.gz.age, chiffrées avec age) : il faut
 # alors la clé privée (SKLUBOT_BACKUP_AGE_IDENTITY=<fichier>) ; l'image de Sklubot (SKLUBOT_APP_IMAGE, sinon celle du
 # conteneur Sklubot) déchiffre, vérifie TOUT avant de toucher aux données, puis restaure (server/dist/backupcheck.js).
@@ -28,7 +31,7 @@ envfile_get() { [ -f "$ENVFILE" ] || return 0; sed -n "s/^[[:space:]]*$1[[:space
 setting() { local v="${!1:-}"; [ -n "$v" ] && { printf '%s' "$v"; return; }; envfile_get "$1"; }
 
 ARCHIVE="${1:-}"
-[ -f "$ARCHIVE" ] || { echo "Utilisation : deploy/restore.sh <sklubot-sauvegarde-….tar | sklubot-auto-….tar.gz.age>" >&2; exit 1; }
+[ -f "$ARCHIVE" ] || { echo "Utilisation : deploy/restore.sh <sklubot-sauvegarde-….tar[.age|.enc] | sklubot-auto-….tar.gz.age>" >&2; exit 1; }
 ARCHIVE="$(cd "$(dirname "$ARCHIVE")" && pwd)/$(basename "$ARCHIVE")"
 VOL="$(setting SKLUBOT_DATA_VOLUME)"; VOL="${VOL:-sklubot_data}"
 HOME_PREFIX="$(setting SKLUBOT_HOME_PREFIX)"; HOME_PREFIX="${HOME_PREFIX:-sklubot-home-}" # server/src/linux.ts volumeOf
@@ -56,19 +59,49 @@ finish() {
 }
 trap finish EXIT
 
-AUTO=0
-case "$ARCHIVE" in *.age) AUTO=1 ;; esac
-if [ "$AUTO" = 1 ]; then
+# AUTO : une archive de l'application (sklubot-auto-….tar.gz.age). CRYPT : une archive de deploy/backup.sh chiffrée en entier.
+AUTO=0; CRYPT=""
+case "$ARCHIVE" in *.tar.age) CRYPT=age ;; *.tar.enc) CRYPT=openssl ;; *.age) AUTO=1 ;; esac
+if [ "$AUTO" = 1 ] || [ "$CRYPT" = age ]; then
   ID="$(setting SKLUBOT_BACKUP_AGE_IDENTITY)"
   [ -n "$ID" ] && [ -r "$ID" ] || { echo "Archive chiffrée : indique ta clé privée age avec SKLUBOT_BACKUP_AGE_IDENTITY=<fichier>." >&2; exit 1; }
   ID="$(cd "$(dirname "$ID")" && pwd)/$(basename "$ID")"
+fi
+# Le .tar en clair, sur la sortie. Sans « age » sur la machine, l'image de Sklubot sait lire ce format.
+open_archive() {
+  case "$CRYPT" in
+    age) if command -v age >/dev/null; then age -d -i "$ID" "$ARCHIVE"
+         else docker run --rm --network none -v "$ARCHIVE":/b/archive.age:ro -v "$ID":/b/key:ro "$APP_IMG" node --no-warnings server/dist/backupcheck.js decrypt --identity /b/key /b/archive.age; fi ;;
+    openssl) openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 ${PF:+-pass "file:$PF"} -in "$ARCHIVE" ;;
+    *) cat "$ARCHIVE" ;;
+  esac
+}
+if [ "$AUTO" = 1 ]; then
   docker image inspect "$APP_IMG" >/dev/null 2>&1 || { echo "Image de Sklubot introuvable ($APP_IMG). Indique-la avec SKLUBOT_APP_IMAGE=…" >&2; exit 1; }
   BC=(docker run --rm --network none -v "$ARCHIVE":/b/archive.age:ro -v "$ID":/b/key:ro)
   echo "Vérification complète de l'archive (déchiffrement et empreintes)…"
   "${BC[@]}" "$APP_IMG" node --no-warnings server/dist/backupcheck.js verify --identity /b/key /b/archive.age \
     || { echo "L'archive ne se vérifie pas (mauvaise clé, fichier abîmé, ou image trop ancienne). Rien n'a été changé." >&2; exit 1; }
 else
-  tar xf "$ARCHIVE" -C "$WORK"
+  PF=""
+  if [ "$CRYPT" = openssl ]; then
+    PF="$(setting SKLUBOT_BACKUP_PASSPHRASE_FILE)"
+    if [ -n "$PF" ]; then [ -r "$PF" ] || { echo "Fichier de phrase de passe illisible : $PF. Rien n'a été changé." >&2; exit 1; }
+    else [ -t 0 ] || { echo "Archive chiffrée : indique le fichier de la phrase de passe avec SKLUBOT_BACKUP_PASSPHRASE_FILE=<fichier>." >&2; exit 1; }; fi
+  fi
+  if [ -n "$CRYPT" ]; then
+    echo "Déchiffrement et vérification de l'archive…"
+    open_archive 2>"$WORK/.erreur" | tar xf - -C "$WORK" 2>/dev/null || {
+      case "$CRYPT" in
+        age) echo "L'archive ne s'ouvre pas : ce n'est pas la clé privée age de cette sauvegarde, ou le fichier est abîmé (ou incomplet)." >&2 ;;
+        openssl) echo "L'archive ne s'ouvre pas : ce n'est pas la phrase de passe de cette sauvegarde, ou le fichier est abîmé (ou incomplet)." >&2 ;;
+      esac
+      echo "Rien n'a été changé. (Détail : $(tail -n1 "$WORK/.erreur" 2>/dev/null | cut -c1-200))" >&2; exit 1; }
+    rm -f "$WORK/.erreur"
+    [ -f "$WORK/SHA256SUMS" ] || { echo "Cette archive chiffrée n'a pas ses empreintes : elle est incomplète. Rien n'a été changé." >&2; exit 1; }
+  else
+    tar xf "$ARCHIVE" -C "$WORK"
+  fi
   [ -f "$WORK/data.tar.gz" ] || { echo "Cette archive n'est pas une sauvegarde Sklubot." >&2; exit 1; }
   if [ -f "$WORK/SHA256SUMS" ]; then
     (cd "$WORK" && sha256sum --quiet -c SHA256SUMS) || { echo "Les empreintes de l'archive ne correspondent pas (fichier abîmé ?). Rien n'a été changé." >&2; exit 1; }
@@ -136,11 +169,12 @@ PHASE=replace
 if [ "$VPS" = 1 ]; then "${COMPOSE[@]}" stop sklubot >/dev/null 2>&1 || true; fi
 [ -z "$COMPUTERS" ] || docker rm -f $COMPUTERS >/dev/null
 docker volume create "$VOL" >/dev/null
+# server.lock (dans les archives d'avant) : le verrou du serveur sauvegardé, qui ferait refuser le démarrage de celui-ci.
 if [ "$AUTO" = 1 ]; then
   mkdir -p "$WORK/meta"
-  "${BC[@]}" -v "$VOL":/data -v "$WORK/meta":/meta "$APP_IMG" sh -c 'find /data -mindepth 1 -delete && node --no-warnings server/dist/backupcheck.js extract --identity /b/key /b/archive.age /data --meta /meta' >/dev/null
+  "${BC[@]}" -v "$VOL":/data -v "$WORK/meta":/meta "$APP_IMG" sh -c 'find /data -mindepth 1 -delete && node --no-warnings server/dist/backupcheck.js extract --identity /b/key /b/archive.age /data --meta /meta && rm -f /data/server.lock*' >/dev/null
 else
-  docker run --rm --network none -v "$VOL":/data -v "$WORK":/b "$IMG" sh -c 'find /data -mindepth 1 -delete && tar xzf /b/data.tar.gz -C /data && if [ -f /b/db.sqlite ]; then cp /b/db.sqlite "/data/$1"; fi' sh "$DBREL"
+  docker run --rm --network none -v "$VOL":/data -v "$WORK":/b "$IMG" sh -c 'find /data -mindepth 1 -delete && tar xzf /b/data.tar.gz -C /data && if [ -f /b/db.sqlite ]; then cp /b/db.sqlite "/data/$1"; fi && rm -f /data/server.lock*' sh "$DBREL"
   for v in $HOMES; do
     docker volume create "$v" >/dev/null
     docker run --rm --network none -v "$v":/h -v "$WORK/homes":/b "$IMG" sh -c 'find /h -mindepth 1 -delete && tar xzf "/b/$1.tar.gz" -C /h' sh "$v"
@@ -158,8 +192,14 @@ else
   echo "Restauration terminée depuis $ARCHIVE."
   if [ -f "$WORK/secrets.env.age" ] || [ -f "$WORK/secrets.env.enc" ]; then
     echo "Les secrets de cette sauvegarde sont chiffrés dans l'archive. Pour les relire (et remettre SKLUBOT_SESSION_SECRET dans .env) :"
-    if [ -f "$WORK/secrets.env.age" ]; then echo "  tar xOf \"$ARCHIVE\" ./secrets.env.age | age -d -i <ta-clé-privée-age>"; fi
-    if [ -f "$WORK/secrets.env.enc" ]; then echo "  tar xOf \"$ARCHIVE\" ./secrets.env.enc | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<fichier-phrase>"; fi
+    DEC_AGE="age -d -i <ta-clé-privée-age>"; DEC_ENC="openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<fichier-phrase>"
+    case "$CRYPT" in
+      age) FIRST="$DEC_AGE \"$ARCHIVE\" | tar xOf -" ;;
+      openssl) FIRST="$DEC_ENC -in \"$ARCHIVE\" | tar xOf -" ;;
+      *) FIRST="tar xOf \"$ARCHIVE\"" ;;
+    esac
+    if [ -f "$WORK/secrets.env.age" ]; then echo "  $FIRST ./secrets.env.age | $DEC_AGE"; fi
+    if [ -f "$WORK/secrets.env.enc" ]; then echo "  $FIRST ./secrets.env.enc | $DEC_ENC"; fi
   fi
 fi
 if [ -n "$ASIDE" ]; then

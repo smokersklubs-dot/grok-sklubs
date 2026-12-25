@@ -1,6 +1,7 @@
 # SKLUBOT — état du moteur cognitif et priorités de qualification
 
 **État établi le 8 décembre 2026 par lecture du code.**
+**Mise à jour datée du 16 décembre 2026 (main `e725fc7a`) : voir la [section 7](#7-mise-à-jour-du-16-décembre-2026).**
 Base auditée : [`63575ce07f8e13acdcb8da230af94e961471172c`](https://github.com/smokersklubs-dot/grok-sklubs/commit/63575ce07f8e13acdcb8da230af94e961471172c).
 Cette passation décrit le comportement de l'assistant, sa méthode, sa mémoire et sa supervision.
 Elle ne constitue ni une nouvelle exécution de modèle ni une comparaison avec Grok Bot.
@@ -205,3 +206,76 @@ Ce document ne change aucun comportement d'exécution et ne ferme aucune lacune 
 Il ne revendique aucune nouvelle mission réelle, comparaison de modèles ou équivalence à Grok Bot.
 Les mécanismes existants doivent être conservés et les améliorations livrées sur des changements examinables.
 Le prochain résultat attendu est une qualification comportementale traçable, reliée au code qui l'a produite.
+
+## 7. Mise à jour du 16 décembre 2026
+
+Les sections 1 à 6 restent l'état établi le 8 décembre sur `63575ce0`. Cette section ajoute l'état de `main`
+au commit [`e725fc7a`](https://github.com/smokersklubs-dot/grok-sklubs/commit/e725fc7a281460e32a9c04e74f69393aeaded65b),
+sans modifier le code ni relancer de campagne.
+Référence de sortie : [audit du 16/12](../release/AUDIT-SORTIE-2026-12-16.md).
+
+**Ce qui a changé.** La [PR #217](https://github.com/smokersklubs-dot/grok-sklubs/pull/217)
+« Cognitive Final Release — P0 behavior, evidence and autonomous completion hardening » a été fusionnée le 15/12
+(commit de fusion [`3f1682e5`](https://github.com/smokersklubs-dot/grok-sklubs/commit/3f1682e59898b631145171ca55f27b8628727232),
+vérifié par `gh pr view 217 --json state,mergeCommit`). Elle modifie 37 fichiers, dont `conversationrules.ts`, `prompt.ts`,
+`goals.ts`, `goalcriteria.ts`, `endcheck.ts`, `claims.ts`, `receipt.ts`, `autocontinue.ts`, `mission-supervisor.ts`,
+et ajoute des tests dans les suites existantes (`bot-behaviour`, `dsbot-claims`, `loop-plus`, `wave6-loop`,
+`turn-control`, `mission-supervisor`, `research-cognitive-evidence`).
+
+**Preuve d'exécution sur `e725fc7a`.** [CI `ci` réussie](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666) :
+`npm run test:intelligence` 112/112 ; job `server` 3 741 tests, 3 737 réussis, 0 échec, 4 ignorés
+(Godot et runtimes 3D absents, aucun test cognitif ignoré). Ces tests utilisent des réponses de modèle scriptées
+et des contrôles déterministes.
+
+| Lacune | État au 16/12 | Preuve | Ce qui manque |
+|---|---|---|---|
+| C01 — consignes de méthode | PASS_LOCAL | #217 (`conversationrules.ts`, `prompt.ts`), `bot-behaviour.test.ts` vert dans la CI ci-dessus | Observation avec un modèle réel |
+| C02 — demande complète sur plusieurs échanges | PASS_LOCAL | #217 (`goals.ts`, `planmode.ts`, `loop.ts`), `wave6-loop` et `loop-plus` verts | Missions réelles multi-échanges |
+| C03 — fin vérifiée par la mission et ses preuves | PASS_LOCAL | #217 (`endcheck.ts`, `goalcriteria.ts`, `receipt.ts`), `loop-plus` et `turn-control` verts | Vérification sémantique des livrables, modèle réel |
+| C04 — confirmé, contredit, non vérifiable | PASS_LOCAL | #217 (`claims.ts`, `researchevidence.ts`), `dsbot-claims` et `research-cognitive-evidence` verts | Recherche réelle multi-sources |
+| C05 à C09 | Partiel | #217 touche `autocontinue.ts` (C05) et `mission-supervisor.ts` (C08) ; C06, C07 et C09 n'ont pas de nouvelle preuve dans cette mise à jour | Qualification complète hors ligne puis réelle |
+| Validation avec un modèle réel | REMAINING | Aucun rapport de campagne réelle sur `e725fc7a` | Budget et environnement autorisés ([audit](../release/AUDIT-SORTIE-2026-12-16.md), section A6) |
+| Comparaison avec Grok Bot | REMAINING | Aucune | Comparatif reproductible dans les mêmes conditions |
+
+PASS_LOCAL ne veut dire ni « validé avec un modèle réel » ni « comparé à Grok Bot ». Une réponse scriptée valide
+le harnais, pas le modèle (section 5). Le résultat de la CI reste attaché à `e725fc7a` et ne valide pas un commit ultérieur.
+
+## 8. Plan apprentissage, direction et travail — 20 décembre 2026
+
+Demande du propriétaire : « Fait les 10 chantiers ». Branche `claude/apprentissage-10`, construite sur la PR #359.
+Niveau atteint : **codé et testé hors ligne** (`server/test/apprentissage-10.test.ts`, données fictives).
+Rien n'est encore **validé avec un modèle réel** ni **comparé à Grok Bot**.
+
+| # | Chantier | Ce qui est codé | Où |
+|---|---|---|---|
+| 1 | Mesure avant/après | `--save`, `--history`, `--compare` ; chaque mesure garde sa date et son commit | `server/eval/history.ts`, `run.ts` |
+| 2 | Leçon après résultat vérifié | une mission terminée (avec preuve) ou ratée laisse une leçon liée à ses preuves ; champ `lesson` de `mission_update` | `agent/worklessons.ts`, `agent/missiontools.ts` |
+| 3 | Validation des leçons | statut proposée / validée / refusée ; une leçon refusée n'est plus jamais montrée au bot ; une leçon non validée est présentée comme un fait passé, pas une méthode | `PATCH /work-lessons/:id`, `agent/workrecall.ts` |
+| 4 | Petite bibliothèque de méthodes | 20 méthodes propres au plus par bot (archivées à part) ; au-delà, améliorer ou retirer | `skillhealth.ts` `MAX_BOT_SKILLS`, `agent/skilltools.ts` |
+| 5 | Révision sur échec | après 2 échecs depuis la dernière version, `skill_read` montre les échecs réels et demande la réécriture ; l'ancienne version reste restaurable | `skillhealth.ts` `revisionNote` |
+| 6 | Instructions du propriétaire | `self_update` demande l'accord avant de retirer une ligne des instructions | `agent/tools-team.ts` `removedLines` |
+| 7 | Restaurer une version | liste et restauration des versions des réglages ; la restauration est elle-même gardée | `GET /bots/:id/revisions`, `POST …/restore` |
+| 8 | Routines | une exécution planifiée après un échec reçoit la cause de cet échec | `scheduler.ts` `lastFailureLesson` |
+| 9 | Onglet « Intelligence et évolution » | leçons (valider / refuser), méthodes (« à revoir »), versions (restaurer) | `evolution.ts`, `web/src/components/BotEvolution.tsx` |
+| 10 | Validation réelle et Grok Bot | `--live --repeat 3` (stabilité) et `--import-grok … --against …` (rapport côte à côte) | `server/eval/history.ts` |
+
+Limites : la révision d'une méthode est demandée au bot, pas imposée par une mesure automatique ; le banc
+« avec / sans » existant (`/skills/:id/bench`) reste l'outil de comparaison d'une méthode. Le chantier 10 demande un
+déploiement en préproduction de cette branche et une clé de bot d'évaluation : la campagne réelle n'a pas été lancée.
+
+## 9. Promesses prouvées (20/12/2026)
+
+Idée reprise de Rattle (anthropics/rattle : une fonction déclare ce qu'elle garantit et le compilateur refuse tant que la
+preuve manque). Idée seulement : aucun code, aucune dépendance reprise.
+
+| Élément | Où | État |
+|---|---|---|
+| Promesses d'une mission (10 au plus, sans doublon), écrites par le propriétaire ou le bot | `server/src/missionpromises.ts`, `POST /missions` (`promises`), `POST/DELETE /missions/:id/promises` | codé, testé hors ligne |
+| Le bot rattache une preuve à chaque promesse (`mission_update` `keep`) ; une preuve qui n'existe pas est refusée | `server/src/agent/missiontools.ts` | codé, testé hors ligne |
+| « done » refusé tant qu'une promesse n'a pas de preuve qui tient **au moment de la clôture** (une preuve supprimée ne compte plus) | `missiontools.ts`, `missionproof.ts` | codé, testé hors ligne |
+| Les promesses sont dans la consigne de lancement du bot | `server/src/missionbrief.ts` | codé, testé hors ligne |
+| Section « Promesses » de la page Mission (tenue / à prouver, ajout, retrait si non tenue) | `web/src/components/MissionPromises.tsx` | codé, vu en capture avec données fictives |
+
+Limites : le contrôle prouve l'existence et la provenance d'une preuve (fichier, page, création, exécution), pas que son
+contenu tient la promesse ; c'est au propriétaire d'en juger. Le propriétaire, lui, peut toujours clore une mission.
+Pas validé avec un modèle réel, pas comparé à Grok Bot. Tests : `server/test/promesses-prouvees.test.ts` (4).

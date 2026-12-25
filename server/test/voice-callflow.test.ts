@@ -46,7 +46,21 @@ function harness(heard: string[], opts: { busy?: boolean; decide?: boolean } = {
 test("clear yes / no only: polite words allowed, anything ambiguous is not an answer", () => {
   for (const y of ["oui", "Oui !", "oui merci", "Oui, vas-y.", "yes please", "je confirme"]) assert.equal(clearYesNo(y), "yes", y);
   for (const n of ["non", "Non merci.", "non, pas maintenant", "no thanks", "laisse tomber"]) assert.equal(clearYesNo(n), "no", n);
-  for (const x of ["oui mais attends", "non enfin oui", "peut-être", "ouais bof je sais pas trop en fait", "", "oui non"]) assert.equal(clearYesNo(x), null, x);
+  for (const x of ["oui mais attends", "non enfin oui", "peut-être", "ouais bof je sais pas trop en fait", "", "oui non", "Oui, 2000", "Oui, ２", "Non 1", "Oui, 三", "yes 5%", "yes ?", "是的，五十"]) assert.equal(clearYesNo(x), null, x);
+});
+
+test("a correction disables voice approval of the old card and preserves the new amount", async () => {
+  assert.equal(clearYesNo("是的。"), "yes");
+  assert.equal(clearYesNo("不同意"), "no");
+  const h = harness(["Oui, 2000", "oui"]);
+  h.s.approvalAsked("apr_qty", "Créer un fichier pour 1000 unités", true);
+  await h.s.idle();
+  h.speakUtterance();
+  await until(() => h.submitted.length, "correction forwarded");
+  assert.equal(h.submitted[0], "Oui, 2000");
+  h.speakUtterance();
+  await until(() => h.submitted.length === 2, "subsequent words are not the old approval");
+  assert.deepEqual(h.decided, []);
 });
 
 test("voice approval never for the floor, a payment, a deletion, a private card, or someone else than the owner", () => {
@@ -97,6 +111,23 @@ test("a floor card is announced but never answered by voice; a long sentence whi
   m.s.approvalAsked("apr_3", "Ouvrir le site", true);
   await m.s.idle();
   assert.match(m.spoken[0], /se valide à l'écran/);
+});
+
+test("a question card: the next words are its answer, sent to the bot, and the call speaks up again while it works", async () => {
+  const h = harness(["oui"]);
+  h.s.questionAsked("q_1", "On part sur le **format court** ?", false);
+  await h.s.idle();
+  assert.equal(h.spoken[0], "J'ai une question : On part sur le format court ? Réponds-moi, ou choisis à l'écran.");
+  h.speakUtterance();
+  await until(() => h.submitted.length, "the answer reaches the bot");
+  assert.deepEqual([h.submitted, h.decided], [["oui"], []], "a question is never an approval");
+  h.s.tick(Date.now() + ACK_AFTER_MS + 50);
+  await h.s.idle();
+  assert.match(h.spoken[1], /je regarde|m'en occupe|un instant/i, "the question no longer holds the line");
+  // An approval that waits keeps the line: its « oui » cannot be taken by a question that came meanwhile.
+  h.s.approvalAsked("apr_q", "Ouvrir le site", true);
+  h.s.questionAsked("q_2", "Autre chose ?", false);
+  assert.equal(h.s.approval?.id, "apr_q");
 });
 
 test("an acknowledgement when the bot is slow to answer, then « je travaille encore » every 30 s, never while a card waits", async () => {

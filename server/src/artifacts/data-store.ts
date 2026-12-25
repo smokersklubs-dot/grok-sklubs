@@ -214,3 +214,26 @@ export function exportRecords(db: DatabaseSync, page: string, principal: string,
   }
   return out;
 }
+
+/**
+ * ART-11: after an update of an app's code, the collections that hold saved entries (anyone's, any scope) but that the
+ * new code no longer names as a string ('quotes', "quotes" or `quotes`). Saved data outlives the code, so such a
+ * collection is most likely renamed or dropped by mistake: the app would look empty although nothing is lost.
+ */
+export function orphanedCollections(db: DatabaseSync, page: string, texts: string[]): { name: string; count: number }[] {
+  let rows: { name: string; count: number }[];
+  try {
+    rows = db.prepare("SELECT collection AS name, count(*) AS count FROM artifact_records WHERE page=? GROUP BY collection ORDER BY collection")
+      .all(page).map(r => ({ name: String(r.name), count: Number(r.count) }));
+  } catch { return []; } // no records table yet: nothing saved, nothing to check
+  const named = (name: string) => texts.some(t => t.includes(`'${name}'`) || t.includes(`"${name}"`) || t.includes("`" + name + "`"));
+  return rows.filter(r => !named(r.name));
+}
+
+/** The sentence added to an update's result when orphanedCollections finds some (empty otherwise). */
+export function savedDataNote(db: DatabaseSync, page: string, texts: string[]): string {
+  const orphans = orphanedCollections(db, page, texts);
+  if (!orphans.length) return "";
+  const one = orphans.length === 1;
+  return ` Saved data check: ${orphans.map((o) => `"${o.name}" (${o.count} saved ${o.count === 1 ? "entry" : "entries"})`).join(", ")} still ${one ? "holds" : "hold"} data, but the new code no longer names ${one ? "it" : "them"}. Nothing was deleted; if you renamed a collection, read the old one too (or move its entries after a user action), otherwise the app will look empty.`;
+}

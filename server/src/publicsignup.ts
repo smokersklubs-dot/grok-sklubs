@@ -26,6 +26,9 @@
  *    relay and screen sockets refuse it too; its first bot is only created once the address is proven (first_bot,
  *    migration 14). Google sign-in counts as verified (googlelogin.ts requires `email_verified`). Accounts that existed
  *    before migration 13, and the owner (the oldest account), are never held.
+ *  - An address proven without the account's password (Google, sign-in link, forgotten password) makes a held account
+ *    start from that proof: whatever was set on it before is withdrawn (claimAddress). A confirmation link asks for the
+ *    account's session or its password (accountUseRefused).
  *  - Without SMTP the server cannot send the link: password sign-ups (other than the very first account) are refused
  *    with a clear message ("utilise Continuer avec Google"); Google sign-ups still work. The Sentinelle raises it.
  *  - An account still unverified UNVERIFIED_ACCOUNT_TTL_HOURS (default 5) after its creation is deleted by the
@@ -35,19 +38,24 @@
  *    (teamfile.ts: careful autonomy, draft skills, paused routines, the account's default model) within the plan's room.
  */
 import { randomUUID } from "node:crypto"; import { localize } from "./lang/index.js"; import { isLocale } from "./clientshared/locales.js"; import { byLocale } from "./lang/index.js";
+import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
-import { linkMailHtml, mailConfigured, sendSystemMail } from "./accountmail.js";
-import { originAllowed } from "./auth.js";
+import { getCookie } from "hono/cookie";
+import { linkMailHtml, mailConfigured, mailedTo, sendSystemMail } from "./accountmail.js";
+import { originAllowed, SESSION_COOKIE, userForToken, verifyPasswordAsync } from "./auth.js";
 import { config } from "./config.js";
 import { creditPacks, paymentsOn } from "./credits.js";
 import { q } from "./db.js";
+import { NO_PASSWORD_PREFIX } from "./googlelogin.js";
 import { HostedError, hostedMode, hostedSettings, isPlanLimit, planLimitError, planRoom, plans } from "./hosted.js";
 import { pickLocale, tr } from "./i18n.js";
 import { ideasFromSubjects } from "./ideas.js";
-import { freeMax } from "./freecomputers.js";
+import { offerFacts } from "./publicoffer.js";
+import { freeComputerMode } from "./freecomputers.js";
 import { guardedFetch } from "./net.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users, type BotRecord, type UserRecord } from "./store.js";
+import { noteBrowserTimezone } from "./agent/turnstamp.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { commitTeamFile, previewTeamFile, templateList } from "./teamfile.js";
 
@@ -88,6 +96,9 @@ const FR: Record<string, string> = {
   "Confirm your e-mail address to use Sklubot: open the link we sent to {email}.": "Confirme ton adresse e-mail pour utiliser Sklubot : ouvre le lien envoyé à {email}.",
   "Sign-ups by e-mail are closed until this server's e-mails are set up — use “Continue with Google”.":
     "Les inscriptions par e-mail sont fermées tant que les e-mails du serveur ne sont pas réglés — utilise « Continuer avec Google ».",
+  "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.":
+    "Ce navigateur n'est pas connecté à ce compte. Tape le mot de passe du compte pour confirmer. Si tu n'as rien demandé, ferme cette page : rien ne change.",
+  "The password is wrong.": "Le mot de passe est faux.",
 };
 const m = (loc: Locale | undefined, english: string, vars: Record<string, string | number> = {}) =>
   localize(loc, english, FR).replace(/\{(\w+)\}/g, (_x, k) => String(vars[k] ?? ""));
@@ -244,8 +255,8 @@ function sendVerification(user: UserRecord) {
   setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text, linkMailHtml(mail.text, link, "verify", user.locale)).catch((err) => console.error(`[account-mail] verification e-mail not sent: ${(err as Error).message}`)); });
 }
 
-interface Flags { email_verify_pending: number; onboarding_pending: number; push_prompt: string }
-const flagsOf = (userId: string) => q.get<Flags>("SELECT email_verify_pending, onboarding_pending, push_prompt FROM users WHERE id = ?", userId);
+interface Flags { email_verify_pending: number; email_verified_at: number | null; onboarding_pending: number; push_prompt: string }
+const flagsOf = (userId: string) => q.get<Flags>("SELECT email_verify_pending, email_verified_at, onboarding_pending, push_prompt FROM users WHERE id = ?", userId);
 /**
  * Whether this account is held until its address is confirmed: verification applies on this server, the account is
  * pending, and it is not the owner. Read on every signed-in request (routes.ts's session middleware).
@@ -275,7 +286,7 @@ const EMAIL_GATE_ALLOWED: { method: string; path: RegExp }[] = [
 ];
 /** Whether a held account may call this route (`path` with or without the /api prefix). */
 export function emailGateAllows(method: string, path: string): boolean {
-  const p = path.replace(/^\/api(?=\/)/, "").replace(/\/+$/, "") || "/";
+  const p = path.replace(/^\/api(?=\/)/, "").replace(/(?<!\/)\/+$/, "") || "/";
   const m = method === "HEAD" ? "GET" : method;
   return EMAIL_GATE_ALLOWED.some((r) => (r.method === "*" || r.method === m) && r.path.test(p));
 }
@@ -289,6 +300,51 @@ export function accountFlags(userId: string): { emailUnverified?: true; emailVer
   const held = emailGateBlocks(userId);
   return { ...(held ? { emailUnverified: true as const, emailVerifyDeadline: verifyDeadline(userId) ?? undefined } : {}), ...(f?.onboarding_pending === 1 ? { onboarding: true as const } : {}), ...(f?.push_prompt === "later" ? { pushPrompt: "later" as const } : {}) };
 }
+/** Everything that opens an account, or could move it to another address, besides its password. */
+const WAYS_IN = ["sessions", "login_challenges", "password_resets", "sign_in_links", "email_changes", "email_verifications", "two_factor", "two_factor_recovery",
+  "passkeys", "passkey_challenges", "passkey_proofs", "google_identities", "known_devices"];
+/** users.email_verified_at of an account in use whose current address was given without a proof. */
+const UNPROVEN = 0;
+/**
+ * The address changed without a proof (a server that sends no e-mail, accountmail.ts): where addresses must be proven,
+ * the account goes on as before, and goes to the person who proves that address later (claimAddress).
+ */
+export function addressUnproven(userId: string) {
+  if (verificationWanted()) q.run("UPDATE users SET email_verified_at = ? WHERE id = ?", UNPROVEN, userId);
+}
+/**
+ * The address has just been proven by its holder, without the account's password (Google, a sign-in link, a forgotten-
+ * password link). An account still waiting for that proof was opened by someone who had not given it: the password and
+ * every other way in set before are withdrawn, and the account goes to the person who proved the address. An account
+ * confirmed earlier keeps everything. True when the account was still waiting. Call it before opening the session.
+ */
+export function claimAddress(userId: string, how: string): boolean {
+  const f = flagsOf(userId);
+  const waiting = (f?.email_verify_pending === 1 || f?.email_verified_at === UNPROVEN) && ownerIdOf() !== userId;
+  if (waiting) {
+    q.tx(() => {
+      q.run("UPDATE users SET pass_hash = ? WHERE id = ?", NO_PASSWORD_PREFIX + randomBytes(32).toString("base64url"), userId);
+      for (const table of WAYS_IN) q.run(`DELETE FROM ${table} WHERE user_id = ?`, userId);
+    });
+    audit(userId, "account", `E-mail address proven (${how}): the password and the sign-ins set before are withdrawn`);
+  }
+  markVerified(userId);
+  return waiting;
+}
+
+/**
+ * A confirmation link says that the address answers, not that the person who opened it uses the account. Null when they
+ * do — this browser is signed in to it, or its password is given — else the answer to send (code "confirm_password":
+ * the page asks for the password). The link is not used up meanwhile.
+ */
+export async function accountUseRefused(c: Context, user: UserRecord, password: unknown, loc: Locale, throttle: PublicSignupDeps["throttle"]): Promise<Response | null> {
+  if (userForToken(getCookie(c, SESSION_COOKIE))?.id === user.id) return null;
+  const typed = typeof password === "string" ? password.slice(0, 1024) : "";
+  if (!typed) return c.json({ error: m(loc, "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes."), code: "confirm_password" }, 403);
+  throttle(`confirm-pw:${user.id}`, 10);
+  return (await verifyPasswordAsync(typed, user.passHash)) ? null : c.json({ error: m(loc, "The password is wrong."), code: "confirm_password" }, 401);
+}
+
 /** The address is proven (link opened, a sign-in with Google, a confirmed change of address): the account is let in. */
 export function markVerified(userId: string) {
   q.run("UPDATE users SET email_verify_pending = 0, email_verified_at = ? WHERE id = ?", now(), userId);
@@ -386,12 +442,13 @@ export function registerPublicSignupPublic(api: Hono<any>, d: PublicSignupDeps) 
     const loc = pickLocale(c.req.query("locale"), c.req.header("accept-language"));
     const templates = templateList().filter((t) => !t.fromServer).map((t) => ({ id: t.id, title: t.title, description: t.description, icon: t.icon, category: t.category, bots: t.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })) }));
     const hosted = hostedMode()
-      ? { plans: plans.offered(), credits: { packs: creditPacks(), payments: paymentsOn(), forSale: hostedSettings.get().creditsForSale }, trialDays: hostedSettings.get().trialDays, freeComputers: env("FREE_PLAN_COMPUTER").toLowerCase() === "personal" ? "personal" : freeMax() > 0 ? "pool" : "none", links: loc === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } }
+      ? { plans: plans.offered(), credits: { packs: creditPacks(), payments: paymentsOn(), forSale: hostedSettings.get().creditsForSale }, trialDays: hostedSettings.get().trialDays, ...offerFacts(), freeComputers: freeComputerMode(), links: loc === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } }
       : null;
     return c.json({ templates, hosted, verification: verificationActive(), turnstile: !!turnstileKeys() }, 200, { "cache-control": "public, max-age=300" });
   });
 
-  // The link of the verification e-mail. No session needed (it may be opened on another device); it signs nobody in.
+  // The link of the verification e-mail. It signs nobody in. In the browser that signed up it confirms at once; on
+  // another device it asks for the account's password (accountUseRefused).
   api.post("/auth/verify-email", async (c) => {
     const b = await bodyOf(c);
     const loc = pickLocale(b.locale, c.req.header("accept-language"));
@@ -401,9 +458,12 @@ export function registerPublicSignupPublic(api: Hono<any>, d: PublicSignupDeps) 
       const token = typeof b.token === "string" && b.token.length <= 200 ? b.token : "";
       const h = token ? sha256(token) : "";
       const row = h ? q.get<{ user_id: string; expires_at: number }>("SELECT user_id, expires_at FROM email_verifications WHERE token_hash = ?", h) : undefined;
-      if (row) q.run("DELETE FROM email_verifications WHERE token_hash = ?", h);
       const user = row && row.expires_at >= now() ? users.byId(row.user_id) : null;
-      if (!user) throw new PublicSignupError(400, "This link has expired or was already used. Sign in and ask for a new one.", "expired");
+      const refused = user ? await accountUseRefused(c, user, b.password, loc, d.throttle) : null;
+      if (refused) return refused;
+      // Single use: of two requests with the same link, one deletes it.
+      const used = Number(q.run("DELETE FROM email_verifications WHERE token_hash = ?", h).changes) === 1;
+      if (!user || !used) throw new PublicSignupError(400, "This link has expired or was already used. Sign in and ask for a new one.", "expired");
       markVerified(user.id);
       audit(user.id, "account", "E-mail address confirmed (verification link)");
       return c.json({ ok: true });
@@ -418,7 +478,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
     try {
       if (!emailGateBlocks(user.id)) return c.json({ ok: true, verified: true });
       if (!verificationActive()) throw new PublicSignupError(409, "This server cannot send e-mails, so there is nothing to confirm.", "no_mail");
-      deps?.throttle(`verify-resend:${user.id}`, 3);
+      deps?.throttle(mailedTo(user.email), 3);
       sendVerification(user);
       return c.json({ ok: true, verified: false, email: user.email });
     } catch (err) { return errorJson(c, err, user.locale); }
@@ -440,6 +500,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
 
   api.post("/onboarding/skip", (c) => {
     const user = c.get("user") as UserRecord;
+    noteBrowserTimezone(user.id, c.req.header("x-time-zone")); // the daily summary and the caps follow it from the first day
     q.run("UPDATE users SET onboarding_pending = 0 WHERE id = ?", user.id);
     return c.json({ ok: true });
   });
@@ -451,6 +512,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
    */
   api.post("/onboarding/commit", async (c) => {
     const user = c.get("user") as UserRecord;
+    noteBrowserTimezone(user.id, c.req.header("x-time-zone"));
     const b = await bodyOf(c);
     try {
       if (flagsOf(user.id)?.onboarding_pending !== 1) throw new PublicSignupError(409, "The first run is already done.", "done");

@@ -1,3 +1,4 @@
+import { brandSection } from "./brand-scope.js";
 /**
  * « Chantier » — the checks of an attempt (principle 5): exact checks run by code on the files a task delivered (counts,
  * sizes, fields, order, texts, image sizes), then the reviewer bot on the explicit criteria (meaning, visual quality). A
@@ -111,7 +112,8 @@ function runOne(x: Ctx, c: CodeCheck): Omit<CheckResult, "id" | "label" | "kind"
       const dir = join(p.dir, c.path);
       const inFolder = listFiles(p.bot.id, dir).filter((f) => !f.dir && /\.(md|markdown|txt|html?)$/i.test(f.name));
       const text = inFolder.length ? inFolder.slice(0, 20).map((f) => readLibraryFile(p.bot.id, join(dir, f.name)).toString("utf8")).join("\n") : readText(x, c, c.task);
-      const claims = checkClaims(text, facts.validated(x.c.userId), brandName(x.c.userId));
+      const sectionId = brandSection(p.bot);
+      const claims = checkClaims(text, facts.validated(x.c.userId, sectionId), brandName(x.c.userId, sectionId));
       const bad = claims.filter((k) => !k.supported);
       return { pass: bad.length === 0, actual: bad.length ? ct(loc, "{n} claim(s) not backed by a validated fact: {list}", { n: bad.length, list: bad.slice(0, 4).map((k) => `“${clip(k.text, 80)}”`).join(", ") }) : ct(loc, "{n} claim(s), all backed", { n: claims.length }), expected: ct(loc, "every claim backed by a validated fact") };
     }

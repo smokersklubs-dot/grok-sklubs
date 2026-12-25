@@ -54,7 +54,7 @@ const { api } = await import("../src/routes.js");
 const { initComputer } = await import("../src/computer.js");
 const { voiceUpgrade } = await import("../src/voice/session.js");
 const { RealtimeBridge, Upsampler, realtimeCost, realtimeKey } = await import("../src/voice/realtime.js");
-const { users } = await import("../src/store.js");
+const { bots, rows: rowStore, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 import type { TurnRequest, TurnResult } from "../src/llm/types.js";
@@ -217,6 +217,43 @@ test("a call over the real-time model: the key goes in the header, the request i
   assert.ok(tr.some((l) => l.role === "user" && l.text.includes("Paris")) && tr.some((l) => l.role === "assistant" && l.text === "Il fait beau."));
   const cost = q.get<{ c: number }>("SELECT SUM(cost_usd) AS c FROM usage WHERE user_id = ? AND model LIKE 'openai realtime%'", u.id)!.c;
   assert.ok(cost > 0, "the response's cost is in the account's usage");
+});
+
+test("a question card during a real-time call: the voice model gets it at once, and one that must be read is left to the screen", async () => {
+  registerProvider({
+    id: "asker", label: "Asker", models: ["t"], available: () => true,
+    async runTurn(): Promise<TurnResult> {
+      return { content: [{ type: "tool_use", id: "tu1", name: "ask_user", input: { question: "Pour quel jour ?", options: ["Lundi", "Mardi"] } }], stopReason: "tool_use", model: "t", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    },
+  });
+  const bot = (await call("POST", "/bots", { name: "Iris" })).json.bot as Bot;
+  await call("PATCH", `/bots/${bot.id}`, { model: "asker:t" });
+  const before = seen.length;
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/api/voice/${bot.id}`, { headers: { cookie, origin: `http://127.0.0.1:${PORT}` } });
+  const msgs: any[] = [];
+  ws.on("message", (d, bin) => { if (!bin) msgs.push(JSON.parse(String(d))); });
+  await new Promise((r) => ws.on("open", r));
+  ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang: "fr-FR" }));
+  await until(() => msgs.find((m) => m.type === "ready"), "ready");
+  await until(() => seen.length > before, "upstream opened");
+  const { events } = seen[before];
+  ws.send(Buffer.from(new Int16Array(320).buffer));
+  // The bot asks instead of answering: the delegated request ends with its question, it does not wait for the time limit.
+  const out = await until(() => events.find((e) => e.item?.type === "function_call_output"), "the question handed to the voice model");
+  assert.match(JSON.parse(out.item.output).answer, /Pour quel jour \?/);
+  assert.match(JSON.parse(out.item.output).answer, /Lundi.*Mardi/);
+  // No request waits any more: a card that must be read is only pointed at, once, without its words.
+  const notes = () => events.filter((e) => /^\[Note from the app/.test(e.item?.content?.[0]?.text ?? "")).map((e) => e.item.content[0].text as string);
+  await until(() => msgs.find((m) => m.type === "audio"), "the voice model spoke");
+  const card = { type: "question" as const, question: "Effacer la liste ?", options: ["Oui", "Non"], status: "pending" as const, irreversible: true };
+  const row = rowStore.append(bots.byId(bot.id)!, { kind: "card", card });
+  await until(() => notes().length, "the note");
+  assert.match(notes()[0], /question.*screen/);
+  assert.doesNotMatch(notes()[0], /Effacer/);
+  rowStore.rewrite(bots.byId(bot.id)!, row.generation, row.seq, { kind: "card", card });
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(notes().length, 1, "said once");
+  ws.send(JSON.stringify({ type: "bye" }));
 });
 
 test("realtime: completed arguments wait for success, then interrupted late responses cannot start tools", async () => {

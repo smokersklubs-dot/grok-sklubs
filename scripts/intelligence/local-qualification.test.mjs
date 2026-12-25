@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -110,7 +110,7 @@ test('local qualification requires explicit live scope and creates no account se
 test('Claude local plan does not load database, account settings or model credentials', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'eval-local-plan-'));
   try {
-    const { stdout } = await run(process.execPath, ['--import', join(root, 'node_modules/tsx/dist/loader.mjs'),
+    const { stdout } = await run(process.execPath, ['--import', pathToFileURL(join(root, 'node_modules/tsx/dist/loader.mjs')).href,
       join(root, 'scripts/intelligence/local-qualification.mjs'), 'plan', '--model', 'claude-code:sonnet', '--missions', 'file-create'],
     { cwd: dir, env: { ...process.env, DATA_DIR: join(dir, 'unexpected'), DB_PATH: join(dir, 'unexpected.db') } });
     assert.equal(JSON.parse(stdout).runtime, 'local-qualification');
@@ -140,7 +140,7 @@ for (const model of ['codex:fixture', 'claude-code:sonnet']) test(`setup creates
       assert.equal(process.env.DATA_DIR,before);
       console.log('LOCAL_QUALIFICATION_SETUP_OK');
     `;
-    const { stdout } = await run(process.execPath, ['--import', join(root, 'node_modules/tsx/dist/loader.mjs'), '--input-type=module', '-e', script],
+    const { stdout } = await run(process.execPath, ['--import', pathToFileURL(join(root, 'node_modules/tsx/dist/loader.mjs')).href, '--input-type=module', '-e', script],
       { cwd: dir, env: { ...process.env, DATA_DIR: join(dir, 'must-remain-absent'), DB_PATH: join(dir, 'must-remain-absent.db') } });
     assert.match(stdout, /LOCAL_QUALIFICATION_SETUP_OK/);
     assert.deepEqual(await readdir(dir), []);

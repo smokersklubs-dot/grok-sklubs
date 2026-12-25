@@ -1,5 +1,5 @@
 // Real end-to-end: the Design Studio against a REAL server (two accounts), through the real app shell.
-//   1. start the server:  DATA_DIR=<tmp> SESSION_SECRET=… NO_SCHEDULER=1 COMPUTER=browser PORT=8787 PUBLIC_URL=http://127.0.0.1:5199 npx tsx server/src/index.ts
+//   1. start the server:  DATA_DIR=<tmp> SESSION_SECRET=… NO_SCHEDULER=1 COMPUTER=browser PORT=8787 PUBLIC_URL=http://127.0.0.1:5199 node --import tsx server/src/index.ts
 //      with two accounts alice@example.test / bob@example.test (password <name>-password-12)
 //   2. node web/scripts/e2e-design-sync.mjs   (starts its own Vite dev server proxying /api to API_TARGET)
 import { createServer } from "vite";
@@ -27,7 +27,7 @@ const open = async (ctx) => { const p = await ctx.newPage(); await p.goto(`${bas
 const reached = async (ctx, did, v) => { for (let i = 0; i < 60; i++) { if ((await api(ctx, "GET", `/designs/${did}`)).json.design.version >= v) return; await new Promise((r) => setTimeout(r, 500)); } throw new Error(`design never reached version ${v}`); };
 const ds = (p) => p.locator('[data-testid="design-studio"]');
 const status = (p) => p.locator('[role=status].ds-chip').innerText();
-const waitSaved = (p) => p.waitForFunction(() => /Enregistré sur votre compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""), null, { timeout: 15000 });
+const waitSaved = (p) => p.waitForFunction(() => /Enregistré sur ton compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""), null, { timeout: 15000 });
 const api = async (ctx, method, path, data) => { const r = await ctx.request.fetch(`${base}/api${path}`, { method, data, headers: { origin: base } }); let j = null; try { j = await r.json(); } catch {} return { status: r.status(), json: j }; };
 try {
   const A = await session("alice"), B = await session("bob");
@@ -77,7 +77,7 @@ try {
   const cb = ds(tabA).locator('[data-testid="design-team"]').getByLabel("Boule test");
   await cb.waitFor(); await cb.click(); await tabA.waitForTimeout(800);
   check("ticking the companion grants it on this design only", JSON.stringify((await api(A, "GET", `/designs/${id}`)).json.design.bots) === JSON.stringify([botId]));
-  const helper = join(ROOT, "../server/e2e/design-botedit.mts"), run = (bid, did, v, n, c) => JSON.parse(execFileSync("npx", ["tsx", "e2e/design-botedit.mts", bid, did, String(v), n, ...(c ? [c] : [])], { cwd: join(ROOT, "../server"), env: process.env, encoding: "utf8" }).trim().split("\n").pop());
+  const helper = join(ROOT, "../server/e2e/design-botedit.mts"), run = (bid, did, v, n, c) => JSON.parse(execFileSync(process.execPath, ["--import", "tsx", helper, bid, did, String(v), n, ...(c ? [c] : [])], { cwd: join(ROOT, "../server"), env: process.env, encoding: "utf8" }).trim().split("\n").pop());
   const v0 = (await api(A, "GET", `/designs/${id}`)).json.design.version;
   const ok = run(botId, id, v0, "Par le compagnon");
   check("companion tool edits the shared design", !ok.isError, ok.content);
@@ -196,6 +196,29 @@ try {
   check("server: 2 pages, the companion's layer has effects and animation, marked as companion-made", bd.doc.pages?.length === 1 && bd.doc.pages[0].layers[0].anim?.kind === "pop" && bd.doc.pages[0].layers[0].shadow.blur === 8 && bd.doc.pages[0].layers[0].provenance?.source === "bot");
   await tabA.screenshot({ path: join(OUT, "design-sync-pages-companion.png") });
   await tabA.screenshot({ path: join(OUT, "design-sync-alice.png") });
+  // Switch sessions on one device without clearing its browser drafts. Keep Alice's original tab open too.
+  await tabA.waitForFunction(() => Object.keys(localStorage).some((key) =>
+    key.startsWith("sklubot.offline.v1.canvix.user.") && JSON.parse(localStorage.getItem(key) || "null")?.layers?.length > 0
+  ));
+  await A.clearCookies();
+  await A.addCookies(await B.cookies());
+  const bob = await open(A);
+  await bob.waitForFunction(() => /Brouillon local|Enregistré sur ton compte/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""));
+  check("switching accounts in the same browser never opens Alice's local draft for Bob", await bob.locator(".ds-layers li:not(.ds-empty)").count() === 0);
+  await bob.waitForTimeout(2000); // longer than the autosave delay
+  check("Alice's local draft was not uploaded to Bob", (await api(B, "GET", "/designs")).json.designs.length === 0);
+  await ds(bob).getByRole("button", { name: "Rectangle" }).first().click();
+  await waitSaved(bob);
+  const bobDesign = (await api(B, "GET", "/designs")).json.designs[0];
+  await bob.waitForTimeout(2800); // allow two autosave cycles without input
+  const bobStored = (await api(B, "GET", `/designs/${bobDesign.id}`)).json.design;
+  check("an untitled design is saved once while idle", bobStored.doc.layers.length === 1 && bobStored.version === 1 && bobStored.title === "Sans titre", `version ${bobStored.version}, ${bobStored.doc.layers.length} layers`);
+  const staleSave = tabA.waitForResponse((response) =>
+    response.request().method() === "PUT" && response.url() === `${base}/api/designs/${pd.id}`
+  );
+  await ds(tabA).getByRole("button", { name: "Rectangle" }).first().click();
+  const refused = await staleSave;
+  check("an old tab cannot save after the browser account changes", refused.status() === 409 && (await refused.json()).code === "account_changed");
 } finally { await browser.close(); await server.close(); }
 const failed = results.filter((r) => !r.ok); console.log(`\n${results.length - failed.length}/${results.length} passed`);
 writeFileSync(join(OUT, "design-sync-e2e-results.json"), JSON.stringify({ date: new Date().toISOString(), results }, null, 1));

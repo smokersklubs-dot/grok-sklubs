@@ -154,7 +154,7 @@ export function StepGroup({ rows, live }: { rows: Row[]; live: boolean }) {
     <View style={styles.steps}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${t.n("count.step", count)}. ${label}`} onPress={() => { tap(); setOpen(!open); }} style={[styles.stepsHead, { backgroundColor: c.surface2, borderColor: c.border }]}>
         {live ? <ActivityIndicator size="small" color={c.text2} /> : waiting ? <Icon name="clock" size={16} color={c.warn} /> : <Icon name={problem ? "alert" : "check"} size={16} color={problem ? c.warn : c.ok} />}
-        <Text numberOfLines={1} style={{ color: c.text2, flex: 1, fontSize: 14 }}>{live || waiting ? label : t("work.summary", { steps: t.n("count.step", count) })}</Text>
+        <Text numberOfLines={1} style={{ color: c.text2, flex: 1, fontSize: 14 }}>{live || waiting ? label || t("activity.working") : t("work.summary", { steps: t.n("count.step", count) })}</Text>
         <Icon name={open ? "down" : "chevron"} size={16} color={c.text3} />
       </Pressable>
       {open && (

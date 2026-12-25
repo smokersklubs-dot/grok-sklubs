@@ -92,6 +92,21 @@ test("L1: X-Forwarded-For is only believed from the reverse proxy's own address"
   assert.equal(fromTrustedProxy("not an address"), false);
 });
 
+test("L1: behind Cloudflare the visitor is CF-Connecting-IP, never Cloudflare's shared edge", () => {
+  // Coolify's proxy appended Cloudflare's edge (162.158.0.0/15, 2606:4700::/32): the visitor is the header Cloudflare set.
+  assert.equal(clientAddress(true, "172.18.0.5", "162.158.10.20", "203.0.113.9"), "203.0.113.9");
+  assert.equal(clientAddress(true, "172.18.0.5", "2606:4700:10::1", "2001:db8::7"), "2001:db8::7");
+  assert.equal(clientAddress(true, "172.18.0.5", "162.158.10.20", "::ffff:203.0.113.9"), "203.0.113.9");
+  // Not from Cloudflare's edge: the header is the client's own claim and is ignored.
+  assert.equal(clientAddress(true, "172.18.0.5", "198.51.100.4", "1.2.3.4"), "198.51.100.4");
+  // From Cloudflare but without a usable header: the edge, as before.
+  assert.equal(clientAddress(true, "172.18.0.5", "162.158.10.20", "not an address"), "162.158.10.20");
+  assert.equal(clientAddress(true, "172.18.0.5", "162.158.10.20"), "162.158.10.20");
+  // Reaching the server directly or without TRUST_PROXY: never believed.
+  assert.equal(clientAddress(true, "81.2.69.160", "162.158.10.20", "1.2.3.4"), "81.2.69.160");
+  assert.equal(clientAddress(false, "172.18.0.5", "162.158.10.20", "1.2.3.4"), "172.18.0.5");
+});
+
 test("L2: sealed values use a full 16-byte tag; older values still open; a shortened tag is refused", () => {
   const sealed = seal("token-123");
   assert.equal(Buffer.from(sealed.split(".")[1], "base64").length, 16);
@@ -179,10 +194,11 @@ test("Info: the Codex tool's MCP token goes through a private file read by the w
   const { ENGINE_WRAPPER, SECRET_ENV_FILE, secretEnvFile } = await import("../src/agent/engine.js");
   const { execFileSync } = await import("node:child_process");
   const { existsSync, writeFileSync } = await import("node:fs");
-  const dir = mkdtempSync(path.join(tmpdir(), "sklubot-wrap-"));
-  const file = path.join(dir, "turn-secrets.env");
+  // Forward slashes: the wrapper is a shell script, and on a Windows host sh would read C:\Users\… as escapes.
+  const dir = mkdtempSync(path.join(tmpdir(), "sklubot-wrap-")).replace(/\\/g, "/");
+  const file = `${dir}/turn-secrets.env`;
   writeFileSync(file, secretEnvFile({ SKLUBOT_MCP_TOKEN: "abc123'quote" }), { mode: 0o600 });
-  const wrapper = ENGINE_WRAPPER.split(SECRET_ENV_FILE).join(file).replace("/tmp/sklubot-engine.pid", path.join(dir, "pid"));
+  const wrapper = ENGINE_WRAPPER.split(SECRET_ENV_FILE).join(file).replace("/tmp/sklubot-engine.pid", `${dir}/pid`);
   const out = execFileSync("sh", ["-c", wrapper, "sh", "sh", "-c", 'printf %s "$SKLUBOT_MCP_TOKEN"']).toString();
   assert.equal(out, "abc123'quote");
   assert.equal(existsSync(file), false, "the file is gone before the tool runs");

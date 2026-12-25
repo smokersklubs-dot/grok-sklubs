@@ -8,4 +8,6 @@
 export interface UsageFigures {
   inputTokens: number; outputTokens: number; turns: number; costUsd: number; unknownTokens: number; estimatedUsd: number;
   equivalentUsd: number; savedUsd: number; reasoningTokens: number; durationMs: number; noEquivalentTokens: number;
+  /** Tokens of free calls priced at a comparable model's public price (equivcost.ts pricedRate): an estimate. */
+  approxEquivalentTokens?: number;
 }

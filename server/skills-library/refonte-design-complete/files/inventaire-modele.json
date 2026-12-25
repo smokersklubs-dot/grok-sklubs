@@ -1,0 +1,37 @@
+{
+  "projet": "Exemple fictif : Atelier Lune (application de prise de rendez-vous)",
+  "statuts": ["a-dessiner", "dessine", "code", "exclu"],
+  "formats": ["ordinateur", "tablette", "telephone"],
+  "themes": ["jour", "nuit"],
+  "groupes": [
+    {
+      "id": "ACC",
+      "nom": "Accueil et tableaux de bord",
+      "elements": [
+        { "id": "ACC-accueil", "type": "page", "source": "src/pages/Home.tsx", "etats": ["normal", "vide", "chargement", "erreur"], "statut": "a-dessiner" },
+        { "id": "ACC-notifications", "type": "tiroir", "source": "src/components/Notifications.tsx", "etats": ["normal", "vide"], "statut": "a-dessiner" }
+      ]
+    },
+    {
+      "id": "RDV",
+      "nom": "Rendez-vous",
+      "elements": [
+        { "id": "RDV-liste", "type": "page", "source": "src/pages/Bookings.tsx", "etats": ["normal", "vide", "filtre-sans-resultat"], "statut": "a-dessiner" },
+        { "id": "RDV-detail", "type": "page", "source": "src/pages/Booking.tsx", "etats": ["normal", "annule"], "statut": "a-dessiner" },
+        { "id": "RDV-annuler", "type": "fenetre", "source": "src/components/CancelDialog.tsx", "etats": ["confirmation", "erreur"], "statut": "a-dessiner" }
+      ]
+    },
+    {
+      "id": "REG",
+      "nom": "Réglages",
+      "elements": [
+        { "id": "REG-compte", "type": "section", "source": "src/settings/Account.tsx", "etats": ["normal"], "statut": "a-dessiner" },
+        { "id": "REG-avance", "type": "section-repliee", "source": "src/settings/Advanced.tsx", "etats": ["replie", "deplie"], "statut": "a-dessiner" }
+      ]
+    }
+  ],
+  "exclus": [
+    { "id": "DEV-console", "raison": "écran réservé aux développeurs, hors périmètre fixé au cadrage" }
+  ],
+  "controle": "Compter les éléments par statut ; tout élément est « dessine », « code » ou « exclu » avec sa raison avant de dire que la refonte est complète."
+}

@@ -16,12 +16,13 @@ import { missionConfig } from "../routine-missions.js";
 import { conversationLanguageOf } from "./nodguidance.js";
 import { noteOwnReason } from "./stopreason.js";
 import { languageName } from "../clientshared/locales.js";
+import { stripLeakedReasoning } from "../llm/thinktags.js";
 import type { BotRecord } from "../store.js";
 
 export const ROUTINE_FRAME = [
   "Nobody is watching this run: never stop to ask a question. If you need the user, write the question in your report and finish everything else you can.",
-  "If the instruction has several steps, end with one line per step: \"Done:\", \"Blocked:\" (and why) or \"Skipped:\" (and why).",
-  "End with a short report and, when there is any, a line \"Not confirmed:\" with what you could not check.",
+  "If the instruction has several steps and you actually attempted them, end with one short line per attempted step: \"Done:\", \"Blocked:\" (and why) or \"Skipped:\" (and why) — in the user's language, client words only: no internal reasoning, no tool names, no system jargon.",
+  "Write the report for the client: only what was done, what changed, and what they must decide. If nothing changed and nothing needs them, call stay_quiet and write nothing at all — no restating the last known state, no \"I will check again\" line. Mention what you could not confirm only when it changes what they must do now, in one short line.",
   "If there is nothing new and nothing for the user, call stay_quiet: nothing is posted. A report that only says nothing changed since the last check counts as nothing new: do not write it, call stay_quiet.",
   "If the routine cannot be carried out, call routine_fail with the reason: the run then counts as failed, not done.",
   // R1: a tool listed only by name (tool_search's catalog) is loaded first, never looked for as a file on the computer.
@@ -51,13 +52,28 @@ const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien 
 /** Words that mean the report carries something after all: an exception, a problem, a question. */
 const SOMETHING = /(\?|？|(?<!\p{L})(?:sauf|cependant|toutefois|attention|urgent|erreur|échec|bloqué|except|however|warning|error|failed|blocked|außer|jedoch|fehler|excepto|sin embargo|tranne|tuttavia|errore|exceto|porém|erro)(?!\p{L})|除了|错误|失败)/iu;
 const QUIET_REPORT_MAX = 700;
+/** The check itself could not be made (tool absent, state not verifiable now) — the run's own limit, every run alike. */
+const UNVERIFIABLE = /(je ne peux pas (?:vérifier|confirmer|exécuter)|impossible de (?:vérifier|confirmer)|n['’]a pas pu être vérifi\w*|état réel (?:actuel )?(?:inconnu|non vérifi\w*)|introuvable|n['’]existe pas dans (?:mes|nos) outils|ne soit pas (?:une commande|disponible)|pas une commande disponible|outils?[^.]{0,60}(?:absents?|indisponibles?|inexistants?)|there is no tool called|no tool called|tool (?:not available|unavailable|missing|absent)|cannot (?:verify|check|confirm)|can(?:not|'t) (?:verify|check)|unable to (?:verify|check|confirm)|not confirmed|non confirmé|无法确认|工具不可用|工具不存在|herramienta no disponible|strumento non disponibile|werkzeug nicht verfügbar)/iu;
+/** Only the last recorded state is being restated — nothing new was observed. */
+const RECORDED_STATE = /((?:dernier|dernière|last)\b[^.]{0,40}(?:état|enregistr\w*|entrée|note|state|known|recorded)|état (?:connu|enregistré)|statut enregistré|a été enregistré|recorded state|last known)/iu;
+/** A state change announced as new: that is news, even in a report that also says something could not be checked. */
+const NEW_EVENT = /(vient de (?:passer|se connecter|se déconnecter)|has just (?:gone|come|connected|disconnected)|est (?:maintenant|désormais) (?:en ligne|hors ligne)|now (?:online|offline))/iu;
+/** A « Not confirmed: … » trailer line: dropped before judging what the report actually says. */
+const NOT_CONFIRMED_LINE = /^[ \t]*(?:not confirmed|non confirmé[e]?)\s*:.*$/gimu;
 
 /** A reply that only says there is nothing new, or a short report that nothing changed: treated like stay_quiet. */
 export function saysNothingNew(text: string): boolean {
-  const t = text.trim().toLowerCase().replace(/[.!…\s]+$/u, "").replace(/\s+/g, " ");
-  if (!t) return false;
+  // Leaked reasoning (think/channel blocks) is not the reply: judge only what the client was meant to read.
+  const cleaned = stripLeakedReasoning(text);
+  let t = cleaned.trim().toLowerCase().replace(/[.!…\s]+$/u, "").replace(/\s+/g, " ");
+  if (!t) return text.trim().length > 0;
+  t = t.replace(NOT_CONFIRMED_LINE, " ").replace(/\s+/g, " ").trim();
+  if (!t) return true;
   if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;
-  return t.length <= QUIET_REPORT_MAX && NO_CHANGE.test(t) && !SOMETHING.test(t);
+  if (t.length <= QUIET_REPORT_MAX && NO_CHANGE.test(t) && !SOMETHING.test(t)) return true;
+  // « I cannot verify it, the last recorded state stands » every 15 minutes: the same non-news as « nothing changed ».
+  // A question, or a state change announced as new, is never quiet (the thread and the run log keep the full words).
+  return t.length <= 2500 && UNVERIFIABLE.test(t) && (RECORDED_STATE.test(t) || NO_CHANGE.test(t)) && !NEW_EVENT.test(t) && !/[?？]/.test(t);
 }
 
 /** Reasons given by routine_fail, per running lane ("bot" or "bot~thread"). */

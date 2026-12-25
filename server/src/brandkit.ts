@@ -1,14 +1,15 @@
+import { brandTable, type BrandSection } from "./brand-scope.js";
 import { contrast } from "./botthemes.js";
 import { q } from "./db.js";
 import { now } from "./store.js";
 
 /**
- * « Charte de marque »: the account's brand kit — its name, four colours, two fonts, a logo from a bot's library, the tone
- * of voice and what to never do. Written once by the owner (Settings → Pages), it is given to every bot of the account in
+ * « Charte de marque »: the brand kit for a project or for unassigned bots — its name, four colours, two fonts, a logo from a bot's library, the tone
+ * of voice and what to never do. Written once by the owner (Settings → Pages), it is given to every bot in this scope in
  * its instructions (agent/prompt.ts) so that pages, React artifacts, documents, pictures and videos look like the brand
  * instead of a generic AI template; `artifact_create` with theme "brand" also gets it as CSS variables (brand.css).
  * Nothing is applied that the owner did not write. The text colour must stay readable on the background (WCAG AA, 4.5:1).
- * One row per account (created at load, house pattern).
+ * One row per scope (created at load, house pattern).
  */
 export interface BrandColors { primary: string; accent: string; background: string; text: string }
 export interface BrandKit { name: string; colors: BrandColors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string; updatedAt: number }
@@ -24,14 +25,15 @@ q.run("CREATE TABLE IF NOT EXISTS user_brand (user_id TEXT PRIMARY KEY REFERENCE
 /** One line of plain text: control characters and line breaks become spaces, then clipped. */
 const line = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
-export function brandKit(userId: string): BrandKit | null {
-  const row = q.get<{ data: string; updated_at: number }>("SELECT data, updated_at FROM user_brand WHERE user_id = ?", userId);
+export function brandKit(userId: string, sectionId: BrandSection = null): BrandKit | null {
+  const b = brandTable("user_brand", userId, sectionId);
+  const row = q.get<{ data: string; updated_at: number }>(`SELECT data, updated_at FROM ${b.table} WHERE ${b.where}`, ...b.args);
   if (!row) return null;
   try { return { ...(JSON.parse(row.data) as Omit<BrandKit, "updatedAt">), updatedAt: row.updated_at }; } catch { return null; }
 }
 
 /** Checks and keeps the kit. Throws BrandKitError (an English text the routes translate) when something is wrong. */
-export function saveBrandKit(userId: string, input: Record<string, unknown>): BrandKit {
+export function saveBrandKit(userId: string, input: Record<string, unknown>, sectionId: BrandSection = null): BrandKit {
   const rawColors = (input.colors ?? {}) as Record<string, unknown>;
   const colors = {} as BrandColors;
   for (const k of COLOR_KEYS) {
@@ -47,20 +49,24 @@ export function saveBrandKit(userId: string, input: Record<string, unknown>): Br
   if (logo && (logo.split("/").includes("..") || /[<>"`]/.test(logo))) throw new BrandKitError("The logo must be a file of the library, such as brand/logo.svg.");
   const kit = { name: line(input.name, 60), colors, fonts, logo, tone: line(input.tone, 400), avoid: line(input.avoid, 300) };
   const at = now();
-  q.run("INSERT INTO user_brand (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", userId, JSON.stringify(kit), at);
+  const b = brandTable("user_brand", userId, sectionId);
+  q.run(`INSERT INTO ${b.table} (${b.columns}, data, updated_at) VALUES (${b.marks}, ?, ?) ON CONFLICT (${b.columns}) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`, ...b.args, JSON.stringify(kit), at);
   return { ...kit, updatedAt: at };
 }
 
-export const clearBrandKit = (userId: string) => q.run("DELETE FROM user_brand WHERE user_id = ?", userId).changes > 0;
+export function clearBrandKit(userId: string, sectionId: BrandSection = null) {
+  const b = brandTable("user_brand", userId, sectionId);
+  return q.run(`DELETE FROM ${b.table} WHERE ${b.where}`, ...b.args).changes > 0;
+}
 
 /** The block in every bot's instructions, or null when the account has no kit. */
-export function brandBlock(userId: string): string | null {
-  const k = brandKit(userId);
+export function brandBlock(userId: string, sectionId: BrandSection = null): string | null {
+  const k = brandKit(userId, sectionId);
   if (!k) return null;
   const c = k.colors;
   const parts = [
     `## Brand kit${k.name ? ` — ${k.name}` : ""} (written by the owner)`,
-    "Everything visual you make for this account — pages, artifacts (artifact_create with theme \"brand\" gives you these as CSS variables), React artifacts, documents, slides, pictures and videos — uses this kit unless the owner asks for something else. Do not fall back on a generic template look (default purple gradients, pastel cards, stock fonts).",
+    "Everything visual you make for this project or workspace — pages, artifacts (artifact_create with theme \"brand\" gives you these as CSS variables), React artifacts, documents, slides, pictures and videos — uses this kit unless the owner asks for something else. Do not fall back on a generic template look (default purple gradients, pastel cards, stock fonts).",
     `Colours: primary ${c.primary}, accent ${c.accent}, background ${c.background}, text ${c.text}. Keep text readable (contrast 4.5:1 or more); use the accent sparingly.`,
   ];
   if (k.fonts.heading || k.fonts.body) parts.push(`Fonts: ${k.fonts.heading ? `headings in ${k.fonts.heading}` : ""}${k.fonts.heading && k.fonts.body ? ", " : ""}${k.fonts.body ? `body text in ${k.fonts.body}` : ""}. Where a font cannot be loaded, use the closest system font, never a different style.`);
@@ -73,8 +79,8 @@ export function brandBlock(userId: string): string | null {
 
 const cssFont = (f: string, fallback: string) => (f ? `"${f.replace(/["\\]/g, "")}", ${fallback}` : fallback);
 /** brand.css for artifact_create (theme "brand"). Values were checked on save, so they are safe inside CSS. */
-export function brandCss(userId: string): string | null {
-  const k = brandKit(userId);
+export function brandCss(userId: string, sectionId: BrandSection = null): string | null {
+  const k = brandKit(userId, sectionId);
   if (!k) return null;
   const c = k.colors;
   return `:root{--brand-primary:${c.primary};--brand-accent:${c.accent};--brand-bg:${c.background};--brand-text:${c.text};`

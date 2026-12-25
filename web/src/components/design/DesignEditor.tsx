@@ -6,6 +6,7 @@
  * version on the server (a « Création » render when a bot is linked); an older editor cannot overwrite a newer version.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "../../store";
 import type { ApiError } from "../../api";
 import { tn, useT, type Key } from "../../i18n";
 import { DesignCanvas } from "./DesignCanvas";
@@ -31,7 +32,9 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
   const [panel, setPanel] = useState<PanelId>("props");
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
-  const [systems, setSystems] = useState<DesignSystem[]>([]);
+  const sectionId = useStore((s) => design?.botId ? s.bots[design.botId]?.sectionId : null);
+  const [catalog, setCatalog] = useState<{ sectionId: string | null; systems: DesignSystem[] } | null>(null);
+  const systems = catalog && catalog.sectionId === sectionId ? catalog.systems : [];
   const [title, setTitle] = useState("");
   const [focusText, setFocusText] = useState(0);
   const [savedDoc, setSavedDoc] = useState<DesignDocData | null>(null);
@@ -43,7 +46,16 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
       setPageId((p) => (d.doc.pages.some((x) => x.id === p) ? p : d.doc.pages[0].id));
     } catch (e) { setMessage(errText(t, e)); }
   }, [id, t, designApi]);
-  useEffect(() => { void load(); designApi.systems().then(setSystems).catch(() => setSystems([])); }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  // The editor and the assistant use the linked companion's project. Do not retain the previous palette on a move.
+  const loaded = design?.id === id;
+  useEffect(() => {
+    if (!loaded || sectionId === undefined) return;
+    let active = true;
+    designApi.systems(sectionId).then((systems) => { if (active) setCatalog({ sectionId, systems }); })
+      .catch(() => { if (active) setCatalog(null); });
+    return () => { active = false; };
+  }, [loaded, designApi, sectionId]);
 
   const doc = live ?? hist?.present ?? null;
   const dirty = !!doc && (doc !== savedDoc || title !== design?.title);

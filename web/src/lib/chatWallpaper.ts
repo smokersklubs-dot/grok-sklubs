@@ -1,13 +1,14 @@
-/** Local, viewer-scoped wallpaper settings. No remote URLs or user media are accepted here. */
+/** Local, viewer-scoped wallpaper settings. No remote URLs are accepted here; the viewer's own photo or video (asset "custom") stays on this device. */
 export type WallpaperKind = "none" | "image" | "video";
 export type WallpaperScope = "conversation" | "agent" | "global";
 export const WALLPAPER_ASSETS = ["companions", "light", "dark"] as const;
-export type WallpaperAsset = (typeof WALLPAPER_ASSETS)[number];
+/** "custom" is the viewer's own photo or video (« Mon fond »), kept on this device by lib/wallpaperUpload.ts. */
+export type WallpaperAsset = (typeof WALLPAPER_ASSETS)[number] | "custom";
 export type Wallpaper = { kind: WallpaperKind; intensity: number; blur: number; asset?: WallpaperAsset };
 export const DEFAULT_WALLPAPER: Wallpaper = { kind: "none", intensity: 70, blur: 0 };
 export const WALLPAPER_POSTER = "/wallpapers/xfield-companions.webp";
 export const WALLPAPER_VIDEO = "/wallpapers/xfield-companions.mp4";
-export function wallpaperMedia(asset: WallpaperAsset = "companions") {
+export function wallpaperMedia(asset: WallpaperAsset = "companions") { // "custom" is read from the device (wallpaperUpload.ts)
   switch (asset) {
     case "light": return { poster: "/xfield/xfield-light-1200.webp", video: "/xfield/xfield-light-loop.mp4" };
     case "dark": return { poster: "/xfield/xfield-dark-1200.webp", video: "/xfield/xfield-dark-loop.mp4" };
@@ -35,7 +36,7 @@ export function parseWallpaper(raw: string | null): Wallpaper | undefined {
     if (o.kind !== "none" && o.kind !== "image" && o.kind !== "video") return undefined;
     if (typeof o.intensity !== "number" || !Number.isFinite(o.intensity) || o.intensity < 0 || o.intensity > 100 ||
         typeof o.blur !== "number" || !Number.isFinite(o.blur) || o.blur < 0 || o.blur > 16) return undefined;
-    if (o.asset !== undefined && !WALLPAPER_ASSETS.includes(o.asset as WallpaperAsset)) return undefined;
+    if (o.asset !== undefined && o.asset !== "custom" && !(WALLPAPER_ASSETS as readonly unknown[]).includes(o.asset)) return undefined;
     return { kind: o.kind, intensity: o.intensity, blur: o.blur, ...(o.asset !== undefined ? { asset: o.asset as WallpaperAsset } : {}) };
   } catch { return undefined; }
 }

@@ -31,7 +31,7 @@ function makeDesignApi(account:string|null){
   return result;
  };
  return {
-  systems: () => api<{ systems: DesignSystem[] }>("GET", "/design/systems").then((r) => r.systems),
+  systems: (sectionId?: string | null) => api<{ systems: DesignSystem[] }>("GET", "/design/systems" + (sectionId ? "?sectionId=" + encodeURIComponent(sectionId) : "")).then((r) => r.systems),
   system: (id: string) => api<{ system: DesignSystem }>("GET", `/design/systems/${encodeURIComponent(id)}`).then((r) => r.system),
   attribution: () => api<{ license: string; notice: string }>("GET", "/design/attribution"),
   list: () => api<{ docs: DesignSummary[] }>("GET", "/design/docs").then((r) => r.docs),

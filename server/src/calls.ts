@@ -69,7 +69,8 @@ export function callProgress(callId: string, transcript: { role: string; text: s
 }
 
 /** Closes the record once (false when it was already closed or is unknown). */
-export function callEnded(bot: BotRecord, callId: string, rawTranscript: unknown, locale: Locale, note = ""): boolean {
+/** `onSummary`: also told the one-line summary once it is written (the phone call log, telephony/phoneline.ts). */
+export function callEnded(bot: BotRecord, callId: string, rawTranscript: unknown, locale: Locale, note = "", onSummary?: (summary: string) => void): boolean {
   const kept = q.get<{ bot_id: string; started_at: number }>("SELECT bot_id, started_at FROM call_live WHERE call_id = ?", callId);
   const live = calls.get(callId) ?? (kept ? { botId: kept.bot_id, startedAt: kept.started_at } : undefined);
   if (!live || live.botId !== bot.id) return false;
@@ -92,7 +93,7 @@ export function callEnded(bot: BotRecord, callId: string, rawTranscript: unknown
       .then((answer) => {
         // Only a short human sentence is shown; anything else (an empty memory list, JSON, code) leaves the row as it is.
         const summary = callSummaryText(answer);
-        if (summary) rows.rewrite(bot, row.generation, row.seq, { kind: "event", event: "call", text: base, call: { ...record, summary } });
+        if (summary) { rows.rewrite(bot, row.generation, row.seq, { kind: "event", event: "call", text: base, call: { ...record, summary } }); onSummary?.(summary); }
       })
       .catch(() => {});
   return true;

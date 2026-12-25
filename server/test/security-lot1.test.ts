@@ -87,6 +87,15 @@ test("L47: a forced branch deletion is an irreversible command; a plain -d is no
   assert.equal(irreversibility(turn, "shell_run", { command: "git branch --delete --force wip" })?.kind, "command");
   assert.equal(destructiveCommand("git branch -d merged"), false);
   assert.equal(destructiveCommand("git branch --list"), false);
+  assert.equal(destructiveCommand("git branch -f -d wip"), true, "forced, whatever the order");
+  assert.equal(destructiveCommand("git branch -d merged; ls -D"), false, "another command's flag");
+});
+test("a very long command is judged at once, and asks", () => {
+  for (const text of ["git branch ".repeat(20_000), `git branch ${"-".repeat(200_000)}`, `git branch ${"-d ".repeat(60_000)}`, "rm ".repeat(60_000), "a ".repeat(100_000)]) {
+    const start = Date.now();
+    assert.equal(destructiveCommand(text), true, "too long to be read before saying yes");
+    assert.ok(Date.now() - start < 500, `${Date.now() - start} ms`);
+  }
 });
 
 // ── L45 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -129,10 +138,25 @@ test("L29: fingerprint of the approved text, read back from the wire, and checke
   const raw = Buffer.from(`To: camille@client.fr\r\nSubject: =?UTF-8?B?${b64("Devis")}?=\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64("Bonjour,\nVoici le devis.")}`).toString("base64url");
   assert.deepEqual(readRaw(raw), { to: ["camille@client.fr"], subject: "Devis", body: "Bonjour,\nVoici le devis." });
   const url = (p: string) => `https://gmail.example${p}`;
-  const gmail = (labelIds: string[], text: string) => async () => ({ status: 200, json: { labelIds, payload: { mimeType: "text/plain", body: { data: Buffer.from(text).toString("base64url") } } } });
+  const gmail = (labelIds: string[], text: string, o: { to?: string; cc?: string; threadId?: string; id?: string; subject?: string; parts?: unknown[] } = {}) => async () => ({ status: 200, json: { id: o.id ?? "m1", labelIds, threadId: o.threadId ?? "t1", payload: { mimeType: "text/plain", parts: o.parts, headers: [{ name: "Subject", value: o.subject ?? "Devis" }, { name: "To", value: o.to ?? "Camille <camille@client.fr>" }, ...(o.cc ? [{ name: "Cc", value: o.cc }] : [])], body: { data: Buffer.from(text).toString("base64url") } } } });
   assert.equal((await proveGmailSent(gmail(["SENT"], "Bonjour,\nVoici le devis."), url, "m1", approved)).state, "verified");
+  // Méthode d'agent: what really left must match on every point, not only the start of the text.
+  const ok = "Bonjour,\nVoici le devis.";
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { to: "bob@autre.fr" }), url, "m1", approved)).detail, "recipients", "another recipient");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { cc: "bob@autre.fr" }), url, "m1", approved)).detail, "recipients", "an unapproved copy");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { cc: "Lea <lea@client.fr>" }), url, "m1", approved, { cc: ["lea@client.fr"] })).state, "verified", "the approved copy");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { threadId: "t2" }), url, "m1", approved, { threadId: "t1" })).detail, "conversation", "another conversation");
+  assert.equal((await proveGmailSent(gmail(["SENT"], `${ok}\nPS : remise de 20 %.`), url, "m1", approved)).detail, "text", "one more sentence");
   assert.equal((await proveGmailSent(gmail(["SENT"], "Bonjour, autre texte"), url, "m1", approved)).state, "differs");
   assert.equal((await proveGmailSent(gmail(["DRAFT"], "Bonjour,\nVoici le devis."), url, "m1", approved)).state, "missing");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { subject: "Nouvelle offre" }), url, "m1", approved)).detail, "subject");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { id: "m2" }), url, "m1", approved)).detail, "message id");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok), url, "m1", approved, { bcc: ["a@example.org"] })).state, "unchecked");
+  const file = { name: "offre.txt", data: Buffer.from("123") };
+  const attached = (s: string) => gmail(["SENT"], ok, { parts: [{ mimeType: "text/plain" }, { filename: file.name, body: { size: 3, data: Buffer.from(s).toString("base64url") } }] });
+  assert.equal((await proveGmailSent(attached("123"), url, "m1", approved, { files: [file] })).state, "verified");
+  assert.equal((await proveGmailSent(attached("321"), url, "m1", approved, { files: [file] })).detail, "attachment content");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok), url, "m1", approved, { files: [file] })).detail, "attachments");
   const outlook = (value: unknown[]) => async () => ({ status: 200, json: { value } });
   const sent = { subject: "Devis", toRecipients: [{ emailAddress: { address: "camille@client.fr" } }], body: { content: "Bonjour,\nVoici le devis.\n\n-- \nLéa" } };
   assert.equal((await proveOutlookSent(outlook([sent]), url, approved)).state, "verified");
@@ -209,7 +233,7 @@ test("L44 (option, off by default): a floor approval needs the approver's two-fa
   assert.throws(() => checkFloorApproval(user.id, user.id, approval, "allow", ""), /Type the code of your two-factor app/);
   assert.throws(() => checkFloorApproval(user.id, user.id, approval, "allow", "000000"), /not right/);
   assert.doesNotThrow(() => checkFloorApproval(user.id, user.id, approval, "allow", totpNow(seed).code));
-  assert.equal((await call("PUT", "/security/settings", { floorSecondFactor: false })).status, 401, "turning it off needs a code too");
+  assert.equal((await call("PUT", "/security/settings", { floorSecondFactor: false })).status, 403, "turning it off needs a code too");
 });
 
 // ── L33 / L39 ────────────────────────────────────────────────────────────────────────────────────────────────────────

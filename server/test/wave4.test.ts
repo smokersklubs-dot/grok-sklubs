@@ -349,11 +349,11 @@ test("step limit: a Continue button resumes the work once; a routine carries on 
   const routine = routines.create(b.id, { name: "Gros travail", prompt: `chain ${chain}`, trigger: "webhook" });
   const before = (await rowsOf(b.id)).length;
   assert.equal((await call("POST", `/routines/${routine.id}/run`)).status, 200);
-  await until(async () => (await rowsOf(b.id)).slice(before).some((x) => x.body.kind === "notice" && /le travail avance : je continue tout seul/.test((x.body as any).text)), "auto-continue notice");
+  await until(async () => (await rowsOf(b.id)).slice(before).some((x) => x.body.kind === "event" && x.body.quiet && /le travail avance : je continue tout seul/.test((x.body as any).text)), "auto-continue quiet line");
   await until(async () => { const l = (await rowsOf(b.id)).slice(before); return l.some((x) => x.body.kind === "message" && /Echo: You stopped/.test((x.body as any).text)); }, "routine resumed");
   queue.length = 0;
   await idle(b);
-  assert.equal((await rowsOf(b.id)).slice(before).filter((x) => x.body.kind === "notice" && /je continue tout seul/.test((x.body as any).text)).length, 1);
+  assert.equal((await rowsOf(b.id)).slice(before).filter((x) => x.body.kind === "event" && x.body.quiet && /je continue tout seul/.test((x.body as any).text)).length, 1);
 });
 
 test("progress_update: a light line, rate-limited, not a step and not the reply", async () => {
@@ -370,8 +370,9 @@ test("progress_update: a light line, rate-limited, not a step and not the reply"
 test("anti-loop: the same tool failing again and again, or giving the same result, stops the turn with an explanation", async () => {
   const b = await fresh("Lupa");
   await say(b, `chain ${[1, 2, 3, 4, 5].map((i) => `web_fetch {"url": "ftp://nope/${i}"}`).join(" >> ")}`);
-  await until(async () => notices(await rowsOf(b.id)).some((t) => /tournais en rond.*web_fetch a échoué 4 fois/.test(t)), "loop notice (failures)");
-  assert.equal((await rowsOf(b.id)).filter((r) => r.body.kind === "step" && r.body.tool === "web_fetch").length, 4, "the fifth call never ran");
+  // Méthode d'agent: 1 try + 2 retries, then the turn stops (LOOP_FAIL_STREAK defaults to 3).
+  await until(async () => notices(await rowsOf(b.id)).some((t) => /tournais en rond.*web_fetch a échoué 3 fois/.test(t)), "loop notice (failures)");
+  assert.equal((await rowsOf(b.id)).filter((r) => r.body.kind === "step" && r.body.tool === "web_fetch").length, 3, "the fourth call never ran");
   queue.length = 0;
   await idle(b);
   await say(b, `chain ${[1, 2, 3, 4, 5].map((i) => `memory_search {"query": "zzz${i}"}`).join(" >> ")}`);

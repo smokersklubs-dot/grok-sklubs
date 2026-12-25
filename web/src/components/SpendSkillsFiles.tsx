@@ -1,3 +1,4 @@
+import { mentionedPaths } from "../lib/fileMentions";
 import { Fragment, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { OFFICE_FILE, OfficeView, SheetTable } from "./OfficeView";
 import { JournalAsk, JournalWhy, WhyButton } from "./JournalWhy"; // L137
@@ -165,15 +166,15 @@ export function MemoryCardView({ card, botId, seq }: { card: Extract<Card, { typ
         <span className="logo-tile is-skill" aria-hidden="true"><Icon name="brain" size={18} /></span>
         <div className="card-head-text">
           <p className="card-title">{t("memCard.title")}</p>
-          <p className="card-sub">{t("memCard.sub", { quote: card.quote })}</p>
+          {card.quote && <p className="card-sub">{t("memCard.sub", { quote: card.quote })}</p>}
         </div>
       </div>
       <div className="memory-choice">
         <button type="button" className={`memory-option ${card.status === "kept" ? "is-chosen" : ""}`} disabled={card.status !== "pending" || busy !== null} onClick={() => void choose("old")}>
-          <span className="muted small">{t("memCard.old")}</span><span>{card.oldText}</span>
+          <span className="muted small">{t("memCard.old")}</span><span>{card.oldText}{card.oldUntil && " · " + t("memory.untilChip", { day: card.oldUntil })}</span>
         </button>
         <button type="button" className={`memory-option ${card.status === "replaced" ? "is-chosen" : ""}`} disabled={card.status !== "pending" || busy !== null} onClick={() => void choose("new")}>
-          <span className="muted small">{t("memCard.new")}</span><span>{card.newText}</span>
+          <span className="muted small">{t("memCard.new")}</span><span>{card.newText}{card.until && " · " + t("memory.untilChip", { day: card.until })}</span>
         </button>
       </div>
       {error && <p className="card-error" role="alert">{error}</p>}
@@ -261,9 +262,10 @@ export function SpendSettingsBlock() {
   const id = useId();
   const [value, setValue] = useState<string>("");
   const [note, setNote] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null); // a failed read is said, not swallowed (the field would just stay empty)
   const { busy, error, run } = useBusy();
-  useEffect(() => { api<{ settings: { checkpointUsd: number } }>("GET", "/spend").then((r) => setValue(String(r.settings.checkpointUsd)), () => undefined); }, []);
-  const save = (e: FormEvent) => { e.preventDefault(); void run("save", async () => { const r = await api<{ settings: { checkpointUsd: number } }>("PUT", "/spend", { checkpointUsd: Number(value) }); setValue(String(r.settings.checkpointUsd)); setNote(t("common.saved")); window.setTimeout(() => setNote(null), 1800); }); };
+  useEffect(() => { api<{ settings: { checkpointUsd: number } }>("GET", "/spend").then((r) => setValue(String(r.settings.checkpointUsd)), (e: unknown) => setLoadError(errText(e))); }, []);
+  const save = (e: FormEvent) => { e.preventDefault(); void run("save", async () => { const r = await api<{ settings: { checkpointUsd: number } }>("PUT", "/spend", { checkpointUsd: Number(value) }); setValue(String(r.settings.checkpointUsd)); setLoadError(null); setNote(t("common.saved")); window.setTimeout(() => setNote(null), 1800); }); };
   return (
     <form className="field" onSubmit={save}>
       <label className="field-label" htmlFor={id}>{t("spend.setting")}</label>
@@ -274,7 +276,7 @@ export function SpendSettingsBlock() {
         <button type="submit" className="btn btn-small" disabled={busy !== null || value === ""}>{t("common.save")}</button>
         {note && <span className="chip state-ready" role="status">{note}</span>}
       </div>
-      <ErrorNote>{error}</ErrorNote>
+      <ErrorNote>{loadError ?? error}</ErrorNote>
     </form>
   );
 }
@@ -356,9 +358,8 @@ export const previewable = (mime: string, name: string) => /^image\//.test(mime)
 /** Library files a message mentions as ~/files/<path>, as attachments the panel can open. */
 export function mentionedFiles(text: string): Attachment[] {
   const out: Attachment[] = [];
-  for (const m of text.matchAll(/~\/files\/([\w./-]+?\.([a-z0-9]{2,5}))(?=[.!?]?(?:[\s)`"',;:]|$))/gi)) {
-    const path = m[1].trim();
-    const mime = EXT_MIME[m[2].toLowerCase()];
+  for (const { path, ext } of mentionedPaths(text)) {
+    const mime = EXT_MIME[ext];
     if (!mime || out.some((a) => a.path === path)) continue;
     out.push({ name: path.split("/").pop() ?? path, path, mime, size: 0 });
   }

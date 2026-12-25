@@ -11,7 +11,8 @@ import { config } from "../config.js";
 import { personalActive, personalEnabled, personalModels, verifyPersonal } from "../personalplan.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
-import { botBaseUrl, containerName, docker, machineOf, mayControlProcesses } from "../linux.js";
+import { botBaseUrl, containerName, containerOfKey, docker, isSharedMachine, machineInfo, machineOf, mayControlProcesses } from "../linux.js";
+import { sharedComputers } from "../sharedcomputers.js";
 import type { Attachment, Engine, EngineRuntime, EngineStatus } from "../shared.js";
 import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { noteAccountSubscription, noteSubscription, record } from "../usage.js";
@@ -231,6 +232,8 @@ export interface EngineHost {
   spawnInteractive?(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): { write(text: string): void; close(): void; done: Promise<{ code: number | null; stderr: string }> };
   /** Stops every engine process on the computer (a stuck tool, a helper it left behind). */
   kill(botId: string): Promise<void>;
+  /** At start-up: stops the tool a previous server left at work for this bot, wherever it ran. Optional: `kill` otherwise. */
+  killLeftover?(bot: BotRecord): Promise<void>;
   /** The screen check before a turn (B-2). Errors are the caller's to log. */
   ready(bot: BotRecord): Promise<void>;
   /** Whether the computer is on right now (never wakes it). */
@@ -277,6 +280,12 @@ const dockerHost: EngineHost = {
   exec: (bot, args, env, cwd, input, signal, onLine) => runInComputer(bot, args, env, cwd, input, signal, onLine),
   spawnInteractive: (bot, args, env, cwd, signal, onLine) => spawnInteractiveInComputer(bot, args, env, cwd, signal, onLine),
   kill: (botId) => killEngineProcesses(botId),
+  async killLeftover(bot) {
+    // Which shared computer it was is only known in memory: at start-up none is taken yet, so every one of the account is looked at.
+    const own = machineOf(bot.id);
+    const keys = isSharedMachine(own) ? sharedComputers.list(bot.userId).map((c) => c.id) : [own];
+    await Promise.all(keys.filter((k) => machineInfo(k)?.power === "running").map((k) => killEnginesIn(containerOfKey(k))));
+  },
   ready: (bot) => screen.ready(bot.id, bot.userId),
   awake: (botId) => screen.isOpen(botId),
   browserAnswers: (bot) => screen.browserAnswers(bot.id),
@@ -314,7 +323,10 @@ export function parseEngineSample(out: string): EngineSample | null {
 async function killEngineProcesses(botId: string) {
   // A shared computer driven by another bot right now: its tool is that bot's, not this one's (Part B).
   if (!mayControlProcesses(botId)) return;
-  await docker(["exec", containerName(botId), "sh", "-c", "kill -TERM $(cat /tmp/sklubot-engine.pid 2>/dev/null) 2>/dev/null; pkill -TERM -f '^(node .*)?claude( |$)' ; pkill -TERM -f '^(node .*)?codex( |$)'; pkill -TERM -f '^(node .*)?(opencode|gemini|copilot)( |$)'; sleep 1; pkill -KILL -f '^(node .*)?claude( |$)'; pkill -KILL -f '^(node .*)?codex( |$)'; pkill -KILL -f '^(node .*)?(opencode|gemini|copilot)( |$)'; rm -f /tmp/sklubot-engine.pid; true"], { timeoutMs: 20_000 });
+  await killEnginesIn(containerName(botId));
+}
+async function killEnginesIn(container: string) {
+  await docker(["exec", container, "sh", "-c", "kill -TERM $(cat /tmp/sklubot-engine.pid 2>/dev/null) 2>/dev/null; pkill -TERM -f '^(node .*)?claude( |$)' ; pkill -TERM -f '^(node .*)?codex( |$)'; pkill -TERM -f '^(node .*)?(opencode|gemini|copilot)( |$)'; sleep 1; pkill -KILL -f '^(node .*)?claude( |$)'; pkill -KILL -f '^(node .*)?codex( |$)'; pkill -KILL -f '^(node .*)?(opencode|gemini|copilot)( |$)'; rm -f /tmp/sklubot-engine.pid; true"], { timeoutMs: 20_000 });
 }
 let host: EngineHost = dockerHost;
 /** How the turn watch looks at a running tool's process: through the computer this file talks to. */
@@ -372,6 +384,35 @@ export async function restartEngine(bot: BotRecord): Promise<EngineRuntime> {
 export class EngineRestartRefused extends Error {}
 /** For tests: waits for a restart under way to finish. */
 export const restartSettled = (botId: string) => restarting.get(botId) ?? Promise.resolve();
+
+/**
+ * After a restart, for a bot whose subscription turn it cut off (loop.ts recoverInterruptedTurns): the computer outlives
+ * the server, and so does the tool started in it. That tool is stopped before anything of the account starts again
+ * (every turn and side request waits for it, see leftoversGone): two of them would do the same work twice, on one sign-in.
+ */
+const leftovers = new Map<string, Promise<void>>();
+export function stopLeftoverEngine(bot: BotRecord | null | undefined) {
+  // A bot moved to an API model since then still has the session of the tool it had started.
+  if (!bot || !(isEngineRef(bot.model) || q.get("SELECT 1 FROM engine_sessions WHERE bot_id = ?", bot.id))) return;
+  const job = Promise.all([leftovers.get(bot.userId), (host.killLeftover ? host.killLeftover(bot) : host.kill(bot.id)).catch((err) => console.error(`[engine leftover ${bot.id}]`, err))]).then(() => {});
+  leftovers.set(bot.userId, job);
+  void job.then(() => { if (leftovers.get(bot.userId) === job) leftovers.delete(bot.userId); });
+}
+const leftoversGone = (bot: BotRecord): Promise<void> => leftovers.get(bot.userId) ?? Promise.resolve();
+
+/**
+ * Clean stop of the server (index.ts), once the running turns had their time to finish: a tool still at work stops with
+ * it. Its turn is left exactly as it stands — still marked "under way" — so the restart picks it up (watchedExec, acpLaunchFor).
+ */
+const leaving = new Set<string>();
+export async function stopEnginesForShutdown(): Promise<number> {
+  const ids = [...runningTurns.keys()];
+  for (const id of ids) leaving.add(id);
+  await Promise.all(ids.map((id) => host.kill(id).catch((err) => console.error(`[engine shutdown ${id}]`, err))));
+  return ids.length;
+}
+/** The process is about to exit: what follows the tool's end (its failure, its report) is not for this server any more. */
+const unlessLeaving = <T>(botId: string, value: T): T | Promise<T> => (leaving.has(botId) ? new Promise<T>(() => {}) : value);
 
 /** A bot is deleted: its engine processes stop and its saved sessions are forgotten (U-003). */
 export async function retireEngine(botId: string) {
@@ -624,8 +665,12 @@ class Transcript {
 const textOf = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? c.text : "")).join(" ") : "";
 
-/** Runs one command in the bot's computer and feeds each line of its output to `onLine`. Stopping sends it an interrupt. */
-function runInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, input: string, signal: AbortSignal, onLine: (line: string) => void): Promise<{ code: number | null; stderr: string }> {
+/**
+ * Runs one command in the bot's computer and feeds each line of its output to `onLine`. Stopping sends it an interrupt.
+ * Already stopped when it is called (an aborted signal fires no event any more): nothing is launched. Exported for its test.
+ */
+export function runInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, input: string, signal: AbortSignal, onLine: (line: string) => void): Promise<{ code: number | null; stderr: string }> {
+  if (signal.aborted) return Promise.resolve({ code: null, stderr: "" });
   const name = containerName(bot.id);
   const envArgs = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
   // The process id is written down so that "stop" can interrupt the tool inside the computer.
@@ -645,8 +690,11 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
   };
   signal.addEventListener("abort", stop, { once: true });
   let buffer = "", stderr = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    buffer += chunk.toString("utf8");
+  // Decoded by the stream: a letter cut between two chunks (accents, emoji) stays whole.
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    buffer += chunk;
     let nl: number;
     while ((nl = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, nl).trim();
@@ -654,7 +702,7 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
       if (line) { try { onLine(line); } catch (err) { console.error("[engine line]", err); } }
     }
   });
-  child.stderr.on("data", (c: Buffer) => { stderr = (stderr + c.toString("utf8")).slice(-4000); });
+  child.stderr.on("data", (c: string) => { stderr = (stderr + c).slice(-4000); });
   child.stdin.on("error", () => {}); // the tool may exit before reading everything
   child.stdin.end(input);
   return new Promise((resolve) => child.on("close", (code) => { signal.removeEventListener("abort", stop); if (escalate) clearTimeout(escalate); if (buffer.trim()) { try { onLine(buffer.trim()); } catch { /* ignore */ } } resolve({ code, stderr }); }));
@@ -665,8 +713,10 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
  * stdin stays open so the caller can hold a JSON-RPC conversation (write lines, read lines back) until
  * it closes the process itself. The secret env file mechanism is not needed here (no per-turn secret is
  * passed by environment; the MCP token travels inside the session/new params, over the bot's own socket).
+ * Already stopped when it is called: nothing is launched, and the caller sees a process that has ended.
  */
-function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): AcpLaunch {
+export function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): AcpLaunch {
+  if (signal.aborted) return { write: () => {}, close: () => {}, done: Promise.resolve({ code: null, stderr: "" }) };
   const name = containerName(bot.id);
   const envArgs = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
   const child = spawn("docker", ["exec", "-i", "-w", cwd, ...envArgs, name, "sh", "-c", ENGINE_WRAPPER, "sh", ...args], { stdio: ["pipe", "pipe", "pipe"] });
@@ -678,8 +728,11 @@ function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<
   };
   signal.addEventListener("abort", stop, { once: true });
   let buffer = "", stderr = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    buffer += chunk.toString("utf8");
+  // Decoded by the stream: a letter cut between two chunks (accents, emoji) stays whole.
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    buffer += chunk;
     let nl: number;
     while ((nl = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, nl).trim();
@@ -687,7 +740,7 @@ function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<
       if (line) { try { onLine(line); } catch (err) { console.error("[acp line]", err); } }
     }
   });
-  child.stderr.on("data", (c: Buffer) => { stderr = (stderr + c.toString("utf8")).slice(-4000); });
+  child.stderr.on("data", (c: string) => { stderr = (stderr + c).slice(-4000); });
   child.stdin.on("error", () => {});
   const done = new Promise<{ code: number | null; stderr: string }>((resolve) => child.on("close", (code) => {
     signal.removeEventListener("abort", stop);
@@ -752,6 +805,7 @@ export async function runEngineTurn(turn: Turn, prompt: string, attachments: Att
   // silence: the turn watch counts from the moment the tool itself starts.
   const ready = watchWait(bot.id);
   try {
+    await leftoversGone(bot);
     await ensureComputer(bot);
     // Busy for the whole turn: the computer is never put to sleep under the tool (to make room for another, or as idle),
     // and a shared computer stays this bot's until the turn ends (Part B).
@@ -805,8 +859,8 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   // L64 (owner decision n° 8): Claude Code loses WebFetch for this turn only when the browser answers (enginetools.ts).
   const noFetch = engine === "claude-code" && await browserReadyFor(browserAvailable(), host.browserAnswers ? () => host.browserAnswers!(bot) : undefined);
   const files = await desktopAttachmentNotes(bot.id, attachments, (dest, data) => host.writeFile(bot.id, dest, data, "base64"));
-  await prepareMeaningRecall(bot); // recall by meaning, only when the owner switched it on (semanticrecall.ts)
-  const system = buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine: engine === "acp" ? undefined : engine }) + (noFetch ? NO_WEBFETCH_NOTE : "");
+  if (!turn.outside) await prepareMeaningRecall(bot); // recall by meaning, only when the owner switched it on (semanticrecall.ts)
+  const system = turn.outside ? turn.system : buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine: engine === "acp" ? undefined : engine }) + (noFetch ? NO_WEBFETCH_NOTE : ""); // someone outside: outsiders.ts wrote it
   await writeFile(bot.id, "/root/.sklubot/engine-prompt.md", system);
   const t = new Transcript(turn);
   runningTurns.set(bot.id, turn);
@@ -892,7 +946,7 @@ async function watchedExec(turn: Turn, t: Transcript, args: string[], env: Recor
   setEngineSampler(sampleEngine);
   watchExec(bot.id, true);
   try {
-    return await host.exec(bot, args, env, cwd, input, signal, (line) => { watchProgress(bot.id); onLine(line); });
+    return await unlessLeaving(bot.id, await host.exec(bot, args, env, cwd, input, signal, (line) => { watchProgress(bot.id); onLine(line); }));
   } finally {
     if (exitTimer) clearTimeout(exitTimer);
     t.onEnded = null;
@@ -909,7 +963,7 @@ function acpLaunchFor(turn: Turn): (args: string[], env: Record<string, string>,
     setEngineSampler(sampleEngine);
     watchExec(turn.bot.id, true);
     const h = host.spawnInteractive(turn.bot, args, env, "/root/files", callSignal(turn.bot.id, turn.signal), onLine);
-    return { write: h.write, close: h.close, done: h.done.finally(() => watchExec(turn.bot.id, false)) };
+    return { write: h.write, close: h.close, done: h.done.finally(() => watchExec(turn.bot.id, false)).then((r) => unlessLeaving(turn.bot.id, r)) };
   };
 }
 
@@ -943,7 +997,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
     // The computer is the bot's own sandbox: tools run without per-call prompts there. Sklubot's own
     // tools still ask the user where they must (apps that change things, saved logins…).
     "--permission-mode", "bypassPermissions",
-    "--tools", exploring(turn) ? "" : tools, // Discovery uses only the native browser MCP calls.
+    "--tools", exploring(turn) || turn.outside ? "" : tools, // Discovery uses only the native browser MCP calls; with someone outside, only the turn's own (outsiders.ts).
     "--strict-mcp-config", "--mcp-config", "/root/.sklubot/mcp.json",
     "--append-system-prompt-file", "/root/.sklubot/engine-prompt.md",
     ...(model && model !== "default" ? ["--model", model] : []),
@@ -956,7 +1010,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
   let assistantError: string | null = null;
   const before = await claudeIdentityForTurn(bot);
   const latest: { value: SubscriptionUsage | null } = { value: null };
-  const res = await watchedExec(turn, t, args, { IS_SANDBOX: "1", MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, "/root/files", prompt, (line) => {
+  const res = await watchedExec(turn, t, args, { IS_SANDBOX: "1", MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, turn.outside ? "/tmp" : "/root/files", prompt, (line) => {
     // Sklubot's tools did not join (L24): the run is being stopped and nothing more it prints is shown or counted.
     if (toolsMissing) return;
     let e: any;
@@ -1064,11 +1118,13 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     "--json", "--skip-git-repo-check",
     ...personalArgs,
     // As above: the computer itself is the sandbox.
-    ...(exploring(turn) ? [
+    ...(exploring(turn) || turn.outside ? [
       "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false",
       "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.plugins=false",
-      "-c", 'web_search="disabled"', "-c", 'mcp_servers.sklubot.tools.browser_open.approval_mode="approve"',
-      "-c", 'mcp_servers.sklubot.tools.page_read.approval_mode="approve"',
+      "-c", 'web_search="disabled"', // the only calls left are ours, which ask for themselves (mcp.ts)
+      // Its own tool "for opening local images" is on by default (features.view_image, same configuration reference as below).
+      ...(turn.outside ? ["-c", "features.view_image=false"] : []),
+      ...(turn.outside ? turn.tools.map((x) => x.name) : ["browser_open", "page_read"]).flatMap((name) => ["-c", `mcp_servers.sklubot.tools.${name}.approval_mode="approve"`]),
     ] : ["--dangerously-bypass-approvals-and-sandbox"]),
     "-c", `mcp_servers.sklubot.url="${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}"`,
     "-c", 'mcp_servers.sklubot.bearer_token_env_var="SKLUBOT_MCP_TOKEN"',
@@ -1161,6 +1217,7 @@ export async function engineAsk(bot: BotRecord, system: string, prompt: string, 
   const timer = setTimeout(() => stop.abort(new Error("Engine request timed out")), timeoutMs);
   try {
     signal.throwIfAborted();
+    await waitWithEngineAbort(leftoversGone(bot), signal);
     await waitWithEngineAbort(ensureComputer(bot), signal);
     signal.throwIfAborted();
     const release = await waitWithEngineAbort(Promise.resolve(host.hold?.(bot)), signal, (late) => late?.());

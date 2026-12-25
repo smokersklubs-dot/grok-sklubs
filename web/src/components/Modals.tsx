@@ -17,6 +17,7 @@ export { LookPicker };
 import { Icon, Spinner } from "./Icon";
 import { NativeAccountRow, NativeCatalogCard, useNative } from "./NativeApps";
 import { ConfirmButton, Empty, ErrorNote, IconButton, Loading, Modal, useTick } from "./ui";
+import { useAutonomyText } from "./useAutonomyText";
 
 /** Titles and descriptions are `mode.<id>.title` / `mode.<id>.text` in the dictionaries. */
 export const MODE_IDS: BotMode[] = ["personal", "teammate"];
@@ -28,6 +29,7 @@ const NEW_AUTONOMY_IDS: Autonomy[] = ["careful", "balanced", "trusted"];
 export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const { upsertBot, selectBot, openModal } = useStore.getState();
   const t = useT();
+  const autonomyText = useAutonomyText();
   const [name, setName] = useState("");
   const [shape, setShape] = useState<AvatarShape>("pebble");
   const [color, setColor] = useState<AvatarColor>(NEW_BOT_COLOR);
@@ -124,7 +126,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
             {NEW_AUTONOMY_IDS.map((a) => (
               <button key={a} type="button" role="radio" aria-checked={autonomy === a} className={`choice ${autonomy === a ? "is-selected" : ""}`} onClick={() => setAutonomy(a)}>
                 <span className="choice-title">{t(`autonomy.${a}.title`)}{a === "balanced" ? ` · ${t("createBot.recommended")}` : ""}</span>
-                <span className="choice-text">{t(`autonomy.${a}.text`)}</span>
+                <span className="choice-text">{autonomyText(a)}</span>
               </button>
             ))}
           </div>

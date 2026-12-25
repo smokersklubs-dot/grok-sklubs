@@ -12,9 +12,9 @@
    colour in both themes, then run it. */
 /* `.ui-light`: the app's light look on one part of a dark page (the landing shows the app as it is, light, on its dark page). */
 .ui-light, :root {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --font-display: "Bricolage Grotesque", var(--font);
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-display: "Geist", var(--font);
+  --mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   /* Display face of the public pages and page titles (self-hosted: the CSP allows no font from elsewhere). */
   --display: "Bricolage Grotesque", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
@@ -226,7 +226,7 @@
 /* Simplified Chinese (<html lang="zh">): the system's CJK fonts after Inter's Latin, so Windows does not fall back to
    a random font. docs/LANGUES.md. */
 :root:lang(zh) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
 }
 
@@ -236,15 +236,15 @@
 /* Japanese, Arabic, Hindi: the system's fonts for the script after Inter's Latin (no download: the CSP allows no font
    from elsewhere). Inter and Bricolage have no Japanese, Arabic or Devanagari glyphs. docs/LANGUES.md. */
 :root:lang(ja) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --display: "Bricolage Grotesque", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
 }
 :root:lang(ar) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --display: "Bricolage Grotesque", "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, sans-serif;
 }
 :root:lang(hi) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", "Mangal", Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", "Mangal", Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --display: "Bricolage Grotesque", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
 }
 /* Arabic letters join and Devanagari hangs from a headline: spacing letters apart breaks both. */

@@ -39,6 +39,7 @@ import { storeBytes } from "./computer.js";
 import { queueAutomationEvent } from "./outwebhooks.js";
 import { audit, bots, clip, rows, users, type BotRecord, type UserRecord } from "./store.js";
 import type { Irreversible } from "./agent/irreversible.js";
+import { saysNothingNew } from "./agent/routineframe.js";
 
 q.run("CREATE TABLE IF NOT EXISTS routine_delivery (routine_id TEXT PRIMARY KEY, dest TEXT NOT NULL DEFAULT 'thread', target TEXT NOT NULL DEFAULT '', read_only INTEGER NOT NULL DEFAULT 0)");
 
@@ -125,6 +126,8 @@ export async function deliverResult(r: RoutineRecord, status: string, note: stri
   if (!bot) return null;
   const loc = users.localeOf(bot.userId);
   const result = runResult(runId, note);
+  // Nothing new goes nowhere: no Telegram/Slack/file/webhook copy of a quiet run either (its thread and log keep it).
+  if (saysNothingNew(result)) return null;
   const text = tr(loc, "Routine “{name}”: {result}", { name: r.name, result });
   try {
     if (d.dest === "telegram") { const { send } = await import("./telegram.js"); if (!(await send(bot, text)).length) throw new Error("Telegram"); }

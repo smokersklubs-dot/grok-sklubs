@@ -447,7 +447,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
       <div className="steps">
         <button type="button" className="steps-toggle steps-live" onClick={() => setOpen(true)} aria-expanded={false}>
           <Spinner size={13} />
-          <span key={`${current.callId}-${current.label}`} className="steps-current truncate">{current.label || current.tool}</span>
+          <span key={`${current.callId}-${current.label}`} className="steps-current truncate">{current.label || t("activity.working.0")}</span>
           <span className="steps-sep" aria-hidden="true" />
           <span className="steps-count">{tn("count.step", count)}</span>
         </button>
@@ -459,7 +459,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
       <button type="button" className={`steps-toggle ${active?.waiting ? "steps-waiting" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
         <span>{tn("count.step", count)}</span>
-        {!open && <span className="steps-last truncate">{last.label}</span>}
+        {!open && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
         {active?.waiting && !open && <span className="dot-inline dot-waiting" title={t("thinking.waitingDot")} />}
         {problem && !open && !active?.waiting && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>
@@ -519,6 +519,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const guest = useStore((s) => !!s.bots[botId]?.access);
   const action = body.action;
   return (
     <div className={`notice is-${body.tone} ${action ? "has-action" : ""}`} data-seq={seq}>
@@ -537,7 +538,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
           {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : action.section === "pages" ? <><Icon name="shield" size={13} /> {t("claims.open")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
         </button>
       )}
-      {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} />}
+      {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} guest={guest} />}
       {action?.kind === "watch" && <WatchNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
       {action?.kind === "sublimit" && <SubLimitNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
       {action?.kind === "route" && <RouteNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}{action && <TurnNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
@@ -598,7 +599,7 @@ function WatchNoticeActions({ action, botId, seq, readOnly }: { action: WatchAct
   );
 }
 
-function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: string; botId: string; seq: number }) {
+function EventRow({ body, botName, botId, seq, canUndo }: { body: EventBody; botName: string; botId: string; seq: number; canUndo: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const t = useT();
@@ -613,15 +614,16 @@ function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: str
     );
   }
   if (body.event === "selfupdate") {
-    // The bot changed its own settings: one click puts them back.
+    // Only the owner can undo a self-update or an edit to SOUL.md.
     return (
       <div className="event is-selfupdate" data-seq={seq}>
         <span className="event-line">
           <Icon name="wrench" size={13} /> <span>{body.text}</span>
-          {body.undo?.status === "available" && (
+          {canUndo && body.undo?.status === "available" && (
             <button type="button" className="link" disabled={busy} onClick={async () => {
               setBusy(true);
-              try { await api("POST", `/bots/${botId}/rows/${seq}/undo`); } catch { setBusy(false); }
+              try { await api("POST", `/bots/${botId}/rows/${seq}/undo`); }
+              catch (e) { setBusy(false); useStore.getState().showToast(errText(e)); }
             }}>{t("event.undoSelf")}</button>
           )}
           {body.undo?.status === "undone" && <em className="muted">{t("event.undoneSelf")}</em>}
@@ -716,7 +718,7 @@ export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items
               return readOnly ? <div key={item.key} inert>{card}</div> : card;
             }
             if (b.kind === "event" && b.quiet) return null; // a technical line (routine started, nothing new): never shown in the chat
-            if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} />;
+            if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} canUndo={!readOnly && !bot.access} />;
             if (b.kind === "notice") return <NoticeRow key={item.key} body={b} botId={bot.id} seq={item.row.seq} readOnly={!!readOnly} />;
             return null;
           }
@@ -872,6 +874,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const pinnedTop = useRef(0);
   const restore = useRef<ScrollAnchor | null>(null); // the message being read when older ones load (lib/scrollanchor.ts)
   const [showJump, setShowJump] = useState(false);
   const t = useT();
@@ -894,7 +897,9 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
 
   const toBottom = () => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    pinnedTop.current = el.scrollTop;
   };
 
   useLayoutEffect(() => {
@@ -923,6 +928,8 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
       } else if (pinned.current) toBottom();
     });
     ro.observe(el);
+    // The keyboard or composer can shrink the visible area without resizing the messages.
+    if (scroller.current) ro.observe(scroller.current);
     return () => ro.disconnect();
   }, []);
 
@@ -930,7 +937,14 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const el = scroller.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    // When fonts or cards resize, browser scroll anchoring can emit a scroll before
+    // ResizeObserver runs. A growing gap without upward motion isn't the reader scrolling away.
+    if (pinned.current && dist > 40 && el.scrollTop >= pinnedTop.current) {
+      toBottom();
+      return;
+    }
     pinned.current = dist <= 40;
+    if (pinned.current) pinnedTop.current = el.scrollTop;
     setShowJump(dist > 200);
   };
 

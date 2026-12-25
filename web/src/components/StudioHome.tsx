@@ -21,12 +21,13 @@ export interface StudioProjectCard {
 export type StudioStart = { aspect?: Story["aspect"]; rush?: boolean };
 
 const RATIO: Record<string, string> = { wide: "16:9", vertical: "9:16", square: "1:1" };
-const STARTS: { id: "blank" | "vertical" | "wide" | "square" | "rush"; start: StudioStart; shape: string }[] = [
-  { id: "blank", start: {}, shape: "is-blank" },
-  { id: "vertical", start: { aspect: "vertical" }, shape: "is-vertical" },
-  { id: "wide", start: { aspect: "wide" }, shape: "is-wide" },
-  { id: "square", start: { aspect: "square" }, shape: "is-square" },
-  { id: "rush", start: { rush: true }, shape: "is-rush" },
+/** Each card shows its format as a picture (web/public/media/studio-start-<id>.webp). */
+const STARTS: { id: "blank" | "vertical" | "wide" | "square" | "rush"; start: StudioStart }[] = [
+  { id: "blank", start: {} },
+  { id: "vertical", start: { aspect: "vertical" } },
+  { id: "wide", start: { aspect: "wide" } },
+  { id: "square", start: { aspect: "square" } },
+  { id: "rush", start: { rush: true } },
 ];
 type Tab = "all" | "drafts" | "exported";
 const duration = (s: number) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
@@ -64,7 +65,7 @@ export function StudioHome({ onStart, onOpen }: { onStart: (start: StudioStart) 
       </div>
       <div className="studio-home-starts">
         {STARTS.map(s => <button type="button" key={s.id} className="studio-home-start" onClick={() => onStart(s.start)}>
-          <span className={"studio-home-shape " + s.shape} aria-hidden="true" />
+          <img className="studio-home-art" src={`/media/studio-start-${s.id}.webp`} alt="" width={640} height={480} />
           <span>
             <strong>{tr(`studio.home.${s.id}` as const)}</strong>
             <small>{tr(`studio.home.${s.id}Meta` as const)}</small>
@@ -83,7 +84,10 @@ export function StudioHome({ onStart, onOpen }: { onStart: (start: StudioStart) 
       </div>
       {projects === null ? <p className="studio-home-note" role="status">{tr("studio.home.loading")}</p>
         : error ? <p className="studio-home-note" role="alert">{tr("studio.home.error")}</p>
-        : !projects.length ? <p className="studio-home-note">{tr("studio.home.empty")}</p>
+        : !projects.length ? <div className="studio-home-empty">
+          <img src="/media/studio-empty-montages.webp" alt="" width={1200} height={800} />
+          <p>{tr("studio.home.empty")}</p>
+        </div>
         : !shown.length ? <p className="studio-home-note">{tr("studio.home.noMatch")}</p>
         : <ul className="studio-home-grid">
           {shown.map(p => <li key={p.token}>

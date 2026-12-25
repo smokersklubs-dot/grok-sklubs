@@ -1,8 +1,8 @@
 /**
- * Social Studio — the networks and the accounts. Each network says what it needs (the owner's own developer app at that
- * network, or a token / app password / webhook), what it allows (scopes asked, capabilities, official API and version),
- * and what still blocks it. A network without its app keys says « à configurer » and links to the step-by-step guide;
- * its connect button stays off. Connected accounts show their handle, scopes and state, and can be disconnected
+ * Social Studio — the networks and the accounts. SO01/SO02: a network the server has a shared app for connects in ONE
+ * click through the network's own sign-in page; the technical facts and the « own developer app » option are folded
+ * away under « Avancé ». Networks that use a token, an app password or a webhook show only their few fields.
+ * A network with no app at all says « pas encore activé ». Connected accounts show their handle, scopes and state, and can be disconnected
  * (future posts on that account are cancelled; the token is revoked at the network where its API allows it).
  */
 import { useState } from "react";
@@ -33,17 +33,16 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
   const anchor = n.id.replace(/_/g, "-");
-  return (
-    <div className="sx-setup">
-      <p className="sx-setup-what">{t(`social.net.${n.id}` as Key)}</p>
-      {n.note && <p className="sx-warn"><Icon name="alert" size={14} />{t(`social.note.${n.note}` as Key)}</p>}
+  const oauth = n.auth === "oauth2";
+  const facts = (
       <dl className="sx-setup-facts">
         <dt>{t("social.setup.api")}</dt><dd>{n.api.version} · <a href={n.api.docs[0]} target="_blank" rel="noopener noreferrer">{t("social.setup.docs")}</a></dd>
         {n.scopes.length > 0 && <><dt>{t("social.setup.scopes")}</dt><dd className="sx-scopes">{n.scopes.map((s) => <code key={s}>{s}</code>)}{n.pkce && <span className="status-chip is-info">PKCE</span>}</dd></>}
         <dt>{t("social.setup.rate")}</dt><dd>{t("social.setup.rateValue", { n: n.rate.perDay })}</dd>
-        {n.auth === "oauth2" && <><dt>{t("social.setup.redirect")}</dt><dd><code className="sx-copy">{overview.redirectUri}</code></dd></>}
+        {oauth && <><dt>{t("social.setup.redirect")}</dt><dd><code className="sx-copy">{overview.redirectUri}</code></dd></>}
       </dl>
-      {n.appFields.length > 0 && (
+  );
+  const ownApp = n.appFields.length > 0 && (
         <form className="sx-setup-form" onSubmit={(e) => { e.preventDefault(); void saveKeys(); }}>
           <p className="sx-setup-step">{t("social.setup.step1")}</p>
           {n.appFields.map((f) => (
@@ -52,7 +51,19 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
           ))}
           <button type="submit" className="btn btn-small" disabled={busy}>{t("social.setup.saveKeys")}</button>
         </form>
-      )}
+  );
+  return (
+    <div className="sx-setup">
+      {oauth && (n.appConfigured ? (
+        <div className="sx-oneclick">
+          <button type="button" className="btn btn-primary sx-oneclick-btn" disabled={busy} onClick={() => void connect()}>
+            <Icon name="plug" size={18} />{t("social.account.signIn", { network: n.label })}
+          </button>
+          <p className="muted small">{t("social.connect.oneClick", { network: n.label })}</p>
+        </div>
+      ) : <p className="sx-warn"><Icon name="clock" size={14} />{t("social.connect.notEnabled")}</p>)}
+      {!oauth && <p className="sx-setup-what">{t(`social.net.${n.id}` as Key)}</p>}
+      {n.note && <p className="sx-warn"><Icon name="alert" size={14} />{t(`social.note.${n.note}` as Key)}</p>}
       {n.connectFields.length > 0 && (
         <form className="sx-setup-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
           {n.connectFields.map((f) => f.key === "fromBot" ? (
@@ -70,13 +81,14 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
           <button type="submit" className="btn btn-small btn-primary" disabled={busy}><Icon name="plug" size={14} />{t("social.account.connect")}</button>
         </form>
       )}
-      {n.auth === "oauth2" && (
-        <button type="button" className="btn btn-small btn-primary" disabled={busy || !n.appConfigured} onClick={() => void connect()}>
-          <Icon name="plug" size={14} />{n.appConfigured ? t("social.account.signIn", { network: n.label }) : t("social.account.toConfigure")}
-        </button>
-      )}
       {error && <p className="sx-error" role="alert">{error}</p>}
-      <a className="sx-guide" href={`${GUIDE_URL}#${anchor}`} target="_blank" rel="noopener noreferrer"><Icon name="book" size={14} />{t("social.setup.guide")}</a>
+      <details className="sx-advanced">
+        <summary>{t(oauth ? "social.connect.advanced" : "social.connect.details")}</summary>
+        {oauth && <p className="sx-setup-what">{t(`social.net.${n.id}` as Key)}</p>}
+        {facts}
+        {ownApp}
+        <a className="sx-guide" href={`${GUIDE_URL}#${anchor}`} target="_blank" rel="noopener noreferrer"><Icon name="book" size={14} />{t("social.setup.guide")}</a>
+      </details>
     </div>
   );
 }
@@ -105,9 +117,9 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
               <div className="sx-net-head">
                 <NetworkLogo id={n.id} size={36} />
                 <div className="sx-net-name"><strong>{n.label}</strong>
-                  <small>{accts.length ? t("social.accounts.count", { n: accts.length }) : ready ? t("social.accounts.ready") : t("social.accounts.toConfigure")}</small></div>
+                  <small>{accts.length ? t("social.accounts.count", { n: accts.length }) : ready ? t("social.accounts.ready") : t("social.accounts.notEnabled")}</small></div>
                 <span className={`status-chip ${accts.length ? "is-ok" : ready ? "is-info" : "is-warn"}`}>
-                  {accts.length ? t("social.accounts.connected") : ready ? t("social.accounts.notConnected") : t("social.account.toConfigure")}
+                  {accts.length ? t("social.accounts.connected") : ready ? t("social.accounts.notConnected") : t("social.accounts.notEnabled")}
                 </span>
               </div>
               {accts.map((a) => (
@@ -119,7 +131,7 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
                 </div>
               ))}
               <button type="button" className="btn btn-small sx-net-toggle" disabled={!overview.remoteEnabled} aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
-                {accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.account.configure")}<Icon name="chevronDown" size={14} />
+                {accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.connect.details")}<Icon name="chevronDown" size={14} />
               </button>
               {overview.remoteEnabled && open === n.id && <Setup n={n} overview={overview} onDone={(notice) => { onChanged(notice); }} />}
             </li>

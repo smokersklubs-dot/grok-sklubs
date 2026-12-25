@@ -37,7 +37,7 @@ const queue: { name: string; input: Record<string, unknown> }[] = [];
 const scripted: LlmProvider = {
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
-    requests.push(structuredClone({ ...req, signal: undefined, onText: undefined, onReasoning: undefined, onToolStart: undefined, onActivity: undefined }));
+    requests.push(structuredClone({ ...req, signal: undefined, onText: undefined, onReasoning: undefined, onToolStart: undefined, onToolInput: undefined, onUsage: undefined, onCut: undefined, onActivity: undefined }));
     const last = req.messages[req.messages.length - 1];
     const results = last.content.filter((b) => b.type === "tool_result");
     const texts = last.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text);

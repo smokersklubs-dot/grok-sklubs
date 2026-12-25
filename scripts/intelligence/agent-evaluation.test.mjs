@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluate, parseOptions, summarize } from './agent-evaluation.mjs';
 import { EvaluationBudget } from '../../server/src/evaluation/agent.ts';
 
@@ -209,7 +209,7 @@ test('list and plan need no database, account configuration or provider import',
   const scratch = await mkdtemp(join(tmpdir(), 'eval-plan-'));
   try {
     for (const args of [['list'], ['plan', '--model', 'fixture:m1']]) {
-      const { stdout } = await run(process.execPath, ['--import', resolve(root, 'node_modules/tsx/dist/loader.mjs'),
+      const { stdout } = await run(process.execPath, ['--import', pathToFileURL(resolve(root, 'node_modules/tsx/dist/loader.mjs')).href,
         resolve(root, 'scripts/intelligence/agent-evaluation.mjs'), ...args], { cwd: scratch, env: { ...process.env, DATA_DIR: join(scratch, 'unexpected-data') } });
       const output = JSON.parse(stdout);
       assert.ok(Array.isArray(output) || output.mode === 'plan');

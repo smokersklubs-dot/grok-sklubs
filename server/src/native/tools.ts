@@ -4,9 +4,10 @@ import type { ToolSpec } from "../llm/types.js";
 import type { Locale, NativeAppId } from "../shared.js";
 import { bots, clip, users } from "../store.js";
 import { maskIfAccess } from "./access.js";
-import { fetchProblem } from "../net.js"; import { HOLD_CANCELLED, holdSend } from "./sendhold.js";
+import { angled, dropTags, replaceBlocks } from "../htmlscan.js"; import { fetchProblem } from "../net.js"; import { HOLD_CANCELLED, holdSend } from "./sendhold.js";
 import { accounts, apiProblem, callApi, labelKey, type AccountRecord, type ApiAnswer } from "./accounts.js";
-import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./searchconsole.js"; import { mailFingerprint, proveGmailSent, proveOutlookSent, readRaw, reportProof } from "./mailproof.js"; import { attachmentsOf, extrasLine, mimeMessage, outlookExtras, withSignature } from "./mailextras.js"; // L83 files, Bcc, signature
+import { ConnectorOutcomeUnknown } from "../connector-structured-result.js";
+import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./searchconsole.js"; import { addrSet, mailFingerprint, proveGmailSent, proveOutlookSent, readRaw, reportProof } from "./mailproof.js"; import { attachmentsOf, extrasLine, mimeMessage, outlookExtras, withSignature } from "./mailextras.js"; // L83 files, Bcc, signature
 
 /**
  * What bots can do with a built-in app account. Each account gets its own set of tools, named
@@ -23,7 +24,7 @@ export type Risk = "read" | "safe" | "write";
 interface Ctx { botId: string; locale?: Locale; thread?: number }
 export interface NativeToolDef {
   action: string; risk: Risk; label: string; description: string; schema: ToolSpec["inputSchema"];
-  run(acc: AccountRecord, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string }>;
+  run(acc: AccountRecord, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string; verificationPending?: boolean }>;
 }
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
@@ -48,7 +49,7 @@ function when(v: unknown, field: string): Date {
   if (!v || Number.isNaN(d.getTime())) throw new Error(`${field} must be an ISO 8601 date and time, e.g. 2030-01-31T09:00:00+01:00`);
   return d;
 }
-const html2text = (h: string) => h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
+export const html2text = (h: string) => dropTags(replaceBlocks(h, /<(script|style)/, "").replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n")).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
 
 // ── Gmail (https://developers.google.com/workspace/gmail/api/reference/rest) ────────────────────────────────────
 const gmail = (path: string) => vendorUrl("google", `https://gmail.googleapis.com/gmail/v1/users/me${path}`);
@@ -94,9 +95,9 @@ async function gmailCompose(acc: AccountRecord, a: Record<string, any>, botId: s
     const m = await gmailMeta(acc, String(a.reply_to_id));
     threadId = m.threadId; inReplyTo = header(m, "Message-ID") || undefined; references = header(m, "References") || undefined;
     if (!subject) subject = /^re:/i.test(header(m, "Subject")) ? header(m, "Subject") : `Re: ${header(m, "Subject")}`;
-    if (!to.length) to.push(...addresses(header(m, "From").match(/<([^>]+)>/)?.[1] ?? header(m, "From"), "to", true));
+    if (!to.length) to.push(...addresses(angled(header(m, "From")) ?? header(m, "From"), "to", true));
   }
-  return { raw: mimeMessage({ to, cc, bcc: x.bcc, subject, body: x.body, inReplyTo, references, attachments: x.files }), threadId, to, subject, body: x.body, note: extrasNote(acc, a, x) };
+  return { raw: mimeMessage({ to, cc, bcc: x.bcc, subject, body: x.body, inReplyTo, references, attachments: x.files }), threadId, to, cc, bcc: x.bcc, files: x.files, subject, body: x.body, note: extrasNote(acc, a, x) };
 }
 
 // ── Microsoft Graph (https://learn.microsoft.com/en-us/graph/api/overview) ─────────────────────────────────────
@@ -294,11 +295,13 @@ const MAIL: NativeToolDef[] = [
         // L29 (mailproof.ts): the message as built for the wire is read back and must be the approved text, else nothing is
         // sent. L83: the approved text is the body with the owner's own saved signature.
         const approved = { to: m.to, subject: m.subject, body: m.body }, wire = readRaw(m.raw);
-        if (!wire || mailFingerprint({ ...approved, body: wire.body }) !== mailFingerprint(approved) || wire.subject !== m.subject) throw new Error("the message built for sending differs from the approved text: nothing was sent");
+        if (!wire || mailFingerprint(wire) !== mailFingerprint(approved) || addrSet(wire.cc ?? []) !== addrSet(m.cc) || addrSet(wire.bcc ?? []) !== addrSet(m.bcc)) throw new Error("the message built for sending differs from the approved text: nothing was sent");
         // users.messages.send
-        const s = check(await callApi(acc, "POST", gmail("/messages/send"), { json: { raw: m.raw, ...(m.threadId ? { threadId: m.threadId } : {}) } })).json;
-        const proof = await proveGmailSent((u, h) => callApi(acc, "GET", u, { headers: h }), gmail, String(s.id ?? ""), approved);
-        return out(`Sent (id ${s.id}) to ${m.to.join(", ")}: ${m.subject}${m.note}.${reportProof(ctx.botId, acc.name, proof)}`, proof.state === "verified" ? "sent · checked" : "sent");
+        const response = await callApi(acc, "POST", gmail("/messages/send"), { json: { raw: m.raw, ...(m.threadId ? { threadId: m.threadId } : {}) } });
+        if (response.status >= 500) throw new ConnectorOutcomeUnknown("Message status unknown after provider error");
+        const s = check(response).json ?? {};
+        const proof = await proveGmailSent((u, h) => callApi(acc, "GET", u, { headers: h }), gmail, String(s.id ?? ""), approved, { threadId: m.threadId ? String(m.threadId) : undefined, cc: m.cc, bcc: m.bcc, files: m.files });
+        return { ...out(`Sent (id ${s.id}) to ${m.to.join(", ")}: ${m.subject}${m.note}.${reportProof(ctx.botId, acc.name, proof)}`, proof.state === "verified" ? "sent · checked" : "sent"), verificationPending: !s.id }; // Gmail gave an id: it left. What the check found is in the text (reportProof), never « unknown »
       }
       const x = extrasOf(acc, a, ctx.botId);
       if (a.reply_to_id) {
@@ -574,7 +577,11 @@ export async function runNativeTool(accountId: string, action: string, args: Rec
   const bot = bots.byId(ctx.botId), owner = bot?.userId;
   // OBT-183: an approved e-mail waits a few seconds, and the owner may still stop it (sendhold.ts).
   if (action === "mail_send" && bot && await holdSend(bot, String(args.to ?? "").slice(0, 200), ctx.thread)) return { text: HOLD_CANCELLED, summary: "cancelled" };
-  try { return await def.run(acc, args, { ...ctx, locale: ctx.locale ?? (owner ? users.localeOf(owner) : "en") }); }
+  try {
+    const result = await def.run(acc, args, { ...ctx, locale: ctx.locale ?? (owner ? users.localeOf(owner) : "en") });
+    if (result.verificationPending) throw new ConnectorOutcomeUnknown("Provider acknowledged the send, but the approved message could not be verified. Check the original mailbox.");
+    return result;
+  }
   // The original error rides along as the cause: whether the request may have reached the vendor matters (executions.ts).
-  catch (err) { throw new Error(fetchProblem(err) ?? (err as Error).message, { cause: err }); }
+  catch (err) { if (err instanceof ConnectorOutcomeUnknown) throw err; throw new Error(fetchProblem(err) ?? (err as Error).message, { cause: err }); }
 }

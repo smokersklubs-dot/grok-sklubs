@@ -1,4 +1,5 @@
 import type {DatabaseSync} from "node:sqlite";
+import { rollback } from "./sqltx.js";
 export type CentralLease={id:string;jobId:string;workerId:string;expiresAt:number};
 type Phase="intent"|"held"|"launch-intent"|"stopped"|"release-pending"|"released"|"denied";
 type Entry={jobId:string;workerId:string;leaseId:string|null;expiresAt:number|null;phase:Phase;updatedAt:number;sessionGeneration:string|null};
@@ -19,7 +20,7 @@ export function createCentralLeaseJournal(db:DatabaseSync,clock:()=>number=Date.
   if(!db.prepare("PRAGMA table_info(cm07_central_leases)").all().some(c=>c.name==="sessionGeneration"))
    db.exec("ALTER TABLE cm07_central_leases ADD COLUMN sessionGeneration TEXT");
   db.exec("COMMIT");
- }catch(e){db.exec("ROLLBACK");throw e;}
+ }catch(e){rollback(db);throw e;}
  const change=(jobId:string,workerId:string,leaseId:string,from:Phase,to:Phase)=>{
   if(!ident(jobId)||!ident(workerId)||!ident(leaseId))return fail();
   const r=db.prepare("UPDATE cm07_central_leases SET phase=?,updatedAt=? WHERE jobId=? AND workerId=? AND leaseId=? AND phase=?").run(to,clock(),jobId,workerId,leaseId,from);

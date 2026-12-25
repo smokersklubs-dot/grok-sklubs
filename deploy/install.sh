@@ -168,7 +168,7 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   info "Pare-feu : ports 80 et 443 ouverts."
 fi
 
-# Facultatif (revue de sécurité H2) : les ordinateurs des bots ne joignent ni l'hôte, ni le service de métadonnées du
+# Recommandé, obligatoire si les inscriptions sont ouvertes (revue de sécurité H2) : les ordinateurs des bots ne joignent ni l'hôte, ni le service de métadonnées du
 # fournisseur (169.254.169.254), ni les réseaux privés ; Internet et le DNS restent ouverts. Détails : deploy/bots-firewall.sh.
 # Non interactif : seulement avec SKLUBOT_BOTS_FIREWALL=1. Désactivable plus tard : sudo bash deploy/bots-firewall.sh off
 if command -v iptables >/dev/null 2>&1; then
@@ -216,7 +216,7 @@ $(printf '\033[1;32m')Sklubot est en ligne : $PUBLIC_URL$(printf '\033[0m')
     (SKLUBOT_SETUP_CODE) ; il ne sert plus à rien une fois ton compte créé.
   • Avec un nom de domaine (ou sslip.io), le certificat HTTPS peut mettre une minute à arriver au premier accès.
     Si l'adresse commence par http:// , la connexion n'est pas chiffrée : ajoute un domaine dès que possible.
-  • Téléphone : iPhone → Safari → Partager → Sur l'écran d'accueil.  Android → $PUBLIC_URL/download/sklubot.apk
+  • Téléphone : iPhone → Safari → Partager → Sur l'écran d'accueil.  Android → $PUBLIC_URL/telecharger
 
   Commandes utiles (dans $DIR) :
     Mettre à jour      bash deploy/update.sh

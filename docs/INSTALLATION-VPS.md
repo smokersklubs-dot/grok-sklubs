@@ -53,7 +53,7 @@ Pourquoi ce code : sans lui, quelqu'un qui tomberait sur ton serveur juste aprè
 pourrait créer le premier compte et en prendre possession. Le code ne sert qu'une fois ; une fois ton compte
 créé, il ne sert plus à rien. Tu l'as perdu ? Il est dans `/opt/sklubot/.env`, à la ligne `SKLUBOT_SETUP_CODE`.
 
-Téléphone : voir [DEPLOIEMENT.md](DEPLOIEMENT.md) (iPhone : Safari → Partager → Sur l'écran d'accueil ; Android : `/download/sklubot.apk`).
+Téléphone : voir [DEPLOIEMENT.md](DEPLOIEMENT.md) (iPhone : Safari → Partager → Sur l'écran d'accueil ; Android : `/telecharger`).
 
 ## Ensuite
 
@@ -122,7 +122,8 @@ sa réponse en cours est annulée). Rien à faire : `deploy/install.sh` et `depl
   avec `small` compte 0,9 à 1,2 Go et mets `WHISPER_MEM_LIMIT=2g`), Piper ≈ 210 Mo avec une voix, + 150 à 190 Mo par modèle utilisé
   (≈ 0,7 à 0,9 Go avec les quatre ; plafond `PIPER_MEM_LIMIT`, 1200 Mo par défaut). Soit **≈ 0,5 à 1,4 Go** de plus en
   tout avec `base`. Ils passent après l'application pour le
-  processeur (`cpu_shares`) ; `WHISPER_THREADS` (2 par défaut) règle les fils de calcul de whisper.
+  processeur (`cpu_shares`) ; `WHISPER_THREADS` (4 par défaut) règle les fils de calcul de whisper :
+  ne le monter que si des cœurs sont vraiment libres, trop de fils ralentit tout.
 - **Les couper** : `SKLUBOT_VOICE_LOCAL=0` dans `.env`, puis `docker compose -f docker-compose.vps.yml up -d`. Les deux
   services restent en veille (quelques Mo) et Sklubot ne s'en sert plus : la voix repasse par le navigateur, ou par le
   service choisi dans Réglages → Voix.
@@ -312,6 +313,7 @@ manque de mémoire. Il peut être relancé sans risque : il ne refait que ce qui
 - Le fichier `/opt/sklubot/.env` contient tes clés : il n'est lisible que par l'administrateur. Ne le partage pas.
 - Pare-feu des ordinateurs des bots : l'installation propose de couper leur accès à l'hôte, au service de métadonnées
   du fournisseur et aux réseaux privés (`deploy/bots-firewall.sh`, réversible avec `sudo bash deploy/bots-firewall.sh off`).
+  Accepte : il est obligatoire si tu ouvres les inscriptions. Réglages → Docteur dit s'il est en place.
 - `ALLOWED_EMAILS` n'est **pas** une authentification : l'adresse n'est pas vérifiée. Garde les inscriptions fermées
   et invite les gens.
 
@@ -348,7 +350,8 @@ données ». La clé fait partie des secrets sauvegardés (chiffrés) : garde au
   le dit). Indépendamment, quand il reste moins de `SKLUBOT_DISK_FREE_MIN_MB` (2048 par défaut) sur le disque des
   données, Sklubot met en veille l'ordinateur inactif qui a le plus écrit et le dit dans le fil du bot.
   Et sous `SKLUBOT_COMPUTER_DISK_MIN_MB` (3072 par défaut), aucun **nouvel** ordinateur de bot n'est créé : le bot
-  affiche une carte « disque presque plein » avec Continuer (un ordinateur déjà créé se rallume normalement).
+  affiche une carte « disque presque plein » avec Continuer (un ordinateur déjà créé se rallume tant qu'il reste plus de
+  `SKLUBOT_DISK_FREE_MIN_MB`).
 
 ## Utiliser tes abonnements Claude et ChatGPT (sans clé d'API)
 

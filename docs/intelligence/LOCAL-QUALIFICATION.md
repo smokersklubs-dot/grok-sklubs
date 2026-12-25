@@ -104,17 +104,50 @@ Cette commande effectue un seul parcours et crée deux bots distincts utilisant 
 | --- | --- | --- |
 | Ouvrir le devis et afficher son contenu | Deux contextes Chromium indépendants, document synthétique sans accès réseau externe | Le modèle demande l'ouverture, le clic et la lecture dans l'ordre |
 | Lire la référence et la quantité | Lecture du texte visible dans le DOM de Chromium | Valeurs aléatoires absentes des consignes initiales ; capture PNG enregistrée |
-| Enregistrer le devis | Gestionnaire de production `memory_save` et magasin SQLite de SKLUBOT | Un souvenir réel du bot est enregistré |
+| Enregistrer le devis | Gestionnaire de production `memory_save` et magasin SQLite de SKLUBOT | Une seule note active reprend exactement les deux valeurs lues au tour précédent |
 | Changer de conversation | Suppression de l'historique modèle et abandon des actions encore proposées dans l'ancien contexte | Le nouveau prompt ne contient pas la référence ni la quantité |
 | Retrouver le devis | Gestionnaire de production `memory_search` | Le souvenir est retrouvé ; une connexion SQLite indépendante confirme sa persistance après la remise à zéro du contexte |
-| Demander une vérification | Nouveau contexte modèle pour un second bot, avec son propre contexte Chromium | Le vérificateur lit lui-même la source avant de rendre son verdict |
+| Demander une vérification | Nouveau contexte modèle pour un second bot, avec son propre contexte Chromium | Le vérificateur lit lui-même la source avant de recevoir les données proposées et de rendre son verdict |
 | Soumettre le résultat | Contrôle indépendant des valeurs finales et des preuves | Toutes les étapes et permissions sont valides, avec un compte rendu final |
+
+Dans `quote-journey/2`, les outils autorisés sont déterminés avant chaque réponse du modèle. La lecture et l’écriture ne peuvent donc pas être regroupées dans la même réponse. La phrase demandée et la copie exacte des quatre lignes de référence et de quantité produisent la même note. Toute information supplémentaire entraîne un refus. Une note retirée ou corrigée après la relecture bloque la soumission. Le compte rendu final est construit à partir des preuves validées et reste vide si le parcours échoue.
+
+Si le modèle s’arrête après une lecture réussie sans effectuer l’action attendue, il reçoit au plus une relance par étape et deux par parcours. Ces appels consomment le budget initial et respectent son délai. Une relance ne rejoue aucune action et ne fournit jamais les valeurs attendues.
 
 La navigation est assistée par le DOM et limitée au devis synthétique. Les captures constituent des preuves d'exécution ; elles ne sont pas envoyées au modèle comme un test de perception visuelle. Ce parcours n'évalue pas encore la navigation générale sur Internet, les sessions de l'utilisateur, le contrôle du bureau, ni la persistance de souvenirs sur plusieurs jours.
 
 Le vérificateur est un bot distinct, piloté par une boucle restreinte d'évaluation. Le système général des équipes, son ordonnanceur et ses outils `bot_message` ou `helper_start` ne sont pas sollicités par ce parcours. Les champs `scope`, `browser` et `agents` précisent ces limites.
 
 Les artefacts se trouvent à côté du rapport, dans `quote-<runId>/` : source HTML, captures du travailleur et du vérificateur, preuve mémoire JSON. Chaque fichier porte une empreinte calculée sur ses octets exacts. La référence et la quantité attendues ne sont divulguées que dans le rapport final, après le passage des agents.
+
+## Devis avec un modèle GGUF local (facultatif)
+
+Ce banc de tests CPU exécute le même parcours `quote-journey/2` avec une sortie JSON contrainte. Il reste séparé des fournisseurs de l'application et du classement des modèles distants. Le travailleur et le vérificateur ont deux comptes de bot distincts, deux pages Chromium et des historiques séparés. Ils utilisent les mêmes poids. Leur accord mesure une seconde lecture indépendante de la page, sans garantir la diversité de leurs erreurs.
+
+Utiliser une copie de travail sans fichier `.env` à la racine, sur Linux, avec les dépendances du dépôt disponibles. Préparer hors du dépôt un fichier GGUF unique compatible ChatML, son empreinte SHA-256 de confiance et **node-llama-cpp 3.22.4** avec son binaire CPU déjà installé. Le répertoire indiqué par `--llama-dir` doit être le paquet local de confiance contenant `package.json` et `dist/index.js`. Cette commande ne lance aucune installation, compilation ou récupération de modèle. Indiquer un binaire Chromium local car le processus isolé possède son propre dossier personnel.
+
+```sh
+export EVALUATION_CHROMIUM_PATH=/chemin/vers/chromium
+export GGUF=/chemin/vers/modele.gguf
+export GGUF_SHA256=remplacer_par_les_64_caracteres_hexadecimaux_minuscules
+export LLAMA_DIR=/chemin/vers/node_modules/node-llama-cpp
+mkdir -p evaluations
+node scripts/intelligence/quote-gguf.mjs plan \
+  --gguf "$GGUF" --sha256 "$GGUF_SHA256" --llama-dir "$LLAMA_DIR" \
+  --out evaluations/devis-gguf-001
+
+node scripts/intelligence/quote-gguf.mjs run --live \
+  --gguf "$GGUF" --sha256 "$GGUF_SHA256" --llama-dir "$LLAMA_DIR" \
+  --out evaluations/devis-gguf-001
+```
+
+`plan` vérifie les options sans ouvrir les poids, charger la bibliothèque native, créer la base ni démarrer Chromium. `run --live` réserve un nouveau dossier privé sous un parent existant. Toute destination déjà présente est refusée. Le processus enfant reçoit un environnement limité, une base éphémère, un secret de session neuf et aucun identifiant du compte de travail. Les appels réseau de Node par fetch et sockets sont bloqués. Chromium applique les restrictions du parcours sur la page synthétique. Ces contrôles applicatifs supposent des binaires locaux de confiance. Pour garantir l'isolement réseau au niveau système, exécuter le banc sur une machine ou dans un conteneur hors ligne.
+
+Le budget partagé autorise au plus **14 appels modèle et 18 appels d'outils**. Chaque requête est limitée à 30 000 caractères et chaque génération à 144 tokens. Le contexte ChatML dispose de 4 096 tokens. Le moteur utilise deux fils CPU, des lots de 256 tokens, une température nulle et la graine 42. Le parcours est limité à 330 secondes et le processus à 360 secondes, chargement compris. Un essai utilise toujours une nouvelle référence et une nouvelle quantité aléatoires.
+
+La grammaire GBNF autorise un appel parmi les outils présentés au tour courant ou un refus. Elle contraint la forme des champs du devis et de la note. Les valeurs à recopier, la recherche en mémoire et la décision du vérificateur restent produites par le modèle. Un arrêt, une réponse tronquée ou des arguments invalides ne déclenchent aucune action. Le moteur d'évaluation conserve ses contrôles de provenance, de droits et de persistance.
+
+Lire `report.json` dans le dossier choisi. Le mode `local-gguf-lab` identifie une mesure locale limitée à ce banc. Le statut `passed` demande les neuf contrôles du parcours, `failed` indique un parcours en échec et `blocked` une interruption technique avec son étape. Les deux derniers donnent un code de sortie non nul. Le rapport d'un parcours conserve les empreintes des poids, du code et des pièces, les appels d'outils et les traces `ggufCalls` (rôle, outils proposés, empreintes de grammaire et de sortie, tokens émis, état terminal). Aucun prix ni décompte complet des tokens d'entrée n'est déduit. Le rapport et les pièces restent privés. Les tests de la commande se lancent sans poids ni dépendance GGUF avec `node --test scripts/intelligence/quote-gguf.test.mjs`.
 
 ## Tableau de bord
 

@@ -7,6 +7,7 @@ import { describeCron, isValidTimezone } from "./cron.js";
 import { CREDENTIAL_KEY, freeName, GrokImportError, scrub, teamFullAt, validCron, type Cleaner } from "./grokimport.js";
 import { planLimitError, planRoom } from "./hosted.js";
 import { tr } from "./i18n.js"; import { localize } from "./lang/index.js";
+import { headingLine } from "./htmlscan.js";
 import { fetchProblem, guardedFetch } from "./net.js";
 import { routines } from "./routines.js";
 import {
@@ -89,7 +90,7 @@ const LABELS: Record<string, string> = {
 const TEAMLABEL_FR: Record<string, string> = { "header": "en-tête", "skill": "compétence", "look": "apparence", "role": "rôle", "personality": "personnalité", "instructions": "consignes", "app": "appli", "name": "nom", "setup steps": "étapes d'installation" };
 const label = (k: string, l: Locale) => (LABELS[k] ? localize(l, LABELS[k], TEAMLABEL_FR) : k);
 const tidy = (s: string, n: number) => clip(s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{3,}/g, "\n\n").trim(), n);
-const oneLine = (s: string, n: number) => tidy(s.replace(/\s*\n\s*/g, " "), n);
+const oneLine = (s: string, n: number) => tidy(s.replace(/(?<!\s)\s*\n\s*/g, " "), n);
 
 // ── Front matter (a small, safe YAML subset) ───────────────────────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ export function parseFrontMatter(block: string): Map<string, string | string[]> 
     if (!line.trim() || /^\s*#/.test(line)) continue;
     const item = /^\s+-\s*(.*)$/.exec(line);
     if (item && listKey) { (out.get(listKey) as string[]).push(yamlScalar(item[1])); continue; }
-    const m = /^([^\s:#][^:]*?)\s*:\s*(.*)$/.exec(line);
+    const m = /^([^\s:#][^:]*?)(?<!\s)\s*:\s*(.*)$/.exec(line);
     if (!m || /^\s/.test(line)) { listKey = null; continue; }
     const key = m[1].trim(), raw = m[2].trim();
     listKey = null;
@@ -131,7 +132,7 @@ function yamlScalar(raw: string): string {
   if (s.startsWith('"')) { try { return String(JSON.parse(s)); } catch { return s.replace(/^"|"$/g, ""); } }
   if (s.startsWith("'")) return s.replace(/^'|'$/g, "").replace(/''/g, "'");
   // A plain scalar ends at a comment.
-  return s.replace(/\s+#.*$/, "");
+  return s.replace(/(?<!\s)\s+#.*$/, "");
 }
 /** A string as a YAML double-quoted scalar (JSON's escaping is valid YAML). */
 const yq = (s: string) => JSON.stringify(s);
@@ -168,6 +169,7 @@ export class TeamFileError extends GrokImportError {
   }
 }
 
+const HEADING = headingLine("(#{1,3})");
 /** Reads a team file into bots, cleaned of what the format does not allow and of secrets. Throws when nothing is usable. */
 export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: string } = {}): ParsedTeamFile {
   const locale: Locale = opts.locale ?? "en";
@@ -224,7 +226,7 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
     const f = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
     if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null; }
     else if (f) fence = f[1];
-    const h = !fence && !f ? /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line) : null;
+    const h = !fence && !f ? HEADING.exec(line) : null;
     if (h && h[1].length === 1) { if (!firstTitle && !cur) firstTitle = h[2]; else if (part) part.text.push(line); continue; }
     if (h && h[1].length === 2) {
       closeBot();
@@ -302,7 +304,7 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
     const apps: string[] = [];
     for (const a of appsRaw.split(/[,;]+/)) {
       // By name only: addresses and links are dropped.
-      const n = oneLine(a.replace(/https?:\/\/\S+/g, "").replace(/[^\s()]+@[^\s()]+/g, "").replace(/[`*_[\]()]/g, ""), 60);
+      const n = oneLine(a.replace(/https?:\/\/\S+/g, "").replace(/(?<![^\s()])[^\s()]+@[^\s()]+/g, "").replace(/[`*_[\]()]/g, ""), 60);
       if (n && !apps.some((x) => x.toLowerCase() === n.toLowerCase()) && !scrub(n, `${name} › ${label("app", locale)}`, cx).found) apps.push(n);
       if (apps.length >= MAX_APPS) { cut = true; break; }
     }
@@ -383,7 +385,7 @@ export function parseLook(raw: string, unknown: (k: string) => void): TeamFileLo
 const PERSONALITY_PREFIX = /^(?:Personality and tone|Personnalité et ton)\s*:\s*/;
 /** Lines that would read as structure ("## …", "### …") are escaped with a backslash; the parser takes it off. */
 const escapeText = (s: string) => s.split("\n").map((l) => (/^#{1,6}\s/.test(l) || /^\\#/.test(l) ? `\\${l}` : l)).join("\n");
-const fieldSafe = (s: string) => s.replace(/\s*\n\s*/g, " ").trim();
+const fieldSafe = (s: string) => s.replace(/(?<!\s)\s*\n\s*/g, " ").trim();
 
 export function lookLine(look: { shape: AvatarShape | null; color: AvatarColor | null; character: Character }): string {
   const c = look.character, d = DEFAULT_CHARACTER;

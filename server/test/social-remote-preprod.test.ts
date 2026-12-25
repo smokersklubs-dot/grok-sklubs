@@ -6,14 +6,17 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+
+const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."); // child processes import ./src/... from here, whatever the caller's cwd
 
 test("qualification mode: approved post published once, nothing replayed or lost after a restart", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-social-preprod-"));
   const env = { ...process.env, DATA_DIR: dir, DB_PATH: path.join(dir, "preprod.db"), SESSION_SECRET: "ss24-preprod-test-not-production",
     NO_SCHEDULER: "1", SHELL_ENABLED: "0", EMAIL_VERIFICATION: "0", SOCIAL_SANDBOX: "1", SOCIAL_REMOTE_NETWORKS: "sandbox", OPEN_SIGNUP: "0" };
   const run = (source: string) => {
-    const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", source], { cwd: process.cwd(), env, encoding: "utf8", timeout: 60000 });
+    const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", source], { cwd: SERVER_DIR, env, encoding: "utf8", timeout: 60000 });
     assert.equal(child.status, 0, child.error?.message ?? child.stderr ?? child.stdout);
     return JSON.parse(child.stdout.trim().split("\n").pop()!);
   };
@@ -23,7 +26,7 @@ test("qualification mode: approved post published once, nothing replayed or lost
       const { users } = await import("./src/store.ts");
       const { createSession, SESSION_COOKIE } = await import("./src/auth.ts");
       const { social, publisher } = await import("./src/social-service.ts");
-      const { sandboxState } = await import("./src/social-net-postiz.ts");
+      const { sandboxState } = await import("./src/social-net-sandbox.ts");
       const u = users.create("ss24@example.invalid", "Fixture", "unused-test-hash");
       const cookie = SESSION_COOKIE + "=" + createSession(u.id).token;
       const call = async (method, route, payload) => {
@@ -55,7 +58,7 @@ test("qualification mode: approved post published once, nothing replayed or lost
 
     const second = run(`
       const { social, publisher } = await import("./src/social-service.ts");
-      const { sandboxState } = await import("./src/social-net-postiz.ts");
+      const { sandboxState } = await import("./src/social-net-sandbox.ts");
       const ticks = await publisher.tick();
       const post = social.posts.view(${JSON.stringify(first.uid)}, ${JSON.stringify(first.id)});
       console.log(JSON.stringify({ ticks, calls: sandboxState.calls, deliveries: post.deliveries.map((d) => ({ status: d.status, externalId: d.externalId })) }));

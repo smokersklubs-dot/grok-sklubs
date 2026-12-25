@@ -30,13 +30,17 @@ function countOf(v: string | number): number {
 /**
  * Fills a text's slots from `vars`: `{name}` takes the value, `{name|one|other}` takes the form that agrees with the
  * count `name` by the language's plural rules (French: 0 and 1 are singular; English: only 1; Chinese: always
- * "other"). A slot whose variable is missing stays as it is. docs/LANGUES.md.
+ * "other"). A slot whose variable is missing stays as it is. A value that ends with a full stop (« 22 déc. ») takes the
+ * place of the one that would follow it. docs/LANGUES.md.
  */
 export function fill(text: string, vars: Record<string, string | number> | undefined, locale: string): string {
   if (!vars) return text;
-  return text.replace(SLOT, (m, name: string, one?: string, other?: string) => {
+  return text.replace(SLOT, (m, name: string, one: string | undefined, other: string | undefined, at: number) => {
     if (!(name in vars)) return m;
-    if (one === undefined || other === undefined) return String(vars[name]);
+    if (one === undefined || other === undefined) {
+      const value = String(vars[name]), end = at + m.length;
+      return value.endsWith(".") && text[end] === "." && text[end + 1] !== "." ? value.slice(0, -1) : value;
+    }
     let pr = pluralRules.get(locale);
     if (!pr) pluralRules.set(locale, (pr = new Intl.PluralRules(locale)));
     const n = countOf(vars[name]!);

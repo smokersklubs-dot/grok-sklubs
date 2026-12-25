@@ -3,18 +3,30 @@
  * bundled loops are served from disk first (the web build); any other loop comes from the
  * private R2 vault, which holds the verified FIN03 archive zips (one archive per companion,
  * `companionArchives.ts`) — the requested WebP is extracted from its zip on the server.
+ * HTTP Range reads request its central directory once (bounded cache), then only the
+ * requested entry. An endpoint ignoring Range can return a whole archive instead.
+ * Served loops carry an ETag (304 on If-None-Match); R2 loops come from SHA-256-versioned
+ * archives and are cached for one day then revalidated by ETag. Errors and 404 are never cacheable.
  * Anything unavailable answers 404 and the clients fall back to the still portrait
  * (`companion.tsx` / mobile `Character.tsx` onError). The R2 fallback is off unless
  * CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN are set (config.ts).
  */
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { config, ROOT } from "./config.js";
 import { COMPANION_ARCHIVE_KEYS } from "./companionArchives.js";
 import { isCompanionId } from "./companions.js";
-import { COMPANION_MOODS, type CompanionMood } from "./clientshared/companionAnimation.js";
+import { ANIMATED_COMPANIONS, COMPANION_MOODS, type CompanionMood } from "./clientshared/companionAnimation.js";
+
+/** Bytes returned for a Range read: `bytes` starts at absolute offset `start` of an object of `total` bytes. */
+export interface RangeRead {
+  bytes: Buffer;
+  start: number;
+  total: number;
+}
 
 export interface CompanionAnimDeps {
   bucket: string;
@@ -22,9 +34,13 @@ export interface CompanionAnimDeps {
   token: string;
   /** Roots holding `companions/anim/<px>/<file>` (the web build first, then web/public in dev). */
   localRoots: readonly string[];
-  /** Overrides the R2 zip download (tests). */
-  fetchZip?: (key: string) => Promise<Buffer | null>;
+  /** Overrides the ranged R2 read (tests); `range` is an HTTP Range value (`bytes=a-b` or `bytes=-n`). */
+  fetchRange?: (key: string, range: string) => Promise<RangeRead | null>;
   archiveKeys?: Readonly<Record<string, string>>;
+  /** Parsed central directories kept in memory (one per archive; a few KB each). */
+  maxDirectories?: number;
+  /** Byte cap of the decoded-loop LRU. */
+  maxEntryCacheBytes?: number;
 }
 
 /** `<px>` + `<id>-<mood>.webp` → the companion and loop, both from the closed catalogues (no traversal). */
@@ -41,113 +57,335 @@ export function parseCompanionAnim(px: string, file: string): { id: string; mood
 }
 
 const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+const MAX_DIRECTORY_BYTES = 8 * 1024 * 1024;
+/** End-of-central-directory record (22 bytes) plus the longest zip comment. */
+const EOCD_SPAN = 22 + 65535;
 
-/** The bytes of one zip entry (stored or deflated), or null when absent/unsupported/corrupt. */
-export function zipEntryBytes(zip: Buffer, name: string): Buffer | null {
-  const min = Math.max(0, zip.length - 22 - 65536);
-  let eocd = -1;
-  for (let i = zip.length - 22; i >= min; i--) {
-    if (zip.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd < 0) return null;
-  const count = zip.readUInt16LE(eocd + 10);
-  let p = zip.readUInt32LE(eocd + 16);
+interface ZipEntry {
+  method: number;
+  compSize: number;
+  uncompSize: number;
+  localOffset: number;
+  crc: number;
+}
+
+/** Index of the end-of-central-directory record in `buf` (the archive tail), or -1. */
+function findEocd(buf: Buffer): number {
+  const min = Math.max(0, buf.length - EOCD_SPAN);
+  for (let i = buf.length - 22; i >= min; i--) if (buf.readUInt32LE(i) === 0x06054b50) return i;
+  return -1;
+}
+
+/** Central directory bytes → entries by name, or null when malformed. */
+function parseDirectory(cd: Buffer, count: number): Map<string, ZipEntry> | null {
+  const entries = new Map<string, ZipEntry>();
+  let p = 0;
   for (let n = 0; n < count; n++) {
-    if (p + 46 > zip.length || zip.readUInt32LE(p) !== 0x02014b50) return null;
-    const method = zip.readUInt16LE(p + 10);
-    const compSize = zip.readUInt32LE(p + 20);
-    const uncompSize = zip.readUInt32LE(p + 24);
-    const nameLen = zip.readUInt16LE(p + 28);
-    const extraLen = zip.readUInt16LE(p + 30);
-    const commentLen = zip.readUInt16LE(p + 32);
-    const localOffset = zip.readUInt32LE(p + 42);
-    if (zip.toString("utf8", p + 46, p + 46 + nameLen) === name) {
-      if (uncompSize > MAX_ENTRY_BYTES || localOffset + 30 > zip.length || zip.readUInt32LE(localOffset) !== 0x04034b50) return null;
-      const start = localOffset + 30 + zip.readUInt16LE(localOffset + 26) + zip.readUInt16LE(localOffset + 28);
-      const data = zip.subarray(start, start + compSize);
-      if (data.length < compSize) return null;
-      try {
-        if (method === 0) return Buffer.from(data);
-        if (method === 8) {
-          const out = inflateRawSync(data);
-          return out.length <= MAX_ENTRY_BYTES ? out : null;
-        }
-      } catch {
-        return null;
-      }
-      return null;
+    if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) return null;
+    const nameLen = cd.readUInt16LE(p + 28);
+    entries.set(cd.toString("utf8", p + 46, p + 46 + nameLen), {
+      method: cd.readUInt16LE(p + 10),
+      crc: cd.readUInt32LE(p + 16),
+      compSize: cd.readUInt32LE(p + 20),
+      uncompSize: cd.readUInt32LE(p + 24),
+      localOffset: cd.readUInt32LE(p + 42),
+    });
+    p += 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
+  }
+  return entries;
+}
+
+/** Offset of the entry data after its local header (`head` starts at the header), or -1. */
+function dataOffset(head: Buffer): number {
+  if (head.length < 30 || head.readUInt32LE(0) !== 0x04034b50) return -1;
+  return 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
+}
+
+/** Stored or deflated entry data → its bytes, or null when unsupported/corrupt/oversized. */
+function decode(entry: ZipEntry, data: Buffer): Buffer | null {
+  if (entry.uncompSize > MAX_ENTRY_BYTES || data.length < entry.compSize) return null;
+  try {
+    if (entry.method === 0) return Buffer.from(data.subarray(0, entry.compSize));
+    if (entry.method === 8) {
+      const out = inflateRawSync(data.subarray(0, entry.compSize), { maxOutputLength: MAX_ENTRY_BYTES });
+      return out.length <= MAX_ENTRY_BYTES ? out : null;
     }
-    p += 46 + nameLen + extraLen + commentLen;
+  } catch {
+    return null;
   }
   return null;
 }
 
+/** The bytes of one zip entry (stored or deflated) from a whole archive, or null when absent/unsupported/corrupt. */
+export function zipEntryBytes(zip: Buffer, name: string): Buffer | null {
+  const eocd = findEocd(zip);
+  if (eocd < 0) return null;
+  const size = zip.readUInt32LE(eocd + 12);
+  const offset = zip.readUInt32LE(eocd + 16);
+  const entry = parseDirectory(zip.subarray(offset, offset + size), zip.readUInt16LE(eocd + 10))?.get(name);
+  if (!entry || entry.uncompSize > MAX_ENTRY_BYTES) return null;
+  const head = zip.subarray(entry.localOffset);
+  const start = dataOffset(head);
+  return start < 0 ? null : decode(entry, head.subarray(start));
+}
+
 const isWebp = (b: Buffer): boolean => b.length >= 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP";
 
-function defaultFetchZip(deps: CompanionAnimDeps): (key: string) => Promise<Buffer | null> {
-  return async (key) => {
+/**
+ * Range reads on the R2 object API. A 206 answer carries only the requested bytes; if the endpoint
+ * ignores Range (200, whole object), the last such archive is kept so the next reads do not download it again.
+ */
+export function r2RangeFetcher(
+  deps: Pick<CompanionAnimDeps, "account" | "bucket" | "token">,
+  fetchImpl: typeof fetch = fetch,
+): (key: string, range: string) => Promise<RangeRead | null> {
+  let whole: { key: string; bytes: Buffer } | null = null;
+  return async (key, range) => {
+    if (whole?.key === key) return { bytes: whole.bytes, start: 0, total: whole.bytes.length };
     try {
-      const res = await fetch(
+      const res = await fetchImpl(
         `https://api.cloudflare.com/client/v4/accounts/${deps.account}/r2/buckets/${deps.bucket}/objects/${key}`,
-        { headers: { Authorization: `Bearer ${deps.token}` } },
+        { headers: { Authorization: `Bearer ${deps.token}`, Range: range }, signal: AbortSignal.timeout(12_000), redirect: "error" },
       );
+      if (res.status === 206) {
+        const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("content-range") ?? "");
+        if (!m) return null;
+        const bytes = Buffer.from(await res.arrayBuffer());
+        return bytes.length === Number(m[2]) - Number(m[1]) + 1 ? { bytes, start: Number(m[1]), total: Number(m[3]) } : null;
+      }
       if (!res.ok) return null;
-      const buf = Buffer.from(await res.arrayBuffer());
-      return buf.length > 0 && buf.length <= 1024 * 1024 * 1024 ? buf : null;
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > 1024 * 1024 * 1024) return null;
+      whole = { key, bytes };
+      return { bytes, start: 0, total: bytes.length };
     } catch {
       return null;
     }
   };
 }
 
-export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
-  const fetchZip = deps.fetchZip ?? defaultFetchZip(deps);
+/** Strong tag from stable parts (no secret in it). */
+const etagOf = (...parts: (string | number)[]): string =>
+  `"${createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 32)}"`;
+
+/** If-None-Match (list, weak or `*`) matches the current tag. */
+function notModified(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header.split(",").some((t) => {
+    const v = t.trim().replace(/^W\//, "");
+    return v === "*" || v === etag;
+  });
+}
+
+/** R2 loops sit at unversioned URLs: cached one day, then revalidated with the ETag (cheap 304), so a replaced archive reaches clients within a day. */
+const R2_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
+/** Bundled loops live at unversioned paths of the web build: always revalidated (cheap 304). */
+const REVALIDATE = "public, no-cache";
+
+const paths = (id: string, px: string, file: string) => [`${id}/${px}/${file}`, `${px}/${file}`];
+
+function companionMedia(deps: CompanionAnimDeps) {
+  const fetchRange = deps.fetchRange ?? r2RangeFetcher(deps);
   const archiveKeys = deps.archiveKeys ?? COMPANION_ARCHIVE_KEYS;
   const enabled = Boolean(deps.account && deps.token);
-  let zipCache: { key: string; promise: Promise<Buffer | null> } | null = null;
-  const entryCache = new Map<string, Buffer>();
-  const webp = (bytes: Buffer): Response =>
-    new Response(new Uint8Array(bytes), { headers: { "content-type": "image/webp", "content-length": String(bytes.length) } });
-  return async (c: Context): Promise<Response> => {
+  const maxDirectories = Math.max(1, deps.maxDirectories ?? 48);
+  const maxEntryBytes = Math.max(0, deps.maxEntryCacheBytes ?? 64 * 1024 * 1024);
+  const directories = new Map<string, Promise<Map<string, ZipEntry> | null>>();
+  const entries = new Map<string, { bytes: Buffer; etag: string }>();
+  let entryBytes = 0;
+
+  const notFound = (): Response => new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
+  const reply = (c: Context, bytes: Buffer, etag: string, cacheControl: string): Response => {
+    if (notModified(c.req.header("if-none-match"), etag))
+      return new Response(null, { status: 304, headers: { etag, "cache-control": cacheControl } });
+    return new Response(new Uint8Array(bytes), {
+      headers: {
+        "content-type": "image/webp",
+        "content-length": String(bytes.length),
+        etag,
+        "cache-control": cacheControl,
+        "x-content-type-options": "nosniff",
+      },
+    });
+  };
+
+  /** Exactly `length` bytes at `start`, or null. */
+  async function readExact(key: string, start: number, length: number): Promise<Buffer | null> {
+    if (length <= 0) return null;
+    const r = await fetchRange(key, `bytes=${start}-${start + length - 1}`);
+    const off = r ? start - r.start : -1;
+    return r && off >= 0 && off + length <= r.bytes.length ? r.bytes.subarray(off, off + length) : null;
+  }
+
+  async function loadDirectory(key: string): Promise<Map<string, ZipEntry> | null> {
+    const tail = await fetchRange(key, `bytes=-${EOCD_SPAN}`);
+    if (!tail) return null;
+    const eocd = findEocd(tail.bytes);
+    if (eocd < 0) return null;
+    const count = tail.bytes.readUInt16LE(eocd + 10);
+    const size = tail.bytes.readUInt32LE(eocd + 12);
+    const offset = tail.bytes.readUInt32LE(eocd + 16);
+    if (size > MAX_DIRECTORY_BYTES) return null;
+    const inTail = offset - tail.start;
+    const cd =
+      inTail >= 0 && inTail + size <= eocd
+        ? tail.bytes.subarray(inTail, inTail + size)
+        : await readExact(key, offset, size);
+    return cd ? parseDirectory(cd, count) : null;
+  }
+
+  /** Cached central directory of one archive (LRU, failures not kept). */
+  function directory(key: string): Promise<Map<string, ZipEntry> | null> {
+    let pending = directories.get(key);
+    if (pending) directories.delete(key);
+    else {
+      pending = loadDirectory(key).catch(() => null);
+      pending.then((dir) => {
+        if (!dir && directories.get(key) === pending) directories.delete(key);
+      });
+    }
+    directories.set(key, pending);
+    while (directories.size > maxDirectories) directories.delete(directories.keys().next().value!);
+    return pending;
+  }
+
+  async function readEntry(key: string, entry: ZipEntry): Promise<Buffer | null> {
+    if (entry.uncompSize > MAX_ENTRY_BYTES || entry.compSize > MAX_ENTRY_BYTES) return null;
+    const head = await readExact(key, entry.localOffset, 30);
+    const start = head ? dataOffset(head) : -1;
+    if (start < 0) return null;
+    const data = entry.compSize === 0 ? Buffer.alloc(0) : await readExact(key, entry.localOffset + start, entry.compSize);
+    return data ? decode(entry, data) : null;
+  }
+
+  function remember(cacheKey: string, bytes: Buffer, etag: string): void {
+    if (bytes.length > maxEntryBytes) return;
+    const previous = entries.get(cacheKey);
+    if (previous) {
+      entries.delete(cacheKey);
+      entryBytes -= previous.bytes.length;
+    }
+    entries.set(cacheKey, { bytes, etag });
+    entryBytes += bytes.length;
+    while (entryBytes > maxEntryBytes) {
+      const [oldest, value] = entries.entries().next().value!;
+      entries.delete(oldest);
+      entryBytes -= value.bytes.length;
+    }
+  }
+
+  // The catalogue is a design contract. Only offer the client the moods indexed on this
+  // host at both srcset sizes. Check archive directories lazily, never the entire vault.
+  const sizes = ["96", "256"];
+  let local = new Set<string>(), refreshAt = 0;
+  const unavailable = new Map<string, number>();
+  const discovery = new Map<string, Promise<Map<string, ZipEntry> | null>>();
+  // Bound directory discovery globally, even when several pickers open at once.
+  let lane = Promise.resolve();
+  function discover(key: string) {
+    if (directories.has(key)) return directory(key);
+    if ((unavailable.get(key) ?? 0) > Date.now()) return Promise.resolve(null);
+    const pending = discovery.get(key);
+    if (pending) return pending;
+    const lookup = lane.then(() => directory(key)).then((dir) => {
+      if (!dir) unavailable.set(key, Date.now() + 30_000);
+      discovery.delete(key);
+      return dir;
+    });
+    discovery.set(key, lookup);
+    lane = lookup.then(() => {});
+    return lookup;
+  }
+
+  async function availability(c: Context) {
+    c.header("cache-control", "no-store");
+    const ids = c.req.query("ids")?.split(",");
+    if (!ids || ids.length > 18 || !ids.every(isCompanionId)) return c.json({}, 400);
+    if (Date.now() >= refreshAt) {
+      local = new Set();
+      for (const root of deps.localRoots) for (const px of sizes) {
+        try {
+          for (const item of readdirSync(path.join(root, "companions", "anim", px), { withFileTypes: true }))
+            if (item.isFile()) local.add(px + "/" + item.name);
+        } catch { /* No local build in this root. */ }
+      }
+      refreshAt = Date.now() + 30_000;
+    }
+    const result: Record<string, CompanionMood[]> = {};
+    const lookups: Promise<void>[] = [];
+    for (const id of new Set(ids)) {
+      const moods = ANIMATED_COMPANIONS[id];
+      const listed = (mood: CompanionMood, dir?: Map<string, ZipEntry> | null) => {
+        const file = `${id}-${mood}.webp`;
+        return sizes.every(px => local.has(px + "/" + file) || entries.has(px + "/" + file) ||
+          paths(id, px, file).some(name => dir?.has(name)));
+      };
+      result[id] = moods.filter(mood => listed(mood));
+      const key = archiveKeys[id];
+      if (enabled && key && result[id].length < moods.length) {
+        lookups.push(discover(key).then(dir => {
+          if (dir) result[id] = moods.filter(mood => listed(mood, dir));
+        }));
+      }
+    }
+    // Slow or unavailable R2 must never hide healthy local loops. Outstanding
+    // lookups continue filling the shared directory cache for the next request.
+    if (lookups.length) {
+      let timeout: ReturnType<typeof setTimeout>;
+      const deadline = new Promise<void>(resolve => { timeout = setTimeout(resolve, 2_000); });
+      await Promise.race([Promise.all(lookups), deadline]);
+      clearTimeout(timeout!);
+    }
+    return c.json(result);
+  }
+
+  const image = async (c: Context): Promise<Response> => {
     const { px } = c.req.param();
     const parsed = parseCompanionAnim(px, c.req.param("file") ?? "");
-    if (!parsed) return new Response(null, { status: 404 });
+    if (!parsed) return notFound();
     const file = `${parsed.id}-${parsed.mood}.webp`;
     for (const root of deps.localRoots) {
       const local = path.join(root, "companions", "anim", parsed.px, file);
       if (existsSync(local)) {
         try {
-          return webp(readFileSync(local));
+          const bytes = readFileSync(local);
+          return reply(c, bytes, etagOf("local", createHash("sha256").update(bytes).digest("hex")), REVALIDATE);
         } catch {
-          return new Response(null, { status: 404 });
+          return notFound();
         }
       }
     }
-    if (!enabled) return new Response(null, { status: 404 });
+    if (!enabled) return notFound();
     const cacheKey = `${parsed.px}/${file}`;
-    const hit = entryCache.get(cacheKey);
-    if (hit) return webp(hit);
+    const hit = entries.get(cacheKey);
+    if (hit) {
+      entries.delete(cacheKey);
+      entries.set(cacheKey, hit);
+      return reply(c, hit.bytes, hit.etag, R2_CACHE);
+    }
     const key = archiveKeys[parsed.id];
-    if (!key) return new Response(null, { status: 404 });
-    if (!zipCache || zipCache.key !== key) zipCache = { key, promise: fetchZip(key) };
-    const zip = await zipCache.promise.catch(() => null);
-    if (!zip) {
-      zipCache = null;
-      return new Response(null, { status: 404 });
+    if (!key) return notFound();
+    const dir = await directory(key);
+    if (!dir) return notFound();
+    for (const name of paths(parsed.id, parsed.px, file)) {
+      const entry = dir.get(name);
+      if (!entry) continue;
+      // The archive key carries its SHA-256: key + entry path + CRC + size identify the loop without reading it.
+      const etag = etagOf(key, name, entry.crc, entry.uncompSize);
+      if (notModified(c.req.header("if-none-match"), etag))
+        return new Response(null, { status: 304, headers: { etag, "cache-control": R2_CACHE } });
+      const bytes = await readEntry(key, entry);
+      if (!bytes || !isWebp(bytes)) continue;
+      remember(cacheKey, bytes, etag);
+      return reply(c, bytes, etag, R2_CACHE);
     }
-    for (const entry of [`${parsed.id}/${parsed.px}/${file}`, `${parsed.px}/${file}`]) {
-      const bytes = zipEntryBytes(zip, entry);
-      if (bytes && isWebp(bytes)) {
-        entryCache.set(cacheKey, bytes);
-        if (entryCache.size > 48) {
-          const oldest = entryCache.keys().next().value;
-          if (oldest) entryCache.delete(oldest);
-        }
-        return webp(bytes);
-      }
-    }
-    return new Response(null, { status: 404 });
+    return notFound();
   };
+  return { image, availability };
+}
+
+export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
+  return companionMedia(deps).image;
 }
 
 function defaultDeps(): CompanionAnimDeps {
@@ -161,5 +399,7 @@ function defaultDeps(): CompanionAnimDeps {
 
 /** GET /companions/anim/:px/:file — bundled loop first, then the R2 vault; 404 (still picture) otherwise. */
 export function registerCompanionAnimRoute(app: Hono, deps?: CompanionAnimDeps): void {
-  app.get("/companions/anim/:px/:file", createCompanionAnimHandler(deps ?? defaultDeps()));
+  const media = companionMedia(deps ?? defaultDeps());
+  app.get("/companions/animations.json", media.availability);
+  app.get("/companions/anim/:px/:file", media.image);
 }

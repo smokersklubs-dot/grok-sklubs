@@ -579,7 +579,7 @@ export function ComputerViewer({ botId }: { botId: string }) {
                   </div>
                 ) : null}>
                 <LiveScreen key={recon.key} botId={botId} control={control} label={t("viewer.screenAlt", { name: bot.name })} onClient={setClient} channel={devChannel}
-                  onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => setAuthRefused(liveKey)} />
+                  onConnect={() => { setLiveUp(true); recon.connected(); }} onClose={() => { setLiveUp(false); if (authRefused !== liveKey) recon.dropped(); }} onAuthRefused={() => { setLiveUp(false); setAuthRefused(liveKey); }} />
               </TouchScreen>
               {!liveUp && problem === "password" && <ScreenProblemView problem="password" name={bot.name} onRetry={() => { setAuthRefused(null); recon.retryNow(); }} />}
               {!liveUp && problem !== "password" && <LiveWait name={bot.name} waiting={recon.waiting} gaveUp={recon.gaveUp} onRetry={recon.retryNow} />}

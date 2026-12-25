@@ -1,4 +1,4 @@
-import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { useMedia } from "../lib/useMedia"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
+import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { useMedia } from "../lib/useMedia"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandSettings } from "./BrandKit";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
 import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { UsagePerTask } from "./UsagePerTask"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
@@ -22,7 +22,7 @@ import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
 import { JournalView, PageVisibility, SpendSettingsBlock } from "./SpendSkillsFiles";
 import { NightShiftSection } from "./NightShiftSettings"; // night shift editor (extracted: size ratchet)
-import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice";
+import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice"; import { TelephonySection } from "./TelephonySettings";
 import { KeysSection, PublicLinksBlock } from "./KeysHealthLinks";
 import { TodaySettingsSection } from "./TodayView";
 import { GrokImportButton } from "./GrokImport";
@@ -34,9 +34,9 @@ import { BackupSettings } from "./BackupSettings";
 import { SurveillanceSettingsSection } from "./SurveillanceView";
 import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
-import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
+import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation"; import { ErrorBoundary } from "./ErrorBoundary";
 import { EvaluationCenter } from "./EvaluationCenter";
-import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
+import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
 /* ---------- General ---------- */
 
@@ -104,20 +104,16 @@ function GeneralSection() {
         </li>
       </ul>
 
-      {!/SklubotAndroid/.test(navigator.userAgent) && (
-        <>
-          <h3 className="pane-heading">{t("general.phone")}</h3>
-          <ul className="list">
-            <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
-            <li className="list-row is-card">
-              <div className="list-row-text">
-                <span className="list-row-title">{t("general.phone.iphone")}</span>
-                <span className="list-row-sub">{t("general.phone.iphoneHint")}</span>
-              </div>
-            </li>
-          </ul>
-        </>
-      )}
+      <h3 className="pane-heading">{t("general.phone")}</h3>
+      <ul className="list">
+        <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
+        <li className="list-row is-card">
+          <div className="list-row-text">
+            <span className="list-row-title">{t("general.phone.iphone")}</span>
+            <span className="list-row-sub">{t("general.phone.iphoneHint")}</span>
+          </div>
+        </li>
+      </ul>
     </>
   );
 }
@@ -540,6 +536,8 @@ function UsageSection() {
   const [saved, setSaved] = useState(false);
   const touched = useRef(false);
   const id = useId();
+  const [retry, setRetry] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null); // the read's own error: a later read clears it, not a budget save's
 
   useEffect(() => {
     let dead = false;
@@ -547,14 +545,15 @@ function UsageSection() {
       (u) => {
         if (dead) return;
         setUsage(u);
+        setLoadError(null);
         if (!touched.current) setBudget(u.budgetUsd === null ? "" : String(u.budgetUsd));
       },
-      (e: unknown) => !dead && setError(errText(e)),
+      (e: unknown) => !dead && setLoadError(errText(e)),
     );
     return () => {
       dead = true;
     };
-  }, [tick]);
+  }, [tick, retry]);
 
   const parsed = budget.trim() === "" ? null : Number(budget);
   const valid = parsed === null || (Number.isFinite(parsed) && parsed >= 0);
@@ -581,9 +580,9 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
-      <EvaluationCenter />
-      <ErrorNote>{error}</ErrorNote>
-      {!usage && !error && <Loading />}
+      <ErrorNote>{error ?? loadError}</ErrorNote>
+      {loadError && !usage && <button type="button" className="btn btn-small" onClick={() => { setLoadError(null); setRetry((n) => n + 1); }}>{t("common.tryAgain")}</button>}
+      {!usage && !loadError && <Loading />}
       {usage && (
         <>
           {usage.nearBudget && (
@@ -611,6 +610,7 @@ function UsageSection() {
           <p className="muted small" role="status">
             {t("usage.saved", { amount: money(usage.totals.savedUsd ?? 0) })} {t("usage.savedHint")}
             {(usage.totals.noEquivalentTokens ?? 0) > 0 && <> {t("usage.noEquivalent", { tokens: compactNumber(usage.totals.noEquivalentTokens) })}</>}
+            {(usage.totals.approxEquivalentTokens ?? 0) > 0 && <> {t("usage.approxEquivalent", { tokens: compactNumber(usage.totals.approxEquivalentTokens ?? 0) })}</>}
           </p>
           {(usage.totals.unknownTokens ?? 0) > 0 && (
             <div className="callout is-warn" role="status">
@@ -618,8 +618,13 @@ function UsageSection() {
               <span>{t("usage.unknownCost", { tokens: compactNumber(usage.totals.unknownTokens), models: (usage.unknownModels ?? []).join(", "), estimate: money(usage.totals.estimatedUsd) })}</span>
             </div>
           )}
-          <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
-          <UsageCapsBlock /><ComputerHoursBlock />
+        </>
+      )}
+      {/* These blocks load their own figures (and offer their own « Réessayer »): a failed /usage does not hide them. */}
+      <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
+      <UsageCapsBlock /><ComputerHoursBlock />
+      {usage && (
+        <>
           {((usage.subscriptions ?? []).length > 0 || (usage.subscriptionAccounts ?? []).length > 0) && <SubscriptionUsageBlock subs={usage.subscriptions ?? []} accounts={usage.subscriptionAccounts} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>
           {usage.byBot.length === 0 ? (
@@ -645,9 +650,13 @@ function UsageSection() {
               </table>
             </div>
           )}
-          <UsageKeysBlock />{/* « Clé utilisée », model switches (UsageKeys.tsx) */}
-          <h3 className="pane-heading">{t("spend.heading")}</h3>
-          <SpendSettingsBlock />
+        </>
+      )}
+      <UsageKeysBlock />{/* « Clé utilisée », model switches (UsageKeys.tsx) */}
+      <h3 className="pane-heading">{t("spend.heading")}</h3>
+      <SpendSettingsBlock />
+      {usage && (
+        <>
           <h3 className="pane-heading">{t("usage.monthly")}</h3>
           <div className="field">
             <label className="field-label" htmlFor={id}>{t("usage.budgetLabel")}</label>
@@ -673,6 +682,11 @@ function UsageSection() {
           </div>
         </>
       )}
+      {/* Test reports and the voice call trace: tools for checking, kept below the spending and closed by default. */}
+      <details className="usage-diagnostics">
+        <summary>{t("usage.diagnostics")}</summary>
+        <EvaluationCenter />
+      </details>
     </>
   );
 }
@@ -875,7 +889,7 @@ function PagesSection() {
           })}
         </ul>
       )}
-      <DesignJournal /><PublicLinksBlock />
+      <PublicLinksBlock />
     </>
   );
 }
@@ -1251,6 +1265,8 @@ export function AppSettings({ section }: { section: AppSection }) {
       <div className="app-settings-main">
         <IconButton icon="close" label={t("settings.close")} className="app-settings-close" onClick={closeAppSettings} />
         <div className={`app-settings-content settings-pane ${section === "admin" ? "is-wide" : ""}`}>
+          {/* A display error in one section stays in the pane: the header, Back, the cross and the navigation still work, and another section clears it. */}
+          <ErrorBoundary area="settings-pane" resetKey={section}>
           {section === "general" && <GeneralSection />}
           {section === "shortcuts" && <><KeyboardShortcuts /><PersonalCommandsSection /></>}{section === "doctor" && <DoctorSection />}
           {section === "today" && <TodaySettingsSection />}
@@ -1268,17 +1284,18 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "vault" && <VaultSection />}
           {section === "masking" && <SecretMaskingSection />}{/* magpie audit item 5 (SecretMasking.tsx) */}
           {section === "keys" && <KeysSection />}
-          {section === "pages" && <><BrandKitSection /><ValidatedFactsSection /><PagesSection /></>}{/* charte de marque (BrandKit.tsx), faits validés (ValidatedFacts.tsx) */}
+          {section === "pages" && <><BrandSettings /><PagesSection /></>}{/* charte de marque (BrandKit.tsx), faits validés (ValidatedFacts.tsx) */}
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}
-          {section === "voice" && <VoiceSection />}
+          {section === "voice" && <VoiceSection />}{section === "telephony" && <TelephonySection />}{/* calls, SMS, WhatsApp Business rules and log (TelephonySettings.tsx) */}
           {section === "email" && <MailSection />}
           {section === "usage" && <UsageSection />}
           {section === "checkins" && <CheckinsSection />}
           {section === "account" && <AccountSection />}
           {section === "subscription" && hosted && <SubscriptionSection title={t(hosted.creditsForSale ? "settings.section.subscription" : "settings.section.aiAccounts")} />}
           {section === "admin" && hosted?.operator && <AdminSection title={t("settings.section.admin")} />}
+          </ErrorBoundary>
         </div>
       </div>
     </div>

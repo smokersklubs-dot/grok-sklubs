@@ -213,6 +213,7 @@ export interface BridgeDeps {
   model: RealtimeModel;
   voice: string;
   botName: string;
+  delivery?: string; // curated tone only, never private instructions or memories
   locale: string;
   /** The cost of each response, written to the account's usage by the caller. */
   cost?(usd: number): void;
@@ -295,7 +296,7 @@ export class RealtimeBridge {
       this.up_({
         type: "session.update",
         session: {
-          instructions: instructionsFor(this.d.botName, this.d.locale),
+          instructions: [instructionsFor(this.d.botName, this.d.locale), this.d.delivery].filter(Boolean).join(" "),
           voice,
           turn_detection: { type: "server_vad" },
           audio: {
@@ -313,7 +314,7 @@ export class RealtimeBridge {
       type: "session.update",
       session: {
         type: "realtime",
-        instructions: instructionsFor(this.d.botName, this.d.locale),
+        instructions: [instructionsFor(this.d.botName, this.d.locale), this.d.delivery].filter(Boolean).join(" "),
         audio: {
           input: { format: { type: "audio/pcm", rate: RATE_OUT }, turn_detection: { type: "semantic_vad" }, transcription: { model: "gpt-4o-mini-transcribe" } },
           output: { format: { type: "audio/pcm", rate: RATE_OUT }, voice },

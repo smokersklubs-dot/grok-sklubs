@@ -37,6 +37,8 @@ export interface Claim { text: string; kinds: FactCategory[]; supported: boolean
  */
 export interface ClaimsCard {
   type: "claims";
+  /** Original scope, so a pending card cannot populate another brand after a move. */
+  sectionId?: string | null;
   /** What was checked, in a few words (a page's name, « ta réponse »…). */
   where: string;
   /** Up to 12 claims; `total` counts them all. `validated`: the owner validated it from this card. */

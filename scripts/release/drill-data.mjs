@@ -131,7 +131,7 @@ async function pages(code, seedFile) {
   process.exit(0); // the server modules keep timers alive
 }
 
-const SKIP_FILE = /(^|\/)(sklubot\.db(-wal|-shm)?|sklubot\.db\.pre-v.*\.bak|backup-status\.json|restore-drill-status\.json|\.backup-tmp|db-snapshots|\.backup-app-tmp|\.lock|server\.lock)(\/|$)/;
+const SKIP_FILE = /(^|\/)(sklubot\.db(-wal|-shm)?|sklubot\.db\.pre-v.*\.bak|(manual-)?backup-status\.json|restore-drill-status\.json|\.backup-tmp|db-snapshots|\.backup-app-tmp|\.lock|server\.lock)(\/|$)/;
 function hashTree(dir) {
   const out = Object.create(null);
   const walk = (d) => {

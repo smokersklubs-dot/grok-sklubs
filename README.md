@@ -34,7 +34,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Applications** | **Catalogue d'applications à ajouter en une étape** (GitHub, Stripe, Hugging Face, documentation technique…), dont les **données de l'activité** pour la chasse aux pépites : HubSpot, Klaviyo, Intercom, Amplitude, Mixpanel, Semrush, Ahrefs, Supermetrics, Windsor.ai (GA4, Search Console, publicités…), Notion. **Connexion OAuth** dans une fenêtre du fournisseur (« Se connecter »), renouvelée automatiquement. Et tout serveur d'outils au standard ouvert MCP (URL + jeton, ou connexion OAuth détectée toute seule). Lectures automatiques, écritures soumises à approbation, « toujours autoriser » mémorisé et révocable |
 | **Coffre** | Identifiants enregistrés et chiffrés ; le bot les saisit sur son ordinateur **sans jamais voir le mot de passe**, après ton accord ; tout ce qui revient vers le modèle est nettoyé |
 | **Fichiers et images** | Pièces jointes dans la discussion (le bot voit les images, les autres fichiers arrivent sur son ordinateur), envoi de fichiers par le bot, **génération d'images** |
-| **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi ; **Slack** et **Discord** ; une **adresse e-mail propre au bot** (réception) |
+| **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi ; **Slack** et **Discord** ; une **adresse e-mail propre au bot** (réception) ; **téléphone, SMS et WhatsApp Business** par tes comptes Twilio et Meta (voir [docs/TELEPHONIE.md](docs/TELEPHONIE.md)) |
 | **Recherche** | Dans tous les messages, y compris les conversations d'avant une remise à zéro ; recherche web pour tous les modèles (Claude nativement, les autres via Brave ou SearXNG) |
 | **Surveillance** | Routines déclenchées seulement quand une page web ou un fichier change (gratuit tant que rien ne bouge) ; [routines économes](docs/ROUTINES-ECONOMES.md) : une routine planifiée vérifie d'abord s'il y a du nouveau (sans code, ou avec un petit script sur l'ordinateur du bot) et sinon le passage est sauté, sans aucun token ; historique des exécutions avec les tokens économisés ; rattrapage des routines manquées |
 | **Pages** | Les bots publient rapports et tableaux de bord à une adresse publique, révocable |
@@ -51,7 +51,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) ; **recette de chaque version** (quelle version tourne, `npm run release:check`, essais à la main) — voir [docs/RECETTE.md](docs/RECETTE.md) ; **qualification de la version** (état, matrice fonction par fonction, exploitation, verdict) — voir [docs/release/RAPPORT-FINAL.md](docs/release/RAPPORT-FINAL.md) |
 | **Mémoire** | Souvenirs enregistrés par le bot, **apprentissage automatique** après les conversations (avec dédoublonnage), sélection des souvenirs pertinents à chaque tour, **recherche classée et rappel automatique par mots-clés** (sans modèle, [docs/MEMOIRE.md](docs/MEMOIRE.md)), **résumé automatique** des longues conversations |
 | **Compétences** | Procédures rédigées par toi, injectées dans le bot |
-| **Automatisation** | Routines créées en discutant : planifiées (cron + fuseau), ponctuelles, ou **déclenchées par webhook** ; chaque exécution travaille **dans son propre fil** (le chat principal ne reçoit que le résultat) ; **un modèle au choix par routine** (ou pour toutes les routines, pour le travail de fond) ; points réguliers proactifs du bot principal |
+| **Automatisation** | Routines créées en discutant : planifiées (cron + fuseau), ponctuelles, ou **déclenchées par webhook** ; chaque exécution travaille **dans son propre fil** (le chat principal ne reçoit que le résultat) ; **déclencheur « Paiement Stripe »** prêt à l'emploi (paiement d'au moins X, abonnement résilié, facture impayée, [docs/STRIPE-ROUTINE.md](docs/STRIPE-ROUTINE.md)) ; **vue « Semaine »** des routines de toute l'équipe ([docs/ROUTINES-ECONOMES.md](docs/ROUTINES-ECONOMES.md)) ; **un modèle au choix par routine** (ou pour toutes les routines, pour le travail de fond) ; points réguliers proactifs du bot principal |
 | **Équipe** | Messages entre bots, assistants temporaires en parallèle (4 max, compte rendu automatique), discussions de groupe avec @mentions |
 | **Tâches** | Suivi du travail en cours, en attente de toi, terminé |
 | **Voix** | Appel vocal et dictée sur tous les navigateurs (iPhone compris) : reconnaissance et synthèse vocales du serveur (whisper.cpp + Piper, auto-hébergés et actifs par défaut), sinon celles du navigateur ; **chaque bot a sa propre voix, automatiquement et gratuitement** (Kokoro + Piper, [docs/VOIX.md](docs/VOIX.md)), ou une voix Fish Audio en un clic ; vitesse / langue par bot |
@@ -65,9 +65,9 @@ bon fichier pour l'appareil du visiteur :
 | Appareil | Quoi | Où |
 |---|---|---|
 | Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
-| macOS 12+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
+| macOS 13+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
 | Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
-| Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub la contient (`sklubot-complet-<version>.apk` ; aujourd'hui la 1.1.0 du 16/11/2026, version `desktop-v1.0.0`) ; sinon l'**ancienne « appli web Android »** (`android/`, une fenêtre sur Sklubot, sans dictée ni appel vocal), signalée comme telle sur `/telecharger` | `/telecharger` (l'ancien lien `/download/sklubot.apk` mène au même fichier) |
+| Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub contient sa variante standard (`sklubot-android-<version>.apk`) ; sinon l'appli web (écran d'accueil). L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 | `/telecharger` (l'ancien lien `/download/sklubot.apk` y renvoie) |
 | iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |
 
 Applications non signées pour l'instant : premier lancement sous Windows (SmartScreen) et macOS (Gatekeeper) expliqué
@@ -155,7 +155,7 @@ n'est plus tuée : elle continue en **commande en arrière-plan** sur l'ordinate
 `job_output` (qui peut attendre sa fin), l'arrête avec `job_stop`, et reçoit **un seul** message quand elle se termine —
 jamais pendant qu'il attend ton accord ou un point de contrôle des dépenses (il arrive ensuite). Elles apparaissent dans
 le panneau Ordinateur, avec un bouton Arrêter. L'ordinateur n'est jamais endormi pendant qu'une commande tourne ; au plus
-`JOBS_PER_BOT` (4) à la fois, et chacune est arrêtée après `JOB_MAX_HOURS` (6 h). Effacer ou endormir l'ordinateur les
+`JOBS_PER_BOT` (4) à la fois, et chacune est arrêtée après `JOB_MAX_HOURS` (6 h ; 1 h pour l'offre Gratuite d'un service hébergé). Effacer ou endormir l'ordinateur les
 arrête. Les bots sur abonnement (Claude Code, Codex) gardent leurs propres moyens de lancer des commandes longues :
 Sklubot ne les change pas. Une sortie longue (plus de `SPILL_CHARS`, 20 000 caractères) de `shell_run`, `web_fetch` ou
 `page_read` est gardée en entier dans `~/.sklubot/outputs/` ; le modèle en reçoit le début, la fin et le chemin.
@@ -245,15 +245,16 @@ d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont é
   jamais un lien ni un fichier spécial de la bibliothèque, ni pour servir, ni pour lire, ni pour écrire.
 - **Contenu extérieur** : dès qu'un bot a lu une page, une recherche ou une application (ou qu'un tour démarre
   d'un webhook, d'un message d'un bot qui en avait lu, d'un abonnement Claude/ChatGPT), il demande avant de
-  publier une page, créer ou modifier une routine, enregistrer une compétence ou un souvenir, écrire à un autre
-  bot ou dans un groupe, chercher dans les conversations de tous les bots, ou ouvrir un site qu'il n'a pas
-  encore lu pendant ce tour.
+  publier une page, modifier une page que d'autres peuvent ouvrir (la carte montre le texte avant et après ; une page
+  privée se modifie librement), créer ou modifier une routine, enregistrer une compétence ou un souvenir, écrire à un
+  autre bot, dans un groupe, dans ses notes ou dans un document partagé, garder une note sur un site qu'il n'a pas
+  ouvert, chercher dans les conversations de tous les bots, ou ouvrir un site qu'il n'a pas encore lu pendant ce tour.
 - **Réseau privé** : les lectures de pages (`web_fetch`), les pages surveillées, les applications connectées
   et leurs connexions OAuth ne joignent jamais une adresse locale ou privée (127.0.0.1, 10.x, 192.168.x,
   169.254.169.254…), redirections comprises. Pour tester avec des serveurs locaux : `ALLOW_PRIVATE_FETCH=1`.
-- Trois niveaux d'autonomie par bot : **prudent** (demande avant les commandes et les écritures dans les
-  applications), **équilibré** (demande seulement avant les écritures dans les applications), **confiance**
-  (ne demande jamais). Un nouveau bot est **équilibré** par défaut (le choix est proposé à la création) ; les bots
+- Trois niveaux d'autonomie par bot : **prudent** (demande avant les écritures dans les applications et avant d'agir sur
+  ton ordinateur ; dans son propre ordinateur Linux, il ne demande pas à chaque commande), **équilibré** (demande
+  seulement avant les écritures dans les applications), **confiance** (ne demande jamais). Un nouveau bot est **équilibré** par défaut (le choix est proposé à la création) ; les bots
   existants gardent leur réglage, et payer, supprimer ou envoyer quelque chose d'irréversible demande toujours.
 - **Répondre à une demande d'un bot** : « Autoriser » (cette fois), « Toujours autoriser » (une règle, visible dans
   Réglages → Autorisations) ou **« Autoriser pour cette conversation »**. Cette troisième réponse vaut pour ce bot,
@@ -278,7 +279,6 @@ server/src/llm/        fournisseurs de modèles (Claude, compatible OpenAI/xAI)
 server/src/agent/      boucle d'agent, outils, mémoire, équipe, prompt
 server/src/            base, routes HTTP, ordinateur, connecteurs, planificateur, usage
 docker/desktop/        image de l'ordinateur Linux des bots
-android/               ancienne « appli web Android » (WebView, servie en /download/sklubot.apk)
 mobile/                appli native Expo pour Android et iPhone (celle que la CI teste)
 companion/             application Sklubot pour ordinateur (Electron) avec le Relais intégré
 Dockerfile.production, docker-compose.coolify.yml   mise en ligne

@@ -1,5 +1,6 @@
 import { config } from "./config.js";
 import { computerKind } from "./computer.js";
+import { OWNER_COLUMNS, ownerOf } from "./installowner.js";
 import { docker } from "./linux.js";
 import { parseSandboxState, refreshImageSandbox, seccompProfile, SANDBOX_LABEL, SANDBOX_STATE_FILE } from "./browsersandbox.js";
 import { guardedFetch } from "./net.js";
@@ -77,12 +78,12 @@ export const sandboxSource = {
     const ping = await docker(["image", "inspect", config.desktopImage, "--format", "{{.Id}}"], { timeoutMs: 8000 }).catch(() => null);
     if (!ping || ping.code !== 0) return judgeSandbox({ image: null, profile, oldComputers: 0, unsandboxed: 0 });
     const image = await refreshImageSandbox(docker, config.desktopImage, 0);
-    const ps = await docker(["ps", "-a", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.Label "${SANDBOX_LABEL}"}}\t{{.State}}`], { timeoutMs: 10_000 });
+    const ps = await docker(["ps", "-a", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.Label "${SANDBOX_LABEL}"}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 });
     let oldComputers = 0, unsandboxed = 0;
     const running: string[] = [];
     for (const line of ps.stdout.toString("utf8").split("\n")) {
-      const [name, label, st] = line.split("\t");
-      if (!name) continue;
+      const [name, label, st, install, mounts] = line.split("\t");
+      if (!name || ownerOf(install, mounts) === "elsewhere") continue;
       if ((label ?? "").trim() !== "1") oldComputers++;
       else if ((st ?? "").trim() === "running") running.push(name);
     }

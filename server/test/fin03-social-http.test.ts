@@ -66,8 +66,8 @@ test("FIN03 native Social Studio: authenticated local CRUD, ownership, stale edi
   assert.deepEqual(filtered.posts.map((p: { id: string }) => p.id), [created.id]);
 
   for (const [method, endpoint] of [
-    ["POST", "/social/connect/postiz"], ["GET", "/social/oauth/callback"],
-    ["PUT", "/social/apps/postiz"], ["POST", route + "/request-approval"],
+    ["POST", "/social/connect/bluesky"], ["GET", "/social/oauth/callback"],
+    ["PUT", "/social/apps/bluesky"], ["POST", route + "/request-approval"],
     ["POST", route + "/approve"], ["POST", route + "/metrics"],
     ["DELETE", route + "/remote/fake"], ["POST", "/social/import-sm01"],
   ]) {
@@ -76,16 +76,16 @@ test("FIN03 native Social Studio: authenticated local CRUD, ownership, stale edi
   }
   await json("POST", "/social/media", ta, 400, { url: "https://foreign.invalid/image.png" });
   assert.equal((await req("GET", "/social/media/missing/preview", ta)).status, 404);
-  // Opt-in remote (SOCIAL_REMOTE_NETWORKS=postiz): admission opens for the listed network only;
+  // Opt-in remote (SOCIAL_REMOTE_NETWORKS=bluesky): admission opens for the listed network only;
   // field validation still applies (400, no longer the local-only 403), other networks stay closed.
-  process.env.SOCIAL_REMOTE_NETWORKS = "postiz";
+  process.env.SOCIAL_REMOTE_NETWORKS = "bluesky";
   try {
     const on = await json("GET", "/social/overview", ta, 200);
     assert.equal(on.remoteEnabled, true);
     assert.equal(on.agentToolsEnabled, true);
     assert.equal(on.networks.length, 1);
-    assert.equal(on.networks[0].id, "postiz");
-    const conn = await json("POST", "/social/connect/postiz", ta, 400, {});
+    assert.equal(on.networks[0].id, "bluesky");
+    const conn = await json("POST", "/social/connect/bluesky", ta, 400, {});
     assert.notEqual(conn.code, "social_local_only");
     const other = await json("POST", "/social/connect/facebook", ta, 403);
     assert.equal(other.code, "social_local_only");

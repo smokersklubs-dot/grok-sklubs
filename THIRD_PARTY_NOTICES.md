@@ -607,7 +607,23 @@ Project Authors (https://github.com/ateliertriay/bricolage). Licensed under the 
 full licence is next to the files (`web/public/fonts/OFL-Bricolage-Grotesque.txt`). Served from this server only
 (`font-src 'self'`), declared in `web/src/styles/fonts.css`: titles of the app and of the public pages.
 
-## Inter — SIL Open Font License 1.1 (interface font)
+## Geist — SIL Open Font License 1.1 (interface font)
+
+`web/public/fonts/geist-latin-wght-normal.woff2` and `geist-latin-ext-wght-normal.woff2`: the variable font (weight
+axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/geist` 5.3.1,
+files `*-wght-normal.woff2`). Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Licensed
+under the SIL Open Font License, Version 1.1; the full licence is next to the files (`web/public/fonts/OFL-Geist.txt`).
+Served from this server only (`font-src 'self'`), declared in `web/src/styles/fonts.css`: text and titles of the app.
+
+## Geist Mono — SIL Open Font License 1.1 (code font)
+
+`web/public/fonts/geist-mono-latin-wght-normal.woff2` and `geist-mono-latin-ext-wght-normal.woff2`: the variable font
+(weight axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/geist-mono`
+5.3.1). Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Licensed under the SIL Open Font
+License, Version 1.1; the full licence is next to the files (`web/public/fonts/OFL-Geist-Mono.txt`). Served from this
+server only (`font-src 'self'`), declared in `web/src/styles/fonts.css`.
+
+## Inter — SIL Open Font License 1.1 (fallback interface font)
 
 `web/public/fonts/inter-latin-wght-normal.woff2` and `inter-latin-ext-wght-normal.woff2`: the variable font (weight
 axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/inter`, files
@@ -694,3 +710,43 @@ THE SOFTWARE.
 
 - `lightningcss` (transitive build dependency of the web toolchain) — Mozilla Public License 2.0. Build-time
   only; no lightningcss code ships in the served application.
+
+## Voices and speech models of the server voice — separate services, unmodified
+
+Sklubot sends them text or sound over HTTP; none of their code is copied into it. Which bot gets which voice, and how
+each licence was read: `docs/VOIX.md`.
+
+### Piper — engine GPL-3.0, voices CC BY 4.0 and CC BY-SA 4.0 (`docker/piper`)
+
+- Engine: `piper-tts` 1.8.0, OHF-Voice/piper1-gpl (https://github.com/OHF-Voice/piper1-gpl), GPL-3.0, its own service.
+- Voices, from https://huggingface.co/rhasspy/piper-voices (each model's `MODEL_CARD`), shipped unmodified:
+
+| Model | Licence | Data |
+|---|---|---|
+| `fr_FR-siwis-medium` | CC BY 4.0 | SIWIS, University of Edinburgh (DataShare 10283/2353); fine-tuned from hifi_tts_92 (Hi-Fi TTS, CC BY 4.0) |
+| `fr_FR-upmc-medium` | CC BY-SA 4.0 | UPMC "pierre", MaryTTS (https://github.com/marytts/upmc-pierre-data) |
+| `fr_FR-mls-medium` | CC BY 4.0 | Multilingual LibriSpeech (https://www.openslr.org/94/) |
+| `en_GB-vctk-medium` | CC BY 4.0 | CSTR VCTK Corpus, University of Edinburgh |
+
+### Kokoro — Apache License 2.0
+
+- Server: Kokoro-FastAPI (https://github.com/remsky/Kokoro-FastAPI), Apache-2.0, official image, unmodified.
+- Model and voices: Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M), Apache-2.0. The French voice `ff_siwis`
+  comes from the SIWIS data (CC BY 4.0).
+
+### Pocket TTS (Kyutai) — engine MIT, weights CC BY 4.0 (`docker/pocket`)
+
+- Engine: the official binary of https://github.com/kyutai-labs/pocket-tts, MIT, unmodified.
+- Weights: https://huggingface.co/kyutai/pocket-tts, CC BY 4.0, by Kyutai.
+- Voices: https://huggingface.co/kyutai/tts-voices, by Kyutai; that page gives the origin and the licence of each one
+  (those recorded from the VCTK corpus are CC BY 4.0). The voices marked for non-commercial use only (`expresso/`,
+  `ears/`) are not offered. See `docker/pocket/NOTICE.md`.
+
+### Whisper (speech to text) — MIT
+
+- Server: whisper.cpp (https://github.com/ggml-org/whisper.cpp), MIT, official image, unmodified.
+- Model: Whisper weights by OpenAI, MIT, converted for whisper.cpp (https://huggingface.co/ggerganov/whisper.cpp).
+
+### OmniVoice — laboratory only, off by default
+
+- Its weights are CC BY-NC: not for a commercial service. See `docker/omnivoice/NOTICE.md`.

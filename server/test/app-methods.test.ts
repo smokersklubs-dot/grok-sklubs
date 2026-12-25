@@ -101,16 +101,25 @@ test("realistic requests rank relevant shipped skills first in a bounded brief",
   }
 });
 
-test("only the owner's outcomes adjust the checks and no private text is reused", () => {
+test("only the owner's outcomes adjust the checks and no private text is reused", async () => {
   const text = "Prépare le montage vidéo de la semaine";
   for (let i = 0; i < 2; i++) recordLesson({
     id: "lesson-" + i, botId: bot.id, userId: owner.id, status: "blocked", objective: text + " PRIVATE_REF",
     summary: "PRIVATE_SUMMARY", evidence: "PRIVATE_RESULT", reason: "PRIVATE_FAILURE",
   });
-  const next = methodForTurn({ kind: "user", text }, owner);
+  const next = methodForTurn({ kind: "user", text }, owner, bot.id);
+  const sibling = bots.create(owner.id, { name: "Sibling", model: "demo" });
+  assert.doesNotMatch(methodForTurn({kind:"user", text},owner,sibling.id), /objectifs similaires|PRIVATE/);
   assert.match(next, /objectifs similaires/);
+  const {changeCoaching,coaching} = await import("../src/agent/coaching.js");
+  assert.ok(changeCoaching(bot.id,{...coaching(bot.id),version:1},Date.now()));
+  const restored = methodForTurn({kind:"user", text},owner,bot.id);
+  assert.doesNotMatch(restored,/objectifs similaires|PRIVATE/);
+  assert.ok(restored.length,"baseline instructions survive a rollback");
+  assert.ok(changeCoaching(bot.id,{...coaching(bot.id),version:2},Date.now()));
+  assert.equal(methodForTurn({kind:"user", text},owner,bot.id),next);
   assert.doesNotMatch(next, /PRIVATE/);
-  assert.doesNotMatch(appMethodBrief(text, "fr", other.id), /objectifs similaires|PRIVATE/);
+  assert.doesNotMatch(appMethodBrief(text, "fr", other.id, bot.id), /objectifs similaires|PRIVATE/);
   assert.doesNotMatch(methodForTurn({ kind: "routine", name: "run", text }, owner), /objectifs similaires/);
 });
 

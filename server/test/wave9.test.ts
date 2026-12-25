@@ -284,8 +284,8 @@ test("with a backup model, the turn carries on there, told what was already done
   await call("POST", `/bots/${cx.id}/messages`, { text: "Fais le rapport" });
   await idle(cx.id);
   const rows = await rowsOf(cx.id);
-  const notice = rows.find((r) => r.body.kind === "notice" && r.body.text.includes("modèle de secours"));
-  assert.ok(notice && notice.body.kind === "notice" && notice.body.text.includes("Codex a échoué") && notice.body.text.includes("DeepSeek deepseek-flash"), JSON.stringify(rows.map((r) => r.body)));
+  const notice = rows.find((r) => r.body.kind === "event" && r.body.quiet && r.body.text.includes("modèle de secours"));
+  assert.ok(notice && notice.body.kind === "event" && notice.body.text.includes("Codex a échoué") && notice.body.text.includes("DeepSeek deepseek-flash"), JSON.stringify(rows.map((r) => r.body)));
   assert.ok(rows.some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text.includes("Hello from DeepSeek")));
   // Cx2's own request (its system prompt names it), not another bot's that happened to call the same fake API.
   const sent = JSON.stringify(apiSeen.find((s) => s.path === "/chat/completions" && String(s.body.messages[0]?.content).startsWith("You are Cx2,"))!.body.messages);
@@ -316,7 +316,7 @@ function runLocal(botId: string, args: string[]) {
   });
 }
 
-test("the snapshot script lists what changed and leaves the excluded folders out", async () => {
+test("the snapshot script lists what changed and leaves the excluded folders out", { skip: process.platform === "win32" ? "Windows host: the snapshot script is made for the bot's Linux computer (POSIX paths)" : false }, async () => {
   const id = "unit";
   const h = homeOf(id);
   mkdirSync(path.join(h, "proj/.git"), { recursive: true }); mkdirSync(path.join(h, "node_modules/x"), { recursive: true }); mkdirSync(path.join(h, ".codex"), { recursive: true });
@@ -345,7 +345,7 @@ test("the snapshot script lists what changed and leaves the excluded folders out
   assert.ok(!existsSync(path.join(outside, "x.txt")));
 });
 
-test("a turn that changes files gets a card; the owner can see a diff and undo it", async () => {
+test("a turn that changes files gets a card; the owner can see a diff and undo it", { skip: process.platform === "win32" ? "Windows host: the snapshot script is made for the bot's Linux computer (POSIX paths)" : false }, async () => {
   snapRunner.forceEnabled = true;
   snapRunner.running = async () => true;
   snapRunner.exec = (botId, args) => runLocal(botId, args);

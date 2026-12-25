@@ -19,6 +19,9 @@ process.env.DEFAULT_MODEL = "script:script-1";
 process.env.MAX_STEPS = "6";
 process.env.COMPACT_CHARS = "6000";
 for (const k of ["MAX_BOTS", "ANTHROPIC_API_KEY", "XAI_API_KEY", "OPENAI_API_KEY", "DEMO_MODE", "HOSTED_MODE", "ANTHROPIC_BASE_URL"]) delete process.env[k];
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 
 const { registerProvider, ProviderError } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
@@ -32,7 +35,7 @@ const { heldCount } = await import("../src/agent/heldfirst.js");
 const { checkModel } = await import("../src/modelhealth.js");
 const { retryBudget, retryWait, isRateLimit, RATE_LIMIT_MIN_TRIES } = await import("../src/agent/reliability.js");
 const { nextBackupIndex, verifyBackup, resetBackupChecks, knownBroken } = await import("../src/agent/backupmodels.js");
-const { sweepProbes, probing, resetProbes, PROBE_MS } = await import("../src/agent/quotaprobe.js");
+const { sweepProbes, probing, confirmProbe, resetProbes, PROBE_MS } = await import("../src/agent/quotaprobe.js");
 const { afterEngineTimeout } = await import("../src/agent/timeoutresume.js");
 const { grantAuto, autoLeft } = await import("../src/agent/autocontinue.js");
 const { planCommand, readReview, reviewPlan, approves } = await import("../src/agent/planmode.js");
@@ -262,8 +265,13 @@ test("L60: quota re-checked every 2 minutes: one waiting job goes through; back 
   const r1 = sweepProbes(now, (_b, list) => { reran.push(...list.map((x) => x.id)); return list.length; }, (u, e) => lifted.push(`${u}/${e}`));
   assert.deepEqual(r1, { started: 1, lifted: 0 });
   assert.deepEqual(reran, [id]);
-  assert.ok(probing(userId, "claude-code", sub.id), "the probe job runs on the subscription");
+  assert.ok(probing(userId, "claude-code", sub.id, id, now + 3_600_000), "the probe job runs on the subscription");
+  assert.equal(probing(userId, "claude-code", sub.id, id + 1, now + 3_600_000), false);
+  assert.equal(probing(userId, "claude-code", sub.id, id, now + 3_600_001), false);
+  assert.equal(probing("other", "claude-code", sub.id, id, now + 3_600_000), false);
   assert.deepEqual(sweepProbes(now + 1000, () => 0, () => undefined), { started: 0, lifted: 0 }, "one probe at a time, not before 2 minutes");
+  botQueue.start(id);
+  confirmProbe(userId, "claude-code", sub.id, id);
   botQueue.done(id);
   const r2 = sweepProbes(now + 2000, () => 0, (u, e) => lifted.push(`${u}/${e}`));
   assert.equal(r2.lifted, 1);
@@ -273,6 +281,8 @@ test("L60: quota re-checked every 2 minutes: one waiting job goes through; back 
   const id2 = botQueue.add(sub.id, { kind: "user", text: "more waiting work" })!;
   botQueue.limit(id2);
   sweepProbes(now + PROBE_MS * 3, () => 1, () => undefined);
+  botQueue.start(id2);
+  confirmProbe(userId, "claude-code", sub.id, id2);
   q.run("UPDATE subscription_limits SET until = ? WHERE user_id = ?", now + 7_200_000, userId);
   botQueue.done(id2);
   assert.equal(sweepProbes(now + PROBE_MS * 3 + 1000, () => 0, () => { throw new Error("must not lift"); }).lifted, 0);
@@ -297,7 +307,7 @@ test("L72: after a subscription turn's time limit, a routine carries on by itsel
   assert.equal(autoLeft(b.id, 0), 2);
   const n = rows.list(b.id, b.generation, 50).filter((r) => r.body.kind === "notice").map((r) => r.body);
   assert.ok(n.some((x) => x.kind === "notice" && x.action?.kind === "continue" && x.action.reason === "timeout"), "the Continue notice is kept when not carrying on");
-  assert.ok(n.some((x) => x.kind === "notice" && /carrying on on my own/.test(x.text)));
+  assert.ok(rows.list(b.id, b.generation, 50).some((r) => r.body.kind === "event" && r.body.quiet && /carrying on on my own/.test(r.body.text)), "carrying on by itself is a quiet progress line, not a chat notice");
 });
 
 test("L79 contract: « /plan » words and approvals", () => {

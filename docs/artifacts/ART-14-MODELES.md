@@ -28,5 +28,5 @@ Quand une application est choisie, une phrase indique : « Une copie privée du 
 ## Limites
 
 - **Galerie publique** entre comptes qui ne se connaissent pas : non faite. Seules ses propres applications et celles partagées avec soi sont proposées. Publier une application pour tous demanderait une décision sur la modération et sur les données.
-- **Titre de la copie** : le serveur ajoute « (copy) » en anglais, comme pour « Créer une copie privée » aujourd'hui.
+- **Titre de la copie** : « (copie) » est ajouté dans la langue du compte (« (copy) » en anglais), aussi pour « Créer une copie privée ».
 - Au plus 100 créations et 100 invitations sont listées, comme dans le gestionnaire d'applications.

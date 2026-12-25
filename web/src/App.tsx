@@ -1,10 +1,12 @@
 import { VideoStudio } from "./components/VideoStudio";
 import { WorkflowStudio } from "./components/WorkflowStudio";
 import { SocialStudio } from "./components/SocialStudio";
+import { BootScreen } from "./components/BootScreen";
 import { DesignStudio } from "./components/design/DesignStudio";
 import { DeveloperStudio } from "./components/DeveloperStudio";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
+import { BrandCopyPrompt } from "./components/BrandCopy";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useWorkRoute } from "./lib/workRoute";
@@ -150,6 +152,7 @@ const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => (
 
 export function Shell() { // also the gallery's « app » page (dev/GalleryApp.tsx)
   const view = useStore((s) => s.view);
+  const selectedId = useStore((s) => s.selectedId);
   // A création card opens its page inside Créations (lib/workRoute.ts keeps the address).
   const openCreationId = useWorkRoute((w) => w.creation);
   const openVersionId = useWorkRoute((w) => w.version);
@@ -189,7 +192,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {modal?.kind === "designStudio" && <Suspense fallback={null}><CanvixStudio onClose={close}/></Suspense>}
@@ -197,7 +200,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
 
-      {appSettings && <ErrorBoundary area="settings"><AppSettings section={appSettings} /></ErrorBoundary>}
+      {appSettings && <ErrorBoundary area="settings" resetKey={appSettings}><AppSettings section={appSettings} /></ErrorBoundary>}
       {botSettings && <ErrorBoundary area="botSettings"><BotSettings botId={botSettings.botId} tab={botSettings.tab} /></ErrorBoundary>}
       {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
@@ -215,7 +218,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       {history && <HistoryViewer key={`${history.botId}:${history.generation}:${history.seq}`} target={history} />}
 
       <ChantierOverlay /><WorkBoardOverlay />
-      <Onboarding />
+      <Onboarding /><BrandCopyPrompt />
       <ToastView toast={toast} />
       <AskDialogHost />
     </div>
@@ -224,7 +227,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
 
 export function App() {
   // /telecharger is public (linked from the sign-in page): no session needed, no app shell.
-  if (isDownloadPath()) return <Suspense fallback={<div className="boot" aria-busy="true" />}><DownloadPage /></Suspense>;
+  if (isDownloadPath()) return <Suspense fallback={<BootScreen />}><DownloadPage /></Suspense>;
   if (!isAppPath(window.location.pathname)) return <NotFound />; // audit 14
   return <MainApp />;
 }
@@ -326,7 +329,7 @@ function MainApp() {
   useDesktopBadge();
   useDesktopRelayOffer();
 
-  if (boot === "loading") return <div className="boot" aria-busy="true" aria-label={t("common.loading")} />;
+  if (boot === "loading" || boot === "unreachable") return <BootScreen lost={boot === "unreachable"} />;
   if (link?.kind === "reset") return <ResetPasswordPage token={link.token} onDone={() => setLink(null)} />;
   if (link?.kind === "emailChange") return <EmailConfirmPage token={link.token} />;
   if (verifyToken) return <VerifyEmailPage token={verifyToken} onDone={() => setVerifyToken(null)} />;
@@ -334,7 +337,7 @@ function MainApp() {
   if (googleSignup) return <GoogleSignupPage token={googleSignup} onDone={() => setGoogleSignup(null)} />;
   if (boot === "signedOut" && landing && entry === "landing") {
     return (
-      <Suspense fallback={<div className="boot" aria-busy="true" aria-label={t("common.loading")} />}>
+      <Suspense fallback={<BootScreen />}>
         <Landing onAuth={goAuth} />
       </Suspense>
     );

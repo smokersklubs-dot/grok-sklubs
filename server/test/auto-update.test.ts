@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,7 +46,9 @@ function run(extraEnv: Record<string, string> = {}, envFile = "SKLUBOT_AUTO_UPDA
   return { code: r.status, status, head: sh("git", ["-C", install, "rev-parse", "HEAD"]), stderr: r.stderr };
 }
 
-test("setup: repository, keys, fake docker / curl / backup", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+// The update script, git and gpg run here with POSIX paths: not on a Windows host.
+const posixWhy = process.platform === "win32" ? "Windows host: the update script, git and gpg run with POSIX paths" : false;
+test("setup: repository, keys, fake docker / curl / backup", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   fpr = genKey(gSigner, "release"); otherFpr = genKey(gOther, "attacker");
   mkdirSync(gTrusted, { mode: 0o700 });
   const pub = spawnSync("gpg", ["--export", fpr], { env: { ...env0, GNUPGHOME: gSigner } }).stdout;
@@ -71,7 +73,7 @@ test("setup: repository, keys, fake docker / curl / backup", { skip: mustRun("to
   chmodSync(path.join(bin, "docker"), 0o755); chmodSync(path.join(bin, "curl"), 0o755);
 });
 
-test("off by default; the quiet window", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+test("off by default; the quiet window", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   const off = run({}, "");
   assert.equal(off.status.result, "off");
   assert.ok(!existsSync(log), "nothing ran");
@@ -83,7 +85,7 @@ test("off by default; the quiet window", { skip: mustRun("tools", !hasGpg && "gp
   assert.equal(run({ SKLUBOT_UPDATE_FORCE: "0", SKLUBOT_UPDATE_WINDOW: "00:00-00:01" }).status.result, (new Date().getHours() === 0 && new Date().getMinutes() === 0) ? "uptodate" : "waiting");
 });
 
-test("unsigned or wrongly signed versions are refused; no signer configured: refused", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+test("unsigned or wrongly signed versions are refused; no signer configured: refused", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   const v0 = sh("git", ["-C", install, "rev-parse", "HEAD"]);
   commitAndTag("v1.1.0", { sign: false });
   // The newest version signed by a trusted key is still the one running: the unsigned and foreign-signed ones are ignored.
@@ -97,7 +99,7 @@ test("unsigned or wrongly signed versions are refused; no signer configured: ref
   assert.ok(!existsSync(log), "no backup, no rebuild");
 });
 
-test("a signed version: backup first, then rebuild, health OK → updated", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+test("a signed version: backup first, then rebuild, health OK → updated", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   const c = commitAndTag("v1.3.0");
   const r = run();
   assert.equal(r.status.result, "updated", r.stderr);
@@ -112,7 +114,7 @@ test("a signed version: backup first, then rebuild, health OK → updated", { sk
   assert.equal(st.current, c.slice(0, 12)); assert.equal(st.currentTag, "v1.3.0"); assert.equal(st.auto, "1");
 });
 
-test("health fails after the update → automatic rollback to the previous version", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+test("health fails after the update → automatic rollback to the previous version", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   const before = sh("git", ["-C", install, "rev-parse", "HEAD"]);
   commitAndTag("v1.4.0");
   writeFileSync(path.join(root, "bad"), "v1.4.0\n");
@@ -123,7 +125,7 @@ test("health fails after the update → automatic rollback to the previous versi
   assert.ok(!readFileSync(log, "utf8").includes("restore"), "the code rollback was enough");
 });
 
-test("rollback still unhealthy → the backup taken before is restored", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+test("rollback still unhealthy → the backup taken before is restored", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   commitAndTag("v1.5.0");
   writeFileSync(path.join(root, "bad"), "v1.5.0\nv1.3.0\n");
   const r = run();
@@ -132,7 +134,39 @@ test("rollback still unhealthy → the backup taken before is restored", { skip:
   writeFileSync(path.join(root, "bad"), "");
 });
 
-test("hosted mode: never applied without the operator, only announced", { skip: mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+// deploy/backup.sh with an age key: this server cannot open its own archive (….tar.age, the private key is elsewhere), so
+// it hands over a local copy (--copie-locale) that the rollback puts back by itself, and that does not outlive the update.
+test("an archive this server cannot open: the rollback uses the local copy, removed afterwards", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
+  const script = path.join(install, "deploy", "backup.sh"), plain = readFileSync(script, "utf8");
+  const dir = path.join(install, "sauvegardes");
+  try {
+    writeFileSync(script, `#!/usr/bin/env bash\nmkdir -p sauvegardes; echo x > sauvegardes/sklubot-sauvegarde-$(date +%s%N).tar.age\n[ "$1" = --copie-locale ] && echo clair > "$2"; echo "backup $(cat VERSION)" >> "${log}"\n`);
+    writeFileSync(path.join(dir, ".avant-mise-a-jour-1.tar"), "left by a power cut");
+    commitAndTag("v1.5.5");
+    writeFileSync(path.join(root, "bad"), "v1.5.5\nv1.3.0\n");
+    writeFileSync(log, "");
+    run();
+    const restored = /restore (\S+) yes=OUI/.exec(readFileSync(log, "utf8"))?.[1] ?? "";
+    assert.match(restored, /\/\.avant-mise-a-jour-\d+\.tar$/, readFileSync(log, "utf8"));
+    assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), [], "no clear copy stays");
+    writeFileSync(path.join(root, "bad"), "");
+    const ok = run();
+    assert.match(ok.status.message, /sklubot-sauvegarde-\d+\.tar\.age/, "the encrypted archive is the one kept and named");
+    assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), []);
+    // Two timers can start an attempt (the quiet window, the app's button): the copy of the one still at work stays.
+    const other = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "deploy/auto-update.sh"], { stdio: "ignore" });
+    try {
+      const theirs = `.avant-mise-a-jour-${other.pid}.tar`;
+      writeFileSync(path.join(dir, theirs), "clair");
+      commitAndTag("v1.5.6");
+      assert.equal(run().status.version, "v1.5.6");
+      assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith(".avant")), [theirs]);
+      rmSync(path.join(dir, theirs));
+    } finally { other.kill("SIGKILL"); }
+  } finally { writeFileSync(script, plain); writeFileSync(path.join(root, "bad"), ""); }
+});
+
+test("hosted mode: never applied without the operator, only announced", { skip: posixWhy || mustRun("tools", !hasGpg && "gpg is not installed") }, () => {
   const before = sh("git", ["-C", install, "rev-parse", "HEAD"]);
   commitAndTag("v1.6.0");
   const r = run({}, "SKLUBOT_AUTO_UPDATE=1\nSKLUBOT_HOSTED_MODE=1\n");

@@ -24,7 +24,9 @@ mkdirSync(path.join(DOCS, "audits"));
 writeFileSync(path.join(DOCS, "audits", "SECRET.md"), "# Interne\n");
 const OUTSIDE = mkdtempSync(path.join(tmpdir(), "sklubot-outside-"));
 writeFileSync(path.join(OUTSIDE, "leak.md"), "# Leak\nsecret-outside\n");
-symlinkSync(path.join(OUTSIDE, "leak.md"), path.join(DOCS, "LEAK.md"));
+// Windows refuses symbolic links without Developer Mode: the link is then not made, and not checked below.
+let leakLinked = true;
+try { symlinkSync(path.join(OUTSIDE, "leak.md"), path.join(DOCS, "LEAK.md")); } catch (e) { if (process.platform !== "win32") throw e; leakLinked = false; }
 process.env.SKLUBOT_DOCS_DIR = DOCS;
 
 const { registerProvider } = await import("../src/llm/index.js");
@@ -282,7 +284,7 @@ test("docs_read: the index, a page by parts, a search; nothing outside the top o
   const page = String((await run({ name: "canaux" })).content);
   assert.match(page, /^# docs\/CANAUX\.md \(part 1 of 3\)/);
   assert.match(String((await run({ name: "CANAUX.md", part: 3 })).content), /part 3 of 3/);
-  for (const bad of ["../README.md", "audits/SECRET.md", "/etc/passwd", "LEAK.md"]) {
+  for (const bad of ["../README.md", "audits/SECRET.md", "/etc/passwd", ...(leakLinked ? ["LEAK.md"] : [])]) {
     const r = await run({ name: bad });
     assert.equal(r.isError, true, bad);
     assert.doesNotMatch(String(r.content), /secret-outside|Interne/);

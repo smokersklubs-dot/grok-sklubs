@@ -24,6 +24,7 @@ const { users, bots } = await import("../src/store.js");
 const hosted = await import("../src/hosted.js");
 const { machineOf, machineMembers, computerRunArgs } = await import("../src/linux.js");
 const fc = await import("../src/freecomputers.js");
+const { pricingPage } = await import("../src/hostedpages.js");
 fc.freeTiming.waitMs = 300;
 fc.freeTiming.stepMs = 20;
 
@@ -50,6 +51,8 @@ test("free plan: a disposable free computer (its own key, its own library); paid
   assert.match(args, /--cap-drop ALL/);
   assert.match(args, /--security-opt no-new-privileges/);
   assert.match(computerRunArgs(pBot.id, { libraries: [], team: null, quota: [] }).join(" "), /--memory 2g/);
+  // Every computer comes after the server (1024) and the voice (512) when the processor is short.
+  for (const id of [`fc-${fBot.id}`, pBot.id]) assert.match(computerRunArgs(id, { libraries: [], team: null, quota: [] }).join(" "), /--cpu-shares 256 /);
   // No subscription tool on a free computer (its sign-in would not survive).
   assert.equal(hosted.engineBlock(freeUser.id, false), "engines");
   assert.equal(hosted.engineBlock(paid.id, false), null);
@@ -93,4 +96,53 @@ test("FREE_COMPUTERS_MAX=0: no computer at all on the free plan; FREE_PLAN_COMPU
   // A customer moved to a paid plan gets their own computer back at once.
   hosted.subscriptions.update(freeUser.id, { planId: "included" });
   assert.equal(machineOf(fBot.id), fBot.id);
+});
+
+test("public pricing and the landing API agree on whether a free plan has a computer", async () => {
+  const free = hosted.plans.get("free")!;
+  const settings = hosted.hostedSettings.get();
+  try {
+    for (const [mode, fr, en] of [
+      ["none", "Sans ordinateur", "No computer"],
+      ["pool", "Ordinateur prêté", "A computer lent"],
+      ["personal", "1 ordinateur allumé", "1 computer awake"],
+    ] as const) {
+      process.env.FREE_COMPUTERS_MAX = mode === "pool" ? "2" : "0";
+      process.env.FREE_PLAN_COMPUTER = mode === "personal" ? "personal" : "";
+      assert.equal((await (await api.request("/public/landing")).json()).hosted.freeComputers, mode);
+      for (const loc of ["fr", "en"] as const) {
+        const page = pricingPage(loc, [free], settings);
+        assert.ok(page.includes(loc === "fr" ? fr : en));
+        assert.ok(page.includes('href="/?plan=free"'));
+        if (mode !== "personal") assert.doesNotMatch(page, /1 ordinateur allumé|1 computer awake/);
+      }
+    }
+  } finally {
+    delete process.env.FREE_COMPUTERS_MAX;
+    delete process.env.FREE_PLAN_COMPUTER;
+  }
+});
+
+test("« Reset the computer » wipes what the bot really uses: the disposable computer of a free plan, and only that bot's", async () => {
+  fc._resetFree();
+  process.env.FREE_COMPUTERS_MAX = "2";
+  const { linuxScreen } = await import("../src/linux.js");
+  const { createSession } = await import("../src/auth.js");
+  const wiped: string[] = [], real = linuxScreen.destroyKey;
+  linuxScreen.destroyKey = async (key) => { wiped.push(key); };
+  const reset = (userId: string, botId: string) => api.request(`/bots/${botId}/desktop/reset`, { method: "POST", headers: { origin: "https://bots.example.test", host: "bots.example.test", cookie: `sklubot_session=${createSession(userId).token}` } });
+  try {
+    const mine = bots.create(free2.id, { name: "Voisin" });
+    await fc.acquireFree(fBot2.id, free2.id);
+    await fc.acquireFree(mine.id, free2.id);
+    assert.equal((await reset(paid.id, fBot2.id)).status, 404, "another account's bot stays out of reach");
+    assert.deepEqual(wiped, []);
+    assert.equal((await reset(free2.id, fBot2.id)).status, 200);
+    assert.deepEqual(wiped, [`fc-${fBot2.id}`]);
+    assert.deepEqual([...fc._freeSlots.keys()], [`fc-${mine.id}`], "its slot is free; the other bot keeps its computer");
+    // A paid plan has no disposable computer: nothing more is wiped than its own one.
+    assert.equal((await reset(paid.id, pBot.id)).status, 200);
+    assert.equal(wiped.length, 1);
+    assert.equal(await fc.acquireFree(fBot2.id, free2.id), `fc-${fBot2.id}`, "a fresh one on the next use");
+  } finally { linuxScreen.destroyKey = real; delete process.env.FREE_COMPUTERS_MAX; fc._resetFree(); }
 });

@@ -49,6 +49,8 @@ Pour C01–C04 / OSA04, lire [le point de reprise](docs/intelligence/SKLUBOT-AGE
 Mandat de reprise du 12 décembre 2026 : avant toute modification FIN03, lire [le handoff Codex complet](docs/release/CODEX-FINAL-RELEASE-HANDOFF.md), [le registre des gates](docs/release/CODEX-FINAL-RELEASE-STATUS.json) et [le dossier maître](docs/release/FINAL-RELEASE-V1-MASTER.md). Réconcilier la PR #166 avec le main courant et la PR #167 déjà fusionnée. Le catalogue de livraison est celui des 177 identifiants historiques, avec 2 832 boucles essentielles et 18 bonus du Cœur menthe. Les autres variantes ne sont pas un objectif V1.0. Ne rien régénérer, redessiner ou dupliquer. Vérifier les fichiers et les environnements réels, exécuter les gates autorisés et publier les preuves, sans fusion main ni production implicite. Ne pas traiter les états historiques comme une preuve du commit courant. En cas d'accès indisponible, poursuivre les travaux indépendants et consigner le blocage exact.
 
 ## Claude ↔ Codex coordination (owner request, 13 Dec 2026)
+
+- **Codex · 17 Dec 2026** · [Draft #322](https://github.com/smokersklubs-dot/grok-sklubs/pull/322) integrates #320, #318, #317, #319, #305 and #310. See [recette V1](docs/release/RECETTE-V1-2026-12-17.md) for SHAs, tests and open gates. Coordinate these branches before merging. Production has not been changed.
 The owner asked Claude and Codex to work together on the same release. Read this before starting a task; update it when you take or finish one.
 - **Pixel Close screens are the release screens.** Since PR « Écrans finis », `App.tsx` mounts KnowledgeView, AgentsView and AppsView with no build flag, `destinations.css` loads in every build, and mission / création cards open MissionPage / CreationPage. Do not reintroduce `VITE_FIN03_PIXEL_CLOSE_CANDIDATE`.
 - **The six owner mockups are normative** (docs/product/FINAL-PIXEL-CLOSE-OWNER-ACCEPTANCE.md): the screens must match them, not be redesigned. The reference PNGs are still not in the repository; whoever receives them imports them with their SHA-256 and compares with scripts/pixel_close.py at 1320 × 826.
@@ -75,3 +77,23 @@ Every real-life situation provided by the owner or a user is a reusable SKLUBOT 
 - **Contrôle informatique à faible latence (15 décembre, candidat `feature/native-live-computer`)** : prolonge UAI-02 et Relais natif; ne pas créer un autre moteur, ne pas modifier la DA. Observation anticipée après action, opt-in, et clôture des courses Stop/session/règles. Reprise et gates dans [COMPUTER-INTELLIGENCE](docs/intelligence/COMPUTER-INTELLIGENCE.md). Coordonner avec voix interne et release; aucune activation/production implicite.
 
 - **PR #254, lot 4 sur `feature/native-live-computer`** — Lire [COMPUTER-INTELLIGENCE](docs/intelligence/COMPUTER-INTELLIGENCE.md). Annotations dans le Relais web, suivi visuel et transcription progressive en lecture seule. Description facultative via le modèle visuel local avec accord distinct, sans outil. Les corrections vocales confirmées passent par la file native. Stop conserve les missions en attente. Tester les appareils, les modèles, les latences et le retour arrière avant activation. Coordonner avec #227 et UAI-02.
+
+## Compagnons et évolution · 20 décembre 2026
+
+Codex intègre la méthode d’agent de la PR #359 sur `codex/compagnons-evolution`. Voir [les parcours de contrôle](docs/intelligence/COMPANION-EVOLUTION.md). Le profil reste réservé au propriétaire. Aucune proposition de règle ne vaut autorisation d’action. Les compteurs décrivent des événements du produit, sans mesure psychologique ou transfert de leçons privées.
+
+Codex poursuit sur `codex/compagnons-preuves` à partir de la fusion #360. Voir [les contrôles de fiabilité](docs/intelligence/COMPANION-EVOLUTION.md#fiabilité-des-réponses-et-des-actions). L’approbation du propriétaire, la lecture de la source, la sauvegarde et la relecture par un autre compagnon sont quatre événements distincts. Un passage réussi sur modèle local ne qualifie ni la passerelle distante ni la commercialisation.
+
+## Méthode de correction : leçons de la voix · 21 décembre 2026
+
+Ces leçons viennent d'une correction réelle : dictée et appel sur iPhone en préprod (PR #364, #367, puis la voix de préprod de Codex). Elles valent pour Claude, Codex et toute autre session.
+
+1. **Partir de la preuve du propriétaire.** Lire sa capture comme un indice : un texte sans ponctuation montrait que la reconnaissance du navigateur écrivait, pas Whisper. Demander une capture quand elle manque.
+2. **Trouver la cause racine avant de corriger l'écran.** Ici, la préprod n'avait aucun service de voix (`VOICE_LOCAL: "0"`). Une vérification en lecture seule par la session qui a l'accès (Coolify) passe avant une correction d'interface.
+3. **Reproduire l'appareil réel.** Utiliser un profil téléphone, un faux micro (`--use-fake-device-for-media-stream`) et des doubles fidèles des défauts connus, par exemple une reconnaissance Safari qui ne donne jamais de résultat final (`web/scripts/call-settle.test.mjs`). Le défaut entre ensuite dans les tests du projet, pas seulement dans un script à côté.
+4. **Un changement d'infrastructure par déploiement.** Whisper rapide, Kokoro et de nouveaux services déployés ensemble ont fait échouer la préprod sans journal lisible. Les mêmes changements, un par un, ont réussi. Vérifier entre chaque étape.
+5. **Vérifier ce qui tourne réellement.** Après un déploiement, comparer le commit de `/api/health` avec les changements attendus (`git merge-base --is-ancestor <merge> <commit déployé>`). Ce contrôle a révélé qu'il manquait #367.
+6. **Préprod = prod.** `scripts/intelligence/voice-parity.test.mjs` échoue si la préprod n'a pas la même voix que la prod, ou si une adresse de voix ne vise aucun service. Étendre ce type de garde-fou à toute configuration qui diverge entre environnements.
+7. **Comparer aux maquettes avant de changer un look.** Fournir des captures avant/après aux mêmes données, sur PC et sur téléphone (exemple : PR #366 face aux maquettes Higgsfield). Le propriétaire choisit ; un changement de style n'entre pas sans son accord.
+8. **Dire ce qui n'est pas prouvé.** Un essai simulé n'est pas un essai sur un vrai iPhone. Annoncer séparément ce qui est codé, ce qui est testé hors ligne et ce qui est vérifié sur l'appareil ou en préprod.
+9. **Interaction claire pour un non-développeur.** Un appui commence, un appui finit. Tout enregistrement montre un retour visible (vagues, chrono, ce qui va se passer). Ne jamais imposer de garder le doigt appuyé.

@@ -1,4 +1,4 @@
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { ANSWER_BYTES, firstBytes, firstJson, firstText } from "./textdecode.js";
 import { labelAiImage } from "./aimedia.js";
 import type { ImageService } from "./images.js";
 
@@ -61,15 +61,16 @@ export async function editImage(r: EditRequest, svc: ImageService, signal?: Abor
     method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${svc.apiKey}` }, body: JSON.stringify(body),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000),
   });
-  if (!res.ok) throw new Error(`the image service answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
-  const first = ((await res.json()) as { data?: { b64_json?: string | null; url?: string | null }[] }).data?.[0];
+  if (!res.ok) throw new Error(`the image service answered ${res.status}: ${(await firstText(res).catch(() => "")).slice(0, 300)}`);
+  const first = ((await firstJson(res, ANSWER_BYTES)) as { data?: { b64_json?: string | null; url?: string | null }[] }).data?.[0];
   let bytes: Buffer | null = null;
   if (first?.b64_json) bytes = Buffer.from(first.b64_json, "base64");
   else if (first?.url) {
     const got = await guardedFetch(first.url, { signal: AbortSignal.timeout(60_000) }); // an address from the answer: never the local network
     if (!got.ok) throw new Error(`could not download the edited image (${got.status})`);
-    bytes = Buffer.from(await got.arrayBuffer());
+    bytes = await firstBytes(got, ANSWER_BYTES + 1);
   }
+  if (bytes && bytes.length > ANSWER_BYTES) throw new Error("the edited image is too large to keep");
   if (!bytes?.length) throw new Error("the image service returned no image");
   const mime = sniff(bytes);
   return { bytes: await labelAiImage(bytes, mime), mime, api }; // « généré par IA » (aimedia.ts)

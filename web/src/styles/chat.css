@@ -58,8 +58,8 @@
 .lightbox-name { flex: 1; font-weight: 600; }
 .lightbox .icon-btn { color: #d0cbd3; }
 .lightbox .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.lightbox .btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #fff; text-decoration: none; }
-.lightbox .btn:hover { background: rgba(255, 255, 255, 0.18); }
+:root .lightbox .btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #fff; text-decoration: none; }
+:root .lightbox .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .lightbox-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 16px 20px; }
 .lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5); }
 
@@ -626,3 +626,22 @@ button.captions:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 /* Preserve all message actions on narrow or split conversations. */
 .msg-actions { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 100%; flex-wrap: wrap; }
 .msg-actions > .msg-action { flex: 0 0 26px; }
+/* Dictation (DictationBar.tsx): the words are written in the box above, the voice's live wave under it, ✕ and ✓. */
+.composer.is-dictating { flex-wrap: wrap; }
+.composer.is-dictating .composer-input { order: -1; flex-basis: 100%; }
+.composer.is-dictating .composer-plus,
+.composer.is-dictating .composer-mic,
+.composer.is-dictating .composer-action { display: none; }
+.dictation-bar { display: flex; align-items: center; gap: 8px; flex-basis: 100%; min-width: 0; padding: 2px; }
+.dictation-bar-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dictation-bar-wave { display: block; width: 100%; height: 30px; color: var(--accent); }
+.dictation-bar.is-transcribing .dictation-bar-wave { color: var(--text-2); }
+.dictation-bar-info { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-2); }
+.dictation-bar-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); animation: pulse 1.3s ease-in-out infinite; }
+.dictation-bar-clock { flex: none; font-variant-numeric: tabular-nums; color: var(--text); }
+.dictation-bar-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dictation-bar-cancel { flex: none; background: var(--surface-3); }
+.dictation-bar-done { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); transition: opacity 0.12s, transform 0.08s; }
+.dictation-bar-done:active:not(:disabled) { transform: scale(0.94); }
+.dictation-bar-done:disabled { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { .dictation-bar-dot { animation: none; } }

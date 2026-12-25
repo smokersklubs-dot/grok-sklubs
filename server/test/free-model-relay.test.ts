@@ -61,6 +61,8 @@ test("OpenRouter, Kilo, Workers Free and NVIDIA relay in order and execute tools
   }
   const { user } = await call("POST", "/auth/signup", { email: "relay@example.com", password: "relay-password-1", locale: "fr" });
   assert.equal((await call("GET", "/reliability")).freeRelay, true);
+  // The relay reaches the external free services only for an account that agreed to them (free-service-consent.test.ts).
+  assert.ok((await call("PUT", "/reliability", { freeServiceAccepted: { Kilo: true, OpenRouter: true } })).freeServicesAccepted.Kilo);
   const { publicRates } = await call("GET", "/model-prices");
   assert.deepEqual(publicRates.models.filter((rate: { model: string }) => rate.model === "minimaxai/minimax-m3.1-flash")
     .map(({ provider, input, output, cached }: { provider: string; input: number; output: number; cached: number }) => [provider, input, output, cached]),
@@ -124,8 +126,8 @@ test("OpenRouter, Kilo, Workers Free and NVIDIA relay in order and execute tools
     const result = expected.at(-1)!;
     assert.ok(rows.some((row: Row) => row.body.kind === "message" && row.body.role === "assistant" && row.body.text === `OUTIL_OK ${result}`), JSON.stringify(rows));
     assert.ok(rows.some((row: Row) => row.body.kind === "step" && row.body.tool === "routine_list" && row.body.status === "done"));
-    assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes(notice)));
-    if (routerOverloaded) assert.ok(rows.some((row: Row) => row.body.kind === "notice" && row.body.text.includes("ne répond pas")));
+    assert.ok(rows.some((row: Row) => (row.body.kind === "notice" || (row.body.kind === "event" && row.body.quiet)) && row.body.text.includes(notice)));
+    if (routerOverloaded) assert.ok(rows.some((row: Row) => (row.body.kind === "notice" || (row.body.kind === "event" && row.body.quiet)) && row.body.text.includes("ne répond pas")));
     assert.deepEqual(calls, expected);
     const listed = (await call("GET", "/bots")).bots.find((b: { id: string }) => b.id === bot.id);
     assert.equal(listed.model, ref);
@@ -231,7 +233,7 @@ test("OpenRouter, Kilo, Workers Free and NVIDIA relay in order and execute tools
   await call("POST", `/bots/${longBot.id}/messages`, { text: "Appelle l’outil de test.", thread: parent.seq });
   for (let i = 0; i < 250 && isBusy(longBot.id); i++) await delay(20);
   const lane = chatRows.list(record.id, record.generation, 30, undefined, parent.seq).map((row) => row.body);
-  assert.ok(lane.some((row) => row.kind === "notice" && row.text.includes("peu de place") && row.text.includes(nemotronModel)), JSON.stringify(lane));
+  assert.ok(lane.some((row) => row.kind === "event" && row.quiet && row.text.includes("peu de place") && row.text.includes(nemotronModel)), JSON.stringify(lane));
   assert.ok(lane.some((row) => row.kind === "step" && row.tool === "routine_list" && row.status === "done"));
   assert.deepEqual(calls, ["Nemotron", "Nemotron"]);
 
