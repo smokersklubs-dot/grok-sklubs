@@ -308,6 +308,99 @@
         "fr": "Refaire tout un site ou un outil en premium sans oublier un écran : inventaire depuis le code, charte, deux directions, maquettes jour et nuit, contrôle de couverture, puis code par lots avec preuves.",
         "en": "Redesign a whole site or tool to a premium level without missing a screen: inventory from the source, charter, two directions, light and dark mock-ups, coverage check, then code in batches with evidence."
       }
+    },
+    {
+      "id": "packaging-france-chine",
+      "origin": "sklubot",
+      "category": "business",
+      "licence": "MIT",
+      "source": "",
+      "title": {
+        "fr": "Packaging France-Chine",
+        "en": "Packaging France-China",
+        "es": "Packaging Francia-China",
+        "de": "Verpackung Frankreich-China",
+        "it": "Packaging Francia-Cina",
+        "pt": "Embalagem França-China",
+        "zh": "法国—中国包装订单",
+        "ja": "フランス・中国パッケージ",
+        "ar": "التغليف بين فرنسا والصين",
+        "hi": "फ्रांस–चीन पैकेजिंग"
+      },
+      "summary": {
+        "fr": "Suivre une commande de packaging entre un client français et une usine chinoise : fiche, cahier des charges bilingue, devis vérifié, échantillon, contrôle, expédition.",
+        "en": "Follow a packaging order between a French customer and a Chinese factory: brief, bilingual spec, checked quote, sample, quality control, shipping.",
+        "es": "Seguir un pedido de packaging entre un cliente francés y una fábrica china: ficha, pliego bilingüe, presupuesto verificado, muestra, control, envío.",
+        "de": "Eine Verpackungsbestellung zwischen französischem Kunden und chinesischer Fabrik begleiten: Steckbrief, zweisprachiges Lastenheft, geprüftes Angebot, Muster, Kontrolle, Versand.",
+        "it": "Seguire un ordine di packaging tra un cliente francese e una fabbrica cinese: scheda, capitolato bilingue, preventivo verificato, campione, controllo, spedizione.",
+        "pt": "Acompanhar um pedido de embalagem entre um cliente francês e uma fábrica chinesa: ficha, caderno de encargos bilíngue, orçamento verificado, amostra, controlo, expedição.",
+        "zh": "跟进法国客户与中国工厂之间的包装订单：需求表、双语规格、核对过的报价、样品、质检、发货。",
+        "ja": "フランスの顧客と中国の工場の間のパッケージ注文を管理：要件表、二言語の仕様書、確認済みの見積、サンプル、検品、出荷。",
+        "ar": "متابعة طلب تغليف بين عميل فرنسي ومصنع صيني: بطاقة الطلب، مواصفات ثنائية اللغة، عرض سعر مُدقَّق، عينة، رقابة جودة، شحن.",
+        "hi": "फ्रांसीसी ग्राहक और चीनी फैक्टरी के बीच पैकेजिंग ऑर्डर संभालना: ब्रीफ, द्विभाषी स्पेक, जाँची हुई कोटेशन, नमूना, गुणवत्ता जाँच, शिपिंग।"
+      }
+    },
+    {
+      "id": "travail-partage-a-deux",
+      "origin": "sklubot",
+      "category": "business",
+      "licence": "MIT",
+      "source": "",
+      "title": {
+        "fr": "Travail partagé à deux",
+        "en": "Shared work between two people",
+        "es": "Trabajo compartido entre dos",
+        "de": "Gemeinsame Arbeit zu zweit",
+        "it": "Lavoro condiviso in due",
+        "pt": "Trabalho partilhado a dois",
+        "zh": "两人协作的共享工作",
+        "ja": "二人での共有作業",
+        "ar": "العمل المشترك بين شخصين",
+        "hi": "दो लोगों का साझा काम"
+      },
+      "summary": {
+        "fr": "Quand deux personnes, chacune avec son bot, travaillent sur les mêmes dossiers : ce qui se partage seul, ce qui demande un accord, ce qui ne sort jamais.",
+        "en": "When two people, each with their own bot, work on the same files: what is shared by itself, what needs approval, what never leaves.",
+        "es": "Cuando dos personas, cada una con su bot, trabajan en los mismos expedientes: qué se comparte solo, qué pide aprobación, qué nunca sale.",
+        "de": "Wenn zwei Personen mit je einem eigenen Bot an denselben Vorgängen arbeiten: was von selbst geteilt wird, was eine Freigabe braucht, was nie hinausgeht.",
+        "it": "Quando due persone, ognuna con il proprio bot, lavorano sulle stesse pratiche: cosa si condivide da solo, cosa chiede approvazione, cosa non esce mai.",
+        "pt": "Quando duas pessoas, cada uma com o seu bot, trabalham nos mesmos dossiês: o que se partilha sozinho, o que pede aprovação, o que nunca sai.",
+        "zh": "两个人各带一个机器人处理同一批事务：哪些自动共享、哪些需要批准、哪些永远不外传。",
+        "ja": "二人がそれぞれのボットで同じ案件を扱うとき：自動で共有するもの、承認が要るもの、決して出さないもの。",
+        "ar": "عندما يعمل شخصان، لكل منهما بوته، على الملفات نفسها: ما يُشارك تلقائيًا، وما يحتاج موافقة، وما لا يخرج أبدًا.",
+        "hi": "जब दो लोग, अपने-अपने बॉट के साथ, एक ही फ़ाइलों पर काम करें: क्या अपने आप साझा हो, किसकी मंज़ूरी चाहिए, क्या कभी बाहर न जाए।"
+      }
+    },
+    {
+      "id": "tester-avant-de-confier",
+      "origin": "sklubot",
+      "category": "method",
+      "licence": "MIT",
+      "source": "",
+      "title": {
+        "fr": "Tester avant de confier",
+        "en": "Test before you trust",
+        "es": "Probar antes de confiar",
+        "de": "Testen, bevor man vertraut",
+        "it": "Provare prima di affidare",
+        "pt": "Testar antes de confiar",
+        "zh": "先测试再托付",
+        "ja": "任せる前にテストする",
+        "ar": "اختبر قبل أن تعتمد",
+        "hi": "सौंपने से पहले परखें"
+      },
+      "summary": {
+        "fr": "Avant de confier une tâche à répéter, la définir (mission, outils, accords vert/orange/rouge) et la tester sur des cas fictifs : normal, conflit, panne, changement, accord, interruption.",
+        "en": "Before trusting a recurring task, define it (mission, tools, green/orange/red approvals) and test it on fictional cases: normal, conflict, failure, change, approval, interruption.",
+        "es": "Antes de confiar una tarea repetida, definirla (misión, herramientas, aprobaciones verde/naranja/rojo) y probarla con casos ficticios: normal, conflicto, fallo, cambio, aprobación, interrupción.",
+        "de": "Bevor man eine wiederkehrende Aufgabe anvertraut, sie festlegen (Auftrag, Werkzeuge, Freigaben grün/orange/rot) und an fiktiven Fällen testen: normal, Konflikt, Ausfall, Änderung, Freigabe, Unterbrechung.",
+        "it": "Prima di affidare un compito ripetuto, definirlo (missione, strumenti, approvazioni verde/arancione/rosso) e provarlo su casi fittizi: normale, conflitto, guasto, cambio, approvazione, interruzione.",
+        "pt": "Antes de confiar uma tarefa repetida, defini-la (missão, ferramentas, aprovações verde/laranja/vermelho) e testá-la com casos fictícios: normal, conflito, falha, mudança, aprovação, interrupção.",
+        "zh": "把重复任务交给机器人之前，先定义它（任务、工具、绿/橙/红审批）并用虚构案例测试：正常、冲突、故障、变更、审批、中断。",
+        "ja": "繰り返しの作業を任せる前に、定義（ミッション、ツール、緑/橙/赤の承認）し、架空の事例でテストする：通常、競合、障害、変更、承認、中断。",
+        "ar": "قبل الاعتماد على مهمة متكررة، حدّدها (المهمة، الأدوات، موافقات أخضر/برتقالي/أحمر) واختبرها بحالات خيالية: عادية، تعارض، عطل، تغيير، موافقة، انقطاع.",
+        "hi": "किसी दोहराए जाने वाले काम पर भरोसा करने से पहले उसे तय करें (मिशन, औज़ार, हरा/नारंगी/लाल अनुमोदन) और काल्पनिक मामलों पर परखें: सामान्य, टकराव, खराबी, बदलाव, अनुमोदन, रुकावट।"
+      }
     }
   ]
 }
