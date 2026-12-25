@@ -108,7 +108,7 @@ import { commitTeamFile, exportTeam, previewTeamFile, templateList } from "./tea
 import { cacheSettings, DEFAULT_CACHE, saveCacheSettings, thirdPartySummary } from "./thirdparty.js";
 import { paidConsents } from "./providers.js";
 import { answerCheckpoint, checkpoints } from "./agent/spend.js";
-import { journalCsv, journalTotals, listJournal, type JournalFilter } from "./journal.js";
+import { journalCsv, journalRuns, journalTotals, listJournal, type JournalFilter } from "./journal.js";
 import { payments, sealCard } from "./agent/payments.js";
 import { apiConnectors, approveConnector } from "./apiconnectors.js";
 import { firstTaskIdeas } from "./ideas.js";
@@ -2544,6 +2544,7 @@ function journalFilter(c: Context<Env>): JournalFilter {
   return { from: n("from") ?? (days ? Date.now() - days * 86400_000 : undefined), to: n("to"), botId: c.req.query("bot") || undefined, tool: c.req.query("tool") || undefined, decision: c.req.query("decision") || undefined, limit: n("limit"), before: n("before") };
 }
 api.get("/journal", (c) => { const user = c.get("user"); const f = journalFilter(c); return c.json({ entries: listJournal(user.id, f), totals: journalTotals(user.id, f) }); });
+api.get("/journal/runs", (c) => c.json({ runs: journalRuns(c.get("user").id, journalFilter(c)) }));
 api.get("/journal.csv", (c) => download(c, "sklubot-journal.csv", "text/csv; charset=utf-8", journalCsv(c.get("user").id, journalFilter(c))));
 
 // Card payments (A12): the list, for the vault page.
