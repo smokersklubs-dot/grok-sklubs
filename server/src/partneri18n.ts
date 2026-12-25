@@ -1,0 +1,23 @@
+/** French texts of the shared desk (partnerdesk.ts, agent/tools-partner.ts), merged into i18n.ts FR. */
+export const PARTNER_FR: Record<string, string> = {
+  "Sharing with a teammate": "Partage avec un coéquipier",
+  "Reading the shared desk": "Lit le bureau partagé",
+  "Reading the sharing rules": "Lit les règles de partage",
+  "Allow {bot} to share \"{subject}\" with {who}?": "Autoriser {bot} à partager « {subject} » avec {who} ?",
+  "share with a teammate": "partager avec un coéquipier",
+  "Content: {text}": "Contenu : {text}",
+  "Name the subject in a few words.": "Nomme le sujet en quelques mots.",
+  "That subject is too long: use a few words.": "Ce sujet est trop long : quelques mots suffisent.",
+  "The rule is auto, ask or never.": "La règle est auto, ask ou never.",
+  "That subject never leaves: its rule cannot be loosened.": "Ce sujet ne sort jamais : sa règle ne peut pas être assouplie.",
+  "Name the person (their name or e-mail address).": "Indique la personne (son nom ou son adresse e-mail).",
+  "No teammate with that name or e-mail in your workspaces.": "Aucun coéquipier de ce nom ou de cet e-mail dans tes espaces.",
+  "Several teammates have that name: use their e-mail address.": "Plusieurs coéquipiers portent ce nom : utilise leur adresse e-mail.",
+  "Write what you share.": "Écris ce que tu partages.",
+  "That item is too long: shorten it or split it.": "Ce contenu est trop long : raccourcis-le ou découpe-le.",
+  "That person is not in this workspace.": "Cette personne n'est pas dans cet espace.",
+  "That is a lot of items for one day: wait a little.": "Cela fait beaucoup d'éléments pour une journée : attends un peu.",
+  "This workspace already has as many sharing rules as it can keep.": "Cet espace a déjà autant de règles de partage qu'il peut en garder.",
+  "Checking a quote": "Vérifie un devis",
+  "Converting a time": "Convertit une heure",
+};

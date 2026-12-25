@@ -8,7 +8,7 @@ import { registerMissionBoardRoutes } from "./mission-board-routes.js";
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
-import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
+import { registerPartnerRoutes } from "./partnerroutes.js"; import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
 import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { askBrandCopy } from "./brand-copy.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js"; import { captureAvailable } from "./pageextras.js";
 import { createHash } from "node:crypto"; import { contentDisposition } from "./filenames.js";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
@@ -108,7 +108,7 @@ import { commitTeamFile, exportTeam, previewTeamFile, templateList } from "./tea
 import { cacheSettings, DEFAULT_CACHE, saveCacheSettings, thirdPartySummary } from "./thirdparty.js";
 import { paidConsents } from "./providers.js";
 import { answerCheckpoint, checkpoints } from "./agent/spend.js";
-import { journalCsv, journalTotals, listJournal, type JournalFilter } from "./journal.js";
+import { journalCsv, journalRuns, journalTotals, listJournal, type JournalFilter } from "./journal.js";
 import { payments, sealCard } from "./agent/payments.js";
 import { apiConnectors, approveConnector } from "./apiconnectors.js";
 import { firstTaskIdeas } from "./ideas.js";
@@ -564,7 +564,7 @@ api.use("*", async (c, next) => {
   await next();
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
-registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
+registerPartnerRoutes(api); registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
 registerConnectorCatalog(api); registerContinuity(api); registerAvailability(api);
 registerAppsRoutes(api);
 registerKpiHistoryRoutes(api);
@@ -2544,6 +2544,7 @@ function journalFilter(c: Context<Env>): JournalFilter {
   return { from: n("from") ?? (days ? Date.now() - days * 86400_000 : undefined), to: n("to"), botId: c.req.query("bot") || undefined, tool: c.req.query("tool") || undefined, decision: c.req.query("decision") || undefined, limit: n("limit"), before: n("before") };
 }
 api.get("/journal", (c) => { const user = c.get("user"); const f = journalFilter(c); return c.json({ entries: listJournal(user.id, f), totals: journalTotals(user.id, f) }); });
+api.get("/journal/runs", (c) => c.json({ runs: journalRuns(c.get("user").id, journalFilter(c)) }));
 api.get("/journal.csv", (c) => download(c, "sklubot-journal.csv", "text/csv; charset=utf-8", journalCsv(c.get("user").id, journalFilter(c))));
 
 // Card payments (A12): the list, for the vault page.
