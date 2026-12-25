@@ -8546,6 +8546,7 @@ export const hi: PartialDict = {
   "auto.event.routine.run_failed": "कोई रूटीन फ़ेल हुआ",
   "auto.event.flow.page_changed": "नज़र रखा गया पेज बदला",
   "auto.event.flow.run_failed": "रिकॉर्ड किया फ़्लो रुका",
+  "auto.event.webhook.delivery_failed": "आउटगोइंग वेबहुक डिलीवरी विफल",
   "auto.action.notice": "नोट पोस्ट करें",
   "auto.action.flow": "फ़्लो दोहराएँ",
   "auto.action.routine": "रूटीन शुरू करें",

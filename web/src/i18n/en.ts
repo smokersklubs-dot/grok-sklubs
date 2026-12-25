@@ -8630,6 +8630,7 @@ export const en = {
   "auto.event.routine.run_failed": "a routine failed",
   "auto.event.flow.page_changed": "a watched page changed",
   "auto.event.flow.run_failed": "a recorded flow stopped",
+  "auto.event.webhook.delivery_failed": "an outgoing webhook delivery failed",
   "auto.action.notice": "post a note",
   "auto.action.flow": "replay a flow",
   "auto.action.routine": "start a routine",

@@ -7351,6 +7351,7 @@ export const it: PartialDict = {
   "auto.event.routine.run_failed": "una routine non è riuscita",
   "auto.event.flow.page_changed": "una pagina osservata è cambiata",
   "auto.event.flow.run_failed": "un flusso registrato si è fermato",
+  "auto.event.webhook.delivery_failed": "consegna webhook in uscita non riuscita",
   "auto.action.notice": "pubblica una nota",
   "auto.action.flow": "riesegui un flusso",
   "auto.action.routine": "avvia una routine",
