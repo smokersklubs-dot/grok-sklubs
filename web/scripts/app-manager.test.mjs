@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appRows, appTab, appUrl } from "../src/lib/appManager.ts";
+import { appRows, appTab, appUrl, scopedAppState } from "../src/lib/appManager.ts";
 
 const mine = "Mine_token_123456";
 const guest = "Guest-token-654321";
@@ -55,8 +55,20 @@ test("AppMode falls back to the invitation, as a guest, only after a refusal of 
   assert.match(src, /\/collaboration`/);
   assert.match(src, /guestPreview\(info\.preview/);
   assert.match(src, /guest=\{true\}/);
+  assert.match(src, /scopedAppState\(loaded, account, token\)/);
   const dialog = readFileSync(new URL("../src/components/ArtifactCollaboration.tsx", import.meta.url), "utf8");
   assert.match(dialog, /info && preview && <InstallAppButton/);
   const creations = readFileSync(new URL("../src/components/CreationsView.tsx", import.meta.url), "utf8");
   assert.match(creations, /<AppManager \/>/);
+});
+
+
+
+test("app mode never displays a previous account or token while the new authorization is pending", () => {
+  const ready = { kind: "ready", account: "alice", token: mine, app: { title: "private", preview: "/signed" } };
+  assert.equal(scopedAppState(ready, "alice", mine), ready);
+  for (const [account, token] of [["bob", mine], ["alice", guest], [undefined, mine]]) {
+    assert.deepEqual(scopedAppState(ready, account, token), { kind: "loading" });
+  }
+  assert.deepEqual(scopedAppState({ kind: "missing", account: "alice", token: mine }, "bob", mine), { kind: "loading" });
 });
