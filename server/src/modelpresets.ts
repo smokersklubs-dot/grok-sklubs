@@ -63,14 +63,16 @@ const ADDED = "2026-12-09";
 
 export const MODEL_PRESETS: ModelPreset[] = [
   {
+    // Model APIs uses the inference host; the documented catalog is a separate Management API. Keep manual model IDs.
     preset:"baseten", name:"Baseten", baseUrl:"https://inference.baseten.co/v1", images:false, models:[],
     keysUrl:"https://docs.baseten.co/organization/api-keys", source:"https://docs.baseten.co/reference/inference-api/chat-completions",
-    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://www.baseten.co/library/",
+    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://docs.baseten.co/reference/management-api/model-apis/gets-all-model-apis",
   },
   {
-    preset:"novita", name:"Novita AI", baseUrl:"https://api.novita.ai/openai", images:false, models:[],
-    keysUrl:"https://novita.ai/settings/key-management", source:"https://docs.novita.ai/api-reference/api-reference-overview",
-    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://novita.ai/models",
+    // The OpenAI client appends /models and /chat/completions, so include the /v1 segment from both documented endpoints.
+    preset:"novita", name:"Novita AI", baseUrl:"https://api.novita.ai/openai/v1", images:false, models:[],
+    keysUrl:"https://novita.ai/settings/key-management", source:"https://docs.novita.ai/api-reference/model-apis-llm-list-models",
+    checkedOn:"2026-12-27", listsModels:true,
   },
   {
     preset: NVIDIA_FREE_PRESET, name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, images: false,

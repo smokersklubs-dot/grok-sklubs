@@ -44,9 +44,10 @@ after(() => http.close());
 
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 
-const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio", "sambanova"];
+const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio", "sambanova", "baseten", "novita"];
 /** Added on 2026-12-09 (Perplexity, Qwen, MiniMax): no model list documented, names suggested from the official page. */
 const ADDED = new Set(["perplexity", "qwen", "minimax"]);
+const ADDED_DEC_27 = new Set(["baseten", "novita"]);
 
 test("ten or more verified presets: an official address, a key page, a cited source and date, no invented model or price", () => {
   assert.deepEqual(Object.keys(PRESETS).sort(), [...IDS, CLOUDFLARE_FREE_PRESET, NVIDIA_FREE_PRESET].sort());
@@ -56,7 +57,7 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     assert.equal(p.preset, id);
     assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
     assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
-    assert.equal(p.checkedOn, id === "sambanova" || ADDED.has(id) ? "2026-12-09" : "2026-11-30");
+    assert.equal(p.checkedOn, ADDED_DEC_27.has(id) ? "2026-12-27" : id === "sambanova" || ADDED.has(id) ? "2026-12-09" : "2026-11-30");
     if (id === "zai") assert.ok(p.models.every((m: any) => m.input === 0 && m.output === 0), "zai: only its free models, at price 0");
     else assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
     assert.equal(typeof p.listsModels, "boolean");
@@ -72,6 +73,15 @@ test("ten or more verified presets: an official address, a key page, a cited sou
   }
   assert.equal(PRESETS.qwen.baseUrl, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1");
   assert.equal(PRESETS.minimax.baseUrl, "https://api.minimax.io/v1");
+  // Baseten’s management list uses another host/path; never treat it as an OpenAI list or send the key elsewhere.
+  assert.equal(PRESETS.baseten.baseUrl + "/chat/completions", "https://inference.baseten.co/v1/chat/completions");
+  assert.equal(PRESETS.baseten.listsModels, false);
+  assert.equal(PRESETS.baseten.modelsUrl, "https://docs.baseten.co/reference/management-api/model-apis/gets-all-model-apis");
+  // Novita documents both routes under /openai/v1, not /openai.
+  assert.equal(PRESETS.novita.baseUrl + "/models", "https://api.novita.ai/openai/v1/models");
+  assert.equal(PRESETS.novita.baseUrl + "/chat/completions", "https://api.novita.ai/openai/v1/chat/completions");
+  assert.equal(PRESETS.novita.listsModels, true);
+  for(const id of ADDED_DEC_27){assert.equal(PRESETS[id].free,undefined);assert.deepEqual(PRESETS[id].models,[]);}
   // The one model eligible for Cloudflare's free relay is prefilled from its official model card.
   const cloudflare = PRESETS[CLOUDFLARE_FREE_PRESET];
   assert.ok(CLOUDFLARE_WORKERS_URL.test(cloudflare.baseUrl.replace("ACCOUNT_ID", "a".repeat(32))));
@@ -100,6 +110,9 @@ test("free tiers: each « Gratuit » mark cites the vendor's own page; a trial o
 test("the list sent to the browser: local programs only when the server may reach private addresses", async () => {
   const hosted = (await call("GET", "/api-providers")).json.presets;
   assert.ok(hosted.groq && hosted.mistral && hosted.gemini && hosted.sambanova.free);
+  assert.equal(hosted.novita.baseUrl, "https://api.novita.ai/openai/v1");
+  assert.equal(hosted.novita.listsModels,true);
+  assert.equal(hosted.baseten.listsModels,false);
   assert.equal(hosted.ollama, undefined, "no local program on a server that does not reach private addresses");
   process.env.ALLOW_PRIVATE_FETCH = "1";
   try {
