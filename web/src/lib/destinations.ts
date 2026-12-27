@@ -91,7 +91,7 @@ export function viewFromSearch(search: string): View | null {
   if (!raw) return null;
   const v = raw.trim().toLowerCase();
   const bySlug = (Object.entries(SLUG) as [View, string][]).find(([, slug]) => slug === v)?.[0];
-  return bySlug ?? ALIASES[v] ?? null;
+  return bySlug ?? (Object.hasOwn(ALIASES,v) ? ALIASES[v] : null);
 }
 
 /** Whether the address used an older name that should be rewritten to the canonical one (a redirect). */

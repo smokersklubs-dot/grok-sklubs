@@ -29,6 +29,7 @@ import { ComputerScreen } from "./src/screens/Computer";
 import { DetailsScreen } from "./src/screens/Details";
 import { SettingsScreen } from "./src/screens/Settings";
 import { TasksScreen } from "./src/screens/Tasks";
+import { MissionsScreen } from "./src/screens/Missions";
 import { InboxScreen, useInbox } from "./src/screens/Inbox";
 import { ChantiersScreen } from "./src/screens/Chantiers";
 import { DashboardScreen } from "./src/screens/Dashboard";
@@ -206,6 +207,7 @@ export default function App() {
                 <Stack.Screen name="Details" component={DetailsScreen} />
                 <Stack.Screen name="Computer" component={ComputerScreen} />
                 <Stack.Screen name="Chantiers" component={ChantiersScreen} />
+                <Stack.Screen name="Missions" component={MissionsScreen} />
                 <Stack.Screen name="Dashboard" component={DashboardScreen} />
                 <Stack.Screen name="Notifications" component={NotificationCenterScreen} />
               </>
