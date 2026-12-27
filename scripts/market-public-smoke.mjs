@@ -49,11 +49,16 @@ await run('Petstore',async()=>{
   console.log('saved GET operations',item.endpoints.length);
 });
 await run('Microsoft Learn public MCP',async()=>{
-  const r=await request('/connectors',{name:'Microsoft Learn',url:'https://learn.microsoft.com/api/mcp'});
+  const apps=(await (await request('/connectors/catalog')).json()).apps;
+  const entry=apps.find(x=>x.id==='microsoft-learn');
+  assert.equal(entry.url,'https://learn.microsoft.com/api/mcp');
+  const r=await request('/connectors',{name:entry.name,url:entry.url,catalogId:entry.id});
   assert(r.ok);
   const {connector}=await r.json();
   console.log('connection',connector.status,'tools',connector.tools.length);
   assert.equal(connector.status,'ready');
+  const saved=(await (await request('/connectors')).json()).connectors;
+  assert(saved.some(x=>x.id===connector.id && x.url===entry.url));
   assert(connector.tools.some(t=>t.name.includes('microsoft_docs_search')));
 });
 process.exit(process.exitCode||0);
