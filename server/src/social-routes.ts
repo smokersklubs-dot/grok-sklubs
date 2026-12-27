@@ -11,6 +11,7 @@ import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./soc
 import { socialHttp } from "./social-http.js";
 import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, privateSocialMedia, publisher, social, socialFeeds, telegramBots } from "./social-service.js";
 import { SocialError } from "./social-store.js";
+import { socialConnectReturnPath } from "./clientshared/socialconnect.js";
 import { sandboxEnabled } from "./social-net-sandbox.js";
 import { isNetworkId, NETWORK_IDS, ProviderError, type NetworkId } from "./social-types.js";
 import type { UserRecord } from "./store.js";
@@ -80,10 +81,8 @@ export function registerSocialRoutes(api: Hono<E>) {
     return c.json({ accounts: await connectWithFields(social, socialHttp, uid(c), n, await body(c)) });
   }));
   api.get("/social/oauth/callback", async (c) => {
-    let added = 0, error = "";
-    try { added = (await finishOAuth(social, socialHttp, uid(c), c.req.query())).length; } catch (e) { error = e instanceof Error ? e.message : String(e); }
-    const to = `/?view=social&tab=accounts&${error ? `socialError=${encodeURIComponent(error.slice(0, 200))}` : `connected=${added}`}`;
-    return c.redirect(to, 302);
+    try { return c.redirect(socialConnectReturnPath(await finishOAuth(social, socialHttp, uid(c), c.req.query())), 302); }
+    catch { return c.redirect(socialConnectReturnPath(), 302); }
   });
   api.delete("/social/accounts/:accountId", wrap(async (c) => {
     const owner = uid(c), id = c.req.param("accountId")!;
