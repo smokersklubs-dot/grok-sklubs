@@ -1,4 +1,4 @@
-import { WORKFLOW_TEST_TEXT } from "../lib/workflowTestText";
+import { TEXT as WORKFLOW_TEST_TEXT } from "../lib/workflowTestText";
 import { WorkflowReadableResult } from "./WorkflowReadableResult";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
