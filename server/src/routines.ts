@@ -5,6 +5,7 @@ import { defaultModelRef } from "./llm/index.js";
 import { costOf } from "./usage.js";
 import { newId, now, randomToken, users } from "./store.js";
 import { tr } from "./i18n.js";
+import { persistTerminalEvent } from "./routine-terminal-outbox.js";
 import { NATIVE_TRIGGERS, type Locale, type NativeTrigger, type Routine, type RoutineRun } from "./shared.js";
 
 /** Where a built-in app trigger's last check stopped: a time, Outlook's delta link, Slack's last ts per channel. */
@@ -238,12 +239,12 @@ export const runs = {
     const id = newId("run");
     q.run("INSERT INTO routine_runs (id, routine_id, at) VALUES (?, ?, ?)", id, routineId, now());
     // Keep the newest 30 per routine.
-    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT (status='running' AND ${linkedWorkflow()}) AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
+    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT (status='running' AND ${linkedWorkflow()}) AND NOT EXISTS (SELECT 1 FROM routine_terminal_dispatches d WHERE d.run_id=routine_runs.id AND d.state IN ('pending','claimed')) AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
     q.run("DELETE FROM routine_run_ends WHERE run_id NOT IN (SELECT id FROM routine_runs)");
     return id;
   },
   /** `leftToOwner`: the run is over and only its owner decides what comes next (a restart cut it off in the middle of an action). */
-  finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void, o: { leftToOwner?: boolean; onlyRunning?: boolean } = {}) {
+  finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void, o: { leftToOwner?: boolean; onlyRunning?: boolean; durableAutomation?: {causedByTrigger:boolean} } = {}) {
     // Stopped by its owner (loop.ts closes such a run with "stopped"): neither a result nor a failure.
     if (status === "error" && note === "stopped") { status = "skipped"; note = tr(users.localeOf(q.get<{ u: string }>("SELECT b.user_id AS u FROM routine_runs x JOIN routines r ON r.id = x.routine_id JOIN bots b ON b.id = r.bot_id WHERE x.id = ?", id)?.u ?? ""), "Stopped at your request."); }
     let finished=false;
@@ -253,6 +254,8 @@ export const runs = {
       finished=true;
       q.run("INSERT OR REPLACE INTO routine_run_ends (run_id, ended_at) VALUES (?, ?)", id, now());
       finishWork?.();
+      if(o.durableAutomation&&(status==="done"||status==="quiet"||status==="error"))
+        persistTerminalEvent(id,status,o.durableAutomation.causedByTrigger,note,now());
     });
     if(!finished)return;
     const r = q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", id);
