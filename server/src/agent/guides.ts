@@ -112,10 +112,15 @@ export function findGuide(wanted: string): ReadableGuide | null {
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 
 export const guideTools: BuiltinTool[] = [{
-  spec: { name: "guide_read", description: "Read a task guide, method family or individual procedure. Read 'methodes' for the local procedures, 'opendesign' for upstream workflows, or 'opendesign/<id>' for a specific source. Apply a matching procedure with available tools.", inputSchema: obj({ name: { type: "string", description: "Guide title, id or directory name" } }, ["name"]) },
+  spec: { name: "guide_read", description: "Read a task guide, method family or individual procedure. Read 'catalogue' for the entire guide index with stable ids. Read 'methodes' for the local procedures, 'opendesign' for upstream workflows, or 'opendesign/<id>' for a specific source. Apply a matching procedure with available tools.", inputSchema: obj({ name: { type: "string", description: "Guide title, id or directory name" } }, ["name"]) },
   activity: "remembering", label: "Reading a guide", group: "memory",
   run: async (a) => {
-    const g = findGuide(String(a.name ?? ""));
+    const name = String(a.name ?? "");
+    if (name.trim().toLowerCase() === "catalogue") return {
+      content: ["Task guides (read one by its id with guide_read; a guide is not a permission):", ...GUIDES.map(g => `- ${g.id} — ${g.name}: ${g.description}`)].join("\n"),
+      summary: "Task guide catalogue",
+    };
+    const g = findGuide(name);
     if (!g) return { content: `No guide is called "${a.name}". Guides: ${GUIDES.map((x) => x.name).join("; ")}.`, isError: true };
     return { content: `# ${g.name}\nUse when: ${g.description}\n(A guide is a procedure, not a permission: actions still need the user's request or approval.)\n\n${g.body}`, summary: g.name };
   },
