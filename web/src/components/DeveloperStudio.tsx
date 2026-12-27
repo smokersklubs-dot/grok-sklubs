@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, enc } from "../api";
-import { useT, type Key } from "../i18n";
+import { useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
-import { studioAgent, studioAgents, studioTarget } from "../lib/studioNavigation";
+import { openStudioCorrectionDraft, studioAgent, studioAgents, studioCorrectionCopy, studioTarget } from "../lib/studioNavigation";
+import { loadDraft } from "../lib/draftkeep";
 import { shownOffers } from "../lib/serverOffers";
 import { openBoard } from "../lib/workboard";
 import { openCreation } from "../lib/workRoute";
@@ -36,6 +37,7 @@ export function DeveloperStudio(){
 }
 function DeveloperRoom({account}:{account:string}){
  const t=useT(),bots=useStore(s=>s.bots),selected=useStore(s=>s.selectedId),computer=useStore(s=>s.computer);
+ const correction=studioCorrectionCopy(useLocale());
  const [chosen,setChosen]=useState("");
  const [panel,setPanel]=useState<Panel|null>(null);
  const [status,setStatus]=useState<DeveloperStatus|null>(null);
@@ -67,6 +69,10 @@ function DeveloperRoom({account}:{account:string}){
   ...(offers.ssh!=="off"?[{id:"ssh",title:t("botssh.title"),description:needBot(t(offers.ssh==="on"?"devStudio.sshDesc":"botssh.off")),icon:"key" as const,run:open("ssh"),disabled:!bot,active:panel==="ssh"}]:[]),
   {id:"board",title:t("board.title"),description:t("board.strip"),icon:"tasks",run:()=>openBoard("board")},
   {id:"computer",title:t("finStudio.computer"),description:!bot?t("devStudio.noAgent"):noComputer?t("devStudio.noComputer"):t("finStudio.computerDesc"),icon:"monitor",run:()=>withBot(id=>useStore.getState().openViewer(id)),disabled:!bot||noComputer},
+  {id:"correction",title:correction.label,description:needBot(correction.description),icon:"wrench",disabled:!bot,run:()=>withBot(id=>{
+    const result=openStudioCorrectionDraft(useStore.getState,account,id,correction.draft,(owner,agent,generation)=>!!loadDraft(owner,agent,generation));
+    const state=useStore.getState();if(state.user?.id===account&&result!=="prepared")state.showToast(result==="preserved"?correction.preserved:correction.blocked);
+  })},
   {id:"chat",title:t("finStudio.chat"),description:needBot(t("finStudio.chatDesc")),icon:"thread",run:()=>withBot(id=>useStore.getState().selectBot(id)),disabled:!bot},
   {id:"apps",title:t("finStudio.apps"),description:t("finStudio.appsDesc"),icon:"plug",run:()=>useStore.getState().openModal({kind:"connectors"})},
  ];
