@@ -65,3 +65,26 @@ La version actuelle ne contient pas encore ce mécanisme de sélection par preuv
 - Méthodes multilingues #441 : tests déterministes verts, 368/368 banc offline. Pas de score de modèle réel.
 - #431 garde mémoire : deux petits modèles Qwen2.5 0,5B et 1,5B CPU ont échoué au contrôle d'acquisition autonome. Le 1,5B a effectivement proposé une préférence obsolète, et le garde historique l'a rejetée; résultat précis, pas qualification générale.
 - Recette intégrée transversale : trois scénarios mécaniques vérifiés avec choix d'arguments scripté; six essais modèle réel et réception navigateur/appareils restent NON_MESURES tant qu'une session complète de test n'a pas fourni ces preuves.
+
+### Diagnostic de contexte — essai CPU borné sur #441
+
+Diagnostic historique, pas une recommandation de modèle : Qwen2.5 1,5B Instruct GGUF Q4_K_M (SHA-256 `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e`) avec llama.cpp b13735 CPU, deux threads, contexte 16 384, température 0, limite de génération 192, route native Ollobu de chat Hono dans une base de test, liste de dix outils locaux identique entre modes envisagés (list/read/edit Design, brouillon Social, mémoire, guide/skill, ask_user et stay_quiet). Aucun fournisseur externe ou envoi. Profil B (rappel de méthode retiré uniquement lorsqu'il existe) sur `zh-3` : le premier tour de correction ne sélectionnait déjà aucune méthode. Deux appels réels ont expiré avant réponse (limite 60 s chacun). Prétraitement du premier appel : 2 048 tokens en 26,0 s, 78,77 tokens/s, environ 23 % du prompt; annulation à 4 096 tokens. Date non corrigée et aucun brouillon créé; projet/3 calques/version originale intacts, 0 appel Social, autre compte exclu. Échec de ce parcours dans cette enveloppe d'exécution. Aucun texte utile du modèle, aucun argument d'outil observé. A interrompu, FR non exécuté : **pas de résultat A/B**, aucune conclusion sur l'intelligence propre du modèle ou gain méthodologique. Le modèle a été arrêté et le fichier de poids temporaire retiré. Empreinte du rapport brut de ce cas fictif : `caa9857a0dd293dc268f9407feab76ecaaecc8997019182e0b8d9d6ddee611ba`.
+
+Mesure séparée déterministe des tailles, par la vraie construction `newTurn`, sur les deux variantes réservées `fr-3`/`zh-3` et leurs deux premières demandes (pas d'inférence, aucune mémoire manuellement injectée) :
+
+| Bloc | Taille UTF-8 observée |
+|---|---:|
+| Système fixe total | 30 139–30 151 octets |
+| How you work | 13 875 |
+| Your skills (index) | 5 533 |
+| Method | 5 201 |
+| Task guides (index) | 3 136 |
+| Last rules | 872 |
+| How you write | 824–836 |
+| Système dynamique total | 327–844 |
+| Méthodes pertinentes (incluses dans dynamique) | 0–515 |
+| Message utilisateur brut | 104–129 |
+| Catalogue brut des 200 outils (JSON, avant filtrage du transport) | 205 993 |
+| Sous-ensemble de 10 outils de cet essai (JSON) | 7 660 |
+
+Ces chiffres de taille ne sont pas un comptage exact des tokens par bloc. Empreinte du journal de tailles : `84a550d56fbc8bffb1f0083f2dcd19ea95ee873d71b0658550044bc1e9ef741a`. Le rappel pertinent n'est pas le principal poste de coût. Ne pas supprimer les permissions, règles de sécurité, exigences de preuves, provenance ou isolation pour améliorer les performances. Pour une future option compacte explicitement autorisée : remplacer les index exhaustifs de compétences/guides par un rappel ciblé et des outils de recherche/lecture disponibles; laisser les instructions utilisateur, garde-fous, faits pertinents et schémas des outils nécessaires inchangés. Tester les cas de sécurité, la découverte d'un outil absent de l'index, l'accès refusé, la retouche d'un projet déjà existant, la reprise et le scénario témoin à outils identiques. Mesurer la longueur réelle sur le transport et la latence du même modèle autorisé avant/après, sans tronquer arbitrairement ni basculer vers un fournisseur payant. Ce mode compact reste une proposition, pas une fonctionnalité livrée.
