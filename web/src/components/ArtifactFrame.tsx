@@ -9,7 +9,7 @@ import { findSecrets } from "../../../server/src/shared-secrets";
 import { randomKey } from "../../../mobile/shared/sendKey";
 import { copyText, downloadText, pickTextFile, showNotification, type PickedFile } from "../lib/artifactSystem";
 import { fileSize } from "../lib/format";
-import { createBody, deviceStore, enqueue, flush, localId, pending as queued, queuedAnswer, recall, remember, type Op } from "../lib/artifactOffline";
+import { createBody, deviceStore, enqueue, flush, hasProvisionalTarget, localId, pending as queued, PROVISIONAL_REVISION_MIN, queuedAnswer, recall, remember, type Op } from "../lib/artifactOffline";
 
 interface FrameProps {
   token:string; src:string; title:string; enabled?:boolean; guest?:boolean;
@@ -162,6 +162,9 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
     }
     const op:Op={id:localId(),at:Date.now(),method:method as Op["method"],path,body,scope:call.scope,
       ...(call.action==="records"?{collection:call.collection,recordId:call.recordId??(body as {id:string}).id}:{})};
+    if(call.action==="records"&&typeof call.revision==="number"&&call.revision>=PROVISIONAL_REVISION_MIN&&!hasProvisionalTarget(store,account,token,op)){
+      finish(false,undefined,"conflict");setError(label("frameReload"));return true;
+    }
     if(!enqueue(store,account,token,op)){setError(label("offlineFull"));return true;}
     setSync(s=>({...s,waiting:queued(store,account,token).length}));
     finish(true,call.action==="save"?{...queuedAnswer(op) as object,value:call.value}:queuedAnswer(op));
@@ -188,6 +191,12 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
         const url=recordsPath(token,target.version,call);
         const method=call.op==="list"||call.op==="get"?"GET":call.op==="create"?"POST":call.op==="update"?"PUT":"DELETE";
         const body=call.op==="create"?createBody(call.recordId,call.value):call.op==="update"?{value:call.value,revision:call.revision}:undefined;
+        // A newly created offline record has a temporary revision. Even if the network is back, its
+        // approved follow-up edits must join the same queue, not race the acknowledged creation.
+        if(typeof call.revision==="number"&&call.revision>=PROVISIONAL_REVISION_MIN){
+          if(!offline(p,url,method,body)){finish(false,undefined,"conflict");setError(label("frameReload"));}
+          return;
+        }
         let result:unknown;
         try { result=await api<unknown>(method,url,body,controller.signal,account); }
         catch(e){
