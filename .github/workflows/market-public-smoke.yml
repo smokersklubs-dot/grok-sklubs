@@ -1,0 +1,19 @@
+name: Public marketplace smoke
+on:
+  push:
+    branches: ['codex/ollobu-market-openapi-mcp-20261227-live']
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --ignore-scripts --no-fund
+      - run: node --import tsx scripts/market-public-smoke.mjs
