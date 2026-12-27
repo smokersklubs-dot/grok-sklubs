@@ -10,6 +10,7 @@ import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { isEngineRef } from "./engine.js";
 import { isPaused } from "./loop.js";
 import { wakeInRoom } from "./team.js"; import { roomHolds } from "./roomholds.js";
+import { isPrivateBot } from "./privatebots.js";
 
 /**
  * « Qui répond » in a group chat, mode "auto" (spec 09 §2, V1-010–V1-013; the idea of a fast decision model that picks
@@ -50,6 +51,7 @@ export const roomRouting = {
     const next = { discreet: typeof f.discreet === "boolean" ? f.discreet : cur.discreet, askFirst: typeof f.askFirst === "boolean" ? f.askFirst : cur.askFirst };
     q.run("INSERT INTO room_routing (room_id, discreet, ask_first, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(room_id) DO UPDATE SET discreet = excluded.discreet, ask_first = excluded.ask_first, updated_at = excluded.updated_at",
       roomId, next.discreet ? 1 : 0, next.askFirst ? 1 : 0, now());
+    if(cur.askFirst!==next.askFirst)clearRoomOffers(roomId);
     return next;
   },
 };
@@ -84,7 +86,7 @@ export function routeLine(loc: Locale, bot: BotRecord | null, why: string): stri
 export function candidatesOf(room: BotRecord, members?: BotRecord[]): BotRecord[] {
   const list = members ?? room.memberIds.map((id) => bots.byId(id)).filter((b): b is BotRecord => !!b);
   const held = new Set(roomHolds.list(room.id)); // L155: a member on hold in this group is never picked
-  return list.filter((b) => b.kind === "agent" && b.userId === room.userId && room.memberIds.includes(b.id) && !b.hidden && !b.parentId && !isPaused(b) && !held.has(b.id));
+  return list.filter((b) => b.kind === "agent" && b.userId === room.userId && room.memberIds.includes(b.id) && !b.hidden && !b.parentId && !b.listHidden && !isPrivateBot(b.id) && !isPaused(b) && !held.has(b.id));
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -226,11 +228,32 @@ export async function chooseResponder(room: BotRecord, text: string, members?: B
 }
 
 // ── Offers (« Proposer avant de commencer ») ─────────────────────────────────
-interface Offer { botId: string; thread: number; task: string; offerSeq: number | null; at: number }
+interface Offer {
+  roomId:string; ownerId:string; generation:number; botId:string; botGeneration:number;
+  thread:number; sourceSeq:number; task:string; offerSeq:number|null; at:number;
+}
 const offers = new Map<string, Offer>();
 const OFFER_MS = 2 * 3_600_000;
-const offerOf = (roomId: string) => { const o = offers.get(roomId); if (o && Date.now() - o.at > OFFER_MS) { offers.delete(roomId); return null; } return o ?? null; };
-export const pendingOffer = (roomId: string) => offerOf(roomId);
+const offerKey=(roomId:string,thread:number)=>roomId+"\0"+thread;
+function clearRoomOffers(roomId:string){for(const [key,value] of offers)if(value.roomId===roomId)offers.delete(key);}
+function offerOf(roomId:string,thread=0):Offer|null{
+  const key=offerKey(roomId,thread),o=offers.get(key);
+  if(!o)return null;
+  const room=bots.byId(roomId);
+  const source=room&&rows.get(roomId,room.generation,o.sourceSeq);
+  if(!room||room.kind!=="room"||room.userId!==o.ownerId||room.generation!==o.generation||
+    Date.now()-o.at>OFFER_MS||!roomRouting.get(roomId).askFirst||!source||
+    (source.thread??0)!==o.thread||source.body.kind!=="message"||source.body.role!=="user"||source.body.text!==o.task){
+    offers.delete(key);return null;
+  }
+  return o;
+}
+export const pendingOffer = (roomId:string,thread=0)=>offerOf(roomId,thread);
+function visibleOffer(room:BotRecord,o:Offer):boolean{
+  const r=o.offerSeq?rows.get(room.id,room.generation,o.offerSeq):null;
+  return !!r&&(r.thread??0)===o.thread&&r.seq>o.sourceSeq&&r.body.kind==="message"&&
+    r.body.role==="assistant"&&r.body.origin?.kind==="bot"&&r.body.origin.id===o.botId;
+}
 
 const OFFER_NOTE = "This message asks for a piece of work and this group wants an offer first: do NOT start it yet. Post one short line in the group with room_post saying what you can do (e.g. \"I can take this: …\"), then stop. You will be told when someone says yes.";
 const YES = /^\s*(oui|ouais|ok|okay|d'accord|dac|vas[- ]y|go|banco|parfait|super|bien sur|c'est bon|yes|yep|yeah|sure|please do|do it|go ahead|sounds good|great)\b|^\s*(👍|✅|🙏)/i;
@@ -238,14 +261,17 @@ const NO = /^\s*(non|nan|pas besoin|laisse|no|nope|no thanks|not now|never mind)
 
 /** A member's post in the room: when it was asked to offer first, this post is its offer (a reaction on it says yes). */
 export function noteBotPost(room: BotRecord, from: BotRecord, thread: number) {
-  const o = offerOf(room.id);
-  if (!o || o.botId !== from.id || o.offerSeq !== null) return;
-  const last = rows.list(room.id, room.generation, 5, undefined, thread).reverse().find((r) => r.body.kind === "message" && r.body.origin?.kind === "bot" && r.body.origin.id === from.id);
-  if (last) o.offerSeq = last.seq;
+  const o = offerOf(room.id,thread);
+  if (!o || o.generation!==room.generation || o.ownerId!==room.userId || o.botId!==from.id ||
+      o.botGeneration!==from.generation || o.offerSeq!==null) return;
+  if(!candidatesOf(bots.byId(room.id)!).some(b=>b.id===from.id&&b.generation===from.generation))return;
+  const last = rows.list(room.id, room.generation, 1, undefined, thread)[0];
+  if (last&&last.seq>o.sourceSeq&&last.createdAt>=o.at&&last.body.kind==="message"&&
+      last.body.role==="assistant"&&last.body.origin?.kind==="bot"&&last.body.origin.id===from.id) o.offerSeq = last.seq;
 }
 
 function accept(room: BotRecord, user: UserRecord, o: Offer, bot: BotRecord) {
-  offers.delete(room.id);
+  offers.delete(offerKey(room.id,o.thread));
   const loc = users.localeOf(room.userId);
   rows.append(room, { kind: "notice", tone: "info", text: say(loc, "{bot} is on it.", { bot: bot.name }) }, o.thread);
   const note = `${user.name} said yes to your offer. Start the task now: "${clip(o.task, 1500)}". Post the result in the group with room_post.`;
@@ -254,22 +280,31 @@ function accept(room: BotRecord, user: UserRecord, o: Offer, bot: BotRecord) {
 
 /** A short « oui » / « non » while a member's offer waits. True when it was the answer (nobody else is woken). */
 export function answerOffer(room: BotRecord, user: UserRecord, text: string, members: BotRecord[], thread: number): boolean {
-  const o = offerOf(room.id);
-  if (!o || o.thread !== thread) return false;
-  const bot = candidatesOf(room, members).find((b) => b.id === o.botId);
-  if (!bot) { offers.delete(room.id); return false; }
-  const short = text.trim().length <= 60;
-  if (short && YES.test(text)) { accept(room, user, o, bot); return true; }
-  if (short && NO.test(text)) { offers.delete(room.id); return true; }
+  const o=offerOf(room.id,thread);
+  if(!o||o.generation!==room.generation||o.ownerId!==user.id||!visibleOffer(room,o)) return false;
+  const fresh=bots.byId(room.id)!;
+  const bot=candidatesOf(fresh,members).find(b=>b.id===o.botId&&b.generation===o.botGeneration);
+  if(!bot){offers.delete(offerKey(room.id,thread));return false;}
+  // A bare yes after a different conversation is ambiguous. Explicit reaction on the exact offer remains available.
+  const messages=rows.recentMessages(room.id,room.generation,2,thread);
+  const current=messages.at(-1),previous=messages.at(-2);
+  if(current?.body.kind!=="message"||current.body.role!=="user"||current.body.text!==text||
+    previous?.seq!==o.offerSeq)return false;
+  const short=text.trim().length<=60;
+  if(short&&YES.test(text)){accept(fresh,user,o,bot);return true;}
+  if(short&&NO.test(text)){offers.delete(offerKey(room.id,thread));return true;}
   return false;
 }
 
-/** A positive reaction by the owner on the waiting offer says yes. */
+/** A positive reaction is bound to the exact visible offer in the SAME chat generation and thread. */
 export function offerReaction(room: BotRecord, user: UserRecord, seq: number, emoji: string) {
-  const o = offerOf(room.id);
-  if (!o || o.offerSeq !== seq || !["👍", "❤️", "🎉", "🙏"].includes(emoji)) return;
-  const bot = candidatesOf(room).find((b) => b.id === o.botId);
-  if (bot) accept(room, user, o, bot);
+  const row=rows.get(room.id,room.generation,seq);
+  if(!row||!["👍","❤️","🎉","🙏"].includes(emoji))return;
+  const o=offerOf(room.id,row.thread??0);
+  if(!o||o.generation!==room.generation||o.ownerId!==user.id||o.offerSeq!==seq||!visibleOffer(room,o))return;
+  const fresh=bots.byId(room.id)!;
+  const bot=candidatesOf(fresh).find(b=>b.id===o.botId&&b.generation===o.botGeneration);
+  if(bot)accept(fresh,user,o,bot);
 }
 
 // ── The whole automatic step ─────────────────────────────────────────────────
@@ -280,13 +315,15 @@ function messageSeqOf(room: BotRecord, text: string, thread: number): number {
 }
 
 /** Notes for the woken member(s): why it was picked, an offer to make first, a relevant point another may add. */
-function notesFor(room: BotRecord, choice: RouteChoice, text: string, thread: number): { targets: BotRecord[]; notes: Map<string, string> } {
+function notesFor(room: BotRecord, choice: RouteChoice, text: string, thread: number, sourceSeq:number): { targets: BotRecord[]; notes: Map<string, string> } {
   const notes = new Map<string, string>();
   const bot = choice.bot!;
   const set = roomRouting.get(room.id);
   let note = `You were picked to answer this message${choice.why ? ` (${choice.why})` : ""}. Answer it yourself; bring in a teammate with @Name or room_handoff only if it is clearly theirs.`;
   if (set.askFirst && choice.task) {
-    offers.set(room.id, { botId: bot.id, thread, task: text, offerSeq: null, at: Date.now() });
+    for(const [key,value] of offers)if(Date.now()-value.at>OFFER_MS||value.roomId===room.id&&value.generation!==room.generation)offers.delete(key);
+    offers.set(offerKey(room.id,thread),{roomId:room.id,ownerId:room.userId,generation:room.generation,
+      botId:bot.id,botGeneration:bot.generation,thread,sourceSeq,task:text,offerSeq:null,at:Date.now()});
     note += `\n${OFFER_NOTE}`;
   }
   notes.set(bot.id, note);
@@ -304,19 +341,24 @@ export const routingSettled = () => lastRun;
 
 export function routeAuto(room: BotRecord, user: UserRecord, text: string, members: BotRecord[], thread: number): Promise<void> {
   const run = (async () => {
-    const messageSeq = messageSeqOf(room, text, thread);
-    const choice = await chooseResponder(room, text, members);
-    // The room may have changed while the model thought: re-read it, and the choice must still be a member.
-    const fresh = bots.byId(room.id);
-    if (!fresh || fresh.kind !== "room" || fresh.generation !== room.generation) return;
-    if (choice.bot && !candidatesOf(fresh).some((b) => b.id === choice.bot!.id)) choice.bot = candidatesOf(fresh)[0] ?? null;
-    if (choice.also && !candidatesOf(fresh).some((b) => b.id === choice.also!.id)) choice.also = null;
+    const messageSeq=messageSeqOf(room,text,thread);
+    if(!messageSeq||user.id!==room.userId)return;
+    const original=new Map(candidatesOf(room,members).map(b=>[b.id,b.generation]));
+    const choice=await chooseResponder(room,text,members);
+    const fresh=bots.byId(room.id);
+    if(!fresh||fresh.kind!=="room"||fresh.generation!==room.generation||fresh.userId!==user.id)return;
+    const source=rows.get(fresh.id,fresh.generation,messageSeq);
+    if(!source||source.body.kind!=="message"||source.body.role!=="user"||source.body.text!==text||(source.thread??0)!==thread)return;
+    // A member added after the message or a reset companion must not receive the old message automatically.
+    const available=candidatesOf(fresh).filter(b=>original.get(b.id)===b.generation);
+    if(choice.bot)choice.bot=available.find(b=>b.id===choice.bot!.id)??available[0]??null;
+    if(choice.also)choice.also=available.find(b=>b.id===choice.also!.id)??null;
     if (!choice.bot && choice.by !== "none") return;
     const loc = users.localeOf(room.userId);
     const action: RouteNoticeAction = { kind: "route", messageSeq, thread, botId: choice.bot?.id ?? "", botName: choice.bot?.name ?? "", by: choice.by, why: choice.why, status: "open" };
     rows.append(fresh, { kind: "notice", tone: "info", text: routeLine(loc, choice.bot, choice.by === "none" ? "" : choice.why), action }, thread);
     if (!choice.bot) return;
-    const { targets, notes } = notesFor(fresh, choice, text, thread);
+    const { targets, notes } = notesFor(fresh,choice,text,thread,messageSeq);
     wakeInRoom(fresh, user, text, null, 0, false, thread, targets, notes);
   })().catch((err) => console.error("[room routing]", err));
   lastRun = run;
@@ -344,8 +386,8 @@ export function reroute(room: BotRecord, user: UserRecord, noticeSeq: number, bo
   const loc = users.localeOf(room.userId);
   const next: RouteNoticeAction = { ...action, botId: bot.id, botName: bot.name, by: "reroute", why: say(loc, "you asked"), status: "rerouted" };
   rows.rewrite(room, room.generation, noticeSeq, { ...row.body, text: routeLine(loc, bot, next.why), action: next });
-  const o = offerOf(room.id);
-  if (o && o.botId === action.botId) offers.delete(room.id);
+  const o=offerOf(room.id,action.thread);
+  if(o&&o.botId===action.botId&&o.sourceSeq===action.messageSeq)offers.delete(offerKey(room.id,action.thread));
   wakeInRoom(room, user, text, null, 0, false, action.thread, [bot], new Map([[bot.id, `${user.name} asked for you to answer this message instead of ${action.botName || "nobody"}. Answer it yourself.`]]));
   return next;
 }
@@ -364,7 +406,7 @@ export function archiveTask(room: BotRecord, noticeSeq: number, archived: boolea
     : { ...action, status: action.archivedFrom ?? "open", archivedFrom: undefined };
   if (!archived) delete next.archivedFrom;
   rows.rewrite(room, room.generation, noticeSeq, { ...row.body, action: next });
-  const o = offerOf(room.id);
-  if (archived && o && o.botId === action.botId && o.thread === action.thread) offers.delete(room.id);
+  const o=offerOf(room.id,action.thread);
+  if(archived&&o&&o.botId===action.botId&&o.sourceSeq===action.messageSeq)offers.delete(offerKey(room.id,action.thread));
   return next;
 }
