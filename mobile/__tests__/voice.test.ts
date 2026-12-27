@@ -61,6 +61,38 @@ function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false) {
 }
 
 describe("server voice call (same protocol as the web)", () => {
+  it("keeps transport open for PCM but waits for the optional capture receipt before showing listening", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "capture_ready" });
+    expect(s.state.status).toBe("connecting");
+    ws.msg({ type: "ready", captureAck: true, stt: "a", tts: "b" });
+    expect(s.state).toMatchObject({ status: "connecting", listening: false });
+    s.audio.pcm!(toBase64(new Uint8Array(640)), 0.05);
+    expect(ws.sent.filter(x => x instanceof ArrayBuffer)).toHaveLength(1);
+    s.setMuted(true); s.call.mute(true);
+    ws.msg({ type: "capture_ready" });
+    expect(s.state).toMatchObject({ status: "live", listening: false });
+    s.setMuted(false); s.call.mute(false);
+    expect(s.state.listening).toBe(true);
+    ws.drop(); s.timers[0]();
+    const next = s.sockets[1];
+    next.open(); next.msg({ type: "ready", captureAck: true });
+    expect(s.state).toMatchObject({ status: "reconnecting", listening: false });
+    ws.msg({ type: "capture_ready" });
+    expect(s.state.status).toBe("reconnecting");
+    next.msg({ type: "capture_ready" });
+    expect(s.state).toMatchObject({ status: "live", listening: true });
+    s.call.stop();
+    const old = serverSetup();
+    old.call.start(); old.sockets[0].open(); old.sockets[0].msg({ type: "ready" });
+    expect(old.state).toMatchObject({ status: "live", listening: true });
+    old.call.stop();
+  });
+
+
   it("uses only rendered output for the talking expression, including silence, stale events and reconnects", () => {
     const s = serverSetup({}, true);
     s.call.start();
