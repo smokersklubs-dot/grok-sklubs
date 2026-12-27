@@ -15,7 +15,7 @@
  * Limits: 50 blocks, 20 HTTP blocks, 5 minutes per run, 512 KB of data in flight; the run stops at the first failing
  * block (a block marked « continuer en cas d'échec » passes its error answer on instead).
  * The log keeps, per block: status, duration, tries, and a short preview of what it produced, with the saved keys and
- * anything that looks like a secret masked. Owner-scoped; the last 50 runs per workflow are kept.
+ * anything that looks like a secret masked. Owner-scoped; the last 50 runs plus active/linked receipt evidence are kept.
  */
 import { createHash } from "node:crypto";
 import { db, q } from "./db.js";
@@ -26,6 +26,7 @@ import { assertWorkflowOwner, isChantierOnlyKind, validateWorkflowDraft, type Wo
 import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
 import { GATE_METHOD, WRITE_APPROVAL, closeRun, writeApprovals } from "./workflow-write-approvals.js";
+import { WORKFLOW_RUN_PRUNE_SQL } from "./workflow-run-retention.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
@@ -306,9 +307,8 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
   if (opts.source === "test") return { id,draftId:draft.id,revision:opts.revision,source:"test",status:status === "awaiting_approval" ? "error" : status,startedAt:st.testStartedAt ?? now(),endedAt:now(),steps,result:resultText,error:error.slice(0,600),resultSha256:resultSha };
   q.run("UPDATE workflow_runs SET status = ?, ended_at = ?, steps = ?, result = ?, error = ?, result_sha256 = ? WHERE id = ?",
     status, held ? null : now(), JSON.stringify(steps), resultText, error.slice(0, 600), resultSha, id);
-  // Keep the last runs of this workflow only.
-  q.run(`DELETE FROM workflow_runs WHERE owner_id = ? AND draft_id = ? AND id NOT IN (
-    SELECT id FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ${RUN_LIMITS.keep})`, ownerId, draft.id, ownerId, draft.id);
+  // Protect in-flight runs and receipt evidence until their native routine settles.
+  q.run(WORKFLOW_RUN_PRUNE_SQL, ownerId, draft.id, id, ownerId, draft.id, RUN_LIMITS.keep);
   return workflowRuns.get(ownerId, id)!;
 }
 
