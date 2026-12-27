@@ -13,6 +13,7 @@ import { getLocale } from "../i18n";
 import { useStore } from "../state/store";
 import { useCall } from "./call";
 import { voiceNative } from "./native";
+import { cancelActiveDictation, dictationActive } from "./dictation";
 import { ReplyListener, type ListenStatus } from "./replyListener";
 import { recognitionLang } from "./text";
 
@@ -30,12 +31,13 @@ export function stopListening(): void {
 }
 function releaseAudio(): void {
   // The audio route set for the reading goes back as it was, unless a call has the speakers now.
-  if (voiceNative && !useCall.getState().call) { try { voiceNative.end(); } catch { /* not started */ } }
+  if (voiceNative && !useCall.getState().call && !dictationActive()) { try { voiceNative.end(); } catch { /* not started */ } }
 }
 
 /** Reads one reply (the 🔊 button); tapping it again stops. */
 export function listenReply(botId: string, seq: number, text: string, voice: Bot["voice"] | undefined): void {
   if (!listenAvailable) return;
+  cancelActiveDictation();
   stopListening();
   const native = voiceNative;
   const client = useStore.getState().client;
@@ -55,11 +57,14 @@ export function listenReply(botId: string, seq: number, text: string, voice: Bot
     play: (id, b64) => native.play(id, b64),
     stopPlayback: () => native.stopPlayback(),
     onPlayed: (fn) => { const s = native.addListener("onPlayed", (e) => fn(e.id)); return () => s.remove(); },
+    onPlaybackFailed: native.playbackFailureAvailable === true
+      ? fn => { const s = native.addListener("onPlaybackFailed", e => fn(e.id)); return () => s.remove(); } : undefined,
     speak: (id, text) => native.speak(id, text, lang, voice?.rate && voice.rate > 0 ? voice.rate : 1),
     stopSpeaking: () => native.stopSpeaking(),
     onTts: (fn) => { const s = native.addListener("onTts", (e) => fn(e.type, e.id)); return () => s.remove(); },
     set: (p) => { if (current === l) useListen.setState({ key, ...p }); },
     done: () => { if (current === l) { current = null; useListen.setState({ key: null, status: "idle", part: 0, parts: 0 }); releaseAudio(); } },
+    failed: () => { if (current === l) { current = null; releaseAudio(); } },
   }, text);
   current = l;
   void l.start();
