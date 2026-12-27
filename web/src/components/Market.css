@@ -6,3 +6,8 @@
 .market-panel[hidden]{display:none}
 .market-panel code{display:block;font-size:.84em;margin-block:8px}
 .market-panel .catalog-card {min-inline-size:0}
+.market-import {display:grid;min-width:0;gap:12px;border:0;padding:16px 0}
+.market-import .input,.market-panel input[type=file] {width:100%;max-width:100%}
+.market-ops {max-height:30vh;overflow:auto;overscroll-behavior:contain}
+.market-ops label {display:block;padding:7px;cursor:pointer}
+.market-ops label:focus-within,.market-ops label:hover {background:color-mix(in srgb,currentColor 7%,transparent)}

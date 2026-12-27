@@ -2,10 +2,6 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: PartialDict = {
-  "market.registry": "仅搜索词会发送到公共 MCP 注册表。请向提供商核实域名。结果未经认证。",
-  "market.inspect": "选择不含密钥的 JSON 文件（最大 256 KB）。Ollobu 在你的服务器上分析接口，不会联系或启用服务。",
-  "market.invalid": "OpenAPI 文档无效或不受支持。请检查文件大小和格式。",
-  "market.summary": "支持的操作：{n}。不支持：{rejected}。",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "电话",
   "tel.intro": "所有机器人共用的通话、短信和 WhatsApp Business 规则、拒绝来电名单和记录。号码本身按机器人分别连接：机器人设置 → 渠道。每次给别人打电话或发消息都会先征求你的同意；Twilio 和 Meta 直接向你收费。",

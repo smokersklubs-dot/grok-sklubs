@@ -1,4 +1,4 @@
-import { MarketOpenApi } from "./MarketOpenApi";
+import { OpenApiImport } from "./OpenApiImport";
 import { matchesMarket } from "../lib/marketSearch";
 import { MarketRegistry } from "./MarketRegistry";
 import { ApiProvidersSection } from "./SecretsFilesProviders";
@@ -715,16 +715,24 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
             <button type="button" className="btn btn-small" key={key} aria-pressed={market===key} disabled={busy} onClick={()=>{if(key==="models")visitModels(true);setMarket(key);}}>{label}</button>)}
         </div>}
         {visitedModels && <div className="market-panel" hidden={market!=="models"}><ApiProvidersSection onChanged={()=>{}} /></div>}
-        {market==="openapi" && <div className="market-panel"><MarketOpenApi /></div>}
-        {market==="registry" && <div className="market-panel"><MarketRegistry prepare={item=>{
+        {market==="openapi" && <div className="market-panel"><OpenApiImport onClose={onClose} /></div>}
+        {market==="registry" && <div className="market-panel"><MarketRegistry busy={busy} add={async item=>{
+          if(busy) return;
+          setBusy(true); setError(null);
+          try {
+            await api("POST","/connectors",{name:item.name.slice(0,60),url:item.url});
+            await loadConnectors(); setMarket("apps");
+          } catch(err){setError(errText(err)); setMarket("apps");}
+          finally {setBusy(false);}
+        }} prepare={item=>{
           if(name || url || token || privateNet) { setMarket("apps"); setFormOpen(true); setError(t("manual.intro")); }
-          else { setError(null); setFromRegistry(true); setName(item.name.slice(0,60)); setUrl(item.url); setToken(""); setPrivateNet(false); setManualOauth(false); setMarket("apps"); setFormOpen(true); }
+          else { setError(null); setFromRegistry(true); setName(item.name.slice(0,60)); setUrl(item.url); setToken(""); setPrivateNet(false); setManualOauth(true); setMarket("apps"); setFormOpen(true); }
           requestAnimationFrame(()=>document.getElementById(ids.url)?.focus());
         }}/></div>}
         <div className="market-panel" hidden={market!=="apps"}>
         <p className="muted">{t("connectors.intro")}</p>
         {crmAvailable && !crmConnected && <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void connectCrm()}>Connecter SKLUBS CRM</button>}
-        {crmAvailable && !formOpen && error && <ErrorNote>{error}</ErrorNote>}
+        {!formOpen && error && <ErrorNote>{error}</ErrorNote>}
 
         {connectors === null && !loadError && <Loading label={t("connectors.loading")} />}
         {loadError && connectors === null && <ErrorNote>{loadError}</ErrorNote>}

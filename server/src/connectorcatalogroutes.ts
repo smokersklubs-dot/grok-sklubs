@@ -1,6 +1,7 @@
+import { registerOpenApiImport } from "./openapiimport.js";
 import { guardedFetch } from "./net.js";
 import { readBodyWithinLimit } from "./hardening.js";
-import { registryResults, registrySearch } from "./marketRegistry.js";
+import { registryResults, registrySearch, validCursor } from "./marketRegistry.js";
 import { registerReader } from "./webreading.js"; import { tr } from "./i18n.js";
 import type { Hono } from "hono";
 import { catalogFor } from "./catalog.js";
@@ -13,6 +14,7 @@ import { isGithubConnector, repositoryName } from "./clientshared/chatmentions.j
 
 export function registerConnectorCatalog(api: Hono<any>) {
   registerReader(api);
+  registerOpenApiImport(api);
   registerGithubApp(api, connectors, oauthRedirectUri());
   api.post("/native/accounts/:id/slack-check", async c => {
     const owner = c.get("user");
@@ -67,7 +69,7 @@ export function registerConnectorCatalog(api: Hono<any>) {
     let url: URL;
     try {
       const body = JSON.parse(await readBodyWithinLimit(c.req.raw, 512) ?? "");
-      url = registrySearch(body.query);
+      url = registrySearch(body.query,body.cursor);
     } catch { return c.json({error:"invalid_search"},400); }
     const now = Date.now();
     for (const [k,v] of cooldown) if (now >= v) cooldown.delete(k);
@@ -80,7 +82,9 @@ export function registerConnectorCatalog(api: Hono<any>) {
         await res.body?.cancel(); throw new Error("unavailable");
       }
       const raw = await readBodyWithinLimit(res, 1024*1024);
-      return c.json({items:registryResults(JSON.parse(raw ?? ""))});
+      const page = JSON.parse(raw ?? "");
+      const cursor = page?.metadata?.nextCursor;
+      return c.json({items:registryResults(page),cursor:validCursor(cursor)?cursor:undefined});
     } catch {return c.json({error:"registry_unavailable"},503);}
   });
   api.get("/connectors/catalog", (c) => c.json({ apps: catalogFor(c.get("user").locale), oauthRedirectUri: oauthRedirectUri() }));

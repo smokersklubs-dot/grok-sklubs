@@ -2,10 +2,6 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** Textos em português do Brasil (você informal, como o tu do francês). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: PartialDict = {
-  "market.registry": "Só a pesquisa vai para o registro público MCP. Verifique o domínio com o fornecedor. Resultados sem certificação.",
-  "market.inspect": "Escolha um JSON sem segredos (máx. 256 KB). Ollobu analisa o contrato no seu servidor sem contatar nem ativar o serviço.",
-  "market.invalid": "Documento OpenAPI inválido ou incompatível. Confira o tamanho e o formato.",
-  "market.summary": "Operações compatíveis: {n}. Incompatíveis: {rejected}.",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "Telefonia",
   "tel.intro": "Regras, lista de bloqueio e registro comuns a todos os seus bots para chamadas, SMS e WhatsApp Business. Os números são conectados bot a bot: Configurações do bot → Canais. Cada chamada ou mensagem para outra pessoa pede sua aprovação antes; a Twilio e a Meta cobram você diretamente.",

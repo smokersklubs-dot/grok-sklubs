@@ -2,10 +2,6 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: PartialDict = {
-  "market.registry": "सार्वजनिक MCP रजिस्ट्री को सिर्फ़ खोज शब्द भेजे जाते हैं। प्रकाशक से डोमेन जाँचें। परिणाम प्रमाणित नहीं हैं।",
-  "market.inspect": "बिना गुप्त डेटा की JSON फ़ाइल चुनें (अधिकतम 256 KB)। Ollobu आपके सर्वर पर अनुबंध जाँचता है। सेवा से संपर्क या उसे सक्रिय नहीं करता।",
-  "market.invalid": "OpenAPI दस्तावेज़ अमान्य या असमर्थित है। आकार और प्रारूप जाँचें।",
-  "market.summary": "समर्थित कार्रवाइयाँ: {n}। असमर्थित: {rejected}।",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "टेलीफ़ोनी",
   "tel.intro": "कॉल, SMS और WhatsApp Business के लिए आपके सभी बॉट्स के साझा नियम, कॉल न करने की सूची और लॉग। नंबर ख़ुद हर बॉट पर अलग से जुड़ते हैं: बॉट की सेटिंग्स → चैनल। किसी और को हर कॉल या संदेश से पहले आपसे पूछा जाता है; Twilio और Meta आपसे सीधे बिल लेते हैं।",

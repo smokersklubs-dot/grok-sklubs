@@ -690,6 +690,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
   };
   ws.on("close", finish);
   ws.on("error", () => ws.terminate());
+  let captureAcknowledged = false;
   ws.on("message", (data, isBinary) => {
     // Flood guard: 16 kHz audio comes in about 50 frames a second (20 ms each); far more is a flood.
     frames++;
@@ -698,9 +699,13 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
     if (isBinary) {
       if (!session && !rt) return;
       const buf = data as Buffer;
-      if (buf.length % 2 || buf.length > 32 * 1024) return;
+      if (!buf.length || buf.length % 2 || buf.length > 32 * 1024) return;
       const pcm = new Int16Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
       watch.audio(pcm);
+      if (!captureAcknowledged) {
+        captureAcknowledged = true;
+        send(JSON.stringify({ type: "capture_ready" }));
+      }
       if (rt) { if (!rtMuted) rt.bridge.onAudio(pcm); } else session!.onAudio(pcm);
       return;
     }
@@ -738,7 +743,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
         if (rt) {
           callId = callStarted(bots.byId(bot.id)!, user.locale, "server");
           if (!member) { noteCall(bot.id, true); onCall = true; }
-          send(JSON.stringify({ type: "ready", callId, stt: "realtime", tts: "realtime", realtime: live.model, voice: `${live.model} · ${live.voice}` }));
+          send(JSON.stringify({ type: "ready", captureAck: true, callId, stt: "realtime", tts: "realtime", realtime: live.model, voice: `${live.model} · ${live.voice}` }));
           return;
         }
       }
@@ -764,7 +769,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
       if (!member) { noteCall(bot.id, true); onCall = true; }
       const st = voiceStatus(bot.userId, bot.id);
       // `voice`: the name of the voice the bot speaks with (its own, or the free one it was given), shown in the call bar.
-      send(JSON.stringify({ type: "ready", callId, stt: settings.stt.provider, tts: st.tts ?? settings.tts.provider, ...(st.voice ? { voice: st.voice } : {}) }));
+      send(JSON.stringify({ type: "ready", captureAck: true, callId, stt: settings.stt.provider, tts: st.tts ?? settings.tts.provider, ...(st.voice ? { voice: st.voice } : {}) }));
       return;
     }
     if (rt) {

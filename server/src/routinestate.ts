@@ -72,6 +72,12 @@ export function parseStateCondition(text: string): StateCheck | null {
   return null;
 }
 
+
+/** A condition that advances with time, even when inputs stay unchanged. */
+export function hasTimedStateCondition(routineId: string): boolean {
+  try { return parseStateCondition(routineOptions(routineId).condition) !== null; }
+  catch { return true; } // a read failure must never allow an input-only skip
+}
 /** The time a "since" means, at `at` (ms). */
 export function sinceMs(s: Since, r: Pick<RoutineRecord, "lastRunAt" | "createdAt">, at = now()): number {
   if (s.days) return at - s.days * DAY;

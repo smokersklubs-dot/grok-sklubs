@@ -5,6 +5,7 @@ import { q } from "./db.js";
 import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
 import { routines, runs, type RoutineRecord } from "./routines.js";
+import { hasTimedStateCondition } from "./routinestate.js";
 import { audit, bots, now, users, type UserRecord } from "./store.js";
 
 /**
@@ -16,7 +17,8 @@ import { audit, bots, now, users, type UserRecord } from "./store.js";
  *   kind "new"     « seulement s'il y a du nouveau », no code: a routine that reads mail accounts or web pages
  *                  (its inputs) runs when what they show changed; any other routine runs when its bot received something
  *                  (an email in its own mailbox, a message from outside: a channel, a member, a webhook) since its last
- *                  real run. Its first run, and the run after a failure, always happen.
+ *                  real run. Its first run, and the run after a failure, always happen. A recognized condition over
+ *                  time is evaluated by stateGate independently of this input-only check (time can pass without new inputs).
  *   kind "script"  a short shell script the owner writes, run on the BOT'S OWN COMPUTER only (a Linux computer per bot;
  *                  never on this server: on a server without one it is not offered and the run simply happens), with a
  *                  time limit (30 s by default, 120 s at most). Convention: if the last non-empty line of its output is
@@ -128,6 +130,7 @@ export async function evaluatePrecheck(r: RoutineRecord, fingerprint: (r: Routin
   const loc = users.localeOf(bot.userId);
   const last = lastRealRun(r);
   if (p.kind === "new") {
+    if (hasTimedStateCondition(r.id)) return { skip: false, why: tr(loc, "A time-based condition is checked independently of new inputs: the run happens.") };
     if (r.rawInputs.length) {
       let fp: string | null = null;
       try { fp = await fingerprint(r); } catch { fp = null; }

@@ -37,7 +37,7 @@ import { expireMissions, missionAdmission, missionContext, missionRow, missionOu
 import { nightHolds, nightOpensAt } from "./nightshift.js"; // heavy routines wait for the night window (settings, nightshift.ts)
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js"; import { stopReasonText } from "./agent/stopreason.js"; import { NO_AI_MODEL } from "./freeservice.js";
-import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
+import { conditionGate } from "./agent/routinecondition.js"; import { stateGate, hasTimedStateCondition } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
 import { automationOf, runWithoutAi } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, onDemoModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
@@ -277,7 +277,7 @@ export async function dueRoutine(r: RoutineRecord, slot: number, why = ""): Prom
     missed = Math.max(0, (() => { let n = 0, t = slot; while (n < 500) { const nx = nextRun(r.schedule, r.timezone, t); if (!nx || nx > now()) break; n++; t = nx; } return n; })());
     note = `${why ? `${why}\n\n` : ""}[This run was due at ${new Date(slot).toISOString().slice(0, 16).replace("T", " ")} UTC and starts at ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC${missed ? `; ${missed} later due times were skipped` : ""}.]`;
   }
-  if (r.skipUnchanged && r.rawInputs.length) {
+  if (r.skipUnchanged && r.rawInputs.length && !hasTimedStateCondition(r.id)) {
     let fp: string | null = null;
     try { fp = await inputsFingerprint(r); } catch { fp = null; }
     const firstOrAfterFailure = r.inputsHash === null || r.failures > 0 || runs.list(r.id).find((x) => x.status !== "skipped")?.status === "error";

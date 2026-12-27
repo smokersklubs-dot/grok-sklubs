@@ -1,9 +1,5 @@
 /** English texts. This file defines the set of keys; fr.ts must have exactly the same ones. */
 export const en = {
-  "market.registry": "Only your search goes to the public MCP registry. Verify each domain with its publisher. Results are not certified.",
-  "market.inspect": "Choose a JSON file without secrets (256 KB max). Ollobu inspects the contract on your server without contacting or activating the service.",
-  "market.invalid": "Invalid or unsupported OpenAPI document. Check the file size and format.",
-  "market.summary": "Supported operations: {n}. Unsupported: {rejected}.",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "Telephony",
   "tel.intro": "Rules, do-not-call list and log shared by all your bots for calls, SMS and WhatsApp Business. The numbers themselves are connected bot by bot: Bot settings → Channels. Every call or message to someone else asks you first; Twilio and Meta bill you directly.",

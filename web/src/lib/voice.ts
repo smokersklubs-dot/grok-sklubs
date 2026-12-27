@@ -187,37 +187,49 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   }
   if (opening !== attempt) return true;
   opening = null;
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${proto}//${location.host}/api/voice/${encodeURIComponent(botId)}`);
-  ws.binaryType = "arraybuffer";
-  const source = ctx.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(ctx, "sklubot-capture");
-  const gain = ctx.createGain();
-  // Louder voice: iPhone lowers page audio while the microphone is open (echo cancellation). A pre-gain lifts the
-  // voice and a limiter (DynamicsCompressorNode, Web Audio API) keeps the peaks from clipping.
-  const loud = loudStage(ctx);
-  gain.connect(loud.input);
-  loud.output.connect(ctx.destination);
-  const outputMeter = ctx.createAnalyser();
-  outputMeter.fftSize = 1024;
-  // A parallel analysis branch preserves the playback path and measures what goes to the speaker (the mouth follows it).
-  loud.output.connect(outputMeter);
-  // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
-  // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
-  const lp1 = ctx.createBiquadFilter();
-  const lp2 = ctx.createBiquadFilter();
-  for (const f of [lp1, lp2]) { f.type = "lowpass"; f.frequency.value = 7000; f.Q.value = 0.707; }
-  source.connect(lp1);
-  lp1.connect(lp2);
-  lp2.connect(node);
-  // Some engines (WebKit) only run a node that leads to the speakers: the capture node gets a silent path there.
-  const sink = ctx.createGain();
-  sink.gain.value = 0;
-  node.connect(sink);
-  sink.connect(ctx.destination);
-  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), visemes: new Map(), gate: createReplyGate(),
-    audioQueue: createOrderedAudioQueue(({ id, data, ticket, text, visemes }) => play(c, id, data, ticket, text, visemes), { onError: () => failAudio(c) }),
-    expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  let c: Conn;
+  let socket: WebSocket | undefined;
+  try {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = socket = new WebSocket(`${proto}//${location.host}/api/voice/${encodeURIComponent(botId)}`);
+    ws.binaryType = "arraybuffer";
+    const source = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, "sklubot-capture");
+    const gain = ctx.createGain();
+    // Louder voice: iPhone lowers page audio while the microphone is open (echo cancellation). A pre-gain lifts the
+    // voice and a limiter (DynamicsCompressorNode, Web Audio API) keeps the peaks from clipping.
+    const loud = loudStage(ctx);
+    gain.connect(loud.input);
+    loud.output.connect(ctx.destination);
+    const outputMeter = ctx.createAnalyser();
+    outputMeter.fftSize = 1024;
+    // A parallel analysis branch preserves the playback path and measures what goes to the speaker (the mouth follows it).
+    loud.output.connect(outputMeter);
+    // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
+    // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
+    const lp1 = ctx.createBiquadFilter();
+    const lp2 = ctx.createBiquadFilter();
+    for (const f of [lp1, lp2]) { f.type = "lowpass"; f.frequency.value = 7000; f.Q.value = 0.707; }
+    source.connect(lp1);
+    lp1.connect(lp2);
+    lp2.connect(node);
+    // Some engines (WebKit) only run a node that leads to the speakers: the capture node gets a silent path there.
+    const sink = ctx.createGain();
+    sink.gain.value = 0;
+    node.connect(sink);
+    sink.connect(ctx.destination);
+    c = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), visemes: new Map(), gate: createReplyGate(),
+      audioQueue: createOrderedAudioQueue(({ id, data, ticket, text, visemes }) => play(c, id, data, ticket, text, visemes), { onError: () => failAudio(c) }),
+      expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  } catch {
+    // A worklet may fail even after addModule succeeds (notably mobile audio interruptions).
+    // No call owns these resources yet; release them before allowing the browser fallback.
+    try { socket?.close(); } catch { /* socket construction or close failed */ }
+    stream.getTracks().forEach(track => track.stop());
+    if (ctx.state !== "closed") void ctx.close().catch(() => undefined);
+    return false;
+  }
+  const { ws, node } = c;
   conn = c;
   voiceMark("call-started");
   // iPhone: after a notification, Siri or the lock screen, Safari may refuse the resume() of onstatechange (no gesture)
@@ -251,6 +263,8 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   };
 
   let ready = false;
+  let capturePending = false;
+  const showListening = () => patch({ status: "live", listening: !getCall()?.muted, startedAt: getCall()?.startedAt ?? Date.now() });
   ws.onopen = () => {
     if (c.closed || conn !== c) { ws.close(); return; }
     ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang }));
@@ -269,7 +283,15 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       return;
     }
     const m = JSON.parse(e.data) as Record<string, any>;
-    if (m.type === "ready") { ready = true; patch({ status: "live", listening: true, startedAt: getCall()?.startedAt ?? Date.now(), providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` }); }
+    if (m.type === "ready" && !ready) {
+      ready = true;
+      capturePending = m.captureAck === true;
+      patch({ providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` });
+      if (!capturePending) showListening(); // older servers do not send a capture receipt
+    } else if (m.type === "capture_ready" && capturePending) {
+      capturePending = false;
+      showListening();
+    }
     else if (m.type === "vad") { voiceMark(m.speaking ? "vad-start-received" : "vad-end-received"); patch({ hearing: !!m.speaking }); }
     else if (m.type === "partial") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: false }]);
     else if (m.type === "final") { voiceMark("transcript-final-received"); setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]); }

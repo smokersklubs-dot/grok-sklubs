@@ -31,7 +31,7 @@ test("inactif, ancienne version ou en-têtes requis écartés",()=>{
  assert.deepEqual(registryResults({servers:[a,b,c]}),[]);
  assert.throws(()=>registryResults(null));
 });
-test("volume borné",()=>assert.equal(registryResults({servers:Array.from({length:50},(_,i)=>fixture("https://svc"+i+".example.org"))}).length,15));
+test("volume borné",()=>assert.equal(registryResults({servers:Array.from({length:50},(_,i)=>fixture("https://svc"+i+".example.org"))}).length,40));
 test("recherche métier en français avec accents et termes multiples",()=>{
  assert.ok(matchesMarket("Referencement seo","native-searchconsole","Search Console"));
  assert.ok(matchesMarket("agenda","native-gcalendar"));
@@ -57,4 +57,19 @@ test("fiches distinctes et adresses HTTPS connues",()=>{
  assert.equal(new Set(cards.map(c=>c.id)).size,7);
  for(const c of cards)assert.equal(new URL(c.url).protocol,"https:");
  assert.equal(new URL(cards.find(c=>c.id==="supabase").url).searchParams.get("read_only"),"true");
+});
+import {previewSpec,publicBase} from "../../server/src/clientshared/openapi.ts";
+test("local OpenAPI preview never forwards examples, descriptions or external references",()=>{
+ const doc={openapi:"3.1.0",servers:[{url:"/v1"}],paths:{"/a/{id}":{get:{description:"ignored",example:"ignored"},post:{}},"/b":{$ref:"https://example.org"}}};
+ assert.deepEqual(previewSpec(JSON.stringify(doc)),{name:"",baseUrl:"",skipped:1,endpoints:[{method:"GET",path:"/a/{id}"},{method:"POST",path:"/a/{id}"}]});
+ assert.equal(previewSpec(JSON.stringify({...doc,swagger:"2.0",host:"api.example.org",basePath:"/v2"})).baseUrl,"https://api.example.org/v2");
+});
+test("malformed specifications and ambiguous roots are rejected",()=>{
+ for(const bad of ["{","{}",'{"openapi":"3.0.0","paths":{}}'," ".repeat(4194305)])assert.throws(()=>previewSpec(bad));
+ for(const bad of ["https://a.org/../v1","https://a.org/#secret","https://a.org/?token","http://a.org","https://a.org/{id}"])assert.equal(publicBase(bad),false);
+});
+test("pagination stays on the registry and rejects injected query parameters",()=>{
+ const cursor="org.example/my-app:1.0.0+build";
+ assert.equal(registrySearch("app",cursor).searchParams.get("cursor"),cursor);
+ assert.throws(()=>registrySearch("app","a&search=b"));
 });
