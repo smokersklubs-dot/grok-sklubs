@@ -1,4 +1,4 @@
-export const WORKFLOW_TEST_TEXT = {
+export const TEXT = {
   fr: {
     button: "Tester sans envoi", label: "Test d'atelier", hint: "Teste la logique avec les données fournies et les réponses épinglées. Aucun appel de service, aucune demande de validation réelle. Les résultats restent dans cet aperçu.",
     live: "Exécution réelle", liveHint: "Les appels non épinglés seront réellement exécutés. Les validations restent actives.",
