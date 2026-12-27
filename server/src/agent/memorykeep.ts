@@ -126,6 +126,21 @@ export const memoryKeep = {
   },
   /** A fact like one the owner removed: never learned again by itself. */
   buried: (botId: string, text: string) => q.all<{ text: string }>("SELECT text FROM memory_tombstones WHERE bot_id = ?", botId).some((r) => similar(r.text, text)),
+  /** Corrections and archives are not permanent withdrawals. But the previously processed wording must never be
+   * learned again from an earlier message, or from a tool with no fresh explicit owner source. The history is scoped
+   * to this bot, including when a different thread invokes the tool. A later source or restored note stays usable.
+   * Date-marker entries have no factual text; deleted notes are handled by the tombstone mechanism above.
+   */
+  superseded(botId: string, text: string, sourceAt = 0): boolean {
+    if (!q.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'memory_history'")) return false;
+    return q.all<{ text: string }>(
+      `SELECT h.before AS text FROM memory_history h JOIN memories m ON m.id = h.memory_id AND m.bot_id = h.bot_id
+        WHERE h.bot_id = ? AND h.at >= ? AND h.action IN ('edited','restored') AND h.before IS NOT NULL
+          AND h.before IS NOT m.text AND h.before NOT LIKE 'until %' AND h.before <> 'no end date'
+       UNION ALL SELECT m.text FROM memory_history h JOIN memories m ON m.id = h.memory_id AND m.bot_id = h.bot_id
+        WHERE h.bot_id = ? AND h.at >= ? AND h.action = 'status' AND h.after = 'archived' AND m.status = 'archived'`,
+      botId, sourceAt, botId, sourceAt).some(r => similar(r.text, text));
+  },
   /** The owner explicitly asked to remember it again: the tombstones it matches are lifted. */
   unbury(botId: string, text: string) {
     for (const r of q.all<{ id: number; text: string }>("SELECT id, text FROM memory_tombstones WHERE bot_id = ?", botId)) if (similar(r.text, text)) q.run("DELETE FROM memory_tombstones WHERE id = ?", r.id);

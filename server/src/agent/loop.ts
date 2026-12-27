@@ -1,3 +1,5 @@
+import { roomScopeAllowed,legacyRoomWake } from "./room-wake-scope.js";
+import type { RoomTurnScope } from "./turn-request.js";
 import { parallelSafe } from "./parallel-safe.js";
 export { parallelSafe, PARALLEL_SAFE } from "./parallel-safe.js";
 import { permittedRemote, scopeWorkshopTurn, workshopAppsAllowed, workshopStopped, type WorkshopScope } from "../artifacts/actions.js";
@@ -100,6 +102,7 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 export interface PausedTurn {
+  roomContext?: RoomTurnScope;
   workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
   memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
@@ -141,6 +144,7 @@ export interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  roomContext?: RoomTurnScope;
   workshop?: WorkshopScope;
   memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   cpuCommand?: ToolUseBlock;
@@ -259,6 +263,13 @@ const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if(isCancelledJob(id))return;
+  const scope=trigger.roomContext??(trigger.kind==="resume"?paused.get<PausedTurn>(laneKey(botId,trigger.thread??0))?.roomContext:undefined);
+  if((scope&&!roomScopeAllowed(botId,scope))||legacyRoomWake(trigger)){
+    const bot=bots.byId(botId);
+    if(bot&&(!scope||scope.ownerId===bot.userId))rows.append(bot,{kind:"notice",tone:"warn",text:users.localeOf(bot.userId)==="fr"?"Le travail de groupe n’a pas repris : la conversation ou son destinataire a changé. Relance-le dans le groupe.":"Group work was not resumed: the conversation or recipient changed. Ask again in the group."});
+    if(trigger.kind==="resume")paused.clear(laneKey(botId,trigger.thread??0));
+    if(id!==null){botQueue.done(id);liveJobs.delete(id);}return;
+  }
   // Fence delayed/recovered managed cycles and automatic continuations (mission-turn-fence.ts).
   if (missionRunFenced(botId, trigger)) { if (id !== null) { botQueue.done(id); liveJobs.delete(id); } return; }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
@@ -473,7 +484,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     : spec;
   const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user, bot.id) : "";
   return {
-    bot, user, depth, signal, generation: bot.generation, methodBrief, outside,
+    bot, user, depth, signal, generation: bot.generation, methodBrief, outside, roomContext:trigger?.roomContext,
     system: buildSystemPrompt(bot, user, { outside, methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
     // Sorted so the tool list is byte-identical from call to call, which keeps provider caches warm.
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
@@ -647,7 +658,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
-      turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer;
+      turn.roomContext=held.roomContext; if(turn.roomContext&&!roomScopeAllowed(botId,turn.roomContext))return; turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer;
       if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
@@ -659,6 +670,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (isEngineRef(bot.model)) {
         const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
         turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
+        if(turn.roomContext&&!roomScopeAllowed(botId,turn.roomContext))return;
         turn.thread = thread;
         if (goalRound) turn.goalId = goalRound.id;
         turn.origin = originOf(trigger); turn.spendKey = spendKeyOf(bot, trigger, thread); // which routine run it is: its due time (sendguard.ts), « read and prepare only »
@@ -738,6 +750,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (!thread) await compactIfNeeded(bot).catch((err) => console.error("[compaction]", err));
       const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
       turn = await newTurn(bot, user, depth, controller.signal, false, trigger);
+      if(turn.roomContext&&!roomScopeAllowed(botId,turn.roomContext))return;
       turn.thread = thread;
       if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
       turn.tainted = startsTainted(trigger);
@@ -1202,7 +1215,7 @@ function stepLimitReached(turn: Turn) {
   const auto = takeAuto(bot.id, turn.thread, { calls: autoObservations(turn), loopStopped: !!turn.loopStop }); markAtLimit(turn);
   if (auto.go) {
     rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "I reached {n} steps and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { n: config.maxSteps, left: auto.left }) });
-    return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
+    return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, roomContext:turn.roomContext, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
   }
   rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, auto.why === "progress" ? "I stopped after {n} steps: the last stretch was not moving forward, so I did not carry on by myself. Tell me how to go on, or press Continue." : "I stopped after {n} steps to avoid running away with this. Tell me to continue if it is worth it.", { n: config.maxSteps }), action: { kind: "continue", status: "pending", auto: true } });
 }
@@ -1353,6 +1366,7 @@ export async function execute(turn: Turn, raw: ToolUseBlock, executionId = ""): 
   return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call), executionId, turn.signal, turn.spendKey);
 }
 async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
+  if(turn.roomContext&&!roomScopeAllowed(turn.bot.id,turn.roomContext))return {content:"Group context changed; ask in the group again. No action performed.",isError:true};
   const builtin = turn.builtin.get(call.name);
   if (builtin) {
     const problem = validateToolInput(builtin.spec, call.input);
@@ -1440,7 +1454,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
       st.memoryRequest = turn.memoryRequest; st.askedPeer = turn.askedPeer;
-      st.tainted = turn.tainted; st.workshop = turn.workshop;
+      st.tainted = turn.tainted; st.workshop = turn.workshop; st.roomContext=turn.roomContext;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
       st.thread = turn.thread;
