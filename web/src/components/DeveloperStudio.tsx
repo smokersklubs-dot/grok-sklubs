@@ -87,7 +87,7 @@ function DeveloperRoom({account}:{account:string}){
      :panel==="worktrees"?<BotWorktrees bot={bot}/>
      :<BotSshComputers bot={bot} removeOnly={offers.ssh!=="on"}/>}
    </section>}
-   <StudioLimits/>
+   <StudioLimits status={status}/>
   </div>
  </section>;
 }

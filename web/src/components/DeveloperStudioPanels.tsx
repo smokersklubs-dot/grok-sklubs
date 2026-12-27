@@ -10,6 +10,7 @@ import { createCreation, saveCreationVersion } from "../lib/workApi";
 import { firstVersionFile } from "../lib/atelier";
 import { openCreation } from "../lib/workRoute";
 import type { JournalEntry } from "../types";
+import { developerPreviewNotice, verifiedPreviewReason,type DeveloperPreviewAvailability } from "../../../server/src/clientshared/developerpreview";
 import { JobsList } from "./GoalsAndJobs";
 import { Icon } from "./Icon";
 import { ErrorNote, Loading } from "./ui";
@@ -18,7 +19,7 @@ import { ErrorNote, Loading } from "./ui";
 export interface DeveloperStatus {
   computer: string; shell: boolean;
   terminal: { on: boolean; off: string | null };
-  livePreview: { on: false; off: "origin" };
+  livePreview: DeveloperPreviewAvailability;
   runningJobs: number; sshComputers: number; ssh?: boolean; worktrees?: boolean;
   export: { maxFiles: number; maxBytes: number; maxDepth: number };
 }
@@ -154,12 +155,13 @@ export function JournalPanel({ botId }: { botId: string }) {
 }
 
 /** What this studio does not offer yet, and what to use instead (DV10: no bare « Indisponible »). */
-export function StudioLimits() {
-  const t = useT();
+export function StudioLimits({status}:{status:DeveloperStatus|null}) {
+  const t = useT(), locale=useLocale();
+  const preview=verifiedPreviewReason(status?.livePreview);
   return <section className="dev-tool-surface dev-limits" aria-labelledby="dev-limits-title">
     <header><h2 id="dev-limits-title">{t("devStudio.limits")}</h2></header>
     <ul>
-      <li><Icon name="eye" size={16} /><span>{t("devStudio.previewOff")}</span></li>
+      <li><Icon name="eye" size={16} /><span>{preview==="origin"?t("devStudio.previewOff"):developerPreviewNotice(locale,preview)}</span></li>
       <li><Icon name="globe" size={16} /><span>{t("devStudio.deployOff")}</span></li>
       <li><Icon name="shield" size={16} /><span>{t("devStudio.gitNote")}</span></li>
     </ul>

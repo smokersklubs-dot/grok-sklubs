@@ -15,6 +15,7 @@ process.env.OPEN_SIGNUP = "1";
 process.env.EMAIL_VERIFICATION = "0";
 process.env.DEFAULT_MODEL = "script:script-1";
 delete process.env.SKLUBOT_NATIVE_TERMINAL;
+delete process.env.PAGES_ORIGIN;
 
 const { api } = await import("../src/routes.js");
 const { config } = await import("../src/config.js");
@@ -81,6 +82,22 @@ test("status: tools on and off with a reason, never a bare « unavailable »; ow
   assert.equal(r.headers.get("cache-control"), "no-store");
   assert.equal((await call("GET", `/bots/${bot}/developer`, other)).status, 404, "another account sees no such bot");
   assert.equal((await call("GET", `/bots/not-a-bot/developer`)).status, 404);
+});
+
+test("status: static pages address does not turn on the live server preview", async()=>{
+ const orig=config.publicUrl,old=process.env.PAGES_ORIGIN;
+ try{
+  config.publicUrl="https://app.example.test";
+  for(const [address,reason] of [["https://app.example.test:8443","origin"],["https://pages.example.test","runtime"]] as const){
+   process.env.PAGES_ORIGIN=address;
+   const res=await call("GET",`/bots/${bot}/developer`);
+   assert.equal(res.status,200);
+   const s=await res.json() as any;
+   assert.deepEqual(s.livePreview,{on:false,off:reason});
+   assert.ok(!JSON.stringify(s).includes(address),"configuration address is not returned");
+   assert.equal((await call("GET",`/bots/${bot}/developer`,other)).status,404);
+  }
+ }finally{config.publicUrl=orig;if(old===undefined)delete process.env.PAGES_ORIGIN;else process.env.PAGES_ORIGIN=old;}
 });
 
 test("export: a folder as a ZIP, without .git, node_modules or hidden secrets", async () => {
