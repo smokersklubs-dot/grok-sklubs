@@ -1,3 +1,4 @@
+import { WORKFLOW_TEST_TEXT } from "../lib/workflowTestText";
 import { WorkflowReadableResult } from "./WorkflowReadableResult";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
@@ -13,24 +14,8 @@ const STEP = { ok: "workflow.status.ok", error: "workflow.status.error", skipped
 const RUN_LABEL = { ok: "workflow.status.ok", error: "workflow.status.error", running: "workflow.status.running", awaiting_approval: "workflow.status.awaitingApproval" } as const satisfies Record<WorkflowRun["status"], string>;
 const duration = (ms: number) => ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 
-const TEXT = {
-  fr: {
-    button: "Tester sans envoi", label: "Test d'atelier", hint: "Teste la logique avec les données fournies et les réponses épinglées. Aucun appel de service, aucune demande de validation réelle. Les résultats restent dans cet aperçu.",
-    live: "Exécution réelle", liveHint: "Les appels non épinglés seront réellement exécutés. Les validations restent actives.",
-    input: "Entrée du bloc", output: "Sortie du bloc", simulated: "Validation simulée", outcome: "Résultat du test",
-    target: "Le test s'arrête au bloc choisi, sans exécuter les suivants. Si une réponse manque, épingle un échantillon dans les paramètres du bloc.",
-    close: "Fermer le test"
-  },
-  en: {
-    button: "Test without sending", label: "Studio test", hint: "Test the logic with sample input and pinned responses. No service call or real approval request. Results stay in this preview.",
-    live: "Live run", liveHint: "Unpinned calls will really run. Approvals remain active.",
-    input: "Block input", output: "Block output", simulated: "Simulated approval", outcome: "Test result",
-    target: "The test stops at the selected block without running later steps. If a response is missing, pin a sample in the block settings.",
-    close: "Close test"
-  }
-};
 function StepLog({ run, t }: { run: WorkflowRun; t: typeof T }) {
-  const d = sideText("workflowTest", TEXT, useLocale());
+  const d = sideText("workflowTest", WORKFLOW_TEST_TEXT, useLocale());
   return <ol className="wf-run-steps">{run.steps.map((s) => <li key={s.nodeId} data-status={s.status}>
     <div className="wf-run-step-head"><strong>{s.label}</strong><span className="wf-rf-badge" data-state={s.uncertain ? "uncertain" : s.status}>{s.uncertain ? t("workflow.status.uncertain") : s.ignored ? t("workflow.run.ignoredError") : s.pinned ? t("workflow.run.pinned") : s.simulated ? d.simulated : t(STEP[s.status])}</span>{s.read && <small>{t("workflow.run.connectorRead")}</small>}{s.status !== "skipped" && <small>{duration(s.ms)}</small>}</div>
     {!!s.attempts?.length && <small className="wf-run-attempts">{t("workflow.run.attempts")} {s.attempts.map((a) => `${a.attempt} → ${a.status ?? a.error ?? "?"} (${duration(a.ms)})`).join(" · ")}</small>}
@@ -44,7 +29,7 @@ function StepLog({ run, t }: { run: WorkflowRun; t: typeof T }) {
 export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, blocks = [], chantierOnly = null, onPrepareChantier, onRun }: Props) {
   const [until, setUntil] = useState("");
   const t = useT();
-  const d = sideText("workflowTest", TEXT, useLocale());
+  const d = sideText("workflowTest", WORKFLOW_TEST_TEXT, useLocale());
   const [simulation, setSimulation] = useState<WorkflowRun | null>(null);
   const activeRun = useRef<AbortController | null>(null);
   useEffect(() => { setSimulation(null); return () => { activeRun.current?.abort(); }; }, [accountId, draftId, revision]);
@@ -94,7 +79,7 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
       <h3>{t("workflow.run.title")}</h3>
       <div>
         <button type="button" className={"btn btn-small" + (blocked ? "" : " btn-primary")} disabled={busy || disabled || dirty || blocked} aria-describedby={blocked ? "wf-run-blocked" : undefined} onClick={() => void run("test")}>{busy ? t("workflow.run.running") : d.button}</button>{" "}
-        <button type="button" className="btn btn-small" disabled={busy || disabled || dirty || blocked} onClick={() => void run("live")} title={d.live}>{t("workflow.run.now")}</button>
+        <button type="button" className="btn btn-small" disabled={busy || disabled || dirty || blocked} onClick={() => void run("live")} aria-describedby={blocked ? "wf-run-blocked" : undefined} title={d.live}>{t("workflow.run.now")}</button>
       </div>
     </div>
     {blocked && <div className="wf-ndv-warn wf-mode-note" id="wf-run-blocked" role="note">
