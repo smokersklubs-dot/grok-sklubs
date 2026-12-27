@@ -98,6 +98,7 @@ test("fresh group membership, private flag, target generation and owner fence ev
  bots.resetConversation(a.id);
  send(current,a);assert.equal(count(a.id),before,"stale companion generation must not wake");
  send(current,bots.byId(a.id)!,other);assert.equal(count(a.id),before,"foreign account context rejected");
+ rows.append(current,{kind:"message",role:"user",text:"Fresh legitimate task"});
  team.wakeInRoom(current,owner,"Fresh legitimate task",null,0,false,0,[bots.byId(a.id)!,bots.byId(a.id)!]);
  assert.equal(count(a.id),before+1,"one wake for one eligible target");
 });
