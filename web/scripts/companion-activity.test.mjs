@@ -70,18 +70,30 @@ test("approval, failure and a genuine new reply have different visible and acces
   try {
     await page.goto(base + "chat&empty=1", { waitUntil: "networkidle", timeout: 90000 });
     await page.locator(".chat-activity").waitFor();
-    const update = (running, awaiting, body, reset = false) => page.evaluate(({ running, awaiting, body, reset }) => {
+    const update = (running, awaiting, body, reset = false, tasks = []) => page.evaluate(({ running, awaiting, body, reset, tasks }) => {
       window.__galleryStore.setState(s => {
         const id = s.selectedId, thread = s.threads[id], generation = thread.generation + Number(reset);
         const row = { seq: thread.rows.at(-1).seq + 1, botId: id, rev: 1, createdAt: Date.now(), generation, body };
         return {
           threads: { [id]: { ...thread, generation, rows: body ? [...thread.rows, row] : thread.rows } },
-          live: { [id]: { ...s.live[id], running, awaiting: awaiting ? { reason: "approval", since: Date.now() } : null } },
+          live: { [id]: { ...s.live[id], running, awaiting: awaiting ? { reason: "approval", since: Date.now() } : null, tasks } },
         };
       });
-    }, { running, awaiting, body, reset });
+    }, { running, awaiting, body, reset, tasks });
     const avatar = page.locator(".chat-activity .avatar");
     const marker = () => avatar.evaluate(el => getComputedStyle(el, "::before").content);
+    // The main conversation is quiet, but another lane actually works.
+    const lane = { thread: 7, running: true, activity: { kind: "searching", since: 1 }, awaiting: null, startedAt: 1 };
+    await update(false, false, null, false, [lane]);
+    await page.locator(".chat-activity .st-working").waitFor();
+    assert.equal(await avatar.getAttribute("aria-label"), "au travail");
+    // A different lane then needs the owner: a busy main chat cannot hide it.
+    await update(true, false, null, false, [{ ...lane, awaiting: { reason: "approval", since: 2 } }]);
+    await page.locator(".chat-activity .st-waiting").waitFor();
+    assert.equal(await marker(), '"?"');
+    assert.equal(await avatar.getAttribute("aria-label"), "t’attend");
+    await update(false, false);
+    await page.locator(".chat-activity .st-idle").waitFor();
     await update(true, true);
     await page.locator(".chat-activity .st-waiting").waitFor();
     assert.equal(await marker(), '"?"');
