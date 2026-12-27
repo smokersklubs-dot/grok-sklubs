@@ -153,12 +153,15 @@ test("the two design tool sets coexist: names are unique in the registry the com
 });
 
 test("Canvix companion crops a shared image atomically without seeing or changing its original bytes", async () => {
-  const d = g.createDesign(alice.id, { title:"Recadrage", doc:apply(createDoc(800,600),{op:"add",layer:layer("photo",{type:"image",src:PNG,width:400,height:200}) as never}) });
+  // This is a photo, not the registered brand logo from the earlier fixture.
+  const photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg1bjzHwADSAIJCEcqGQAAAABJRU5ErkJggg==";
+  assert.notEqual(photo, g.getBrand(alice.id).logo);
+  const d = g.createDesign(alice.id, { title:"Recadrage", doc:apply(createDoc(800,600),{op:"add",layer:layer("photo",{type:"image",src:photo,width:400,height:200}) as never}) });
   const shared = g.setDesignBots(alice.id,d.id,[aBot.id]);
   const crop={left:25,top:10,right:25,bottom:10};
   const e=g.botEditDesign(alice.id,aBot.id,d.id,shared.version,[{op:"cropImage",id:"photo",crop}]);
   assert.deepEqual(e.doc.layers[0].crop,crop);
-  assert.equal(e.doc.layers[0].src,PNG);
+  assert.equal(e.doc.layers[0].src,photo);
   assert.equal(e.doc.layers[0].width,200);
   const tool=designStudioBotTools.find(t=>t.spec.name==="canvix_read")!;
   const read=JSON.parse((await tool.run({id:d.id},{bot:bots.byId(aBot.id)!,user:alice,depth:0,signal:new AbortController().signal} as never)).content);

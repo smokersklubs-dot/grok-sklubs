@@ -415,7 +415,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
           onUser={(id) => void sync.copy(id, "design").then(async (n) => { if (n) { await sync.open(n); setScreen("editor"); } })} onRemoveTemplate={(id) => void sync.removeById(id)} />}
         {screen === "generate" && <DesignGenerate status={ai} bots={myBots.map((b) => ({ id: b.id, name: b.name }))} onBack={() => setScreen("editor")} onGenerate={addAi} />}
         {screen === "brand" && <DesignBrand brand={brand} onError={setError} onSave={async (b) => { setBrand(await saveBrand(b)); }} />}
-        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} dimensions={Array.from({length:pageCount(doc)},(_,i)=>{const p=getPage(doc,i);return {width:p.width,height:p.height}})} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
+        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} dimensions={Array.from({length:pageCount(doc)},(_,i)=>{const p=getPage(doc,i);return {width:p.width,height:p.height}})} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc, options) => void doExport(k, sc, options)} />}
         <div className="ds-body" hidden={screen !== "editor"}>
           <nav className="ds-rail" role="toolbar" aria-label={t("cvx.tools")}>
             {tool("text", t("cvx.text"), addText)}

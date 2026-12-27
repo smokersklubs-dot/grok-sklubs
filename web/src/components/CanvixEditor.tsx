@@ -263,7 +263,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
           <div className="canvix-gen">
             <label>
               {t("canvix.genPrompt")}
-              <textarea rows={3} value={genPrompt} disabled={!genStatus?.configured || genBusy} placeholder={t("canvix.genPrompt")} onChange={(e) => {setGenPrompt(e.target.value); setGenConfirm(null);}} />
+              <textarea aria-label={t("canvix.genPrompt")} rows={3} value={genPrompt} disabled={!genStatus?.configured || genBusy} placeholder={t("canvix.genPrompt")} onChange={(e) => {setGenPrompt(e.target.value); setGenConfirm(null);}} />
             </label>
             <p className="canvix-hint">{replacementHint}</p>
             {genStatus?.configured && <p className="canvix-hint">{genStatus.cost.known ? genStatus.cost.free ? t("cvx.ai.free") : t("cvx.ai.price",{usd:genStatus.cost.usd}) : t("cvx.ai.priceUnknown")}</p>}

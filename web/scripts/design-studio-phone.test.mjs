@@ -160,6 +160,9 @@ test("Canvix editor crops actual pixels non-destructively, with undo, redo and r
     assert.equal(d.layers[0].crop.left,50);
     assert.deepEqual([d.layers[0].x,d.layers[0].width],[90,50]);
     const src=d.layers[0].src;
+    // Deselect the tiny image: transformer handles are UI chrome, not source pixels.
+    await page.locator(".ds-canvas canvas").first().click();
+    await page.waitForTimeout(100);
     const pixels=await page.locator(".ds-canvas canvas").first().evaluate((c)=>{
       const x=c.getContext("2d");const at=(i,j)=>Array.from(x.getImageData(Math.round(i*c.width/1080),Math.round(j*c.height/1080),1,1).data);return [at(60,60),at(110,60)];
     });
