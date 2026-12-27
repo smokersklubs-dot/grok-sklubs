@@ -307,3 +307,13 @@
 
 .wf-run-until{display:grid;gap:4px;font-size:.85rem;margin:8px 0}
 .wf-run-until .input{width:100%;max-width:100%}
+
+/* A graph selection opens the corresponding inspector, not a long list of every form.
+   Keep inactive forms mounted so switching nodes preserves text not yet applied. */
+.wf-node-inspector { margin:var(--sp-6) 0; min-width:0; }
+.wf-node-inspector .wf-panel-head { flex-wrap:wrap; gap:var(--sp-3); }
+.wf-node-inspector .wf-panel-head h3 { margin:0; }
+.wf-node-inspector .wf-node-picker { flex:1 1 200px; min-width:0; max-width:100%; }
+.wf-node-inspector .wf-steps { margin:var(--sp-4) 0; }
+.wf-node-inspector .wf-step { grid-template-columns:32px minmax(0,1fr); min-width:0; }
+.wf-node-inspector .wf-step[hidden] { display:none !important; }
