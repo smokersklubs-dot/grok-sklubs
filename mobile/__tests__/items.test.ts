@@ -1,5 +1,5 @@
 import type { Row } from "../src/api/types";
-import { buildItems, stepSummary } from "../src/state/items";
+import { buildItems, stepSummary, stepHeader } from "../src/state/items";
 
 const day = new Date(2026, 10, 16, 10).getTime();
 const row = (seq: number, body: Row["body"], at = day + seq, thread?: number): Row => ({ botId: "b", generation: 1, seq, rev: 1, createdAt: at, body, ...(thread ? { thread } : {}) });
@@ -34,4 +34,35 @@ describe("buildItems", () => {
     const items = buildItems([mine, owner], false, "me").filter((i) => i.t === "msg") as { mine: boolean }[];
     expect(items.map((i) => i.mine)).toEqual([true, false]);
   });
+});
+
+describe("quiet technical events",()=>{
+  it("does not create new day markers or split adjacent messages",()=>{
+    const first=row(10,{kind:"message",role:"assistant",text:"One"});
+    const quiet=row(11,{kind:"event",event:"progress",quiet:true,text:"Technical receipt"});
+    const second=row(12,{kind:"message",role:"assistant",text:"Two"});
+    const overnight=row(13,{kind:"event",event:"routine",quiet:true,text:"Nothing changed"},day+86_400_000);
+    const items=buildItems([first,quiet,second,overnight],false);
+    expect(items.map(x=>x.key)).toEqual(["d10","m10","m12"]);
+    expect(items.find(x=>x.key==="m12")).toMatchObject({t:"msg",first:false});
+  });
+  it("keeps a trailing active tool group live and retains real warnings",()=>{
+    const steps=[step(14,"Search","running"),row(15,{kind:"event",event:"progress",quiet:true,text:"Background receipt"})];
+    expect(buildItems(steps,true).at(-1)).toMatchObject({t:"steps",live:true});
+    const warning=row(16,{kind:"event",event:"progress",tone:"warn",quiet:true,text:"Needs attention"});
+    expect(buildItems([...steps,warning],true).at(-1)).toMatchObject({t:"row",row:warning});
+  });
+});
+
+it("uses the human summary for a completed group in visual and accessible labels, with errors retained",()=>{
+  const words={count:(n:number)=>n+" steps",worked:(n:number)=>"Worked · "+n+" steps",working:"Working",waiting:"Needs approval",failed:"Failed",denied:"Denied"};
+  const done=stepHeader([step(20,"internal_tool_name"),step(21,"private detail","error")],false,words);
+  expect(done.headline).toBe("Worked · 2 steps");
+  expect(done.accessible).toBe("Worked · 2 steps · Failed");
+  expect(done.problem).toBe(true);
+  expect(done.accessible).not.toContain("private detail");
+  const live=stepHeader([step(22,"Searching","running"),step(23,"Old finished label")],true,words);
+  expect(live.headline).toBe("Searching");
+  const waiting=row(24,{kind:"step",callId:"waiting",tool:"approval",label:"Confirm publishing",status:"waiting",args:{}});
+  expect(stepHeader([waiting,step(25,"Previous result")],true,words)).toMatchObject({headline:"Confirm publishing",waiting:true,accessible:"2 steps · Confirm publishing · Needs approval"});
 });
