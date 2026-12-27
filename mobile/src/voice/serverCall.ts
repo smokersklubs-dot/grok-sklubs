@@ -78,6 +78,7 @@ export class ServerCall {
   private attempt = 0;
   private everReady = false;
   private ready = false;
+  private capturePending = false;
   private suspended = false;
   private retryTimer: unknown = null;
   private offs: (() => void)[] = [];
@@ -99,7 +100,8 @@ export class ServerCall {
 
   private open() {
     if (this.closed || this.d.active?.() === false) return;
-    this.d.patch({ status: this.everReady ? "reconnecting" : "connecting" });
+    this.capturePending = false;
+    this.d.patch({ status: this.everReady ? "reconnecting" : "connecting", listening: false });
     let ws: WsLike;
     try { ws = this.d.connect(); }
     catch { this.finish(); this.d.failed("ended"); return; }
@@ -197,10 +199,19 @@ export class ServerCall {
     if ((this.unconfirmed || this.d.muted()) && (m.type === "vad" || m.type === "partial" || m.type === "final")) return;
     switch (m.type) {
       case "ready":
-        this.ready = true;
+        if (this.ready) break;
+        this.ready = true; // transport is ready: PCM must flow before any capture receipt
+        this.capturePending = m.captureAck === true;
         this.everReady = true;
         this.attempt = 0;
-        this.d.patch({ status: "live", listening: !this.d.muted(), error: null, providers: `${m.stt} · ${m.tts}` });
+        this.d.patch({ error: null, providers: `${m.stt} · ${m.tts}` });
+        if (!this.capturePending) this.d.patch({ status: "live", listening: !this.d.muted() });
+        break;
+      case "capture_ready":
+        if (this.capturePending) {
+          this.capturePending = false;
+          this.d.patch({ status: "live", listening: !this.d.muted() });
+        }
         break;
       case "vad": this.d.patch({ hearing: !!m.speaking }); break;
       case "partial": this.d.lines((l) => withPartial(l, String(m.text))); break;
@@ -223,6 +234,7 @@ export class ServerCall {
   private onClose(code: number) {
     this.ws = null;
     this.ready = false;
+    this.capturePending = false;
     if (this.closed) return;
     this.stopAll();
     this.clearInput();
@@ -269,7 +281,7 @@ export class ServerCall {
     if (this.closed) return;
     if (on) this.clearInput();
     else this.suspended = false;
-    this.d.patch({ listening: this.ready && !on });
+    this.d.patch({ listening: this.ready && !this.capturePending && !on });
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "mute", on }));
   }
