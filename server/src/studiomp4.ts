@@ -96,7 +96,7 @@ async function encode(
     story,
     voices,
     javascript,
-    ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect) } : {}),
+    ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect, story.platform ? platformSpecs[story.platform] : undefined) } : {}),
     // Export preset (size, bitrate, loudness) and the music ducking curve: the same tables and maths as the preview.
     ...(story.platform ? { platform: platformSpecs[story.platform] } : {}),
     ...(story.ducking?.tracks.length ? { ducking: { tracks: story.ducking.tracks,
@@ -125,6 +125,9 @@ async function encode(
         untilDiskCheck -= chunk.length;
       } },
     );
+    // A legacy desktop renderer may return a valid MP4 while omitting its requested animation.
+    if (story.motion && /HYPERFRAMES_UNAVAILABLE/.test(rendered.stderr))
+      throw Error(message(locale, "The animated strip of the video could not be prepared. Restart the bot's computer, then create the video again."));
     const {size} = await file.stat();
     const header = Buffer.alloc(8);
     await file.read(header, 0, header.length, 0);

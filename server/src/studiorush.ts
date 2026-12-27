@@ -34,7 +34,7 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
     throw new Error("Indique un point de départ valide et une durée de 0,5 seconde à 5 minutes.");
   }
   const aspect = args.aspect;
-  if (aspect !== undefined && aspect !== "wide" && aspect !== "vertical" && aspect !== "square") throw new Error("Format vidéo invalide.");
+  if (aspect !== undefined && aspect !== "wide" && aspect !== "vertical" && aspect !== "square" && aspect !== "portrait") throw new Error("Format vidéo invalide.");
   const language = args.language ?? "auto";
   if (typeof language !== "string" || !/^(?:auto|[a-z]{2})$/.test(language)) throw new Error("Indique le code langue du rush, ou laisse la détection automatique.");
   onStage("reading");
@@ -51,7 +51,7 @@ export async function storyFromRush(bot: BotRecord, args: Record<string, unknown
   const source = { path: file, name: filename.slice(0, 100), start: 0, inPoint: start, outPoint: start + info.seconds };
   return {
     title: typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 110) : filename.replace(/\.[^.]+$/, "").slice(0, 110),
-    aspect: aspect ?? (info.height > info.width ? "vertical" : info.width === info.height ? "square" : "wide"),
+    aspect: aspect ?? (Math.abs(info.width / info.height - 4 / 5) <= 0.01 ? "portrait" : info.height > info.width ? "vertical" : info.width === info.height ? "square" : "wide"),
     scenes: [{ text: "", media: "", seconds: info.seconds, style: "capture" }],
     clips: [
       { ...source, id: "rush-video", kind: "visual", scale: 1, fit: aspect ? "cover" : "contain" },

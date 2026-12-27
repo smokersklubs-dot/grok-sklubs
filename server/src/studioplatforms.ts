@@ -9,13 +9,16 @@
  *
  * This module must not import anything at run time (the export runs it in a headless browser).
  */
-export const studioPlatforms = ["tiktok", "reels", "shorts", "youtube", "square"] as const;
+export const studioPlatforms = ["tiktok", "reels", "shorts", "youtube", "square", "portrait"] as const;
 export type StudioPlatform = (typeof studioPlatforms)[number];
+export const studioAspects = ["vertical", "wide", "square", "portrait"] as const;
+export type StudioAspect = (typeof studioAspects)[number];
+export const validStudioAspect = (value: unknown): value is StudioAspect => studioAspects.includes(value as StudioAspect);
 
 /** Shares of the frame covered by the platform's interface, from each edge (0–1). */
 export interface StudioSafeArea { top: number; bottom: number; left: number; right: number }
 export interface StudioPlatformSpec {
-  aspect: "vertical" | "wide" | "square";
+  aspect: StudioAspect;
   width: number;
   height: number;
   fps: number;
@@ -41,6 +44,9 @@ export const platformSpecs: Record<StudioPlatform, StudioPlatformSpec> = {
     maxSeconds: null, transition: 0.6, safe: { top: 0.05, bottom: 0.12, left: 0.04, right: 0.04 } },
   square: { aspect: "square", width: 1080, height: 1080, fps: 30, videoKbps: 8000, audioKbps: 192, loudness: -14, truePeak: -1,
     maxSeconds: null, transition: 0.3, safe: { top: 0.05, bottom: 0.1, left: 0.05, right: 0.05 } },
+  // Generic 4:5 portrait output (not a promise of a particular network’s upload limits).
+  portrait: { aspect: "portrait", width: 1080, height: 1350, fps: 30, videoKbps: 9000, audioKbps: 192, loudness: -14, truePeak: -1,
+    maxSeconds: null, transition: 0.3, safe: { top: 0.05, bottom: 0.06, left: 0.06, right: 0.06 } },
 };
 
 /** The margins kept free when no platform is chosen (titles and captions never touch the edge). */
@@ -55,7 +61,7 @@ export const safeAreaOf = (platform: StudioPlatform | undefined): StudioSafeArea
 
 /** The platforms' own names, for the chat message and the file name of a multi-platform export. */
 export const platformNames: Record<StudioPlatform, string> = {
-  tiktok: "TikTok", reels: "Instagram Reels", shorts: "YouTube Shorts", youtube: "YouTube", square: "Carré 1×1",
+  tiktok: "TikTok", reels: "Instagram Reels", shorts: "YouTube Shorts", youtube: "YouTube", square: "Carré 1×1", portrait: "Portrait 4×5",
 };
 
 /**
@@ -66,5 +72,5 @@ export type StudioFraming = "same" | "reframe" | "strong";
 export function framingFor(aspect: string, platform: StudioPlatform): StudioFraming {
   const target = platformSpecs[platform].aspect;
   if (aspect === target) return "same";
-  return (aspect === "vertical" && target === "wide") || (aspect === "wide" && target === "vertical") ? "strong" : "reframe";
+  return ((aspect === "vertical" || aspect === "portrait") && target === "wide") || (aspect === "wide" && (target === "vertical" || target === "portrait")) ? "strong" : "reframe";
 }

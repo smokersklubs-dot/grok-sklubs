@@ -114,7 +114,7 @@ function addLayers(story: Story, time: number, drafts: LayerDraft[], onChange: (
   let n = 1;
   const fresh = () => { while (used.has("e" + n)) n++; used.add("e" + n); return "e" + n; };
   // Round shapes stay round whatever the format: their height follows the frame's proportions.
-  const ratio = story.aspect === "wide" ? 16 / 9 : story.aspect === "square" ? 1 : 9 / 16;
+  const ratio = story.aspect === "wide" ? 16 / 9 : story.aspect === "square" ? 1 : story.aspect === "portrait" ? 4 / 5 : 9 / 16;
   const round = (d: LayerDraft) => d.kind === "shape" && ["ellipse", "ring", "star", "polygon"].includes(d.shape ?? "") && d.w !== undefined
     ? { ...d, h: Math.round(d.w * ratio * 1000) / 1000 } : d;
   const next = { ...story, layers: [...layers, ...drafts.map(d => ({ ...round(d), id: fresh(), start, length }) as StudioLayer)] };
