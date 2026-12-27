@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** Testi in italiano (dare del tu, come in francese). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: PartialDict = {
+  "creation.sourceZip": "ZIP sorgente",
+  "creation.sourceZipNote": "Solo i file di questa versione salvata. Non compilata, firmata né pubblicata. Controlla i file prima di condividerli.",
+  "creation.sourceZipUnavailable": "File sorgente mancanti, non disponibili o non supportati. Non è stato esportato nulla.",
+  "creation.sourceZipLarge": "Il pacchetto sorgente è troppo grande.",
+  "creation.sourceZipBusy": "È in corso un’altra esportazione. Riprova.",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "Telefonia",
   "tel.intro": "Regole, lista di esclusione e registro comuni a tutti i tuoi bot per chiamate, SMS e WhatsApp Business. I numeri si collegano bot per bot: Impostazioni del bot → Canali. Ogni chiamata o messaggio a qualcun altro ti chiede prima il permesso; Twilio e Meta ti fatturano direttamente.",
@@ -11110,6 +11115,9 @@ export const it: PartialDict = {
   "board.pr.workspace.prepare": "Prepara uno spazio di lavoro Git indipendente",
   "board.pr.workspace.preparing": "Preparazione dello spazio di lavoro Git…",
   "board.pr.workspace.ready": "Spazio di lavoro Git indipendente:",
+  "board.pr.workspace.commits": "{n} commit dalla base",
+  "board.pr.workspace.testsNotRun": "Questo confronto non esegue test. Le modifiche non registrate non sono nel diff.",
+  "board.pr.workspace.noCommittedDiff": "Nessuna differenza registrata rispetto alla base.",
   "studio.workspaceLabel": "Studio di montaggio video",
   "studio.timelineShots": "Inquadrature",
   "studio.timelineMedia": "Media",

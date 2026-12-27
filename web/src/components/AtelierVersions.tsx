@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { errText } from "../api";
+import { enc, errText } from "../api";
 import { tn, useT } from "../i18n";
 import { diffStats, foldDiff, isEditable, lineDiff } from "../lib/atelier";
 import { versionText } from "../lib/atelierApi";
@@ -39,6 +39,21 @@ export function AtelierVersions({ cr, a, shownId, onShow, onChange, compare, set
       if (c?.code === "version_conflict") setConflict({ from: v, latest: c.latest }); else setError(errText(e));
     } finally { setBusy(null); }
   };
+  const sourceZip = async (v: CreationVersion) => {
+    const account=useStore.getState().user?.id;
+    if(!account||!cr.access.owner||cr.kind!=="app"||busy)return;
+    setBusy(v.id);setError(null);
+    try{
+      const res=await fetch(`/api/creations/${enc(cr.id)}/versions/${enc(v.id)}/source-package`,{credentials:"same-origin",headers:{"X-Sklubot-Account":account}});
+      if(useStore.getState().user?.id!==account)return;
+      if(!res.ok){setError(t(res.status===413?"creation.sourceZipLarge":res.status===429?"creation.sourceZipBusy":"creation.sourceZipUnavailable"));return;}
+      if(res.headers.get("content-type")!=="application/zip")throw Error(t("creation.sourceZipUnavailable"));
+      const blob=await res.blob();if(useStore.getState().user?.id!==account)return;
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download=`ollobu-source-v${v.n}.zip`;document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch{if(useStore.getState().user?.id===account)setError(t("creation.sourceZipUnavailable"));}
+    finally{setBusy(null);}
+  };
   const canCompare = cr.versions.length > 1 || a.dirty;
   const startCompare = (v: CreationVersion) => {
     // An older version against the current one; the current one against the draft (or the version before it).
@@ -60,6 +75,7 @@ export function AtelierVersions({ cr, a, shownId, onShow, onChange, compare, set
         </div>
       )}
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      {cr.kind==="app"&&cr.access.owner&&cr.versions.some(v=>v.files.length>0&&v.files.every(f=>f.kind==="library"))&&<p className="muted small">{t("creation.sourceZipNote")}</p>}
       {cr.versions.length ? (
         <ol className="version-list">
           {cr.versions.map((v) => {
@@ -78,6 +94,7 @@ export function AtelierVersions({ cr, a, shownId, onShow, onChange, compare, set
                   {current && <span className="status-chip is-info"><Icon name="star" size={13} />{t("creation.current")}</span>}
                 </button>
                 <span className="version-actions">
+                  {cr.kind==="app"&&cr.access.owner&&v.files.length>0&&v.files.every(f=>f.kind==="library")&&<button type="button" className="btn btn-small btn-ghost" disabled={!!busy} title={t("creation.sourceZipNote")} onClick={()=>void sourceZip(v)}><Icon name="download" size={14}/>{t("creation.sourceZip")}<span className="sr-only"> — v{v.n}</span></button>}
                   {canCompare && <button type="button" className="btn btn-small btn-ghost" onClick={() => startCompare(v)}><Icon name="eye" size={14} />{t("atelier.compare")}<span className="sr-only"> — v{v.n}</span></button>}
                   {!current && cr.access.canEdit && (
                     <button type="button" className="btn btn-small btn-ghost" disabled={!!busy} onClick={() => void restore(v, cr.currentVersionId)}>

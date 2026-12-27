@@ -24,6 +24,7 @@ import { addPromises, listPromises, removePromise } from "./missionpromises.js";
 import { missionResultExists } from "./agent/missionproof.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
 import { textAtDigest } from "./botfileops.js";
+import { AppDeliveryError,makeAppSourcePackage } from "./app-delivery-package.js";
 import {
   CREATION_KINDS, CREATION_STATUSES, LINK_KINDS, MISSION_STATUSES, OPEN_MISSION_STATUSES, SOURCE_KINDS,
   type ConversationTarget, type CreationDetail, type CreationKind, type CreationStatus, type CreationSummary,
@@ -754,6 +755,26 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const v = q.get<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? AND id = ?", ensured.id, c.req.param("versionId"));
     if (!v) return fail(404, tr(user.locale, "That version does not exist."));
     return c.json({ version: versionOut(ensured, v, user.id) });
+  });
+
+  // Private handoff of the selected immutable app source version. No build, command, upload or publishing.
+  const packaging=new Set<string>();
+  api.get("/creations/:creationId/versions/:versionId/source-package", async (c) => {
+    c.header("Cache-Control","private, no-store");
+    const user=userOf(c), cur=creationRow(c.req.param("creationId"));
+    if(!cur||!creationAccess(user.id,cur).owner)return fail(404,tr(user.locale,"That creation does not exist."));
+    const v=getCreationVersionRow(c.req.param("versionId"));
+    if(!v||v.creation_id!==cur.id)return fail(404,tr(user.locale,"That version does not exist."));
+    if(cur.kind!=="app")return c.json({code:"unsupported_sources"},400);
+    if(packaging.has(user.id))return c.json({code:"package_busy"},429);
+    packaging.add(user.id);
+    try{
+      const zip=await makeAppSourcePackage(cur.bot_id,{id:v.id,n:v.n,files:jsonArr<VersionFile>(v.files)});
+      const latest=creationRow(cur.id),still=getCreationVersionRow(v.id);
+      if(!latest||latest.bot_id!==cur.bot_id||latest.kind!=="app"||!creationAccess(user.id,latest).owner||!still||still.creation_id!==cur.id||still.files!==v.files)return fail(404,tr(user.locale,"That version does not exist."));
+      return new Response(new Uint8Array(zip),{headers:{"content-type":"application/zip","content-disposition":`attachment; filename="ollobu-source-v${v.n}.zip"`,"cache-control":"private, no-store","x-content-type-options":"nosniff","content-security-policy":"sandbox; default-src 'none'"}});
+    }catch(error){if(error instanceof AppDeliveryError)return c.json({code:error.code},error.status);throw error;}
+    finally{packaging.delete(user.id);}
   });
 
   // The Atelier's preview and code tabs: one text file of a version as that version recorded it (web lib/atelierApi.ts).

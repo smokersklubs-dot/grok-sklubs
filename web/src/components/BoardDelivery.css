@@ -13,3 +13,6 @@
 .wb-pr-more summary { cursor: pointer; font-size: 12.5px; padding: 4px 0; min-height: 24px; }
 .wb-pr-head a { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .wb-pr .btn { white-space: normal; max-width: 100%; text-align: center; height: auto; min-height: 32px; padding-block: 5px; line-height: 1.25; }
+
+.wb-pr-comparison,.wb-pr-review { min-width: 0; }
+.wb-pr-diff { margin: 4px 0; max-height: 280px; max-width: 100%; overflow: auto; font-size: 11px; white-space: pre; border: 1px solid var(--border); padding: 6px; border-radius: var(--r-sm, 6px); }

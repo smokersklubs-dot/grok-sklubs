@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: PartialDict = {
+  "creation.sourceZip": "源代码 ZIP",
+  "creation.sourceZipNote": "仅包含这一已保存版本的文件。尚未构建、签名或发布。分享前请检查文件。",
+  "creation.sourceZipUnavailable": "部分源文件缺失、不可用或不受支持。未导出任何文件。",
+  "creation.sourceZipLarge": "源代码包过大。",
+  "creation.sourceZipBusy": "另一项导出正在进行。请重试。",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "电话",
   "tel.intro": "所有机器人共用的通话、短信和 WhatsApp Business 规则、拒绝来电名单和记录。号码本身按机器人分别连接：机器人设置 → 渠道。每次给别人打电话或发消息都会先征求你的同意；Twilio 和 Meta 直接向你收费。",
@@ -11105,6 +11110,9 @@ export const zh: PartialDict = {
   "board.pr.workspace.prepare": "准备独立 Git 工作区",
   "board.pr.workspace.preparing": "正在准备 Git 工作区…",
   "board.pr.workspace.ready": "独立 Git 工作区:",
+  "board.pr.workspace.commits": "自基准起 {n} 次提交",
+  "board.pr.workspace.testsNotRun": "此比较未运行测试。未提交的更改不在差异中。",
+  "board.pr.workspace.noCommittedDiff": "相对此基准没有已提交的差异。",
   "contacts.reserved_one": "{n} 个机器人",
   "recap.finished_one": "{n} 项已完成",
   "recap.waiting_one": "{n} 项等你处理",

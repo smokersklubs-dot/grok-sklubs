@@ -5,4 +5,5 @@ export const setPagesOrigin = (value: unknown) => {
   try { pagesOrigin = typeof value === "string" && value ? new URL(value).origin : ""; } catch { pagesOrigin = ""; }
 };
 /** A page address of this server: the app's origin, or its pages origin. */
+export const isSeparatePagesOrigin = (origin:string, own:string) => origin!==own && !!pagesOrigin && origin===pagesOrigin;
 export const isPagesOrigin = (origin: string, own: string) => origin === own || (!!pagesOrigin && origin === pagesOrigin);

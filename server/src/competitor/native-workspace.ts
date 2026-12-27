@@ -12,6 +12,12 @@ export function workspaceCanPrepare(task: { state: string; armed: number; botId:
     ["idle", "refused"].includes(delivery.phase) && delivery.prNumber === null;
 }
 
+/** Base receipt comes from the actual successful Git subprocess, never a project folder name. */
+export function workspaceBaseReceipt(stdout: string): string | null {
+  const sha = stdout.trim();
+  return /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha) ? sha : null;
+}
+
 /** Execute ONLY inside the existing Linux bot sandbox. No network, no checkout hooks, no push,
  * no external inputs as shell code, no automatic deletion of failed/partial work. */
 export const WORKSPACE_SCRIPT = [
@@ -27,5 +33,8 @@ export const WORKSPACE_SCRIPT = [
   'git_safe clone --no-local --no-hardlinks --no-checkout -- "$src" "$dst"',
   'git_safe -C "$dst" remote set-url origin "$origin"',
   'git_safe -C "$dst" checkout --no-recurse-submodules -b "$branch" "$head"',
-  'git_safe -C "$dst" rev-parse --verify "HEAD^{commit}"',
+  'test "$(git_safe -C "$dst" rev-parse --verify "HEAD^{commit}")" = "$head"',
+  'test "$(git_safe -C "$dst" symbolic-ref --short HEAD)" = "$branch"',
+  'test ! -e "$dst/.git/objects/info/alternates" && test ! -L "$dst/.git/objects/info/alternates"',
+  'printf "%s\n" "$head"',
 ].join("\n");

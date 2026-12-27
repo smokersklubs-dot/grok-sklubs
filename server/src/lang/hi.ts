@@ -3328,6 +3328,8 @@ export const hi: Record<string, string> = {
   "An independent workspace requires the bot's Linux computer.": "अलग वर्कस्पेस के लिए बॉट का Linux कंप्यूटर चाहिए।",
   "Choose the original project clone first.": "पहले प्रोजेक्ट का मूल क्लोन चुनें।",
   "The source clone does not point at the configured repository.": "स्रोत क्लोन सेट की गई रिपॉज़िटरी की ओर इशारा नहीं करता।",
+  "Review a prepared workspace after stopping its task.": "कार्य रोकने के बाद तैयार कार्यक्षेत्र की समीक्षा करें।",
+  "The workspace changed or could not be compared. No review was recorded.": "कार्यक्षेत्र बदल गया या तुलना नहीं हो सकी। कोई समीक्षा दर्ज नहीं हुई।",
   "The independent clone could not be prepared. Existing files were not removed.": "अलग क्लोन तैयार नहीं हो सका। मौजूदा फ़ाइलें हटाई नहीं गईं।",
   "The task changed while preparing its clone. The new files were kept; no task was switched.": "क्लोन तैयार करते समय काम बदल गया। नई फ़ाइलें रखी गईं; कोई काम बदला नहीं गया।",
   "This delivery branch is already reserved by another task. Choose another branch.": "यह डिलीवरी ब्रांच पहले से किसी दूसरे काम के लिए आरक्षित है। कोई दूसरी ब्रांच चुनें।",

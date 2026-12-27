@@ -11,7 +11,11 @@ import { publicJobs } from "./jobs.js";
 import { nativeTerminalOff } from "./native-terminal.js";
 import { listSshTargets, sshAvailable } from "./sshcomputers.js";
 import { audit, bots, type BotRecord, type UserRecord } from "./store.js";
+import { independentWorkspaceOffered } from "./workboardpr.js";
 import { worktreesOffered } from "./worktree.js";
+import { pagesOrigin } from "./pagesorigin.js";
+import { registerDeveloperStaticPreviewApi } from "./developer-static-preview.js";
+import { developerPreviewAvailability, type DeveloperPreviewAvailability } from "./clientshared/developerpreview.js";
 import { writeZipAsync, type ZipFile } from "./zipwrite.js";
 
 /**
@@ -30,7 +34,8 @@ import { writeZipAsync, type ZipFile } from "./zipwrite.js";
  *
  * The live preview of a server running on the bot's computer behind a private temporary address (DV02) is not
  * offered: it needs a separate origin so that the previewed program can never read this app's session; until the owner
- * decides that hosting, `livePreview` is always off with the reason "origin".
+ * configures a distinct pages host and a separately qualified runtime gateway. A configured static pages host alone
+ * is not a running-server preview, so `livePreview` remains off with the precise unmet condition.
  */
 export const EXPORT_LIMITS = { maxFiles: 2000, maxBytes: 50 * 1024 * 1024, maxDepth: 24 };
 const SKIPPED_DIRS = new Set([".git", "node_modules"]);
@@ -43,12 +48,14 @@ export interface DeveloperStatus {
   computer: string;
   shell: boolean;
   terminal: { on: boolean; off: string | null };
-  livePreview: { on: false; off: "origin" };
+  livePreview: DeveloperPreviewAvailability;
+  staticPreview: {on:boolean;mode:"static-snapshot"};
   runningJobs: number;
   sshComputers: number;
   /** Whether this server can really open an SSH connection, or make a worktree the bot can use. */
   ssh: boolean;
   worktrees: boolean;
+  independentWorkspace: boolean;
   export: typeof EXPORT_LIMITS;
 }
 
@@ -58,11 +65,13 @@ export function developerStatus(bot: BotRecord): DeveloperStatus {
     computer: computerKind(),
     shell: !!config.shellEnabled,
     terminal: { on: off === null, off },
-    livePreview: { on: false, off: "origin" },
+    livePreview: developerPreviewAvailability(!!pagesOrigin()),
+    staticPreview: {on:!!pagesOrigin(),mode:"static-snapshot"},
     runningJobs: publicJobs(bot.id).filter((j) => j.status === "running").length,
     sshComputers: listSshTargets(bot).length,
     ssh: sshAvailable(),
     worktrees: worktreesOffered(),
+    independentWorkspace: independentWorkspaceOffered(),
     export: EXPORT_LIMITS,
   };
 }
@@ -126,6 +135,7 @@ export function registerDeveloperStudioRoutes(api: Hono<any>) {
   };
   const missing = (c: Context) => c.json({ error: tr((c.get("user") as UserRecord).locale, "That bot does not exist.") }, 404);
 
+  registerDeveloperStaticPreviewApi(api, ownBot);
   api.get("/bots/:id/developer", (c) => {
     const own = ownBot(c);
     if (!own) return missing(c);

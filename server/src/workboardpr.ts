@@ -44,11 +44,12 @@ import { q } from "./db.js";
 import { inLibrary, openLibraryFile, resolveInWorkspace, botPathOf, workspaceOf, shellAvailable, shellOnHost } from "./computer.js";
 import { verifyOpenedUnder, type HeldFolder } from "./heldfolder.js";
 import { linuxExec } from "./linux.js";
-import { workspaceIdentity, workspaceCanPrepare, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
+import { workspaceIdentity, workspaceCanPrepare, workspaceBaseReceipt, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
+import { parseWorkspaceReview, REVIEW_LIMIT, WORKSPACE_REVIEW_SCRIPT } from "./competitor/native-workspace-review.js";
 import { programAvailable } from "./programs.js";
 import { bots, clip, now, rows, users } from "./store.js";
 import { dt } from "./workboardpri18n.js";
-import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase } from "./workboardtypes.js";
+import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase, type WorkspaceReview } from "./workboardtypes.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS board_pr (
   task_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, repo TEXT NOT NULL, folder TEXT NOT NULL,
@@ -56,6 +57,11 @@ q.run(`CREATE TABLE IF NOT EXISTS board_pr (
   branch TEXT NOT NULL DEFAULT '', phase TEXT NOT NULL DEFAULT 'idle', pr_number INTEGER, pr_url TEXT NOT NULL DEFAULT '',
   pr_state TEXT NOT NULL DEFAULT '', pushed_sha TEXT NOT NULL DEFAULT '', pending TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
   checked_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)`);
+// Separate receipt: older records or manually configured folders remain unverified.
+q.run(`CREATE TABLE IF NOT EXISTS board_pr_workspaces (
+  task_id TEXT PRIMARY KEY REFERENCES board_pr(task_id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, bot_id TEXT NOT NULL,
+  repo TEXT NOT NULL, folder TEXT NOT NULL, branch TEXT NOT NULL, base_commit TEXT NOT NULL)`);
 q.run(`CREATE TABLE IF NOT EXISTS board_pr_repos (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, repo TEXT NOT NULL, login TEXT NOT NULL, ident_name TEXT NOT NULL,
   ident_email TEXT NOT NULL, approved_at INTEGER NOT NULL, PRIMARY KEY (user_id, repo))`);
@@ -90,6 +96,15 @@ function setPr(taskId: string, patch: Partial<Record<(typeof PR_COLS)[number], s
   if (keys.length) q.run(`UPDATE board_pr SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE task_id = ?`, ...(keys.map((k) => (patch as any)[k] ?? null) as never[]), now(), taskId);
 }
 
+function preparedWorkspace(d: PrRow): BoardDelivery["workspace"] {
+  const row = q.get<{ base_commit: string }>(
+    `SELECT w.base_commit FROM board_pr_workspaces w JOIN board_tasks t ON t.id = w.task_id
+     WHERE w.task_id = ? AND w.user_id = ? AND t.user_id = w.user_id AND t.bot_id = w.bot_id
+       AND w.repo = ? AND w.folder = ? AND w.branch = ?`, d.task_id, d.user_id, d.repo, d.folder, d.branch);
+  const baseCommit = row && workspaceBaseReceipt(row.base_commit);
+  return baseCommit ? { baseCommit } : null;
+}
+
 export function deliveryView(taskId: string): BoardDelivery | null {
   const d = prRow(taskId);
   if (!d) return null;
@@ -98,7 +113,7 @@ export function deliveryView(taskId: string): BoardDelivery | null {
   return {
     repo: d.repo, folder: d.folder, base: d.base, connectorId: d.connector, identityName: d.ident_name, identityEmail: d.ident_email, branch: d.branch,
     phase: (DELIVERY_PHASES as readonly string[]).includes(d.phase) ? (d.phase as DeliveryPhase) : "idle", prNumber: d.pr_number, prUrl: d.pr_url,
-    prState: (["open", "merged", "closed"].includes(d.pr_state) ? d.pr_state : "") as BoardDelivery["prState"], note: d.note, pending,
+    prState: (["open", "merged", "closed"].includes(d.pr_state) ? d.pr_state : "") as BoardDelivery["prState"], note: d.note, pending, workspace: preparedWorkspace(d),
   };
 }
 
@@ -137,6 +152,8 @@ export async function setDelivery(userId: string, taskId: string, o: DeliveryInp
     ON CONFLICT(task_id) DO UPDATE SET repo = excluded.repo, folder = excluded.folder, base = excluded.base, connector = excluded.connector, ident_name = excluded.ident_name,
     ident_email = excluded.ident_email, branch = excluded.branch, phase = CASE WHEN board_pr.phase IN ('open', 'merged') THEN board_pr.phase ELSE 'idle' END, pending = '', note = '', updated_at = excluded.updated_at`,
     taskId, userId, repo, folder, base, connector, name, email, branch, now());
+  if (!old || old.repo !== repo || old.folder !== folder || old.branch !== branch)
+    q.run("DELETE FROM board_pr_workspaces WHERE task_id = ? AND user_id = ?", taskId, userId);
   if (!keepPr) setPr(taskId, { pr_number: null, pr_url: "", pr_state: "", pushed_sha: "", phase: "idle" });
   return deliveryView(taskId)!;
 }
@@ -151,6 +168,8 @@ export function clearDelivery(userId: string, taskId: string) {
 
 // ── Native independent workspaces (explicit owner action, never on host) ──
 const preparing = new Set<string>();
+/** Independent clones on the individual Linux bot, not host-linked Git worktrees. */
+export const independentWorkspaceOffered = () => shellAvailable() && !shellOnHost() && programAvailable("git");
 export const workspacePreparing = (taskId: string) => preparing.has(taskId);
 const armedOf = (taskId: string) => q.get<{ armed: number }>("SELECT armed FROM board_tasks WHERE id = ?", taskId)?.armed ?? 1;
 
@@ -158,13 +177,13 @@ export async function prepareDeliveryWorkspace(userId: string, taskId: string): 
   const t = ownedTask(userId, taskId), d = prRow(taskId);
   if (!d || d.user_id !== userId || !workspaceCanPrepare({ state: t.state, armed: armedOf(taskId), botId: t.bot_id }, { phase: d.phase, prNumber: d.pr_number }))
     throw new DeliveryError(409, "Prepare a workspace on an unarmed waiting task with a configured Git delivery.");
-  if (!shellAvailable() || shellOnHost()) throw new DeliveryError(409, "An independent workspace requires the bot's Linux computer.");
+  if (!independentWorkspaceOffered()) throw new DeliveryError(409, "An independent workspace requires the bot's Linux computer.");
   if (preparing.has(taskId)) throw new DeliveryError(409, "The independent workspace is being prepared.");
   const bot = bots.byId(t.bot_id!);
   if (!bot || bot.userId !== userId || bot.kind !== "agent") throw new DeliveryError(404, "That bot does not exist.");
   if (!validRepo(d.repo)) throw new DeliveryError(400, "Give the GitHub repository as owner/name.");
   const target = workspaceIdentity(taskId);
-  if (d.folder === target.folder) return deliveryView(taskId)!;
+  if (d.folder === target.folder && preparedWorkspace(d)) return deliveryView(taskId)!;
   if (d.folder.startsWith("developer-workspaces/")) throw new DeliveryError(409, "Choose the original project clone first.");
   projectDir(bot.id, d.folder);
   resolveInWorkspace(bot.id, target.folder);
@@ -176,7 +195,8 @@ export async function prepareDeliveryWorkspace(userId: string, taskId: string): 
     const result = await linuxExec(bot.id, userId, workspaceOf(bot.id),
       ["sh", "-c", WORKSPACE_SCRIPT, "sh", "/root/files/" + d.folder, "/root/files/" + target.folder, target.branch, "https://github.com/" + d.repo + ".git"],
       120, { maxBytes: 64_000 });
-    if (result.code !== 0 || result.timedOut) throw new DeliveryError(409, "The independent clone could not be prepared. Existing files were not removed.");
+    const baseCommit = workspaceBaseReceipt(result.stdout);
+    if (result.code !== 0 || result.timedOut || !baseCommit) throw new DeliveryError(409, "The independent clone could not be prepared. Existing files were not removed.");
     projectDir(bot.id, target.folder);
     // Compare the task and delivery again after the asynchronous clone. Never switch an active or changed task.
     q.tx(() => {
@@ -190,9 +210,44 @@ export async function prepareDeliveryWorkspace(userId: string, taskId: string): 
       const name = d.ident_name || cfg["user.name"] || "", email = d.ident_email || cfg["user.email"] || "";
       const usable = !!name && !!email && !/[<>\n]/.test(name) && /^[^\s@<>]+@[^\s@<>]+$/.test(email);
       q.run("UPDATE board_pr SET folder = ?, branch = ?, ident_name = ?, ident_email = ?, phase = 'idle', note = '', pending = '', pushed_sha = '', updated_at = ? WHERE task_id = ? AND user_id = ?", target.folder, target.branch, usable ? name : "", usable ? email : "", now(), taskId, userId);
+      q.run(`INSERT INTO board_pr_workspaces (task_id,user_id,bot_id,repo,folder,branch,base_commit) VALUES (?,?,?,?,?,?,?)
+        ON CONFLICT(task_id) DO UPDATE SET user_id=excluded.user_id,bot_id=excluded.bot_id,repo=excluded.repo,
+        folder=excluded.folder,branch=excluded.branch,base_commit=excluded.base_commit`,
+        taskId,userId,bot.id,d.repo,target.folder,target.branch,baseCommit);
     });
     return deliveryView(taskId)!;
   } finally { preparing.delete(taskId); }
+}
+
+// Read-only comparison uses the exact receipt and bot computer, never the server's Git execution.
+const reviewing = new Set<string>();
+// Same dependency seam as the existing PR delivery tests: the real values always use Linux bots.
+export const workspaceReviewRuntime={offered:independentWorkspaceOffered,exec:linuxExec};
+const canReviewWorkspace = (t: TaskLite) => !armedOf(t.id) && !["running", "delivering"].includes(t.state) && !workspacePreparing(t.id);
+export async function reviewDeliveryWorkspace(userId: string, taskId: string): Promise<WorkspaceReview> {
+  const task=ownedTask(userId,taskId), d=prRow(taskId);
+  const receipt=d?.user_id===userId ? preparedWorkspace(d) : null;
+  if (!d || !receipt || !task.bot_id || !canReviewWorkspace(task) || !workspaceReviewRuntime.offered() || suspended(userId) || reviewing.has(userId))
+    throw new DeliveryError(409, "Review a prepared workspace after stopping its task.");
+  const bot=bots.byId(task.bot_id);
+  if (!bot || bot.userId!==userId || bot.kind!=="agent") throw new DeliveryError(404, "That bot does not exist.");
+  reviewing.add(userId);
+  try {
+    const dir=projectDir(bot.id,d.folder);
+    const cfg=await localConfig(dir);
+    if (!sameRemote(cfg["remote.origin.url"]??"",d.repo)) throw new DeliveryError(400, "The source clone does not point at the configured repository.");
+    const r=await workspaceReviewRuntime.exec(bot.id,userId,workspaceOf(bot.id),
+      ["sh","-c",WORKSPACE_REVIEW_SCRIPT,"sh","/root/files/"+d.folder,receipt.baseCommit,d.branch],45,{maxBytes:REVIEW_LIMIT+4096});
+    const result=r.code===0 && !r.timedOut ? parseWorkspaceReview(r.stdout,{baseCommit:receipt.baseCommit,branch:d.branch},now()) : null;
+    const fresh=ownedTask(userId,taskId), current=prRow(taskId);
+    // Never return a result for a switched task or changed delivery.
+    if (!current || current.user_id!==userId || current.updated_at!==d.updated_at || fresh.bot_id!==bot.id ||
+        current.repo!==d.repo || current.folder!==d.folder || current.branch!==d.branch ||
+        bots.byId(bot.id)?.userId!==userId || suspended(userId) ||
+        preparedWorkspace(current)?.baseCommit!==receipt.baseCommit || !canReviewWorkspace(fresh) || !result)
+      throw new DeliveryError(409, "The workspace changed or could not be compared. No review was recorded.");
+    return result;
+  } finally { reviewing.delete(userId); }
 }
 
 // ── Hooks to the board (workboard.ts registers them; no import back) ─────────────────────────────────────────────

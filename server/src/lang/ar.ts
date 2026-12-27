@@ -3328,6 +3328,8 @@ export const ar: Record<string, string> = {
   "An independent workspace requires the bot's Linux computer.": "تتطلّب مساحة العمل المستقلة حاسوب Linux الخاص بالبوت.",
   "Choose the original project clone first.": "اختر النسخة الأصلية للمشروع أولًا.",
   "The source clone does not point at the configured repository.": "النسخة المصدر لا تشير إلى المستودع المُعدّ.",
+  "Review a prepared workspace after stopping its task.": "راجع مساحة العمل المجهزة بعد إيقاف مهمتها.",
+  "The workspace changed or could not be compared. No review was recorded.": "تغيّرت مساحة العمل أو تعذّرت مقارنتها. لم تُسجّل أي مراجعة.",
   "The independent clone could not be prepared. Existing files were not removed.": "تعذّر تحضير النسخة المستقلة. لم تُحذف الملفات الموجودة.",
   "The task changed while preparing its clone. The new files were kept; no task was switched.": "تغيّرت المهمة أثناء تحضير نسختها. أُبقي على الملفات الجديدة؛ ولم تُبدَّل أي مهمة.",
   "This delivery branch is already reserved by another task. Choose another branch.": "فرع التسليم هذا محجوز بالفعل لمهمة أخرى. اختر فرعًا آخر.",

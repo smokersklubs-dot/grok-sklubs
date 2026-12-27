@@ -1,5 +1,6 @@
 import { verifiedPreview } from "./artifacts/invited-view.js";
 import { registerArtifactData } from "./artifactdata.js";
+import { registerDeveloperStaticPreviewSite } from "./developer-static-preview.js";
 import { withArtifactSDK } from "./artifacts/sdk.js";
 import { registerRichReportRoutes } from "./rich-report-routes.js";
 import type { Context, Hono } from "hono"; import { tr, trPlain } from "./i18n.js"; import { callerLocale } from "./apierrors.js";
@@ -104,6 +105,7 @@ function serveFile(c: Context, page: PageRow, rest: string) {
 }
 
 export function registerPageSite(site: Hono<any>, deps: PagePublicDeps) {
+  registerDeveloperStaticPreviewSite(site); // before the generic page-token routes; no fallthrough or redirect
   registerRuntimeLibs(site);
   // S2: with PAGES_ORIGIN, pages live on the pages host; the app's host only sends visitors there.
   const away = (c: Context) => !!pagesOrigin() && !onPagesHost(c);

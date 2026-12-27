@@ -3328,6 +3328,8 @@ export const ja: Record<string, string> = {
   "An independent workspace requires the bot's Linux computer.": "独立したワークスペースには、ボットの Linux コンピューターが必要です。",
   "Choose the original project clone first.": "まず元のプロジェクトのクローンを選んでください。",
   "The source clone does not point at the configured repository.": "元のクローンが設定されたリポジトリを指していません。",
+  "Review a prepared workspace after stopping its task.": "タスクを停止してから、準備済みの作業領域を確認してください。",
+  "The workspace changed or could not be compared. No review was recorded.": "作業領域が変更されたか、比較できませんでした。確認結果は記録されていません。",
   "The independent clone could not be prepared. Existing files were not removed.": "独立したクローンを準備できませんでした。既存のファイルは削除されていません。",
   "The task changed while preparing its clone. The new files were kept; no task was switched.": "クローンの準備中にタスクが変更されました。新しいファイルは残してあり、タスクの切り替えは行っていません。",
   "This delivery branch is already reserved by another task. Choose another branch.": "この納品ブランチはすでに別のタスクが予約しています。別のブランチを選んでください。",

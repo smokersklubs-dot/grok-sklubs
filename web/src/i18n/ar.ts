@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: PartialDict = {
+  "creation.sourceZip": "حزمة ZIP للمصدر",
+  "creation.sourceZipNote": "ملفات هذه النسخة المحفوظة فقط. لم تُبنَ أو تُوقَّع أو تُنشر. راجع الملفات قبل مشاركتها.",
+  "creation.sourceZipUnavailable": "بعض الملفات المصدرية مفقودة أو غير متاحة أو غير مدعومة. لم يُصدَّر شيء.",
+  "creation.sourceZipLarge": "حزمة الملفات المصدرية كبيرة جدًا.",
+  "creation.sourceZipBusy": "تجري عملية تصدير أخرى. أعد المحاولة.",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "الهاتف",
   "tel.intro": "قواعد وقائمة عدم الاتصال وسجلّ مشتركة بين كل بوتاتك للمكالمات والرسائل القصيرة و WhatsApp Business. تُربط الأرقام نفسها بوتًا بوتًا: إعدادات البوت ← القنوات. كل مكالمة أو رسالة إلى شخص آخر تطلب موافقتك أولًا؛ تفوترك Twilio و Meta مباشرة.",
@@ -8630,6 +8635,9 @@ export const ar: PartialDict = {
   "board.pr.workspace.prepare": "تحضير مساحة عمل Git مستقلة",
   "board.pr.workspace.preparing": "جارٍ تحضير مساحة عمل Git…",
   "board.pr.workspace.ready": "مساحة عمل Git مستقلة:",
+  "board.pr.workspace.commits": "{n} عمليات حفظ منذ الأساس",
+  "board.pr.workspace.testsNotRun": "لم تُشغّل هذه المقارنة اختبارات. التغييرات غير المحفوظة لا تظهر في الفرق.",
+  "board.pr.workspace.noCommittedDiff": "لا توجد اختلافات محفوظة عن هذا الأساس.",
   "board.pr.account": "حساب GitHub",
   "board.pr.more": "إعدادات أخرى",
   "board.pr.base": "الفرع الهدف",
