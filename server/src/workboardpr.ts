@@ -45,10 +45,11 @@ import { inLibrary, openLibraryFile, resolveInWorkspace, botPathOf, workspaceOf,
 import { verifyOpenedUnder, type HeldFolder } from "./heldfolder.js";
 import { linuxExec } from "./linux.js";
 import { workspaceIdentity, workspaceCanPrepare, workspaceBaseReceipt, WORKSPACE_SCRIPT } from "./competitor/native-workspace.js";
+import { parseWorkspaceReview, REVIEW_LIMIT, WORKSPACE_REVIEW_SCRIPT } from "./competitor/native-workspace-review.js";
 import { programAvailable } from "./programs.js";
 import { bots, clip, now, rows, users } from "./store.js";
 import { dt } from "./workboardpri18n.js";
-import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase } from "./workboardtypes.js";
+import { DELIVERY_PHASES, type BoardDelivery, type DeliveryPhase, type WorkspaceReview } from "./workboardtypes.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS board_pr (
   task_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, repo TEXT NOT NULL, folder TEXT NOT NULL,
@@ -216,6 +217,37 @@ export async function prepareDeliveryWorkspace(userId: string, taskId: string): 
     });
     return deliveryView(taskId)!;
   } finally { preparing.delete(taskId); }
+}
+
+// Read-only comparison uses the exact receipt and bot computer, never the server's Git execution.
+const reviewing = new Set<string>();
+// Same dependency seam as the existing PR delivery tests: the real values always use Linux bots.
+export const workspaceReviewRuntime={offered:independentWorkspaceOffered,exec:linuxExec};
+const canReviewWorkspace = (t: TaskLite) => !armedOf(t.id) && !["running", "delivering"].includes(t.state) && !workspacePreparing(t.id);
+export async function reviewDeliveryWorkspace(userId: string, taskId: string): Promise<WorkspaceReview> {
+  const task=ownedTask(userId,taskId), d=prRow(taskId);
+  const receipt=d?.user_id===userId ? preparedWorkspace(d) : null;
+  if (!d || !receipt || !task.bot_id || !canReviewWorkspace(task) || !workspaceReviewRuntime.offered() || suspended(userId) || reviewing.has(userId))
+    throw new DeliveryError(409, "Review a prepared workspace after stopping its task.");
+  const bot=bots.byId(task.bot_id);
+  if (!bot || bot.userId!==userId || bot.kind!=="agent") throw new DeliveryError(404, "That bot does not exist.");
+  reviewing.add(userId);
+  try {
+    const dir=projectDir(bot.id,d.folder);
+    const cfg=await localConfig(dir);
+    if (!sameRemote(cfg["remote.origin.url"]??"",d.repo)) throw new DeliveryError(400, "The source clone does not point at the configured repository.");
+    const r=await workspaceReviewRuntime.exec(bot.id,userId,workspaceOf(bot.id),
+      ["sh","-c",WORKSPACE_REVIEW_SCRIPT,"sh","/root/files/"+d.folder,receipt.baseCommit,d.branch],45,{maxBytes:REVIEW_LIMIT+4096});
+    const result=r.code===0 && !r.timedOut ? parseWorkspaceReview(r.stdout,{baseCommit:receipt.baseCommit,branch:d.branch},now()) : null;
+    const fresh=ownedTask(userId,taskId), current=prRow(taskId);
+    // Never return a result for a switched task or changed delivery.
+    if (!current || current.user_id!==userId || current.updated_at!==d.updated_at || fresh.bot_id!==bot.id ||
+        current.repo!==d.repo || current.folder!==d.folder || current.branch!==d.branch ||
+        bots.byId(bot.id)?.userId!==userId || suspended(userId) ||
+        preparedWorkspace(current)?.baseCommit!==receipt.baseCommit || !canReviewWorkspace(fresh) || !result)
+      throw new DeliveryError(409, "The workspace changed or could not be compared. No review was recorded.");
+    return result;
+  } finally { reviewing.delete(userId); }
 }
 
 // ── Hooks to the board (workboard.ts registers them; no import back) ─────────────────────────────────────────────

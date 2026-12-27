@@ -153,7 +153,7 @@ test("internal references: found in commit messages and stripped from what Sklub
 
 test("isolation and input: another account's card is missing (404) before any check; bad input refused in words", async () => {
   const t = (await call("a", "POST", "/board/tasks", { title: "Isolée", botId: botA.id })).json.task.id;
-  for (const [m, u] of [["PUT", ""], ["DELETE", ""], ["POST", "/approve"], ["POST", "/decline"], ["POST", "/retry"], ["POST", "/workspace"]] as const)
+  for (const [m, u] of [["PUT", ""], ["DELETE", ""], ["POST", "/approve"], ["POST", "/decline"], ["POST", "/retry"], ["POST", "/workspace"], ["POST", "/workspace/review"]] as const)
     assert.equal((await call("b", m, `/board/tasks/${t}/delivery${u}`, {})).status, 404, `${m} ${u}`);
   assert.equal((await call("a", "PUT", `/board/tasks/${t}/delivery`, { repo: "pas un dépôt", folder: "x", connectorId: "conn_gh" })).status, 400);
   const r = await call("a", "PUT", `/board/tasks/${t}/delivery`, { repo: "acme/site", folder: "../hors", connectorId: "conn_gh" });
@@ -477,4 +477,49 @@ test("independent workspace badge needs a task-bound receipt, not a crafted fold
   assert.equal((await call("a","PUT",`/board/tasks/${t}/delivery`,{repo:"acme/site",folder:"different",connectorId:"conn_gh",branch:"sklubot/task-example"})).status,200);
   assert.equal((await view(t)).delivery.workspace,null);
   assert.equal(q.get("SELECT task_id FROM board_pr_workspaces WHERE task_id=?",t),undefined);
+});
+
+test("owner's review action refuses an unprepared workspace and never changes the task", async () => {
+  const t=await newTask("Review without receipt","projets/unprepared");
+  const before=await view(t);
+  const r=await call("a","POST",`/board/tasks/${t}/delivery/workspace/review`);
+  assert.equal(r.status,409);
+  assert.deepEqual((await view(t)).delivery,before.delivery);
+  assert.equal(task(t).state,before.state);
+  assert.equal((await call("b","POST",`/board/tasks/${t}/delivery/workspace/review`)).status,404);
+});
+
+test("authenticated board review returns a real local Git comparison through the injected Linux runner",async()=>{
+  const t=await newTask("Review prepared clone","projets/review-base");
+  const own=q.get<{user_id:string;bot_id:string}>("SELECT user_id,bot_id FROM board_tasks WHERE id=?",t)!;
+  const folder="developer-workspaces/review-fixture",branch="sklubot/task-review",dir=resolveInWorkspace(botA.id,folder);
+  mkdirSync(path.dirname(dir),{recursive:true});g(WORK,"clone",BARE,dir);
+  const base=g(dir,"rev-parse","HEAD");g(dir,"checkout","-b",branch);
+  appendFileSync(path.join(dir,"index.html"),"<p>Review proof</p>\n");
+  g(dir,"add",".");g(dir,"-c","user.name=Studio Bot","-c","user.email=studio@example.com","commit","-m","review change");
+  const head=g(dir,"rev-parse","HEAD"),before=g(dir,"status","--porcelain");
+  assert.equal((await call("a","PUT",`/board/tasks/${t}/delivery`,{repo:"acme/site",folder,connectorId:"conn_gh",branch})).status,200);
+  // Fixture substitutes only the computer boundary. Real Hono, owner/auth, SQLite receipt, Git and parser remain in use.
+  q.run("INSERT INTO board_pr_workspaces VALUES (?,?,?,?,?,?,?)",t,own.user_id,own.bot_id,"acme/site",folder,branch,base);
+  const old=pr.workspaceReviewRuntime;
+  const originalOffered=old.offered,originalExec=old.exec;
+  try{
+    old.offered=()=>true;
+    old.exec=async(bot,user,ws,args)=>{
+      assert.equal(bot,own.bot_id);assert.equal(user,own.user_id);
+      assert.equal(args[4],"/root/files/"+folder);assert.equal(args[5],base);assert.equal(args[6],branch);
+      const local=[...args];local[4]=dir;
+      const stdout=execFileSync(local[0],local.slice(1),{encoding:"utf8",stdio:["ignore","pipe","pipe"]});
+      return {code:0,stdout,raw:Buffer.from(stdout),stderr:"",timedOut:false};
+    };
+    const r=await call("a","POST",`/board/tasks/${t}/delivery/workspace/review`);
+    assert.equal(r.status,200,JSON.stringify(r.json));assert.equal(r.json.review.headCommit,head);
+    assert.equal(r.json.review.baseCommit,base);assert.equal(r.json.review.tests,"not_run");
+    assert.match(r.json.review.diff,/Review proof/);assert.equal(g(dir,"status","--porcelain"),before);
+    assert.equal((await call("b","POST",`/board/tasks/${t}/delivery/workspace/review`)).status,404);
+    // A changed identity while Git is running invalidates the response.
+    const real=old.exec;
+    old.exec=async(...args)=>{const result=await real(...args);q.run("UPDATE board_tasks SET bot_id=NULL WHERE id=?",t);return result;};
+    assert.equal((await call("a","POST",`/board/tasks/${t}/delivery/workspace/review`)).status,409);
+  }finally{old.offered=originalOffered;old.exec=originalExec;}
 });

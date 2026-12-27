@@ -1,5 +1,7 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
+  "Review a prepared workspace after stopping its task.": "Revisa un espacio preparado después de detener su tarea.",
+  "The workspace changed or could not be compared. No review was recorded.": "El espacio cambió o no pudo compararse. No se registró ninguna revisión.",
   "Job does not exist.": "La tarea no existe.",
   "Select Claude Code, Codex or OpenCode.": "Selecciona Claude Code, Codex u OpenCode.",
   "Select an authorized SSH profile.": "Selecciona un perfil SSH autorizado.",

@@ -74,6 +74,11 @@ export interface BoardTask {
 /** L175, T16 « Livrer par demande d'intégration » (workboardpr.ts). */
 export const DELIVERY_PHASES = ["idle", "approval", "pushing", "open", "merged", "closed", "refused"] as const;
 export type DeliveryPhase = (typeof DELIVERY_PHASES)[number];
+/** Read-only snapshot of committed changes against the prepared base. No code/tests executed. */
+export interface WorkspaceReview {
+  baseCommit: string; headCommit: string; branch: string; commits: number; dirty: boolean;
+  diff: string; checkedAt: number; tests: "not_run";
+}
 export interface BoardDelivery {
   repo: string;
   /** The project's clone, inside the bot's files. */
