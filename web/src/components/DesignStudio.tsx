@@ -18,6 +18,9 @@ import { DesignBrand, DesignExport, DesignGenerate, DesignLibrary, DesignNew, Mi
 import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
 import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magiclayers";
 import { snapGraphic } from "../lib/creative-graphics/snap";
+import { prepareDesignHandoff,type HandoffDesign } from "../lib/designProjectHandoff";
+import type { ProjectHandoff } from "../../../server/src/clientshared/projecthandoff";
+import { designHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 import { useDesignSync, type SyncStatus } from "../lib/creative-graphics/useDesignSync";
 import "./DesignStudio.css";
 
@@ -41,20 +44,43 @@ function PlacedImage({ layer, common, onError }: { layer: Layer; common: Record<
   return <KImage {...common} image={img} width={layer.width} height={layer.height} crop={img ? cropPixels(layer.crop,img.width,img.height) : undefined} />;
 }
 
-export function DesignStudio({ onClose }: { onClose: () => void }) {
+export function DesignStudio({ onClose,handoff }: { onClose: () => void;handoff?:ProjectHandoff }) {
   const account = useStore((s) => s.user?.id);
   if (!account && !import.meta.env.DEV) return null;
   // Reset the canvas, undo history and pending timers together when the account changes.
-  return <AccountDesignStudio key={account} account={account} onClose={onClose} />;
+  return handoff?<DesignHandoffGate key={account+":"+handoff.projectId+":"+JSON.stringify(handoff.version)} account={account} onClose={onClose} project={handoff}/>:<AccountDesignStudio key={account} account={account} onClose={onClose} />;
 }
 
-function AccountDesignStudio({ account, onClose }: { account: string | undefined; onClose: () => void }) {
+function DesignHandoffGate({account,onClose,project}:{account:string|undefined;onClose:()=>void;project:ProjectHandoff}){
+ const locale=useLocale(),words=designHandoffWords(locale),t=useT();
+ const [result,setResult]=useState<Awaited<ReturnType<typeof prepareDesignHandoff>>|null>(null);
+ useEffect(()=>{
+  let active=true;
+  const owner=()=>useStore.getState().user?.id;
+  const {api}=createDesignApi(account);
+  const read=(id:string)=>api<{design:HandoffDesign}>("GET","/designs/"+encodeURIComponent(id));
+  const latest=async()=>{
+   const r=await api<{designs:{id:string}[]}>("GET","/designs");
+   const id=r.designs?.[0]?.id;return id?read(id):null;
+  };
+  if(account!==project.ownerId){setResult({kind:"obsolete"});return;}
+  void prepareDesignHandoff(project,owner,read,()=>localStorage.getItem("sklubot.offline.v1.canvix.user."+account),latest).then(r=>{if(active&&owner()===account)setResult(r);});
+  return()=>{active=false;};
+ },[account,project]);
+ if(result?.kind==="ready"&&account===project.ownerId)return <AccountDesignStudio account={account} onClose={onClose} initial={result.design}/>;
+ return <Modal title={t("cvx.sklubsDesignStudio")} onClose={onClose} size="xl" className="ds-modal">
+  <p role="status">{!result?t("cvx.status.loading"):result.kind==="draft"?words.draft:result.kind==="changed"?words.changed:words.unavailable}</p>
+  <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+ </Modal>;
+}
+function AccountDesignStudio({ account, onClose,initial }: { account: string | undefined; onClose: () => void;initial?:HandoffDesign }) {
   // Logout clears the offline namespace. Never assign the old, ownerless draft to a signed-in user.
   const draftKey = account ? `sklubot.offline.v1.canvix.user.${account}` : "sklubot.offline.v1.canvix.gallery";
   const { api, aiGenerate, aiStatus, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand } = useMemo(() => createDesignApi(account), [account]);
   const t = useT(), locale=useLocale();
   const localized=locale==="fr"?{mask:"Masque de détourage",maskHint:"Importe un masque PNG/WebP transparent aux dimensions de la source. Il conserve l’image d’origine ; le détourage automatique n’est pas déclenché.",removeMask:"Rétablir le fond",saveFirst:"Enregistre ou exporte le document actuel avant d’ouvrir un nouveau projet."}:locale==="zh"?{mask:"透明蒙版",maskHint:"导入与源图片同尺寸的透明 PNG/WebP 蒙版。保留源图片，不会自动分割主体。",removeMask:"恢复背景",saveFirst:"保存或导出当前项目后再导入新项目。"}:{mask:"Background mask",maskHint:"Import a transparent PNG/WebP matte matching the image dimensions. The original remains intact; no automatic segmentation runs.",removeMask:"Restore background",saveFirst:"Save or export the current design before importing another project."};
   const [h, setH] = useState<History>(() => {
+    if(initial)return history(initial.doc);
     try { const raw = localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
     return history(createDoc(1080, 1080, "var(--bot-blanc-perle)"));
   });
@@ -77,7 +103,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     if (!st || st.width() < 8 || getPage(hr.current.present,pgR.current).layers.some(l=>l.type==="image"&&l.visible&&!(st.findOne("#"+l.id) as Konva.Image|undefined)?.image())) return undefined;
     try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
   }, []);
-  const sync = useDesignSync(doc, load, api, getThumb);
+  const sync = useDesignSync(doc, load, api, getThumb,initial);
   const syncRef=useRef(sync);syncRef.current=sync;
   const active=useRef(true);useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
   const [portraitConfigured,setPortraitConfigured]=useState(false),[portraitBusy,setPortraitBusy]=useState(false);

@@ -5,7 +5,7 @@ import { t as tr } from "../../i18n";
 import { createDoc, type GraphicDoc } from "./document";
 
 export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; pages?: number; thumb?: boolean; kind?: "design" | "template"; updatedAt: number; /** Companions the owner allowed on this design. */ bots?: string[]; /** "owner" or "bot:<id>": who made the last change. */ updatedBy?: string }
-interface Full extends DesignInfo { doc: GraphicDoc }
+export interface Full extends DesignInfo { doc: GraphicDoc }
 /** local: nothing on the server yet · saving · saved · conflict: someone saved a newer version · offline: the server did not answer */
 export type SyncStatus = "loading" | "local" | "saving" | "saved" | "conflict" | "offline";
 const DELAY = 1200, POLL = 8000;
@@ -18,15 +18,15 @@ const asFull = (v: unknown): Full | null => { const d = (v as { design?: Full } 
  * stays the fallback, so the editor never loses work when the server is unreachable. A save carries the version it was
  * based on; if the server answers 409 the user chooses — take the server's version, or keep theirs as a copy.
  */
-export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, api: DesignRequest, getThumb?: () => string | undefined) {
+export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, api: DesignRequest, getThumb?: () => string | undefined, initial?: Full) {
   const [list, setList] = useState<DesignInfo[]>([]);
-  const [status, setStatus] = useState<SyncStatus>("loading");
-  const [title, setTitleState] = useState("");
-  const cur = useRef<{ id: string; version: number } | null>(null);
-  const [version, setVersion] = useState(0), [templates, setTemplates] = useState<DesignInfo[]>([]);
+  const [status, setStatus] = useState<SyncStatus>(initial?"saved":"loading");
+  const [title, setTitleState] = useState(initial?.title??"");
+  const cur = useRef<{ id: string; version: number } | null>(initial?{id:initial.id,version:initial.version}:null);
+  const [version, setVersion] = useState(initial?.version??0), [templates, setTemplates] = useState<DesignInfo[]>([]);
   const thumbRef = useRef(getThumb); thumbRef.current = getThumb;
-  const baseline = useRef<GraphicDoc | null>(null); // the document last loaded or saved: nothing to send while it is the one shown
-  const titleSent = useRef("");
+  const baseline = useRef<GraphicDoc | null>(initial?.doc??null); // the document last loaded or saved: nothing to send while it is the one shown
+  const titleSent = useRef(initial?.title??"");
   const chain = useRef<Promise<void>>(Promise.resolve()), pendingSaves=useRef(0);
   const accountChanged = useRef(false);
   const alive = useRef(true), docRef = useRef(doc), titleRef = useRef(title);
@@ -46,6 +46,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, 
 
   // First load: the most recent design, if any. Otherwise the local draft stays and is uploaded at the first change.
   useEffect(() => {
+    if(initial){void refresh();return;}
     let off = false;
     (async () => {
       try {
@@ -57,7 +58,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, 
       } catch { if (!off) setStatus("offline"); }
     })();
     return () => { off = true; };
-  }, [api, open]);
+  }, [api, open, initial, refresh]);
 
   // A companion (or another tab) may change the design while it is open here. If nothing is waiting to be saved from this
   // screen, quietly follow the server's newer version; if there is, leave it: the next save will show the conflict choice.

@@ -21,7 +21,7 @@ import { radius, useTheme } from "../theme";
 import { SecretInput, useBusy } from "./cardKit";
 import { ConnectSheet } from "./ConnectSheet";
 import { Icon } from "./Icon";
-import { socialHandoffWords,videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
+import { socialHandoffWords,videoHandoffWords,designHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 import { Button, Chip, ErrorNote } from "./ui";
 
 type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
@@ -592,8 +592,8 @@ function ProjectHandoff({card}: {card:Of<"project_handoff">}) {
   const t = useT();
   const {c}=useTheme();
   const owner=useStore(s=>s.user?.id);
-  const words=card.project.studio==="video"?videoHandoffWords(t.locale):socialHandoffWords(t.locale);
-  if (!["social","video"].includes(card.project.studio) || card.project.ownerId !== owner) return null;
+  const words=card.project.studio==="design"?designHandoffWords(t.locale):card.project.studio==="video"?videoHandoffWords(t.locale):socialHandoffWords(t.locale);
+  if (!["social","video","design"].includes(card.project.studio) || card.project.ownerId !== owner) return null;
   return <Shell><Head icon="tasks" title={words.saved}/><Text style={{color:c.text2}}>{words.webOnly}</Text></Shell>;
 }
 

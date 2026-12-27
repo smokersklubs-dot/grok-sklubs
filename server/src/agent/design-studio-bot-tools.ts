@@ -3,6 +3,7 @@ import { FONTS, getPage, pageCount } from "../clientshared/graphicdoc.js";
 import { RateWindow } from "../hardening.js";
 import { botCreateDesign, botEditDesign, botListDesigns, botReadDesign, getBrand, GraphicDocError, MAX_BOT_COMMANDS, type GraphicDocFull, type BrandKit } from "../graphicdocs.js";
 import { reviewGraphic } from "../graphic-retouch.js";
+import { offerDesignHandoff } from "../design-handoff.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
 /**
@@ -58,7 +59,7 @@ export const designStudioBotTools: BuiltinTool[] = [
     spec: { name: "canvix_create", description: "Create a new empty graphic design in the owner's Design Studio. You get access to it automatically. Page size in pixels (default 1080x1080; story 1080x1920; landscape 1920x1080). Colours are brand tokens such as var(--bot-bleu-nuit) or #rrggbb.", inputSchema: { type: "object", properties: { title: str, width: int, height: int, background: str }, additionalProperties: false } },
     activity: "writing", group: "pages", label: "Creating a design",
     gate: () => ({ key: "canvix_create", title: "Allow {bot} to create a new design in your Design Studio?", reason: "Create an editable design", source: "Design Studio", vars: {} }),
-    async run(a, c) { return guarded(c, () => ({ content: JSON.stringify(view(botCreateDesign(c.user.id, c.bot.id, a), getBrand(c.user.id))), summary: "Design created" })); },
+    async run(a, c) { return guarded(c, () => { const saved=botCreateDesign(c.user.id,c.bot.id,a); offerDesignHandoff(c,saved); return {content:JSON.stringify(view(saved,getBrand(c.user.id))),summary:"Design created"}; }); },
   },
   {
     spec: {
@@ -68,6 +69,6 @@ export const designStudioBotTools: BuiltinTool[] = [
       inputSchema: { type: "object", properties: { id: str, expectedVersion: int, retouch: { type: "object", properties: { page: int, layerIds: { type: "array", minItems: 1, maxItems: 30, items: str } }, required: ["page", "layerIds"], additionalProperties: false }, commands: { type: "array", items: { type: "object" } } }, required: ["id", "expectedVersion", "commands"], additionalProperties: false },
     },
     activity: "writing", group: "pages", label: "Editing a design",
-    async run(a, c) { return guarded(c, () => ({ content: JSON.stringify(view(botEditDesign(c.user.id, c.bot.id, String(a.id), a.expectedVersion, a.commands, a.retouch), getBrand(c.user.id))), summary: "Design updated" })); },
+    async run(a, c) { return guarded(c, () => { const saved=botEditDesign(c.user.id,c.bot.id,String(a.id),a.expectedVersion,a.commands,a.retouch); offerDesignHandoff(c,saved); return {content:JSON.stringify(view(saved,getBrand(c.user.id))),summary:"Design updated"}; }); },
   },
 ];
