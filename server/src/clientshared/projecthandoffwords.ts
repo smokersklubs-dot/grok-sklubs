@@ -1,0 +1,77 @@
+import type { Locale } from "./locales";
+const TEXT: Record<Locale, readonly [string,string,string,string,string]> = {
+  "fr": [
+    "Brouillon enregistré",
+    "Ouvrir dans Social Studio",
+    "Ce brouillon a changé. Retrouve sa version actuelle dans Social Studio.",
+    "Ce brouillon n’est plus disponible.",
+    "Ce brouillon est disponible dans Social Studio sur le web."
+  ],
+  "en": [
+    "Draft saved",
+    "Open in Social Studio",
+    "This draft has changed. Find its current version in Social Studio.",
+    "This draft is no longer available.",
+    "This draft is available in Social Studio on the web."
+  ],
+  "es": [
+    "Borrador guardado",
+    "Abrir en Social Studio",
+    "El borrador ha cambiado. Consulta la versión actual en Social Studio.",
+    "El borrador ya no está disponible.",
+    "El borrador está disponible en Social Studio en la web."
+  ],
+  "de": [
+    "Entwurf gespeichert",
+    "In Social Studio öffnen",
+    "Dieser Entwurf wurde geändert. Die aktuelle Version findest du in Social Studio.",
+    "Dieser Entwurf ist nicht mehr verfügbar.",
+    "Dieser Entwurf ist in Social Studio im Web verfügbar."
+  ],
+  "it": [
+    "Bozza salvata",
+    "Apri in Social Studio",
+    "La bozza è cambiata. Trova la versione attuale in Social Studio.",
+    "Questa bozza non è più disponibile.",
+    "Questa bozza è disponibile in Social Studio sul web."
+  ],
+  "pt": [
+    "Rascunho guardado",
+    "Abrir no Social Studio",
+    "O rascunho foi alterado. Encontra a versão atual no Social Studio.",
+    "Este rascunho já não está disponível.",
+    "Este rascunho está disponível no Social Studio na web."
+  ],
+  "zh": [
+    "草稿已保存",
+    "在 Social Studio 中打开",
+    "此草稿已更改。请在 Social Studio 中查看当前版本。",
+    "此草稿已不可用。",
+    "可在网页版 Social Studio 中查看此草稿。"
+  ],
+  "ja": [
+    "下書きを保存しました",
+    "Social Studio で開く",
+    "下書きが変更されました。Social Studio で最新の版を確認してください。",
+    "この下書きは利用できません。",
+    "この下書きはウェブ版 Social Studio で確認できます。"
+  ],
+  "ar": [
+    "تم حفظ المسودة",
+    "فتح في Social Studio",
+    "تغيرت المسودة. يمكنك العثور على نسختها الحالية في Social Studio.",
+    "هذه المسودة لم تعد متاحة.",
+    "هذه المسودة متاحة في Social Studio على الويب."
+  ],
+  "hi": [
+    "मसौदा सहेजा गया",
+    "Social Studio में खोलें",
+    "यह मसौदा बदल गया है। इसका मौजूदा संस्करण Social Studio में देखें।",
+    "यह मसौदा अब उपलब्ध नहीं है।",
+    "यह मसौदा वेब पर Social Studio में उपलब्ध है।"
+  ]
+};
+export function socialHandoffWords(locale: Locale) {
+  const [saved,open,changed,unavailable,webOnly] = TEXT[locale] ?? TEXT.en;
+  return {saved,open,changed,unavailable,webOnly};
+}
