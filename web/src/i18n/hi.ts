@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: PartialDict = {
+  "creation.sourceZip": "सोर्स ZIP",
+  "creation.sourceZipNote": "केवल इस सहेजे गए संस्करण की फ़ाइलें। बिल्ड, हस्ताक्षर या प्रकाशन नहीं हुआ है। साझा करने से पहले फ़ाइलें जाँचें।",
+  "creation.sourceZipUnavailable": "कुछ सोर्स फ़ाइलें गायब हैं, उपलब्ध नहीं हैं या समर्थित नहीं हैं। कुछ भी निर्यात नहीं हुआ।",
+  "creation.sourceZipLarge": "सोर्स पैकेज बहुत बड़ा है।",
+  "creation.sourceZipBusy": "दूसरा निर्यात चल रहा है। फिर कोशिश करें।",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "टेलीफ़ोनी",
   "tel.intro": "कॉल, SMS और WhatsApp Business के लिए आपके सभी बॉट्स के साझा नियम, कॉल न करने की सूची और लॉग। नंबर ख़ुद हर बॉट पर अलग से जुड़ते हैं: बॉट की सेटिंग्स → चैनल। किसी और को हर कॉल या संदेश से पहले आपसे पूछा जाता है; Twilio और Meta आपसे सीधे बिल लेते हैं।",

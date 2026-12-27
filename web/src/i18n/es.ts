@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** Textos en español (tuteo, como el francés). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: PartialDict = {
+  "creation.sourceZip": "ZIP del código fuente",
+  "creation.sourceZipNote": "Solo los archivos de esta versión guardada. No compilada, firmada ni publicada. Revisa los archivos antes de compartirlos.",
+  "creation.sourceZipUnavailable": "Faltan archivos de origen, no están disponibles o no son compatibles. No se exportó nada.",
+  "creation.sourceZipLarge": "El paquete de código fuente es demasiado grande.",
+  "creation.sourceZipBusy": "Hay otra exportación en curso. Vuelve a intentarlo.",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "Telefonía",
   "tel.intro": "Reglas, lista de exclusión y registro comunes a todos tus bots para llamadas, SMS y WhatsApp Business. Los números se conectan bot a bot: Ajustes del bot → Canales. Cada llamada o mensaje a otra persona te pide permiso antes; Twilio y Meta te facturan directamente.",
