@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import { createDesign, designThumb, duplicateDesign, getBrand, getDesign, GraphicDocError, listDesigns, listVersions, readVersion, removeDesign, restoreVersion, saveBrand, saveDesign, setDesignBots } from "./graphicdocs.js";
 import { fail } from "./routeinput.js";
-import { registerPortraitMattingRoutes } from "./portrait-matting-routes.js";
+import { registerPortraitMattingRoutes, registerObjectCutoutRoutes } from "./portrait-matting-routes.js";
 import type { UserRecord } from "./store.js";
 
 type E = { Variables: { user: UserRecord } };
@@ -17,6 +17,7 @@ export function registerGraphicDocRoutes(api: Hono<E>) {
     }
   };
   registerPortraitMattingRoutes(api, getDesign);
+  registerObjectCutoutRoutes(api, getDesign);
   api.get("/designs", (c) => c.json({ designs: listDesigns(uid(c), c.req.query("kind") === "template" ? "template" : "design") }));
   // Brand kit (before /designs/:id so "brand" is never read as a design id).
   api.get("/designs/brand", (c) => c.json({ brand: getBrand(uid(c)) }));
