@@ -33,13 +33,13 @@ export function useNativeDictation(bot: Bot, onText: (text: string, lang: string
   const userId=useStore(s=>s.user?.id);
   const client=useStore(s=>s.client);
   const inCall=useCall(s=>!!s.call);
-  const listening=useListen(s=>!!s.key);
+  const listening=useListen(s=>s.status==="loading" || s.status==="playing");
   useEffect(()=>{setState("idle");return ()=>{const d=current.current;current.current=null;d?.cancel();};},[bot.id,userId,client]);
   const start=()=>{
     if(current.current)return;
     const native=voiceNative;
     if(!callsAvailable || !native){callbacks.current.onError(t("composer.dictationUnavailable"));return;}
-    if(useCall.getState().call || useListen.getState().key){callbacks.current.onError(t("composer.dictationBusy"));return;}
+    if(useCall.getState().call || (useListen.getState().status==="loading" || useListen.getState().status==="playing")){callbacks.current.onError(t("composer.dictationBusy"));return;}
     const store=useStore.getState();
     const account=store.user?.id, api=store.client, origin=store.origin;
     const lang=recognitionLang(bot.voice,getLocale());
@@ -47,7 +47,7 @@ export function useNativeDictation(bot: Bot, onText: (text: string, lang: string
       const s=useStore.getState(),b=s.bots[bot.id];
       return !!account && s.user?.id===account && s.boot==="ready" && !!api?.hasSession &&
         s.client===api && s.origin===origin && (!s.openBotId || s.openBotId===bot.id) &&
-        !!b && (!b.access || b.access.canTalk) && !useCall.getState().call && !useListen.getState().key;
+        !!b && (!b.access || b.access.canTalk) && !useCall.getState().call && !(useListen.getState().status==="loading" || useListen.getState().status==="playing");
     };
     if(!active() || !api){callbacks.current.onError(t("composer.dictationUnavailable"));return;}
     let cleanup=()=>{};

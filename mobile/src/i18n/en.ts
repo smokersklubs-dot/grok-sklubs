@@ -2,6 +2,7 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "call.playbackFailed": "Audio could not be played. Restart the call.",
   "composer.dictation": "Dictate",
   "composer.dictationStop": "Finish dictation",
   "composer.dictationRecording": "Speak, then finish dictation.",

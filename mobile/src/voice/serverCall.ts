@@ -9,6 +9,7 @@
  * No React, no native code here: unit-tested with fakes.
  */
 import { fromBase64, toBase64 } from "../lib/screen";
+import { nextNativePlaybackId } from "./playbackIds";
 import { parseVisemeTrack, visemeAt, type Viseme, type VisemeTrack } from "../../../server/src/clientshared/companionVisemes";
 import { SPEECH_STALE_MS } from "../../../server/src/clientshared/companionSpeechMotion";
 import { cutLast, handshakeStatus, reconnectDelay, withAssistantSentence, withFinal, withPartial, type CallLine } from "./text";
@@ -33,6 +34,7 @@ export interface AudioPort {
   setVolume(v: number): void;
   onPcm(fn: (data: string, level: number) => void): () => void;
   onPlayed(fn: (id: number) => void): () => void;
+  onPlaybackFailed?(fn: (id: number) => void): () => void;
   onPlaybackLevel?(fn: (id: number, level: number, positionMs?: number) => void): () => void;
 }
 
@@ -51,15 +53,13 @@ export interface ServerCallDeps {
   lines(fn: (l: CallLine[]) => CallLine[]): void;
   toast(message: string): void;
   /** Why it failed, in the user's words: "unavailable" (no voice service: the app may fall back), "ended", "session". */
-  failed(reason: "unavailable" | "ended" | "session"): void;
+  failed(reason: "unavailable" | "ended" | "session" | "playback"): void;
   muted(): boolean;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
 }
 
 const OPEN = 1;
-// Native bridge IDs must not be reused across reconnects or calls (late queued events).
-let nextPlaybackId = 0;
 
 export class ServerCall {
   private ws: WsLike | null = null;
@@ -92,6 +92,7 @@ export class ServerCall {
     if (!this.d.audio.startCapture()) return false;
     this.offs.push(this.d.audio.onPcm((data, level) => this.onPcm(data, level)));
     this.offs.push(this.d.audio.onPlayed((id) => this.onPlayed(id)));
+    if (this.d.audio.onPlaybackFailed) this.offs.push(this.d.audio.onPlaybackFailed(id => this.onPlaybackFailed(id)));
     if (this.d.audio.onPlaybackLevel) {
       this.offs.push(this.d.audio.onPlaybackLevel((id, level, positionMs) => this.onOutput(id, level, positionMs)));
     }
@@ -190,6 +191,16 @@ export class ServerCall {
     if (!this.playing.size) this.resetOutput();
   }
 
+  private onPlaybackFailed(id: number) {
+    if (this.closed || !this.playing.has(id) || this.d.active?.() === false) return;
+    const ws = this.ws;
+    this.ws = null;
+    this.finish(); // stops the device and invalidates queued callbacks
+    // Close releases all server playback credit; no "played" is emitted for sound that was not heard.
+    try { ws?.close(4009, "audio-playback-failed"); } catch { /* socket already closed */ }
+    this.d.failed("playback");
+  }
+
   private onMessage(data: unknown) {
     if (this.closed || this.d.active?.() === false) return;
     if (typeof data !== "string") {
@@ -199,11 +210,12 @@ export class ServerCall {
       if (!head || this.unconfirmed || this.suspended || !(data instanceof ArrayBuffer)) return;
       // Only caption the first chunk, once its audio has actually arrived.
       if (head.text.trim()) this.d.lines((l) => withAssistantSentence(l, head.text));
-      const nativeId = this.d.audio.onPlaybackLevel ? ++nextPlaybackId : head.id;
+      const nativeId = this.d.audio.onPlaybackLevel || this.d.audio.onPlaybackFailed ? nextNativePlaybackId() : head.id;
       this.playing.set(nativeId, head.id);
       if (head.track) this.visemes.set(nativeId, head.track);
       this.d.patch({ speaking: true });
-      this.d.audio.play(nativeId, toBase64(new Uint8Array(data)));
+      try { this.d.audio.play(nativeId, toBase64(new Uint8Array(data))); }
+      catch { this.onPlaybackFailed(nativeId); }
       return;
     }
     let m: Record<string, unknown>;
@@ -310,8 +322,8 @@ export class ServerCall {
     this.retryTimer = null;
     for (const off of this.offs) off();
     this.offs = [];
-    this.d.audio.stopCapture();
-    this.d.audio.stopPlayback();
+    try { this.d.audio.stopCapture(); } catch { /* device already gone */ }
+    try { this.d.audio.stopPlayback(); } catch { /* device already gone */ }
   }
 
   /** Hang up: "bye", a normal close, nothing more is sent or played. */

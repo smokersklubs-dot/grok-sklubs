@@ -26,7 +26,7 @@ class FakeWs implements WsLike {
   json() { return this.sent.filter((s): s is string => typeof s === "string").map((s) => JSON.parse(s)); }
 }
 
-function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false) {
+function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false, failureEvents = false) {
   const sockets: FakeWs[] = [];
   const state: CallPatch = {};
   let lines: CallLine[] = [];
@@ -37,6 +37,8 @@ function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false) {
     play(id: number, b: string) { this.played.push([id, b]); }, stopPlayback() { this.stops++; }, setVolume(v: number) { this.volume = v; },
     onPcm(fn: (d: string, l: number) => void) { this.pcm = fn; return () => { this.pcm = null; }; },
     onPlayed(fn: (id: number) => void) { this.done = fn; return () => { this.done = null; }; },
+    fail: null as null | ((id: number) => void),
+    onPlaybackFailed: failureEvents ? (fn: (id: number) => void) => { audio.fail=fn; return () => { audio.fail=null; }; } : undefined,
     output: null as null | ((id: number, level: number, positionMs?: number) => void),
     onPlaybackLevel: meter ? (fn: (id: number, level: number, positionMs?: number) => void) => {
       audio.output = fn; return () => { audio.output = null; };
@@ -61,6 +63,28 @@ function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false) {
 }
 
 describe("server voice call (same protocol as the web)", () => {
+  it("fails an active native playback without sending played; old interrupted failure is ignored", () => {
+    const s = serverSetup({}, true, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    const chunk = (id: number) => {
+      ws.msg({ type: "audio", id, text: "" });
+      ws.msg(new Uint8Array([1]).buffer);
+      return s.audio.played.at(-1)![0];
+    };
+    const a=chunk(1); s.call.bargeIn(); ws.msg({type:"barge_in"});
+    const b=chunk(2);
+    s.audio.fail!(a); expect(s.failures).toEqual([]);
+    s.audio.fail!(b);
+    expect(s.failures).toEqual(["playback"]);
+    expect(ws.closedWith).toBe(4009);
+    expect(ws.json().some(m=>m.type==="played")).toBe(false);
+    expect(s.audio.capturing).toBe(false);
+    expect(s.audio.fail).toBeNull();
+  });
+
+
   it("keeps transport open for PCM but waits for the optional capture receipt before showing listening", () => {
     const s = serverSetup();
     s.call.start();

@@ -57,11 +57,14 @@ export function listenReply(botId: string, seq: number, text: string, voice: Bot
     play: (id, b64) => native.play(id, b64),
     stopPlayback: () => native.stopPlayback(),
     onPlayed: (fn) => { const s = native.addListener("onPlayed", (e) => fn(e.id)); return () => s.remove(); },
+    onPlaybackFailed: native.playbackFailureAvailable === true
+      ? fn => { const s = native.addListener("onPlaybackFailed", e => fn(e.id)); return () => s.remove(); } : undefined,
     speak: (id, text) => native.speak(id, text, lang, voice?.rate && voice.rate > 0 ? voice.rate : 1),
     stopSpeaking: () => native.stopSpeaking(),
     onTts: (fn) => { const s = native.addListener("onTts", (e) => fn(e.type, e.id)); return () => s.remove(); },
     set: (p) => { if (current === l) useListen.setState({ key, ...p }); },
     done: () => { if (current === l) { current = null; useListen.setState({ key: null, status: "idle", part: 0, parts: 0 }); releaseAudio(); } },
+    failed: () => { if (current === l) { current = null; releaseAudio(); } },
   }, text);
   current = l;
   void l.start();

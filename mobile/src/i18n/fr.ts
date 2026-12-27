@@ -1,5 +1,6 @@
 /** Textes français (tutoiement), repris de l'appli web quand le même sens existe (web/src/i18n/fr.ts). */
 export const fr = {
+  "call.playbackFailed": "Le son n’a pas pu être lu. Relance l’appel.",
   "composer.dictation": "Dicter",
   "composer.dictationStop": "Terminer la dictée",
   "composer.dictationRecording": "Parle, puis termine la dictée.",
