@@ -7,6 +7,7 @@ import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { NETWORKS } from "./social-registry.js";
 import { createSocialDraft, social, socialStatus } from "./social-service.js";
 import { SocialError, type PostInput } from "./social-store.js";
+import { offerSocialHandoff } from "./social-handoff.js";
 
 const by = (c: ToolContext) => `agent:${c.bot.id}`;
 const owner = (c: ToolContext) => c.bot.userId;
@@ -47,14 +48,14 @@ export const socialAgentTools: BuiltinTool[] = [
     spec: { name: "social_draft_create", description: "Write a social post as a DRAFT in Social Studio (one variant per account if needed). Never publishes: the owner approves in Social Studio.", inputSchema: { type: "object", properties: postProps, required: ["text"] } },
     activity: "writing", label: "Rédiger une publication", audited: true,
     run: async (a, c) => {
-      try { const p = createSocialDraft(owner(c), input(a), by(c)); return { content: JSON.stringify(brief(p)), summary: `Brouillon ${p.title || p.text.slice(0, 40)}` }; } catch (e) { return err(e); }
+      try { const p = createSocialDraft(owner(c), input(a), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)), summary: `Brouillon ${p.title || p.text.slice(0, 40)}` }; } catch (e) { return err(e); }
     },
   },
   {
     spec: { name: "social_draft_revise", description: "Revise a draft (text, variants, accounts, time). Any change revokes a pending or given approval: the owner approves again.", inputSchema: { type: "object", properties: { postId: { type: "string" }, expectedRevision: { type: "number" }, ...postProps }, required: ["postId", "expectedRevision"] } },
     activity: "writing", label: "Réviser une publication", audited: true,
     run: async (a, c) => {
-      try { const p = social.posts.update(owner(c), String(a.postId), Number(a.expectedRevision), input(a), by(c)); return { content: JSON.stringify(brief(p)) }; } catch (e) { return err(e); }
+      try { const p = social.posts.update(owner(c), String(a.postId), Number(a.expectedRevision), input(a), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)) }; } catch (e) { return err(e); }
     },
   },
   {
