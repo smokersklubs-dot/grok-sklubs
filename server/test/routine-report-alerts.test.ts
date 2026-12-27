@@ -11,6 +11,42 @@ const { saysNothingNew } = await import("../src/agent/routineframe.js");
 // A quiet source never implies the owner has nothing to do. Test the production classifier directly.
 const cases: [string, boolean][] = [
   [
+    "Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucune modification depuis la dernière vérification.",
+    true
+  ],
+  [
+    "I cannot verify the connection. However, after consulting the last recorded state, no change was recorded.",
+    true
+  ],
+  [
+    "Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucune modification. Attention : disque plein.",
+    false
+  ],
+  [
+    "Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucun changement. Merci de confirmer le BAT.",
+    false
+  ],
+  [
+    "Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucun changement. L'ordinateur vient de passer hors ligne.",
+    false
+  ],
+  [
+    "Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucun changement. Peux-tu vérifier ?",
+    false
+  ],
+  [
+    "Je ne peux pas vérifier la connexion. Aucun changement dans le dernier état enregistré. Cependant, le fournisseur ne livre plus.",
+    false
+  ],
+  [
+    "Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, le fournisseur ne livre plus.",
+    false
+  ],
+  [
+    "Aucun changement. Cependant, en consultant le dernier état enregistré, le fournisseur ne livre plus.",
+    false
+  ],
+  [
     "Aucun changement côté messagerie. Merci de valider le BAT avant 16 h.",
     false
   ],

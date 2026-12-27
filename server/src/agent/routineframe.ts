@@ -73,7 +73,17 @@ export function saysNothingNew(text: string): boolean {
   if (!t) return text.trim().length > 0;
   // Negative-only approval summaries are not requests. Avoid suppressing real work in all other cases.
   const actionText = t.replace(/(?<!\p{L})(?:rien à (?:valider|confirmer|signer|régler|envoyer)|nothing to (?:approve|confirm|sign))(?!\p{L})/gu, "");
-  if (OWNER_ACTION.test(actionText) || SOMETHING.test(t) || NEW_EVENT.test(t)) return false;
+  // A contrast introducing only an old source is not itself news: “However, after consulting the last recorded state…”.
+  // Require the failed check before that transition and both recorded-state and no-change evidence after it.
+  // Keep the entire report for owner actions and new events, and keep every other exception marker (even a second “however”).
+  const sourceTransition = /(?<!\p{L})(?:cependant|however),?\s+(?:en consultant|after consulting)(?!\p{L})/iu.exec(t);
+  const transitionIsHistorical = sourceTransition && UNVERIFIABLE.test(t.slice(0, sourceTransition.index)) &&
+    RECORDED_STATE.test(t.slice(sourceTransition.index + sourceTransition[0].length)) &&
+    NO_CHANGE.test(t.slice(sourceTransition.index + sourceTransition[0].length));
+  const exceptionText = transitionIsHistorical
+    ? t.slice(0, sourceTransition.index) + " " + t.slice(sourceTransition.index + sourceTransition[0].length)
+    : t;
+  if (OWNER_ACTION.test(actionText) || SOMETHING.test(exceptionText) || NEW_EVENT.test(t)) return false;
   t = t.replace(NOT_CONFIRMED_LINE, " ").replace(/\s+/g, " ").trim();
   if (!t) return true;
   if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;
