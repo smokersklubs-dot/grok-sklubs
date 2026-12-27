@@ -98,10 +98,32 @@ Le service `sklubot-preprod` lit les 164 fichiers du build en priorité. Le volu
 
 Pour restaurer le volume, partir des paquets de distribution vérifiés et extraire dans un espace privé vide les deux tailles des 173 compagnons absents du build. Conserver les chemins `anim/{96,256}/<identifiant>-<humeur>.webp`. Pour cette version, la somme SHA-256 du manifeste trié est `4a9429fce55d6784fc76ee0a5b296d47d0b6f89136d79fac677253b976903725`. Chaque ligne contient la somme hexadécimale d’un fichier, deux espaces, le chemin commençant par `web/public/companions/anim/` et un saut de ligne LF. Trier les chemins par octets. Vérifier avant installation, sans modifier les dessins, les couleurs ou les quatre variantes du build.
 
+### Restaurer depuis les cinq paquets de distribution
+
+Sur l’hôte de recette, placer les cinq ZIP de distribution et `LIVE01-runtime-integrity.json` dans un dossier privé hors dépôt. Utiliser Python 3.9 ou plus récent. La destination doit être nouvelle, dans un répertoire privé existant. L’extraction vérifie les empreintes du manifeste, des ZIP et de chaque WebP, puis relit le résultat avec les fichiers de la version courante. Elle ne modifie ni le dépôt ni un volume actif. Les 164 boucles fournies avec la version gardent la priorité.
+
+```bash
+python3 -B scripts/companions/stage_fin03_runtime.py --packs /srv/fin03/paquets --staging /srv/fin03/candidat
+python3 -B scripts/companions/stage_fin03_runtime.py --verify /srv/fin03/candidat/companions/anim
+node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --extra-animations=/srv/fin03/candidat/companions/anim
+```
+
+Sauvegarder et vérifier l’ancien volume avant toute bascule. Seul le contenu de `candidat/companions` va à la racine du volume de recette. Le dossier `anim` doit être directement à cette racine et lisible par le serveur. Conserver les archives et les reçus hors de ce volume. Après copie, relancer `--verify` sur le dossier `anim` réellement monté. En cas d’écart, conserver le volume précédent et suspendre la bascule. Pour revenir en arrière, restaurer ensemble la version et le volume de recette précédents.
+
+Le reçu de l’outil des 40 archives originales distingue les archives relues (`r2_custody_verified`) des clés canoniques relues après envoi (`r2_upload_complete`). Une clé à plat peut fournir une sauvegarde exploitable. Le lecteur R2 du serveur demande une clé incluant l’empreinte. Une sauvegarde seule ne prouve donc pas la lecture par les clients.
+
+### Contrôler le catalogue servi
+
 Depuis la racine du dépôt, contrôler le build et son complément avec la commande suivante.
 
 ```bash
 node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --extra-animations=/chemin/prive/anim
+```
+
+Sur une copie du commit candidat avec les dépendances installées, utiliser `--companions` pour contrôler les dix groupes d’identifiants et décoder quatre échantillons. Pour la réception complète, `--companions=full` vérifie aussi l’empreinte cumulée des 5 700 fichiers aux URL versionnées. Le transfert représente environ 817 Mo et ne démarre que si le commit du serveur correspond à la référence attendue. Une erreur HTTP, une boucle absente ou une empreinte différente bloque ce contrôle.
+
+```bash
+node --experimental-strip-types scripts/release-check.mjs https://sklubot-preprod.sklubs.fr --ref HEAD --companions=full --strict
 ```
 
 L'audit exige 177 paires de portraits, 2 832 paires de boucles et 18 paires de bonus. Le test serveur contrôle aussi la priorité du build et la revalidation HTTP. Après déploiement, vérifier le commit via `/api/health`, puis chaque groupe de 18 identifiants au plus via `/companions/animations.json?ids=…`. Télécharger les deux tailles de chaque humeur sur le service de recette. Les 5 700 chemins de cette version représentent 816 938 800 octets. Pour le manifeste calculé avec les chemins HTTP commençant par `/companions/anim/`, la somme attendue est `0c48ad57f4a6b2ebce8989ab614c9eb1e4283bf5b54621653411900fe744c1cb`.

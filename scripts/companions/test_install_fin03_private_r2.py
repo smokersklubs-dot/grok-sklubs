@@ -57,6 +57,27 @@ class RestoreTests(unittest.TestCase):
             self.assertEqual((status, key), ("already_verified", KEYS[1]))
             self.assertTrue(all(c.args[0].get_method() == "GET" for c in fetch.call_args_list))
 
+    def test_receipt_distinguishes_custody_from_canonical_upload_and_playback(self):
+        keys = [fin03.archive_keys(i, "fin03-original-test", SHA) for i in range(1, 41)]
+        rows = [{"key": canonical, "verified_r2_key": flat} for canonical, flat in keys]
+        summary = fin03.r2_summary(rows, upload=True)
+        self.assertTrue(summary["r2_custody_verified"])
+        self.assertFalse(summary["r2_upload_complete"])
+        self.assertEqual(summary["r2_flat_only_count"], 40)
+        self.assertEqual(summary["r2_canonical_count"], 0)
+        self.assertFalse(summary["playback_verified"])
+        for row in rows:
+            row["verified_r2_key"] = row["key"]
+        self.assertTrue(fin03.r2_summary(rows, upload=True)["r2_upload_complete"])
+        self.assertFalse(fin03.r2_summary(rows, upload=True)["playback_verified"])
+        self.assertFalse(fin03.r2_summary(rows, upload=False)["r2_upload_complete"])
+        self.assertFalse(fin03.r2_summary(rows[:-1] + rows[:1], upload=True)["r2_custody_verified"])
+        rows[0]["verified_r2_key"] = None
+        summary = fin03.r2_summary(rows, upload=False)
+        self.assertFalse(summary["r2_custody_verified"])
+        self.assertEqual(summary["r2_flat_only_count"], 0)
+        self.assertEqual(summary["r2_canonical_count"], 39)
+
     def test_reject_invalid_archive_name(self):
         with self.assertRaises(ValueError):
             fin03.archive_keys(42, "../unsafe", SHA)

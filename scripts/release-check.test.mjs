@@ -135,3 +135,107 @@ test("commercial gate fails closed on degraded health, HTTP, no downloads or dis
     assert.equal(rs.HSTS, "FAIL", header);
   }
 });
+
+test("--companions checks every official mood in batches, then decodes four public samples", async () => {
+  const { COMPANION_IDS } = await import("../server/src/companions.ts");
+  assert.deepEqual(parseArgs(["--companions", "https://bots.example.fr/", "--ref", "HEAD"]), {
+    url: "https://bots.example.fr", ref: "HEAD", companions: true,
+  });
+  const calls = [];
+  const result = await companionCheck(({ url, init }) => { calls.push({ url, init }); });
+  assert.equal(result.state, "PASS", result.detail);
+  assert.match(result.detail, /4 samples out of 5,700 expected files/);
+  assert.equal(calls.length, 14);
+  for (const { url, init } of calls) {
+    assert.equal(url.origin, "http://localhost:1");
+    assert.equal(init.redirect, "manual");
+    assert.ok(init.signal instanceof AbortSignal);
+  }
+  const batches = calls.slice(0, 10).map(({ url }) => url.searchParams.get("ids").split(","));
+  assert.ok(batches.every(ids => ids.length <= 18));
+  assert.deepEqual(batches.flat(), [...COMPANION_IDS]);
+  assert.deepEqual(calls.slice(-4).map(({ url }) => url.pathname), [
+    "/companions/anim/96/coeur-menthe-talk_happy.webp", "/companions/anim/256/coeur-menthe-talk_happy.webp",
+    "/companions/anim/96/boule-menthe-talk.webp", "/companions/anim/256/boule-menthe-talk.webp",
+  ]);
+});
+
+test("full verification does not start a large transfer on an unexpected version", async () => {
+  const fallback = site();
+  let touched = false;
+  const rows = await runChecks("http://localhost:1", {
+    expected: "a".repeat(40), companions: "full",
+    fetchImpl: (url) => {
+      if (new URL(url).pathname.startsWith("/companions/")) touched = true;
+      return fallback(url);
+    },
+  });
+  assert.equal(touched, false);
+  assert.equal(states(rows).companions, "FAIL");
+});
+
+test("full verification also reads versioned files outside the four samples and refuses missing artwork", async () => {
+  const { COMPANION_LOOP_VERSION } = await import("../server/src/clientshared/companionAnimation.ts");
+  assert.equal(parseArgs(["https://example.org", "--companions=full"]).companions, "full");
+  const result = await companionCheck(({ url, bytes }) => {
+    if (bytes && url.pathname.includes("/256/anneau-bleu-ciel-dizzy.webp") &&
+        url.searchParams.get("v") === COMPANION_LOOP_VERSION) return new Response(null, {status:404});
+  }, "full");
+  assert.equal(result.state, "FAIL");
+  assert.match(result.detail, /anneau-bleu-ciel-dizzy.*404/);
+});
+
+async function companionCheck(override, companions = true) {
+  const { ANIMATED_COMPANIONS } = await import("../server/src/clientshared/companionAnimation.ts");
+  const { readFileSync } = await import("node:fs");
+  const fallback = site();
+  const fetchImpl = async (address, init) => {
+    const url = new URL(address);
+    if (!url.pathname.startsWith("/companions/")) return fallback(address);
+    if (url.pathname === "/companions/animations.json") {
+      const index = Object.fromEntries(url.searchParams.get("ids").split(",").map(id => [id, [...ANIMATED_COMPANIONS[id]]]));
+      return override({ url, init, index }) ?? Response.json(index);
+    }
+    const px = url.pathname.split("/")[3];
+    // Real bundled bytes exercise the decoder even on a runner without the optional volume.
+    const bytes = readFileSync(new URL(`../web/public/companions/anim/${px}/coeur-menthe-talk_happy.webp`, import.meta.url));
+    return override({ url, init, bytes }) ?? new Response(bytes, { headers: { "content-type": "image/webp" } });
+  };
+  const rows = await runChecks("http://localhost:1", { expected: SHA, companions, fetchImpl });
+  return rows.find(row => row.name === "companions");
+}
+
+test("missing, duplicate, extra or substituted companion moods fail, including the bonus set", async () => {
+  for (const [id, change] of [
+    ["boule-menthe", (i, id) => { delete i[id]; }],
+    ["boule-menthe", (i, id) => { i[id] = []; }],
+    ["boule-menthe", (i, id) => { i[id][1] = i[id][0]; }],
+    ["boule-menthe", (i, id) => { i[id][1] = "unknown"; }],
+    ["boule-menthe", (i, id) => { i[id].push("extra"); }],
+    ["coeur-menthe", (i, id) => { i[id] = i[id].filter(m => m !== "talk_happy"); }],
+  ]) {
+    const result = await companionCheck(({ index }) => {
+      if (index && id in index) change(index, id);
+    });
+    assert.equal(result.state, "FAIL", result.detail);
+  }
+});
+
+test("index failure or an unavailable, invalid or incorrectly sized WebP fails even without --strict", async () => {
+  let wrongSize;
+  for (const failure of [
+    ({ index }) => index && Response.redirect("https://other.invalid/"),
+    ({ index }) => index && new Response(" ".repeat(65537), { headers: { "content-type": "application/json" } }),
+    ({ index }) => index && new Response("<html>", { headers: { "content-type": "application/json" } }),
+    ({ bytes }) => bytes && new Response("missing", { status: 404 }),
+    ({ bytes }) => bytes && new Response(bytes, { headers: { "content-type": "text/html" } }),
+    ({ bytes }) => bytes && new Response(bytes.subarray(0, 24), { headers: { "content-type": "image/webp" } }),
+    ({ bytes, url }) => bytes && url.pathname.includes("/256/") && new Response(wrongSize, { headers: { "content-type": "image/webp" } }),
+  ]) {
+    const result = await companionCheck(arg => {
+      if (arg.url.pathname.includes("/96/")) wrongSize = arg.bytes;
+      return failure(arg) || undefined;
+    });
+    assert.equal(result.state, "FAIL", result.detail);
+  }
+});

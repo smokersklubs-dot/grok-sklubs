@@ -137,6 +137,19 @@ def stage(z, root, coverage):
                 f.write(data)
         coverage.setdefault(cid, {}).setdefault(mood, set()).add(px)
 
+def r2_summary(results, upload):
+    """Verified custody can include flat keys. The live R2 reader only knows SHA-keyed ZIPs."""
+    canonical = {r["key"] for r in results if r["verified_r2_key"] == r["key"]}
+    flat = {r["key"] for r in results
+            if r["verified_r2_key"] == "originals/fin03/" + r["key"].rsplit("/", 1)[-1]}
+    return {
+        "r2_canonical_count": len(canonical),
+        "r2_flat_only_count": len(flat),
+        "r2_custody_verified": len(results) == 40 and len(canonical | flat) == 40,
+        "r2_upload_complete": upload and len(results) == len(canonical) == 40,
+        "playback_verified": False,
+    }
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--archives", type=Path, required=True)
@@ -213,15 +226,18 @@ def main():
             f.write(json.dumps(results[-1]) + "\n")
             f.flush()
             os.fsync(f.fileno())
-        print(status, a["key"], flush=True)
+        print(status, actual_key or a["path"].name, flush=True)
     report = {"scope":"177 official originals; FIN03 staging only", "production_approved":False,
-              "r2_upload_complete": args.upload and len(results) == 40,
+              **r2_summary(results, args.upload),
               "manifest_path": "assembly-proof/companionAnimation.ts",
               "archive_results":results, "animation_coverage":{cid:sorted(m) for cid,m in sorted(coverage.items())}}
     receipt = args.staging / "fin03-install-receipt.json"
     tmp = receipt.with_suffix(".tmp")
     tmp.write_text(json.dumps(report, indent=2))
     os.replace(tmp, receipt)
+    if report["r2_flat_only_count"]:
+        print("Flat-only originals cannot be served directly by the R2 reader. "
+              "Use the verified companions/anim mirror and check playback separately.", file=sys.stderr)
     print("177 companions staged; no runtime activation. Receipt:", receipt)
 
 if __name__ == "__main__":
