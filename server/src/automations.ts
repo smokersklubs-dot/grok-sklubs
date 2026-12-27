@@ -26,6 +26,7 @@ import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "./st
 import { wt } from "./worki18n.js";
 import { pinDataRoutine,runDataRoutine,executeDataRoutine } from "./workflow-routine-runtime.js";
 import { writeApprovals } from "./workflow-write-approvals.js";
+import { claimTerminalDispatch,currentTarget,finishTerminalDispatch,recoverTerminalClaims,terminalEventExists,terminalType,type TerminalEvent } from "./routine-terminal-outbox.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS routine_automation (
   routine_id TEXT PRIMARY KEY REFERENCES routines(id) ON DELETE CASCADE, mode TEXT NOT NULL DEFAULT 'ai', target TEXT NOT NULL DEFAULT '',
@@ -116,7 +117,7 @@ export function setRoutineAutomation(userId: string, routineId: string, o: { mod
 /** Workflow runs keep the existing native run id as a durable link. Only a terminal workflow receipt may
  * close the linked native run, and the conditional finish emits native listeners at most once. */
 function reconcileLinkedRun(ownerId:string,nativeRunId:string,note?:string,receiptStatus?:string):boolean {
-  const links=q.all<{workflow_id:string;status:string;error:string;routine_id:string}>(`SELECT w.id AS workflow_id,w.status,w.error,x.routine_id
+  const links=q.all<{workflow_id:string;status:string;error:string;routine_id:string;source:string}>(`SELECT w.id AS workflow_id,w.status,w.error,x.routine_id,w.source
     FROM workflow_runs w JOIN routine_runs x ON x.id=w.routine_run_id
     JOIN routines r ON r.id=x.routine_id JOIN bots b ON b.id=r.bot_id
     WHERE w.routine_run_id=? AND w.owner_id=? AND b.user_id=w.owner_id`,nativeRunId,ownerId);
@@ -124,8 +125,9 @@ function reconcileLinkedRun(ownerId:string,nativeRunId:string,note?:string,recei
   const first=links[0]!;
   // The actual persisted status wins over a stale note returned before an approval was answered.
   if(receiptStatus!==first.status)note=undefined;
+  const durableAutomation={causedByTrigger:links.some(link=>link.source==="event")};
   if(links.length!==1){
-    runs.finish(nativeRunId,"error","Ambiguous linked workflow executions; verify before retrying.",()=>routines.failed(first.routine_id),{onlyRunning:true,leftToOwner:true});
+    runs.finish(nativeRunId,"error","Ambiguous linked workflow executions; verify before retrying.",()=>routines.failed(first.routine_id),{onlyRunning:true,leftToOwner:true,durableAutomation});
     return true;
   }
   if(first.status==="running"||first.status==="awaiting_approval"){
@@ -134,11 +136,11 @@ function reconcileLinkedRun(ownerId:string,nativeRunId:string,note?:string,recei
     return true;
   }
   if(first.status==="ok"){
-    runs.finish(nativeRunId,"done",note??("Workflow run "+first.workflow_id+" completed."),()=>routines.succeeded(first.routine_id),{onlyRunning:true});
+    runs.finish(nativeRunId,"done",note??("Workflow run "+first.workflow_id+" completed."),()=>routines.succeeded(first.routine_id),{onlyRunning:true,durableAutomation});
   }else if(first.status==="error"){
     // The failed graph may already have sent something. Never use native routine auto-retry for it.
     runs.finish(nativeRunId,"error",clip(note??("Workflow run "+first.workflow_id+" failed: "+first.error),300),
-      ()=>routines.failed(first.routine_id),{onlyRunning:true,leftToOwner:true});
+      ()=>routines.failed(first.routine_id),{onlyRunning:true,leftToOwner:true,durableAutomation});
   }
   return true;
 }
@@ -156,6 +158,7 @@ export function reconcileWorkflowRoutineRuns():void {
     JOIN routine_runs x ON x.id=w.routine_run_id AND x.status='running'
     JOIN routines r ON r.id=x.routine_id JOIN bots b ON b.id=r.bot_id AND b.user_id=w.owner_id`);
   for(const link of links)reconcileLinkedRun(link.owner_id,link.native_id);
+  void dispatchTerminalEvents().catch(e=>console.error("[routine terminal dispatch]",e));
 }
 /**
  * Called by the scheduler (fireRoutine) once a run was started: a routine without AI does its action here and the run
@@ -168,18 +171,19 @@ export function runWithoutAi(r: RoutineRecord, runId: string, payload?: unknown)
   if (!bot) { runs.finish(runId, "error", "its bot is gone"); return true; }
   if(a.mode==="workflow"){
     const current=routines.owned(bot.userId,r.id);
+    const durableAutomation={causedByTrigger:triggerStarted.has(r.id)};
     // Always use the structured workflow receipt, not a string that happens to say "waiting".
     const execution=current?.enabled?executeDataRoutine(current,bot,a.target,{payload,runId,source:triggerStarted.has(r.id)?"event":r.trigger==="webhook"?"webhook":"schedule"}):Promise.reject(Error("Workflow routine unavailable."));
     void execution.then(result=>{
       if(result.run){
         if(!reconcileLinkedRun(bot.userId,runId,result.note,result.run.status))
-          runs.finish(runId,"error","Workflow receipt unavailable; verify before retrying.",()=>routines.failed(r.id),{onlyRunning:true,leftToOwner:true});
+          runs.finish(runId,"error","Workflow receipt unavailable; verify before retrying.",()=>routines.failed(r.id),{onlyRunning:true,leftToOwner:true,durableAutomation});
         return;
       }
-      runs.finish(runId,"done",result.note,()=>routines.succeeded(r.id),{onlyRunning:true});
+      runs.finish(runId,"done",result.note,()=>routines.succeeded(r.id),{onlyRunning:true,durableAutomation});
     },err=>{
       if(!reconcileLinkedRun(bot.userId,runId))
-        runs.finish(runId,"error",clip((err as Error).message||"?",300),()=>routines.failed(r.id),{onlyRunning:true,leftToOwner:true});
+        runs.finish(runId,"error",clip((err as Error).message||"?",300),()=>routines.failed(r.id),{onlyRunning:true,leftToOwner:true,durableAutomation});
     }).finally(()=>emit(bot.userId,{type:"routines",botId:bot.id}));
     return true;
   }
@@ -191,7 +195,7 @@ export function runWithoutAi(r: RoutineRecord, runId: string, payload?: unknown)
 }
 
 /** One action, done without a model turn. Returns a short note for the run log. */
-async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; event?: InternalEvent; fromTrigger?: boolean; payload?: unknown; runId?: string }): Promise<string> {
+async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; event?: InternalEvent; fromTrigger?: boolean; payload?: unknown; runId?: string; dispatchKey?: string }): Promise<string> {
   const loc = users.localeOf(bot.userId);
   switch (mode) {
     case "workflow": {
@@ -202,7 +206,7 @@ async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, targe
     }
     case "flow": { const run = startReplay(bot.userId, target, ctx.event || ctx.fromTrigger ? "trigger" : "routine"); return `flow run ${run.id} started`; }
     case "webhook": {
-      const ok = queueAutomationEvent(bot, target, `auto:${newId("k")}`, { source: ctx.event ? "trigger" : "routine", label: ctx.label, ...(ctx.event ? { event: ctx.event.type, subject: ctx.event.subjectId, about: ctx.event.label, data: ctx.event.data ?? {} } : {}) });
+      const ok = queueAutomationEvent(bot, target, ctx.dispatchKey??`auto:${newId("k")}`, { source: ctx.event ? "trigger" : "routine", label: ctx.label, ...(ctx.event ? { event: ctx.event.type, subject: ctx.event.subjectId, about: ctx.event.label, data: ctx.event.data ?? {} } : {}) });
       if (!ok) throw new Error("the webhook is gone or switched off");
       return "webhook queued";
     }
@@ -236,6 +240,12 @@ onRunEnded((r, status, note, runId) => {
   const n = triggerStarted.get(r.id) ?? 0;
   if (n) { if (n > 1) triggerStarted.set(r.id, n - 1); else triggerStarted.delete(r.id); }
   if (status === "skipped") return; // let go or stopped by its owner: nothing follows from it
+  // The workflow terminal state and its intended targets were persisted atomically in runs.finish.
+  // Never run the ordinary in-memory chain here as well.
+  if(terminalEventExists(runId)){
+    void dispatchTerminalEvents().catch(e=>console.error("[routine terminal dispatch]",e));
+    return;
+  }
   const owner = bots.byId(r.botId)?.userId;
   if (!owner) return;
   // The event carries the run's result (its full last words when known): « routine réussie → webhook » sends it on.
@@ -274,26 +284,75 @@ export const triggers = {
   },
 };
 
-async function fire(t: EventTrigger, e: InternalEvent): Promise<string> {
+async function fire(t: EventTrigger, e: InternalEvent, dispatchKey?:string): Promise<string> {
   const bot = t.botId ? bots.owned(e.userId, t.botId) : null;
   let note: string;
   try {
     if (!bot) throw new Error("its bot is gone");
-    note = await doAction(bot, t.action, t.target, { label: e.label, event: { ...e, cause: "trigger" } });
+    note = await doAction(bot, t.action, t.target, { label: e.label, event: { ...e, cause: "trigger" }, dispatchKey });
   } catch (err) { note = `failed: ${clip((err as Error).message || "?", 200)}`; }
-  q.run("UPDATE event_triggers SET fired = fired + 1, last_fired_at = ?, last_note = ? WHERE id = ?", now(), clip(note, 300), t.id);
+  q.run("UPDATE event_triggers SET fired = fired + 1, last_fired_at = ?, last_note = ? WHERE id = ? AND user_id = ?", now(), clip(note, 300), t.id,e.userId);
   return note;
 }
 
 /** The listener: only the account's own enabled triggers, never for an event an automation caused. */
 export function onEvent(e: InternalEvent) {
-  if (e.cause === "trigger" || !e.userId) return;
+  if (e.cause === "trigger" || e.durableTerminalRunId || !e.userId) return;
   const list = q.all<any>("SELECT * FROM event_triggers WHERE user_id = ? AND event = ? AND enabled = 1", e.userId, e.type).map(toTrigger);
   for (const t of list) {
     if (t.subject && t.subject !== e.subjectId) continue;
     void fire(t, e);
   }
 }
+function observedTerminal(e:TerminalEvent):InternalEvent{
+ return {type:terminalType(e),userId:e.owner_id,botId:e.bot_id,subjectId:e.routine_id,label:e.label,
+  data:{runId:e.run_id,result:e.note},durableTerminalRunId:e.run_id,...(e.caused_by_trigger?{cause:"trigger" as const}:{})};
+}
+
+let terminalDispatching=false;
+/** The ledger admits existing actions once; it is not another workflow engine. A claimed action interrupted by a
+ * crash is uncertain, not an instruction to repeat an external effect. */
+export async function dispatchTerminalEvents():Promise<number>{
+ if(terminalDispatching)return 0;
+ terminalDispatching=true;
+ let processed=0;
+ try{
+  for(;processed<100;processed++){
+   const d=claimTerminalDispatch();
+   if(!d)break;
+   try{
+    if(!currentTarget(d)){finishTerminalDispatch(d,"cancelled","Source or target is no longer authorized.");continue;}
+    const e=observedTerminal(d.event);
+    if(d.kind==="event"){
+     // Normal automation listeners skip this observer event; each automation action has its own durable claim.
+     emitInternal(e);
+     finishTerminalDispatch(d,"admitted","Terminal event recorded.");
+    }else if(d.kind==="chain"){
+     const {fireRoutine}=await import("./scheduler.js");
+     // Revalidate after the only async boundary and before handing anything to the native scheduler.
+     if(!currentTarget(d)){finishTerminalDispatch(d,"cancelled","Chained routine changed or was disabled.");continue;}
+     const child=routines.owned(d.event.owner_id,d.target_id);
+     if(!child?.enabled){finishTerminalDispatch(d,"cancelled","Chained routine unavailable.");continue;}
+     const result=fireRoutine(child,undefined,{keep:true,note:`[Chained: starts after the routine “${clip(d.event.label,80)}” ${e.type==="routine.run_ok"?"succeeded":"ended"}.]`});
+     finishTerminalDispatch(d,result==="fired"||result==="held"?"admitted":"cancelled","Native scheduler: "+result);
+    }else{
+     const t=q.get<any>("SELECT * FROM event_triggers WHERE id=? AND user_id=? AND enabled=1",d.target_id,d.event.owner_id);
+     if(!t||!currentTarget(d)){finishTerminalDispatch(d,"cancelled","Event trigger changed or was disabled.");continue;}
+     // Stable receipt key is also used by the existing signed webhook outbox, if that is the configured action.
+     const note=await fire(toTrigger(t),e,`terminal:${d.run_id}:${d.target_id}`);
+     finishTerminalDispatch(d,note.startsWith("failed:")?"failed":"admitted",note.startsWith("failed:")?"Trigger failed; check its log.":"Native trigger admitted.");
+    }
+   }catch{
+    // An action could have already started. Do not retry from here or on restart.
+    finishTerminalDispatch(d,"uncertain","Dispatch interrupted. Verify the destination before retrying.");
+   }
+  }
+  return processed;
+ }finally{terminalDispatching=false;}
+}
+// Module boot: preserve pending rows, but never blindly repeat a claim from an interrupted process.
+for(const claim of recoverTerminalClaims())audit(claim.owner_id,"routine","Workflow completion dispatch interrupted: "+claim.kind+"; verify the destination before retrying.");
+
 onInternalEvent(onEvent);
 
 export { INTERNAL_EVENTS };
