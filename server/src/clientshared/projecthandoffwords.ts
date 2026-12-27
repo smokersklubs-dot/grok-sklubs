@@ -80,5 +80,17 @@ export function socialHandoffWords(locale: Locale) {
 export function videoHandoffWords(locale:Locale){
  const word=(v:string)=>v.replaceAll("Social Studio",locale==="fr"?"Studio Vidéo":"Video Studio");
  const w=socialHandoffWords(locale);
- return {saved:word(w.saved),open:word(w.open),changed:word(w.changed),unavailable:word(w.unavailable),webOnly:word(w.webOnly)};
+ const busy:Record<Locale,string>={
+ fr:"Termine l’enregistrement ou l’action en cours avant d’ouvrir ce montage.",
+ en:"Finish the recording or current action before opening this montage.",
+ es:"Termina la grabación o la acción actual antes de abrir este montaje.",
+ de:"Beende zuerst die Aufnahme oder den aktuellen Vorgang.",
+ it:"Termina la registrazione o l’azione in corso prima di aprire il montaggio.",
+ pt:"Termina a gravação ou a ação atual antes de abrir a montagem.",
+ zh:"请先结束录制或当前操作，再打开此剪辑。",
+ ja:"録画または現在の操作を終えてから、この編集を開いてください。",
+ ar:"أنه التسجيل أو الإجراء الحالي قبل فتح هذا المونتاج.",
+ hi:"इस मोंटाज को खोलने से पहले रिकॉर्डिंग या मौजूदा काम पूरा करें।",
+ };
+ return {saved:word(w.saved),open:word(w.open),changed:word(w.changed),unavailable:word(w.unavailable),webOnly:word(w.webOnly),busy:busy[locale]??busy.en};
 }

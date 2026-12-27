@@ -20,7 +20,8 @@ export function ProjectHandoffCardView({card}: {card:ProjectHandoffCard}) {
     loading.current = true; setBusy(true); setError("");
     try {
       const result = await (card.project.studio==="video"?openVideoHandoff(card.project):openSocialHandoff(card.project));
-      if (result === "changed") setError(words.changed);
+      if(result==="busy")setError(videoHandoffWords(locale).busy);
+      else if (result === "changed") setError(words.changed);
       else if (result !== "ready" && result !== "obsolete") setError(words.unavailable);
     } finally { loading.current = false; setBusy(false); }
   };

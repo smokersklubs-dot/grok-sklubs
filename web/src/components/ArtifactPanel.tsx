@@ -210,6 +210,7 @@ function ArtifactPanelContent({
             </>
           ) : version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json") ? (
             <StudioEditor
+              artifactToken={token}
               bot={project.botId}
               name={project.name}
               preview={version.preview}

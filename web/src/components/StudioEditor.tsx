@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t as tr } from "../i18n";
+import { registerArtifactChangeGuard } from "../lib/reactArtifact";
+import { createVideoLeaveGuard,registerVideoActivity } from "../lib/videoLeaveGuard";
 import { apiUpload, errText } from "../api";
 import { duration, fitWords, locate, validStory, type Scene, type Story } from "../lib/studioStory";
 import { emptyHistory, FRAME, record, redo, span, splitAt, trimItem, undo, type History, type Selection } from "../lib/studioTimelineOps";
@@ -66,9 +68,9 @@ let clipboard: Board | null = null;
  * the timeline and a bottom bar of tools. Undo/redo, keyboard shortcuts, markers and layer animation included.
  * It saves by itself (useStudioAutosave.ts) in the same project format, so the preview and the export stay identical.
  */
-export function StudioEditor({ bot, name, preview, version, editable, mp4, thread, onSaved }: {
+export function StudioEditor({ bot, name, preview, version, editable, mp4, thread, onSaved,artifactToken }: {
   bot: string; name: string; preview: string; version: number;
-  editable: boolean; mp4?: boolean; thread?: number; onSaved?: () => void;
+  editable: boolean; mp4?: boolean; thread?: number; onSaved?: () => void; artifactToken?:string;
 }) {
   const fr = useStore((s) => s.locale === "fr");
   const [solo, setSolo] = useState("");
@@ -108,6 +110,11 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       && !!window.matchMedia?.("(pointer: fine)").matches)),
     [tab, setTab] = useState<Tab>("shot"),
     [binTab, setBinTab] = useState<"media" | "cuts">("media");
+  const leaving=useRef({story,dirty,busy,recording});leaving.current={story,dirty,busy,recording};
+  useEffect(()=>{if(!artifactToken)return;const read=()=>leaving.current;
+    const off=registerArtifactChangeGuard(artifactToken,createVideoLeaveGuard(read,()=>tr("workflow.studio.discardConfirm"))),activityOff=registerVideoActivity(artifactToken,read);
+    return ()=>{off();activityOff();};
+  },[artifactToken]);
   const root = useRef<HTMLElement>(null);
   const player = useRef<PlayerControl | null>(null);
   const lastEdit = useRef({ tag: "", at: 0 });

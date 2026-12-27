@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { projectHandoffCard } from "../../server/src/clientshared/projecthandoff.ts";
 import { matchesVideoProject,resolveVideoHandoff } from "../src/lib/projectHandoff.ts";
 import { changeTab } from "../src/lib/artifactTabs.ts";
+import { createVideoLeaveGuard,registerVideoActivity,activeVideoWork } from "../src/lib/videoLeaveGuard.ts";
 const ref={studio:"video",ownerId:"owner",projectId:"video-token",version:{kind:"revision",value:7}};
 const name="artifact-video-12345678-1234-1234-1234-123456789012";
 const saved={token:"video-token",name,title:"Same montage",botId:"bot",artifact:true,versions:[{id:7},{id:6}],files:["studio.json"]};
@@ -34,12 +35,12 @@ test("existing tab receives one pinned reference, not a duplicate document",()=>
  assert.deepEqual(v.artifact.handoff,ref);
 });
 const source=(globalThis.__videoHandoffSource??readFileSync(new URL("../src/lib/videoProjectHandoff.ts",import.meta.url),"utf8"));
-function runtimeFixture({dirty=false,account="owner",revision=7}={}){
+function runtimeFixture({dirty=false,active=false,account="owner",revision=7}={}){
  const requests=[],opened=[];let retry;
  const s={user:{id:account},selectedId:"bot",bots:{bot:{id:"bot"}},showArtifact:tab=>opened.push(tab),selectBot:id=>{s.selectedId=id}};
- const fn=new Function("api","useStore","mayLeaveAllArtifacts","mayLeaveArtifact","resolveVideoHandoff",
+ const fn=new Function("api","useStore","activeVideoWork","mayLeaveArtifact","resolveVideoHandoff",
  stripTypeScriptTypes(source.replace(/^import .*$/gm,"").replace(/^export /gm,""),{mode:"transform"})+"\nreturn openVideoHandoff");
- const open=fn(async(...a)=>{requests.push(a);return{...saved,versions:[{id:revision}]}},{getState:()=>s},()=>true,(_token,r)=>{retry=r;return !dirty},resolveVideoHandoff);
+ const open=fn(async(...a)=>{requests.push(a);return{...saved,versions:[{id:revision}]}},{getState:()=>s},()=>active,(_token,r)=>{retry=r;return !dirty},resolveVideoHandoff);
  return {requests,opened,open,s,retry:()=>retry?.()};
 }
 test("actual navigation only follows one account-bound GET and respects existing editor guard",async()=>{
@@ -47,6 +48,7 @@ test("actual navigation only follows one account-bound GET and respects existing
  assert.deepEqual(f.requests,[["GET","/pages/video-token/versions",undefined,undefined,"owner"]]);
  assert.deepEqual(f.opened,[{token:saved.token,title:saved.title,botId:saved.botId,handoff:ref,handoffRequest:1}]);
  const stale=runtimeFixture({revision:8});assert.equal(await stale.open(ref),"changed");assert.equal(stale.opened.length,0);
+ const busy=runtimeFixture({active:true});assert.equal(await busy.open(ref),"busy");assert.equal(busy.opened.length,0);
  const dirty=runtimeFixture({dirty:true});assert.equal(await dirty.open(ref),"obsolete");assert.equal(dirty.opened.length,0);
 });
 test("server card names only saved private project on the live owner and generation",()=>{
@@ -72,4 +74,21 @@ test("actual video edit tool offers a card only after one successful save; stale
  fail=true;assert.equal((await tool.run({name,version:7,operations:[]},c)).isError,true);assert.equal(offered.length,0);
  fail=false;assert.equal((await tool.run({name,version:7,operations:[]},c)).isError,undefined);
  assert.deepEqual(savedCalls,[name,name]);assert.deepEqual(offered,[name]);
+});
+
+test("actual video leave guard does not discard newly changed work after a previous confirmation",()=>{
+ let state={story:{frame:1},dirty:true,busy:false,recording:false};
+ const guard=createVideoLeaveGuard(()=>state,()=>"confirm");
+ assert.equal(guard.ask(),"confirm");guard.release();assert.equal(guard.ask(),null);
+ assert.equal(guard.ask(),"confirm");guard.release();state={...state,story:{frame:2}};
+ assert.equal(guard.ask(),"confirm");guard.release();state={...state,busy:true};assert.equal(guard.ask(),"confirm");
+ state={...state,dirty:false,busy:false,recording:false};assert.equal(guard.ask(),null);
+});
+test("active recording or pending action blocks handoff and cleanup removes only its own registration",()=>{
+ let state={story:{frame:1},dirty:true,busy:false,recording:true};
+ const off=registerVideoActivity("token",()=>state);assert.equal(activeVideoWork("token"),true);assert.equal(activeVideoWork(),true);
+ state={...state,recording:false,busy:true};assert.equal(activeVideoWork("token"),true);
+ state={...state,busy:false};assert.equal(activeVideoWork("token"),false);
+ const replacement=registerVideoActivity("token",()=>({...state,recording:true}));off();assert.equal(activeVideoWork("token"),true);
+ replacement();assert.equal(activeVideoWork(),false);
 });
