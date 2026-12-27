@@ -7,6 +7,9 @@ import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { NETWORKS } from "./social-registry.js";
 import { createSocialDraft, social, socialStatus } from "./social-service.js";
 import { SocialError, type PostInput } from "./social-store.js";
+import { socialIdentities,SOCIAL_ACCOUNT_STATUS,SOCIAL_STATUS_TOOL_SCHEMA } from "./social-account-capability.js";
+import { socialRemoteNetworkAllowed } from "./social-local-policy.js";
+import { structuredResult } from "./connector-structured-result.js";
 
 const by = (c: ToolContext) => `agent:${c.bot.id}`;
 const owner = (c: ToolContext) => c.bot.userId;
@@ -32,6 +35,17 @@ const postProps = {
 };
 
 export const socialAgentTools: BuiltinTool[] = [
+  {
+    spec:{name:SOCIAL_ACCOUNT_STATUS,description:"Read one existing Social account’s stored identity and connection status. No remote verification, reconnection or publishing.",inputSchema:SOCIAL_STATUS_TOOL_SCHEMA},
+    activity:"reading",label:"Lire le compte Social",parallel:true,
+    run:async(a,c)=>{
+      const entry=socialIdentities(social.accounts.list(owner(c)),socialRemoteNetworkAllowed).find(x=>x.id===a.account_id);
+      if(!entry||entry.status!=="connected")return {isError:true,content:"Social account unavailable."};
+      const {id,network,handle,displayName,status,remoteVerified}=entry;
+      const value={id,network,handle,displayName,status,remoteVerified};
+      return {content:JSON.stringify(value),structured:structuredResult("social-local",value)};
+    },
+  },
   {
     spec: { name: "social_status", description: "Social Studio: connected accounts (ids, networks), each network's limits, and counts (scheduled, awaiting approval, published this week). Read-only.", inputSchema: { type: "object", properties: { postId: { type: "string", description: "Optional: one post's detail." } } } },
     activity: "reading", label: "Lire le Social Studio", parallel: true,

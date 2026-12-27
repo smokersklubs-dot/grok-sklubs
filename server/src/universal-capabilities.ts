@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export type CapabilityAdapter = "mcp-remote"|"mcp-local"|"native"|"http";
+export type CapabilityAdapter = "mcp-remote"|"mcp-local"|"native"|"http"|"social";
 export type CapabilityEffect = "read-declared"|"write-declared"|"destructive-declared"|"unknown";
 export type CapabilitySource = {adapter:CapabilityAdapter;connectionId:string;connectionName:string;connectionState:string;operation:string;schema?:unknown;effect:CapabilityEffect};
 export type Capability = Omit<CapabilitySource,"schema"> & {id:string;schemaHash:string|null;verification:"unverified";executionAuthorized:false};

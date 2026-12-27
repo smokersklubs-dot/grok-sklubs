@@ -64,6 +64,10 @@ function AppActions({ app, onGone }: { app: AppEntry; onGone: () => void }) {
     void (app.kind === "account" ? s.loadNative() : s.loadConnectors());
     onGone();
   };
+  // Social Studio owns this existing account. Never route it through a second native connection or deletion API.
+  if (app.kind === "account" && app.id.startsWith("social-sa_") && app.app?.startsWith("social-")) {
+    return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={() => s.setView("social")}>{t("apps.manageApp")}</button></div>;
+  }
   const first = app.agents.find((a) => a.allowed)?.botId ?? app.agents[0]?.botId;
   if (app.kind === "tool" || app.kind === "account") {
     const catalogId = app.kind === "account" ? `native-${app.app}` : app.app ?? undefined;
