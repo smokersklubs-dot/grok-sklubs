@@ -1,5 +1,14 @@
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: Record<string, string> = {
+  "Read design context and components to prepare frontend code.": "اقرأ سياق التصميم والمكونات لإعداد شفرة الواجهة.",
+  "Confirm the domain and grant only the permissions you need. Check possible charges before acting.": "تحقق من النطاق وامنح الأذونات الضرورية فقط. راجع التكاليف المحتملة قبل التنفيذ.",
+  "Work with Jira and Confluence using the selected workspace permissions.": "استخدم Jira وConfluence بأذونات مساحة العمل المختارة.",
+  "Inspect infrastructure. Write permissions can modify live resources.": "افحص البنية التحتية. يمكن لأذونات الكتابة تعديل موارد الإنتاج.",
+  "Inspect test databases with read-only mode requested. Restrict the organization.": "افحص قواعد بيانات الاختبار مع طلب وضع القراءة فقط. حدّد المؤسسة المسموح بها.",
+  "Work on mobile apps. Check Expo plan and build costs first.": "طوّر تطبيقات الهاتف. راجع خطة Expo وتكاليف البناء أولًا.",
+  "Search public Microsoft and Azure documentation.": "ابحث في وثائق Microsoft وAzure العامة.",
+  "Public documentation. Do not send secrets.": "وثائق عامة. لا ترسل أسرارًا.",
+  "Inspect projects and deployments. An accepted OAuth client may be required.": "افحص المشاريع وعمليات النشر. قد يلزم عميل OAuth معتمد.",
   "Too many attempts. Wait a few minutes and try again.": "محاولات كثيرة جدًا. انتظر بضع دقائق وحاول مجددًا.",
   "This account has no payment request waiting for a check.": "لا يوجد في هذا الحساب طلب دفع يحتاج إلى تحقق.",
   "This payment request is too recent to conclude. Check again in ten minutes.": "طلب الدفع هذا حديث جدًا ولا يمكن الاستنتاج. تحقق مرة أخرى بعد عشر دقائق.",
