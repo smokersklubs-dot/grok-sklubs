@@ -27,7 +27,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, 
   const thumbRef = useRef(getThumb); thumbRef.current = getThumb;
   const baseline = useRef<GraphicDoc | null>(null); // the document last loaded or saved: nothing to send while it is the one shown
   const titleSent = useRef("");
-  const chain = useRef<Promise<void>>(Promise.resolve());
+  const chain = useRef<Promise<void>>(Promise.resolve()), pendingSaves=useRef(0);
   const accountChanged = useRef(false);
   const alive = useRef(true), docRef = useRef(doc), titleRef = useRef(title);
   docRef.current = doc; // read by the poll below
@@ -78,6 +78,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, 
   }, [api, status, adopt, refresh]);
 
   const save = useCallback((d: GraphicDoc, t: string) => {
+    pendingSaves.current++;
     chain.current = chain.current.then(async () => {
       if (!alive.current || baseline.current === d && t === titleSent.current) return;
       setStatus("saving");
@@ -99,7 +100,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, 
         accountChanged.current = e instanceof ApiError && e.code === "account_changed";
         setStatus(e instanceof ApiError && e.status === 409 && !accountChanged.current ? "conflict" : "offline");
       }
-    });
+    }).finally(()=>{pendingSaves.current--;});
   }, [api, refresh]);
 
   // Autosave: only once the design has content (an untouched blank page is not stored), and not while in conflict.
@@ -138,5 +139,9 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, 
     try { await api("DELETE", `/designs/${encodeURIComponent(cur.current.id)}`); await refresh(); fresh(); } catch { setStatus("offline"); }
   }, [api, fresh, refresh]);
 
-  return { share, list, templates, status, title, setTitle: setTitleState, open, fresh, reload, keepAsCopy, remove, copy, removeById, refreshTemplates, version, currentId: cur.current?.id ?? "" };
+  /** A portable import starts a separate design, never discards an unsaved or conflicting one. */
+  const canStartNew = () => alive.current && !accountChanged.current && pendingSaves.current===0 &&
+    ((status==="saved" && baseline.current===docRef.current && titleSent.current===titleRef.current)
+      || (!cur.current && status!=="saving" && status!=="loading" && status!=="conflict" && docRef.current.revision===0 && docRef.current.layers.length===0 && !(docRef.current.pages?.length) && !titleRef.current.trim()));
+  return { share, list, templates, status, title, setTitle: setTitleState, open, fresh, canStartNew, reload, keepAsCopy, remove, copy, removeById, refreshTemplates, version, currentId: cur.current?.id ?? "" };
 }

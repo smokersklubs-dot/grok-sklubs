@@ -172,3 +172,26 @@ test("Canvix editor crops actual pixels non-destructively, with undo, redo and r
     assert.deepEqual(errors,[]);
   }finally{await ctx.close();}
 });
+
+test("portable Canvix layers remain editable, selected replacement and true alpha matte are isolated", {skip,timeout:120_000},async()=>{
+  const {page,ctx,errors}=await open(1280,800,false);
+  try{
+    const assets=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;const g=c.getContext("2d");const make=(color,x,w)=>{g.clearRect(0,0,16,16);g.fillStyle=color;g.fillRect(x,0,w,16);return c.toDataURL("image/png")};return {red:make("#ff0000",0,16),blue:make("#0000ff",8,8),green:make("#00ff00",8,8),matte:make("#ffffff",0,8)}});
+    const graphic={schema:"ollobu.canvix.layers.v1",title:"Portable",width:64,height:32,background:"#ffffff",layers:[{id:"red",name:"Red",type:"image",x:0,y:0,width:16,height:16,src:assets.red},{id:"blue",name:"Blue",type:"image",x:24,y:0,width:16,height:16,src:assets.blue},{id:"title",name:"Titre",type:"text",x:0,y:20,width:60,height:10,fontSize:10,fill:"#000000",text:"Texte"}]};
+    await page.locator('.ds-top input[type="file"]').setInputFiles({name:"portable.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(graphic))});
+    await page.locator(".ds-layers .ds-name").filter({hasText:"Blue"}).waitFor();
+    await page.waitForTimeout(900);
+    const doc=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("sklubot.offline.v1.canvix.gallery")));
+    let d=await doc();assert.deepEqual(d.layers.map(l=>l.id),["red","blue","title"]);const original=d;
+    await page.locator(".ds-layers .ds-name").filter({hasText:"Blue"}).click();await page.getByRole("button",{name:"Style"}).click();
+    await page.locator('.ds-magic input[accept="image/png,image/jpeg,image/webp"]').setInputFiles({name:"green.png",mimeType:"image/png",buffer:Buffer.from(assets.green.split(",")[1],"base64")});
+    await page.waitForTimeout(900);d=await doc();assert.equal(d.layers[1].src,assets.green);assert.deepEqual(d.layers[0],original.layers[0]);assert.deepEqual(d.layers[2],original.layers[2]);
+    // The alpha matte removes only the red image's right half. No other layer or source is recreated.
+    await page.locator(".ds-tabs").getByRole("button",{name:/Calques/}).click();await page.locator(".ds-layers .ds-name").filter({hasText:"Red"}).click();await page.getByRole("button",{name:"Style"}).click();
+    await page.locator('[data-testid="image-alpha-matte"] input[type="file"]').setInputFiles({name:"matte.png",mimeType:"image/png",buffer:Buffer.from(assets.matte.split(",")[1],"base64")});
+    await page.waitForTimeout(900);d=await doc();assert.equal(d.layers[0].src,assets.red);assert.equal(d.layers[0].mask,assets.matte);assert.equal(d.layers[1].src,assets.green);
+    const pixels=await page.locator(".ds-canvas canvas").first().evaluate(c=>{const x=c.getContext("2d"),at=(i,j)=>Array.from(x.getImageData(Math.round(i*c.width/64),Math.round(j*c.height/32),1,1).data);return [at(3,5),at(12,5),at(36,5)]});
+    assert.deepEqual(pixels,[[255,0,0,255],[255,255,255,255],[0,255,0,255]]);
+    await page.reload();await page.locator(".ds-canvas canvas").first().waitFor();d=await doc();assert.equal(d.layers[0].mask,assets.matte);assert.equal(d.layers[2].text,"Texte");assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
+});

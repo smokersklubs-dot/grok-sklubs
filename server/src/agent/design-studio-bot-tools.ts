@@ -16,7 +16,7 @@ const scope = (c: ToolContext) => {
 };
 const fail = (message: string): ToolOutput => ({ content: message, isError: true });
 /** Layers without any image bytes: enough to reason about the page, never the owner's pictures. */
-const layerView = (l: GraphicDocFull["doc"]["layers"][number]) => ({ id: l.id, type: l.type, name: l.name, x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation, opacity: l.opacity, visible: l.visible, locked: l.locked, fill: l.fill, text: l.text, fontSize: l.fontSize, fontFamily: l.fontFamily, crop: l.crop, shadow: l.shadow, blur: l.blur, anim: l.anim });
+const layerView = (l: GraphicDocFull["doc"]["layers"][number]) => ({ id: l.id, type: l.type, name: l.name, x: l.x, y: l.y, width: l.width, height: l.height, rotation: l.rotation, opacity: l.opacity, visible: l.visible, locked: l.locked, fill: l.fill, text: l.text, fontSize: l.fontSize, fontFamily: l.fontFamily, crop: l.crop, hasMask: !!l.mask, shadow: l.shadow, blur: l.blur, anim: l.anim });
 const view = (d: GraphicDocFull) => ({
   id: d.id, title: d.title, version: d.version, updatedBy: d.updatedBy,
   // `page` and `layers` describe the first page (older callers); `pages` lists every page.

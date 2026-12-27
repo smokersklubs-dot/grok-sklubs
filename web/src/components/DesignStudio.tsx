@@ -1,7 +1,9 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stage, Layer as KLayer, Rect, Ellipse, Text, Image as KImage, Transformer } from "react-konva";
 import Konva from "konva";
-import { useT } from "../i18n";
+import { useT, useLocale } from "../i18n";
+import { importLayerManifest, LAYER_MANIFEST, rasterHeader } from "../lib/creative-graphics/layer-manifest";
+import { decodeImage, maskedImage } from "../lib/creative-graphics/alpha-matte";
 import { Modal } from "./ui";
 import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
@@ -27,10 +29,13 @@ const rid = () => "l" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 // Konva paints real colours: resolve a brand token (var(--x)) to its computed value.
 const css = (v: string | undefined) => { const m = v?.match(/^var\((--[\w-]+)\)$/); return m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#888" : v ?? "#888"; };
 
-function PlacedImage({ layer, common }: { layer: Layer; common: Record<string, unknown> }) {
-  const [img, setImg] = useState<HTMLImageElement>();
-  useEffect(() => { let live = true; setImg(undefined); const i = new window.Image(); i.onload = () => { if(live) setImg(i); }; i.src = layer.src ?? ""; return () => { live = false; }; }, [layer.src]);
-  return <KImage {...common} image={img} width={layer.width} height={layer.height} crop={img ? cropPixels(layer.crop,img.naturalWidth,img.naturalHeight) : undefined} />;
+function PlacedImage({ layer, common, onError }: { layer: Layer; common: Record<string, unknown>; onError:()=>void }) {
+  const [loaded, setLoaded] = useState<{src:string|undefined;mask:string|undefined;img:HTMLImageElement|HTMLCanvasElement}>();
+  const img=loaded?.src===layer.src && loaded?.mask===layer.mask ? loaded?.img : undefined;
+  useEffect(() => { let live = true;
+    void maskedImage(layer.src ?? "",layer.mask).then(i=>{if(live)setLoaded({src:layer.src,mask:layer.mask,img:i})},()=>{if(live)onError()});
+    return () => { live = false; }; }, [layer.src,layer.mask]);
+  return <KImage {...common} image={img} width={layer.width} height={layer.height} crop={img ? cropPixels(layer.crop,img.width,img.height) : undefined} />;
 }
 
 export function DesignStudio({ onClose }: { onClose: () => void }) {
@@ -44,7 +49,8 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   // Logout clears the offline namespace. Never assign the old, ownerless draft to a signed-in user.
   const draftKey = account ? `sklubot.offline.v1.canvix.user.${account}` : "sklubot.offline.v1.canvix.gallery";
   const { api, aiGenerate, aiStatus, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand } = useMemo(() => createDesignApi(account), [account]);
-  const t = useT();
+  const t = useT(), locale=useLocale();
+  const localized=locale==="fr"?{mask:"Masque de détourage",maskHint:"Importe un masque PNG/WebP transparent aux dimensions de la source. Il conserve l’image d’origine ; le détourage automatique n’est pas déclenché.",removeMask:"Rétablir le fond",saveFirst:"Enregistre ou exporte le document actuel avant d’ouvrir un nouveau projet."}:locale==="zh"?{mask:"透明蒙版",maskHint:"导入与源图片同尺寸的透明 PNG/WebP 蒙版。保留源图片，不会自动分割主体。",removeMask:"恢复背景",saveFirst:"保存或导出当前项目后再导入新项目。"}:{mask:"Background mask",maskHint:"Import a transparent PNG/WebP matte matching the image dimensions. The original remains intact; no automatic segmentation runs.",removeMask:"Restore background",saveFirst:"Save or export the current design before importing another project."};
   const [h, setH] = useState<History>(() => {
     try { const raw = localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
     return history(createDoc(1080, 1080, "var(--bot-blanc-perle)"));
@@ -65,10 +71,12 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   /** A small picture of the page on screen, stored with the design for the library. Best effort: no picture is better than a broken save. */
   const getThumb = useCallback(() => {
     const st = stageRef.current, tr = trRef.current;
-    if (!st || st.width() < 8) return undefined;
+    if (!st || st.width() < 8 || getPage(hr.current.present,pgR.current).layers.some(l=>l.type==="image"&&l.visible&&!(st.findOne("#"+l.id) as Konva.Image|undefined)?.image())) return undefined;
     try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
   }, []);
   const sync = useDesignSync(doc, load, api, getThumb);
+  const syncRef=useRef(sync);syncRef.current=sync;
+  const active=useRef(true);useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
   const info = sync.list.find((d) => d.id === sync.currentId);
@@ -82,7 +90,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const [box, setBox] = useState({ w: 600, h: 600 });
   const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team" | "history">("layers");
   const [versions, setVersions] = useState<VersionInfo[]>([]), [peek, setPeek] = useState<{ version: number; doc: GraphicDoc } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null), replaceRef=useRef<HTMLInputElement>(null), matteRef=useRef<HTMLInputElement>(null);
 
   useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => {
     if (!(el.clientWidth > 0 && el.clientHeight > 0)) return;
@@ -123,12 +131,22 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     r.onload = () => { const src = String(r.result), i = new window.Image(); i.onload = () => { const k = Math.min(1, (P.width * 0.6) / i.width, (P.height * 0.6) / i.height); add({ ...base, id: rid(), type: "image", name: file.name.slice(0, 80), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src, provenance: { source: "import" } }); }; i.src = src; };
     r.readAsDataURL(file);
   };
+  const changeImageFile = async (file:File, layer:Layer, matte=false) => {
+    if(layer.locked||!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>4_000_000||(matte&&file.type==="image/jpeg")){setError(t("cvx.pngJpegOrWebpImage"));return}
+    const page=pgR.current, start=hr.current.present, id=layer.id, design=syncRef.current.currentId;
+    try{const source=await new Promise<string>((ok,ko)=>{const reader=new FileReader();reader.onload=()=>ok(String(reader.result));reader.onerror=()=>ko(new Error("Image file unavailable"));reader.readAsDataURL(file)});
+      if(matte){rasterHeader(source);await maskedImage(layer.src!,source)}else{const image=await decodeImage(source);if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>16_000_000)throw Error("Invalid image dimensions")}
+      if(!active.current||syncRef.current.currentId!==design||hr.current.present!==start||pgR.current!==page)return;
+      const current=getPage(hr.current.present,page).layers.find(l=>l.id===id);if(!current||current.locked)return;
+      run({op:"update",id,page,patch:matte?{mask:source}:{src:source,mask:undefined,provenance:{source:"import"}}});
+    }catch{if(active.current)setError(t("cvx.err.image"))}
+  };
   /** Magic Layers: the selected image becomes one image layer per colour zone, in ONE undo step, at the same place. */
   const magic = async (l: Layer) => {
     if (!l.src || l.locked || magicBusy) return;
     setMagicBusy(true); setError("");
     try {
-      const { w, h, zones } = await magicSplit(l.src, zoneCount, l.crop);
+      const { w, h, zones } = await magicSplit(l.src, zoneCount, l.crop, l.mask);
       if (zones.length < 2) { setError(t("cvx.magicSingle")); return; }
       const pgNow = pgR.current; const at = getPage(hr.current.present, pgNow).layers.findIndex((x) => x.id === l.id); if (at < 0) return;
       let next = apply(hr.current.present, { op: "remove", id: l.id, page: pgNow }); const ids: string[] = [];
@@ -145,6 +163,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const fileBase = () => (sync.title.trim() || "sklubs-design").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "sklubs-design";
   const exportJson = () => downloadBlob(new Blob([serializeDoc(doc)], { type: "application/json" }), "sklubs-design.json");
   const settle = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  const waitImages=async()=>{const until=performance.now()+10_000;while(true){const st=stageRef.current;if(st&&getPage(hr.current.present,pgR.current).layers.every(l=>l.type!=="image"||!l.visible||!!(st.findOne("#"+l.id) as Konva.Image|undefined)?.image())){st.draw();return}if(performance.now()>until)throw new Error(t("cvx.err.image"));await settle();}};
   /** The page on screen at its real size (the stage is only scaled to fit the window). The selection handles are not drawn. */
   const shot = (mime: "image/png" | "image/jpeg") => {
     const st = stageRef.current!, tr = trRef.current;
@@ -189,13 +208,13 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     downloadBlob(new Blob(chunks, { type: "video/webm" }), fileBase() + ".webm");
   };
   const doExport = async (kind: ExportKind, scope: "page" | "all") => {
-    setBusy(true); setSel(null); setError(""); const keep = pgR.current;
+    setBusy(true); setSel(null); setError(""); const keep = pgR.current, exportDoc=hr.current.present;
     try {
       if (kind === "json") { exportJson(); return; }
-      if (kind === "webm") { await exportWebm(); return; }
+      if (kind === "webm") { await waitImages();if(hr.current.present!==exportDoc)throw Error(t("cvx.err.conflict"));await exportWebm(); return; }
       const idxs = scope === "all" ? Array.from({ length: pageCount(hr.current.present) }, (_, i) => i) : [keep];
       const mime = kind === "png" ? "image/png" : "image/jpeg", shots: { url: string; n: number }[] = [];
-      for (const i of idxs) { setPg(i); await settle(); shots.push({ url: shot(mime), n: i + 1 }); }
+      for (const i of idxs) { setPg(i); await settle(); await waitImages(); if(hr.current.present!==exportDoc)throw Error(t("cvx.err.conflict")); shots.push({ url: shot(mime), n: i + 1 }); }
       if (kind === "pdf") {
         const pages = shots.map((x) => { const jpeg = dataUrlBytes(x.url); return { jpeg, ...jpegSize(jpeg) }; });
         downloadBlob(new Blob([buildPdf(pages) as BlobPart], { type: "application/pdf" }), fileBase() + ".pdf");
@@ -204,7 +223,22 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     finally { setPg(keep); await settle(); setBusy(false); }
   };
   const exportPng = () => void doExport("png", "page");
-  const importJson = async (f: File) => { try { const d = parseDoc(await f.text()); assertDoc(d); setH((p) => commit(p, d)); setSel(null); setError(""); } catch (e) { setError((e as Error).message); } };
+  const importJson = async (f: File) => {
+    const start=hr.current.present, id=syncRef.current.currentId;
+    try {
+      if(f.size>8_000_000)throw Error("Document too large");
+      const text=await f.text(), raw=JSON.parse(text);
+      if(raw?.schema===LAYER_MANIFEST){
+        if(!syncRef.current.canStartNew()){setError(localized.saveFirst);return}
+        const {doc:d,title}=await importLayerManifest(text);
+        if(!active.current||hr.current.present!==start||syncRef.current.currentId!==id||!syncRef.current.canStartNew()){if(active.current)setError(localized.saveFirst);return}
+        syncRef.current.fresh(d,title);setScreen("editor");setError("");return;
+      }
+      const d=parseDoc(text);assertDoc(d);
+      if(!active.current||hr.current.present!==start||syncRef.current.currentId!==id)return;
+      setH(p=>commit(p,d));setSel(null);setError("");
+    } catch (e) { if(active.current)setError((e as Error).message); }
+  };
 
   const layers = useMemo(() => [...P.layers].reverse(), [P.layers]);
   const cur = P.layers.find((l) => l.id === sel);
@@ -344,7 +378,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                     if (l.type === "rect") return <Rect key={l.id} {...c} width={l.width} height={l.height} fill={css(l.fill)} />;
                     if (l.type === "ellipse") return <Ellipse key={l.id} {...c} radiusX={l.width / 2} radiusY={l.height / 2} offsetX={-l.width / 2} offsetY={-l.height / 2} fill={css(l.fill)} />;
                     if (l.type === "text") return <Text key={l.id} {...c} width={l.width} text={l.text} fontSize={l.fontSize} fontFamily={`${l.fontFamily ?? "Inter"}, system-ui, sans-serif`} fill={css(l.fill)} />;
-                    return <PlacedImage key={l.id} layer={l} common={c} />;
+                    return <PlacedImage key={l.id} layer={l} common={c} onError={()=>setError(t("cvx.err.image"))} />;
                   })}
                   <Transformer ref={trRef} rotateEnabled keepRatio={false} borderStroke={css("var(--bot-violet)")} anchorStroke={css("var(--bot-violet)")} anchorFill={css("var(--bot-blanc-perle)")} anchorSize={12} anchorCornerRadius={6} />
                   {guides.map((g, i) => <Rect key={i} listening={false} fill={css("var(--bot-rose)")} {...(g.axis === "x" ? { x: g.position, y: 0, width: 1 / scale, height: P.height } : { x: 0, y: g.position, width: P.width, height: 1 / scale })} />)}
@@ -468,6 +502,14 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                 </div>
                 {cur.type === "image" && (
                   <div className="ds-magic" data-testid="design-magic">
+                    <button className="btn compact" type="button" disabled={cur.locked||busy||magicBusy} onClick={()=>replaceRef.current?.click()}>{t("studio.shotMedia")}</button>
+                    <input type="file" ref={replaceRef} hidden accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void changeImageFile(f,cur);e.target.value=""}} />
+                    <div className="ds-fx" data-testid="image-alpha-matte">
+                      <strong>{localized.mask}</strong><p className="ds-hint">{localized.maskHint}</p>
+                      <button className="btn compact" type="button" disabled={cur.locked||busy||magicBusy} onClick={()=>matteRef.current?.click()}>{localized.mask}</button>
+                      <input type="file" ref={matteRef} hidden accept="image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void changeImageFile(f,cur,true);e.target.value=""}}/>
+                      {cur.mask&&<button className="btn compact" type="button" disabled={cur.locked||busy||magicBusy} onClick={()=>run({op:"update",id:cur.id,patch:{mask:undefined}})}>{localized.removeMask}</button>}
+                    </div>
                     <ImageCropControls value={cur.crop} disabled={cur.locked || magicBusy || busy || playing} onChange={(crop)=>run({op:"cropImage",id:cur.id,crop})} />
                     <span className="ds-lbl">{t("cvx.magicTitle")}</span>
                     <p className="ds-hint">{t("cvx.magicHint")}</p>

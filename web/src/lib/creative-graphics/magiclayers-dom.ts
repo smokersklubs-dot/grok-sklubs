@@ -1,11 +1,12 @@
 import { magicZones, type Zone } from "./magiclayers";
 import { cropPixels, type ImageCrop } from "./document.ts";
+import { maskedImage } from "./alpha-matte.ts";
 export interface PngZone extends Omit<Zone, "rgba"> { src: string }
 const WORK = 1024; // working size: a bigger picture is analysed (and its layers stored) at this size
 /** Browser side of Magic Layers: decodes the embedded image, separates it, and encodes each zone as a transparent PNG. */
-export async function magicSplit(src: string, k: number, crop?: ImageCrop): Promise<{ w: number; h: number; zones: PngZone[] }> {
-  const img = new window.Image(); img.src = src; await img.decode();
-  const box = cropPixels(crop,img.naturalWidth,img.naturalHeight);
+export async function magicSplit(src: string, k: number, crop?: ImageCrop, mask?: string): Promise<{ w: number; h: number; zones: PngZone[] }> {
+  const img = await maskedImage(src,mask);
+  const box = cropPixels(crop,img.width,img.height);
   const s = Math.min(1, WORK / Math.max(box.width, box.height)), w = Math.max(1, Math.round(box.width * s)), h = Math.max(1, Math.round(box.height * s));
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   const cx = cv.getContext("2d", { willReadFrequently: true }); if (!cx) throw Error("Canvas unavailable");

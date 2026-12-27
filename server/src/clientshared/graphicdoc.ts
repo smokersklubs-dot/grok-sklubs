@@ -25,6 +25,8 @@ export interface Layer {
   visible: boolean; locked: boolean;
   fill?: string; text?: string; fontSize?: number; src?: string;
   crop?: ImageCrop;
+  /** Optional independent alpha matte; only embedded PNG/WebP, never a remote URL. */
+  mask?: string;
   /** Text: one of FONTS (default Inter). */
   fontFamily?: FontName;
   /** Effects: a drop shadow and/or a blur, applied when the page is drawn and exported. */
@@ -64,6 +66,7 @@ export function assertLayer(l: Layer): void {
   if (l.type === "text" && (typeof l.text !== "string" || l.text.length > 5000 || !num(l.fontSize, 4, 1000))) throw Error("Invalid text layer");
   if (l.type === "image" && !safeSrc(l.src)) throw Error("Invalid image source");
   if (l.crop !== undefined) { if (l.type !== "image") throw Error("Invalid image crop"); assertImageCrop(l.crop); }
+  if (l.mask !== undefined && (l.type!=="image" || !safeSrc(l.mask) || !/^data:image\/(png|webp);/i.test(l.mask))) throw Error("Invalid image mask");
   if (l.fontFamily !== undefined && !(FONTS as readonly string[]).includes(l.fontFamily)) throw Error("Invalid font");
   if (l.shadow !== undefined && !(l.shadow && num(l.shadow.x, -500, 500) && num(l.shadow.y, -500, 500) && num(l.shadow.blur, 0, 200) && color(l.shadow.color))) throw Error("Invalid effect");
   if (l.blur !== undefined && !num(l.blur, 0, 100)) throw Error("Invalid effect");

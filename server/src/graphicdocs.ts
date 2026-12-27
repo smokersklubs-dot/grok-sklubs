@@ -203,7 +203,7 @@ export function botEditDesign(userId: string, botId: string, id: string, expecte
       if (!l || !BOT_LAYERS.has(l.type)) throw new GraphicDocError("Companions may add text, rect and ellipse layers");
       cmd = { op: "add", page: cmd.page, layer: { ...l, id: l.id ?? "b" + randomUUID().replace(/-/g, "").slice(0, 12), visible: l.visible ?? true, locked: l.locked ?? false, rotation: l.rotation ?? 0, opacity: l.opacity ?? 1, provenance: { source: "bot", note: botId } } };
     } else if (cmd.op === "update") {
-      const patch = { ...(cmd.patch as Record<string, unknown>) }; delete patch.src; delete patch.provenance; delete patch.id; delete patch.type; // no image swap, no forged provenance, no identity change
+      const patch = { ...(cmd.patch as Record<string, unknown>) }; delete patch.src; delete patch.mask; delete patch.provenance; delete patch.id; delete patch.type; // no image swap, no forged provenance, no identity change
       cmd = { op: "update", page: cmd.page, id: cmd.id, patch };
     } else if (!["remove", "move", "page", "resize", "addPage", "removePage", "movePage", "renamePage", "cropImage"].includes(cmd.op)) throw new GraphicDocError("Unknown command");
     try { doc = apply(doc, cmd); } catch (e) { throw new GraphicDocError((e as Error).message); }

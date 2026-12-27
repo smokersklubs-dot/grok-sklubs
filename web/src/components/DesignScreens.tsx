@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { FONTS, cropPixels, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
 import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
@@ -13,7 +13,8 @@ const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "
 
 /** A small drawing of a design (templates, version previews): shapes and the first words of each text. */
 export function MiniPage({ doc, label }: { doc: Pick<GraphicDoc, "width" | "height" | "background" | "layers">; label: string }) {
-  const clip = (l: Layer) => `mp-${l.id}`;
+  const prefix=useId().replace(/[^\w-]/g,"");
+  const clip = (l: Layer) => `mp-${prefix}-${l.id}`;
   return (
     <svg className="ds-mini" viewBox={`0 0 ${doc.width} ${doc.height}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
       <rect width={doc.width} height={doc.height} style={{ fill: doc.background }} />
@@ -23,7 +24,7 @@ export function MiniPage({ doc, label }: { doc: Pick<GraphicDoc, "width" | "heig
         if (l.type === "ellipse") return <ellipse key={l.id} cx={l.x + l.width / 2} cy={l.y + l.height / 2} rx={l.width / 2} ry={l.height / 2} style={{ fill: l.fill, ...o }} />;
         if (l.type === "text") return <g key={l.id}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={l.x} y={l.y + (l.fontSize ?? 40)} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{ fill: l.fill, fontFamily: l.fontFamily ?? "Inter, system-ui, sans-serif", fontWeight: 700, ...o }}>{(l.text ?? "").split("\n")[0].slice(0, 28)}</text></g>;
         const crop = cropPixels(l.crop,100,100);
-        return <svg key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`} preserveAspectRatio="none" style={{...o,overflow:"hidden"}}><image href={l.src} width={100} height={100} preserveAspectRatio="none"/></svg>;
+        return <svg key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`} preserveAspectRatio="none" style={{...o,overflow:"hidden"}}>{l.mask&&<defs><mask id={clip(l)+"-alpha"} style={{maskType:"alpha"}} maskUnits="userSpaceOnUse" x={0} y={0} width={100} height={100}><image href={l.mask} width={100} height={100} preserveAspectRatio="none"/></mask></defs>}<image href={l.src} width={100} height={100} preserveAspectRatio="none" mask={l.mask?`url(#${clip(l)}-alpha)`:undefined}/></svg>;
       })}
     </svg>
   );

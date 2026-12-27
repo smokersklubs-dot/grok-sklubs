@@ -49,6 +49,8 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const baseRef = useRef<CanvixSave>({ baseVersionId: input.baseVersionId, preview: input.preview, source: null, project: null });
   const [doc, setDoc] = useState<EditorDoc | null>(null);
+  const docRef=useRef(doc);docRef.current=doc;
+  const [previousOverlay,setPreviousOverlay]=useState<EditorDoc|null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -68,7 +70,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
 
   useEffect(() => {
     let live = true;
-    generationEpoch.current++; setGenConfirm(null); setPreviousBackground(null);
+    generationEpoch.current++; setGenConfirm(null); setPreviousBackground(null);setPreviousOverlay(null);
     let dispose = () => {};
     setDoc(null); setError(null); setLoadFailed(false); setSavedDoc(null);
     loadCanvix(botId, creationId, input).then(loaded => {
@@ -179,11 +181,13 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
     }
   };
   const importJson = async (file: File | undefined) => {
-    if (!file || saving || generation.current) return;
+    if (!file || saving || generation.current || !docRef.current) return;
+    const epoch=generationEpoch.current, start=docRef.current;
     try {
       if (file.size > MAX_PROJECT_BYTES) throw new Error("Canvix project too large");
       const parsed = parseDoc(await file.text());
-      setDoc(parsed);
+      if(epoch!==generationEpoch.current||generation.current||docRef.current!==start)return;
+      setPreviousOverlay(start); setDoc(parsed);
       setSelectedId(null);
       setError(null);
     } catch {
@@ -344,6 +348,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
             <button type="button" className="btn btn-small btn-ghost" disabled={!doc || saving || genBusy} onClick={() => { void saveVersion(); }}>{t("canvix.save")}</button>
           </div>
           {savedDoc && savedDoc === doc && <p className="canvix-hint" role="status">{t("canvix.saved")}</p>}
+          {previousOverlay&&<button className="btn btn-small btn-ghost" type="button" disabled={saving||genBusy} onClick={()=>{setDoc(previousOverlay);setPreviousOverlay(null);setSelectedId(null)}}>{t("cvx.undo")} · JSON</button>}
           <label className="canvix-import">
             {t("canvix.importJson")}
             <input
