@@ -29,7 +29,7 @@ function useStills(bot: string, story: Story) {
 /** The key frame of a shot (40 % into it), drawn small by the same code as the preview and the export. */
 function Still({ story, assets, at, aspect }: { story: Story; assets: Map<string, Visual>; at: number; aspect: Story["aspect"] }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [w, h] = aspect === "vertical" ? [108, 192] : aspect === "square" ? [160, 160] : [192, 108];
+  const [w, h] = aspect === "vertical" ? [108, 192] : aspect === "square" ? [160, 160] : aspect === "portrait" ? [128, 160] : [192, 108];
   useEffect(() => { if (ref.current) drawFrame(ref.current, story, assets, at); }, [story, assets, at]);
   return <canvas ref={ref} className="studio-plan-still" width={w * 2} height={h * 2} aria-hidden="true" />;
 }

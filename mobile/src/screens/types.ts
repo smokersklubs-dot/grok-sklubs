@@ -9,6 +9,8 @@ export type RootStack = {
   Computer: { botId: string; control?: boolean };
   /** « Chantier »: read, approve, decide, stop (screens/Chantiers.tsx). */
   Chantiers: undefined;
+  /** Mission dossiers and linked creation versions, read from the canonical work API. */
+  Missions: undefined;
   /** L184 « Tableau de bord et chiffres »: pinned views and the account's numbers (screens/Dashboard.tsx). */
   Dashboard: undefined;
 };

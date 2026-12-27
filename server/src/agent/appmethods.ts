@@ -1,7 +1,7 @@
 import type { Locale } from "../shared.js";
 import type { ToolOutput } from "./tools.js";
 import { q } from "../db.js";
-import { byLocale } from "../lang/index.js";
+import { byLocale, type LocaleTexts } from "../lang/index.js";
 import { libraryEntries, readLibrarySkill } from "../skillslibrary.js";
 import { findProductionSkill } from "../videoproduction.js";
 import { sectionsOf } from "../skillhealth.js";
@@ -12,14 +12,24 @@ import { contextualMethods } from "./methodcues.js";
 import { coaching } from "./coaching.js";
 import { visibleLesson, type LessonText } from "./lessonvisibility.js";
 import { tokenize } from "./recall.js";
+import { hasCjk } from "./cjk.js";
 import type { Trigger } from "./turn-request.js";
 
 const noise = new Set(tokenize("fais faire mets mettre faut veux voudrais aide peux peut besoin utilise créer crée ajoute donne écris make want need help create use please merci bonjour salut hello hi continue ok suite reprends reprend tout travail travaux travaille petit nouveau autre outil méthode méthodes compétences skill skills Sklubot bot"));
 const terms = (s: string) => new Set(tokenize(s.slice(0, 2400)).filter(w => !noise.has(w) && !/^\d+$/.test(w)));
+// Unlike guideKey (used for stable ASCII guide IDs), lookup keys preserve scripts such as Chinese,
+// Japanese, Arabic and Devanagari. Fold Latin accents only; marks in other scripts can carry meaning.
+const methodKey = (s: string) => s.normalize("NFKC").normalize("NFD")
+  .replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC").toLowerCase()
+  .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+// Greetings are complete utterances here, not stop-word fragments inside a real task. In CJK,
+// an innocent bigram of a greeting may occur in a method title; don't allocate procedure tokens for that.
+const greetingKeys = new Set(["bonjour", "salut", "hello", "hi", "hola", "hallo", "ciao", "olá", "你好", "您好", "こんにちは", "こんばんは", "مرحبا", "أهلا", "नमस्ते"].map(methodKey));
 type Entry = {
   id: string;
   source: "skill" | "guide" | "reference";
-  title: { fr: string; en: string };
+  title: LocaleTexts<string>;
+  titleKeys: string[];
   keywords: Set<string>;
   names: Set<string>;
   details: Set<string>;
@@ -29,13 +39,13 @@ let index: Entry[] | undefined;
 function methods() {
   if (index) return index;
   const bundled = libraryEntries().map((entry): Entry => ({
-    id: entry.id, source: "skill", title: entry.title, keywords: terms(briefs[entry.id]?.keywords ?? ""),
+    id: entry.id, source: "skill", title: entry.title, titleKeys: Object.values(entry.title).filter(Boolean).map(methodKey), keywords: terms(briefs[entry.id]?.keywords ?? ""),
     names: terms([entry.id, ...Object.values(entry.title)].join(" ")),
     details: terms(entry.summary.fr + " " + entry.summary.en),
   }));
   const guides = [...guideIndex(), ...individualMethods, ...designReferences].map((guide): Entry => ({
     id: guide.id, source: guide.name.startsWith("opendesign/") ? "reference" : "guide",
-    title: { fr: guide.name, en: guide.name }, keywords: guide.id === "recherche-synthese"
+    title: { fr: guide.name, en: guide.name }, titleKeys: [methodKey(guide.name)], keywords: guide.id === "recherche-synthese"
       ? terms("recherche rechercher cherche chercher vérifier sources research investigate search") : new Set(),
     names: terms(guide.name), details: terms(guide.description),
   }));
@@ -45,14 +55,19 @@ function methods() {
 /** Query text is used for scoring only. The model sees exclusively shipped content. */
 export function rankMethods(query: string, search = false) {
   const words = [...terms(query)].slice(0, 48);
-  const key = guideKey(query.slice(0, 2400));
-  if (!key) return [];
-  const contextual = contextualMethods(key);
+  const key = methodKey(query.slice(0, 2400));
+  if (!key || (!search && greetingKeys.has(key))) return [];
+  const contextual = contextualMethods(guideKey(query.slice(0, 2400)));
   const matches: { entry: Entry; score: number }[] = [];
   for (const entry of methods()) {
     if (!search && entry.source === "reference") continue;
-    const exact = entry.id === key || guideKey(entry.title.en) === key || guideKey(entry.title.fr) === key;
-    let score = exact ? 1000 : contextual.has(entry.id) ? 36 : 0;
+    const titles = entry.titleKeys;
+    const exact = entry.id === key || titles.includes(key);
+    // The title of a method explicitly mentioned in a non-Latin request is stronger evidence than
+    // a shared generic bigram such as “video”. Keep word boundaries for space-delimited scripts.
+    const mentionsTitle = titles.some(title => title.length >= 2 && /[^\p{Script=Latin}\p{N}-]/u.test(title) &&
+      (hasCjk(title) ? key.includes(title) : `-${key}-`.includes(`-${title}-`)));
+    let score = exact ? 1000 : contextual.has(entry.id) ? 36 : mentionsTitle ? 24 : 0;
     for (const word of words) {
       if (entry.keywords.has(word)) score += 12;
       else if (entry.names.has(word)) score += 5;
@@ -78,10 +93,12 @@ export function readAppMethod(name: string, locale: Locale, args: Record<string,
   }
   const key = name.replace(/^sklubot\//, "");
   if (!key || key.length > 200 || /[\\/]/.test(key)) return null;
-  const normalized = guideKey(key);
+  const normalized = methodKey(key);
   if (!normalized) return null;
-  const id = findProductionSkill(key) ?? libraryEntries().find(e => e.id === key ||
-    Object.values(e.title).some(title => title && guideKey(title) === normalized))?.id;
+  const entries = libraryEntries();
+  const matches = entries.filter(e => Object.values(e.title).some(title => title && methodKey(title) === normalized));
+  // The stable ID or an explicit production alias identifies a skill even if localized titles collide.
+  const id = findProductionSkill(key) ?? entries.find(e => e.id === key)?.id ?? (matches.length === 1 ? matches[0].id : undefined);
   if (!id) return null;
   const skill = readLibrarySkill(id, locale);
   if (!skill) return null;

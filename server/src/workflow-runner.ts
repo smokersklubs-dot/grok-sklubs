@@ -15,7 +15,7 @@
  * Limits: 50 blocks, 20 HTTP blocks, 5 minutes per run, 512 KB of data in flight; the run stops at the first failing
  * block (a block marked « continuer en cas d'échec » passes its error answer on instead).
  * The log keeps, per block: status, duration, tries, and a short preview of what it produced, with the saved keys and
- * anything that looks like a secret masked. Owner-scoped; the last 50 runs per workflow are kept.
+ * anything that looks like a secret masked. Owner-scoped; the last 50 runs plus active/linked receipt evidence are kept.
  */
 import { createHash } from "node:crypto";
 import { db, q } from "./db.js";
@@ -25,7 +25,8 @@ import { newId, now } from "./store.js";
 import { assertWorkflowOwner, isChantierOnlyKind, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
 import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
-import { GATE_METHOD, WRITE_APPROVAL, writeApprovals } from "./workflow-write-approvals.js";
+import { GATE_METHOD, WRITE_APPROVAL, closeRun, writeApprovals } from "./workflow-write-approvals.js";
+import { WORKFLOW_RUN_PRUNE_SQL } from "./workflow-run-retention.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
@@ -35,15 +36,16 @@ q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
  result_sha256 TEXT, routine_run_id TEXT)`);
 q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id, draft_id, started_at)");
 
-export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
+export const RUN_SOURCES = ["manual", "schedule", "webhook", "event", "test"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 export const RUN_LIMITS = { calls: 100, each: 20, nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50, pin: 100_000 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; sent?: number; pinned?: boolean; read?: boolean }
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; input?: string; simulated?: boolean; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; sent?: number; pinned?: boolean; read?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
 const fail = (m: string): never => { throw new Error(m); };
 /** An unattended run reached an external write: it is held for the owner, not sent, and not failed. */
+class MissingTestSample extends Error {}
 class WriteHeld extends Error { constructor(public approvalIds: string[], public what: string, public gate = false) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format", "transform"];
@@ -169,20 +171,23 @@ export interface RunOptions { source: RunSource; input?: unknown; revision: numb
 
 /** Where a run stands: enough to continue it after the owner answered a held write. */
 interface RunState {
-  runId: string; draft: WorkflowDraft; ownerId: string; opts: RunOptions;
+  runId: string; draft: WorkflowDraft; ownerId: string; opts: RunOptions; testStartedAt?: number;
   order: string[]; routes: Map<string, { yes: string; no: string }>; switches: Map<string, Switch>;
   results: Map<string, Json>; choices: Map<string, string>; steps: RunStep[]; total: number; calls: { n: number }; secrets: string[];
 }
-type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number; secrets?: string[] };
+type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string; /** null means the whole graph; absent only in snapshots from older releases. */ until?: string | null }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number; secrets?: string[] };
 
 /** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
 export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
   assertWorkflowOwner(draft, ownerId);
-  const { order, routes, switches } = checkRunnableFor(draft, ownerId);
-  const id = newId("wrun");
-  q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
+  if (opts.until !== undefined && !draft.nodes.some(n => n.id === opts.until)) fail("Bloc introuvable dans ce workflow.");
+  const testing = opts.source === "test";
+  const { order, routes, switches } = testing ? checkRunnable(draft) : checkRunnableFor(draft, ownerId);
+  const id = newId(testing ? "wtest" : "wrun");
+  const testStartedAt = testing ? now() : undefined;
+  if (!testing) q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
     id, ownerId, draft.id, opts.revision, opts.source, now(), opts.routineRunId ?? null);
-  return drive({ runId: id, draft, ownerId, opts, order, routes, switches, results: new Map(), choices: new Map(), steps: [], total: 0, calls: { n: 0 }, secrets: [] }, 0);
+  return drive({ runId: id, draft, ownerId, opts, testStartedAt, order, routes, switches, results: new Map(), choices: new Map(), steps: [], total: 0, calls: { n: 0 }, secrets: [] }, 0);
 }
 
 /** The owner approved every write of a held block: the run continues after it, with what the service answered. */
@@ -191,6 +196,15 @@ export async function resumeAfterApproval(ownerId: string, runId: string, nodeId
   if (!run || run.status !== "awaiting_approval") return; // already closed (replaced, expired…): nothing to resume
   const draft = snap.draft;
   assertWorkflowOwner(draft, ownerId);
+  // A pre-upgrade manual snapshot cannot distinguish full execution from a target preview.
+  // Stop explicitly, retaining the audit record, rather than potentially executing out-of-scope actions.
+  const { until, ...resumeOpts } = snap.opts;
+  if (snap.opts.source === "test") { closeRun(ownerId,runId,nodeId,"Un test sans envoi ne peut pas reprendre une validation réelle."); return; }
+  if ((snap.opts.source === "manual" && !has(snap.opts, "until")) ||
+      (until !== undefined && until !== null && (typeof until !== "string" || !draft.nodes.some(n => n.id === until)))) {
+    closeRun(ownerId, runId, nodeId, "Périmètre de l'exécution introuvable : la suite n'a pas été exécutée. Vérifie les étapes précédentes avant de relancer.");
+    return;
+  }
   const { order, routes, switches } = checkRunnableFor(draft, ownerId);
   const node = draft.nodes.find((n) => n.id === nodeId)!;
   const secrets = [...(snap.secrets ?? []), ...answerSecrets];
@@ -200,8 +214,8 @@ export async function resumeAfterApproval(ownerId: string, runId: string, nodeId
   const results = new Map<string, Json>(snap.results); results.set(nodeId, value);
   const t0 = now();
   const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: failure !== undefined ? "error" as const : "ok" as const, ...(failure !== undefined ? { ignored: true, error: (value as { error: { message: string } }).error.message } : {}), startedAt: t0, ms: 0, output: failure !== undefined ? "Erreur ignorée : le bloc suivant reçoit { error }." : node.kind === "approval" ? `Validé par toi · ${preview(value, secrets)}` : `Envoyé après ton approbation · ${preview(value, secrets)}` }];
-  q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ?", ownerId, runId);
-  await drive({ runId, draft, ownerId, opts: { ...snap.opts, ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: calls }, secrets }, snap.heldIndex + 1);
+  if (!q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ? AND status = 'awaiting_approval'", ownerId, runId).changes) return;
+  await drive({ runId, draft, ownerId, opts: { ...resumeOpts, ...(typeof until === "string" ? { until } : {}), ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: calls }, secrets }, snap.heldIndex + 1);
 }
 
 async function drive(st: RunState, from: number): Promise<WorkflowRun> {
@@ -238,10 +252,21 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
         const named: Record<string, Json> = Object.create(null); for (const [nid, v] of results) named[byId.get(nid)!.label.trim()] = v;
         // Données épinglées : en exécution manuelle seulement, le bloc ne s'exécute pas (aucun appel, aucune écriture) et rend la sortie épinglée.
         const off = node.kind === "action" && node.config?.disabled === true;
-        const pinned = !off && opts.source === "manual" && node.kind === "action" && node.config && has(node.config, "pinned");
+        const pinned = !off && (opts.source === "manual" || opts.source === "test") && node.kind === "action" && node.config && has(node.config, "pinned");
         if (off) step.output = "Bloc désactivé : il n'est pas exécuté, les données passent sans changement";
         if (pinned) { step.pinned = true; step.output = "Données épinglées : le bloc n'a pas été exécuté"; }
-        const value = off ? (inputs.length === 1 ? inputs[0]! : inputs) : pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
+        const testing = opts.source === "test";
+        if (testing) {
+          const supplied = node.kind === "trigger" ? boundedJson(opts.input !== undefined ? opts.input : has(node.config,"input") ? node.config!.input : {}) : inputs.length === 1 ? inputs[0]! : inputs;
+          step.input = preview(supplied,secrets);
+          const op = node.kind === "action" ? node.config?.operation as Record<string,unknown> | undefined : undefined;
+          if (!off && !pinned && node.kind === "action" && op?.kind !== "subworkflow" && !LOCAL_OPS.includes(String(op?.kind))) {
+            throw new MissingTestSample("Épingle un échantillon de réponse dans les paramètres du bloc pour le tester sans envoi.");
+          }
+        }
+        const simulatedGate = testing && node.kind === "approval";
+        if (simulatedGate) { step.simulated = true; step.output = "Validation simulée : aucune demande envoyée"; }
+        const value = simulatedGate ? (inputs.length === 1 ? inputs[0]! : inputs) : off ? (inputs.length === 1 ? inputs[0]! : inputs) : pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);
@@ -249,19 +274,19 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
         step.fields = describeFields(value, 40, (t) => { let r = t; for (const secret of secrets) if (secret) r = r.split(secret).join("•••"); return maskSecrets(r, "•••").text; });
         step.output = step.output ? `${step.output} · ${preview(value, secrets)}` : preview(value, secrets);
       } catch (err) {
-        if (err instanceof WriteHeld) {
+        if (err instanceof WriteHeld && opts.source !== "test") {
           step.status = "waiting"; held = true;
           step.output = err.gate ? "En attente de ta validation : la suite n'est pas encore exécutée." : `En attente de ton approbation (${err.what}) : rien n'a été envoyé.`;
           step.ms = now() - t0;
           // What is needed to continue after the answer, sealed with the first approval of this block.
-          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx, secrets: [...secrets] } satisfies Snapshot);
+          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, until: opts.until ?? null, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx, secrets: [...secrets] } satisfies Snapshot);
           steps.push(step);
           continue;
         }
         step.status = "error";
         step.error = preview((err as Error).message || "Échec du bloc.", secrets).replace(/^"|"$/g, "");
         // « Continuer malgré l'erreur » : the next blocks receive { error: { message } } and can branch on it. A write whose outcome is unknown never continues.
-        if (node.config?.onError === "continue" && !step.uncertain && !step.sent && node.kind === "action") {
+        if (!(err instanceof MissingTestSample) && node.config?.onError === "continue" && !step.uncertain && !step.sent && node.kind === "action") {
           step.ignored = true;
           results.set(nodeId, { error: { message: step.error } });
           step.output = "Erreur ignorée : le bloc suivant reçoit { error }.";
@@ -271,17 +296,19 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
       steps.push(step);
     }
   } finally { clearTimeout(timer); }
+  // A requested target can be unreachable on the chosen condition branch; that is not a successful target test.
+  if (opts.source === "test" && opts.until && !error && !results.has(opts.until)) error = "Le bloc ciblé n'a pas été atteint avec ces données.";
   const reached = opts.until ? [opts.until].filter((s) => results.has(s)) : [...sinks].filter((s) => results.has(s));
   const result: Json = !error && !held ? (reached.length === 1 ? results.get(reached[0]!)! : Object.fromEntries(reached.map((s) => [byId.get(s)!.label, results.get(s)!]))) : null;
   if (opts.capture && !error && !held) opts.capture.value = result;
   const status = error ? "error" : held ? "awaiting_approval" : "ok";
   const resultText = error || held ? null : preview(result, secrets);
   const resultSha = error || held ? null : sha(result);
+  if (opts.source === "test") return { id,draftId:draft.id,revision:opts.revision,source:"test",status:status === "awaiting_approval" ? "error" : status,startedAt:st.testStartedAt ?? now(),endedAt:now(),steps,result:resultText,error:error.slice(0,600),resultSha256:resultSha };
   q.run("UPDATE workflow_runs SET status = ?, ended_at = ?, steps = ?, result = ?, error = ?, result_sha256 = ? WHERE id = ?",
     status, held ? null : now(), JSON.stringify(steps), resultText, error.slice(0, 600), resultSha, id);
-  // Keep the last runs of this workflow only.
-  q.run(`DELETE FROM workflow_runs WHERE owner_id = ? AND draft_id = ? AND id NOT IN (
-    SELECT id FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ${RUN_LIMITS.keep})`, ownerId, draft.id, ownerId, draft.id);
+  // Protect in-flight runs and receipt evidence until their native routine settles.
+  q.run(WORKFLOW_RUN_PRUNE_SQL, ownerId, draft.id, id, ownerId, draft.id, RUN_LIMITS.keep);
   return workflowRuns.get(ownerId, id)!;
 }
 
@@ -308,6 +335,8 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
   }
   if (node.kind === "action") {
     const op = node.config!.operation as Record<string, unknown>;
+    // Belt-and-braces at the dispatch boundary: no test-mode request can reach HTTP or connector execution.
+    if (opts.source === "test" && ["http","connector_read"].includes(String(op.kind))) throw new MissingTestSample("Épingle un échantillon de réponse dans les paramètres du bloc pour le tester sans envoi.");
     if (op.kind === "http") {
       const each = node.config!.each as { max?: number } | undefined;
       if (each) {
@@ -371,6 +400,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
   }
   if (node.kind === "report") return inputs.length === 1 ? inputs[0]! : inputs;
   if (node.kind === "approval") {
+    if (opts.source === "test") throw new Error("Aucune validation réelle pendant un test.");
     // « Validation humaine » : a pause in every run (the block exists to ask). What reached it is held, then passed on as is once validated.
     const value: Json = inputs.length === 1 ? inputs[0]! : inputs;
     const a = writeApprovals.holdGate(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, value, preview(value, secrets));

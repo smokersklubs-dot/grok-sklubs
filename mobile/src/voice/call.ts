@@ -12,6 +12,7 @@ import { useStore } from "../state/store";
 import { DeviceCall } from "./deviceCall";
 import { voiceCallAvailable } from "./availability";
 import { voiceNative } from "./native";
+import { cancelActiveDictation, dictationActive } from "./dictation";
 import { playbackMotion } from "./playbackMotion";
 import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes";
 import { ServerCall, type CallPatch, type CallStatus, type WsLike } from "./serverCall";
@@ -94,6 +95,7 @@ export async function startCall(botId: string): Promise<void> {
   const store = useStore.getState();
   const bot = store.bots[botId];
   if (!bot) return;
+  cancelActiveDictation();
   endCall();
   const attempt = callAttempt;
   const { client, origin } = store;
@@ -174,6 +176,8 @@ function startServer(scope: CallScope) {
       setVolume: (v) => native.setVolume(v),
       onPcm: (fn) => { const sub = native.addListener("onPcm", (e) => fn(e.data, e.level)); return () => sub.remove(); },
       onPlayed: (fn) => { const sub = native.addListener("onPlayed", (e) => fn(e.id)); return () => sub.remove(); },
+      onPlaybackFailed: native.playbackFailureAvailable === true
+        ? (fn) => { const sub = native.addListener("onPlaybackFailed", (e) => fn(e.id)); return () => sub.remove(); } : undefined,
       onPlaybackLevel: native.playbackLevelAvailable === true
         ? (fn) => { const sub = native.addListener("onPlaybackLevel", (e) => fn(e.id, e.level, e.positionMs)); return () => sub.remove(); }
         : undefined,
@@ -190,7 +194,7 @@ function startServer(scope: CallScope) {
       visemeChannel.clear();
       if (reason === "unavailable" && Platform.OS === "android" && voiceNative?.recognitionAvailable()) { startDevice(scope); return; }
       if (reason === "session") { fail(t("api.unreachable")); return; }
-      fail(t(reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
+      fail(t(reason === "playback" ? "call.playbackFailed" : reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
     },
   });
   session = s;
@@ -273,7 +277,7 @@ export function bargeIn() {
 export function endCall() {
   callAttempt++; // Invalidate a pending permission/status request, including a new call to the same bot.
   stopSession();
-  try { voiceNative?.end(); } catch { /* not started */ }
+  if (!dictationActive()) { try { voiceNative?.end(); } catch { /* not started */ } }
   if (get()) useCall.setState({ call: null });
 }
 

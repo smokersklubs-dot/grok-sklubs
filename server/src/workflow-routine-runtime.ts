@@ -1,6 +1,6 @@
 import { q } from "./db.js";
 import { evaluateRoutineGraph,pinRoutineGraph,resolveRoutineGraph,runPinnedRoutineGraph,type RoutineDraftSnapshot } from "./workflow-routine-data.js";
-import { checkRunnableFor,runWorkflow,type RunSource } from "./workflow-runner.js";
+import { checkRunnableFor,runWorkflow,workflowRuns,type WorkflowRun,type RunSource } from "./workflow-runner.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
 import type { RoutineRecord } from "./routines.js";
 import type { BotRecord } from "./store.js";
@@ -32,19 +32,37 @@ export function pinDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
  * deterministic path (its result can be reconstructed from the receipt); anything else — HTTP blocks, data received by
  * a web address or an event — runs through the workflow runner, whose run log is the evidence.
  */
-export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string,o:{payload?:unknown;runId?:string;source?:RunSource}={}){
+type DataRoutineOptions={payload?:unknown;runId?:string;source?:RunSource};
+export type DataRoutineExecution = {note:string;run:WorkflowRun|null};
+export async function executeDataRoutine(r:RoutineRecord,bot:BotRecord,target:string,o:DataRoutineOptions={}):Promise<DataRoutineExecution>{
  checkDataRoutine(r,bot);
  const p=resolveRoutineGraph(bot.userId,target,lookup);
  if(!p.hasHash)throw Error("Workflow revision or deterministic graph unavailable.");
+ // The native run id is a durable correlation key. Re-entering this start is a lookup, not a second execution.
+ const prior=o.runId?workflowRuns.byRoutineRun(bot.userId,o.runId):null;
+ if(prior){
+  if(prior.draftId!==p.item.draft.id||prior.revision!==p.item.revision)throw Error("Workflow run revision does not match.");
+  return {note:linkedWorkflowNote(prior,target),run:prior};
+ }
  if(o.payload===undefined&&replayable(p.item.draft,bot.userId)){
   const out=runPinnedRoutineGraph(bot.userId,target,lookup);
-  // Reuse the native routine log, not a second run ledger. No raw payload persistence by default.
-  return workflowReceiptNote(out,target);
+  return {note:workflowReceiptNote(out,target),run:null};
  }
  const run=await runWorkflow(p.item.draft,bot.userId,{source:o.source??(r.trigger==="webhook"?"webhook":"schedule"),input:o.payload,revision:p.item.revision,routineRunId:o.runId});
- if(run.status==="error")throw Error("Workflow run "+run.id+" failed: "+run.error);
+ if(!run)throw Error("Workflow run receipt unavailable; nothing is replayed.");
+ return {note:linkedWorkflowNote(run,target),run};
+}
+function linkedWorkflowNote(run:WorkflowRun,target:string):string{
+ if(run.status==="error")return "Workflow run "+run.id+" failed: "+run.error;
  if(run.status==="awaiting_approval")return "Workflow run "+run.id+" is waiting for your answer (an external write to approve or a human validation step); nothing after it ran yet; revision "+target;
+ if(run.status==="running")return "Workflow run "+run.id+" is still running; revision "+target;
  return "Workflow run "+run.id+" completed: "+run.steps.filter(s=>s.status==="ok").length+" blocks; revision "+target;
+}
+/** Compatibility for callers that only need the human-readable note. The scheduler uses the typed execution receipt. */
+export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string,o:DataRoutineOptions={}){
+ const execution=await executeDataRoutine(r,bot,target,o);
+ if(execution.run?.status==="error")throw Error(execution.note);
+ return execution.note;
 }
 
 function workflowReceiptNote(out:{steps:number;sha256:string},target:string){

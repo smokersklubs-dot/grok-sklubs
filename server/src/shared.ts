@@ -367,6 +367,7 @@ export interface HostedNoticeAction { kind: "plan"; reason: HostedStopReason; li
 export interface FileChange { path: string; change: "added" | "modified" | "deleted"; added: number | null; removed: number | null; binary: boolean; oldSize: number | null; newSize: number | null }
 
 export type Card =
+  | import("./clientshared/projecthandoff.js").ProjectHandoffCard
   /** `once`: "Always" is not offered (e.g. a command on the user's own computer after outside content); choosing it anyway counts as allowing once. */
   /**
    * `why`: why the server asks instead of going ahead (no quote of the user's words, a quote not found, out of scope,

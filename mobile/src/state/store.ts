@@ -84,13 +84,22 @@ function needClient(): ApiClient {
   return c;
 }
 
+function scopeOf(s: State) {
+  return { client: s.client, owner: s.user?.id, origin: s.origin, boot: s.boot };
+}
+function scopeCurrent(scope: ReturnType<typeof scopeOf>) {
+  const s = useStore.getState();
+  return s.client === scope.client && s.user?.id === scope.owner && s.origin === scope.origin && s.boot === scope.boot;
+}
+
 function makeClient(origin: string, token: string | null): ApiClient {
-  return new ApiClient({
+  const client = new ApiClient({
     origin,
     token,
-    onToken: (tok) => { void saveToken(origin, tok); liveSession(origin, tok); },
-    onUnauthorized: () => { void sessionLost(); },
+    onToken: (tok) => { if (useStore.getState().client === client) { void saveToken(origin, tok); liveSession(origin, tok); } },
+    onUnauthorized: () => { if (useStore.getState().client === client) void sessionLost(); },
   });
+  return client;
 }
 
 const emptyRoster = () => ({ bots: {}, botsLoaded: false, botsError: null, openBotId: null });
@@ -103,19 +112,23 @@ async function sessionLost() {
   stopStream();
   liveDisable();
   s.client?.setToken(null);
-  if (s.origin) await saveToken(s.origin, null);
   useStore.setState({ boot: "signedOut", user: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
-  void s.refreshMe();
+  const signedOut = scopeOf(useStore.getState());
+  if (s.origin) await saveToken(s.origin, null);
+  if (scopeCurrent(signedOut)) void s.refreshMe();
 }
 
 function startStream() {
-  const c = useStore.getState().client;
-  if (!c) return;
+  const scope = scopeOf(useStore.getState());
+  const c = scope.client;
+  if (!c || scope.boot !== "ready") return;
   stream?.stop();
-  stream = new EventStream({
+  const current = (): boolean => stream === next && scopeCurrent(scope);
+  const next: EventStream = new EventStream({
     url: () => c.url("/events"),
     headers: () => c.authHeaders(),
     onOpen: (reconnected) => {
+      if (!current()) return;
       useStore.setState({ online: true });
       // A cold start offline has no roster even on the first successful stream connection.
       const s = useStore.getState();
@@ -125,9 +138,10 @@ function startStream() {
         void s.loadTasks();
       }
     },
-    onDown: () => useStore.setState({ online: false }),
-    onUnauthorized: () => { void sessionLost(); },
+    onDown: () => { if (current()) useStore.setState({ online: false }); },
+    onUnauthorized: () => { if (current()) void sessionLost(); },
     onMessage: (data) => {
+      if (!current()) return;
       let ev: ServerEvent;
       try { ev = JSON.parse(data) as ServerEvent; } catch { return; }
       if (!ev || typeof ev !== "object") return;
@@ -137,7 +151,8 @@ function startStream() {
       useStore.getState().applyEvent(ev);
     },
   });
-  stream.start();
+  stream = next;
+  next.start();
 }
 
 function stopStream() {
@@ -176,7 +191,8 @@ export const useStore = create<State>((set, get) => ({
   blocked: [],
   setBlocked(ids) { set({ blocked: ids }); },
   async loadBlocked() {
-    try { const r = await needClient().get<{ blocks: { userId: string }[] }>("/blocks"); set({ blocked: r.blocks.map((b) => b.userId) }); } catch { /* an older server: nobody blocked */ }
+    const scope = scopeOf(get());
+    try { const r = await needClient().get<{ blocks: { userId: string }[] }>("/blocks"); if (scopeCurrent(scope)) set({ blocked: r.blocks.map((b) => b.userId) }); } catch { /* an older server: nobody blocked */ }
   },
 
   async init() {
@@ -213,7 +229,7 @@ export const useStore = create<State>((set, get) => ({
       relaySetServer(origin);
       const client = makeClient(origin, await loadToken(origin));
       get().client?.setToken(null);
-      set({ origin, client, user: null, me: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null });
+      set({ origin, client, user: null, me: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
     }
     await get().refreshMe();
     const me = get().me;
@@ -229,13 +245,14 @@ export const useStore = create<State>((set, get) => ({
     liveDisable();
     get().client?.setToken(null);
     await saveOrigin(null);
-    set({ boot: "server", origin: null, client: null, user: null, me: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null });
+    set({ boot: "server", origin: null, client: null, user: null, me: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
   },
 
   async refreshMe() {
     const c = get().client;
     if (!c) return;
-    try { set({ me: await c.get<MeResponse>(`/me?locale=${getLocale()}`) }); } catch { /* the sign-in screen shows its own errors */ }
+    const scope = scopeOf(get());
+    try { const me = await c.get<MeResponse>(`/me?locale=${getLocale()}`); if (scopeCurrent(scope)) set({ me }); } catch { /* the sign-in screen shows its own errors */ }
   },
 
   async signIn(email, password) {
@@ -262,16 +279,19 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async signOut() {
-    const { client, origin } = get();
+    const scope = scopeOf(get());
+    const { client, origin } = scope;
     usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
     void clearNativeAlerts();
     stopStream();
     liveDisable();
     try { await client?.post("/auth/logout"); } catch { /* signed out locally anyway */ }
-    if (origin) await saveToken(origin, null);
+    if (!scopeCurrent(scope)) return;
     client?.setToken(null);
     set({ boot: "signedOut", user: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
-    void get().refreshMe();
+    const signedOut = scopeOf(get());
+    if (origin) await saveToken(origin, null);
+    if (scopeCurrent(signedOut)) void get().refreshMe();
   },
 
   async deleteAccount(proof) {
@@ -288,61 +308,72 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async loadBots() {
-    const clientAtStart = get().client;
-    const owner = get().user?.id;
-    const origin = get().origin;
+    const scope = scopeOf(get());
     try {
       const client = needClient();
       const r = await client.get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
-      if (get().boot !== "ready" || get().client !== client || get().user?.id !== owner || get().origin !== origin) return;
+      if (scope.boot !== "ready" || !scopeCurrent(scope)) return;
       const bots: Record<string, Bot> = {};
       for (const b of r.bots) bots[b.id] = b;
       set({ bots, live: r.live ?? {}, botsLoaded: true, botsError: null, online: true });
     } catch (e) {
-      if (get().boot === "ready" && get().client === clientAtStart && get().user?.id === owner && get().origin === origin) set({ botsError: errText(e) });
+      if (scope.boot === "ready" && scopeCurrent(scope)) set({ botsError: errText(e) });
     }
   },
 
   async loadRows(botId, force = false) {
+    const scope = scopeOf(get());
+    if (scope.boot !== "ready") return;
     const existing = get().threads[botId];
     if (existing && (existing.loading || (existing.loaded && !force))) return;
     set((s) => ({ threads: { ...s.threads, [botId]: { ...(s.threads[botId] ?? emptyThread(s.bots[botId]?.generation ?? 0)), loading: true, error: null } } }));
     try {
       const page = await needClient().get<{ generation: number; rows: Row[] }>(`/bots/${encodeURIComponent(botId)}/rows?limit=${PAGE}`);
+      if (!scopeCurrent(scope)) return;
       set((s) => (s.threads[botId] ? { threads: { ...s.threads, [botId]: applyRowsPage(s.threads[botId], page) } } : {}));
     } catch (e) {
+      if (!scopeCurrent(scope)) return;
       set((s) => (s.threads[botId] ? { threads: { ...s.threads, [botId]: { ...s.threads[botId], loading: false, error: errText(e) } } } : {}));
     }
   },
 
   async loadEarlier(botId) {
+    const scope = scopeOf(get());
+    if (scope.boot !== "ready") return;
     const th = get().threads[botId];
     if (!th || !th.loaded || th.loadingEarlier || !th.hasMore || !th.rows.length) return;
     set((s) => ({ threads: { ...s.threads, [botId]: { ...th, loadingEarlier: true } } }));
     try {
       const page = await needClient().get<{ generation: number; rows: Row[] }>(`/bots/${encodeURIComponent(botId)}/rows?limit=${PAGE}&before=${th.rows[0].seq}`);
+      if (!scopeCurrent(scope)) return;
       set((s) => (s.threads[botId] ? { threads: { ...s.threads, [botId]: applyRowsPage(s.threads[botId], page, true) } } : {}));
     } catch {
+      if (!scopeCurrent(scope)) return;
       set((s) => (s.threads[botId] ? { threads: { ...s.threads, [botId]: { ...s.threads[botId], loadingEarlier: false } } } : {}));
     }
   },
 
   async loadBundle(botId) {
+    const scope = scopeOf(get());
+    if (scope.boot !== "ready") return;
     const b = get().bots[botId];
     // The bundle is the owner's (a bot shared through a workspace has none).
     if (!b || b.access) return;
     try {
       const bundle = await needClient().get<BotBundle>(`/bots/${encodeURIComponent(botId)}/bundle`);
+      if (!scopeCurrent(scope) || !get().bots[botId] || get().bots[botId].access) return;
       set((s) => ({ bundles: { ...s.bundles, [botId]: bundle } }));
     } catch { /* the details screen shows its own empty state */ }
   },
 
   async loadTasks() {
+    const scope = scopeOf(get());
+    if (scope.boot !== "ready") return;
     try {
       const r = await needClient().get<{ tasks: Task[] }>("/tasks");
-      set({ tasks: r.tasks });
+      if (scopeCurrent(scope)) set({ tasks: r.tasks });
     } catch {
-      if (get().tasks === null) set({ tasks: [] });
+      if (scopeCurrent(scope) && get().tasks === null) set({ tasks: [] });
     }
   },
 
@@ -416,7 +447,9 @@ async function signedIn(user: User) {
   liveResume();
   relayResume();
   const s = useStore.getState();
+  const scope = scopeOf(s);
   await s.loadBots();
+  if (!scopeCurrent(scope)) return;
   void s.loadTasks();
   startStream();
 }

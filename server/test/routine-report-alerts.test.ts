@@ -16,6 +16,17 @@ const cases: [string, boolean][] = [
   ["I cannot check. However, the last recorded state is unchanged. Please approve the draft.", false],
   ["Impossible de vérifier. Cependant, selon la dernière note, il vient de passer hors ligne.", false],
   ["Aucun changement. Cependant, une facture reste ouverte.", false],
+  ["Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucune modification depuis la dernière vérification.", true],
+  ["I cannot verify the connection. However, after consulting the last recorded state, no change was recorded.", true],
+  ["Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucune modification. Attention : disque plein.", false],
+  ["Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucun changement. Merci de confirmer le BAT.", false],
+  ["Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucun changement. L'ordinateur vient de passer hors ligne.", false],
+  ["Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, aucun changement. Peux-tu vérifier ?", false],
+  ["Je ne peux pas vérifier la connexion. Aucun changement dans le dernier état enregistré. Cependant, le fournisseur ne livre plus.", false],
+  ["Je ne peux pas vérifier la connexion. Cependant, en consultant le dernier état enregistré, le fournisseur ne livre plus.", false],
+  ["Aucun changement. Cependant, en consultant le dernier état enregistré, le fournisseur ne livre plus.", false],
+  ["I cannot check. However, the last recorded state is unchanged. However, according to the supplier, deliveries have stopped.", false],
+  ["Impossible de vérifier. Aucun changement. Cependant, selon la dernière note, les livraisons sont suspendues.", false],
   [
     "Aucun changement côté messagerie. Merci de valider le BAT avant 16 h.",
     false

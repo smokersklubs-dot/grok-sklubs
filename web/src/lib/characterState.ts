@@ -4,7 +4,7 @@ export type CharacterState = (typeof CHARACTER_STATES)[number];
 
 /** A request for the user's attention stays visible even during a celebration. */
 export function resolveCharacterState(base: CharacterState, happy: boolean, euphoric: boolean): CharacterState {
-  if (base === "waiting") return "waiting";
+  if (base === "waiting" || base === "working" || base === "thinking" || base === "speaking") return base;
   if (euphoric) return "euphoric";
   if (happy && (base === "idle" || base === "sleeping" || base === "listening")) return "happy";
   return base;

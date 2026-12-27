@@ -9,6 +9,7 @@ import type { Hono } from "hono";
 import { attachmentAt } from "./computer.js";
 import { config } from "./config.js";
 import { publishPage } from "./agent/pagetools.js";
+import { offerVideoHandoff } from "./video-handoff.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
@@ -25,7 +26,7 @@ import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./stud
 import { validTrack } from "./studioreframe.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
-import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
+import { platformSpecs, validPlatform, validStudioAspect, studioAspects, type StudioPlatform } from "./studioplatforms.js";
 import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "./studiowords.js";
 import { validDucking, type StudioDucking } from "./studioducking.js";
 import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
@@ -141,7 +142,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
   const plan = legacyPlan(input.plan);
   if (
     !title ||
-    !["wide", "vertical", "square"].includes(input.aspect) ||
+    !validStudioAspect(input.aspect) ||
     scenes.reduce((v, s) => v + s.seconds, 0) > MAX_PROJECT_SECONDS ||
     (input.audio !== "" && !asset(input.audio, sound, /^(?:uploads|audio)\/[^/\\]+$/)) ||
     !Number.isFinite(input.offset) ||
@@ -422,7 +423,7 @@ export const videoRushTool: BuiltinTool = {
         title: { type: "string" },
         start_seconds: { type: "number", minimum: 0 },
         duration_seconds: { type: "number", minimum: 0.5, maximum: 300, description: "Defaults to up to 30 seconds from the selected start." },
-        aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
+        aspect: { type: "string", enum: [...studioAspects], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
         rough_cut: { type: "boolean", description: "Analyze this rush and offer individually selectable cuts and highlights in the Studio." },
         motion: studioMotionSchema,
@@ -448,7 +449,7 @@ export const videoStudioTool: BuiltinTool = {
       type: "object",
       properties: {
         title: { type: "string" },
-        aspect: { type: "string", enum: ["wide", "vertical", "square"] },
+        aspect: { type: "string", enum: [...studioAspects] },
         compose_music: composeSchema,
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,
@@ -592,6 +593,8 @@ export const updateVideoStudio: BuiltinTool = {
       if (pageVersions.list(c.bot.id, path)[0]?.id !== head.id)
         return { isError: true, content: "Timeline changed during composition. Reload it before applying " + story.audio };
     }
-    return saveProject(a.name, story, c);
+    const saved=saveProject(a.name,story,c);
+    if(!saved.isError)offerVideoHandoff(c,a.name);
+    return saved;
   },
 };

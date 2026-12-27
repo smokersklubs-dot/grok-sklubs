@@ -15,7 +15,7 @@ type Change = (next: Story, tag?: string) => void;
 /** Keys built from catalogue ids (presets, their inputs): all present in every locale (studio.gfx.*). */
 const say = (key: string, vars?: Record<string, string | number>) => tr(key as Parameters<typeof tr>[0], vars);
 const round = (n: number) => Math.round(n * 1000) / 1000;
-const sizes = { vertical: [54, 96], square: [72, 72], wide: [96, 54] } as const;
+const sizes = { vertical: [54, 96], square: [72, 72], wide: [96, 54], portrait: [64, 80] } as const;
 const hexOf = (c: string | undefined, brand: StudioBrand | undefined, fallback: string) => {
   const v = colorOf(c, brand, fallback);
   return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;

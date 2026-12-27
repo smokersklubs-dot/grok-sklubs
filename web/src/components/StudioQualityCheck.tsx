@@ -38,7 +38,7 @@ export function StudioQualityCheck({ story, player, editable, onSeek, onChange }
     if (p.fix === "cameraMoves") onChange(addCameraMoves(story));
     if (p.fix === "animatedCaptions" && story.words?.length)
       onChange({ ...story, wordStyle: story.wordStyle ?? { look: "highlight", perLine: 3, place: "middle", ink: "#ffffff", accent: "#ffd23f" } });
-    if (p.fix === "platform") onChange({ ...story, platform: story.aspect === "wide" ? "youtube" : story.aspect === "square" ? "square" : "tiktok" });
+    if (p.fix === "platform") onChange({ ...story, platform: story.aspect === "wide" ? "youtube" : story.aspect === "square" ? "square" : story.aspect === "portrait" ? "portrait" : "tiktok" });
     setProblems(list => list?.filter(x => x !== p) ?? null);
   };
   return <section className="studio-panel-group studio-quality" aria-label={tr("studio.quality.title")}>

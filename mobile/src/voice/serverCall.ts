@@ -9,6 +9,7 @@
  * No React, no native code here: unit-tested with fakes.
  */
 import { fromBase64, toBase64 } from "../lib/screen";
+import { nextNativePlaybackId } from "./playbackIds";
 import { parseVisemeTrack, visemeAt, type Viseme, type VisemeTrack } from "../../../server/src/clientshared/companionVisemes";
 import { SPEECH_STALE_MS } from "../../../server/src/clientshared/companionSpeechMotion";
 import { cutLast, handshakeStatus, reconnectDelay, withAssistantSentence, withFinal, withPartial, type CallLine } from "./text";
@@ -33,6 +34,7 @@ export interface AudioPort {
   setVolume(v: number): void;
   onPcm(fn: (data: string, level: number) => void): () => void;
   onPlayed(fn: (id: number) => void): () => void;
+  onPlaybackFailed?(fn: (id: number) => void): () => void;
   onPlaybackLevel?(fn: (id: number, level: number, positionMs?: number) => void): () => void;
 }
 
@@ -51,15 +53,13 @@ export interface ServerCallDeps {
   lines(fn: (l: CallLine[]) => CallLine[]): void;
   toast(message: string): void;
   /** Why it failed, in the user's words: "unavailable" (no voice service: the app may fall back), "ended", "session". */
-  failed(reason: "unavailable" | "ended" | "session"): void;
+  failed(reason: "unavailable" | "ended" | "session" | "playback"): void;
   muted(): boolean;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
 }
 
 const OPEN = 1;
-// Native bridge IDs must not be reused across reconnects or calls (late queued events).
-let nextPlaybackId = 0;
 
 export class ServerCall {
   private ws: WsLike | null = null;
@@ -70,6 +70,8 @@ export class ServerCall {
   private visemes = new Map<number, VisemeTrack>();
   private audible = false;
   private outputQuiet = 0;
+  private outputId: number | null = null;
+  private outputPosition = -1;
   private outputTimer: ReturnType<typeof setTimeout> | undefined;
   private loud = 0;
   private quiet = 0;
@@ -90,6 +92,7 @@ export class ServerCall {
     if (!this.d.audio.startCapture()) return false;
     this.offs.push(this.d.audio.onPcm((data, level) => this.onPcm(data, level)));
     this.offs.push(this.d.audio.onPlayed((id) => this.onPlayed(id)));
+    if (this.d.audio.onPlaybackFailed) this.offs.push(this.d.audio.onPlaybackFailed(id => this.onPlaybackFailed(id)));
     if (this.d.audio.onPlaybackLevel) {
       this.offs.push(this.d.audio.onPlaybackLevel((id, level, positionMs) => this.onOutput(id, level, positionMs)));
     }
@@ -133,6 +136,15 @@ export class ServerCall {
 
   private onOutput(id: number, level: number, positionMs?: number) {
     if (this.closed || this.suspended || this.d.active?.() === false || !this.playing.has(id) || !Number.isFinite(level) || level < 0 || level > 1) return;
+    // Native meter callbacks can be queued across chunk boundaries. Never move a rendered mouth back to an older chunk/position.
+    if (this.outputId !== null && id < this.outputId) return;
+    if (positionMs !== undefined && (!Number.isFinite(positionMs) || positionMs < 0 ||
+        (id === this.outputId && positionMs < this.outputPosition))) return;
+    if (id !== this.outputId) {
+      this.outputId = id;
+      this.outputPosition = -1;
+    }
+    if (positionMs !== undefined) this.outputPosition = positionMs;
     this.outputQuiet = level < 0.018 ? this.outputQuiet + 1 : 0;
     const audible = this.audible ? this.outputQuiet < 2 : level > 0.035;
     if (audible !== this.audible) {
@@ -160,6 +172,8 @@ export class ServerCall {
     this.outputTimer = undefined;
     this.audible = false;
     this.outputQuiet = 0;
+    this.outputId = null;
+    this.outputPosition = -1;
     this.d.outputLevel?.(0);
     this.d.outputViseme?.(null);
     this.d.patch({ speaking: false, outputAudible: this.d.audio.onPlaybackLevel ? false : null });
@@ -171,10 +185,20 @@ export class ServerCall {
     if (serverId === undefined) return;
     this.playing.delete(id);
     this.visemes.delete(id);
-    this.d.outputViseme?.(null);
+    if (id === this.outputId) this.d.outputViseme?.(null);
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "played", id: serverId }));
     if (!this.playing.size) this.resetOutput();
+  }
+
+  private onPlaybackFailed(id: number) {
+    if (this.closed || !this.playing.has(id) || this.d.active?.() === false) return;
+    const ws = this.ws;
+    this.ws = null;
+    this.finish(); // stops the device and invalidates queued callbacks
+    // Close releases all server playback credit; no "played" is emitted for sound that was not heard.
+    try { ws?.close(4009, "audio-playback-failed"); } catch { /* socket already closed */ }
+    this.d.failed("playback");
   }
 
   private onMessage(data: unknown) {
@@ -186,11 +210,12 @@ export class ServerCall {
       if (!head || this.unconfirmed || this.suspended || !(data instanceof ArrayBuffer)) return;
       // Only caption the first chunk, once its audio has actually arrived.
       if (head.text.trim()) this.d.lines((l) => withAssistantSentence(l, head.text));
-      const nativeId = this.d.audio.onPlaybackLevel ? ++nextPlaybackId : head.id;
+      const nativeId = this.d.audio.onPlaybackLevel || this.d.audio.onPlaybackFailed ? nextNativePlaybackId() : head.id;
       this.playing.set(nativeId, head.id);
       if (head.track) this.visemes.set(nativeId, head.track);
       this.d.patch({ speaking: true });
-      this.d.audio.play(nativeId, toBase64(new Uint8Array(data)));
+      try { this.d.audio.play(nativeId, toBase64(new Uint8Array(data))); }
+      catch { this.onPlaybackFailed(nativeId); }
       return;
     }
     let m: Record<string, unknown>;
@@ -297,8 +322,8 @@ export class ServerCall {
     this.retryTimer = null;
     for (const off of this.offs) off();
     this.offs = [];
-    this.d.audio.stopCapture();
-    this.d.audio.stopPlayback();
+    try { this.d.audio.stopCapture(); } catch { /* device already gone */ }
+    try { this.d.audio.stopPlayback(); } catch { /* device already gone */ }
   }
 
   /** Hang up: "bye", a normal close, nothing more is sent or played. */

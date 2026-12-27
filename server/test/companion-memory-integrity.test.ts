@@ -28,9 +28,11 @@ const { summaries } = await import("../src/agent/memoryprefs.js");
 const { q } = await import("../src/db.js");
 
 let result: object[] = [];
+let beforeMemoryReply: (() => void) | null = null;
 registerProvider({
   id: "memorytest", label: "Scripted", models: ["m"], available: () => true,
   async runTurn() {
+    const callback = beforeMemoryReply; beforeMemoryReply = null; callback?.();
     return { content: [{ type: "text", text: JSON.stringify({ facts: result }) }], stopReason: "end", model: "m",
       usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
@@ -312,4 +314,45 @@ test("a withdrawal during an opt-in semantic query invalidates its pending resul
     assert.deepEqual(found.ids, []);
     assert.doesNotMatch(found.content, /Corail/);
   } finally { memoryPrefs.setSemantic(owner.id, false); }
+});
+
+test("an earlier unprocessed message cannot resurrect a fact replaced by the owner", async()=>{
+ const bot=make(), old="Le fournisseur choisi pour les sachets est Atlas", current="Le fournisseur choisi pour les sachets est Orion";
+ assert.equal(similar(old,current),false);
+ const row=say(bot,old);q.run("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",Date.now()-10000,bot.id,bot.generation,row.seq);
+ const note=memories.add(bot.id,old,"learned",{quote:old});
+ changeNote(owner,note.id,{text:current});
+ result=[{text:old,quote:old}];const learned=await consolidate(bot);
+ assert.deepEqual(learned.added,[]);assert.deepEqual(memories.usable(bot.id).map(m=>[m.id,m.text]),[[note.id,current]]);
+ const sibling=make();say(sibling,old);await consolidate(sibling);assert.deepEqual(memories.usable(sibling.id).map(m=>m.text),[old]);
+ const stranger=make(other);say(stranger,old);await consolidate(stranger);assert.deepEqual(memories.usable(stranger.id).map(m=>m.text),[old]);
+});
+
+test("an archived fact is not silently recreated by an old message or an ungrounded tool call, but can be renewed",async()=>{
+ const bot=make(), old="Le catalogue du client Azur se trouve dans le dossier Bleu";
+ const row=say(bot,old);q.run("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",Date.now()-10000,bot.id,bot.generation,row.seq);
+ const note=memories.add(bot.id,old,"learned",{quote:old});changeNote(owner,note.id,{status:"archived"});
+ result=[{text:old,quote:old}];assert.deepEqual((await consolidate(bot)).added,[]);assert.equal(memories.usable(bot.id).length,0);
+ say(bot,"Quelle heure est-il ?");assert.equal((await tool.run({text:old},ctx(bot))).isError,true);assert.equal(memories.usable(bot.id).length,0);
+ await new Promise(resolve=>setTimeout(resolve,5));say(bot,"Retiens que "+old);
+ assert.equal((await tool.run({text:old},ctx(bot))).isError,undefined);assert.deepEqual(memories.usable(bot.id).map(m=>m.text),[old]);
+ assert.equal(memories.owned(owner.id,note.id)?.status,"archived");
+});
+
+test("an ungrounded memory tool call cannot undo an owner edit across threads",async()=>{
+ const bot=make(),old="Le contact du client Azur est Martin",next="Le contact du client Azur est Sophie";
+ const note=memories.add(bot.id,old);changeNote(owner,note.id,{text:next});
+ const parent=say(bot,"Dossier Azur");rows.append(bot,{kind:"message",role:"user",text:"Prépare le résumé du dossier."},parent.seq);
+ assert.equal((await tool.run({text:old},{...ctx(bot),thread:parent.seq})).isError,true);
+ assert.deepEqual(memories.usable(bot.id).map(m=>m.text),[next]);
+});
+
+
+test("owner correction during an in-flight learning request wins over its stale response",async()=>{
+ const bot=make(),old="Le fournisseur choisi pour les cartons est Atlas",current="Le fournisseur choisi pour les cartons est Orion";
+ const row=say(bot,old);q.run("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",Date.now()-10000,bot.id,bot.generation,row.seq);
+ const note=memories.add(bot.id,old,"learned",{quote:old});
+ result=[{text:old,quote:old}];beforeMemoryReply=()=>{changeNote(owner,note.id,{text:current});};
+ try{assert.deepEqual((await consolidate(bot)).added,[]);assert.deepEqual(memories.usable(bot.id).map(m=>[m.id,m.text]),[[note.id,current]]);}
+ finally{beforeMemoryReply=null;}
 });

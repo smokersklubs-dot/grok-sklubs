@@ -1,14 +1,16 @@
 import type { Bot, Live } from "../../api/types";
+import { companionLiveState } from "../../../../server/src/clientshared/companionPresence";
 
 export type CharacterState = "idle" | "working" | "waiting" | "thinking" | "speaking" | "listening" | "happy" | "sleeping" | "euphoric";
 export type Look = Partial<Bot["character"]>;
 type Call = { status: string; speaking: boolean; muted: boolean; outputAudible?: boolean | null };
 
 /** Same real activity priorities as the web. A reply is not a verified success. */
-export function stateOf(live: Pick<Live, "running" | "awaiting"> & Partial<Pick<Live, "activity">> | undefined, call?: Call | null): CharacterState {
-  if (live?.awaiting) return "waiting";
+export function stateOf(live: Pick<Live, "running" | "awaiting"> & Partial<Pick<Live, "activity" | "tasks">> | undefined, call?: Call | null): CharacterState {
+  const liveActivity = companionLiveState(live);
+  if (liveActivity === "waiting") return "waiting";
   if (call?.status === "live" && call.speaking) return call.outputAudible === false ? (call.muted ? "idle" : "listening") : "speaking";
-  if (live?.running) return !live.activity || live.activity.kind === "thinking" ? "thinking" : "working";
+  if (liveActivity !== "idle") return liveActivity;
   if (call?.status === "live" && !call.muted) return "listening";
   return "idle";
 }

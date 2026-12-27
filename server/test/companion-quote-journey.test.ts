@@ -24,6 +24,9 @@ const { getLive } = await import("../src/bus.js");
 const { listFiles, readLibraryFile } = await import("../src/computer.js");
 const { submitUserMessage, interrupt } = await import("../src/agent/loop.js");
 const { VoiceSession } = await import("../src/voice/session.js");
+const { wavOf } = await import("../src/voice/vad.js");
+// Synthetic PCM, not a zero-filled header: actual speech delivery requires a playable WAV.
+const fakeSpeechWav = () => wavOf(new Int16Array(4800).fill(100), 24000);
 const { rebuiltContext } = await import("../src/agent/session-rebuild.js");
 process.once("exit", () => { db.close(); rmSync(dir, { recursive: true, force: true }); });
 
@@ -172,7 +175,7 @@ test("correct a quotation, delegate a market check, stop, switch models and resu
   // The actual VoiceSession detects an utterance in PCM and obtains a fixed transcription.
   // Wire the owner transcript to the same queue entry point as the WebSocket bridge.
   const voice = new VoiceSession({
-    send() {}, stt: async () => resume, tts: async () => Buffer.alloc(44),
+    send() {}, stt: async () => resume, tts: async () => fakeSpeechWav(),
     partials: false, bargeIn: { enabled: false, minSpeechMs: 100 },
     botBusy: () => !idle(), interrupt: () => interrupt(updated.id),
     submit(text) {

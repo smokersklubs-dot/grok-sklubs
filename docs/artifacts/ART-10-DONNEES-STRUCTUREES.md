@@ -6,15 +6,15 @@ Jusqu'ici, une mini-application enregistrait **une seule valeur JSON** par port�
 
 ```js
 const devis = window.sklubot.records('quotes', 'personal'); // ou 'shared'
-await devis.create({ client: 'Client Alpha', total: 291 }, 'q1');   // { id, revision }
+const created = await devis.create({ client: 'Client Alpha', total: 291 }, 'q1');   // { id, revision }
 await devis.list({ q: 'alpha', where: { client: 'Client Alpha' }, limit: 100, offset: 0 }); // { records, total, hasMore }
 await devis.get('q1');                                              // { id, revision, value, createdAt, updatedAt }
-await devis.update('q1', { client: 'Client Alpha', total: 300 }, 1); // révision lue → { id, revision: 2 }
-await devis.remove('q1', 2);
+const updated = await devis.update('q1', { client: 'Client Alpha', total: 300 }, created.revision);
+await devis.remove('q1', updated.revision);
 ```
 
 - **Approbation** : comme pour `load` et `save`, chaque demande est présentée à la personne avant d'être exécutée. Une lecture est aussi relue avant d'être transmise à l'application.
-- **Conflits** : une révision périmée est refusée (409). Rien n'est écrasé en silence.
+- **Conflits** : une révision périmée est refusée (409). Rien n'est écrasé en silence. La révision est un jeton de concurrence opaque : toujours réutiliser celle renvoyée par la création, la lecture ou la modification, ne pas supposer qu'une création commence à 1. Après une suppression, un plancher monotone par application, personne et portée empêche une ancienne révision de correspondre à un nouvel enregistrement, y compris après restauration. Ce plancher ne conserve ni les identifiants ni les valeurs effacés ; il disparaît avec la page ou le compte. Les anciennes suppressions antérieures à ce correctif ne peuvent pas être reconstituées. Hors ligne, une création en attente et ses retouches utilisent des révisions provisoires, traduites uniquement après réception d'une réponse confirmant l'identifiant et la révision réelle. Aucun jeton provisoire n'est envoyé au serveur.
 - **Personnes invitées** : pour une personne invitée, `personal` désigne ses propres enregistrements. En lecture seule, `shared` ne s'écrit pas.
 
 ## Côté serveur (`server/src/artifactdata.ts`, `server/src/artifacts/data-store.ts`)

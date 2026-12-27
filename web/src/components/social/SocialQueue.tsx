@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
-import { intlLocale, useT } from "../../i18n";
+import { intlLocale, useLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState, NetworkLogo, StatusPill, when } from "./SocialBits";
 import type { Delivery, Overview, Post } from "./socialApi";
@@ -91,13 +91,34 @@ export function SocialQueue({ posts, onChanged, onOpen, remoteEnabled }: { posts
   );
 }
 
+const REFRESH_FAILED: Record<string, string> = {
+  fr: "Actualisation impossible. Les chiffres affichés n’ont pas été actualisés.",
+  en: "Could not refresh. The displayed figures have not been updated.",
+  zh: "无法刷新。显示的统计数据尚未更新。",
+  es: "No se pudo actualizar. Las cifras mostradas no se han actualizado.",
+  de: "Aktualisierung fehlgeschlagen. Die angezeigten Zahlen wurden nicht aktualisiert.",
+  it: "Impossibile aggiornare. I dati visualizzati non sono stati aggiornati.",
+  pt: "Não foi possível atualizar. Os valores apresentados não foram atualizados.",
+  ja: "更新できませんでした。表示中の数値は更新されていません。",
+  ar: "تعذر التحديث. لم تُحدَّث الأرقام المعروضة.",
+  hi: "रीफ़्रेश नहीं हो सका। दिखाए गए आँकड़े अपडेट नहीं हुए हैं।",
+};
 export function SocialAnalytics({ posts, overview }: { posts: Post[]; overview: Overview }) {
-  const t = useT();
+  const t = useT(), locale = useLocale();
   const api=useSocialApi();
   const [m, setM] = useState<Record<string, Record<string, Record<string, number> | "unavailable" | { error: string }>>>({});
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [refreshErrors, setRefreshErrors] = useState<Record<string, boolean>>({});
   const done = posts.filter((p) => p.deliveries.some((d) => d.status === "published"));
-  const refresh = async (p: Post) => { setBusy(p.id); try { const r = await api<{ metrics: (typeof m)[string] }>("POST", `/social/posts/${p.id}/metrics`); setM((x) => ({ ...x, [p.id]: r.metrics })); } finally { setBusy(""); } };
+  const refresh = async (p: Post) => {
+    setBusy(x => ({ ...x, [p.id]: true })); setRefreshErrors(x => ({ ...x, [p.id]: false }));
+    try {
+      const r = await api<{ metrics: (typeof m)[string] }>("POST", `/social/posts/${p.id}/metrics`);
+      if (!r.metrics || typeof r.metrics !== "object" || Array.isArray(r.metrics)) throw Error("Missing metrics");
+      setM(x => ({ ...x, [p.id]: r.metrics }));
+    } catch { setRefreshErrors(x => ({ ...x, [p.id]: true })); }
+    finally { setBusy(x => ({ ...x, [p.id]: false })); }
+  };
   if (!done.length) return <section className="home-section"><EmptyState icon="report" title={t("social.analytics.empty")} text={t("social.analytics.emptyText")} /></section>;
   return (
     <section className="home-section" aria-labelledby="sx-an-title">
@@ -107,7 +128,8 @@ export function SocialAnalytics({ posts, overview }: { posts: Post[]; overview: 
         {done.slice(0, 40).map((p) => (
           <li key={p.id} className="sx-an-post">
             <div className="sx-row"><strong>{p.title || p.text.slice(0, 80)}</strong><span className="sx-spacer" />
-              <button type="button" className="btn btn-small" disabled={!overview.remoteEnabled || busy === p.id} onClick={() => void refresh(p)}><Icon name="refresh" size={14} />{t("social.analytics.refresh")}</button></div>
+              <button type="button" className="btn btn-small" disabled={!overview.remoteEnabled || busy[p.id]} onClick={() => void refresh(p)}><Icon name="refresh" size={14} />{t("social.analytics.refresh")}</button></div>
+            {refreshErrors[p.id] && <p className="sx-error" role="alert">{REFRESH_FAILED[locale] ?? REFRESH_FAILED.en}</p>}
             <ul className="sx-an-rows">
               {p.deliveries.filter((d) => d.status === "published").map((d) => {
                 const got = m[p.id]?.[d.accountId] ?? d.metrics;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useStore } from "../../state/store";
 import { useCall } from "../../voice/call";
 import { stateOf } from "./model";
+import { companionLiveState } from "../../../../server/src/clientshared/companionPresence";
 import { completedCompanionReply, markCompanionTurn, type CompanionTurnMark } from "../../../../server/src/clientshared/companionTurn";
 
 /** Subscribe to the call's expression rather than every transcription/audio update.
@@ -26,13 +27,13 @@ export function useCharacterState(botId: string) {
       if (!before?.running && now?.running) {
         clear(); mark = markCompanionTurn(s.threads[botId], now.thread ?? 0);
       } else if (before?.running && now && !now.running) {
-        const witnessed = completedCompanionReply(mark, s.threads[botId], !!now.awaiting);
+        const witnessed = completedCompanionReply(mark, s.threads[botId], companionLiveState(now) === "waiting");
         mark = null;
         if (witnessed) {
           clear(); setHappy(botId);
           timer = setTimeout(() => setHappy(null), 1500);
         }
-      } else if (now?.awaiting) { mark = null; clear(); }
+      } else if (companionLiveState(now) === "waiting") { mark = null; clear(); }
     });
     return () => { off(); clearTimeout(timer); };
   }, [botId, focused]);

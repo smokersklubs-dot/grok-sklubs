@@ -127,6 +127,17 @@ def level_filter(clip):
     return f"volume='clip({expr},0,1)':eval=frame,"
 
 
+def balance_filter(clip):
+    """Match the browser stereo balance: linear attenuation, no crossfeed or center boost."""
+    balance = clip.get("balance", 0)
+    if isinstance(balance, bool) or not isinstance(balance, (int, float)) or not math.isfinite(balance) or not -1 <= balance <= 1:
+        raise ValueError("Invalid audio balance")
+    if balance == 0:
+        return ""
+    left, right = 1 - max(0, balance), 1 + min(0, balance)
+    return f",pan=stereo|c0={left:.9g}*c0|c1={right:.9g}*c1"
+
+
 def mix_tracks(clips, inputs, total, temp, ducking=None):
     args, chains, labels = [], [], []
     for index, clip in enumerate(clips):
@@ -136,12 +147,12 @@ def mix_tracks(clips, inputs, total, temp, ducking=None):
         delay = round(clip["start"] * 48000)
         duck = duck_commands(index, ducking["points"], temp) if ducking and clip.get("duck") in ducking["tracks"] else ""
         chains.append(f"[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{level_filter(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
+                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{level_filter(clip)}volume={clip.get('volume', 1)}{balance_filter(clip)},adelay={delay}S:all=1{duck}[a{index}]")
         labels.append(f"[a{index}]")
     chains.append("".join(labels) + f"amix=inputs={len(clips)}:normalize=0,apad[mixed]")
     result = temp / "soundtrack.wav"
     subprocess.run(ffmpeg(*args, "-filter_complex_threads", 1, "-filter_complex", ";".join(chains),
-                          "-map", "[mixed]", "-t", total, "-ar", 48000, "-ac", 2, result), check=True)
+                          "-map", "[mixed]", "-t", total, "-ar", 48000, "-ac", 2, "-f", "wav", result), check=True)
     return str(result)
 
 
@@ -154,9 +165,8 @@ def add_hyperframes_overlay(source, composition, motion, fps, temp):
                        HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1")
     cli = "/opt/sklubot/video-tools/node_modules/.bin/hyperframes"
     if not os.access(cli, os.X_OK):
-        # Degrade honestly: without the HyperFrames binary (desktop image built without the tool),
-        # the export continues without the animated timeline overlay instead of failing entirely.
-        print("HYPERFRAMES_UNAVAILABLE: export without the animated timeline overlay", file=sys.stderr)
+        # A requested overlay is part of the selected project version. Never publish an incomplete export.
+        raise RuntimeError("HYPERFRAMES_UNAVAILABLE")
         return source
     check = subprocess.run(
         [cli, "render", str(folder), "--output", str(overlay), "--format", "mov", "--fps", str(fps),
@@ -212,8 +222,8 @@ def render(job, temp):
 
     story = job["story"]
     preset = job.get("platform")
-    width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280)}[story["aspect"]]
-    fps = 25
+    width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280), "portrait": (1080,1350)}[story["aspect"]]
+    fps = 30 if story["aspect"] == "portrait" else 25
     if preset:
         width, height, fps = preset["width"], preset["height"], preset["fps"]
     clips = story.get("clips", [])

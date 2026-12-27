@@ -264,7 +264,7 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
   for (const { fact, source } of extracted) {
     const t = clip(cleanInvisible(fact.text), 300);
     const until = cleanDay(fact.until) ?? undefined;
-    if (!source || !t || (fact.until && !until) || memoryKeep.buried(bot.id, t)) continue;
+    if (!source || !t || (fact.until && !until) || memoryKeep.buried(bot.id, t) || memoryKeep.superseded(bot.id, t, source.at)) continue;
     const v = memoryVerdict(bot.userId, `${t}\n${fact.quote}`, false);
     if (!v.ok) continue;
     const all = memories.usable(bot.id, 5000);

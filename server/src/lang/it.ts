@@ -1,5 +1,6 @@
 /** Testi in italiano (dare del tu, come in francese). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Record<string, string> = {
+  "Group work did not resume because the conversation or recipient changed. Ask again in the group.": "Il lavoro di gruppo non è ripreso perché è cambiata la conversazione o il destinatario. Ripeti la richiesta nel gruppo.",
   "Job does not exist.": "Il processo in background non esiste.",
   "Select Claude Code, Codex or OpenCode.": "Seleziona Claude Code, Codex o OpenCode.",
   "Select an authorized SSH profile.": "Seleziona un profilo SSH autorizzato.",
@@ -1889,6 +1890,7 @@ export const it: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Token di squadra Sklubot nascosto. Usalo alla richiesta di connessione di Claude Code sul tuo computer.",
   "Tool not found.": "Strumento non trovato.",
   "This tool has changed. Reopen its latest version.": "Questo strumento è appena cambiato. Riapri la sua ultima versione.",
+  "The mission result is no longer verified. Resume the goal to check its evidence before approval.": "Il risultato della missione non è più verificato. Riprendi l’obiettivo per controllare le prove prima di approvarlo.",
   "This result predates a change. Resume the goal to check the revised request before approval.": "Questo risultato è precedente alla tua ultima modifica. Riprendi l'obiettivo perché il bot ne tenga conto, poi conferma.",
   "Unknown announce choice.": "Scelta di annuncio sconosciuta.",
   "That step does not exist.": "Quel passaggio non esiste.",

@@ -1,5 +1,6 @@
 /** « Écouter »: one reply read part by part (voice/listen.ts wires it to the server and the voice module). Pure: unit-tested. */
 import { toBase64 } from "../lib/screen";
+import { nextNativePlaybackId } from "./playbackIds";
 import { speakable } from "./text";
 
 export type ListenStatus = "idle" | "loading" | "playing" | "error";
@@ -10,11 +11,13 @@ export interface ListenDeps {
   play(id: number, wavBase64: string): void;
   stopPlayback(): void;
   onPlayed(fn: (id: number) => void): () => void;
+  onPlaybackFailed?(fn: (id: number) => void): () => void;
   speak(id: string, text: string): void;
   stopSpeaking(): void;
   onTts(fn: (type: string, id: string) => void): () => void;
   set(p: { status: ListenStatus; part?: number; parts?: number }): void;
   done(): void;
+  failed?(): void;
 }
 
 let ids = 1;
@@ -30,6 +33,7 @@ export class ReplyListener {
 
   constructor(private d: ListenDeps, private text: string) {
     this.offs.push(d.onPlayed((id) => { if (id === this.playing) void this.advance(); }));
+    if (d.onPlaybackFailed) this.offs.push(d.onPlaybackFailed(id => { if (id === this.playing) this.fail(); }));
     this.offs.push(d.onTts((type, id) => { if (id === this.ttsId && (type === "done" || type === "error")) this.finish(); }));
   }
 
@@ -42,21 +46,30 @@ export class ReplyListener {
     const got = await p;
     if (this.stopped) return;
     if (got.kind === "device") { this.ttsId = `listen-${ids++}`; this.d.set({ status: "playing", part: 0, parts: 1 }); this.d.speak(this.ttsId, speakable(this.text)); return; }
-    if (got.kind === "error") { this.d.set({ status: "error" }); this.cleanup(); return; }
+    if (got.kind === "error") { this.fail(); return; }
     this.parts = got.parts;
     this.next = this.part + 1 < this.parts ? this.d.fetchPart(this.part + 1) : null;
-    this.playing = ids++;
+    this.playing = nextNativePlaybackId();
     this.d.set({ status: "playing", part: this.part, parts: this.parts });
-    this.d.play(this.playing, toBase64(got.wav));
+    try { this.d.play(this.playing, toBase64(got.wav)); } catch { this.fail(); }
   }
 
   private async advance(): Promise<void> {
     if (this.stopped) return;
+    this.playing = -1; // duplicate late completion/failure must not advance twice while next part loads
     this.part++;
     if (this.part >= this.parts || !this.next) { this.finish(); return; }
     const p = this.next;
     this.next = null;
     await this.playPart(p);
+  }
+
+  private fail(): void {
+    if (this.stopped) return;
+    this.d.set({ status: "error" });
+    this.cleanup();
+    try { this.d.stopPlayback(); } catch { /* device already gone */ }
+    this.d.failed?.();
   }
 
   private finish(): void {

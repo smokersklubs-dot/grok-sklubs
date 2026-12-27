@@ -31,7 +31,9 @@ test("queued changes show in the offline list, the entry and the single value", 
   assert.ok(off.enqueue(s, A, T, op({ method: "DELETE", path: `/pages/${T}/records/personal/quotes/q2?version=3&revision=1`, scope: "personal", collection: "quotes", recordId: "q2" })));
   assert.ok(off.enqueue(s, A, T, op({ method: "PUT", path: `/pages/${T}/data/personal?version=3`, body: { value: { tva: 20 }, revision: 4 }, scope: "personal" })));
   const l = off.recall(s, A, list);
-  assert.deepEqual(l.records.map((r) => [r.id, r.revision, r.value.total]), [["q9", 1, 9], ["q1", 2, 10]]);
+  const temporary = off.pending(s,A,T)[0].provisionalRevision;
+  assert.ok(temporary >= off.PROVISIONAL_REVISION_MIN);
+  assert.deepEqual(l.records.map((r) => [r.id, r.revision, r.value.total]), [["q9", temporary, 9], ["q1", 2, 10]]);
   assert.equal(l.total, 2);
   assert.deepEqual(off.recall(s, A, `/pages/${T}/records/personal/quotes/q1?version=3`).value, { total: 10 });
   assert.deepEqual(off.recall(s, A, `/pages/${T}/data/personal?version=3`), { revision: 5, value: { tva: 20 } });
@@ -163,4 +165,41 @@ test("a create whose reply was lost reuses the same id for the offline retry", a
   });
   assert.deepEqual([...existing], [[payload.id, payload.value]]);
   assert.equal(result.conflicts.length, 2);
+});
+
+test("a confirmed offline creation maps only its own provisional edit chain to the generation returned by the server", async () => {
+  const s=memory(), creation=op({method:"POST",path:list,body:{id:"q1",value:235},scope:"personal",collection:"quotes",recordId:"q1"});
+  assert.ok(off.enqueue(s,A,T,creation));
+  const provisional=off.queuedAnswer(creation).revision;
+  assert.ok(provisional>=off.PROVISIONAL_REVISION_MIN);
+  const first=change("q1",provisional),second=change("q1",provisional+1);
+  assert.equal(off.enqueue(s,B,T,first),false);
+  assert.equal(off.enqueue(s,A,T,change("other",provisional)),false);
+  assert.ok(off.hasProvisionalTarget(s,A,T,first));
+  assert.ok(off.enqueue(s,A,T,first));assert.ok(off.enqueue(s,A,T,second));
+  assert.equal(off.enqueue(s,A,T,change("q1",provisional)),false);
+  const r=await off.flush(s,A,T,async x=>{
+    if(x.method==="POST")return{id:"q1",revision:8};
+    assert.equal(x.body.revision,8);throw{status:503};
+  });
+  assert.equal(r.offline,true);
+  assert.deepEqual(off.pending(s,A,T).map(x=>x.body.revision),[8,9]);
+  const reopened=memory();for(const [k,v] of s.m)reopened.setItem(k,v);
+  const seen=[];const resumed=await off.flush(reopened,A,T,async x=>{seen.push(x.body.revision)});
+  assert.deepEqual(seen,[8,9]);assert.deepEqual(resumed.conflicts,[]);
+  assert.equal(off.pending(reopened,A,T).length,0);
+});
+
+test("wrong create receipt, old revision, and provisional deletion never cause a silent rebase", async () => {
+  const s=memory(), make=id=>op({method:"POST",path:list,body:{id,value:1},scope:"personal",collection:"quotes",recordId:id});
+  const bad=make("bad");assert.ok(off.enqueue(s,A,T,bad));assert.ok(off.enqueue(s,A,T,change("bad",off.queuedAnswer(bad).revision)));
+  let calls=0;let r=await off.flush(s,A,T,async()=>{calls++;return{id:"another",revision:4}});
+  assert.equal(calls,1);assert.equal(r.conflicts.length,1);
+  const stale=make("stale");assert.ok(off.enqueue(s,A,T,stale));assert.ok(off.enqueue(s,A,T,change("stale",1)));
+  r=await off.flush(s,A,T,async x=>{if(x.method==="POST")return{id:"stale",revision:6};assert.equal(x.body.revision,1);throw{status:409}});
+  assert.equal(r.conflicts.length,1);
+  const del=make("del");assert.ok(off.enqueue(s,A,T,del));
+  assert.ok(off.enqueue(s,A,T,op({method:"DELETE",scope:"personal",collection:"quotes",recordId:"del",path:`/pages/${T}/records/personal/quotes/del?version=3&revision=${off.queuedAnswer(del).revision}`})));
+  r=await off.flush(s,A,T,async x=>{if(x.method==="POST")return{id:"del",revision:12};assert.match(x.path,/revision=12$/)});
+  assert.equal(r.sent.length,2);
 });

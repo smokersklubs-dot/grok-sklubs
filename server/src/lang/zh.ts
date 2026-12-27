@@ -1,5 +1,6 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
+  "Group work did not resume because the conversation or recipient changed. Ask again in the group.": "由于对话或接收者已更改，群组任务未恢复。请在群组中重新提出请求。",
   "Job does not exist.": "后台任务不存在。",
   "Select Claude Code, Codex or OpenCode.": "请选择 Claude Code、Codex 或 OpenCode。",
   "Select an authorized SSH profile.": "请选择已获授权的 SSH 配置。",
@@ -1889,6 +1890,7 @@ export const zh: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Sklubot 团队令牌已隐藏。请在你电脑上的 Claude Code 连接提示中使用。",
   "Tool not found.": "找不到这个工具。",
   "This tool has changed. Reopen its latest version.": "这个工具刚刚更新了。请重新打开最新版本。",
+  "The mission result is no longer verified. Resume the goal to check its evidence before approval.": "任务结果已无法验证。请继续目标检查证据后再批准。",
   "This result predates a change. Resume the goal to check the revised request before approval.": "这个结果早于你最近一次的修改要求。请先继续该目标，让机器人处理这项修改，然后再确认。",
   "Unknown announce choice.": "未知的通知方式。",
   "That step does not exist.": "那个步骤不存在。",

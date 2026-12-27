@@ -38,7 +38,7 @@ import { nightHolds, nightOpensAt } from "./nightshift.js"; // heavy routines wa
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js"; import { stopReasonText } from "./agent/stopreason.js"; import { NO_AI_MODEL } from "./freeservice.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate, hasTimedStateCondition } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
-import { automationOf, runWithoutAi } from "./automations.js";
+import { automationOf, runWithoutAi, reconcileWorkflowRoutineRuns } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, onDemoModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
@@ -349,6 +349,7 @@ const accountOfRoutine = (r: RoutineRecord) => bots.byId(r.botId)?.userId ?? r.b
 export const startsWaiting = () => [...starts.values()].reduce((n, l) => n + l.length, 0);
 
 export function tickRoutines(t = now()) {
+  reconcileWorkflowRoutineRuns();
   expireMissions(t);
   // L62 new tries of failed runs, L183 heavy runs whose quota window opened (routinepacing.ts).
   for (const d of takeDue(t)) {
@@ -429,12 +430,14 @@ export function catchUp() {
     if (!missionAdmission(r)) { unschedule(r.id); continue; }
     // One-off routines that fell due are picked up by the normal timer; only repeating ones need this.
     if (r.trigger === "cron") {
+      const at = now(), cutoff = at - 24 * 3600_000;
       const since = r.lastRunAt ?? r.createdAt;
-      const missed = nextRun(r.schedule, r.timezone, since);
-      // Only make up runs missed in the last day; older ones are stale.
-      if (missed && missed <= now() && missed >= now() - 24 * 3600_000 && routineOptions(r.id).skipMissed) {
+      // Search inside the existing last-day catch-up window. The first slot after an older run may be weeks old,
+      // but it must not prevent a more recent, eligible slot from being considered. nextRun is strictly after its input.
+      const missed = nextRun(r.schedule, r.timezone, Math.max(since, cutoff - 1));
+      if (missed && missed <= at && missed >= cutoff && routineOptions(r.id).skipMissed) {
         if (routines.claimSlot(r.id, String(missed))) { runs.skipped(r.id, MISSED_SKIP_NOTE); const b = bots.byId(r.botId); if (b) emit(b.userId, { type: "routines", botId: b.id }); }
-      } else if (missed && missed <= now() && missed >= now() - 24 * 3600_000) setTimeout(() => void dueRoutine(r, missed).catch((e) => console.error("[routine]", e?.message ?? e)), CATCHUP_STAGGER_MS * made++).unref();
+      } else if (missed && missed <= at && missed >= cutoff) setTimeout(() => void dueRoutine(r, missed).catch((e) => console.error("[routine]", e?.message ?? e)), CATCHUP_STAGGER_MS * made++).unref();
     }
   }
 }
@@ -545,6 +548,7 @@ export function startScheduler() {
   lastBeat = Date.now();
   syncSlackSockets();
   recoverRetries(); // new tries planned before the server stopped (agent/failures.ts)
+  reconcileWorkflowRoutineRuns(); // durable workflow terminal receipts before another native run can start
   catchUp();
   for (const id of routines.enabledIds()) schedule(id);
   const guard = (fn: () => unknown) => () => { try { void Promise.resolve(fn()).catch((e) => console.error("[scheduler]", e)); } catch (e) { console.error("[scheduler]", e); } };

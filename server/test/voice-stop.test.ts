@@ -10,6 +10,9 @@ process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 
 const { VoiceSession } = await import("../src/voice/session.js");
+const { wavOf } = await import("../src/voice/vad.js");
+// Synthetic PCM, not a zero-filled header: actual speech delivery requires a playable WAV.
+const fakeSpeechWav = () => wavOf(new Int16Array(4800).fill(100), 24000);
 const { callPhrases } = await import("../src/voice/callflow.js");
 const { plainVoiceReply } = await import("../src/voice/control-stop.js");
 const { stopCommand } = await import("../src/agent/stopcommand.js");
@@ -21,7 +24,7 @@ function classic(steerOnSpeech = false, onPartial?: (text: string) => void, canI
   const fail: ((err: Error) => void)[] = [];
   const session = new VoiceSession({
     send: (data) => { if (typeof data === "string" && JSON.parse(data).type === "final") transcripts.push(JSON.parse(data).text); },
-    stt: () => new Promise<string>((resolve, reject) => { finish.push(resolve); fail.push(reject); }), tts: async () => Buffer.alloc(44),
+    stt: () => new Promise<string>((resolve, reject) => { finish.push(resolve); fail.push(reject); }), tts: async () => fakeSpeechWav(),
     submit: text => calls.push(text), interrupt: () => stops.push("interrupt"), botBusy: () => true,
     onUserTranscript: (text) => { if (!stopCommand(text)) return false; stops.push("spoken"); return true; },
     partials: !!onPartial, onPartial, steerOnSpeech, canInterruptReply, bargeIn: { enabled: steerOnSpeech, minSpeechMs: 100 }, phrases: callPhrases("fr"),
@@ -307,7 +310,7 @@ test("classic call: cancel speculative STT before the final and keep the decoder
   const replies: ((value: string) => void)[] = [];
   const session = new VoiceSession({
     send: () => {}, stt: (_, signal) => new Promise(resolve => { signals.push(signal); replies.push(resolve); }),
-    tts: async () => Buffer.alloc(44), submit: text => notices.push(text),
+    tts: async () => fakeSpeechWav(), submit: text => notices.push(text),
     onUserTranscript: text => { if (!stopCommand(text)) return false; notices.push("stopped"); return true; },
     partials: true, onPartial: text => notices.push(text), steerOnSpeech: true,
     bargeIn: { enabled: true, minSpeechMs: 100 }, interrupt: () => {}, botBusy: () => false,

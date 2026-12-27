@@ -73,11 +73,16 @@ export function saysNothingNew(text: string): boolean {
   if (!t) return text.trim().length > 0;
   // Negative-only approval summaries are not requests. Avoid suppressing real work in all other cases.
   const actionText = t.replace(/(?<!\p{L})(?:rien à (?:valider|confirmer|signer|régler|envoyer)|nothing to (?:approve|confirm|sign))(?!\p{L})/gu, "");
-  // A transition introducing the previous reading is not itself an alert. Keep the rest of the
-  // sentence intact so a question, error, request or new event still reaches the owner.
-  const alertText = UNVERIFIABLE.test(t) && RECORDED_STATE.test(t)
-    ? t.replace(/(?<!\p{L})(?:cependant|toutefois|however)\s*,?\s+(?=(?:en consultant|selon|le dernier|la dernière|the last|according to)\b)/gu, "")
-    : t;
+  // Ignore only a single transition from a failed check to an explicitly unchanged historical reading.
+  // Earlier "no change" text cannot silence an exception, and a second contrast still alerts the owner.
+  const transition = /(?<!\p{L})(?:cependant|toutefois|however)\s*,?\s+(?=(?:en consultant|after consulting|selon|le dernier|la dernière|the last|according to)\b)/u.exec(t);
+  let alertText = t;
+  if (transition && UNVERIFIABLE.test(t.slice(0, transition.index))) {
+    const reading = t.slice(transition.index + transition[0].length);
+    if (RECORDED_STATE.test(reading) && (NO_CHANGE.test(reading) || /\breste identique\b/u.test(reading))) {
+      alertText = t.slice(0, transition.index) + " " + reading;
+    }
+  }
   if (OWNER_ACTION.test(actionText) || SOMETHING.test(alertText) || NEW_EVENT.test(t)) return false;
   t = t.replace(NOT_CONFIRMED_LINE, " ").replace(/\s+/g, " ").trim();
   if (!t) return true;

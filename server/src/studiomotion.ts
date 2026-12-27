@@ -76,14 +76,15 @@ export const timelineStyle = [
 ].join("");
 
 /** A standalone HyperFrames alpha composition. Only the overlay's own duration is rendered. */
-export function timelineComposition(motion: StudioMotion, aspect: string): string {
-  const width = aspect === "vertical" ? 720 : 1280;
-  const height = aspect === "wide" ? 720 : 1280;
+export function timelineComposition(motion: StudioMotion, aspect: string, output?: { width: number; height: number; fps: number }): string {
+  const width = output?.width ?? (aspect === "portrait" ? 1080 : aspect === "vertical" ? 720 : 1280);
+  const height = output?.height ?? (aspect === "portrait" ? 1350 : aspect === "wide" ? 720 : 1280);
+  const fps = output?.fps ?? (aspect === "portrait" ? 30 : 25);
   const length = Math.round((motion.end - motion.start) * 1000000) / 1000000;
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Frise Sklubot</title>' +
     '<style>html,body{margin:0;background:transparent}#sklubot-timeline{position:relative;width:' + width +
     'px;height:' + height + 'px;background:transparent}' + timelineStyle + '</style></head><body>' +
     '<main id="sklubot-timeline" class="hf-stage" data-composition-id="sklubot-timeline" data-no-timeline data-start="0" data-duration="' + length +
-    '" data-width="' + width + '" data-height="' + height + '" data-fps="25">' +
+    '" data-width="' + width + '" data-height="' + height + '" data-fps="' + fps + '">' +
     timelineMarkup(motion) + '</main></body></html>';
 }
