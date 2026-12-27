@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { useLocale } from "../i18n";
+import { useDesignControlText } from "../lib/designControlText";
 import { BLEND_MODES, type BlendMode, type Layer, type LinearGradient } from "../lib/creative-graphics/document";
 import type { Composition } from "../lib/creative-graphics/compose";
 export function CompositionControls({count,units,grouped,disabled,onCompose,onGroup,onUngroup}:{count:number;units:number;grouped:boolean;disabled:boolean;onCompose:(op:Composition)=>void;onGroup:()=>void;onUngroup:()=>void}){
- const locale=useLocale();const [relativeTo,setRelative]=useState<"page"|"selection">("selection");
- const l=locale==="fr"?{title:"Composition",selection:"Sélection",page:"Page",group:"Grouper",ungroup:"Dégrouper",h:"Répartir horizontalement",v:"Répartir verticalement"}:locale==="zh"?{title:"布局",selection:"选区",page:"页面",group:"编组",ungroup:"取消编组",h:"水平分布",v:"垂直分布"}:{title:"Composition",selection:"Selection",page:"Page",group:"Group",ungroup:"Ungroup",h:"Distribute horizontally",v:"Distribute vertically"};
+ const [relativeTo,setRelative]=useState<"page"|"selection">("selection");
+ const l=useDesignControlText();
  const align=(axis:"x"|"y",edge:"start"|"center"|"end")=>onCompose({kind:"align",axis,edge,relativeTo});
  const alignDisabled=disabled||!count||(relativeTo==="selection"&&units<2);
- return <section className="ds-fx ds-compose" data-testid="design-composition" aria-label={l.title}><strong>{l.title} · {count}</strong>
-   <select aria-label={l.title} value={relativeTo} onChange={e=>setRelative(e.target.value as "page"|"selection")}><option value="selection">{l.selection}</option><option value="page">{l.page}</option></select>
-   <div className="ds-row"><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("x","start")}>{locale==="fr"?"Gauche":locale==="zh"?"左对齐":"Left"}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("x","center")}>{locale==="fr"?"Centre horizontal":locale==="zh"?"水平居中":"Horizontal center"}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("x","end")}>{locale==="fr"?"Droite":locale==="zh"?"右对齐":"Right"}</button></div>
-   <div className="ds-row"><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("y","start")}>{locale==="fr"?"Haut":locale==="zh"?"顶端":"Top"}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("y","center")}>{locale==="fr"?"Centre vertical":locale==="zh"?"垂直居中":"Vertical center"}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("y","end")}>{locale==="fr"?"Bas":locale==="zh"?"底端":"Bottom"}</button></div>
-   <div className="ds-row"><button type="button" className="btn compact" disabled={disabled||units<3} onClick={()=>onCompose({kind:"distribute",axis:"x"})}>{l.h}</button><button type="button" className="btn compact" disabled={disabled||units<3} onClick={()=>onCompose({kind:"distribute",axis:"y"})}>{l.v}</button></div>
-   <div className="ds-row"><button type="button" className="btn compact" disabled={disabled||units<2} onClick={onGroup}>{l.group}</button><button type="button" className="btn compact" disabled={disabled||!grouped} onClick={onUngroup}>{l.ungroup}</button></div>
+ return <section className="ds-fx ds-compose" data-testid="design-composition" aria-label={l.compTitle}><strong>{l.compTitle} · {count}</strong>
+   <select aria-label={l.compTitle} value={relativeTo} onChange={e=>setRelative(e.target.value as "page"|"selection")}><option value="selection">{l.compSelection}</option><option value="page">{l.compPage}</option></select>
+   <div className="ds-row"><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("x","start")}>{l.compLeft}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("x","center")}>{l.compHorizontalCenter}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("x","end")}>{l.compRight}</button></div>
+   <div className="ds-row"><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("y","start")}>{l.compTop}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("y","center")}>{l.compVerticalCenter}</button><button type="button" className="btn compact" disabled={alignDisabled} onClick={()=>align("y","end")}>{l.compBottom}</button></div>
+   <div className="ds-row"><button type="button" className="btn compact" disabled={disabled||units<3} onClick={()=>onCompose({kind:"distribute",axis:"x"})}>{l.compH}</button><button type="button" className="btn compact" disabled={disabled||units<3} onClick={()=>onCompose({kind:"distribute",axis:"y"})}>{l.compV}</button></div>
+   <div className="ds-row"><button type="button" className="btn compact" disabled={disabled||units<2} onClick={onGroup}>{l.compGroup}</button><button type="button" className="btn compact" disabled={disabled||!grouped} onClick={onUngroup}>{l.compUngroup}</button></div>
  </section>;
 }
 export function GradientBlendControls({layer,disabled,onChange}:{layer:Layer;disabled:boolean;onChange:(patch:{gradient?:LinearGradient;blendMode?:BlendMode})=>void}){
- const locale=useLocale(), l=locale==="fr"?{gradient:"Dégradé",angle:"Angle",add:"Ajouter une couleur",remove:"Retirer",blend:"Mode de fusion","source-over":"Normal",multiply:"Produit",screen:"Écran",overlay:"Incrustation",darken:"Assombrir",lighten:"Éclaircir"}:locale==="zh"?{gradient:"渐变",angle:"角度",add:"添加颜色",remove:"移除",blend:"混合模式","source-over":"正常",multiply:"正片叠底",screen:"滤色",overlay:"叠加",darken:"变暗",lighten:"变亮"}:{gradient:"Gradient",angle:"Angle",add:"Add a color",remove:"Remove",blend:"Blend mode","source-over":"Normal",multiply:"Multiply",screen:"Screen",overlay:"Overlay",darken:"Darken",lighten:"Lighten"};
+ const l=useDesignControlText();
  const g=layer.gradient, shape=layer.type==="rect"||layer.type==="ellipse";
  const set=(gradient:LinearGradient)=>onChange({gradient});
  return <section className="ds-fx" data-testid="design-gradient-blend">

@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { useT, useLocale } from "../i18n";
+import { useDesignControlText } from "../lib/designControlText";
 import { FONTS, cropPixels, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
 import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
 import { aiModelLabel, thumbUrl, type AiStatus, type BrandKit } from "../lib/creative-graphics/designapi";
@@ -164,7 +165,7 @@ export function DesignBrand({ brand, onSave, onError }: { brand: BrandKit; onSav
 export type ExportKind = "png" | "jpg" | "pdf" | "webm" | "json";
 export function DesignExport({ pages, current, dimensions = [], hasAnim, busy, onExport }: { pages: number; current: number; dimensions?: {width:number;height:number}[]; hasAnim: boolean; busy: boolean; onExport: (kind: ExportKind, scope: "page" | "all", options?:PrintOptions) => void }) {
   const t = useT(), locale=useLocale();
-  const labels=locale==="fr"?{dpi:"Résolution d’impression (dpi)",bleed:"Fond perdu déjà dessiné (par côté)",size:"Taille du document",trim:"Taille après coupe",note:"PDF raster RVB : ces réglages ne créent pas de nouveaux pixels. Le fond perdu est une zone déjà dessinée, pas une marge ajoutée. Pas de conversion CMJN, de tracés vectoriels ni de traits de coupe.",invalid:"Impossible avec ce fond perdu ou ces dimensions."}:locale==="zh"?{dpi:"打印分辨率 (dpi)",bleed:"已绘制的出血（每边）",size:"完整尺寸",trim:"裁切后尺寸",note:"RGB 位图 PDF 不增加图像像素。出血必须已绘制，不会自动延伸。不转换 CMYK、不矢量化、不添加裁切标记。",invalid:"该出血或尺寸不可用。"}:{dpi:"Print resolution (dpi)",bleed:"Already drawn bleed (each side)",size:"Full size",trim:"Trimmed size",note:"Raster RGB PDF: no extra pixels are created. Bleed must already be drawn, not extended by this export. No CMYK conversion, vectors or crop marks.",invalid:"This bleed or page size is not possible."};
+  const labels=useDesignControlText();
   const [kind, setKind] = useState<ExportKind>("png"), [scope, setScope] = useState<"page" | "all">("page");
   const [print,setPrint]=useState<PrintOptions>(()=>dimensions[current]?printDefaults(dimensions[current].width,dimensions[current].height):{...DEFAULT_PRINT_OPTIONS});
   const printPages=(scope==="all"?dimensions.map((d,i)=>({d,i})):dimensions[current]?[{d:dimensions[current],i:current}]:[]).map(({d,i})=>{try{return {d,i,geometry:pdfPageGeometry(d.width,d.height,print)}}catch{return {d,i,geometry:null}}});
@@ -185,10 +186,10 @@ export function DesignExport({ pages, current, dimensions = [], hasAnim, busy, o
         </div>
       )}
       {kind==="pdf" && <div className="ds-field" data-testid="pdf-print-options">
-        <label>{labels.dpi}<select aria-label={labels.dpi} value={print.dpi} onChange={e=>setPrint(p=>({...p,dpi:Number(e.target.value) as PrintDpi}))} disabled={busy}>{[96,150,300].map(n=><option key={n} value={n}>{n} dpi</option>)}</select></label>
-        <label>{labels.bleed}<select aria-label={labels.bleed} value={print.bleedMm} disabled={busy} onChange={e=>setPrint(p=>({...p,bleedMm:Number(e.target.value) as 0|3}))}><option value={0}>0 mm</option><option value={3}>3 mm</option></select></label>
-        {printPages.map(({d,i,geometry:g})=><p key={i} className="ds-hint">{t("cvx.currentPage",{n:i+1})} · {d.width}×{d.height} px · {g?<>{labels.size}: {mm(g.widthMm)}×{mm(g.heightMm)} mm{print.bleedMm>0&&<> · {labels.trim}: {mm(g.trimWidthMm)}×{mm(g.trimHeightMm)} mm</>}</>:labels.invalid}</p>)}
-        <p className="ds-hint">{labels.note}</p>
+        <label>{labels.printDpi}<select aria-label={labels.printDpi} value={print.dpi} onChange={e=>setPrint(p=>({...p,dpi:Number(e.target.value) as PrintDpi}))} disabled={busy}>{[96,150,300].map(n=><option key={n} value={n}>{n} dpi</option>)}</select></label>
+        <label>{labels.printBleed}<select aria-label={labels.printBleed} value={print.bleedMm} disabled={busy} onChange={e=>setPrint(p=>({...p,bleedMm:Number(e.target.value) as 0|3}))}><option value={0}>0 mm</option><option value={3}>3 mm</option></select></label>
+        {printPages.map(({d,i,geometry:g})=><p key={i} className="ds-hint">{t("cvx.currentPage",{n:i+1})} · {d.width}×{d.height} px · {g?<>{labels.printSize}: {mm(g.widthMm)}×{mm(g.heightMm)} mm{print.bleedMm>0&&<> · {labels.printTrim}: {mm(g.trimWidthMm)}×{mm(g.trimHeightMm)} mm</>}</>:labels.printInvalid}</p>)}
+        <p className="ds-hint">{labels.printNote}</p>
       </div>}
       {video && !hasAnim && <p className="ds-hint" role="status">{t("cvx.noAnimation")}</p>}
       <button className="btn btn-accent" disabled={busy || printInvalid || (video && !hasAnim)} onClick={() => onExport(kind, video || json ? "page" : scope,kind==="pdf"?print:undefined)}>{busy ? t("cvx.exporting") : t("cvx.downloadNow")}</button>

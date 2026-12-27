@@ -4,6 +4,7 @@
  * texts in `side.<name>` (see es.ts). docs/LANGUES.md.
  */
 export const SIDE_TABLES = {
+  designControls: "web/src/lib/designControlText.ts",
   auth: "web/src/components/authText.ts",
   google: "web/src/components/GoogleLogin.tsx",
   hosted: "web/src/components/Hosted.tsx",
