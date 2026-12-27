@@ -59,7 +59,7 @@ test("full manual and unattended runs continue into the next deliberate approval
 });
 test("old manual snapshot lacking scope cannot resume an ambiguous run", async()=>{
    const d=graph();const held=await runWorkflow(d,owner.id,{revision:1,source:"manual",until:"target"});
-   const old={draft:d,opts:{source:"manual",revision:1},results:[["s",{n:7}]],choices:[],steps:[],total:7,calls:0,heldIndex:1};
+   const old={draft:d,opts:{source:"manual",revision:1},results:[["s",{n:7}]],choices:[],steps:[{nodeId:"s",label:"Input",kind:"trigger",status:"ok",startedAt:1,ms:0}],total:7,calls:0,heldIndex:1};
    const a=pending(d.id)[0]!;
    q.run("UPDATE workflow_write_approvals SET resume_enc = ? WHERE id = ?",seal(JSON.stringify(old)),a.id);
    await writeApprovals.decide(owner.id,a.id,"approve");

@@ -24,7 +24,8 @@ import { onRunEnded, routines, runs, type RoutineRecord } from "./routines.js"; 
 import { flows, startReplay } from "./flows.js";
 import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "./store.js";
 import { wt } from "./worki18n.js";
-import { pinDataRoutine,runDataRoutine } from "./workflow-routine-runtime.js";
+import { pinDataRoutine,runDataRoutine,executeDataRoutine } from "./workflow-routine-runtime.js";
+import { writeApprovals } from "./workflow-write-approvals.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS routine_automation (
   routine_id TEXT PRIMARY KEY REFERENCES routines(id) ON DELETE CASCADE, mode TEXT NOT NULL DEFAULT 'ai', target TEXT NOT NULL DEFAULT '',
@@ -34,6 +35,7 @@ q.run(`CREATE TABLE IF NOT EXISTS event_triggers (
   action TEXT NOT NULL, target TEXT NOT NULL, bot_id TEXT, enabled INTEGER NOT NULL DEFAULT 1, fired INTEGER NOT NULL DEFAULT 0,
   last_fired_at INTEGER, last_note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`);
 q.run("CREATE INDEX IF NOT EXISTS event_triggers_user ON event_triggers(user_id, event)");
+q.run("CREATE INDEX IF NOT EXISTS workflow_runs_native ON workflow_runs(owner_id,routine_run_id) WHERE routine_run_id IS NOT NULL");
 
 export const ROUTINE_MODES = ["ai", "flow", "webhook", "notice", "script", "workflow"] as const;
 export type RoutineMode = (typeof ROUTINE_MODES)[number];
@@ -111,6 +113,50 @@ export function setRoutineAutomation(userId: string, routineId: string, o: { mod
   return automationOf(r.id);
 }
 
+/** Workflow runs keep the existing native run id as a durable link. Only a terminal workflow receipt may
+ * close the linked native run, and the conditional finish emits native listeners at most once. */
+function reconcileLinkedRun(ownerId:string,nativeRunId:string,note?:string,receiptStatus?:string):boolean {
+  const links=q.all<{workflow_id:string;status:string;error:string;routine_id:string}>(`SELECT w.id AS workflow_id,w.status,w.error,x.routine_id
+    FROM workflow_runs w JOIN routine_runs x ON x.id=w.routine_run_id
+    JOIN routines r ON r.id=x.routine_id JOIN bots b ON b.id=r.bot_id
+    WHERE w.routine_run_id=? AND w.owner_id=? AND b.user_id=w.owner_id`,nativeRunId,ownerId);
+  if(!links.length)return false;
+  const first=links[0]!;
+  // The actual persisted status wins over a stale note returned before an approval was answered.
+  if(receiptStatus!==first.status)note=undefined;
+  if(links.length!==1){
+    runs.finish(nativeRunId,"error","Ambiguous linked workflow executions; verify before retrying.",()=>routines.failed(first.routine_id),{onlyRunning:true,leftToOwner:true});
+    return true;
+  }
+  if(first.status==="running"||first.status==="awaiting_approval"){
+    const label=first.status==="awaiting_approval"?"Workflow is waiting for your answer; no success or chained run yet.":"Workflow is still running.";
+    q.run("UPDATE routine_runs SET note=? WHERE id=? AND status='running'",clip(note??label,300),nativeRunId);
+    return true;
+  }
+  if(first.status==="ok"){
+    runs.finish(nativeRunId,"done",note??("Workflow run "+first.workflow_id+" completed."),()=>routines.succeeded(first.routine_id),{onlyRunning:true});
+  }else if(first.status==="error"){
+    // The failed graph may already have sent something. Never use native routine auto-retry for it.
+    runs.finish(nativeRunId,"error",clip(note??("Workflow run "+first.workflow_id+" failed: "+first.error),300),
+      ()=>routines.failed(first.routine_id),{onlyRunning:true,leftToOwner:true});
+  }
+  return true;
+}
+
+/** Called at startup and scheduler tick, not dependent on opening Workflow Studio or the approval UI. */
+export function reconcileWorkflowRoutineRuns():void {
+  writeApprovals.reconcile();
+  const cutoff=now()-6*60_000;
+  // A run interrupted before its first approval also needs a terminal receipt; no blind replay.
+  q.run(`UPDATE workflow_runs SET status='error',ended_at=?,error=? WHERE status='running'
+    AND routine_run_id IS NOT NULL AND started_at<?
+    AND NOT EXISTS (SELECT 1 FROM workflow_write_approvals a WHERE a.run_id=workflow_runs.id AND a.owner_id=workflow_runs.owner_id
+      AND MAX(a.created_at,COALESCE(a.decided_at,0))>=?)`,now(),"Workflow interrupted before completion; nothing is replayed.",cutoff,cutoff);
+  const links=q.all<{native_id:string;owner_id:string}>(`SELECT DISTINCT x.id AS native_id,w.owner_id FROM workflow_runs w
+    JOIN routine_runs x ON x.id=w.routine_run_id AND x.status='running'
+    JOIN routines r ON r.id=x.routine_id JOIN bots b ON b.id=r.bot_id AND b.user_id=w.owner_id`);
+  for(const link of links)reconcileLinkedRun(link.owner_id,link.native_id);
+}
 /**
  * Called by the scheduler (fireRoutine) once a run was started: a routine without AI does its action here and the run
  * ends here; true means « handled, do not queue a model turn ».
@@ -120,6 +166,23 @@ export function runWithoutAi(r: RoutineRecord, runId: string, payload?: unknown)
   if (a.mode === "ai") return false;
   const bot = bots.byId(r.botId);
   if (!bot) { runs.finish(runId, "error", "its bot is gone"); return true; }
+  if(a.mode==="workflow"){
+    const current=routines.owned(bot.userId,r.id);
+    // Always use the structured workflow receipt, not a string that happens to say "waiting".
+    const execution=current?.enabled?executeDataRoutine(current,bot,a.target,{payload,runId,source:triggerStarted.has(r.id)?"event":r.trigger==="webhook"?"webhook":"schedule"}):Promise.reject(Error("Workflow routine unavailable."));
+    void execution.then(result=>{
+      if(result.run){
+        if(!reconcileLinkedRun(bot.userId,runId,result.note,result.run.status))
+          runs.finish(runId,"error","Workflow receipt unavailable; verify before retrying.",()=>routines.failed(r.id),{onlyRunning:true,leftToOwner:true});
+        return;
+      }
+      runs.finish(runId,"done",result.note,()=>routines.succeeded(r.id),{onlyRunning:true});
+    },err=>{
+      if(!reconcileLinkedRun(bot.userId,runId))
+        runs.finish(runId,"error",clip((err as Error).message||"?",300),()=>routines.failed(r.id),{onlyRunning:true,leftToOwner:true});
+    }).finally(()=>emit(bot.userId,{type:"routines",botId:bot.id}));
+    return true;
+  }
   void doAction(bot, a.mode, a.target, { label: r.name, routineId: r.id, fromTrigger: triggerStarted.has(r.id), payload, runId }).then(
     (note) => runs.finish(runId, "done", note, () => routines.succeeded(r.id)),
     (err) => { routines.failed(r.id); runs.finish(runId, "error", clip((err as Error).message || "?", 300)); },
