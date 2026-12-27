@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "../i18n";
-import { FONTS, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
+import { FONTS, cropPixels, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
 import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
 import { aiModelLabel, thumbUrl, type AiStatus, type BrandKit } from "../lib/creative-graphics/designapi";
 import type { DesignInfo } from "../lib/creative-graphics/useDesignSync";
@@ -22,7 +22,8 @@ export function MiniPage({ doc, label }: { doc: Pick<GraphicDoc, "width" | "heig
         if (l.type === "rect") return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: l.fill, ...o }} />;
         if (l.type === "ellipse") return <ellipse key={l.id} cx={l.x + l.width / 2} cy={l.y + l.height / 2} rx={l.width / 2} ry={l.height / 2} style={{ fill: l.fill, ...o }} />;
         if (l.type === "text") return <g key={l.id}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={l.x} y={l.y + (l.fontSize ?? 40)} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{ fill: l.fill, fontFamily: l.fontFamily ?? "Inter, system-ui, sans-serif", fontWeight: 700, ...o }}>{(l.text ?? "").split("\n")[0].slice(0, 28)}</text></g>;
-        return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: "var(--surface-3)", ...o }} />;
+        const crop = cropPixels(l.crop,100,100);
+        return <svg key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`} preserveAspectRatio="none" style={{...o,overflow:"hidden"}}><image href={l.src} width={100} height={100} preserveAspectRatio="none"/></svg>;
       })}
     </svg>
   );

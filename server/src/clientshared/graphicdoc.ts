@@ -6,11 +6,25 @@ export const FONTS = ["Inter", "Georgia", "Palatino", "Courier New", "Trebuchet 
 export type FontName = (typeof FONTS)[number];
 export const ANIM_KINDS = ["fade", "slide-up", "slide-left", "zoom", "pop"] as const;
 export type AnimKind = (typeof ANIM_KINDS)[number];
+/** Percentage margins from the uncropped source; never changes the source bytes. */
+export interface ImageCrop { left: number; top: number; right: number; bottom: number }
+export const FULL_IMAGE_CROP: Readonly<ImageCrop> = Object.freeze({ left: 0, top: 0, right: 0, bottom: 0 });
+export function assertImageCrop(c: ImageCrop): void {
+  if (!c || typeof c !== "object" || Object.keys(c).length !== 4 ||
+      ![c.left,c.top,c.right,c.bottom].every(v => Number.isInteger(v) && v >= 0 && v < 100) ||
+      c.left + c.right >= 100 || c.top + c.bottom >= 100) throw Error("Invalid image crop");
+}
+export function cropPixels(c: ImageCrop | undefined, width: number, height: number) {
+  const crop = c ?? FULL_IMAGE_CROP; assertImageCrop(crop);
+  return { x: width * crop.left / 100, y: height * crop.top / 100,
+    width: width * (100 - crop.left - crop.right) / 100, height: height * (100 - crop.top - crop.bottom) / 100 };
+}
 export interface Layer {
   id: string; type: LayerType; name: string;
   x: number; y: number; width: number; height: number; rotation: number; opacity: number;
   visible: boolean; locked: boolean;
   fill?: string; text?: string; fontSize?: number; src?: string;
+  crop?: ImageCrop;
   /** Text: one of FONTS (default Inter). */
   fontFamily?: FontName;
   /** Effects: a drop shadow and/or a blur, applied when the page is drawn and exported. */
@@ -49,6 +63,7 @@ export function assertLayer(l: Layer): void {
   if (l.fill !== undefined && !color(l.fill)) throw Error("Invalid fill");
   if (l.type === "text" && (typeof l.text !== "string" || l.text.length > 5000 || !num(l.fontSize, 4, 1000))) throw Error("Invalid text layer");
   if (l.type === "image" && !safeSrc(l.src)) throw Error("Invalid image source");
+  if (l.crop !== undefined) { if (l.type !== "image") throw Error("Invalid image crop"); assertImageCrop(l.crop); }
   if (l.fontFamily !== undefined && !(FONTS as readonly string[]).includes(l.fontFamily)) throw Error("Invalid font");
   if (l.shadow !== undefined && !(l.shadow && num(l.shadow.x, -500, 500) && num(l.shadow.y, -500, 500) && num(l.shadow.blur, 0, 200) && color(l.shadow.color))) throw Error("Invalid effect");
   if (l.blur !== undefined && !num(l.blur, 0, 100)) throw Error("Invalid effect");
@@ -97,7 +112,8 @@ export const serializeDoc = (d: GraphicDoc) => { assertDoc(d); return JSON.strin
 // Commands: immutable, validated, bump revision. `base` = optimistic version check for bots/concurrent editors.
 export type Cmd =
   | { op: "add"; layer: Layer; page?: number }
-  | { op: "update"; id: string; patch: Partial<Omit<Layer, "id" | "type">>; page?: number }
+  | { op: "update"; id: string; patch: Partial<Omit<Layer, "id" | "type" | "crop">>; page?: number }
+  | { op: "cropImage"; id: string; crop: ImageCrop; page?: number }
   | { op: "remove"; id: string; page?: number }
   | { op: "move"; id: string; to: number; page?: number }
   | { op: "page"; width?: number; height?: number; background?: string; page?: number }
@@ -152,7 +168,22 @@ export function apply(d: GraphicDoc, cmd: Cmd, base?: number): GraphicDoc {
     const find = (id: string) => { const i = pg.layers.findIndex((l) => l.id === id); if (i < 0) throw Error("Unknown layer"); return i; };
     let layers = pg.layers, np: Page = pg;
     if (cmd.op === "add") layers = [...layers, cmd.layer];
-    else if (cmd.op === "update") { const i = find(cmd.id); layers = layers.map((l, k) => (k === i ? { ...l, ...cmd.patch } as Layer : l)); }
+    else if (cmd.op === "update") { if ("crop" in cmd.patch) throw Error("Use cropImage to change the image crop"); const i = find(cmd.id); layers = layers.map((l, k) => (k === i ? { ...l, ...cmd.patch } as Layer : l)); }
+    else if (cmd.op === "cropImage") {
+      const i = find(cmd.id), l = layers[i];
+      if (l.type !== "image") throw Error("Crop requires an image layer");
+      if (l.locked) throw Error("Image layer is locked");
+      assertImageCrop(cmd.crop);
+      // Keep the remaining pixels at the same scale and position, even on a rotated layer.
+      const prev = l.crop ?? FULL_IMAGE_CROP, nextCrop = { ...cmd.crop };
+      const sx = l.width / (100 - prev.left - prev.right), sy = l.height / (100 - prev.top - prev.bottom);
+      const dx = (nextCrop.left - prev.left) * sx, dy = (nextCrop.top - prev.top) * sy;
+      const a = l.rotation * Math.PI / 180;
+      layers = layers.map((v,k) => k === i ? { ...v, crop: nextCrop,
+        x: round(l.x + dx * Math.cos(a) - dy * Math.sin(a)), y: round(l.y + dx * Math.sin(a) + dy * Math.cos(a)),
+        width: round((100 - nextCrop.left - nextCrop.right) * sx),
+        height: round((100 - nextCrop.top - nextCrop.bottom) * sy) } : v);
+    }
     else if (cmd.op === "remove") { const i = find(cmd.id); layers = layers.filter((_, k) => k !== i); }
     else if (cmd.op === "move") { const i = find(cmd.id); const to = Math.max(0, Math.min(layers.length - 1, cmd.to)); const c = [...layers]; const [x] = c.splice(i, 1); c.splice(to, 0, x); layers = c; }
     else if (cmd.op === "resize") { if (!num(cmd.width, 1, MAX_SIDE) || !num(cmd.height, 1, MAX_SIDE)) throw Error("Invalid page size"); layers = resizeLayers(layers, pg, cmd, cmd.mode); np = { ...pg, width: cmd.width, height: cmd.height }; }

@@ -5,7 +5,8 @@ import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
-import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
+import { ImageCropControls } from "./ImageCropControls";
+import { cropPixels, ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
 import { createDesignApi, emptyBrand, type AiStatus, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
 import { DesignBrand, DesignExport, DesignGenerate, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
@@ -28,8 +29,8 @@ const css = (v: string | undefined) => { const m = v?.match(/^var\((--[\w-]+)\)$
 
 function PlacedImage({ layer, common }: { layer: Layer; common: Record<string, unknown> }) {
   const [img, setImg] = useState<HTMLImageElement>();
-  useEffect(() => { const i = new window.Image(); i.onload = () => setImg(i); i.src = layer.src ?? ""; }, [layer.src]);
-  return <KImage {...common} image={img} width={layer.width} height={layer.height} />;
+  useEffect(() => { let live = true; setImg(undefined); const i = new window.Image(); i.onload = () => { if(live) setImg(i); }; i.src = layer.src ?? ""; return () => { live = false; }; }, [layer.src]);
+  return <KImage {...common} image={img} width={layer.width} height={layer.height} crop={img ? cropPixels(layer.crop,img.naturalWidth,img.naturalHeight) : undefined} />;
 }
 
 export function DesignStudio({ onClose }: { onClose: () => void }) {
@@ -94,7 +95,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   // Validate BEFORE touching state: an invalid command must show a message, never throw during render.
   const run = useCallback((cmd: Cmd) => {
     try {
-      const scoped = ["add", "update", "remove", "move", "page", "resize"].includes(cmd.op) && (cmd as { page?: number }).page === undefined ? ({ ...cmd, page: pgR.current } as Cmd) : cmd;
+      const scoped = ["add", "update", "remove", "move", "page", "resize", "cropImage"].includes(cmd.op) && (cmd as { page?: number }).page === undefined ? ({ ...cmd, page: pgR.current } as Cmd) : cmd;
       const next = commit(hr.current, apply(hr.current.present, scoped)); hr.current = next; setH(next); setError("");
     }
     catch (e) { setError((e as Error).message); }
@@ -124,10 +125,10 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   };
   /** Magic Layers: the selected image becomes one image layer per colour zone, in ONE undo step, at the same place. */
   const magic = async (l: Layer) => {
-    if (!l.src || magicBusy) return;
+    if (!l.src || l.locked || magicBusy) return;
     setMagicBusy(true); setError("");
     try {
-      const { w, h, zones } = await magicSplit(l.src, zoneCount);
+      const { w, h, zones } = await magicSplit(l.src, zoneCount, l.crop);
       if (zones.length < 2) { setError(t("cvx.magicSingle")); return; }
       const pgNow = pgR.current; const at = getPage(hr.current.present, pgNow).layers.findIndex((x) => x.id === l.id); if (at < 0) return;
       let next = apply(hr.current.present, { op: "remove", id: l.id, page: pgNow }); const ids: string[] = [];
@@ -467,10 +468,11 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                 </div>
                 {cur.type === "image" && (
                   <div className="ds-magic" data-testid="design-magic">
+                    <ImageCropControls value={cur.crop} disabled={cur.locked || magicBusy || busy || playing} onChange={(crop)=>run({op:"cropImage",id:cur.id,crop})} />
                     <span className="ds-lbl">{t("cvx.magicTitle")}</span>
                     <p className="ds-hint">{t("cvx.magicHint")}</p>
                     <label><span className="ds-lbl">{t("cvx.magicZones", { n: zoneCount })}</span><input type="range" min={MIN_ZONES} max={MAX_ZONES} step={1} value={zoneCount} onChange={(e) => setZoneCount(Number(e.target.value))} /></label>
-                    <button className="btn" disabled={magicBusy} onClick={() => void magic(cur)}>{magicBusy ? t("cvx.magicBusy") : t("cvx.magicRun")}</button>
+                    <button className="btn" disabled={magicBusy || cur.locked} onClick={() => void magic(cur)}>{magicBusy ? t("cvx.magicBusy") : t("cvx.magicRun")}</button>
                   </div>
                 )}
                 <div className="ds-row">

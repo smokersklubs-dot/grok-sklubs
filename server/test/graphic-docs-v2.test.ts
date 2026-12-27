@@ -151,3 +151,21 @@ test("the two design tool sets coexist: names are unique in the registry the com
   assert.equal(new Set(names).size, names.length, "no tool name is offered twice");
   for (const n of ["design_list", "design_read", "design_propose", "canvix_list", "canvix_read", "canvix_create", "canvix_edit", "canvix_brand"]) assert.ok(names.includes(n), n);
 });
+
+test("Canvix companion crops a shared image atomically without seeing or changing its original bytes", async () => {
+  const d = g.createDesign(alice.id, { title:"Recadrage", doc:apply(createDoc(800,600),{op:"add",layer:layer("photo",{type:"image",src:PNG,width:400,height:200}) as never}) });
+  const shared = g.setDesignBots(alice.id,d.id,[aBot.id]);
+  const crop={left:25,top:10,right:25,bottom:10};
+  const e=g.botEditDesign(alice.id,aBot.id,d.id,shared.version,[{op:"cropImage",id:"photo",crop}]);
+  assert.deepEqual(e.doc.layers[0].crop,crop);
+  assert.equal(e.doc.layers[0].src,PNG);
+  assert.equal(e.doc.layers[0].width,200);
+  const tool=designStudioBotTools.find(t=>t.spec.name==="canvix_read")!;
+  const read=JSON.parse((await tool.run({id:d.id},{bot:bots.byId(aBot.id)!,user:alice,depth:0,signal:new AbortController().signal} as never)).content);
+  assert.deepEqual(read.layers[0].crop,crop);
+  assert.ok(!JSON.stringify(read).includes("base64"));
+  refused(()=>g.botEditDesign(alice.id,aBot.id,d.id,shared.version,[{op:"cropImage",id:"photo",crop}]),409);
+  refused(()=>g.botEditDesign(alice.id,aBot.id,d.id,e.version,[{op:"cropImage",id:"photo",crop:{...crop,left:75}}]),400);
+  assert.equal(g.getDesign(alice.id,d.id).version,e.version);
+  refused(()=>g.getDesign(bob.id,d.id),404);
+});
