@@ -76,13 +76,48 @@ export function modeModels(bot: Pick<BotRecord, "userId" | "model">): Record<Exc
 const STRONG = /(?<![\p{L}])(analy[sz]|anali[sz]|analis|analys|analizz|compar|vergleich|confront|strat[ée]g|estrateg|architect|arquitect|architekt|architett|refactor|debug|d[ée]bogue|depur|programm|optimi[sz]|optimier|ottimizz|otimiz|audit|contrat|contract|vertrag|contratt|juridique|jur[ií]dic|legal|research|recherche|investig|pesquis|ricerca|d[ée]montre|prove|script|bug|traceback|exception|keyerror|stacktrace)/iu;
 const WEAK = /(?<![\p{L}])(code|c[oó]digo|codice|program|rapport|report|informe|bericht|relat[oó]rio|plan(?:ifie|ning|ifica|ej|ea)|fix|fehler|error)/iu;
 const STRONG_ZH = /分析|比较|对比|策略|架构|重构|调试|程序|研究|规划|优化|审计|合同|法律|修复|脚本|报错|崩溃|代码/;
+// Short replies that point to an existing task are not simple standalone requests. Keep the bot's own
+// model in Auto, rather than silently switching to the cheapest model mid-project. This is only
+// routing: a confirmation or stop word here never grants authority or changes execution state.
+const CONTINUITY_CONTROL = new Set([
+  // French and English
+  "continue", "continues", "continuez", "poursuis", "poursuivez", "vas y", "va y", "fais le", "fait le",
+  "fais ça", "fais ca", "fais la suite", "la suite", "reprends", "relance", "réessaie", "reessaie",
+  "oui", "non", "ok", "oui vas y", "ok continue", "je valide", "validé", "valide", "c est bon",
+  "stop", "arrête", "arrete", "annule", "attends", "pas maintenant", "termine", "et ça", "et ca",
+  "et maintenant", "où en est on", "ou en est on", "t as fini", "go", "go ahead", "carry on",
+  "please continue", "do it", "do that", "yes", "no", "okay", "yes go ahead", "resume", "retry",
+  "cancel", "wait", "hold on", "not now", "next", "proceed", "approved", "confirm", "finish it",
+  "what about this", "what about that", "and this", "and that", "what now",
+  // Spanish, German, Italian, Portuguese
+  "continúa", "continua", "sigue", "adelante", "hazlo", "haz eso", "sí", "si", "vale", "de acuerdo",
+  "detente", "cancela", "reanuda", "espera", "ahora no", "y esto", "y eso",
+  "weiter", "mach weiter", "leg los", "mach es", "ja", "nein", "stopp", "abbrechen", "fortsetzen",
+  "warte", "nicht jetzt", "und das", "was nun",
+  "vai avanti", "fallo", "sì", "va bene", "ferma", "annulla", "riprendi", "riprova", "aspetta",
+  "non ora", "e questo", "e quello",
+  "vai em frente", "faz isso", "faça isso", "sim", "não", "nao", "está bem", "esta bem", "pare",
+  "cancele", "retoma", "retome", "agora não", "agora nao", "e isso", "e isto",
+  // Chinese, Japanese, Arabic, Hindi
+  "继续", "接着做", "去做吧", "做吧", "好的", "好", "是", "不", "停止", "取消", "恢复", "重试",
+  "下一步", "这个呢", "那这个呢", "现在呢", "等一下", "暂时不要",
+  "続けて", "進めて", "やって", "はい", "いいえ", "オーケー", "止めて", "キャンセル",
+  "再開", "もう一度", "次", "これは", "それは", "待って", "今はやめて",
+  "تابع", "واصل", "استمر", "افعل ذلك", "نعم", "لا", "حسنًا", "حسنا", "توقف", "إلغاء",
+  "استأنف", "التالي", "وماذا عن هذا", "ماذا الآن", "ليس الآن", "انتظر",
+  "जारी रखो", "जारी रखें", "आगे बढ़ो", "कर दो", "हाँ", "हां", "नहीं", "ठीक है", "रुको",
+  "रद्द करो", "फिर शुरू करो", "आगे", "और यह", "अब क्या", "अभी नहीं", "पूरा करो",
+]);
+const continuityControl = (text: string): boolean =>
+  CONTINUITY_CONTROL.has(text.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim());
+
 export function difficultyOf(text: string, files = 0): "easy" | "normal" | "hard" {
   const t = String(text ?? "").trim();
   const lines = t.split(/\n+/).filter((l) => l.trim()).length;
   const size = t.length + 2 * cjkCount(t);
   const strong = STRONG.test(t) || STRONG_ZH.test(t);
   if (files > 0 || size > 600 || lines > 6 || ((strong || WEAK.test(t)) && size > 60)) return "hard";
-  if (size <= 80 && lines <= 1 && !strong) return "easy";
+  if (size <= 80 && lines <= 1 && !strong && !continuityControl(t)) return "easy";
   return "normal";
 }
 
