@@ -295,3 +295,20 @@ test("queue: playback ids and interruption are isolated between calls", async ()
   assert.equal(b.sent.length, 14);
   a.queue.close(); b.queue.close();
 });
+
+
+test("queue: invalid provider containers never reach playback; a valid sub-ms PCM tail is kept", async () => {
+  const bad = Buffer.from("not WAV");
+  const tiny = wavOf(new Int16Array([1]), 24000);
+  for (const isStream of [false, true]) {
+    const tts: Tts = async (text) => text === "bad" ? bad : tiny;
+    if (isStream) tts.stream = async function* (text) { yield await tts(text); };
+    const { queue, sent, errors } = output(tts);
+    queue.enqueue("bad"); queue.enqueue("good");
+    await queue.idle();
+    assert.equal(errors.length, 1);
+    assert.deepEqual(sent.map(x => x.text), ["good"]);
+    assert.deepEqual(sent[0]!.wav, tiny);
+    queue.close();
+  }
+});
