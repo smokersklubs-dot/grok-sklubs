@@ -20,6 +20,7 @@ export interface DeveloperStatus {
   computer: string; shell: boolean;
   terminal: { on: boolean; off: string | null };
   livePreview: DeveloperPreviewAvailability;
+  staticPreview?:{on:boolean;mode:"static-snapshot"};
   runningJobs: number; sshComputers: number; ssh?: boolean; worktrees?: boolean;
   export: { maxFiles: number; maxBytes: number; maxDepth: number };
 }

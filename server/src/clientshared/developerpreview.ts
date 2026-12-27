@@ -26,3 +26,21 @@ const PREVIEW_TEXT:Record<Locale,readonly[string,string]>={
 export function developerPreviewNotice(locale:Locale,reason:"runtime"|"unknown"):string{
  const words=PREVIEW_TEXT[locale]??PREVIEW_TEXT.en;return words[reason==="runtime"?0:1];
 }
+
+/** One saved HTML file; no JavaScript, network, running server or publication. */
+const SNAPSHOT_WORDS:Record<Locale,readonly[string,string,string,string,string,string,string]>={
+ fr:["Aperçu HTML privé","Version enregistrée, sans scripts ni réseau. Ce n’est pas un serveur en direct.","Ouvrir l’aperçu","Aucun projet HTML autonome enregistré pour ce compagnon.","L’aperçu est indisponible. Recharge la liste ou utilise l’Atelier.","Ouvrir dans l’Atelier","Actualiser"],
+ en:["Private HTML preview","Saved version, without scripts or network. This is not a live server.","Open preview","No saved self-contained HTML project for this companion.","Preview unavailable. Refresh the list or use the Atelier.","Open in Atelier","Refresh"],
+ es:["Vista HTML privada","Versión guardada, sin scripts ni red. No es un servidor en directo.","Abrir vista","No hay un proyecto HTML autónomo guardado para este compañero.","Vista no disponible. Actualiza la lista o usa el Atelier.","Abrir en Atelier","Actualizar"],
+ de:["Private HTML-Vorschau","Gespeicherte Version ohne Skripte und Netzwerk. Kein Live-Server.","Vorschau öffnen","Für diesen Begleiter ist kein eigenständiges HTML-Projekt gespeichert.","Vorschau nicht verfügbar. Aktualisiere die Liste oder nutze das Atelier.","Im Atelier öffnen","Aktualisieren"],
+ it:["Anteprima HTML privata","Versione salvata, senza script né rete. Non è un server dal vivo.","Apri anteprima","Nessun progetto HTML autonomo salvato per questo compagno.","Anteprima non disponibile. Aggiorna l’elenco o usa l’Atelier.","Apri in Atelier","Aggiorna"],
+ pt:["Pré-visualização HTML privada","Versão guardada, sem scripts nem rede. Não é um servidor em direto.","Abrir pré-visualização","Nenhum projeto HTML autónomo guardado para este companheiro.","Pré-visualização indisponível. Atualiza a lista ou usa o Atelier.","Abrir no Atelier","Atualizar"],
+ zh:["私有 HTML 预览","已保存版本，无脚本或网络。这不是实时服务器。","打开预览","此伙伴没有已保存的独立 HTML 项目。","预览不可用。请刷新列表或使用 Atelier。","在 Atelier 中打开","刷新"],
+ ja:["非公開 HTML プレビュー","保存済みの版です。スクリプトやネット接続は使いません。ライブサーバーではありません。","プレビューを開く","このコンパニオンには保存済みの単一 HTML プロジェクトがありません。","プレビューできません。リストを更新するか Atelier を使用してください。","Atelier で開く","更新"],
+ ar:["معاينة HTML خاصة","نسخة محفوظة دون نصوص برمجية أو اتصال بالشبكة. ليست خادمًا مباشرًا.","فتح المعاينة","لا يوجد مشروع HTML مستقل محفوظ لهذا المرافق.","المعاينة غير متاحة. حدّث القائمة أو استخدم Atelier.","فتح في Atelier","تحديث"],
+ hi:["निजी HTML पूर्वावलोकन","सहेजा गया संस्करण, बिना स्क्रिप्ट या नेटवर्क के। यह लाइव सर्वर नहीं है।","पूर्वावलोकन खोलें","इस साथी के लिए कोई सहेजा हुआ स्वतंत्र HTML प्रोजेक्ट नहीं है।","पूर्वावलोकन अनुपलब्ध है। सूची रीफ़्रेश करें या Atelier का उपयोग करें।","Atelier में खोलें","रीफ़्रेश"],
+};
+export function staticPreviewWords(locale:Locale){
+ const [title,hint,open,empty,error,atelier,refresh]=SNAPSHOT_WORDS[locale]??SNAPSHOT_WORDS.en;
+ return {title,hint,open,empty,error,atelier,refresh};
+}
