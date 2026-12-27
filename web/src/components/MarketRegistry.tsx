@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { useLocale, useT } from "../i18n";
+import { useT } from "../i18n";
 type Result = { name: string; host: string; url: string };
 export function MarketRegistry({prepare}:{prepare:(r:Result)=>void}) {
-  const t = useT(), locale=useLocale();
+  const t = useT();
   const [query,setQuery]=useState("");
   const [state,setState]=useState<"idle"|"wait"|"error"|"done">("idle");
   const [list,setList]=useState<Result[]>([]);
   const controller=useRef<AbortController|null>(null);
   useEffect(()=>()=>controller.current?.abort(),[]);
-  const help = {
-    fr:"Seul le nom recherché sera envoyé au registre public MCP. Vérifie le domaine chez l’éditeur avant de préparer la connexion. Les résultats tiers ne sont pas certifiés.",
-    en:"Only the search term goes to the public MCP registry. Verify the domain with the vendor before preparing a connection. Third-party results are not certified."
-  };
   return <section className="catalog">
     <h3>MCP Registry</h3>
-    <p className="muted small">{locale==="fr" ? help.fr : help.en}</p>
+    <p className="muted small">{t("market.registry")}</p>
     <form className="market-bar" onSubmit={async e=>{
       e.preventDefault();
       if(state==="wait"||query.trim().length<2) return;

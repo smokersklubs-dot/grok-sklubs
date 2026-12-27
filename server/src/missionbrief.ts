@@ -2,7 +2,8 @@ import { config } from "./config.js";
 import { bots, users } from "./store.js";
 import { languageName } from "./clientshared/locales.js";
 import { workPathOf } from "./clientshared/workpaths.js";
-import type { MissionRow } from "./missionroutes.js";
+import { missionRow, type MissionRow } from "./missionroutes.js";
+import { missionResultExists } from "./agent/missionproof.js";
 import { promisesText } from "./missionpromises.js";
 
 /** The idempotency key of a launch: one per mission and responsible bot. */
@@ -12,6 +13,10 @@ export const launchRef = (botId: string): string => `mission-launch:${botId}`;
 export function missionBrief(m: Pick<MissionRow, "id" | "title" | "goal" | "helpers" | "deadline" | "budget_usd" | "approvals">, owner: string): string {
   const loc = users.localeOf(owner);
   const helpers = (() => { try { return (JSON.parse(m.helpers) as unknown[]).filter((h): h is string => typeof h === "string"); } catch { return []; } })();
+  // A queued launch can resume after the owner has deleted an attachment.
+  const current = missionRow(m.id);
+  const proofState = current?.user_id === owner ? promisesText(m.id,
+    link => missionResultExists(current, current.bot_id ?? "", helpers, link)) : "";
   const constraints = [
     m.deadline != null ? `- Deadline: ${new Date(m.deadline).toISOString()}` : "",
     m.budget_usd != null ? `- Budget: at most ${m.budget_usd} USD` : "",
@@ -23,7 +28,7 @@ export function missionBrief(m: Pick<MissionRow, "id" | "title" | "goal" | "help
     `Mission page: ${config.publicUrl}${workPathOf({ kind: "mission", missionId: m.id })}`,
     m.goal ? `What done looks like:\n${m.goal}` : "",
     constraints.length ? `Constraints:\n${constraints.join("\n")}` : "",
-    promisesText(m.id) ? `Promises to prove (each needs its own proof before "done": mission_update with keep {promiseId, kind, ref}):\n${promisesText(m.id)}` : "",
+    proofState ? `Promises to prove (each needs its own proof before "done": mission_update with keep {promiseId, kind, ref}):\n${proofState}` : "",
     `Report on the mission as you go with mission_update (missionId ${m.id}): progress and its note; status "done" with what you produced and where, or "blocked" with the reason.`,
     "When it is done, mark the goal complete with evidence (what you produced and where). If you cannot finish, mark it blocked with the reason.",
     loc && loc !== "en" ? `Answer the owner in ${languageName(loc)}.` : "",

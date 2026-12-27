@@ -2,6 +2,10 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: PartialDict = {
+  "market.registry": "يُرسل نص البحث فقط إلى سجل MCP العام. تحقّق من النطاق مع الناشر. النتائج غير معتمدة.",
+  "market.inspect": "اختر ملف JSON بلا أسرار (حتى 256 كيلوبايت). يحلل Ollobu العقد على خادمك دون الاتصال بالخدمة أو تفعيلها.",
+  "market.invalid": "مستند OpenAPI غير صالح أو غير مدعوم. تحقق من الحجم والتنسيق.",
+  "market.summary": "العمليات المدعومة: {n}. غير المدعومة: {rejected}.",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "الهاتف",
   "tel.intro": "قواعد وقائمة عدم الاتصال وسجلّ مشتركة بين كل بوتاتك للمكالمات والرسائل القصيرة و WhatsApp Business. تُربط الأرقام نفسها بوتًا بوتًا: إعدادات البوت ← القنوات. كل مكالمة أو رسالة إلى شخص آخر تطلب موافقتك أولًا؛ تفوترك Twilio و Meta مباشرة.",

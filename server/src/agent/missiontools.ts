@@ -90,7 +90,7 @@ export const missionTools: BuiltinTool[] = [
         insertMissionRow(m);
         if (a.promises !== undefined) addPromises(m.id, a.promises, { kind: "bot", id: c.bot.id });
         recordEvent("mission", m.id, 1, actorBot(c), "created", title, {}, missionReaders(m));
-        const promised = promisesText(m.id);
+        const promised = promisesText(m.id, l => missionResultExists(m, c.bot.id, helpersOf(m), l));
         return { content: `Mission created.\n${JSON.stringify(missionSummary(m))}${promised ? `\nPromises to prove:\n${promised}` : ""}`, summary: clip(title, 60) };
       } catch (e) {
         return err((e as Error).message);
@@ -153,16 +153,18 @@ export const missionTools: BuiltinTool[] = [
           }
         }
         const has = ["title", "goal", "status", "progress", "progressNote", "botId", "helpers", "constraints", "lesson", "promises", "keep"].some((k) => a[k] !== undefined) || linkKind != null;
+        const mission = row;
+        const verify = (l: { kind: string; ref: string; target_bot_id: string | null }) => missionResultExists(mission, c.bot.id, helpersOf(mission), l);
         if (!has) {
-          const promised = promisesText(row.id);
+          const promised = promisesText(row.id, verify);
           return {
             content: `Mission ${row.title} (${row.status}) rev ${row.rev}. Constraints: ${JSON.stringify(parseConstraints(c.user, undefined, row))}${promised ? `\nPromises:\n${promised}` : ""} — nothing changed.`,
             summary: clip(row.title, 60),
           };
         }
-        const mission = row;
-        const verify = (l: { kind: string; ref: string; target_bot_id: string | null }) => missionResultExists(mission, c.bot.id, helpersOf(mission), l);
-        if (a.promises !== undefined && TERMINAL.has(row.status)) return err("This mission has ended: its promises can no longer change.");
+        if (a.status === "done" && (a.botId !== undefined || a.helpers !== undefined))
+          return err("Update the mission team separately before verifying the final result.");
+        if ((a.promises !== undefined || a.keep !== undefined) && TERMINAL.has(row.status)) return err("This mission has ended: its promises can no longer change.");
         if (a.promises !== undefined && !addPromises(row.id, a.promises, { kind: "bot", id: c.bot.id }).added && a.status === undefined && a.keep === undefined)
           return err("No promise added: write a new checkable statement (at most 10 per mission).");
         if (a.keep && typeof a.keep === "object") {
@@ -174,7 +176,7 @@ export const missionTools: BuiltinTool[] = [
           const proof = { kind, ref, target_bot_id: c.bot.id };
           if (!verify(proof)) return err(`Promise #${promiseId} not kept: that ${kind} cannot be verified (it must exist now, come from this mission's bots and be made after the mission started). Nothing changed.`);
           const label = clip(String(k.label ?? ""), 200);
-          if (!keepPromise(row.id, promiseId, proof, label)) return err(`Promise #${promiseId} does not exist on this mission.\n${promisesText(row.id)}`);
+          if (!keepPromise(row.id, promiseId, proof, label)) return err(`Promise #${promiseId} does not exist on this mission.\n${promisesText(row.id, verify)}`);
           q.run("INSERT OR IGNORE INTO work_links (object_kind, object_id, kind, ref, label, target_bot_id, created_at) VALUES ('mission', ?, ?, ?, ?, ?, ?)", row.id, kind, ref, label, c.bot.id, now());
         }
         if (a.status === "done" && row.status !== "done") {
@@ -229,7 +231,7 @@ export const missionTools: BuiltinTool[] = [
             .map((l) => `${l.kind}: ${l.label || l.ref}`);
           recordMissionLesson({ id: next.id, userId: next.user_id, botId: c.bot.id, title: next.title, goal: next.goal, status: next.status, note: next.progress_note ?? "", lesson: typeof a.lesson === "string" ? a.lesson : "", proofs });
         }
-        const promised = promisesText(next.id);
+        const promised = promisesText(next.id, l => missionResultExists(next, c.bot.id, helpersOf(next), l));
         return { content: `${JSON.stringify(missionSummary(next))}${promised ? `\nPromises:\n${promised}` : ""}`, summary: clip(next.title, 60) };
       } catch (e) {
         return err((e as Error).message);

@@ -1,3 +1,4 @@
+import { MarketOpenApi } from "./MarketOpenApi";
 import { matchesMarket } from "../lib/marketSearch";
 import { MarketRegistry } from "./MarketRegistry";
 import { ApiProvidersSection } from "./SecretsFilesProviders";
@@ -710,10 +711,11 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
     <Modal title={prefill ? t("connect.title", { name: prefill.name }) : t("connectors.title")} onClose={onClose} size="lg">
       <div className="modal-body connectors">
         {!prefill && <div className="market-bar">
-          {[["apps",t("catalog.title")],["models",t("providers.heading")],["registry","MCP Registry"]].map(([key,label])=>
+          {[["apps",t("catalog.title")],["models",t("providers.heading")],["registry","MCP Registry"],["openapi","OpenAPI"]].map(([key,label])=>
             <button type="button" className="btn btn-small" key={key} aria-pressed={market===key} disabled={busy} onClick={()=>{if(key==="models")visitModels(true);setMarket(key);}}>{label}</button>)}
         </div>}
         {visitedModels && <div className="market-panel" hidden={market!=="models"}><ApiProvidersSection onChanged={()=>{}} /></div>}
+        {market==="openapi" && <div className="market-panel"><MarketOpenApi /></div>}
         {market==="registry" && <div className="market-panel"><MarketRegistry prepare={item=>{
           if(name || url || token || privateNet) { setMarket("apps"); setFormOpen(true); setError(t("manual.intro")); }
           else { setError(null); setFromRegistry(true); setName(item.name.slice(0,60)); setUrl(item.url); setToken(""); setPrivateNet(false); setManualOauth(false); setMarket("apps"); setFormOpen(true); }

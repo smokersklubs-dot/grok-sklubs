@@ -78,11 +78,22 @@ test("a proof deleted after being attached no longer counts: re-checked at closu
   const f = openLibraryFile(botA.id, "fiches/a.txt");
   closeSync(f.fd);
   unlinkSync(f.full);
+  const brief = missionBrief(missionRow(m.id)!, A.id);
+  const state = await tool("mission_update").run({ missionId: m.id }, ctx);
+  for (const text of [brief, String(state.content)]) {
+    assert.match(text, /previous proof unavailable/);
+    assert.doesNotMatch(text, /\[kept\]|fiches\/a.txt/);
+  }
   const shown = (await call("a", "GET", `/missions/${m.id}`)).json.mission.promises[0];
   assert.equal(shown.kept, false, "the owner sees it is no longer proven");
   const r = await tool("mission_update").run({ missionId: m.id, status: "done" }, ctx);
   assert.equal(r.isError, true);
   assert.match(String(r.content), /La fiche existe/);
+  saveFile(botA.id, "fiches/b.txt", "Preuve actualisée");
+  const keep = { promiseId: pid, kind: "file", ref: "fiches/b.txt" };
+  assert.equal((await tool("mission_update").run({ missionId:m.id, keep, helpers:[], status:"done" },ctx)).isError,true);
+  assert.equal((await tool("mission_update").run({ missionId:m.id, keep, status:"done" },ctx)).isError,undefined);
+  assert.equal((await tool("mission_update").run({ missionId:m.id, keep },ctx)).isError,true);
 });
 
 test("owner's promises: written at creation or later, shown in the bot's brief, removable while not kept, private", async () => {
