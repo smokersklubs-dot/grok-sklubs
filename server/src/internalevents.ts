@@ -23,6 +23,8 @@ export interface InternalEvent {
   label: string;
   /** "trigger": an automation caused it, so no automation reacts to it. */
   cause?: "trigger";
+  /** Observer notification from durable workflow completion: its automation targets are independently claimed. */
+  durableTerminalRunId?: string;
   data?: Record<string, unknown>;
 }
 
