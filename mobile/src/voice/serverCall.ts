@@ -70,6 +70,8 @@ export class ServerCall {
   private visemes = new Map<number, VisemeTrack>();
   private audible = false;
   private outputQuiet = 0;
+  private outputId: number | null = null;
+  private outputPosition = -1;
   private outputTimer: ReturnType<typeof setTimeout> | undefined;
   private loud = 0;
   private quiet = 0;
@@ -133,6 +135,15 @@ export class ServerCall {
 
   private onOutput(id: number, level: number, positionMs?: number) {
     if (this.closed || this.suspended || this.d.active?.() === false || !this.playing.has(id) || !Number.isFinite(level) || level < 0 || level > 1) return;
+    // Native meter callbacks can be queued across chunk boundaries. Never move a rendered mouth back to an older chunk/position.
+    if (this.outputId !== null && id < this.outputId) return;
+    if (positionMs !== undefined && (!Number.isFinite(positionMs) || positionMs < 0 ||
+        (id === this.outputId && positionMs < this.outputPosition))) return;
+    if (id !== this.outputId) {
+      this.outputId = id;
+      this.outputPosition = -1;
+    }
+    if (positionMs !== undefined) this.outputPosition = positionMs;
     this.outputQuiet = level < 0.018 ? this.outputQuiet + 1 : 0;
     const audible = this.audible ? this.outputQuiet < 2 : level > 0.035;
     if (audible !== this.audible) {
@@ -160,6 +171,8 @@ export class ServerCall {
     this.outputTimer = undefined;
     this.audible = false;
     this.outputQuiet = 0;
+    this.outputId = null;
+    this.outputPosition = -1;
     this.d.outputLevel?.(0);
     this.d.outputViseme?.(null);
     this.d.patch({ speaking: false, outputAudible: this.d.audio.onPlaybackLevel ? false : null });
@@ -171,7 +184,7 @@ export class ServerCall {
     if (serverId === undefined) return;
     this.playing.delete(id);
     this.visemes.delete(id);
-    this.d.outputViseme?.(null);
+    if (id === this.outputId) this.d.outputViseme?.(null);
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "played", id: serverId }));
     if (!this.playing.size) this.resetOutput();
