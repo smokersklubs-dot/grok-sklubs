@@ -9,6 +9,7 @@ import type { Hono } from "hono";
 import { attachmentAt } from "./computer.js";
 import { config } from "./config.js";
 import { publishPage } from "./agent/pagetools.js";
+import { offerVideoHandoff } from "./video-handoff.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
@@ -592,6 +593,8 @@ export const updateVideoStudio: BuiltinTool = {
       if (pageVersions.list(c.bot.id, path)[0]?.id !== head.id)
         return { isError: true, content: "Timeline changed during composition. Reload it before applying " + story.audio };
     }
-    return saveProject(a.name, story, c);
+    const saved=saveProject(a.name,story,c);
+    if(!saved.isError)offerVideoHandoff(c,a.name);
+    return saved;
   },
 };

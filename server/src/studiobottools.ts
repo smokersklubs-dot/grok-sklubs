@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
+import { offerVideoHandoff } from "./video-handoff.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";
@@ -118,6 +119,7 @@ export const studioEditTool: BuiltinTool = {
     if (!checked) return { isError: true, content: "The result was refused: " + whyInvalid(result.story) + " Nothing was changed." };
     const out = saveProject(p.name, checked, c);
     if (out.isError) return out;
+    offerVideoHandoff(c,p.name);
     const head = pageVersions.list(c.bot.id, "artifacts/" + p.name + ".html")[0]?.id;
     return { summary: result.done.length === 1 ? result.done[0] : `${result.done.length} changes`, content: `Saved as version ${head}. ${result.done.join(" ")}` };
   },
@@ -203,6 +205,7 @@ export const studioRestoreTool: BuiltinTool = {
     if ("error" in old) return { isError: true, content: old.error };
     const out = saveProject(old.name, old.story, c);
     if (out.isError) return out;
+    offerVideoHandoff(c,old.name);
     const now = pageVersions.list(c.bot.id, "artifacts/" + old.name + ".html")[0]?.id;
     return { summary: `Version ${a.version} rétablie`, content: `Version ${a.version} saved again as version ${now}.` };
   },

@@ -2,22 +2,24 @@ import { useRef, useState } from "react";
 import { useLocale } from "../i18n";
 import { useStore } from "../store";
 import type { ProjectHandoffCard } from "../../../server/src/clientshared/projecthandoff";
-import { socialHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
+import { socialHandoffWords,videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 import { openSocialHandoff } from "../lib/socialProjectHandoff";
+import { openVideoHandoff } from "../lib/videoProjectHandoff";
 import { Icon } from "./Icon";
 
 export function ProjectHandoffCardView({card}: {card:ProjectHandoffCard}) {
-  const words = socialHandoffWords(useLocale());
+  const locale=useLocale();
+  const words=card.project.studio==="video"?videoHandoffWords(locale):socialHandoffWords(locale);
   const owner = useStore(s => s.user?.id);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const loading = useRef(false);
-  if (card.project.studio !== "social" || card.project.ownerId !== owner) return null;
+  if (!["social","video"].includes(card.project.studio) || card.project.ownerId !== owner) return null;
   const open = async () => {
     if (loading.current) return;
     loading.current = true; setBusy(true); setError("");
     try {
-      const result = await openSocialHandoff(card.project);
+      const result = await (card.project.studio==="video"?openVideoHandoff(card.project):openSocialHandoff(card.project));
       if (result === "changed") setError(words.changed);
       else if (result !== "ready" && result !== "obsolete") setError(words.unavailable);
     } finally { loading.current = false; setBusy(false); }

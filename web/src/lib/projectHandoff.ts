@@ -31,3 +31,24 @@ export function createSocialHandoffInbox() {
     clear() { pending = null; },
   };
 }
+
+/** Existing page version endpoint, never a request to create/restore a project. */
+export interface VideoProjectPointer { token?:string;name:string;title:string;botId:string;artifact?:boolean;versions:{id:number}[];files:string[] }
+export function matchesVideoProject(project:ProjectHandoff,owner:string|undefined,saved:VideoProjectPointer):boolean{
+ return project.studio==="video"&&!!saved&&saved.artifact===true&&typeof saved.token==="string"&&
+  typeof saved.name==="string"&&/^artifact-video-[a-f0-9-]{36}$/.test(saved.name)&&typeof saved.botId==="string"&&typeof saved.title==="string"&&
+  Array.isArray(saved.files)&&saved.files.includes("studio.json")&&Array.isArray(saved.versions)&&Number.isSafeInteger(saved.versions[0]?.id)&&
+  matchesHandoffRevision(project,owner,{id:saved.token,revision:saved.versions[0]!.id});
+}
+export async function resolveVideoHandoff(project:ProjectHandoff,currentOwner:()=>string|undefined,read:(id:string,owner:string)=>Promise<VideoProjectPointer>){
+ const valid=projectHandoffCard(project);
+ if(!valid||valid.project.studio!=="video"||valid.project.version.kind!=="revision")return {kind:"unavailable"} as const;
+ const ref=valid.project;
+ if(currentOwner()!==ref.ownerId)return {kind:"obsolete"} as const;
+ try{
+  const saved=await read(ref.projectId,ref.ownerId);
+  if(currentOwner()!==ref.ownerId)return {kind:"obsolete"} as const;
+  if(!saved||saved.token!==ref.projectId||saved.artifact!==true||!Array.isArray(saved.files)||!saved.files.includes("studio.json"))return {kind:"unavailable"} as const;
+  return matchesVideoProject(ref,currentOwner(),saved)?{kind:"ready",project:ref,saved} as const:{kind:"changed"} as const;
+ }catch{return {kind:currentOwner()!==ref.ownerId?"obsolete":"unavailable"} as const;}
+}

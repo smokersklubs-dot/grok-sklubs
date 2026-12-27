@@ -75,3 +75,10 @@ export function socialHandoffWords(locale: Locale) {
   const [saved,open,changed,unavailable,webOnly] = TEXT[locale] ?? TEXT.en;
   return {saved,open,changed,unavailable,webOnly};
 }
+
+/** Video uses the same translated draft wording; the destination is Video Studio, not Social Studio. */
+export function videoHandoffWords(locale:Locale){
+ const word=(v:string)=>v.replaceAll("Social Studio",locale==="fr"?"Studio Vidéo":"Video Studio");
+ const w=socialHandoffWords(locale);
+ return {saved:word(w.saved),open:word(w.open),changed:word(w.changed),unavailable:word(w.unavailable),webOnly:word(w.webOnly)};
+}

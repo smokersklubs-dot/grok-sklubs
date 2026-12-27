@@ -1,6 +1,9 @@
 import type { Row } from "../types";
+import type { ProjectHandoff } from "../../../server/src/clientshared/projecthandoff";
 export interface ArtifactTab {
   token: string;
+  handoff?: ProjectHandoff;
+  handoffRequest?: number;
   title: string;
   botId: string;
   thread?: number;
@@ -15,7 +18,7 @@ export function changeTab(
   botId: string | null,
 ) {
   if (open)
-    return { artifact: open, artifactTabs: tabs.some((t) => t.token === open.token) ? tabs : [...tabs, open] };
+    return { artifact: open, artifactTabs: tabs.some((t) => t.token === open.token) ? (open.handoff ? tabs.map(t=>t.token===open.token?open:t) : tabs) : [...tabs, open] };
   const remaining = tabs.filter((t) => t.token !== current?.token);
   return { artifactTabs: remaining, artifact: [...remaining].reverse().find((t) => t.botId === botId) ?? null };
 }
