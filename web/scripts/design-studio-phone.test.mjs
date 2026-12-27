@@ -5,6 +5,7 @@
 //   cd web && node --experimental-strip-types --no-warnings --test scripts/design-studio-phone.test.mjs
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,14 +39,16 @@ await localeReady;
 createRoot(document.getElementById("root")).render(React.createElement(DesignStudio, { onClose() {} }));
 </script></body></html>`;
 
-async function open(width, height, phone = true, theme = "light") {
+async function open(width, height, phone = true, theme = "light", accountSetup) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "fr-FR", hasTouch: phone, isMobile: phone });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/**", (r) => r.fulfill({ status: 404, json: { error: "test" } }));
   const url = `${base}design-phone.html`;
-  const body = await server.transformIndexHtml("/design-phone.html", HTML.replace('lang="fr"', `lang="fr" data-theme="${theme}"`));
+  let html=HTML.replace('lang="fr"', `lang="fr" data-theme="${theme}"`);
+  if(accountSetup){await accountSetup(page);html=html.replace('await localeReady;','import {useStore} from "/src/store.ts"; await localeReady; useStore.setState({user:{id:"design-owner"}});');}
+  const body = await server.transformIndexHtml("/design-phone.html", html);
   await page.route(url, (r) => r.fulfill({ contentType: "text/html", body }));
   await page.goto(url);
   await page.locator(".ds-canvas canvas").first().waitFor({ state: "attached", timeout: 45_000 });
@@ -242,5 +245,45 @@ test("Design group alignment, ungroup and undo persist as independent editable l
  await compose.getByRole("button",{name:"Dégrouper",exact:true}).click();
  await page.waitForTimeout(900);d=await read();assert.ok(d.layers.every(l=>!l.groupId));assert.deepEqual(errors,[]);
  await page.getByRole("button",{name:"Annuler",exact:true}).click();await page.waitForTimeout(900);d=await read();assert.equal(d.layers[0].groupId,d.layers[1].groupId);
+ }finally{await ctx.close()}
+});
+
+
+test("Design local cutout previews are version-bound, preserve source and require explicit application", {skip,timeout:120_000},async()=>{
+ let source,cutout,saved,requests=[],writes=0;
+ const setup=async(page)=>{
+  const assets=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=32;c.height=32;const g=c.getContext("2d");g.fillStyle="#ff0000";g.fillRect(0,0,32,32);const src=c.toDataURL();g.clearRect(16,0,16,32);return {src,out:c.toDataURL()}});
+  source=assets.src;cutout=assets.out;
+  saved={id:"cutout-project",title:"Détourage local",version:2,width:160,height:120,layers:2,updatedAt:1,doc:{schema:"sklubs.graphic.v1",revision:0,width:160,height:120,background:"#ffffff",layers:[{id:"photo",type:"image",name:"Photo",x:20,y:20,width:64,height:64,rotation:0,opacity:1,visible:true,locked:false,src:source},{id:"title",type:"text",name:"Titre",x:0,y:95,width:155,height:20,rotation:0,opacity:1,visible:true,locked:false,fill:"#000000",fontSize:12,text:"Inchangé"}]}};
+  await page.route("**/api/designs**",async r=>{
+   const u=new URL(r.request().url()),path=u.pathname,method=r.request().method();
+   if(path==="/api/designs")return r.fulfill({json:{designs:u.searchParams.has("kind")?[]:[saved]}});
+   if(path==="/api/designs/brand")return r.fulfill({json:{brand:{name:"",logo:null,colors:[],fonts:[]}}});
+   if(path.endsWith("-cutout/status"))return r.fulfill({json:{configured:true,mode:path.includes("portrait")?"portrait":"object"}});
+   if(path.endsWith("-cutout")){
+    const request=r.request().postDataJSON();requests.push({path,request});
+    assert.equal(request.baseVersion,saved.version);assert.equal(request.page,0);assert.equal(request.layerId,"photo");assert.equal(request.sourceHash,createHash("sha256").update(source).digest("hex"));
+    return r.fulfill({json:{src:cutout,baseVersion:request.baseVersion,page:request.page,layerId:request.layerId,sourceHash:request.sourceHash,model:path.includes("portrait")?"modnet-portrait-v1":"sam2.1-hiera-tiny-point-box-v1"}});
+   }
+   if(path==="/api/designs/cutout-project"&&method==="PUT"){
+    const body=r.request().postDataJSON();assert.equal(body.baseVersion,saved.version);writes++;saved={...saved,doc:body.doc,version:saved.version+1,title:body.title};return r.fulfill({json:{design:saved}});
+   }
+   if(path==="/api/designs/cutout-project")return r.fulfill({json:{design:saved}});
+   return r.fulfill({status:404,json:{error:"fixture"}});
+  });
+ };
+ const {page,ctx,errors}=await open(1280,800,false,"light",setup);
+ try{
+  await page.locator(".ds-layers .ds-name").filter({hasText:"Photo"}).click();await page.getByRole("button",{name:"Style",exact:true}).click();
+  await page.getByRole("button",{name:"Détourer un portrait (local)",exact:true}).click();
+  const preview=page.locator('[data-testid="portrait-preview"]');await preview.waitFor();assert.equal(writes,0);assert.equal(requests.length,1);
+  await preview.getByRole("button",{name:"Appliquer le détourage"}).click();
+  await page.waitForTimeout(1700);assert.equal(writes,1);assert.equal(saved.doc.layers[0].src,source);assert.ok(saved.doc.layers[0].mask);assert.equal(saved.doc.layers[1].text,"Inchangé");
+  await page.getByRole("button",{name:"Détourer un objet (local)",exact:true}).click();
+  const area=page.locator('[data-testid="object-box"] img');const b=await area.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.1,b.y+b.height*.1);await page.mouse.down();await page.mouse.move(b.x+b.width*.8,b.y+b.height*.8,{steps:5});await page.mouse.up();
+  await page.getByRole("button",{name:"Calculer le détourage",exact:true}).click();await preview.waitFor();assert.equal(requests.length,2);assert.equal(writes,1);const box=requests[1].request.prompt.box;assert.ok(box[0]>=0&&box[0]<box[2]&&box[2]<=1&&box[1]>=0&&box[1]<box[3]&&box[3]<=1);
+  await preview.getByRole("button",{name:"Appliquer le détourage"}).click();await page.waitForTimeout(1700);assert.equal(writes,2);assert.equal(saved.doc.layers[0].src,source);assert.equal(saved.doc.layers[1].text,"Inchangé");
+  await page.locator(".ds-canvas canvas").first().click();await page.waitForTimeout(100);
+  const pixels=await page.locator(".ds-canvas canvas").first().evaluate(c=>{const g=c.getContext("2d"),at=(x,y)=>Array.from(g.getImageData(Math.round(x*c.width/160),Math.round(y*c.height/120),1,1).data);return [at(30,40),at(70,40)]});assert.deepEqual(pixels,[[255,0,0,255],[255,255,255,255]]);assert.deepEqual(errors,[]);
  }finally{await ctx.close()}
 });
