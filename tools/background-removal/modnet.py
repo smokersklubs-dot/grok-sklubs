@@ -89,6 +89,17 @@ def run(input_path, output_path, model_path, *, enabled=False, max_png_bytes=MAX
         raise FileExistsError("Destination already exists")
     img = read_image(input_path)
     output = remove_background(img, load_model(model_path))
+    publish_png(output, output_path, max_png_bytes)
+    return output.size
+
+
+def publish_png(output, output_path, max_png_bytes):
+    """Exclusive PNG publication with an explicit size limit."""
+    output_path = Path(output_path)
+    if output_path.exists() or output_path.is_symlink() or output_path.suffix.lower() != ".png":
+        raise FileExistsError("Destination must be a new PNG")
+    if not 1 <= max_png_bytes <= MAX_PNG_BYTES:
+        raise ValueError("Invalid output budget")
     buffer = io.BytesIO()
     output.save(buffer, format="PNG")
     if buffer.tell() > max_png_bytes:
@@ -105,7 +116,6 @@ def run(input_path, output_path, model_path, *, enabled=False, max_png_bytes=MAX
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)
-    return output.size
 
 
 def apply_worker_limits():
