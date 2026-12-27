@@ -18,14 +18,22 @@ MAX_INPUT_BYTES = 20_000_000
 MAX_PNG_BYTES = 4_490_000
 
 
+class ModelUnavailable(ValueError):
+    pass
+
+
+class ImageBudgetExceeded(ValueError):
+    pass
+
+
 def load_model(path):
     if not path.is_file() or path.stat().st_size != MODEL_SIZE:
-        raise ValueError("Missing or invalid pinned MODNet model")
+        raise ModelUnavailable("Missing or invalid pinned MODNet model")
     # Hash the exact bytes that ONNX Runtime will parse, not a mutable path.
     with path.open("rb") as file:
         data = file.read(MODEL_SIZE + 1)
     if len(data) != MODEL_SIZE or hashlib.sha256(data).hexdigest() != MODEL_SHA256:
-        raise ValueError("MODNet checksum mismatch")
+        raise ModelUnavailable("MODNet checksum mismatch")
     import onnxruntime as ort
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
@@ -42,7 +50,7 @@ def read_image(path):
     with path.open("rb") as file:
         data = file.read(MAX_INPUT_BYTES + 1)
     if len(data) > MAX_INPUT_BYTES:
-        raise ValueError("Image file exceeds input budget")
+        raise ImageBudgetExceeded("Image file exceeds input budget")
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         with Image.open(io.BytesIO(data), formats=["PNG", "JPEG", "WEBP"]) as img:
@@ -84,7 +92,7 @@ def run(input_path, output_path, model_path, *, enabled=False, max_png_bytes=MAX
     buffer = io.BytesIO()
     output.save(buffer, format="PNG")
     if buffer.tell() > max_png_bytes:
-        raise ValueError("Cutout exceeds output budget; original unchanged")
+        raise ImageBudgetExceeded("Cutout exceeds output budget; original unchanged")
     # Exclusive publication: do not overwrite any file, even if created concurrently.
     tmp = None
     try:
@@ -100,6 +108,15 @@ def run(input_path, output_path, model_path, *, enabled=False, max_png_bytes=MAX
     return output.size
 
 
+def apply_worker_limits():
+    # The server opts in on Linux. Failure to establish the caps is fatal.
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (12, 12))
+    resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_PNG_BYTES, MAX_PNG_BYTES))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Offline portrait cutout (not general objects)")
     parser.add_argument("--model", type=Path, required=True)
@@ -108,12 +125,15 @@ def main():
     parser.add_argument("--max-png-bytes", type=int, default=MAX_PNG_BYTES)
     args = parser.parse_args()
     try:
+        if os.getenv("OLLOBU_PORTRAIT_RESOURCE_LIMITS") == "1":
+            apply_worker_limits()
         run(args.source, args.output, args.model,
             enabled=os.getenv("OLLOBU_LOCAL_PORTRAIT_MATTING") == "1",
             max_png_bytes=args.max_png_bytes)
     except Exception as exc:
         # CLI failures never claim success or disclose input contents.
-        parser.exit(1, f"Portrait cutout failed: {type(exc).__name__}\n")
+        status = 3 if isinstance(exc, ImageBudgetExceeded) else 4 if isinstance(exc, ModelUnavailable) else 1
+        parser.exit(status, f"Portrait cutout failed: {type(exc).__name__}\n")
 
 
 if __name__ == "__main__":
