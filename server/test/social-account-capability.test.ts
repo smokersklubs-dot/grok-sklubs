@@ -30,6 +30,22 @@ function routes(u:typeof owner){
  registerAppsRoutes(api);
  return api;
 }
+test("the agent reads only its owner's stored identity without contacting the provider", async () => {
+  const { socialAgentTools } = await import("../src/social-agent-tools.js");
+  const tool = socialAgentTools.find(t => t.spec.name === "social_account_status")!;
+  const ctx = { bot } as Parameters<typeof tool.run>[1];
+  const calls = sandboxState.calls;
+  const local = await tool.run({ account_id: first.id }, ctx);
+  assert.deepEqual(JSON.parse(local.content), {
+    id: first.id, network: "sandbox", handle: "@a", displayName: "A", status: "connected", remoteVerified: false,
+  });
+  assert.doesNotMatch(JSON.stringify(local), /fixture-credential|fixture-meta/);
+  const foreign = await tool.run({ account_id: second.id }, ctx);
+  assert.equal(foreign.isError, true);
+  assert.deepEqual(foreign, await tool.run({ account_id: "missing" }, ctx));
+  assert.equal(sandboxState.calls, calls);
+  assert.equal(social.posts.list(owner.id).length, 0);
+});
 test("common Apps and Workflow reuse the same owner Social identity, not credentials or a duplicate account",async()=>{
  const api=routes(owner);
  const res=await api.request("/apps");

@@ -256,10 +256,12 @@ test("a restart keeps everything: a new store on the same database sees posts, a
   assert.deepEqual(await createPublisher(again, noHttp).tick(), ["published"]);
 });
 
-test("agents get draft tools only: no tool approves, publishes or deletes", async () => {
+test("agents can read status and prepare drafts, never approve, publish or delete", async () => {
   const { socialAgentTools } = await import("../src/social-agent-tools.js");
   const names = socialAgentTools.map((t) => t.spec.name);
-  assert.deepEqual(names, ["social_status", "social_draft_create", "social_draft_revise", "social_schedule_propose", "social_request_approval"]);
+  assert.deepEqual(names, ["social_account_status", "social_status", "social_draft_create", "social_draft_revise", "social_schedule_propose", "social_request_approval"]);
+  assert.deepEqual(socialAgentTools.filter((t) => t.activity === "reading").map((t) => t.spec.name),
+    ["social_account_status", "social_status"]);
   assert.ok(!names.some((n) => /approve$|publish|delete/.test(n)));
 });
 
