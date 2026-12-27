@@ -16,5 +16,6 @@ export const SIDE_TABLES = {
   work: "web/src/components/WorkContext.tsx",
   mission: "web/src/components/MissionWorkspace.tsx",
   missionbrief: "web/src/components/PrimaryMissionBriefs.tsx",
+  workflowTest: "web/src/components/WorkflowRunPanel.tsx",
   benchmarkEvidence: "web/src/components/BenchmarkEvidence.tsx",
 };
