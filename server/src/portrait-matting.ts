@@ -33,16 +33,12 @@ async function available(cfg: Settings | null): Promise<boolean> {
   } catch { return false; }
 }
 
-/** One worker per Node process; never queue unlimited jobs. Other accounts cannot read another scratch directory.
- * The deployment must additionally run as a non-root service with OS/container egress blocked and cgroup quotas.
- * Only administrator-configured absolute files are executable; client input supplies no path, option or command. */
-export function createPortraitRunner(env: NodeJS.ProcessEnv = process.env): PortraitRunner {
-  let active = false;
-  return {
-    configured: () => available(settings(env)),
-    async cutout(account, input, maxBytes, signal) {
-      const cfg = settings(env);
-      if (!(await available(cfg)) || !cfg) throw new PortraitError(503, "portrait.unavailable");
+/** One worker globally per Node process, shared by portrait and object modes. No unbounded queue. */
+let active = false;
+type WorkerConfig = { python: string; script: string; args: string[]; workerEnv: Record<string,string>;
+  timeoutMs: number; mode: "portrait" | "object" };
+export async function runLocalCutout(cfg: WorkerConfig, account: string, input: Buffer, maxBytes: number,
+  signal?: AbortSignal): Promise<Buffer> {
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_OUTPUT_BYTES || input.length < 1 || input.length > MAX_INPUT_BYTES)
         throw new PortraitError(413, "portrait.too_large");
       if (signal?.aborted) throw new PortraitError(409, "portrait.cancelled");
@@ -51,19 +47,19 @@ export function createPortraitRunner(env: NodeJS.ProcessEnv = process.env): Port
       let scratch: string | undefined;
       try {
         const scope = createHash("sha256").update(account).digest("hex").slice(0, 16);
-        scratch = await mkdtemp(join(tmpdir(), "ollobu-portrait-" + scope + "-"));
+        scratch = await mkdtemp(join(tmpdir(), "ollobu-" + cfg.mode + "-" + scope + "-"));
         const source = join(scratch, "source.bin"), output = join(scratch, "cutout.png");
         await writeFile(source, input, { mode: 0o600, flag: "wx" });
         await new Promise<void>((resolve, reject) => {
-          const child = spawn(cfg.python, ["-I", cfg.script, "--model", cfg.model, "--source", source,
+          const child = spawn(cfg.python, ["-I", cfg.script, ...cfg.args, "--source", source,
             "--output", output, "--max-png-bytes", String(maxBytes)], {
             cwd: scratch, stdio: "ignore",
             env: { PATH: "/usr/bin:/bin", HOME: scratch, LANG: "C.UTF-8", OPENBLAS_NUM_THREADS: "1",
-              OMP_NUM_THREADS: "1", OLLOBU_LOCAL_PORTRAIT_MATTING: "1", OLLOBU_PORTRAIT_RESOURCE_LIMITS: "1" }
+              OMP_NUM_THREADS: "1", ...cfg.workerEnv }
           });
           let failed = false, timedOut = false;
           const abort = () => { child.kill("SIGKILL"); };
-          const timer = setTimeout(() => { timedOut = true; abort(); }, 20_000);
+          const timer = setTimeout(() => { timedOut = true; abort(); }, cfg.timeoutMs);
           child.once("error", () => { failed = true; });
           signal?.addEventListener("abort", abort, { once: true });
           if (signal?.aborted) abort();
@@ -96,7 +92,17 @@ export function createPortraitRunner(env: NodeJS.ProcessEnv = process.env): Port
       } finally {
         try { if (scratch) await rm(scratch, { recursive: true, force: true }); } finally { active = false; }
       }
-    },
+}
+
+export function createPortraitRunner(env: NodeJS.ProcessEnv = process.env): PortraitRunner {
+  return {
+    configured: () => available(settings(env)),
+    async cutout(account, input, maxBytes, signal) {
+      const cfg = settings(env);
+      if (!(await available(cfg)) || !cfg) throw new PortraitError(503, "portrait.unavailable");
+      return runLocalCutout({...cfg,args:["--model",cfg.model],workerEnv:{OLLOBU_LOCAL_PORTRAIT_MATTING:"1",
+        OLLOBU_PORTRAIT_RESOURCE_LIMITS:"1"},timeoutMs:20_000,mode:"portrait"},account,input,maxBytes,signal);
+    }
   };
 }
 
