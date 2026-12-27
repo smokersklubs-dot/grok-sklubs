@@ -288,7 +288,7 @@ export function dispatchToRoom(room: BotRecord, user: UserRecord, text: string, 
  * and how to answer (room_post) or not (stay_quiet). `notes`: extra lines for one member (why it was picked, an offer to
  * make first…). A discreet room (roomrouting.ts) tells them never to chime in unasked.
  */
-export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, fromBot: BotRecord | null, depth: number, tainted: boolean, thread: number, targets: BotRecord[], notes?: Map<string, string>) {
+export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, fromBot: BotRecord | null, depth: number, tainted: boolean, thread: number, targets: BotRecord[], notes?: Map<string, string>, sourceSeq?: number) {
   if (depth >= MAX_HOPS || !targets.length) return;
   const fresh=bots.byId(room.id);
   if(!fresh||fresh.kind!=="room"||fresh.userId!==user.id||room.userId!==user.id||fresh.generation!==room.generation)return;
@@ -297,6 +297,8 @@ export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, from
     !!b&&b.kind==="agent"&&b.userId===fresh.userId&&!b.hidden&&!b.parentId&&!b.listHidden&&!isPaused(b)));
   if(fromBot&&!members.some(b=>b.id===fromBot!.id&&b.generation===fromBot!.generation))return;
   room=fresh;
+  const source=sourceSeq!==undefined?rows.get(room.id,room.generation,sourceSeq):rows.recentMessages(room.id,room.generation,200,thread).reverse().find(r=>r.body.kind==="message"&&r.body.text===text);
+  if(!source||source.body.kind!=="message"||source.body.text!==text||(source.thread??0)!==thread)return;
   const parent = thread ? rows.get(room.id, room.generation, thread) : null;
   const roster = members.map((m) => m.name).join(", ");
   const about = parent && parent.body.kind === "message"
@@ -312,7 +314,7 @@ export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, from
     watchMemberTurn(room, target, thread); expectRoomTurn(target.id, room.id); // L155: its time limit in this group, if it has one; its cost counts for the group (roomusage.ts)
     const note = notes?.get(target.id);
     enqueue(target.id, {
-      kind: "system", depth: depth + 1, tainted: !!fromBot && tainted, unattended: !!fromBot || undefined,
+      kind: "system", roomContext:{ownerId:user.id,roomId:room.id,roomGeneration:room.generation,recipientId:target.id,recipientGeneration:target.generation,thread,sourceSeq:source.seq}, depth: depth + 1, tainted: !!fromBot && tainted, unattended: !!fromBot || undefined,
       text: `New message in the group chat "${room.name}" (members: ${roster}).\n${about}${fromBot ? fromBot.name : user.name} wrote: ${text}\n\n` +
         `If you have something useful to add, answer in the group with room_post (room "${room.name}"${thread ? `, thread ${thread}` : ""}). Mention a teammate with @Name to bring them in. If there is nothing worth saying, call stay_quiet.${quiet}${note ? `\n${note}` : ""}${roomNotesText(room)}`, // audit DS-Bot #58: the group's own notes (roommemory.ts)
     });
