@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -241,9 +242,20 @@ test("WebSocket protocol: hello, an utterance transcribed and posted, the reply 
   const ready = await until(() => msgs.find((m) => m.type === "ready"), "ready");
   assert.equal(ready.stt, "whisper-cpp");
   assert.equal(ready.tts, "piper");
+  assert.equal(ready.captureAck, true);
+  assert.equal(msgs.some((m) => m.type === "capture_ready"), false);
+  ws.send(Buffer.alloc(0));
+  ws.send(Buffer.alloc(1));
+  const pong = once(ws, "pong");
+  ws.ping();
+  await pong;
+  assert.equal(msgs.some((m) => m.type === "capture_ready"), false);
   // First utterance: a short request.
   await stream(ws, join(noise(300), tone(700), noise(900)));
   await until(() => msgs.find((m) => m.type === "final" && m.text === "bonjour"), "final transcript");
+  const receipts = msgs.filter((m) => m.type === "capture_ready");
+  assert.equal(receipts.length, 1);
+  assert.ok(msgs.indexOf(receipts[0]) < msgs.findIndex((m) => m.type === "final"));
   assert.ok(msgs.some((m) => m.type === "vad" && m.speaking === true));
   assert.equal(sttCalls.at(-1)!.language, "fr");
   // The reply is read out sentence by sentence, each as one audio message followed by its WAV.
