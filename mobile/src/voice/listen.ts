@@ -13,6 +13,7 @@ import { getLocale } from "../i18n";
 import { useStore } from "../state/store";
 import { useCall } from "./call";
 import { voiceNative } from "./native";
+import { cancelActiveDictation, dictationActive } from "./dictation";
 import { ReplyListener, type ListenStatus } from "./replyListener";
 import { recognitionLang } from "./text";
 
@@ -30,12 +31,13 @@ export function stopListening(): void {
 }
 function releaseAudio(): void {
   // The audio route set for the reading goes back as it was, unless a call has the speakers now.
-  if (voiceNative && !useCall.getState().call) { try { voiceNative.end(); } catch { /* not started */ } }
+  if (voiceNative && !useCall.getState().call && !dictationActive()) { try { voiceNative.end(); } catch { /* not started */ } }
 }
 
 /** Reads one reply (the 🔊 button); tapping it again stops. */
 export function listenReply(botId: string, seq: number, text: string, voice: Bot["voice"] | undefined): void {
   if (!listenAvailable) return;
+  cancelActiveDictation();
   stopListening();
   const native = voiceNative;
   const client = useStore.getState().client;

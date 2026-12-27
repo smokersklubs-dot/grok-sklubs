@@ -2,6 +2,13 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  "composer.dictation": "语音输入",
+  "composer.dictationStop": "结束语音输入",
+  "composer.dictationRecording": "请说话，然后结束语音输入。",
+  "composer.dictationPermission": "请授权麦克风以使用语音输入。",
+  "composer.dictationBusy": "请先结束通话或语音播放。",
+  "composer.dictationUnavailable": "语音输入暂不可用，请检查语音设置。",
+  "composer.dictationFailed": "语音输入已中断，已输入的文字仍保留在草稿中。",
   "common.save": "保存",
   "common.saved": "已保存",
   "agentp.section.evolution": "成长",

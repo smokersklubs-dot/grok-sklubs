@@ -2,6 +2,13 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "composer.dictation": "Dictate",
+  "composer.dictationStop": "Finish dictation",
+  "composer.dictationRecording": "Speak, then finish dictation.",
+  "composer.dictationPermission": "Allow microphone access to dictate.",
+  "composer.dictationBusy": "Finish the call or playback before dictating.",
+  "composer.dictationUnavailable": "Dictation is unavailable. Check your voice settings.",
+  "composer.dictationFailed": "Dictation was interrupted. Text already entered remains in your draft.",
   "agentp.section.evolution": "Growth",
   "evolution.owner": "{name}’s private profile",
   "evolution.stats": "Last 30 days",

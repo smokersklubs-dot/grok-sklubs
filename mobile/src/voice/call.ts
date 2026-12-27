@@ -12,6 +12,7 @@ import { useStore } from "../state/store";
 import { DeviceCall } from "./deviceCall";
 import { voiceCallAvailable } from "./availability";
 import { voiceNative } from "./native";
+import { cancelActiveDictation, dictationActive } from "./dictation";
 import { playbackMotion } from "./playbackMotion";
 import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes";
 import { ServerCall, type CallPatch, type CallStatus, type WsLike } from "./serverCall";
@@ -94,6 +95,7 @@ export async function startCall(botId: string): Promise<void> {
   const store = useStore.getState();
   const bot = store.bots[botId];
   if (!bot) return;
+  cancelActiveDictation();
   endCall();
   const attempt = callAttempt;
   const { client, origin } = store;
@@ -273,7 +275,7 @@ export function bargeIn() {
 export function endCall() {
   callAttempt++; // Invalidate a pending permission/status request, including a new call to the same bot.
   stopSession();
-  try { voiceNative?.end(); } catch { /* not started */ }
+  if (!dictationActive()) { try { voiceNative?.end(); } catch { /* not started */ } }
   if (get()) useCall.setState({ call: null });
 }
 

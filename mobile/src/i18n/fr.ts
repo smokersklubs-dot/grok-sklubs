@@ -1,5 +1,12 @@
 /** Textes français (tutoiement), repris de l'appli web quand le même sens existe (web/src/i18n/fr.ts). */
 export const fr = {
+  "composer.dictation": "Dicter",
+  "composer.dictationStop": "Terminer la dictée",
+  "composer.dictationRecording": "Parle, puis termine la dictée.",
+  "composer.dictationPermission": "Autorise le microphone pour dicter.",
+  "composer.dictationBusy": "Termine l’appel ou l’écoute avant de dicter.",
+  "composer.dictationUnavailable": "La dictée n’est pas disponible. Vérifie les réglages de la voix.",
+  "composer.dictationFailed": "Dictée interrompue. Le texte déjà saisi reste dans le brouillon.",
   "agentp.section.evolution": "Évolution",
   "evolution.owner": "Profil privé de {name}",
   "evolution.stats": "Les 30 derniers jours",
