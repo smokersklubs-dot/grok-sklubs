@@ -263,6 +263,8 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   };
 
   let ready = false;
+  let capturePending = false;
+  const showListening = () => patch({ status: "live", listening: !getCall()?.muted, startedAt: getCall()?.startedAt ?? Date.now() });
   ws.onopen = () => {
     if (c.closed || conn !== c) { ws.close(); return; }
     ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang }));
@@ -281,7 +283,15 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       return;
     }
     const m = JSON.parse(e.data) as Record<string, any>;
-    if (m.type === "ready") { ready = true; patch({ status: "live", listening: true, startedAt: getCall()?.startedAt ?? Date.now(), providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` }); }
+    if (m.type === "ready" && !ready) {
+      ready = true;
+      capturePending = m.captureAck === true;
+      patch({ providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` });
+      if (!capturePending) showListening(); // older servers do not send a capture receipt
+    } else if (m.type === "capture_ready" && capturePending) {
+      capturePending = false;
+      showListening();
+    }
     else if (m.type === "vad") { voiceMark(m.speaking ? "vad-start-received" : "vad-end-received"); patch({ hearing: !!m.speaking }); }
     else if (m.type === "partial") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: false }]);
     else if (m.type === "final") { voiceMark("transcript-final-received"); setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]); }
