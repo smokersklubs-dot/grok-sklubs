@@ -90,6 +90,8 @@ export interface BoardDelivery {
   prUrl: string;
   prState: "" | "open" | "merged" | "closed";
   note: string;
+  /** Receipt of a successful preparation, not a live check that files are still present. */
+  workspace?: { baseCommit: string } | null;
   /** What the owner is asked to allow before the first push to this repository (or after the account changed). */
   pending: { login: string; name: string; email: string; remote: string; base: string; branch: string; expectedLogin: string } | null;
 }

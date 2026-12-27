@@ -65,7 +65,7 @@ function DeveloperRoom({account}:{account:string}){
   {id:"terminal",title:t("terminal.title"),description:needBot(terminalOff),icon:"terminal",run:open("terminal"),disabled:!bot,active:panel==="terminal"},
   ...(offers.worktrees?[{id:"worktrees",title:t("botwt.title"),description:needBot(t("devStudio.worktreesDesc")),icon:"wrench" as const,run:open("worktrees"),disabled:!bot,active:panel==="worktrees"}]:[]),
   ...(offers.ssh!=="off"?[{id:"ssh",title:t("botssh.title"),description:needBot(t(offers.ssh==="on"?"devStudio.sshDesc":"botssh.off")),icon:"key" as const,run:open("ssh"),disabled:!bot,active:panel==="ssh"}]:[]),
-  {id:"board",title:t("board.title"),description:t("board.strip"),icon:"tasks",run:()=>openBoard("board")},
+  {id:"board",title:t("board.title"),description:t(status?.independentWorkspace===true?"board.pr.workspace.prepare":"board.strip"),icon:"tasks",run:()=>openBoard("board")},
   {id:"computer",title:t("finStudio.computer"),description:!bot?t("devStudio.noAgent"):noComputer?t("devStudio.noComputer"):t("finStudio.computerDesc"),icon:"monitor",run:()=>withBot(id=>useStore.getState().openViewer(id)),disabled:!bot||noComputer},
   {id:"chat",title:t("finStudio.chat"),description:needBot(t("finStudio.chatDesc")),icon:"thread",run:()=>withBot(id=>useStore.getState().selectBot(id)),disabled:!bot},
   {id:"apps",title:t("finStudio.apps"),description:t("finStudio.appsDesc"),icon:"plug",run:()=>useStore.getState().openModal({kind:"connectors"})},

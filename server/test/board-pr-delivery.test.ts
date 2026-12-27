@@ -153,7 +153,7 @@ test("internal references: found in commit messages and stripped from what Sklub
 
 test("isolation and input: another account's card is missing (404) before any check; bad input refused in words", async () => {
   const t = (await call("a", "POST", "/board/tasks", { title: "Isolée", botId: botA.id })).json.task.id;
-  for (const [m, u] of [["PUT", ""], ["DELETE", ""], ["POST", "/approve"], ["POST", "/decline"], ["POST", "/retry"]] as const)
+  for (const [m, u] of [["PUT", ""], ["DELETE", ""], ["POST", "/approve"], ["POST", "/decline"], ["POST", "/retry"], ["POST", "/workspace"]] as const)
     assert.equal((await call("b", m, `/board/tasks/${t}/delivery${u}`, {})).status, 404, `${m} ${u}`);
   assert.equal((await call("a", "PUT", `/board/tasks/${t}/delivery`, { repo: "pas un dépôt", folder: "x", connectorId: "conn_gh" })).status, 400);
   const r = await call("a", "PUT", `/board/tasks/${t}/delivery`, { repo: "acme/site", folder: "../hors", connectorId: "conn_gh" });
@@ -461,4 +461,20 @@ test("every owner-facing text of the delivery has its French line, with the same
     const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
     assert.equal(vars(fr), vars(en), en);
   }
+});
+
+test("independent workspace badge needs a task-bound receipt, not a crafted folder name", async () => {
+  const t = await newTask("Receipt", "developer-workspaces/example", {branch:"sklubot/task-example"});
+  assert.equal((await view(t)).delivery.workspace, null);
+  const own = q.get<{user_id:string;bot_id:string}>("SELECT user_id,bot_id FROM board_tasks WHERE id=?",t)!;
+  // Simulate only the persisted receipt here: the actual Git execution is tested independently.
+  q.run("INSERT INTO board_pr_workspaces VALUES (?,?,?,?,?,?,?)",t,own.user_id,own.bot_id,"acme/site","developer-workspaces/example","sklubot/task-example","a".repeat(40));
+  assert.deepEqual((await view(t)).delivery.workspace,{baseCommit:"a".repeat(40)});
+  assert.equal((await call("b","GET","/board")).json.tasks.some((x:any)=>x.id===t),false);
+  q.run("UPDATE board_pr_workspaces SET bot_id=? WHERE task_id=?","not-the-bot",t);
+  assert.equal((await view(t)).delivery.workspace,null);
+  q.run("UPDATE board_pr_workspaces SET bot_id=? WHERE task_id=?",own.bot_id,t);
+  assert.equal((await call("a","PUT",`/board/tasks/${t}/delivery`,{repo:"acme/site",folder:"different",connectorId:"conn_gh",branch:"sklubot/task-example"})).status,200);
+  assert.equal((await view(t)).delivery.workspace,null);
+  assert.equal(q.get("SELECT task_id FROM board_pr_workspaces WHERE task_id=?",t),undefined);
 });

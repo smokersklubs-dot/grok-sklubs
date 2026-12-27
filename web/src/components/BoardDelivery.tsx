@@ -25,8 +25,9 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
     return <div className="wb-card-actions"><button type="button" className="btn btn-small btn-ghost" onClick={() => setEditing(true)}><Icon name="upload" size={13} />{t("board.pr.set")}</button></div>;
   }
   const prState = d.prState || (d.prNumber ? "open" : "");
-  const independent = d.folder.startsWith("developer-workspaces/");
-  const canPrepare = task.state === "waiting" && !task.armed && !!task.botId && !d.prNumber && ["idle", "refused"].includes(d.phase) && !independent;
+  const independent = d.workspace ?? null;
+  const reserved = d.folder.startsWith("developer-workspaces/");
+  const canPrepare = task.state === "waiting" && !task.armed && !!task.botId && !d.prNumber && ["idle", "refused"].includes(d.phase) && !reserved;
   return (
     <div className="wb-pr" aria-label={t("board.pr.title")}>
       <p className="wb-line wb-pr-head">
@@ -39,7 +40,7 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
           {prState && <span className={`chip ch-tone-${PR_TONE[prState]} wb-pr-chip`}>{t(PR_KEY[prState])}</span>}
         </p>
       )}
-      {independent && <p className="wb-line muted wb-small">{t("board.pr.workspace.ready")} <code>{d.folder}</code></p>}
+      {independent && <p className="wb-line muted wb-small">{t("board.pr.workspace.ready")} <code>{d.folder}</code> <code title={independent.baseCommit}>{independent.baseCommit.slice(0,12)}</code></p>}
       {d.phase === "approval" && d.pending && <Approval task={task} d={d} act={act} />}
       {d.phase === "pushing" && <p className="wb-line muted">{t("board.pr.pushing")}</p>}
       {d.note && d.note !== task.note && d.phase !== "approval" && <p className="wb-line wb-note">{d.note}</p>}

@@ -76,6 +76,7 @@ test("status: tools on and off with a reason, never a bare « unavailable »; ow
   assert.deepEqual(s.livePreview, { on: false, off: "origin" });
   assert.equal(s.computer, "none", "no computer started in this test: the studio still offers files and export");
   assert.equal(s.runningJobs, 0);
+  assert.equal(s.independentWorkspace, false, "no Linux bot: no independent workspace promise");
   assert.equal(s.sshComputers, 0);
   assert.equal(s.export.maxFiles, studio.EXPORT_LIMITS.maxFiles);
   assert.equal(r.headers.get("cache-control"), "no-store");
