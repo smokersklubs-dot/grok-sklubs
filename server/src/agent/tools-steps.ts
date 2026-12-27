@@ -40,7 +40,7 @@ export const stepTools: BuiltinTool[] = [
   {
     spec: {
       name: TOOL_SEARCH,
-      description: "Load the full definition of tools that are only listed by name. Give exact tool names (comma-separated) or a few words about what you need; the tools found can be called for the rest of this turn.",
+      description: "Load the full definition of tools that are only listed by name. Give exact tool names (comma-separated) or a concrete description of what you need, including French or Chinese phrases; the tools found can be called for the rest of this turn.",
       inputSchema: obj({ query: { type: "string", description: "Exact tool names, or words describing the job" }, limit: { type: "integer", description: "How many tools at most (default 5, at most 20)" } }, ["query"]),
     },
     activity: "planning", label: "Finding a tool", parallel: true,
@@ -48,7 +48,7 @@ export const stepTools: BuiltinTool[] = [
       const turn = turnOf(ctx);
       if (!turn) return { content: "Every tool is already available here.", summary: "nothing to load" };
       const found = searchTools(turn.tools, String(a.query ?? ""), typeof a.limit === "number" ? a.limit : 5);
-      if (!found.length) return { content: `No tool matched "${clip(String(a.query ?? ""), 80)}". Try other words or an exact name from the list.`, summary: "no match" };
+      if (!found.length) return { content: `No available tool matched "${clip(String(a.query ?? ""), 80)}". Try other words or an exact name from the current list. Do not claim a tool is available unless it is listed.`, summary: "no match" };
       const specs = found.map((t) => JSON.stringify({ name: t.name, description: t.description, input_schema: t.inputSchema })).join("\n");
       return { content: `${LOADED_PREFIX} ${found.map((t) => t.name).join(", ")}\n${specs}`, summary: found.map((t) => t.name).join(", ") };
     },

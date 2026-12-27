@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,8 +16,9 @@ process.env.OPEN_SIGNUP = "1";
 process.env.EMAIL_VERIFICATION = "0";
 process.env.DEFAULT_MODEL = "script:script-1";
 delete process.env.SKLUBOT_NATIVE_TERMINAL;
+delete process.env.PAGES_ORIGIN;
 
-const { api } = await import("../src/routes.js");
+const { api,site } = await import("../src/routes.js");
 const { config } = await import("../src/config.js");
 const studio = await import("../src/developerstudio.js");
 
@@ -76,11 +78,28 @@ test("status: tools on and off with a reason, never a bare « unavailable »; ow
   assert.deepEqual(s.livePreview, { on: false, off: "origin" });
   assert.equal(s.computer, "none", "no computer started in this test: the studio still offers files and export");
   assert.equal(s.runningJobs, 0);
+  assert.equal(s.independentWorkspace, false, "no Linux bot: no independent workspace promise");
   assert.equal(s.sshComputers, 0);
   assert.equal(s.export.maxFiles, studio.EXPORT_LIMITS.maxFiles);
   assert.equal(r.headers.get("cache-control"), "no-store");
   assert.equal((await call("GET", `/bots/${bot}/developer`, other)).status, 404, "another account sees no such bot");
   assert.equal((await call("GET", `/bots/not-a-bot/developer`)).status, 404);
+});
+
+test("status: static pages address does not turn on the live server preview", async()=>{
+ const orig=config.publicUrl,old=process.env.PAGES_ORIGIN;
+ try{
+  config.publicUrl="https://app.example.test";
+  for(const [address,reason] of [["https://app.example.test:8443","origin"],["https://pages.example.test","runtime"]] as const){
+   process.env.PAGES_ORIGIN=address;
+   const res=await call("GET",`/bots/${bot}/developer`);
+   assert.equal(res.status,200);
+   const s=await res.json() as any;
+   assert.deepEqual(s.livePreview,{on:false,off:reason});
+   assert.ok(!JSON.stringify(s).includes(address),"configuration address is not returned");
+   assert.equal((await call("GET",`/bots/${bot}/developer`,other)).status,404);
+  }
+ }finally{config.publicUrl=orig;if(old===undefined)delete process.env.PAGES_ORIGIN;else process.env.PAGES_ORIGIN=old;}
 });
 
 test("export: a folder as a ZIP, without .git, node_modules or hidden secrets", async () => {
@@ -208,4 +227,40 @@ test("export rejects an archive whose Unix filename would become a traversal ent
     assert.equal(response.status, 400);
     assert.equal(((await response.json()) as any).code, "path");
   } finally { rmSync(malicious); }
+});
+
+
+test("private HTML snapshot: exact saved creation, one-use isolated host, no publish; stale and revoked grants denied",async()=>{
+ const publicUrl=config.publicUrl,old=process.env.PAGES_ORIGIN;
+ const post=(path:string,body:unknown,cookie=jar)=>api.request(path,{method:"POST",headers:{cookie,"content-type":"application/json"},body:JSON.stringify(body)});
+ try{
+  config.publicUrl="https://app.example.test";process.env.PAGES_ORIGIN="https://pages.example.test";
+  const created=await post("/creations",{botId:bot,title:"Private snapshot fixture",kind:"app"});assert.equal(created.status,201);
+  const c=(await created.json() as any).creation;
+  const snapshotHtml="<!doctype html><h1>Boutique fictive</h1>";
+  writeFileSync(lib("demo-site/index.html"),snapshotHtml);
+  const file={kind:"library",path:"demo-site/index.html",bytes:Buffer.byteLength(snapshotHtml),digest:createHash("sha256").update(snapshotHtml).digest("hex")};
+  const save=(baseVersionId:string|null)=>post(`/creations/${c.id}/versions`,{baseVersionId,summary:"fixture",files:[file]});
+  const first=await save(null);assert.ok(first.ok);const v=(await first.json() as any).version;
+  const path=`/bots/${bot}/developer/previews`;
+  const listed=await call("GET",path);assert.equal(listed.status,200);
+  assert.ok((await listed.json() as any).projects.some((p:any)=>p.projectId===c.id&&p.version===v.id));
+  const input={kind:"creation",projectId:c.id,version:v.id};
+  assert.equal((await post(path,input,other)).status,404);
+  const grant=await post(path,input);assert.equal(grant.status,200);const g=await grant.json() as any;
+  const frame=(g:any,host="pages.example.test",origin="https://app.example.test")=>site.request("https://"+host+"/p/dev-preview",{method:"POST",headers:{host,origin,"sec-fetch-dest":"iframe","content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({ticket:g.ticket}).toString()});
+  assert.equal((await site.request(g.url,{headers:{host:"pages.example.test"}})).status,404);
+  assert.equal((await frame(g,"pages.example.test","https://evil.test")).status,404);
+  assert.equal((await frame(g,"app.example.test")).status,404);
+  const opened=await frame(g);assert.equal(opened.status,200);assert.equal(await opened.text(),"<!doctype html><h1>Boutique fictive</h1>");
+  assert.match(opened.headers.get("content-security-policy")??"",/sandbox;.*script-src 'none'.*connect-src 'none'/);
+  assert.equal(opened.headers.get("set-cookie"),null);assert.equal((await frame(g)).status,404);
+  const pending=await post(path,input);assert.equal(pending.status,200);const oldGrant=await pending.json() as any;
+  const second=await save(v.id);assert.ok(second.ok);const v2=(await second.json() as any).version;
+  assert.equal((await frame(oldGrant)).status,404);assert.equal((await post(path,input)).status,404);
+  const valid=await post(path,{...input,version:v2.id});assert.equal(valid.status,200);const again=await valid.json() as any;
+  assert.equal((await post(path+"/revoke",{ticket:again.ticket},other)).status,404);
+  assert.deepEqual(await (await post(path+"/revoke",{ticket:again.ticket})).json(),{revoked:true});
+  assert.equal((await frame(again)).status,404);
+ }finally{config.publicUrl=publicUrl;if(old===undefined)delete process.env.PAGES_ORIGIN;else process.env.PAGES_ORIGIN=old;}
 });

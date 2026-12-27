@@ -189,3 +189,9 @@
 .ds-field { display: grid; gap: 6px; font-size: var(--fs-ui); color: var(--text-2); max-width: 560px; }
 .ds-field textarea, .ds-field select { padding: 10px 14px; border-radius: var(--r-md, 12px); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; min-width: 0; }
 .ds-screen-actions { display: flex; gap: 10px; }
+
+/* Native multi-selection and compact, touch-accessible composition controls. */
+.ds-layers li > input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.ds-compose { margin-bottom: 8px; }
+.ds-compose .ds-row { flex-wrap: wrap; }
+.ds-compose button { min-height: 36px; }

@@ -221,6 +221,7 @@ test("L52: the summary between turns: a long conversation is summarised before t
     history.append(b.id, b.generation, { role: "user", content: [{ type: "text", text: `old question ${i} ${"lorem ipsum ".repeat(60)}` }] });
     history.append(b.id, b.generation, { role: "assistant", content: [{ type: "text", text: `old answer ${i} ${"dolor sit ".repeat(60)}` }] });
   }
+  const priorSeq = Math.max(0, ...(await rowsOf(bot.id)).map(r => r.seq));
   const before = seen.length;
   await call("POST", `/bots/${bot.id}/messages`, { text: "AFTERSUMMARY what was decided?" });
   await until(() => seen.slice(before).some((s) => /AFTERSUMMARY/.test(s.last)), "the turn");
@@ -228,6 +229,13 @@ test("L52: the summary between turns: a long conversation is summarised before t
   const turn = seen.slice(before).find((s) => /AFTERSUMMARY/.test(s.last) && s.system.length >= 2000)!;
   assert.ok(turn.all.includes(SUMMARY_MARK), "the request starts from the summary");
   assert.ok(!turn.all.includes("old question 0"), "the oldest messages were replaced");
+  const summaryRows = (await rowsOf(bot.id)).filter(r => r.seq > priorSeq &&
+    ((r.body.kind === "notice" || r.body.kind === "event") && /I summarised the start of our conversation/.test(r.body.text)));
+  assert.ok(summaryRows.some(r => r.body.kind === "event" && r.body.event === "progress" && r.body.quiet), "automatic compaction kept a quiet technical receipt");
+  assert.ok(!summaryRows.some(r => r.body.kind === "notice"), "successful automatic compaction does not interrupt the chat");
+  const saved = await call("GET", `/bots/${bot.id}/summary`);
+  assert.equal(saved.status, 200);
+  assert.ok(saved.json.summary.summary.length > 50, "the owner can still inspect the saved summary in settings");
 });
 
 test("L60: a rate limit gets a longer budget and longer waits; other errors keep the account's", () => {

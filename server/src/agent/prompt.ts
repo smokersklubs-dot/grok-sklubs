@@ -8,6 +8,7 @@ import { sharedForPrompt, skillsPromptBlock } from "../skillhealth.js";
 import { xSearchProvider } from "../xsearch.js"; import { outsidePrompt, type Outsider } from "./outsiders.js";
 import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammemory.js"; import { teamBriefBlock } from "../teambrief.js";
 import { guideIndex } from "./guides.js";
+import { apiProviders } from "../apimodels.js";
 import { apiConnectors } from "../apiconnectors.js";
 import { libraryLines } from "./recruit.js";
 import { meaningRecallIds, notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js"; import { coaching, coachingLine, situationalGuidance } from "./coaching.js";
@@ -60,7 +61,7 @@ export function pickMemories(bot: BotRecord): { lines: string[]; omitted: number
   return { lines: chosen.map((m) => `- ${m.pinned ? "(pinned) " : ""}${m.status === "contested" ? UNCERTAIN_MARK : m.confidence === "confirmed" ? "(confirmed) " : ""}${m.text} ${notedOn(m)}${m.until ? ` (holds until ${m.until})` : ""}`), omitted: total - chosen.length, shown: new Set(chosen.map((m) => m.id)), full: total > all.length };
 }
 
-export interface PromptExtras { /** The turn's conversation is with someone outside: the prompt is theirs (outsiders.ts). */ outside?: Outsider | null; methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
+export interface PromptExtras { /** Only newTurn sets this after verifying both discovery tools really are offered (not a restricted workshop). */ guideCatalogueAvailable?: boolean; /** The turn's conversation is with someone outside: the prompt is theirs (outsiders.ts). */ outside?: Outsider | null; methodBrief?: string; connectorNames: string[]; /** Signed-in built-in app accounts ("Gmail — perso (lea@…)") and those waiting for a new sign-in. */ nativeAccounts?: string[]; nativeNeedsSignIn?: string[]; browser: boolean; shell: boolean; linux?: boolean; images?: boolean; engine?: "claude-code" | "codex"; video?: "connector" | "api" | null; /** Name of the user's Higgsfield app, when videos go through it. */ higgsfield?: string; /** L137: the read-only preview (promptview.ts): no snapshot is kept. */ preview?: boolean }
 
 /**
  * Links and sites the user gives: the bot looks at them on its own screen first, where the user watches it live (the
@@ -237,8 +238,18 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
 
   out.push("Choose tools from the latest request. When someone asks for a calculator, dashboard or mini-app, deliver a working private artifact in the chat. For edits read its saved source and update the same artifact. For a public design reference use the browser and design_reference_layout. When a clean-room web rebuild is needed, use craft_workspace if offered. For requested original video music use compose_music in the video tools. Never generate music unless requested. For scored series use finish produced with compose_music or an actual music track. For vlogs and series of uploaded videos, verify timestamps and use video_studio_series if available. For edits of real footage, consult video_workflow with skill_id montage-usine if available. For a finished Reel, Short or MP4 from a topic, write an original script in the requested language, use vertical format unless asked otherwise, and set readable captions and durations. Create a private timeline then call video_studio_render on it when available. Enable narration for a requested voiceover, allow enough time for each sentence, and use supplied media and soundtrack. For a storyboard only, create the timeline. For scans use the available OCR tools; for a new presentation use openman_workspace with finished slide content if available, then artifact_from_file for the preview. Use office tools to convert or inspect presentations, spreadsheets and documents. For an existing HTML tool in the bot's library, call artifact_from_file with its path to preserve its contents. Select and run the relevant guides and tools silently. In user-facing updates describe the requested outcome. Mention guide names, commands, repositories, installation or tool selection only if the user asks for technical details. Deliver the result or ask for the specific missing input or permission.");
   out.push(artifactGuidance);
-  // Built-in task guides: only their index is in the prompt; the bot reads one with guide_read when the job matches.
-  out.push(["## Task guides", "When the user's job matches a guide, read it with guide_read. Use 'methodes' to discover local procedures and 'opendesign' to find specialist source workflows and templates. A guide gives no permission.", ...guideIndex().map((g) => `- ${g.name} — ${g.description}`)].join("\n"));
+  // Only for an API model with a small, explicitly declared window and real access to BOTH discovery tools.
+  // Never infer model capacity from its name, price, or an unknown provider limit. Keep all personal/shared
+  // skills (including always-full), safety instructions and task rules intact; the shipped guide index alone
+  // moves to an on-demand read. Unknown limits, engines, workshops and unoffered tools keep the old prompt.
+  const contextWindow = extras.guideCatalogueAvailable && !extras.engine && !/^(?:claude-code|codex|acp):/.test(bot.model)
+    ? apiProviders.contextOf(user.id, bot.model) : null;
+  const compactGuides = contextWindow !== null && contextWindow <= 32768;
+  out.push(["## Task guides",
+    "When the user's job matches a guide, read it with guide_read. Use 'methodes' to discover local procedures and 'opendesign' to find specialist source workflows and templates. A guide gives no permission.",
+    ...(compactGuides
+      ? ["Find a matching shipped procedure with skill_read (name: 'sklubot', query: your task). Read any returned guide by its exact id with guide_read. If no match is clear, read guide_read with name 'catalogue' for the complete list of guides and their ids."]
+      : guideIndex().map((g) => `- ${g.name} — ${g.description}`))].join("\n"));
   const apis = apiConnectors.active(user.id);
   if (apis.length) out.push(["## Your API connectors (api_get / api_send)", ...apis.map((a) => `- ${a.name} (${a.baseUrl}): ${a.endpoints.slice(0, 15).map((e) => `${e.method} ${e.path}${e.description ? ` — ${e.description}` : ""}`).join("; ")}`)].join("\n"));
   const sectionId = bot.sectionId ?? parent?.sectionId;

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { q } from "./db.js";
 import { bots, now } from "./store.js";
-import { apply, assertDoc, FONTS, getPage, MAX_JSON, pageCount, type Cmd, type GraphicDoc, type Layer } from "./clientshared/graphicdoc.js";
+import { assertDoc, FONTS, getPage, MAX_JSON, pageCount, type GraphicDoc } from "./clientshared/graphicdoc.js";
+import { applyCompanionEdits } from "./graphic-retouch.js";
 
 /**
  * « Design Studio SKLUBS »: the account's own graphic designs (schema sklubs.graphic.v1, clientshared/graphicdoc.ts).
@@ -184,30 +185,18 @@ export function botCreateDesign(userId: string, botId: string, input: { title?: 
   q.run("UPDATE graphic_docs SET bots = ?, updated_by = ? WHERE id = ? AND user_id = ?", JSON.stringify([botId]), `bot:${botId}`, made.id, userId);
   return getDesign(userId, made.id);
 }
-const BOT_LAYERS = new Set(["text", "rect", "ellipse"]);
 /**
  * Applies a batch of commands atomically (all or nothing) to a design shared with this companion, against the version it
  * read. Images are not accepted from companions here; whatever they add is marked as made by a companion.
  */
-export function botEditDesign(userId: string, botId: string, id: string, expectedVersion: unknown, commands: unknown): GraphicDocFull {
+export function botEditDesign(userId: string, botId: string, id: string, expectedVersion: unknown, commands: unknown, retouch?: unknown): GraphicDocFull {
   const cur = sharedWith(userId, botId, id);
   if (!Number.isInteger(expectedVersion)) throw new GraphicDocError("expectedVersion is required");
   if (expectedVersion !== cur.version) throw new GraphicDocError(`Version conflict: the design is at version ${cur.version}; read it again`, 409);
   if (!Array.isArray(commands) || commands.length < 1 || commands.length > MAX_BOT_COMMANDS) throw new GraphicDocError(`Send 1 to ${MAX_BOT_COMMANDS} commands`);
-  let doc = cur.doc;
-  for (const raw of commands as Cmd[]) {
-    if (!raw || typeof raw !== "object") throw new GraphicDocError("Invalid command");
-    let cmd = raw;
-    if (cmd.op === "add") {
-      const l = cmd.layer as Layer;
-      if (!l || !BOT_LAYERS.has(l.type)) throw new GraphicDocError("Companions may add text, rect and ellipse layers");
-      cmd = { op: "add", page: cmd.page, layer: { ...l, id: l.id ?? "b" + randomUUID().replace(/-/g, "").slice(0, 12), visible: l.visible ?? true, locked: l.locked ?? false, rotation: l.rotation ?? 0, opacity: l.opacity ?? 1, provenance: { source: "bot", note: botId } } };
-    } else if (cmd.op === "update") {
-      const patch = { ...(cmd.patch as Record<string, unknown>) }; delete patch.src; delete patch.provenance; delete patch.id; delete patch.type; // no image swap, no forged provenance, no identity change
-      cmd = { op: "update", page: cmd.page, id: cmd.id, patch };
-    } else if (!["remove", "move", "page", "resize", "addPage", "removePage", "movePage", "renamePage"].includes(cmd.op)) throw new GraphicDocError("Unknown command");
-    try { doc = apply(doc, cmd); } catch (e) { throw new GraphicDocError((e as Error).message); }
-  }
+  let doc: GraphicDoc;
+  try { doc = applyCompanionEdits(cur.doc, commands, getBrand(userId), retouch, () => "b" + randomUUID().replace(/-/g,"").slice(0,12), botId); }
+  catch (e) { throw new GraphicDocError((e as Error).message); }
   const { json } = checked(doc);
   const res = q.run("UPDATE graphic_docs SET doc = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ? AND user_id = ? AND version = ?", json, now(), `bot:${botId}`, id, userId, cur.version);
   if (!res.changes) throw new GraphicDocError("Version conflict", 409);

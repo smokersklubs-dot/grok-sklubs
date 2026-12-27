@@ -74,6 +74,11 @@ export interface BoardTask {
 /** L175, T16 « Livrer par demande d'intégration » (workboardpr.ts). */
 export const DELIVERY_PHASES = ["idle", "approval", "pushing", "open", "merged", "closed", "refused"] as const;
 export type DeliveryPhase = (typeof DELIVERY_PHASES)[number];
+/** Read-only snapshot of committed changes against the prepared base. No code/tests executed. */
+export interface WorkspaceReview {
+  baseCommit: string; headCommit: string; branch: string; commits: number; dirty: boolean;
+  diff: string; checkedAt: number; tests: "not_run";
+}
 export interface BoardDelivery {
   repo: string;
   /** The project's clone, inside the bot's files. */
@@ -90,6 +95,8 @@ export interface BoardDelivery {
   prUrl: string;
   prState: "" | "open" | "merged" | "closed";
   note: string;
+  /** Receipt of a successful preparation, not a live check that files are still present. */
+  workspace?: { baseCommit: string } | null;
   /** What the owner is asked to allow before the first push to this repository (or after the account changed). */
   pending: { login: string; name: string; email: string; remote: string; base: string; branch: string; expectedLogin: string } | null;
 }

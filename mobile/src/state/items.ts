@@ -4,6 +4,7 @@
  */
 import type { MessageBody, Row } from "../api/types";
 import { isBlockedRow } from "../lib/report";
+import { isQuietChatReceipt } from "../../../server/src/clientshared/chatPresentation";
 
 export type Item =
   | { t: "day"; key: string; at: number }
@@ -26,6 +27,7 @@ export function isMine(b: MessageBody, viewer?: string): boolean {
 function visible(row: Row): boolean {
   if (row.thread) return false;
   const b = row.body;
+  if (isQuietChatReceipt(b)) return false;
   if (b.kind === "message" && !b.text.trim() && !b.streaming && !b.attachments?.length) return false;
   return true;
 }
@@ -69,4 +71,19 @@ export function stepSummary(rows: Row[]): { label: string; count: number; proble
   const steps = rows.map((r) => r.body).filter((b): b is Extract<Row["body"], { kind: "step" }> => b.kind === "step");
   const last = steps[steps.length - 1];
   return { label: last?.label ?? "", count: steps.length, problem: steps.some((s) => s.status === "error" || s.status === "denied") };
+}
+
+/** One headline for sighted and spoken navigation. Raw tool labels belong to active work or expanded details. */
+export function stepHeader(rows: Row[], live: boolean, words: {
+  count: (n: number) => string; worked: (n: number) => string; working: string; waiting: string; failed: string; denied: string;
+}): { headline: string; accessible: string; waiting: boolean; problem: boolean } {
+  const { label, count, problem } = stepSummary(rows);
+  const waiting = rows.some(r => r.body.kind === "step" && r.body.status === "waiting");
+  const statuses = rows.flatMap(r => r.body.kind === "step" ? [r.body.status] : []);
+  const active = [...rows].reverse().find(r => r.body.kind === "step" && (waiting ? r.body.status === "waiting" : r.body.status === "running"));
+  const activeLabel = active?.body.kind === "step" ? active.body.label : label;
+  const headline = live || waiting ? activeLabel || words.working : words.worked(count);
+  const accessible = [live || waiting ? words.count(count) : "", headline,
+    waiting ? words.waiting : "", statuses.includes("error") ? words.failed : "", statuses.includes("denied") ? words.denied : ""].filter(Boolean).join(" · ");
+  return { headline, accessible, waiting, problem };
 }

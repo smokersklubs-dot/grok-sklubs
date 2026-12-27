@@ -6,6 +6,8 @@
 import type { Locale } from "./shared.js"; import { localize } from "./lang/index.js";
 
 export const DELIVERY_FR: Record<string, string> = {
+  "Review a prepared workspace after stopping its task.": "Vérifie un espace préparé après avoir arrêté sa tâche.",
+  "The workspace changed or could not be compared. No review was recorded.": "L’espace a changé ou n’a pas pu être comparé. Aucune vérification enregistrée.",
   "The independent workspace is being prepared.": "L’espace de travail indépendant est en cours de préparation.",
   "Prepare a workspace on an unarmed waiting task with a configured Git delivery.": "Prépare un espace de travail sur une tâche en attente non armée avec une livraison Git configurée.",
   "An independent workspace requires the bot's Linux computer.": "Un espace de travail indépendant nécessite l’ordinateur Linux du bot.",

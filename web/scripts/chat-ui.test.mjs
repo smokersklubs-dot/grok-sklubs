@@ -346,3 +346,33 @@ test("cards: drawn from events; an approval's buttons call its route with the de
   assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
   await ctx.close();
 });
+
+test("quiet receipt never adds an empty divider to the mounted conversation, but a real warning appears", { skip }, async () => {
+  const { page, ctx, errors } = await openChat();
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const seq = await lastSeq(page), count = await page.locator(".transcript .divider").count();
+    const at = Date.now() + 2 * 3600000;
+    await play(page,[{seq:seq+1,rev:1,createdAt:at,body:{kind:"event",event:"progress",quiet:true,text:"Quiet technical fixture"}}]);
+    await frame(page);
+    assert.equal(await page.locator(".transcript .divider").count(),count);
+    assert.equal(await page.getByText("Quiet technical fixture",{exact:true}).count(),0);
+    await play(page,[{seq:seq+2,rev:1,createdAt:at+10,body:{kind:"event",event:"progress",quiet:true,tone:"warn",text:"Visible warning fixture"}}]);
+    await page.getByText("Visible warning fixture",{exact:true}).waitFor();
+    assert.equal(await page.locator(".transcript .divider").count(),count+1);
+    await play(page,[
+      {seq:seq+3,rev:1,createdAt:at+20,body:{kind:"event",event:"progress",text:"Meaningful progress fixture"}},
+      {seq:seq+4,rev:1,createdAt:at+30,body:{kind:"notice",tone:"error",text:"Actual blocker fixture"}},
+      {seq:seq+5,rev:1,createdAt:at+40,body:{kind:"message",role:"assistant",text:"Result fixture",sources:[{url:"http://localhost/reference",title:"Local source fixture"}]}},
+      {seq:seq+6,rev:1,createdAt:at+50,body:{kind:"card",card:{type:"approval",approvalId:"ap_quiet_fixture",title:"Approve fixture",detail:"Local fixture only",tool:"file_save",source:"Local",status:"pending"}}},
+    ]);
+    await page.getByText("Meaningful progress fixture",{exact:true}).waitFor();
+    await page.getByText("Actual blocker fixture",{exact:true}).waitFor();
+    await page.getByText("Result fixture",{exact:true}).waitFor();
+    assert.equal(await page.locator('.source-pill[href="http://localhost/reference"]').count(),1);
+    const approval=page.locator(".transcript .card",{hasText:"Approve fixture"});
+    await approval.getByRole("button",{name:"Autoriser",exact:true}).waitFor();
+    // The test never clicks the approval or follows a source.
+    assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
+});

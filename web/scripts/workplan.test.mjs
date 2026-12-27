@@ -37,3 +37,12 @@ test("the turn still running is left as it is, and a turn without steps has no c
   assert.equal(live.chips.size, 0);
   assert.equal(live.folded.size, 0);
 });
+
+test("quiet background receipts never enter the visible projection, but actionable warnings remain", async () => {
+  const { shown } = await import("../src/lib/workplan.ts");
+  const quiet = row(10 * MIN, { kind:"event",event:"progress",quiet:true,text:"Memory compaction receipt" });
+  assert.equal(shown(quiet,false),false);
+  assert.equal(shown(quiet,true),false);
+  assert.equal(shown(row(10 * MIN,{...quiet.body,tone:"warn",text:"Action needed"}),true),true);
+  assert.equal(shown(row(10 * MIN,{kind:"event",event:"progress",text:"Meaningful update"}),true),true);
+});

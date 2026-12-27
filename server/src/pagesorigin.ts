@@ -23,20 +23,30 @@ import { config } from "./config.js";
  *    https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors).
  * Read at each call (not once at start), so tests can switch it.
  */
-export function pagesOrigin(): string {
-  const raw = (process.env.PAGES_ORIGIN ?? "").trim().replace(/(?<!\/)\/+$/, "");
-  if (!raw) return "";
+/** A separate origin alone is not enough: cookies are scoped by hostname, not port.
+ * Host-only session cookies (twofactor.ts) permit a different hostname. A trailing DNS dot does not create isolation.
+ * Separate origins in local HTTP development remain supported; never downgrade an HTTPS app to an HTTP pages host.
+ */
+export function isolatedPagesOrigin(raw: string, appUrl: string): string {
+  const cleaned=raw.trim().replace(/(?<!\/)\/+$/, "");
+  if (!cleaned) return "";
   try {
-    const u = new URL(raw);
-    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.pathname !== "/" || u.search || u.hash || u.username) return "";
-    return u.origin === new URL(config.publicUrl).origin ? "" : u.origin;
+    const u = new URL(cleaned), app = new URL(appUrl);
+    const hostname = (host: string) => host.toLowerCase().replace(/\.+$/, "");
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.pathname !== "/" || u.search || u.hash || u.username || u.password ||
+        (app.protocol === "https:" && u.protocol !== "https:") || !hostname(u.hostname) || !hostname(app.hostname) || hostname(u.hostname) === hostname(app.hostname)) return "";
+    return u.origin;
   } catch { return ""; }
+}
+export function pagesOrigin(): string {
+  return isolatedPagesOrigin(process.env.PAGES_ORIGIN ?? "", config.publicUrl);
 }
 /** A startup problem with PAGES_ORIGIN, or null (index.ts refuses to start on one). */
 export function pagesOriginProblem(): string | null {
   const raw = (process.env.PAGES_ORIGIN ?? "").trim();
   if (!raw || pagesOrigin()) return null;
-  return `PAGES_ORIGIN (${raw}) must be an address like https://pages.example.com: another host than PUBLIC_URL, with no path.`;
+  // Configuration may mistakenly contain credentials. Never write the raw value to logs.
+  return "PAGES_ORIGIN must use a separate hostname from PUBLIC_URL, without credentials, path, query or fragment (HTTPS if the app uses HTTPS).";
 }
 /** Where page addresses start: PAGES_ORIGIN when set, else the address given (the app's PUBLIC_URL). */
 export const pagesBase = (base: string = config.publicUrl): string => (pagesOrigin() && base === config.publicUrl ? pagesOrigin() : base);

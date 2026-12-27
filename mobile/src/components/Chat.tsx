@@ -7,7 +7,7 @@ import type { Attachment, Bot, EventBody, Live, MessageBody, NoticeBody, Row, St
 import { errText, useT, type Key } from "../i18n";
 import { clockTime, dayLabel, fileSize, isImage } from "../lib/format";
 import { shareLibraryFile } from "../lib/files";
-import { stepSummary } from "../state/items";
+import { stepHeader } from "../state/items";
 import { requestSummary } from "../lib/requestSummary";
 import { useStore } from "../state/store";
 import { radius, useTheme } from "../theme";
@@ -148,13 +148,15 @@ export function StepGroup({ rows, live }: { rows: Row[]; live: boolean }) {
   const { c } = useTheme();
   const t = useT();
   const [open, setOpen] = useState(false);
-  const { label, count, problem } = stepSummary(rows);
-  const waiting = rows.some((r) => r.body.kind === "step" && r.body.status === "waiting");
+  const { headline, accessible, waiting, problem } = stepHeader(rows, live, {
+    count: n => t.n("count.step", n), worked: n => t("work.summary", { steps: t.n("count.step", n) }),
+    working: t("activity.working"), waiting: t("step.mark.waiting"), failed: t("step.mark.error"), denied: t("step.mark.denied"),
+  });
   return (
     <View style={styles.steps}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${t.n("count.step", count)}. ${label}`} onPress={() => { tap(); setOpen(!open); }} style={[styles.stepsHead, { backgroundColor: c.surface2, borderColor: c.border }]}>
-        {live ? <ActivityIndicator size="small" color={c.text2} /> : waiting ? <Icon name="clock" size={16} color={c.warn} /> : <Icon name={problem ? "alert" : "check"} size={16} color={problem ? c.warn : c.ok} />}
-        <Text numberOfLines={1} style={{ color: c.text2, flex: 1, fontSize: 14 }}>{live || waiting ? label || t("activity.working") : t("work.summary", { steps: t.n("count.step", count) })}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={accessible} onPress={() => { tap(); setOpen(!open); }} style={[styles.stepsHead, { backgroundColor: c.surface2, borderColor: c.border }]}>
+        {waiting ? <Icon name="clock" size={16} color={c.warn} /> : live ? <ActivityIndicator size="small" color={c.text2} /> : <Icon name={problem ? "alert" : "check"} size={16} color={problem ? c.warn : c.ok} />}
+        <Text numberOfLines={1} style={{ color: c.text2, flex: 1, fontSize: 14 }}>{headline}</Text>
         <Icon name={open ? "down" : "chevron"} size={16} color={c.text3} />
       </Pressable>
       {open && (

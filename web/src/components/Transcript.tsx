@@ -7,7 +7,9 @@ import { api, enc, errText } from "../api";
 import { t, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Thread } from "../store";
 import { REACTIONS, type ActivityKind, type Attachment, type Bot, type Live, type Origin, type Reaction, type ReactionEmoji, type Row, type RowBody } from "../types";
-import { isHumanSummary } from "../lib/callSummary"; import { planWork, senderKey, shown } from "../lib/workplan";
+import { isHumanSummary } from "../lib/callSummary";
+import { buildChatItems, type Item } from "../lib/chatItems";
+import { isQuietChatReceipt } from "../../../server/src/clientshared/chatPresentation";
 import { callClock, clockTime, dividerLabel, elapsed, fileSize, liveDuration, workDuration } from "../lib/format";
 import { accentStyle } from "../lib/colors";
 import { splitCharts } from "../lib/chartspec";
@@ -32,65 +34,9 @@ type MessageBody = Extract<RowBody, { kind: "message" }>;
 type StepBody = Extract<RowBody, { kind: "step" }>;
 type EventBody = Extract<RowBody, { kind: "event" }>;
 
-export type Item =
-  | { t: "divider"; key: string; label: string }
-  | { t: "msgs"; key: string; sender: string; mine: boolean; origin?: Origin; role: "user" | "assistant"; rows: Row[] }
-  | { t: "steps"; key: string; rows: Row[] }
-  /** A finished turn's steps and in-between messages, folded into one "Worked for …" chip. */
-  | { t: "work"; key: string; rows: Row[]; ms: number; steps: number }
-  | { t: "row"; key: string; row: Row };
-
-const HOUR = 3_600_000;
-const GROUP_WINDOW = 5 * 60_000;
-
-/** `viewer`: wave 6 — on a bot someone shares with you, only the messages you wrote (origin "member", your id) are yours. */
-function isMine(b: MessageBody, viewer?: string): boolean {
-  if (viewer) return b.role === "user" && b.origin?.kind === "member" && b.origin.id === viewer;
-  return b.role === "user" && (!b.origin || b.origin.kind === "voice");
-}
-
-// senderKey, shown and planWork (the « A travaillé » chips) live in lib/workplan.ts, with their tests.
-
-/** Groups the rows of one conversation for display. Thread replies are left out unless `thread` says which thread to show. */
+export type { Item } from "../lib/chatItems";
 export function buildItems(all: Row[], running: boolean, thread = 0, viewer?: string, ownerName?: string): Item[] {
-  const rows = all.filter((r) => (r.thread ?? 0) === thread);
-  const items: Item[] = [];
-  const { folded, chips } = planWork(rows, running);
-  let prevAt: number | null = null;
-  const stamp = (at: number, seq: number) => {
-    if (prevAt === null || at - prevAt > HOUR) {
-      items.push({ t: "divider", key: `d${seq}`, label: dividerLabel(at) });
-    }
-    prevAt = at;
-  };
-  rows.forEach((row, index) => {
-    const chip = chips.get(index);
-    if (chip) {
-      const first = chip.rows[0];
-      stamp(first.createdAt, first.seq);
-      items.push({ t: "work", key: `w${first.seq}`, ...chip });
-      prevAt = chip.rows[chip.rows.length - 1].createdAt;
-    }
-    if (folded.has(index) || !shown(row, running)) return;
-    const b = row.body;
-    stamp(row.createdAt, row.seq);
-    const last = items[items.length - 1];
-    if (b.kind === "step") {
-      if (last?.t === "steps") last.rows.push(row);
-      else items.push({ t: "steps", key: `s${row.seq}`, rows: [row] });
-    } else if (b.kind === "message") {
-      const sender = senderKey(b);
-      const lastRow = last?.t === "msgs" ? last.rows[last.rows.length - 1] : null;
-      if (last?.t === "msgs" && last.sender === sender && lastRow && row.createdAt - lastRow.createdAt <= GROUP_WINDOW) {
-        last.rows.push(row);
-      } else {
-        items.push({ t: "msgs", key: `m${row.seq}`, sender, mine: isMine(b, viewer), origin: viewer && b.role === "user" && !b.origin ? { kind: "member", id: "", name: ownerName ?? "" } : b.origin, role: b.role, rows: [row] });
-      }
-    } else {
-      items.push({ t: "row", key: `r${row.seq}`, row });
-    }
-  });
-  return items;
+  return buildChatItems(all, running, dividerLabel, thread, viewer, ownerName);
 }
 
 /* ---------- Messages ---------- */
@@ -456,10 +402,10 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
   }
   return (
     <div className="steps">
-      <button type="button" className={`steps-toggle ${active?.waiting ? "steps-waiting" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className={`steps-toggle ${active?.waiting ? "steps-waiting" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={[tn("count.step", count), active?.waiting ? current.label || t("activity.waiting") : "", active?.waiting ? t("activity.waiting") : "", problem ? t("step.problem") : ""].filter((v,i,a)=>v&&a.indexOf(v)===i).join(" · ")}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
         <span>{tn("count.step", count)}</span>
-        {!open && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
+        {!open && active?.waiting && <span className="steps-last truncate">{current.label || t("activity.waiting")}</span>}
         {active?.waiting && !open && <span className="dot-inline dot-waiting" title={t("thinking.waitingDot")} />}
         {problem && !open && !active?.waiting && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>
@@ -483,7 +429,7 @@ function WorkGroup({ item }: { item: Extract<Item, { t: "work" }> }) {
   const problem = hasProblem(item.rows);
   return (
     <div className="steps work">
-      <button type="button" className="steps-toggle work-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="steps-toggle work-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={[t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) }), problem ? t("step.problem") : ""].filter(Boolean).join(" · ")}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
         <span>{t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) })}</span>
         {problem && !open && <span className="dot-inline dot-error" title={t("step.problem")} />}
@@ -717,7 +663,7 @@ export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items
               const card = <CardView key={item.key} card={b.card} botId={bot.id} seq={item.row.seq} />;
               return readOnly ? <div key={item.key} inert>{card}</div> : card;
             }
-            if (b.kind === "event" && b.quiet) return null; // a technical line (routine started, nothing new): never shown in the chat
+            if (isQuietChatReceipt(b)) return null; // a technical line (routine started, nothing new): never shown in the chat
             if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} canUndo={!readOnly && !bot.access} />;
             if (b.kind === "notice") return <NoticeRow key={item.key} body={b} botId={bot.id} seq={item.row.seq} readOnly={!!readOnly} />;
             return null;

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errText } from "../api";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, enc, errText } from "../api";
+import { useStore } from "../store";
 import { useT } from "../i18n";
 import { renderMarkdown } from "../lib/markdown";
 import { fileDownload, fileShape, fileSource, fileText } from "../lib/missionView";
 import { fileSize } from "../lib/format";
 import { getCreationVersion } from "../lib/workApi";
 import type { CanvixInput } from "../lib/creative-graphics/persistence";
-import type { CreationVersion, VersionFile } from "../types";
+import { confirmedCanvixEntry } from "../lib/creative-graphics/entry";
+import type { CreationDetail, CreationVersion, VersionFile } from "../types";
 import { Icon } from "./Icon";
 import { CanvixEditor } from "./CanvixEditor";
 import { ErrorNote, Loading } from "./ui";
@@ -39,14 +41,58 @@ export function CreationVersionView({ creationId, botId, versionId }: { creation
   );
 }
 
-export function VersionFileView({ botId, creationId, versionId, f, files = [f], onSaved, pagePreview }: { botId: string; creationId: string; versionId?: string; f: VersionFile; files?: VersionFile[]; onSaved?: () => void; pagePreview?: ReactNode }) {
+export function VersionFileView({ botId, creationId, versionId, f, onSaved, pagePreview, canvixAccount, canvixOwnerAccount }: { botId: string; creationId: string; versionId?: string; f: VersionFile; files?: VersionFile[]; onSaved?: () => void; pagePreview?: ReactNode; canvixAccount?: string; canvixOwnerAccount?: string }) {
   const t = useT();
   const shape = fileShape(f);
   const src = fileSource(botId, creationId, f);
   const download = fileDownload(botId, f);
   const gone = f.available === false;
-  // Freeze the opened version. A live creation update must not replace an unsaved Canvix draft.
-  const [canvixInput, setCanvixInput] = useState<CanvixInput | null>(null);
+  // Freeze an opened version. A later update must not replace an unsaved draft, but the
+  // account and ownership must still match. Passive historical/shared views cannot start an editor.
+  const account = useStore(s => s.user?.id);
+  const [canvixInput, setCanvixInput] = useState<{ input: CanvixInput; account: string; creationId: string; botId: string } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const openRequest = useRef<AbortController | null>(null);
+  const eligible = !!account && account === canvixAccount && account === canvixOwnerAccount && shape === "image" && !!src && !gone && !!versionId;
+  const gateKey = eligible ? JSON.stringify([account, creationId, botId, versionId, f.kind, f.path, f.digest, f.renderId, f.pageVersion]) : null;
+  const latestGate = useRef(gateKey); latestGate.current = gateKey;
+  useEffect(() => {
+    setOpenError(null); setOpening(false);
+    return () => { openRequest.current?.abort(); openRequest.current = null; };
+  }, [gateKey]);
+  useEffect(() => {
+    if (canvixInput && (canvixInput.account !== account || canvixInput.account !== canvixOwnerAccount ||
+      canvixInput.creationId !== creationId || canvixInput.botId !== botId)) setCanvixInput(null);
+  }, [account, canvixOwnerAccount, creationId, botId, canvixInput]);
+
+  const openCanvix = async () => {
+    if (!eligible || !account || !versionId || !gateKey || openRequest.current) return;
+    const controller = new AbortController();
+    openRequest.current = controller; setOpening(true); setOpenError(null);
+    const still = () => !controller.signal.aborted && latestGate.current === gateKey && useStore.getState().user?.id === account;
+    try {
+      // The visible Atelier may be one event behind. Confirm against the server using the active account
+      // before opening the private source/sidecar. This GET cannot create or restore anything.
+      const { creation } = await api<{ creation: CreationDetail }>("GET", "/creations/" + enc(creationId), undefined, controller.signal, account);
+      if (!still()) return;
+      const verified = confirmedCanvixEntry(creation, { creationId, botId, versionId, preview: f });
+      if (!verified) {
+        const newer = creation.access.owner && creation.currentVersionId !== versionId ? creation.versions.find(v => v.id === creation.currentVersionId) : undefined;
+        setOpenError(newer ? t("atelier.conflict.version", { n: newer.n }) : t("canvix.loadError"));
+        return;
+      }
+      const imageUrl = fileSource(botId, creationId, verified.preview);
+      if (!imageUrl) { setOpenError(t("canvix.loadError")); return; }
+      setCanvixInput({ input: { imageUrl, preview: verified.preview, files: verified.version.files, baseVersionId: verified.version.id }, account, creationId, botId });
+    } catch { if (still()) setOpenError(t("canvix.loadError")); }
+    finally {
+      if (openRequest.current === controller) {
+        openRequest.current = null;
+        if (still()) setOpening(false);
+      }
+    }
+  };
   return (
     <figure className={`version-file is-${shape}${gone ? " is-gone" : ""}`}>
       <figcaption className="version-file-head">
@@ -56,7 +102,7 @@ export function VersionFileView({ botId, creationId, versionId, f, files = [f], 
         {gone ? <span className="status-chip is-danger"><Icon name="alert" size={13} />{t("creation.file.gone")}</span>
           : <span className="status-chip is-ok"><Icon name="check" size={13} />{t("creation.file.available")}</span>}
         {download && !gone && <a className="btn btn-small btn-ghost" href={download} download><Icon name="download" size={14} />{t("creation.file.download")}</a>}
-        {shape === "image" && src && !gone && versionId && <button type="button" className="btn btn-small btn-ghost" onClick={() => setCanvixInput({ imageUrl: src, preview: f, files, baseVersionId: versionId })}><Icon name="image" size={14} />{t("canvix.open")}</button>}
+        {eligible && <button type="button" className="btn btn-small btn-ghost" disabled={opening} onClick={() => void openCanvix()}><Icon name="image" size={14} />{t("canvix.open")}</button>}
       </figcaption>
       {gone ? <p className="muted">{t("creation.file.goneText")}</p> : shape === "text" ? <VersionText botId={botId} f={f} /> : src && (
         shape === "image" ? <img className="version-media" src={src} alt={f.name || f.path} loading="lazy" decoding="async" />
@@ -65,7 +111,10 @@ export function VersionFileView({ botId, creationId, versionId, f, files = [f], 
         : shape === "page" ? pagePreview ?? <iframe className="version-page" src={src} title={f.name || f.path} sandbox="allow-scripts" loading="lazy" referrerPolicy="no-referrer" />
         : null
       )}
-      {canvixInput && <CanvixEditor input={canvixInput} title={canvixInput.preview.name || canvixInput.preview.path} botId={botId} creationId={creationId} onClose={() => setCanvixInput(null)} onSaved={onSaved} />}
+      {openError && eligible && <ErrorNote>{openError}</ErrorNote>}
+      {canvixInput && canvixInput.account === account && canvixInput.account === canvixOwnerAccount &&
+        canvixInput.creationId === creationId && canvixInput.botId === botId &&
+        <CanvixEditor input={canvixInput.input} title={canvixInput.input.preview.name || canvixInput.input.preview.path} botId={botId} creationId={creationId} onClose={() => setCanvixInput(null)} onSaved={onSaved} />}
     </figure>
   );
 }

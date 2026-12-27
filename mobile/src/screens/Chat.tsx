@@ -16,6 +16,7 @@ import { Icon } from "../components/Icon";
 import { Button, Empty, ErrorNote, Loading, tap } from "../components/ui";
 import { useT } from "../i18n";
 import { buildItems, type Item } from "../state/items";
+import { isQuietChatReceipt } from "../../../server/src/clientshared/chatPresentation";
 import { useStore } from "../state/store";
 import { useTheme } from "../theme";
 import { callsAvailable, startCall, useCall } from "../voice/call";
@@ -62,7 +63,7 @@ export function ChatScreen() {
         const b = item.row.body;
         if (b.kind === "card") return <CardView card={b.card} bot={bot} seq={item.row.seq} />;
         if (b.kind === "notice") return <NoticeRow body={b} botId={bot.id} seq={item.row.seq} />;
-        if (b.kind === "event" && b.quiet) return null; // a technical line (routine started, nothing new): never shown in the chat
+        if (isQuietChatReceipt(b)) return null; // a technical line (routine started, nothing new): never shown in the chat
         if (b.kind === "event") return <EventRow body={b} />;
         return null;
       }
