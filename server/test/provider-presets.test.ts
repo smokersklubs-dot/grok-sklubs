@@ -29,6 +29,11 @@ assert.equal((await call("POST", "/auth/signup", { email: "pia@example.com", nam
 // A fake provider: /models answers 404 (like providers without a list), or the xAI list with its documented price fields.
 let mode: "nolist" | "xai" = "nolist";
 const http: Server = createServer((req, res) => {
+  if (req.method === "GET" && req.url === "/openai/v1/models" && req.headers.authorization === "Bearer novita-test") {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ object: "list", data: [{ id: "example/model", object: "model" }] }));
+    return;
+  }
   if (req.url === "/v1/models" && mode === "xai") {
     res.writeHead(200, { "content-type": "application/json" });
     // https://docs.x.ai/developers/rest-api-reference/inference/models: prices in USD cents per 100 million tokens.
@@ -44,7 +49,8 @@ after(() => http.close());
 
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 
-const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio", "sambanova"];
+const DEC_27 = ["baseten", "novita"];
+const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio", "sambanova", ...DEC_27];
 /** Added on 2026-12-09 (Perplexity, Qwen, MiniMax): no model list documented, names suggested from the official page. */
 const ADDED = new Set(["perplexity", "qwen", "minimax"]);
 
@@ -56,7 +62,8 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     assert.equal(p.preset, id);
     assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
     assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
-    assert.equal(p.checkedOn, id === "sambanova" || ADDED.has(id) ? "2026-12-09" : "2026-11-30");
+    const checkedOn = DEC_27.includes(id) ? "2026-12-27" : id === "sambanova" || ADDED.has(id) ? "2026-12-09" : "2026-11-30";
+    assert.equal(p.checkedOn, checkedOn, id);
     if (id === "zai") assert.ok(p.models.every((m: any) => m.input === 0 && m.output === 0), "zai: only its free models, at price 0");
     else assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
     assert.equal(typeof p.listsModels, "boolean");
@@ -83,6 +90,25 @@ test("ten or more verified presets: an official address, a key page, a cited sou
   assert.equal(nvidia.baseUrl, NVIDIA_BUILD_URL);
   assert.equal(nvidia.keysUrl, "https://build.nvidia.com/settings/api-keys");
   assert.deepEqual(nvidia.models.map(({ id }) => id), NVIDIA_FREE_MODELS);
+});
+
+test("Baseten uses its hosted model slugs and Novita lists remote IDs without invented prices", async () => {
+  const { baseten, novita } = (await call("GET", "/api-providers")).json.presets;
+  assert.equal(baseten.baseUrl, "https://inference.baseten.co/v1");
+  assert.equal(baseten.keysUrl, "https://app.baseten.co/settings/api_keys");
+  assert.equal(baseten.listsModels, false);
+  assert.equal(baseten.modelsUrl, "https://docs.baseten.co/inference/model-apis/overview#supported-models");
+  assert.equal(novita.baseUrl, "https://api.novita.ai/openai/v1");
+  assert.equal(novita.keysUrl, "https://novita.ai/settings/key-management");
+  assert.equal(novita.listsModels, true);
+  process.env.ALLOW_PRIVATE_FETCH = "1";
+  try {
+    const baseUrl = new URL(BASE).origin + new URL(novita.baseUrl).pathname;
+    const result = await call("POST", "/api-providers/models", { baseUrl, key: "novita-test" });
+    assert.equal(result.status, 200);
+    assert.equal(result.json.ok, true);
+    assert.deepEqual(result.json.models, [{ id: "example/model", contextWindow: null, input: null, output: null, cached: null }]);
+  } finally { delete process.env.ALLOW_PRIVATE_FETCH; }
 });
 
 test("free tiers: each « Gratuit » mark cites the vendor's own page; a trial or pay-as-you-go offer is not marked", () => {

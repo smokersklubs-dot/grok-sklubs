@@ -10,6 +10,12 @@ const { saysNothingNew } = await import("../src/agent/routineframe.js");
 
 // A quiet source never implies the owner has nothing to do. Test the production classifier directly.
 const cases: [string, boolean][] = [
+  ["Impossible de vérifier. Cependant, en consultant la dernière note, le statut enregistré reste identique.", true],
+  ["I cannot check. However, the last recorded state is unchanged.", true],
+  ["Impossible de vérifier. Cependant, selon la dernière note, erreur de paiement.", false],
+  ["I cannot check. However, the last recorded state is unchanged. Please approve the draft.", false],
+  ["Impossible de vérifier. Cependant, selon la dernière note, il vient de passer hors ligne.", false],
+  ["Aucun changement. Cependant, une facture reste ouverte.", false],
   [
     "Aucun changement côté messagerie. Merci de valider le BAT avant 16 h.",
     false

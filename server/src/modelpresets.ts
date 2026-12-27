@@ -63,14 +63,16 @@ const ADDED = "2026-12-09";
 
 export const MODEL_PRESETS: ModelPreset[] = [
   {
-    preset:"baseten", name:"Baseten", baseUrl:"https://inference.baseten.co/v1", images:false, models:[],
-    keysUrl:"https://docs.baseten.co/organization/api-keys", source:"https://docs.baseten.co/reference/inference-api/chat-completions",
-    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://www.baseten.co/library/",
+    // Baseten Model APIs use the model slug from the supported models table, not a dedicated deployment URL.
+    preset: "baseten", name: "Baseten", baseUrl: "https://inference.baseten.co/v1", images: false, models: [],
+    keysUrl: "https://app.baseten.co/settings/api_keys", source: "https://docs.baseten.co/reference/inference-api/chat-completions",
+    checkedOn: "2026-12-27", listsModels: false, modelsUrl: "https://docs.baseten.co/inference/model-apis/overview#supported-models",
   },
   {
-    preset:"novita", name:"Novita AI", baseUrl:"https://api.novita.ai/openai", images:false, models:[],
-    keysUrl:"https://novita.ai/settings/key-management", source:"https://docs.novita.ai/api-reference/api-reference-overview",
-    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://novita.ai/models",
+    // Both endpoints use /openai/v1, including GET /models (https://docs.novita.ai/api-reference/model-apis-llm-list-models).
+    preset: "novita", name: "Novita AI", baseUrl: "https://api.novita.ai/openai/v1", images: false, models: [],
+    keysUrl: "https://novita.ai/settings/key-management", source: "https://docs.novita.ai/api-reference/model-apis-llm-create-chat-completion",
+    checkedOn: "2026-12-27", listsModels: true,
   },
   {
     preset: NVIDIA_FREE_PRESET, name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, images: false,

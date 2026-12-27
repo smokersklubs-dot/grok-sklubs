@@ -73,7 +73,12 @@ export function saysNothingNew(text: string): boolean {
   if (!t) return text.trim().length > 0;
   // Negative-only approval summaries are not requests. Avoid suppressing real work in all other cases.
   const actionText = t.replace(/(?<!\p{L})(?:rien à (?:valider|confirmer|signer|régler|envoyer)|nothing to (?:approve|confirm|sign))(?!\p{L})/gu, "");
-  if (OWNER_ACTION.test(actionText) || SOMETHING.test(t) || NEW_EVENT.test(t)) return false;
+  // A transition introducing the previous reading is not itself an alert. Keep the rest of the
+  // sentence intact so a question, error, request or new event still reaches the owner.
+  const alertText = UNVERIFIABLE.test(t) && RECORDED_STATE.test(t)
+    ? t.replace(/(?<!\p{L})(?:cependant|toutefois|however)\s*,?\s+(?=(?:en consultant|selon|le dernier|la dernière|the last|according to)\b)/gu, "")
+    : t;
+  if (OWNER_ACTION.test(actionText) || SOMETHING.test(alertText) || NEW_EVENT.test(t)) return false;
   t = t.replace(NOT_CONFIRMED_LINE, " ").replace(/\s+/g, " ").trim();
   if (!t) return true;
   if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;
