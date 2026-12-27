@@ -147,6 +147,8 @@ export class SpeechQueue {
   private async deliver(wav: Buffer, text: string, signal: AbortSignal) {
     if (!wav.length || wav.length > MAX_SPEECH_BYTES) throw new Error("speech: invalid audio size");
     const ms = wavDurationMs(wav);
+    // A sub-millisecond PCM tail is valid; reject only malformed/empty audio without requiring a positive rounded duration.
+    if (wav.length <= 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 12) !== "WAVE") throw new Error("speech: invalid WAV container");
     for (;;) {
       signal.throwIfAborted();
       if (this.closed) return;
