@@ -1,6 +1,6 @@
 # Local portrait cutout (opt-in)
 
-This isolated CPU adapter is a **portrait** matting engine, not a product/general-object removal tool. No network request, model download, user data upload, provider fee or API key occurs during inference. It is not yet a Canvix endpoint, browser module, or shipping UI feature. Ownership, access checks, cancellation, process timeouts and concurrency quotas remain mandatory for its future caller.
+This isolated CPU adapter is a **portrait** matting engine, not a product/general-object removal tool. No network request, model download, user data upload, provider fee or API key occurs during inference. It includes an authenticated server preview route; it is not yet a shipping UI feature. The editor must still verify the current session/project/layer/source before applying the preview.
 
 ## Model / third-party notices
 
@@ -33,3 +33,20 @@ PINNED_MODNET=/path/modnet.onnx NASA_PORTRAIT=/path/astronaut.png python -m unit
 Real CPU pilot (AMD EPYC 9V74 cloud host, 2 intra-op threads, CPUExecutionProvider, no GPU): 512×512 portrait loaded 0.097 s; five inferences 0.852/0.511/0.292/0.218/0.218 s; warm median 0.255 s, process peak RSS 410.75 MiB. 512×384 crop inferred at 672×512 in 0.416 s; output remains 512×384. Five runs equal, image RGB preserved, zero/half alpha respected, PNG roundtrip exact. Real six-test adapter suite passed, including disabled flag, missing/corrupt weights, invalid/animated input, existing destination, and output budget rejection. This is not a Contabo benchmark, an annotated quality benchmark or a mobile qualification. Visual inspection: hair/body isolated, most held helmet deleted. Do not market as universal removal.
 
 Future Canvix integration must capture the authenticated account/project/page/layer/source revision, reject if locked, stale, deleted or switched; publish only one undoable layer update with geometry/z-order preserved. Return failure if output exceeds remaining doc budget. Always show a preview with undo. No silent replacement of existing image. Any object/product mode needs a separately qualified prompted semantic model (e.g. Apache-2.0 Meta SAM2.1 tiny); binary segmentation does not provide equivalent fine-hair alpha. Do not call any paid service as fallback.
+
+
+## Authenticated server preview (Linux only)
+
+The service stays unavailable until these administrator-owned absolute paths and flag are present. Model bytes are rehashed before use; they must never be supplied by a request. Run the server as an unprivileged user in a container with bounded aggregate memory/CPU, denied outbound network for this worker, and private temporary filesystem. Do not mount customer secrets in the worker. Use an audited Python venv; do not activate against production before qualification.
+
+- `OLLOBU_LOCAL_PORTRAIT_MATTING=1`
+- `OLLOBU_PORTRAIT_PYTHON=/absolute/path/to/venv/bin/python`
+- `OLLOBU_PORTRAIT_SCRIPT=/absolute/path/to/tools/background-removal/modnet.py`
+- `OLLOBU_PORTRAIT_MODEL=/absolute/path/to/modnet.onnx`
+
+Worker environment is restricted, process count is one concurrent worker per server process, CPU cap 12 seconds, wall timeout 20 seconds, address space 2 GiB and output file 4.49 MB. On cancellation/timeout the server SIGKILLs the child, waits for close, deletes its account-scoped temporary directory, then releases worker capacity. These are local process caps, not proof of container egress isolation or cross-replica rate limiting.
+
+- GET `/api/designs/portrait-cutout/status` gives `{configured,mode:"portrait"}` only to an authenticated user.
+- POST `/api/designs/:id/portrait-cutout` accepts `{baseVersion,page,layerId,sourceHash}`: page zero-based; sourceHash is SHA256 hex of the exact UTF-8 data URI in the saved image layer. No URL, upload or executable input accepted. It loads only that account's saved design; rejects stale/locked/foreign/deleted sources; rechecks after inference. Response `{src,baseVersion,page,layerId,sourceHash,model}` is a PNG RGBA preview only. It never writes the design or publishes anything. Client must recheck preview identity, then apply one undoable update. 503 local model unavailable, 429 busy, 409 stale/cancelled, 404 unknown account design/layer, 400 invalid, 413 budget, 500 failed. Never call a paid fallback.
+
+Seven server tests passed locally via actual Hono request handling, including three real CPU tests: worker result with concurrent refusal, route through actual child returning RGBA without mutating saved fixture, and cancellation cleanup/recovery. The route tests use a controlled in-memory owner store fixture, not the live DB; normal mount uses the existing owner-scoped getDesign. Optional real tests require local env vars above and `PORTRAIT_TEST_FIXTURE` pointing to the pinned NASA fixture. No remote device test or deployment performed.
