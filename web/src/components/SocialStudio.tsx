@@ -20,6 +20,7 @@ import { SocialFeeds } from "./social/SocialFeeds";
 import { SocialHeader } from "./social/SocialHeader";
 import { SocialChannels, SocialDrafts } from "./social/SocialSidePanels";
 import { bestSlots } from "./social/bestSlots";
+import { consumeSocialHandoff, pendingSocialHandoff } from "../lib/socialProjectHandoff";
 import { clearSocialConnectQuery, socialConnectNotice } from "../../../server/src/clientshared/socialconnect";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
@@ -44,6 +45,12 @@ function AccountSocialStudio() {
   const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(location.search).get("tab"); return (TABS as readonly string[]).includes(q ?? "") ? q as Tab : "calendar"; });
   const [editing, setEditing] = useState<{ post: Post | null; day: Date | null } | null>(null);
   const [writer, setWriter] = useState(false);
+  const [incoming] = useState(pendingSocialHandoff);
+  useEffect(() => {
+    if (!incoming) return;
+    const post = consumeSocialHandoff(incoming);
+    if (post) { setEditing({ post, day: null }); setWriter(false); }
+  }, [incoming]);
   const [notice, setNotice] = useState("");
   const [fail, setFail] = useState("");
   // On a phone the planner shows one pane at a time, chosen in the bar at the bottom.
