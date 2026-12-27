@@ -2507,6 +2507,7 @@ export const hi: PartialDict = {
   "catalog.none": "“{q}” से कोई ऐप नहीं मिला।",
   "catalog.add": "जोड़ें",
   "catalog.addName": "{name} जोड़ें",
+  "catalog.linkedOnly": "सिर्फ़ जुड़े हुए ऐप दिखाएँ",
   "catalog.connected": "कनेक्टेड",
   "catalog.token": "ऐक्सेस टोकन",
   "catalog.tokenStored": "आपके सर्वर पर सेव होता है और फिर कभी नहीं दिखाया जाता।",

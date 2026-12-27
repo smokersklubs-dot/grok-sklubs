@@ -1,7 +1,7 @@
 import { registerOpenApiImport } from "./openapiimport.js";
 import { guardedFetch } from "./net.js";
 import { readBodyWithinLimit } from "./hardening.js";
-import { registryResults, registrySearch, validCursor } from "./marketRegistry.js";
+import { registryResults, registrySearch, validCursor, proxyDirectory } from "./marketRegistry.js";
 import { registerReader } from "./webreading.js"; import { tr } from "./i18n.js";
 import type { Hono } from "hono";
 import { catalogFor } from "./catalog.js";
@@ -76,7 +76,8 @@ export function registerConnectorCatalog(api: Hono<any>) {
     if (cooldown.has(id) || cooldown.size >= 24) return c.json({error:"rate_limit"},429);
     cooldown.set(id,now+3000);
     try {
-      const res = await guardedFetch(url,{redirect:"error", headers:{accept:"application/json"},
+      const transport = proxyDirectory(url,process.env) ? fetch : guardedFetch;
+      const res = await transport(url,{redirect:"error", credentials:"omit", headers:{accept:"application/json"},
         signal:AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(8000)])});
       if(!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
         await res.body?.cancel(); throw new Error("unavailable");

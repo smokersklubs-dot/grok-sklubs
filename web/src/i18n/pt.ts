@@ -1348,6 +1348,7 @@ export const pt: PartialDict = {
   "catalog.none": "Nenhum app corresponde a “{q}”.",
   "catalog.add": "Adicionar",
   "catalog.addName": "Adicionar {name}",
+  "catalog.linkedOnly": "Mostrar apenas aplicativos vinculados",
   "catalog.connected": "Conectado",
   "catalog.token": "Token de acesso",
   "catalog.tokenStored": "Guardado no seu servidor e nunca mais mostrado.",

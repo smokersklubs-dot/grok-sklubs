@@ -1333,6 +1333,7 @@ export const zh: PartialDict = {
   "catalog.none": "没有应用匹配“{q}”。",
   "catalog.add": "添加",
   "catalog.addName": "添加 {name}",
+  "catalog.linkedOnly": "只显示已关联的应用",
   "catalog.connected": "已连接",
   "catalog.token": "访问令牌",
   "catalog.tokenStored": "保存在你的服务器上，之后不会再显示。",

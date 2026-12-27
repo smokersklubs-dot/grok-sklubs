@@ -2466,6 +2466,7 @@ export const ja: PartialDict = {
   "catalog.none": "「{q}」に一致するアプリはありません。",
   "catalog.add": "追加",
   "catalog.addName": "{name}を追加",
+  "catalog.linkedOnly": "連携済みのアプリのみ表示",
   "catalog.connected": "接続済み",
   "catalog.token": "アクセストークン",
   "catalog.tokenStored": "サーバーに保存され、二度と表示されません。",

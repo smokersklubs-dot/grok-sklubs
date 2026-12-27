@@ -2533,6 +2533,7 @@ export const fr: Dict = {
   "catalog.none": "Aucune appli ne correspond à « {q} ».",
   "catalog.add": "Ajouter",
   "catalog.addName": "Ajouter {name}",
+  "catalog.linkedOnly": "Afficher seulement les applis reliées",
   "catalog.connected": "Connectée",
   "catalog.token": "Jeton d’accès",
   "catalog.tokenStored": "Conservé sur ton serveur et plus jamais affiché.",

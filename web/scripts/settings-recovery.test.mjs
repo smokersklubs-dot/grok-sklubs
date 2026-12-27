@@ -210,6 +210,9 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         assert.equal(await relayButton.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1), true, "the relay button label must remain fully visible");
       } else if (view === "forgot") {
         await page.getByRole("alert").waitFor({ state: "hidden" });
+        // Clearing the previous error happens before the retry's /status response.
+        // Wait for the enabled control itself, not just for the alert to disappear.
+        await page.getByRole("button", { name: "Envoyer le lien", exact: true, disabled: false }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Envoyer le lien", exact: true }).isEnabled(), true);
       } else {
         await page.getByLabel("Nouveau mot de passe", { exact: true }).waitFor();

@@ -597,7 +597,7 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
           <option value="">{t("catalog.title")} ({apps.length})</option>
           {[...new Set(apps.map(a=>a.category))].sort().map(k=><option key={k} value={k}>{k}</option>)}
         </select>
-        <button type="button" className="btn btn-small" aria-pressed={connectedOnly} onClick={()=>setConnectedOnly(!connectedOnly)}>{t("catalog.connected")}</button>
+        <button type="button" className="btn btn-small" aria-pressed={connectedOnly} onClick={()=>setConnectedOnly(!connectedOnly)}>{t("catalog.linkedOnly")}</button>
         <output>{groups.reduce((n,[,list])=>n+list.length,0)} / {apps.length}</output>
       </div>}
       {!apps && !failed && <Loading label={t("catalog.loading")} />}

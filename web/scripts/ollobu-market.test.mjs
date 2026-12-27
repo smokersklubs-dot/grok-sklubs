@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {registrySearch,registryResults} from "../../server/src/marketRegistry.ts";
+import {registrySearch,registryResults,proxyDirectory} from "../../server/src/marketRegistry.ts";
 import {matchesMarket} from "../src/lib/marketSearch.ts";
 const source=file=>readFileSync(new URL(file,import.meta.url),"utf8");
 const fixture=(url="https://tools.example.org/mcp",type="streamable-http")=>({
@@ -72,4 +72,14 @@ test("pagination stays on the registry and rejects injected query parameters",()
  const cursor="org.example/my-app:1.0.0+build";
  assert.equal(registrySearch("app",cursor).searchParams.get("cursor"),cursor);
  assert.throws(()=>registrySearch("app","a&search=b"));
+});
+
+test("operator proxy is restricted to the canonical anonymous registry search",()=>{
+ const env={NODE_USE_ENV_PROXY:"1",HTTPS_PROXY:"http://proxy.example.org"};
+ const page=registrySearch("sentry","org.example/next:1");
+ assert.equal(proxyDirectory(page,{}),false);
+ assert.equal(proxyDirectory(page,{HTTPS_PROXY:env.HTTPS_PROXY}),false);
+ assert.equal(proxyDirectory(page,env),true);
+ for (const alternate of [page.href+"&extra=true",page.href.replace("registry.","other."),page.href.replace("/servers","/tools"),"https://tools.example.org/mcp",page.href.replace("https://","https://name@")])
+   assert.equal(proxyDirectory(new URL(alternate),env),false);
 });

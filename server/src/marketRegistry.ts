@@ -1,8 +1,18 @@
 /** Public directory metadata only. Never fetch, import or execute a listed server here. */
+const directory = "https://registry.modelcontextprotocol.io/v0.1/servers";
+/** Only metadata at our fixed provider can use Node's operator-configured outbound proxy.
+ * Never use this for remote URLs from a search result, a connector or an OpenAPI file. */
+export function proxyDirectory(url:URL, env:Record<string,string|undefined>):boolean {
+  if (env.NODE_USE_ENV_PROXY !== "1" || !(env.HTTPS_PROXY || env.https_proxy)) return false;
+  const term=url.searchParams.get("search");
+  if (!term) return false;
+  try { return url.href === registrySearch(term,url.searchParams.get("cursor") ?? undefined).href; }
+  catch { return false; }
+}
 export function registrySearch(term: string, cursor?: unknown) {
   const clean = term.trim();
   if (!/^[a-z0-9][a-z0-9 /._-]{1,63}$/i.test(clean)) throw new Error("invalid search");
-  const url = new URL("https://registry.modelcontextprotocol.io/v0.1/servers");
+  const url = new URL(directory);
   url.searchParams.set("search", clean);
   url.searchParams.set("limit", "40");
   url.searchParams.set("version", "latest");

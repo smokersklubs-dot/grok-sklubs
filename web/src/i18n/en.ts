@@ -2531,6 +2531,7 @@ export const en = {
   "catalog.none": "No app matches “{q}”.",
   "catalog.add": "Add",
   "catalog.addName": "Add {name}",
+  "catalog.linkedOnly": "Show linked apps only",
   "catalog.connected": "Connected",
   "catalog.token": "Access token",
   "catalog.tokenStored": "Stored on your server and never shown again.",

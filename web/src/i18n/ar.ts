@@ -2630,6 +2630,7 @@ export const ar: PartialDict = {
   "catalog.none": "لا يوجد تطبيق يطابق «{q}».",
   "catalog.add": "إضافة",
   "catalog.addName": "إضافة {name}",
+  "catalog.linkedOnly": "عرض التطبيقات المرتبطة فقط",
   "catalog.connected": "متصل",
   "catalog.token": "رمز الوصول",
   "catalog.tokenStored": "يُخزَّن على خادمك ولن يُعرض مرة أخرى أبدًا.",
