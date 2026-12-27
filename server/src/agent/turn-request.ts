@@ -27,6 +27,7 @@ type WorkTrigger =
       /** An independent end-check relaunch, fenced to the original conversation and review lease. */ endReview?: { lease: number; generation: number; anchor: number };
       /** Goal mode: a round of that goal (goals.ts); skipped if the goal was paused or stopped meanwhile. */ goalRound?: string;
       /** The background jobs this message reports the end of (jobs.ts); sent again later if the bot waits on the user. */ jobIds?: string[];
+      /** Internal scheduler only: proactive check-in, not another system report. */ checkin?: true;
       /** Usage caps (usagecaps.ts): no person started this (a check-in, mail to the bot, a bot's post or report). */ unattended?: boolean;
       /** Usage caps: a person asked for this just now (they pressed "Continue" on a cap's card). */ byPerson?: boolean;
       /** The end of a background task, to pass on to the owner (bgtasks.ts): what the bot then says is a reply to them. */ report?: boolean }

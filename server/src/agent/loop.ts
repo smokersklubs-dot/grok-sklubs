@@ -141,6 +141,8 @@ export interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  /** Scheduled check-in only: buffer messages to avoid posting empty reports. */
+  checkin?: boolean;
   workshop?: WorkshopScope;
   memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   cpuCommand?: ToolUseBlock;
@@ -421,7 +423,7 @@ function finishEngineTurn(bot: BotRecord, user: UserRecord, trigger: Trigger, tu
     const parent = bots.byId(bot.parentId);
     if (parent) deliverBotMessage(bot, parent, turn.lastText, turn.depth, turn.tainted);
   }
-  if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
+  if (trigger.kind === "system" && trigger.checkin && bot.primary) noteCheckinOutcome(user.id, turn.spoke || !!turn.waitsUser);
   if (turn.lastText && (trigger.kind === "routine" || trigger.kind === "system" || (trigger.kind === "user" && trigger.channel === "telegram"))) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
   pushOutcome(bot, user, trigger, turn.lastText); maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); // same completion gate as API
 }
@@ -479,6 +481,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
     modelRef,
     scheduledWork: trigger?.kind === "system" && !!trigger.scheduledTask,
+    checkin: trigger?.kind === "system" && trigger.checkin === true,
     builtin: builtinMap,
     remote: remoteMap,
     repeats: new Map(), spoke: false, lastText: "", tainted: false, hosts: new Set(), appUrls: new Set(), thread: 0,
@@ -777,7 +780,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       // The hop count travels with the report, so a bot and its helper cannot ping-pong forever.
       if (parent) { deliverBotMessage(bot, parent, checkHelperReport(bot.id, turn.lastText), turn.depth, turn.tainted); helperFinished(parent.id); } // L96: queued helpers move (askrules.ts)
     }
-    if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
+    if (trigger.kind === "system" && trigger.checkin && bot.primary) noteCheckinOutcome(user.id, turn.spoke || !!turn.waitsUser);
     // Replies to messages that came from a phone, and anything the bot says on its own initiative, go back out there.
     if (turn.lastText && !paused.get(botId) && (trigger.kind === "routine" || trigger.kind === "system" || turn.channel === "telegram")) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
     pushOutcome(bot, user, trigger, turn.lastText); postReceipt(turn); flagClaimsInReply(turn); turnOk = true; maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); if (!paused.get(botId)) maybeProposeSkill(bot, trigger, turn); // L84 (endcheck.ts), routinechecklist.ts
@@ -1016,14 +1019,14 @@ async function modelLoop(turn: Turn) {
       try {
         result = await call(); if (!freeRelay) answered(bot, turn.thread, loc, chain[at]); // back on the main model: one line (primaryrest.ts)
       } catch (err) {
-        if (turn.signal.aborted) { stream.finish(); throw err; }
+        if (turn.signal.aborted) { stream.finish(undefined, false); throw err; }
         // The user moved this message to the next model while this one had said nothing (watch.ts): on to it at once.
         const to = takeSwitch(bot.id);
         if (to) {
           stream.rollback(tr(loc, "The reply was interrupted. Trying again…"));
           const i = chain.indexOf(to, at + 1);
           const target = freeRelay ? nextFree() : at + 1;
-          if (target < 0) { stream.finish(); throw err; }
+          if (target < 0) { stream.finish(undefined, false); throw err; }
           takeBackup(i > at && (!freeRelay || modelAvailable(chain[i], turn.user.id)) ? i : target);
           attempt = 0;
           continue;
@@ -1050,7 +1053,7 @@ async function modelLoop(turn: Turn) {
         if (isHostedStop(err)) {
           const index = freeRelay ? freeIndex : at + 1;
           const next = chain[index];
-          if (!next || err.reason === "suspended") { stream.finish(); throw err; }
+          if (!next || err.reason === "suspended") { stream.finish(undefined, false); throw err; }
           takeBackup(index);
           attempt = 0;
           continue;
@@ -1080,7 +1083,7 @@ async function modelLoop(turn: Turn) {
         }
         // Out of tries, or an error another try would not fix: on to the next model in the chain, if any.
         const ni = freeRelay ? (largerAfterOverflow >= 0 ? largerAfterOverflow : freeIndex) : nextBackupIndex(chain, at, turn.user.id, turnHasImages(turn)), next = chain[ni];
-        if (!next) { stream.finish(); throw err; }
+        if (!next) { stream.finish(undefined, false); throw err; }
         const from = turn.modelRef, called = modelLabel(`${provider.id}:${model}`, turn.user.id); // the model really called: `from` may name one this server does not have
         takeBackup(ni);
         attempt = 0; overflowRetried = false;
@@ -1102,7 +1105,7 @@ async function modelLoop(turn: Turn) {
     history.append(bot.id, turn.generation, { role: "assistant", content: result.content }, turn.thread);
 
     if (requestingReport) {
-      const said = stream.finish(result.sources);
+      const said = stream.finish(result.sources, false);
       if (said) { turn.spoke = true; turn.lastText = said; }
       if (calls.length) closeCalls(turn, calls, "Only a text report was requested. This call did not run.");
       if (!said || calls.length || result.stopReason !== "end") {
@@ -1122,12 +1125,12 @@ async function modelLoop(turn: Turn) {
         history.append(bot.id, turn.generation, { role: "user", content: [text("[System: your reply was cut off by the output length limit. Continue exactly where it stopped — mid-sentence if need be — without repeating anything or starting over. If you were about to call a tool, call it now.]")] }, turn.thread);
         continue;
       }
-      const said = stream.finish(result.sources);
+      const said = stream.finish(result.sources, false);
       if (said) { turn.spoke = true; turn.lastText = said; }
       rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "The reply was cut off because it got too long. Ask me to continue.") });
       return;
     }
-    const said = stream.finish(result.sources);
+    const said = stream.finish(result.sources, result.stopReason === "end" && !calls.length);
     if (said) { turn.spoke = true; turn.lastText = said; }
 
     if (result.stopReason === "pause") continue;
@@ -1139,6 +1142,7 @@ async function modelLoop(turn: Turn) {
     if (!calls.length) {
       const extra = await drainSteering(bot, turn);
       if (extra.length) { history.append(bot.id, turn.generation, { role: "user", content: extra }, turn.thread); continue; }
+      if (stream.quietCheckin) return;
       const promised = promiseNudge(turn, said) ?? linkNudge(turn); if (promised) { history.append(bot.id, turn.generation, { role: "user", content: [text(promised)] }, turn.thread); continue; } // L21 (promises.ts)
       if (!said && turn.toolsRun && needsWorkReport(turn)) {
         if (step + 1 < config.maxSteps) {
