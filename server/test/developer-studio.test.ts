@@ -179,3 +179,33 @@ test("terminal native routes are mounted after auth and are private even when di
   assert.equal((await call("GET",`/bots/${bot}/jobs/j0123456789/output`,other)).status,404);
   assert.equal((await call("GET",`/bots/${bot}/jobs/j0123456789/output`)).status,404);
 });
+
+test("export policy applies to explicitly chosen roots and all descendants", async () => {
+  const exportPath = (name: string) => "/bots/" + bot + "/developer/export?path=" + encodeURIComponent(name);
+  for (const dir of [".git", ".ssh", ".env.d", "node_modules", "NODE_MODULES", ".editorconfig"]) {
+    mkdirSync(lib("policy-check/" + dir), { recursive: true });
+    writeFileSync(lib("policy-check/" + dir + "/fixture.txt"), "not a real credential");
+  }
+  writeFileSync(lib("policy-check/.gitignore"), "node_modules\n");
+  writeFileSync(lib("policy-check/hello.js"), "console.log('demo');");
+  for (const dir of [".git", ".ssh", ".env.d", "node_modules", "NODE_MODULES", ".editorconfig", "../policy-check/.git"]) {
+    const response = await call("GET", exportPath("policy-check/" + dir));
+    assert.equal(response.status, 400, dir + " cannot be exported by directly choosing it");
+    assert.equal(((await response.json()) as any).code, "path");
+  }
+  const ordinary = await call("GET", exportPath("policy-check"));
+  assert.equal(ordinary.status, 200);
+  assert.deepEqual([...unzip(Buffer.from(await ordinary.arrayBuffer())).keys()].sort(), [".gitignore", "hello.js"]);
+  assert.equal((await call("GET", exportPath("policy-check/.git"), other)).status, 404);
+});
+
+test("export rejects an archive whose Unix filename would become a traversal entry", { skip: process.platform === "win32" }, async () => {
+  mkdirSync(lib("unsafe-name"), { recursive: true });
+  const malicious = lib("unsafe-name/safe\\..\\..\\escape.txt");
+  writeFileSync(malicious, "fictitious file");
+  try {
+    const response = await call("GET", "/bots/" + bot + "/developer/export?path=unsafe-name");
+    assert.equal(response.status, 400);
+    assert.equal(((await response.json()) as any).code, "path");
+  } finally { rmSync(malicious); }
+});
