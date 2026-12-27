@@ -57,3 +57,23 @@ test("next best time is the next such slot, never in the past", () => {
   assert.equal(d.getHours(), 17);
   assert.equal(nextBestTime([], NOW), null);
 });
+
+test("two multi-network posts do not fabricate five measured publications",()=>{
+ const p=post(at(1,17),{likes:20});p.deliveries.push({...p.deliveries[0]},{...p.deliveries[0]});
+ const q=post(at(2,9),{likes:6});q.deliveries.push({...q.deliveries[0]});
+ const r=bestSlots([p,q],NOW);assert.equal(r.measured,2);assert.equal(r.enough,false);assert.deepEqual(r.slots,[]);
+});
+
+test("one publication is one sample, independent of platform count and retry time",()=>{
+ const strong=post(at(1,17),{likes:60});strong.deliveries.push({status:"published",publishedAt:at(1,17)+5*60000,metrics:{likes:40}},{status:"published",publishedAt:at(1,20),metrics:{likes:1000}});
+ const rest=Array.from({length:MIN_MEASURED-1},(_,i)=>post(at(i+2,9),{likes:10}));
+ const r=bestSlots([strong,...rest],NOW);assert.equal(r.measured,MIN_MEASURED);assert.equal(r.enough,true);
+ assert.deepEqual(r.slots,[{day:3,hour:17,score:50,count:1}]);
+ assert.equal(strong.deliveries.length,3,"per-network metrics remain unchanged");
+});
+
+test("duplicate post identifiers and missing metrics do not inflate sample count",()=>{
+ const p={...post(at(1,9),{likes:4}),id:"p"};
+ const empty={...post(at(2,9),null),id:"q"};empty.deliveries.push({status:"failed",publishedAt:at(2,9),metrics:{likes:999}});
+ const r=bestSlots([p,{...p},empty],NOW);assert.equal(r.measured,1);assert.equal(r.enough,false);
+});
