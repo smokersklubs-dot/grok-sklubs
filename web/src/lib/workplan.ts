@@ -1,4 +1,5 @@
 import type { Row, RowBody } from "../types";
+import { isQuietChatReceipt } from "../../../server/src/clientshared/chatPresentation.ts";
 
 /**
  * The « A travaillé … · N étapes » chips of a conversation (Transcript.tsx), as plain functions so they can be tested
@@ -13,6 +14,8 @@ export function senderKey(b: MessageBody): string {
 
 export function shown(row: Row, running: boolean): boolean {
   const b = row.body;
+  // Filter before grouping/timing, not after a hidden row has created a visual divider.
+  if (isQuietChatReceipt(b)) return false;
   if (b.kind === "message" && !b.text.trim() && !b.streaming && !b.attachments?.length) return false;
   if (b.kind === "step" && running && b.status === "running") return false;
   return true;

@@ -102,14 +102,14 @@ export function summaryProblems(summary: string, sourceChars: number): string[] 
   return problems;
 }
 
-/** The visible line in the chat after a summary (L80): the owner sees it happened and where to read it. */
+/** The summary receipt (L80): the owner can inspect it in Memory; automatic maintenance does not interrupt the conversation. */
 const summaryLine = (locale: string | undefined, n: number) =>
   tr(locale, "I summarised the start of our conversation ({n} messages) to keep the gist without the bulk. Nothing is lost: read the summary in my settings, Memory tab, \"See the summary\".", { n });
 
 /**
  * When the conversation outgrows its budget, everything except the last few exchanges is replaced by
- * a dense summary. Runs only between turns, never while tool calls are open. The visible chat is untouched, but for
- * one short line saying it happened. Before summarising, a quiet learning pass notes what matters from the user's own
+ * a dense summary. Runs only between turns, never while tool calls are open. Explicit owner compaction gets a notice;
+ * automatic successful maintenance leaves only a quiet progress receipt. Before summarising, a quiet learning pass notes what matters from the user's own
  * words (L80, « note ce qui compte » — the same rules as the learning: never from the bot's replies or outside content).
  */
 export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thread?: number; instruction?: string } = {}): Promise<{ before: number; after: number; changed: boolean }> {
@@ -158,7 +158,10 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   history.replace(bot.id, bot.generation, next, thread);
   q.run("INSERT INTO compactions (bot_id, generation, at, before_items, after_items) VALUES (?, ?, ?, ?, ?)", bot.id, bot.generation, now(), all.length, next.length);
   summaries.add(bot.id, bot.generation, all.length, next.length, summary, flushed);
-  rows.append(bot, { kind: "notice", tone: "info", text: summaryLine(users.localeOf(bot.userId), older.length) }, thread);
+  const receipt = summaryLine(users.localeOf(bot.userId), older.length);
+  // Only a user-requested compaction needs a visible acknowledgement. Background/between-turn success is technical
+  // maintenance; the saved summary remains available in settings, and errors/approvals elsewhere are unaffected.
+  rows.append(bot, force ? { kind: "notice", tone: "info", text: receipt } : { kind: "event", event: "progress", quiet: true, text: receipt }, thread);
   return { before: all.length, after: next.length, changed: true };
 }
 

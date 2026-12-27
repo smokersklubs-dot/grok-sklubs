@@ -457,7 +457,7 @@ export function fireCheckin(userId: string, quietStreak: number) {
   const ran = routines.ranSince(userId, now() - 12 * 3600_000);
   const others = all.filter((b) => b.kind === "agent" && b.id !== primary.id);
   enqueue(primary.id, {
-    kind: "system", unattended: true,
+    kind: "system", unattended: true, checkin: true,
     text: [
       "This is a scheduled check-in: the user did not ask for anything. Look at what is going on — connected apps such as calendar and mail if you have them, what you remember, what the other bots are doing.",
       "If there is something genuinely useful to raise (a decision the user owes, something that changed, today's schedule, a result that came in), send ONE short message. If not, call stay_quiet.",
