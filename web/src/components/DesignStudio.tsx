@@ -9,7 +9,7 @@ import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
 import { ImageCropControls } from "./ImageCropControls";
 import { cropPixels, ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
-import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
+import { buildPdf, dataUrlBytes, jpegSize, PRINT_FORMATS, DEFAULT_PRINT_OPTIONS, type PrintOptions } from "../lib/creative-graphics/pdf";
 import { createDesignApi, emptyBrand, type AiStatus, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
 import { DesignBrand, DesignExport, DesignGenerate, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
 import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
@@ -20,7 +20,7 @@ import "./DesignStudio.css";
 
 const PALETTE = ["--bot-bleu-nuit", "--bot-violet", "--bot-rose", "--bot-orange", "--bot-jaune-soleil", "--bot-emeraude", "--bot-turquoise", "--bot-blanc-perle", "--bot-charbon"];
 const NAMES: Record<string, string> = { "--bot-bleu-nuit": "cvx.color.bleu_nuit", "--bot-violet": "cvx.color.violet", "--bot-rose": "cvx.color.rose", "--bot-orange": "cvx.color.orange", "--bot-jaune-soleil": "cvx.color.jaune_soleil", "--bot-emeraude": "cvx.color.emeraude", "--bot-turquoise": "cvx.color.turquoise", "--bot-blanc-perle": "cvx.color.blanc_perle", "--bot-charbon": "cvx.color.charbon" };
-const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350]];
+const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350], ...PRINT_FORMATS.map(p=>[p.name,p.width,p.height] as [string,number,number])];
 const Ic = ({ d, fill }: { d: string; fill?: boolean }) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const ICON = { text: "M5 6V4h14v2M12 4v16M9 20h6", rect: "M4 6h16v12H4z", ellipse: "M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z", spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01", undo: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3", redo: "M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z", eyeoff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0112 6c6 0 10 6 10 6a17 17 0 01-3.2 3.7M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6c1.6 0 3-.4 4.3-1", lock: "M6 11h12v9H6zM8 11V8a4 4 0 118 0v3", unlock: "M6 11h12v9H6zM8 11V8a4 4 0 017.5-2", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", download: "M12 4v11M7 11l5 5 5-5M5 20h14", open: "M4 8V5h6l2 2h8v12H4z", code: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" };
 const ERR: [RegExp, string][] = [[/layer bounds/, "cvx.err.bounds"], [/layer transform/, "cvx.err.transform"], [/image source/, "cvx.err.image"], [/too many layers/i, "cvx.err.layers"], [/schema/, "cvx.err.schema"], [/too large/, "cvx.err.large"], [/page size/, "cvx.err.page"], [/JSON|Unexpected|token/i, "cvx.err.json"], [/conflict/, "cvx.err.conflict"]];
@@ -165,9 +165,9 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const settle = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   const waitImages=async()=>{const until=performance.now()+10_000;while(true){const st=stageRef.current;if(st&&getPage(hr.current.present,pgR.current).layers.every(l=>l.type!=="image"||!l.visible||!!(st.findOne("#"+l.id) as Konva.Image|undefined)?.image())){st.draw();return}if(performance.now()>until)throw new Error(t("cvx.err.image"));await settle();}};
   /** The page on screen at its real size (the stage is only scaled to fit the window). The selection handles are not drawn. */
-  const shot = (mime: "image/png" | "image/jpeg") => {
+  const shot = (mime: "image/png" | "image/jpeg",quality=0.92) => {
     const st = stageRef.current!, tr = trRef.current;
-    try { tr?.hide(); return st.toDataURL({ pixelRatio: 1 / st.scaleX(), mimeType: mime, quality: 0.92 }); } finally { tr?.show(); }
+    try { tr?.hide(); return st.toDataURL({ pixelRatio: 1 / st.scaleX(), mimeType: mime, quality }); } finally { tr?.show(); }
   };
   /** Draws every layer as it looks `ms` after the start of the animation (null = at rest). Imperative on purpose: no React render per frame. */
   const paintAt = (ms: number | null) => {
@@ -207,17 +207,17 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     if (!chunks.length) throw new Error(t("cvx.err.video"));
     downloadBlob(new Blob(chunks, { type: "video/webm" }), fileBase() + ".webm");
   };
-  const doExport = async (kind: ExportKind, scope: "page" | "all") => {
+  const doExport = async (kind: ExportKind, scope: "page" | "all",print:PrintOptions=DEFAULT_PRINT_OPTIONS) => {
     setBusy(true); setSel(null); setError(""); const keep = pgR.current, exportDoc=hr.current.present;
     try {
       if (kind === "json") { exportJson(); return; }
       if (kind === "webm") { await waitImages();if(hr.current.present!==exportDoc)throw Error(t("cvx.err.conflict"));await exportWebm(); return; }
       const idxs = scope === "all" ? Array.from({ length: pageCount(hr.current.present) }, (_, i) => i) : [keep];
       const mime = kind === "png" ? "image/png" : "image/jpeg", shots: { url: string; n: number }[] = [];
-      for (const i of idxs) { setPg(i); await settle(); await waitImages(); if(hr.current.present!==exportDoc)throw Error(t("cvx.err.conflict")); shots.push({ url: shot(mime), n: i + 1 }); }
+      for (const i of idxs) { setPg(i); await settle(); await waitImages(); if(hr.current.present!==exportDoc)throw Error(t("cvx.err.conflict")); shots.push({ url: shot(mime,kind==="pdf"?0.98:0.92), n: i + 1 }); }
       if (kind === "pdf") {
-        const pages = shots.map((x) => { const jpeg = dataUrlBytes(x.url); return { jpeg, ...jpegSize(jpeg) }; });
-        downloadBlob(new Blob([buildPdf(pages) as BlobPart], { type: "application/pdf" }), fileBase() + ".pdf");
+        const pages = shots.map((x) => { const jpeg=dataUrlBytes(x.url), raster=jpegSize(jpeg), expected=getPage(exportDoc,x.n-1);if(raster.width!==expected.width||raster.height!==expected.height)throw Error(t("cvx.err.image"));return {jpeg,...raster}; });
+        downloadBlob(new Blob([buildPdf(pages,print) as BlobPart], { type: "application/pdf" }), fileBase() + ".pdf");
       } else shots.forEach((x) => download(x.url, shots.length > 1 ? `${fileBase()}-${x.n}.${kind}` : `${fileBase()}.${kind}`));
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setPg(keep); await settle(); setBusy(false); }
@@ -318,7 +318,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
           <button className="btn" onClick={() => { sync.fresh(); setScreen("editor"); }}><Ic d={ICON.plus} />{t("cvx.new")}</button>
           {sync.currentId && <button className={`btn ${armed ? "is-armed" : "btn-ghost-danger compact"}`} title={t("cvx.deleteThisDesign")} onClick={() => { if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); } else { setArmed(false); void sync.remove(); } }}><Ic d={ICON.trash} />{armed ? t("cvx.confirmDelete") : <span className="lbl">{t("cvx.delete")}</span>}</button>}
           <select className="ds-format" aria-label={t("cvx.pageFormat")} value={`${P.width}x${P.height}`} onChange={(e) => { const [w, hh] = e.target.value.split("x").map(Number); run(resizeMode === "page" ? { op: "page", width: w, height: hh } : { op: "resize", width: w, height: hh, mode: resizeMode }); setZoom(1); }}>
-            {FORMATS.map(([n, w, hh]) => <option key={n} value={`${w}x${hh}`}>{t(n as never)} · {w}×{hh}</option>)}
+            {FORMATS.map(([n, w, hh]) => <option key={n} value={`${w}x${hh}`}>{n.startsWith("cvx.")?t(n as never):n} · {w}×{hh}</option>)}
             {!FORMATS.some(([, w, hh]) => w === P.width && hh === P.height) && <option value={`${P.width}x${P.height}`}>{P.width}×{P.height}</option>}
           </select>
           <select className="ds-format" aria-label={t("cvx.resizeMode")} title={t("cvx.resizeModeHint")} value={resizeMode} onChange={(e) => setResizeMode(e.target.value as ResizeMode | "page")}>
@@ -356,7 +356,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
           onUser={(id) => void sync.copy(id, "design").then(async (n) => { if (n) { await sync.open(n); setScreen("editor"); } })} onRemoveTemplate={(id) => void sync.removeById(id)} />}
         {screen === "generate" && <DesignGenerate status={ai} bots={myBots.map((b) => ({ id: b.id, name: b.name }))} onBack={() => setScreen("editor")} onGenerate={addAi} />}
         {screen === "brand" && <DesignBrand brand={brand} onError={setError} onSave={async (b) => { setBrand(await saveBrand(b)); }} />}
-        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
+        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} dimensions={Array.from({length:pageCount(doc)},(_,i)=>{const p=getPage(doc,i);return {width:p.width,height:p.height}})} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
         <div className="ds-body" hidden={screen !== "editor"}>
           <nav className="ds-rail" role="toolbar" aria-label={t("cvx.tools")}>
             {tool("text", t("cvx.text"), addText)}

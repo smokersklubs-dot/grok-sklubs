@@ -5,6 +5,7 @@
 //   cd web && node --experimental-strip-types --no-warnings --test scripts/design-studio-phone.test.mjs
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mustRun } from "./require-env.mjs";
@@ -194,4 +195,23 @@ test("portable Canvix layers remain editable, selected replacement and true alph
     assert.deepEqual(pixels,[[255,0,0,255],[255,255,255,255],[0,255,0,255]]);
     await page.reload();await page.locator(".ds-canvas canvas").first().waitFor();d=await doc();assert.equal(d.layers[0].mask,assets.matte);assert.equal(d.layers[2].text,"Texte");assert.deepEqual(errors,[]);
   }finally{await ctx.close();}
+});
+
+test("Canvix PDF uses explicit 300 dpi and existing 3mm bleed without changing pixels", {skip,timeout:120_000},async()=>{
+ const {page,ctx,errors}=await open(1280,800,false);
+ try{
+   await page.getByLabel("Format de la page").selectOption("2551x3579");
+   await page.locator(".ds-tool",{hasText:"Rectangle"}).click();
+   await page.locator(".ds-nav").getByRole("button",{name:"Télécharger",exact:true}).click();
+   await page.getByRole("radio",{name:/PDF/}).click();
+   const opts=page.locator('[data-testid="pdf-print-options"]');
+   assert.equal(await opts.getByLabel("Résolution d’impression (dpi)",{exact:true}).inputValue(),"300");
+   assert.equal(await opts.getByLabel("Fond perdu déjà dessiné (par côté)",{exact:true}).inputValue(),"3");
+   const [download]=await Promise.all([page.waitForEvent("download",{timeout:30000}),page.locator('[data-testid="design-export"]').getByRole("button",{name:"Télécharger",exact:true}).click()]);
+   const pdf=readFileSync(await download.path()).toString("latin1");
+   assert.match(pdf,/\/MediaBox \[0 0 612\.24 858\.96\]/);assert.match(pdf,/\/BleedBox \[0 0 612\.24 858\.96\]/);
+   assert.match(pdf,/\/TrimBox \[8\.5039 8\.5039 603\.7361 850\.4561\]/);
+   assert.match(pdf,/\/Width 2551 \/Height 3579 \/ColorSpace \/DeviceRGB/);
+   assert.deepEqual(errors,[]);
+ }finally{await ctx.close()}
 });
