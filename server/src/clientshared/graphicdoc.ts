@@ -1,3 +1,5 @@
+import { assertTextTypography, resizeTextTypography, type TextTypography } from "./graphictypography.ts";
+export * from "./graphictypography.ts";
 // Native SKLUBS graphic document, schema v1. Pure functions, no DOM: usable by the editor and by bots.
 export const DOC_SCHEMA = "sklubs.graphic.v1";
 export type LayerType = "text" | "rect" | "ellipse" | "image";
@@ -19,8 +21,33 @@ export function cropPixels(c: ImageCrop | undefined, width: number, height: numb
   return { x: width * crop.left / 100, y: height * crop.top / 100,
     width: width * (100 - crop.left - crop.right) / 100, height: height * (100 - crop.top - crop.bottom) / 100 };
 }
+export const BLEND_MODES = ["source-over", "multiply", "screen", "overlay", "darken", "lighten"] as const;
+export type BlendMode = (typeof BLEND_MODES)[number];
+export interface LinearGradient { angle: number; stops: { offset: number; color: string }[] }
+export const validGroupId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,64}$/.test(v);
+export function assertGradient(g: LinearGradient): void {
+  if (!g || typeof g !== "object" || Object.keys(g).length !== 2 ||
+      !num(g.angle,-360,360) || !Array.isArray(g.stops) || g.stops.length < 2 || g.stops.length > 8)
+    throw Error("Invalid linear gradient");
+  let previous = -1;
+  for (const stop of g.stops) {
+    if (!stop || typeof stop !== "object" || Object.keys(stop).length !== 2 ||
+        !num(stop.offset,0,1) || stop.offset <= previous || typeof stop.color !== "string" ||
+        !/^(?:#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|var\(--[a-z0-9-]+\))$/i.test(stop.color))
+      throw Error("Invalid gradient stop");
+    previous = stop.offset;
+  }
+  if (g.stops[0].offset !== 0 || g.stops[g.stops.length-1].offset !== 1) throw Error("Gradient must span 0 to 1");
+}
 export interface Layer {
   id: string; type: LayerType; name: string;
+  /** A flat, page-local selection group; no reparenting, geometry or z-order changes. */
+  groupId?: string;
+  /** Optional advanced typography; absent on legacy designs and prohibited on non-text layers. */
+  typography?: TextTypography;
+  /** Optional linear colour fill on a shape. Existing solid fill remains the fallback. */
+  gradient?: LinearGradient;
+  blendMode?: BlendMode;
   x: number; y: number; width: number; height: number; rotation: number; opacity: number;
   visible: boolean; locked: boolean;
   fill?: string; text?: string; fontSize?: number; src?: string;
@@ -63,11 +90,18 @@ export function assertLayer(l: Layer): void {
   if (!num(l.rotation, -360, 360) || !num(l.opacity, 0, 1)) throw Error("Invalid layer transform");
   if (typeof l.visible !== "boolean" || typeof l.locked !== "boolean") throw Error("Invalid layer flags");
   if (l.fill !== undefined && !color(l.fill)) throw Error("Invalid fill");
+  if (l.groupId !== undefined && !validGroupId(l.groupId)) throw Error("Invalid group id");
+  if (l.gradient !== undefined) {
+    if (l.type !== "rect" && l.type !== "ellipse") throw Error("Gradient requires a shape");
+    assertGradient(l.gradient);
+  }
+  if (l.blendMode !== undefined && !(BLEND_MODES as readonly string[]).includes(l.blendMode)) throw Error("Invalid blend mode");
   if (l.type === "text" && (typeof l.text !== "string" || l.text.length > 5000 || !num(l.fontSize, 4, 1000))) throw Error("Invalid text layer");
   if (l.type === "image" && !safeSrc(l.src)) throw Error("Invalid image source");
   if (l.crop !== undefined) { if (l.type !== "image") throw Error("Invalid image crop"); assertImageCrop(l.crop); }
   if (l.mask !== undefined && (l.type!=="image" || !safeSrc(l.mask) || !/^data:image\/(png|webp);/i.test(l.mask))) throw Error("Invalid image mask");
   if (l.fontFamily !== undefined && !(FONTS as readonly string[]).includes(l.fontFamily)) throw Error("Invalid font");
+  if (l.typography !== undefined) { if (l.type !== "text") throw Error("Invalid text typography"); assertTextTypography(l.typography); }
   if (l.shadow !== undefined && !(l.shadow && num(l.shadow.x, -500, 500) && num(l.shadow.y, -500, 500) && num(l.shadow.blur, 0, 200) && color(l.shadow.color))) throw Error("Invalid effect");
   if (l.blur !== undefined && !num(l.blur, 0, 100)) throw Error("Invalid effect");
   if (l.anim !== undefined && !(l.anim && (ANIM_KINDS as readonly string[]).includes(l.anim.kind) && num(l.anim.ms, 100, 5000) && num(l.anim.delay, 0, 10000))) throw Error("Invalid animation");
@@ -115,7 +149,7 @@ export const serializeDoc = (d: GraphicDoc) => { assertDoc(d); return JSON.strin
 // Commands: immutable, validated, bump revision. `base` = optimistic version check for bots/concurrent editors.
 export type Cmd =
   | { op: "add"; layer: Layer; page?: number }
-  | { op: "update"; id: string; patch: Partial<Omit<Layer, "id" | "type" | "crop">>; page?: number }
+  | { op: "update"; id: string; patch: Partial<Omit<Layer, "id" | "type" | "crop" | "groupId">>; page?: number }
   | { op: "cropImage"; id: string; crop: ImageCrop; page?: number }
   | { op: "remove"; id: string; page?: number }
   | { op: "move"; id: string; to: number; page?: number }
@@ -136,6 +170,7 @@ export function resizeLayers(layers: Layer[], from: { width: number; height: num
   return layers.map((l) => {
     const r: Layer = { ...l, x: round(ox + l.x * fx), y: round(oy + l.y * fy), width: Math.max(1, round(l.width * fx)), height: Math.max(1, round(l.height * fy)) };
     if (l.fontSize !== undefined) r.fontSize = Math.max(4, Math.min(1000, round(l.fontSize * s)));
+    if (l.typography !== undefined) r.typography = resizeTextTypography(l.typography, s);
     if (l.shadow) r.shadow = { ...l.shadow, x: round(l.shadow.x * s), y: round(l.shadow.y * s), blur: Math.min(200, round(l.shadow.blur * s)) };
     if (l.blur !== undefined) r.blur = Math.min(100, round(l.blur * s));
     return r;
@@ -170,8 +205,11 @@ export function apply(d: GraphicDoc, cmd: Cmd, base?: number): GraphicDoc {
     const pi = cmd.page ?? 0, pg = getPage(d, pi);
     const find = (id: string) => { const i = pg.layers.findIndex((l) => l.id === id); if (i < 0) throw Error("Unknown layer"); return i; };
     let layers = pg.layers, np: Page = pg;
-    if (cmd.op === "add") layers = [...layers, cmd.layer];
-    else if (cmd.op === "update") { if ("crop" in cmd.patch) throw Error("Use cropImage to change the image crop"); const i = find(cmd.id); layers = layers.map((l, k) => (k === i ? { ...l, ...cmd.patch } as Layer : l)); }
+    if (cmd.op === "add") {
+      if (cmd.layer.groupId !== undefined) throw Error("Use the group composition operation");
+      layers = [...layers, cmd.layer];
+    }
+    else if (cmd.op === "update") { if ("crop" in cmd.patch) throw Error("Use cropImage to change the image crop"); if ("groupId" in cmd.patch) throw Error("Use the group composition operation"); const i = find(cmd.id); layers = layers.map((l, k) => (k === i ? { ...l, ...cmd.patch } as Layer : l)); }
     else if (cmd.op === "cropImage") {
       const i = find(cmd.id), l = layers[i];
       if (l.type !== "image") throw Error("Crop requires an image layer");

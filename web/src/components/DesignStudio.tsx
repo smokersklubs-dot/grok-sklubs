@@ -3,12 +3,15 @@ import { Stage, Layer as KLayer, Rect, Ellipse, Text, Image as KImage, Transform
 import Konva from "konva";
 import { useT, useLocale } from "../i18n";
 import { importLayerManifest, LAYER_MANIFEST, rasterHeader } from "../lib/creative-graphics/layer-manifest";
-import { decodeImage, maskedImage } from "../lib/creative-graphics/alpha-matte";
+import { cutoutToAlphaMatte, decodeImage, maskedImage } from "../lib/creative-graphics/alpha-matte";
 import { Modal } from "./ui";
 import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
 import { ImageCropControls } from "./ImageCropControls";
-import { cropPixels, ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
+import { TypographyControls } from "./TypographyControls";
+import { CompositionControls, GradientBlendControls } from "./CompositionControls";
+import { composeLayers, groupLayers, ungroupLayers, expandGroupSelection, gradientPoints, visualBounds } from "../lib/creative-graphics/compose";
+import { konvaTypography, cropPixels, MAX_JSON, ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize, PRINT_FORMATS, DEFAULT_PRINT_OPTIONS, type PrintOptions } from "../lib/creative-graphics/pdf";
 import { createDesignApi, emptyBrand, type AiStatus, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
 import { DesignBrand, DesignExport, DesignGenerate, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
@@ -77,13 +80,25 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const sync = useDesignSync(doc, load, api, getThumb);
   const syncRef=useRef(sync);syncRef.current=sync;
   const active=useRef(true);useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
+  const [portraitConfigured,setPortraitConfigured]=useState(false),[portraitBusy,setPortraitBusy]=useState(false);
+  const portraitLock=useRef(false), [portraitPreview,setPortraitPreview]=useState<{doc:GraphicDoc;design:string;version:number;page:number;layerId:string;source:string;mask:string;preview:string;mode:"portrait"|"object"}|null>(null);
+  const [objectConfigured,setObjectConfigured]=useState(false),[objectTarget,setObjectTarget]=useState<{doc:GraphicDoc;layerId:string;source:string;page:number}|null>(null),[objectBox,setObjectBox]=useState<[number,number,number,number]|null>(null);
+  const objectStart=useRef<{x:number;y:number}|null>(null);
+  const objectText=locale==="fr"?{title:"Détourer un objet (local)",hint:"Trace un rectangle autour de l’objet entier sur l’image d’origine.",preview:"Aperçu de l’objet : valide pour appliquer.",unavailable:"Le moteur objet local n’est pas disponible.",go:"Calculer le détourage"}:locale==="zh"?{title:"本地物体抠图",hint:"在原图上框选整个物体。",preview:"确认预览后才应用抠图。",unavailable:"本地物体分割服务不可用。",go:"计算抠图"}:{title:"Cut out object (local)",hint:"Draw a box around the entire object on the original image.",preview:"Review the object before applying.",unavailable:"The local object model is unavailable.",go:"Compute cutout"};
+  const portraitText=locale==="fr"?{title:"Détourer un portrait (local)",unavailable:"Le moteur portrait local n’est pas disponible.",save:"Enregistre cette version avant de détourer.",preview:"Aperçu du portrait : valide pour appliquer le détourage.",apply:"Appliquer le détourage",error:"Détourage indisponible ou image modifiée. Aucun calque n’a changé."}:locale==="zh"?{title:"本地人像抠图",unavailable:"本地人像分割服务不可用。",save:"请先保存当前版本。",preview:"确认预览后才应用抠图。",apply:"应用抠图",error:"抠图失败或图片已更改。没有修改图层。"}:{title:"Cut out portrait (local)",unavailable:"The local portrait model is unavailable.",save:"Save this version before cutting out.",preview:"Review the portrait before applying.",apply:"Apply cutout",error:"Cutout unavailable or image changed. No layer was modified."};
+  useEffect(()=>{let live=true;void api<{configured:boolean;mode:string}>("GET","/designs/portrait-cutout/status").then(r=>{if(live)setPortraitConfigured(r.configured===true&&r.mode==="portrait")},()=>{if(live)setPortraitConfigured(false)});void api<{configured:boolean;mode:string}>("GET","/designs/object-cutout/status").then(r=>{if(live)setObjectConfigured(r.configured===true&&r.mode==="object")},()=>{if(live)setObjectConfigured(false)});return()=>{live=false}},[api]);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
   const info = sync.list.find((d) => d.id === sync.currentId);
   const granted = info?.bots ?? [];
   const botName = (id: string) => botMap[id]?.name ?? t("cvx.aCompanion");
   const [armed, setArmed] = useState(false);
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setPrimary] = useState<string | null>(null), [selectedIds,setSelectedIds]=useState<string[]>([]);
+  const selection=useRef<string[]>([]);
+  const setSel=useCallback((id:string|null)=>{selection.current=id?[id]:[];setSelectedIds(selection.current);setPrimary(id)},[]);
+  const choose=(id:string,additive=false)=>{try{const group=expandGroupSelection(hr.current.present,pgR.current,[id]);const old=selection.current;const next=additive?(group.every(v=>old.includes(v))?old.filter(v=>!group.includes(v)):[...new Set([...old,...group])]):group;selection.current=next;setSelectedIds(next);setPrimary(next.includes(id)?id:next[0]??null)}catch{setSel(id)}};
+  const groupDrag=useRef<{doc:GraphicDoc;page:number;ids:string[];lead:string}|null>(null);
+  useEffect(()=>{const ids=selection.current.filter(id=>P.layers.some(l=>l.id===id));if(ids.length!==selection.current.length){selection.current=ids;setSelectedIds(ids);setPrimary(v=>v&&ids.includes(v)?v:ids[0]??null)}},[P.layers]);
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
   const [error, setError] = useState("");
   const [zoneCount, setZoneCount] = useState(5), [magicBusy, setMagicBusy] = useState(false);
@@ -104,22 +119,24 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const run = useCallback((cmd: Cmd) => {
     try {
       const scoped = ["add", "update", "remove", "move", "page", "resize", "cropImage"].includes(cmd.op) && (cmd as { page?: number }).page === undefined ? ({ ...cmd, page: pgR.current } as Cmd) : cmd;
-      const next = commit(hr.current, apply(hr.current.present, scoped)); hr.current = next; setH(next); setError("");
+      const candidate=apply(hr.current.present,scoped);
+      if((scoped.op==="update"&&(scoped.patch.src!==undefined||scoped.patch.mask!==undefined))||(scoped.op==="add"&&scoped.layer.type==="image"))if(serializeDoc(candidate).length>MAX_JSON)throw Error("Document too large");
+      const next = commit(hr.current, candidate); hr.current = next; setH(next); setError("");
     }
     catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 5000); return () => clearTimeout(t); }, [note]);
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(""), 7000); return () => clearTimeout(t); }, [error]);
   useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(draftKey, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc, draftKey]);
-  useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !P.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
+  useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && selectedIds.length===1 && !P.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc, selectedIds]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input,textarea,select") || screen !== "editor") return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); setH((p) => (e.shiftKey ? redo(p) : undo(p))); }
-      else if (e.key === "Delete" || e.key === "Backspace") { if (sel) { run({ op: "remove", id: sel }); setSel(null); } }
+      else if (e.key === "Delete" || e.key === "Backspace") { if (sel && selectedIds.length===1 && !P.layers.find(l=>l.id===sel)?.locked) { run({ op: "remove", id: sel }); setSel(null); } }
     };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
-  }, [sel, run, screen]);
+  }, [sel, run, screen, selectedIds, P.layers, setSel]);
 
   const base = { visible: true, locked: false, rotation: 0, opacity: 1, provenance: { source: "manual" as const } };
   const add = (layer: Layer) => { run({ op: "add", layer }); setSel(layer.id); };
@@ -140,6 +157,30 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
       const current=getPage(hr.current.present,page).layers.find(l=>l.id===id);if(!current||current.locked)return;
       run({op:"update",id,page,patch:matte?{mask:source}:{src:source,mask:undefined,provenance:{source:"import"}}});
     }catch{if(active.current)setError(t("cvx.err.image"))}
+  };
+  const previewPortrait=async(layer:Layer,mode:"portrait"|"object"="portrait",box?:[number,number,number,number])=>{
+    const state=syncRef.current, design=state.currentId, version=state.version,page=pgR.current,start=hr.current.present;
+    if(!(mode==="portrait"?portraitConfigured:objectConfigured&&box)||portraitLock.current||layer.type!=="image"||layer.locked||!layer.visible||!layer.src)return;
+    if(!design||!state.canStartNew()){setError(portraitText.save);return}
+    const source=layer.src;
+    const valid=()=>active.current&&syncRef.current.currentId===design&&syncRef.current.version===version&&hr.current.present===start&&pgR.current===page&&getPage(start,page).layers.some(l=>l.id===layer.id&&l.src===source&&!l.locked&&l.visible);
+    portraitLock.current=true;setPortraitBusy(true);setPortraitPreview(null);setError("");
+    try{
+      const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(source)),sourceHash=Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("");
+      if(!valid())return;
+      const r=await api<{src:string;baseVersion:number;page:number;layerId:string;sourceHash:string;model:string}>("POST",`/designs/${encodeURIComponent(design)}/${mode}-cutout`,{baseVersion:version,page,layerId:layer.id,sourceHash,...(mode==="object"?{prompt:{box}}:{})});
+      if(!valid()||r.baseVersion!==version||r.page!==page||r.layerId!==layer.id||r.sourceHash!==sourceHash||r.model!==(mode==="portrait"?"modnet-portrait-v1":"sam2.1-hiera-tiny-point-box-v1"))throw Error("Cutout changed");
+      const mask=await cutoutToAlphaMatte(source,r.src);
+      if(!valid())throw Error("Cutout changed");
+      const candidate=apply(start,{op:"update",id:layer.id,page,patch:{mask}});if(serializeDoc(candidate).length>MAX_JSON)throw Error("Document too large");
+      setPortraitPreview({doc:start,design,version,page,layerId:layer.id,source,mask,preview:r.src,mode});
+    }catch{if(active.current)setError(portraitText.error)}
+    finally{portraitLock.current=false;if(active.current)setPortraitBusy(false)}
+  };
+  const applyPortrait=()=>{const p=portraitPreview;if(!p)return;setPortraitPreview(null);
+    const current=syncRef.current;
+    if(!active.current||current.currentId!==p.design||current.version!==p.version||hr.current.present!==p.doc||pgR.current!==p.page||!getPage(p.doc,p.page).layers.some(l=>l.id===p.layerId&&l.src===p.source&&!l.locked&&l.visible)){setError(portraitText.error);return}
+    run({op:"update",id:p.layerId,page:p.page,patch:{mask:p.mask}});
   };
   /** Magic Layers: the selected image becomes one image layer per colour zone, in ONE undo step, at the same place. */
   const magic = async (l: Layer) => {
@@ -242,16 +283,34 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
 
   const layers = useMemo(() => [...P.layers].reverse(), [P.layers]);
   const cur = P.layers.find((l) => l.id === sel);
+  const selectedLayers=P.layers.filter(l=>selectedIds.includes(l.id));
+  const units=new Set(selectedLayers.map(l=>l.groupId?"g:"+l.groupId:"l:"+l.id)).size;
+  const selectionBlocked=busy||playing||selectedLayers.some(l=>l.locked||!l.visible);
+  const applyComposition=(fn:(d:GraphicDoc,page:number,ids:string[])=>GraphicDoc)=>{try{const H=hr.current;const n=fn(H.present,pgR.current,selection.current);if(n!==H.present){const h2=commit(H,n);hr.current=h2;setH(h2)}setError("")}catch(e){setError((e as Error).message)}};
   const onDragMove = (l: Layer) => (e: Konva.KonvaEventObject<DragEvent>) => {
-    const n = e.target, mv = { x: n.x(), y: n.y(), width: l.width, height: l.height };
+    const n = e.target, drag=groupDrag.current;
+    if(drag&&drag.lead===l.id&&drag.doc===hr.current.present){
+      const pg=getPage(drag.doc,drag.page), selected=pg.layers.filter(v=>drag.ids.includes(v.id)), bounds=selected.map(visualBounds), left=Math.min(...bounds.map(b=>b.left)),top=Math.min(...bounds.map(b=>b.top)),right=Math.max(...bounds.map(b=>b.right)),bottom=Math.max(...bounds.map(b=>b.bottom));
+      let dx=n.x()-l.x,dy=n.y()-l.y;
+      try{const others=pg.layers.filter(v=>v.visible&&!drag.ids.includes(v.id)).map(v=>{const b=visualBounds(v);return {x:b.left,y:b.top,width:b.right-b.left,height:b.bottom-b.top}});const snap=snapGraphic({x:left+dx,y:top+dy,width:right-left,height:bottom-top},others,pg);dx+=snap.dx;dy+=snap.dy;setGuides(snap.guides)}catch{setGuides([])}
+      for(const item of selected){const node=stageRef.current?.findOne("#"+item.id);if(node){node.position({x:item.x+dx,y:item.y+dy})}}
+      return;
+    }
+    const mv = { x: n.x(), y: n.y(), width: l.width, height: l.height };
     const r = snapGraphic(mv, P.layers.filter((o) => o.id !== l.id && o.visible).map((o) => ({ x: o.x, y: o.y, width: o.width, height: o.height })), P);
     n.x(mv.x + r.dx); n.y(mv.y + r.dy); setGuides(r.guides);
   };
+  const shapeStyle=(l:Layer)=>{if(!l.gradient)return {fill:css(l.fill)};const d=gradientPoints(l,l.gradient,css);return {fill:css(l.fill),fillPriority:"linear-gradient" as const,fillLinearGradientStartPoint:d.start,fillLinearGradientEndPoint:d.end,fillLinearGradientColorStops:d.colorStops}};
   const common = (l: Layer) => ({
-    id: l.id, x: l.x, y: l.y, rotation: l.rotation, opacity: l.opacity, visible: l.visible, draggable: !l.locked && !playing,
+    id: l.id, x: l.x, y: l.y, rotation: l.rotation, opacity: l.opacity, visible: l.visible, globalCompositeOperation:l.blendMode??"source-over" as const, draggable: !l.locked && !playing && !(l.groupId&&P.layers.some(v=>v.groupId===l.groupId&&(v.locked||!v.visible))) && !(selectedIds.includes(l.id)&&selectionBlocked),
     shadowEnabled: !!l.shadow, shadowColor: l.shadow ? css(l.shadow.color) : undefined, shadowOffsetX: l.shadow?.x ?? 0, shadowOffsetY: l.shadow?.y ?? 0, shadowBlur: l.shadow?.blur ?? 0,
-    onMouseDown: () => setSel(l.id), onTap: () => setSel(l.id), onDragMove: onDragMove(l),
-    onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => { setGuides([]); run({ op: "update", id: l.id, patch: { x: Math.round(e.target.x()), y: Math.round(e.target.y()) } }); },
+    onMouseDown: (e:Konva.KonvaEventObject<MouseEvent>)=>{const add=!!(e.evt.shiftKey||e.evt.ctrlKey||e.evt.metaKey);if(add||selection.current.length<2||!selection.current.includes(l.id))choose(l.id,add)}, onTap:()=>{if(selection.current.length<2||!selection.current.includes(l.id))choose(l.id)},
+    onDragStart:()=>{const ids=selection.current.includes(l.id)?selection.current:[l.id];try{const expanded=expandGroupSelection(hr.current.present,pgR.current,ids);groupDrag.current=expanded.length>1?{doc:hr.current.present,page:pgR.current,ids:expanded,lead:l.id}:null}catch{groupDrag.current=null}},
+    onDragMove:onDragMove(l),
+    onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => { setGuides([]);const drag=groupDrag.current;groupDrag.current=null;
+      if(drag&&drag.lead===l.id){try{if(drag.doc!==hr.current.present||drag.page!==pgR.current)throw Error("Design changed");const n=composeLayers(drag.doc,drag.page,drag.ids,{kind:"translate",dx:e.target.x()-l.x,dy:e.target.y()-l.y});if(n!==drag.doc){const h2=commit(hr.current,n);hr.current=h2;setH(h2)}}catch(error){for(const item of getPage(hr.current.present,pgR.current).layers){const node=stageRef.current?.findOne("#"+item.id);node?.position({x:item.x,y:item.y})}setError((error as Error).message)}return}
+      run({ op:"update",id:l.id,patch:{x:Math.round(e.target.x()),y:Math.round(e.target.y())} });
+    },
     onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
       const n = e.target; const sx = n.scaleX(), sy = n.scaleY(); n.scaleX(1); n.scaleY(1);
       run({ op: "update", id: l.id, patch: { x: Math.round(n.x()), y: Math.round(n.y()), width: Math.max(1, Math.round(l.width * sx)), height: Math.max(1, Math.round(l.height * sy)), rotation: Math.round(n.rotation()) } });
@@ -375,9 +434,9 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                   <Rect width={P.width} height={P.height} fill={css(P.background)} listening={false} />
                   {P.layers.map((l) => {
                     const c = common(l);
-                    if (l.type === "rect") return <Rect key={l.id} {...c} width={l.width} height={l.height} fill={css(l.fill)} />;
-                    if (l.type === "ellipse") return <Ellipse key={l.id} {...c} radiusX={l.width / 2} radiusY={l.height / 2} offsetX={-l.width / 2} offsetY={-l.height / 2} fill={css(l.fill)} />;
-                    if (l.type === "text") return <Text key={l.id} {...c} width={l.width} text={l.text} fontSize={l.fontSize} fontFamily={`${l.fontFamily ?? "Inter"}, system-ui, sans-serif`} fill={css(l.fill)} />;
+                    if (l.type === "rect") return <Rect key={l.id} {...c} width={l.width} height={l.height} {...shapeStyle(l)} />;
+                    if (l.type === "ellipse") return <Ellipse key={l.id} {...c} radiusX={l.width / 2} radiusY={l.height / 2} offsetX={-l.width / 2} offsetY={-l.height / 2} {...shapeStyle(l)} />;
+                    if (l.type === "text") return <Text key={l.id} {...c} width={l.width} text={l.text} fontSize={l.fontSize} fontFamily={`${l.fontFamily ?? "Inter"}, system-ui, sans-serif`} fill={css(l.fill)} {...konvaTypography(l.typography,l.height,css)} />;
                     return <PlacedImage key={l.id} layer={l} common={c} onError={()=>setError(t("cvx.err.image"))} />;
                   })}
                   <Transformer ref={trRef} rotateEnabled keepRatio={false} borderStroke={css("var(--bot-violet)")} anchorStroke={css("var(--bot-violet)")} anchorFill={css("var(--bot-blanc-perle)")} anchorSize={12} anchorCornerRadius={6} />
@@ -418,7 +477,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
           <aside className="ds-side" aria-label={t("cvx.layers")}>
             <div className="ds-tabs" role="group" aria-label={t("cvx.panel")}>
               <button aria-pressed={tab === "layers" || !cur} className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>{t("cvx.layers")} <em>{P.layers.length}</em></button>
-              <button aria-pressed={tab === "props" && !!cur} className={tab === "props" ? "on" : ""} onClick={() => setTab("props")} disabled={!cur}>{t("cvx.style")}</button>
+              <button aria-pressed={tab === "props" && !!cur} className={tab === "props" ? "on" : ""} onClick={() => setTab("props")} disabled={!cur||selectedIds.length>1}>{t("cvx.style")}</button>
               <button aria-pressed={tab === "team"} className={tab === "team" ? "on" : ""} onClick={() => setTab("team")}>{t("cvx.team")}</button>
               <button aria-pressed={tab === "history"} className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>{t("cvx.history")}</button>
             </div>
@@ -448,26 +507,27 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                 })}
                 {sync.currentId && info?.updatedBy?.startsWith("bot:") && <p className="ds-hint">{t("cvx.lastEditBy", { name: botName(info.updatedBy.slice(4)) })}</p>}
               </div>
-            ) : tab === "layers" || !cur ? (
-              <ul className="ds-layers">
+            ) : tab === "layers" || !cur || selectedIds.length>1 ? (
+              <><CompositionControls count={selectedLayers.length} units={units} grouped={selectedLayers.some(l=>!!l.groupId)} disabled={selectionBlocked} onCompose={op=>applyComposition((d,page,ids)=>composeLayers(d,page,ids,op))} onGroup={()=>applyComposition((d,page,ids)=>groupLayers(d,page,ids,rid()))} onUngroup={()=>applyComposition(ungroupLayers)} /><ul className="ds-layers">
                 {layers.map((l) => (
-                  <li key={l.id} className={l.id === sel ? "on" : ""}>
+                  <li key={l.id} className={selectedIds.includes(l.id) ? "on" : ""}>
+                    <input type="checkbox" aria-label={l.name} checked={selectedIds.includes(l.id)} disabled={l.locked||!l.visible} onChange={()=>choose(l.id,true)}/>
                     <span className="ds-dot" style={{ background: l.type === "image" ? "var(--surface-3)" : l.fill }}><Ic d={ICON[l.type]} /></span>
-                    <button className="ds-name" onClick={() => { setSel(l.id); }}>{l.name}</button>
+                    <button className="ds-name" onClick={() => { choose(l.id); }}>{l.name}</button>
                     {icon(l.visible ? "eye" : "eyeoff", t("cvx.showHide") + " · " + l.name, () => run({ op: "update", id: l.id, patch: { visible: !l.visible } }), { pressed: l.visible })}
                     {icon(l.locked ? "lock" : "unlock", t("cvx.lock") + " · " + l.name, () => run({ op: "update", id: l.id, patch: { locked: !l.locked } }), { pressed: l.locked })}
                   </li>
                 ))}
                 {!layers.length && <li className="ds-empty">{t("cvx.noLayersYet")}</li>}
-              </ul>
+              </ul></>
             ) : (
               <div className="ds-props">
                 {cur.type === "text" && <label>{t("cvx.text")}<textarea value={cur.text} maxLength={5000} onChange={(e) => run({ op: "update", id: cur.id, patch: { text: e.target.value } })} /></label>}
                 {cur.type !== "image" && (
                   <div>
                     <span className="ds-lbl">{t("cvx.colour")} · {(NAMES[cur.fill?.slice(4, -1) ?? ""] ? t(NAMES[cur.fill?.slice(4, -1) ?? ""] as never) : "")}</span>
-                    <div className="ds-sw" role="group" aria-label={t("cvx.colour")}>{PALETTE.map((p) => <button key={p} className={cur.fill === `var(${p})` ? "on" : ""} style={{ background: `var(${p})` }} aria-label={t(NAMES[p] as never)} title={t(NAMES[p] as never)} onClick={() => run({ op: "update", id: cur.id, patch: { fill: `var(${p})` } })} />)}</div>
-                    {brand.colors.length > 0 && <><span className="ds-lbl ds-sub">{t("cvx.brandColors")}</span><div className="ds-sw" role="group" aria-label={t("cvx.brandColors")} data-testid="brand-swatches">{brand.colors.map((c) => <button key={c.value} className={cur.fill === c.value ? "on" : ""} style={{ background: c.value }} aria-label={c.name || c.value} title={c.name || c.value} onClick={() => run({ op: "update", id: cur.id, patch: { fill: c.value } })} />)}</div></>}
+                    <div className="ds-sw" role="group" aria-label={t("cvx.colour")}>{PALETTE.map((p) => <button key={p} className={cur.fill === `var(${p})` ? "on" : ""} style={{ background: `var(${p})` }} aria-label={t(NAMES[p] as never)} title={t(NAMES[p] as never)} onClick={() => run({ op: "update", id: cur.id, patch: { fill: `var(${p})`, gradient:undefined } })} />)}</div>
+                    {brand.colors.length > 0 && <><span className="ds-lbl ds-sub">{t("cvx.brandColors")}</span><div className="ds-sw" role="group" aria-label={t("cvx.brandColors")} data-testid="brand-swatches">{brand.colors.map((c) => <button key={c.value} className={cur.fill === c.value ? "on" : ""} style={{ background: c.value }} aria-label={c.name || c.value} title={c.name || c.value} onClick={() => run({ op: "update", id: cur.id, patch: { fill: c.value, gradient:undefined } })} />)}</div></>}
                   </div>
                 )}
                 <div className="ds-num" role="group" aria-label={t("cvx.positionAndSize")}>
@@ -483,6 +543,8 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                     </select>
                   </label>
                 )}
+                <GradientBlendControls layer={cur} disabled={cur.locked||busy||playing} onChange={patch=>run({op:"update",id:cur.id,patch})}/>
+                {cur.type==="text"&&<TypographyControls value={cur.typography} disabled={cur.locked||busy||playing} onChange={typography=>run({op:"update",id:cur.id,patch:{typography}})}/>}
                 <div className="ds-fx" data-testid="design-effects">
                   <span className="ds-lbl">{t("cvx.effects")}</span>
                   <label className="ds-grant"><input type="checkbox" checked={!!cur.shadow} onChange={(e) => run({ op: "update", id: cur.id, patch: { shadow: e.target.checked ? { x: 6, y: 6, blur: 12, color: "#00000066" } : undefined } })} /><span>{t("cvx.shadow")}</span></label>
@@ -509,6 +571,12 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                       <button className="btn compact" type="button" disabled={cur.locked||busy||magicBusy} onClick={()=>matteRef.current?.click()}>{localized.mask}</button>
                       <input type="file" ref={matteRef} hidden accept="image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void changeImageFile(f,cur,true);e.target.value=""}}/>
                       {cur.mask&&<button className="btn compact" type="button" disabled={cur.locked||busy||magicBusy} onClick={()=>run({op:"update",id:cur.id,patch:{mask:undefined}})}>{localized.removeMask}</button>}
+                      <button className="btn compact" type="button" disabled={!portraitConfigured||portraitBusy||cur.locked||!cur.visible||busy||magicBusy} onClick={()=>void previewPortrait(cur)}>{portraitBusy?t("cvx.exporting"):portraitText.title}</button>
+                      {!portraitConfigured&&<p className="ds-hint">{portraitText.unavailable}</p>}
+                      <button className="btn compact" type="button" disabled={!objectConfigured||portraitBusy||cur.locked||!cur.visible||busy||magicBusy} onClick={()=>{if(!cur.src)return;setPortraitPreview(null);setObjectTarget({doc:hr.current.present,layerId:cur.id,source:cur.src,page:pgI});setObjectBox(null)}}>{objectText.title}</button>
+                      {!objectConfigured&&<p className="ds-hint">{objectText.unavailable}</p>}
+                      {objectTarget&&objectTarget.doc===doc&&objectTarget.layerId===cur.id&&objectTarget.page===pgI&&objectTarget.source===cur.src&&<div className="ds-fx" data-testid="object-box"><p>{objectText.hint}</p><div style={{position:"relative",touchAction:"none",userSelect:"none",cursor:"crosshair"}} onPointerDown={(e)=>{e.currentTarget.setPointerCapture(e.pointerId);const r=e.currentTarget.getBoundingClientRect();objectStart.current={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};setObjectBox(null)}} onPointerMove={(e)=>{const a=objectStart.current;if(!a)return;const r=e.currentTarget.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));setObjectBox([Math.min(a.x,x),Math.min(a.y,y),Math.max(a.x,x),Math.max(a.y,y)])}} onPointerUp={()=>{objectStart.current=null}} onPointerCancel={()=>{objectStart.current=null;setObjectBox(null)}}><img src={objectTarget.source} alt={objectText.hint} draggable={false} style={{display:"block",width:"100%",pointerEvents:"none"}}/>{objectBox&&<span style={{position:"absolute",boxSizing:"border-box",pointerEvents:"none",border:"2px solid #00e9ac",left:`${objectBox[0]*100}%`,top:`${objectBox[1]*100}%`,width:`${(objectBox[2]-objectBox[0])*100}%`,height:`${(objectBox[3]-objectBox[1])*100}%`}}/>}</div><div className="ds-row"><button type="button" className="btn" onClick={()=>{setObjectTarget(null);setObjectBox(null)}}>{t("common.cancel")}</button><button type="button" className="btn btn-accent" disabled={portraitBusy||!objectBox||objectBox[2]-objectBox[0]<0.02||objectBox[3]-objectBox[1]<0.02} onClick={()=>{if(!objectBox||objectTarget.doc!==hr.current.present)return;setObjectTarget(null);void previewPortrait(cur,"object",objectBox)}}>{objectText.go}</button></div></div>}
+                      {portraitPreview&&portraitPreview.layerId===cur.id&&portraitPreview.page===pgI&&<div className="ds-fx" data-testid="portrait-preview"><p>{portraitPreview.mode==="object"?objectText.preview:portraitText.preview}</p><img src={portraitPreview.preview} alt={portraitPreview.mode==="object"?objectText.preview:portraitText.preview} style={{width:"100%",maxHeight:180,objectFit:"contain"}}/><div className="ds-row"><button type="button" className="btn" onClick={()=>setPortraitPreview(null)}>{t("common.cancel")}</button><button type="button" className="btn btn-accent" disabled={portraitPreview.doc!==hr.current.present||portraitPreview.design!==sync.currentId||portraitPreview.version!==sync.version} onClick={applyPortrait}>{portraitText.apply}</button></div></div>}
                     </div>
                     <ImageCropControls value={cur.crop} disabled={cur.locked || magicBusy || busy || playing} onChange={(crop)=>run({op:"cropImage",id:cur.id,crop})} />
                     <span className="ds-lbl">{t("cvx.magicTitle")}</span>

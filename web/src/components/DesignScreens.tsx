@@ -4,6 +4,7 @@ import { FONTS, cropPixels, type GraphicDoc, type Layer } from "../lib/creative-
 import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
 import { aiModelLabel, thumbUrl, type AiStatus, type BrandKit } from "../lib/creative-graphics/designapi";
 import type { DesignInfo } from "../lib/creative-graphics/useDesignSync";
+import { gradientPoints } from "../lib/creative-graphics/compose";
 import { PRINT_FORMATS, printDefaults, pdfPageGeometry, DEFAULT_PRINT_OPTIONS, type PrintOptions, type PrintDpi } from "../lib/creative-graphics/pdf";
 
 // The other screens of the Design Studio: library, new design (formats and templates), brand kit, download.
@@ -20,10 +21,15 @@ export function MiniPage({ doc, label }: { doc: Pick<GraphicDoc, "width" | "heig
     <svg className="ds-mini" viewBox={`0 0 ${doc.width} ${doc.height}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
       <rect width={doc.width} height={doc.height} style={{ fill: doc.background }} />
       {doc.layers.filter((l) => l.visible).map((l) => {
-        const o = { opacity: l.opacity };
-        if (l.type === "rect") return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: l.fill, ...o }} />;
-        if (l.type === "ellipse") return <ellipse key={l.id} cx={l.x + l.width / 2} cy={l.y + l.height / 2} rx={l.width / 2} ry={l.height / 2} style={{ fill: l.fill, ...o }} />;
-        if (l.type === "text") return <g key={l.id}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={l.x} y={l.y + (l.fontSize ?? 40)} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{ fill: l.fill, fontFamily: l.fontFamily ?? "Inter, system-ui, sans-serif", fontWeight: 700, ...o }}>{(l.text ?? "").split("\n")[0].slice(0, 28)}</text></g>;
+        const o = { opacity: l.opacity, mixBlendMode:l.blendMode&&l.blendMode!=="source-over"?l.blendMode:"normal" as const };
+        if (l.type === "rect"||l.type==="ellipse"){
+          const g=l.gradient?gradientPoints(l,l.gradient):null, id=clip(l)+"-gradient", ox=l.x+(l.type==="ellipse"?l.width/2:0),oy=l.y+(l.type==="ellipse"?l.height/2:0),fill=g?`url(#${id})`:l.fill;
+          return <g key={l.id} transform={`rotate(${l.rotation} ${l.x} ${l.y})`} style={o}>{g&&<defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1={ox+g.start.x} y1={oy+g.start.y} x2={ox+g.end.x} y2={oy+g.end.y}>{l.gradient!.stops.map((v,i)=><stop key={i} offset={v.offset} style={{stopColor:v.color}} />)}</linearGradient></defs>}{l.type==="rect"?<rect x={l.x} y={l.y} width={l.width} height={l.height} style={{fill}} />:<ellipse cx={ox} cy={oy} rx={l.width/2} ry={l.height/2} style={{fill}} />}</g>;
+        }
+        if (l.type === "text") {
+          const ty=l.typography, align=ty?.align, x=l.x+(align==="center"?l.width/2:align==="right"?l.width:0);
+          return <g key={l.id} transform={`rotate(${l.rotation} ${l.x} ${l.y})`}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={x} y={l.y+(l.fontSize??40)} textAnchor={align==="center"?"middle":align==="right"?"end":"start"} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{fill:l.fill,fontFamily:l.fontFamily??"Inter, system-ui, sans-serif",fontWeight:ty?.weight??"normal",fontStyle:ty?.style??"normal",letterSpacing:ty?.letterSpacing,textDecoration:ty?.decoration, ...o}}>{(l.text??"").split("\n")[0].slice(0,28)}</text></g>;
+        }
         const crop = cropPixels(l.crop,100,100);
         return <svg key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`} preserveAspectRatio="none" style={{...o,overflow:"hidden"}}>{l.mask&&<defs><mask id={clip(l)+"-alpha"} style={{maskType:"alpha"}} maskUnits="userSpaceOnUse" x={0} y={0} width={100} height={100}><image href={l.mask} width={100} height={100} preserveAspectRatio="none"/></mask></defs>}<image href={l.src} width={100} height={100} preserveAspectRatio="none" mask={l.mask?`url(#${clip(l)}-alpha)`:undefined}/></svg>;
       })}

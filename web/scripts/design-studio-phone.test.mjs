@@ -215,3 +215,29 @@ test("Canvix PDF uses explicit 300 dpi and existing 3mm bleed without changing p
    assert.deepEqual(errors,[]);
  }finally{await ctx.close()}
 });
+
+test("Design group alignment, ungroup and undo persist as independent editable layers", {skip,timeout:120_000},async()=>{
+ const {page,ctx,errors}=await open(1280,800,false);
+ try{
+ // Native JSON document from normal add actions; portable layer manifests only allow images and text.
+ await page.locator('.ds-tool',{hasText:"Rectangle"}).click();
+ await page.locator('.ds-tool',{hasText:"Ellipse"}).click();
+ await page.locator(".ds-layers input[type=checkbox]").first().check();
+ const compose=page.locator('[data-testid="design-composition"]');
+ // Both layers must be active in the one native document.
+ const checks=page.locator(".ds-layers input[type=checkbox]");
+ if(await checks.nth(1).isChecked()===false) await checks.nth(1).check();
+ if(await checks.nth(0).isChecked()===false) await checks.nth(0).check();
+ await compose.getByRole("button",{name:"Grouper",exact:true}).click();
+ await page.waitForTimeout(900);
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("sklubot.offline.v1.canvix.gallery")));
+ let d=await read();assert.ok(d.layers[0].groupId);assert.equal(d.layers[0].groupId,d.layers[1].groupId);
+ const dx=d.layers[1].x-d.layers[0].x,dy=d.layers[1].y-d.layers[0].y;
+ await compose.getByLabel("Composition").selectOption("page");
+ await compose.getByRole("button",{name:"Gauche",exact:true}).click();
+ await page.waitForTimeout(900);d=await read();assert.equal(d.layers[1].x-d.layers[0].x,dx);assert.equal(d.layers[1].y-d.layers[0].y,dy);assert.equal(Math.min(d.layers[0].x,d.layers[1].x),0);
+ await compose.getByRole("button",{name:"Dégrouper",exact:true}).click();
+ await page.waitForTimeout(900);d=await read();assert.ok(d.layers.every(l=>!l.groupId));assert.deepEqual(errors,[]);
+ await page.getByRole("button",{name:"Annuler",exact:true}).click();await page.waitForTimeout(900);d=await read();assert.equal(d.layers[0].groupId,d.layers[1].groupId);
+ }finally{await ctx.close()}
+});

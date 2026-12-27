@@ -49,16 +49,16 @@ export async function importLayerManifest(json:string,decode:RasterDecoder=brows
   if(m.background!==undefined&&typeof m.background!=="string")throw Error("Invalid background");
   const doc=createDoc(m.width,m.height,typeof m.background==="string"?m.background:"#ffffff");
   let pixels=0;const originals:{src:string;w:number;h:number;digest?:string;matte?:boolean}[]=[];
-  for(const raw of m.layers){const r=record(raw);exact(r,["id","type","name","x","y","width","height","rotation","opacity","visible","locked","src","sha256","text","fontSize","fontFamily","fill","mask","maskSha256"]);
+  for(const raw of m.layers){const r=record(raw);exact(r,["id","type","name","x","y","width","height","rotation","opacity","visible","locked","src","sha256","text","fontSize","fontFamily","typography","fill","mask","maskSha256"]);
     const l:Layer={id:r.id as string,type:r.type as Layer["type"],name:r.name as string,x:r.x as number,y:r.y as number,width:r.width as number,height:r.height as number,rotation:(r.rotation??0) as number,opacity:(r.opacity??1) as number,visible:(r.visible??true) as boolean,locked:(r.locked??false) as boolean,provenance:{source:"import"}};
     if(r.type==="image"){
-      if(r.text!==undefined||r.fontSize!==undefined||r.fill!==undefined||r.fontFamily!==undefined)throw Error("Unexpected image fields");
+      if(r.text!==undefined||r.fontSize!==undefined||r.fill!==undefined||r.fontFamily!==undefined||own(r,"typography"))throw Error("Unexpected image fields");
       const check=(src:unknown,digest:unknown,matte=false)=>{if(typeof src!=="string")throw Error("Missing image source");const h=rasterHeader(src);pixels+=h.width*h.height;if(pixels>MAX_TOTAL_PIXELS)throw Error("Images too large");if(digest!==undefined&&(typeof digest!=="string"||!(/^[a-f0-9]{64}$/i).test(digest)))throw Error("Invalid image digest");originals.push({src,w:h.width,h:h.height,digest:digest as string|undefined,matte});return h};
       const h=check(r.src,r.sha256);l.src=r.src as string;
       if(r.mask!==undefined){const mask=check(r.mask,r.maskSha256,true);if(mask.width!==h.width||mask.height!==h.height)throw Error("Mask dimensions must match image");l.mask=r.mask as string}else if(r.maskSha256!==undefined)throw Error("Missing mask");
     }else if(r.type==="text"){
       if(["src","sha256","mask","maskSha256"].some(k=>own(r,k)))throw Error("Unexpected text asset");
-      l.text=r.text as string;l.fontSize=r.fontSize as number;l.fill=(r.fill??"#000000") as string;if(r.fontFamily!==undefined)l.fontFamily=r.fontFamily as Layer["fontFamily"];
+      l.text=r.text as string;l.fontSize=r.fontSize as number;l.fill=(r.fill??"#000000") as string;if(r.fontFamily!==undefined)l.fontFamily=r.fontFamily as Layer["fontFamily"];if(own(r,"typography"))l.typography=r.typography as Layer["typography"];
     }else throw Error("Unsupported layer type");
     doc.layers.push(l);
   }
