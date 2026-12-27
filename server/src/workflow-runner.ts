@@ -25,7 +25,7 @@ import { newId, now } from "./store.js";
 import { assertWorkflowOwner, isChantierOnlyKind, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
 import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
-import { GATE_METHOD, WRITE_APPROVAL, writeApprovals } from "./workflow-write-approvals.js";
+import { GATE_METHOD, WRITE_APPROVAL, closeRun, writeApprovals } from "./workflow-write-approvals.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
@@ -173,11 +173,12 @@ interface RunState {
   order: string[]; routes: Map<string, { yes: string; no: string }>; switches: Map<string, Switch>;
   results: Map<string, Json>; choices: Map<string, string>; steps: RunStep[]; total: number; calls: { n: number }; secrets: string[];
 }
-type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number; secrets?: string[] };
+type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string; /** null means the whole graph; absent only in snapshots from older releases. */ until?: string | null }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number; secrets?: string[] };
 
 /** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
 export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
   assertWorkflowOwner(draft, ownerId);
+  if (opts.until !== undefined && !draft.nodes.some(n => n.id === opts.until)) fail("Bloc introuvable dans ce workflow.");
   const { order, routes, switches } = checkRunnableFor(draft, ownerId);
   const id = newId("wrun");
   q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
@@ -191,6 +192,14 @@ export async function resumeAfterApproval(ownerId: string, runId: string, nodeId
   if (!run || run.status !== "awaiting_approval") return; // already closed (replaced, expired…): nothing to resume
   const draft = snap.draft;
   assertWorkflowOwner(draft, ownerId);
+  // A pre-upgrade manual snapshot cannot distinguish full execution from a target preview.
+  // Stop explicitly, retaining the audit record, rather than potentially executing out-of-scope actions.
+  const { until, ...resumeOpts } = snap.opts;
+  if ((snap.opts.source === "manual" && !has(snap.opts, "until")) ||
+      (until !== undefined && until !== null && (typeof until !== "string" || !draft.nodes.some(n => n.id === until)))) {
+    closeRun(ownerId, runId, nodeId, "Périmètre de l'exécution introuvable : la suite n'a pas été exécutée. Vérifie les étapes précédentes avant de relancer.");
+    return;
+  }
   const { order, routes, switches } = checkRunnableFor(draft, ownerId);
   const node = draft.nodes.find((n) => n.id === nodeId)!;
   const secrets = [...(snap.secrets ?? []), ...answerSecrets];
@@ -200,8 +209,8 @@ export async function resumeAfterApproval(ownerId: string, runId: string, nodeId
   const results = new Map<string, Json>(snap.results); results.set(nodeId, value);
   const t0 = now();
   const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: failure !== undefined ? "error" as const : "ok" as const, ...(failure !== undefined ? { ignored: true, error: (value as { error: { message: string } }).error.message } : {}), startedAt: t0, ms: 0, output: failure !== undefined ? "Erreur ignorée : le bloc suivant reçoit { error }." : node.kind === "approval" ? `Validé par toi · ${preview(value, secrets)}` : `Envoyé après ton approbation · ${preview(value, secrets)}` }];
-  q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ?", ownerId, runId);
-  await drive({ runId, draft, ownerId, opts: { ...snap.opts, ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: calls }, secrets }, snap.heldIndex + 1);
+  if (!q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ? AND status = 'awaiting_approval'", ownerId, runId).changes) return;
+  await drive({ runId, draft, ownerId, opts: { ...resumeOpts, ...(typeof until === "string" ? { until } : {}), ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: calls }, secrets }, snap.heldIndex + 1);
 }
 
 async function drive(st: RunState, from: number): Promise<WorkflowRun> {
@@ -254,7 +263,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
           step.output = err.gate ? "En attente de ta validation : la suite n'est pas encore exécutée." : `En attente de ton approbation (${err.what}) : rien n'a été envoyé.`;
           step.ms = now() - t0;
           // What is needed to continue after the answer, sealed with the first approval of this block.
-          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx, secrets: [...secrets] } satisfies Snapshot);
+          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, until: opts.until ?? null, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx, secrets: [...secrets] } satisfies Snapshot);
           steps.push(step);
           continue;
         }
