@@ -67,6 +67,23 @@ export function installArtifactData(db: DatabaseSync) {
     );
     CREATE INDEX IF NOT EXISTS artifact_records_account ON artifact_records(principal);
     CREATE INDEX IF NOT EXISTS artifact_records_recent ON artifact_records(page,principal,scope,collection,updated_at);
+    -- One monotonic revision floor per app/scope/principal. No record IDs or values
+    -- are retained: a stale edit cannot match a new record after delete + create.
+    CREATE TABLE IF NOT EXISTS artifact_record_epochs (
+      page TEXT NOT NULL REFERENCES pages(token) ON UPDATE CASCADE ON DELETE CASCADE,
+      principal TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scope TEXT NOT NULL CHECK(scope IN ('personal','shared')),
+      next_revision INTEGER NOT NULL CHECK(next_revision BETWEEN 1 AND 9007199254740991),
+      PRIMARY KEY(page,principal,scope)
+    );
+    CREATE TRIGGER IF NOT EXISTS artifact_record_epoch_after_delete AFTER DELETE ON artifact_records
+    WHEN EXISTS (SELECT 1 FROM pages WHERE token=OLD.page)
+      AND EXISTS (SELECT 1 FROM users WHERE id=OLD.principal)
+    BEGIN
+      INSERT INTO artifact_record_epochs(page,principal,scope,next_revision)
+      VALUES(OLD.page,OLD.principal,OLD.scope,OLD.revision+1)
+      ON CONFLICT(page,principal,scope) DO UPDATE SET next_revision=MAX(next_revision,excluded.next_revision);
+    END;
     CREATE TRIGGER IF NOT EXISTS artifact_departed_records AFTER DELETE ON artifact_grants
     BEGIN
       DELETE FROM artifact_records WHERE page=OLD.page AND principal=OLD.member AND scope='personal';
@@ -131,6 +148,8 @@ export function writeValue(db: DatabaseSync, page: string, principal: string, sc
 export const RECORDS_BYTES = 64 * 1024 * 1024;
 /** Per app, scope and person: enough for a CRM or a quote book, bounded for one SQLite file. */
 export const RECORDS_PER_APP = 50_000;
+// Upper half of safe integers is reserved for provisional client-side offline revisions.
+const RECORD_REVISION_LIMIT = 2 ** 52;
 export const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 export const RECORD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/;
@@ -183,14 +202,18 @@ export function putRecord(db: DatabaseSync, k: Key, id: string, revision: number
     .get(k.page, k.principal, k.scope, k.collection, id);
   if (revision === 0 ? !!old : !old) return { status: old ? "conflict" : "missing" };
   if (old && Number(old.revision) !== revision) return { status: "conflict" };
+  if (old && revision >= RECORD_REVISION_LIMIT - 1) return { status: "quota" };
   const used = Number(db.prepare("SELECT COALESCE(SUM(length(CAST(payload AS BLOB))),0) AS n FROM artifact_records WHERE principal=?").get(k.principal)?.n ?? 0);
   if (used - Number(old?.b ?? 0) + bytes > RECORDS_BYTES) return { status: "quota" };
   if (!old) {
     const count = Number(db.prepare("SELECT count(*) AS n FROM artifact_records WHERE page=? AND principal=? AND scope=?").get(k.page, k.principal, k.scope)?.n ?? 0);
     if (count >= RECORDS_PER_APP) return { status: "quota" };
-    db.prepare("INSERT INTO artifact_records(page,principal,scope,collection,id,revision,payload,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?)")
-      .run(k.page, k.principal, k.scope, k.collection, id, payload, now, now);
-    return { status: "ok", revision: 1 };
+    const next = Number(db.prepare("SELECT next_revision FROM artifact_record_epochs WHERE page=? AND principal=? AND scope=?")
+      .get(k.page, k.principal, k.scope)?.next_revision ?? 1);
+    if (!Number.isSafeInteger(next) || next >= RECORD_REVISION_LIMIT) return { status: "quota" };
+    db.prepare("INSERT INTO artifact_records(page,principal,scope,collection,id,revision,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .run(k.page, k.principal, k.scope, k.collection, id, next, payload, now, now);
+    return { status: "ok", revision: next };
   }
   db.prepare("UPDATE artifact_records SET payload=?,revision=revision+1,updated_at=? WHERE page=? AND principal=? AND scope=? AND collection=? AND id=? AND revision=?")
     .run(payload, now, k.page, k.principal, k.scope, k.collection, id, revision);
