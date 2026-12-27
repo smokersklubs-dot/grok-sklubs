@@ -42,7 +42,7 @@ setStudioExecForTests((async (_bot: string, _user: string, _ws: string, _argv: s
   opts.signal?.throwIfAborted();
   if (job.story) {
     await opts.output?.(mp4);
-    return { code: 0, stdout: "", raw: Buffer.alloc(0), stderr: "", timedOut: false };
+    return { code: 0, stdout: "", raw: Buffer.alloc(0), stderr: job.story.title === "Overlay missing" ? "HYPERFRAMES_UNAVAILABLE: legacy renderer omitted overlay" : "", timedOut: false };
   }
   if (job.filename) {
     const seconds = 4, pcm = Buffer.alloc(16000 * 2 * seconds);
@@ -148,6 +148,24 @@ const story = (aspect: string) => ({
   title: "Film", aspect, audio: "", offset: 0, muted: false,
   scenes: [{ text: "", media: "", seconds: 4, style: "capture" }],
   clips: [{ id: "rush-video", kind: "visual", name: "rush.mp4", path: "uploads/rush.mp4", start: 0, inPoint: 0, outPoint: 4, scale: 1, fit: "contain" }],
+});
+
+
+test("a legacy renderer cannot publish a valid-looking MP4 that omitted requested HyperFrames", async () => {
+  storeBytes(aBot.id, "uploads", "rush.mp4", mp4);
+  const key = "00000000-0000-4000-8000-0000000000f1", name = "artifact-video-" + key;
+  const film = { ...story("vertical"), title: "Overlay missing", motion: { type: "timeline", start: 0.5, end: 2, title: "Steps", steps: ["One", "Two"] } };
+  assert.equal(saveProject(name, film as never, { bot: aBot, user: alice }).isError, undefined);
+  const version = (await call(alice, "POST", `/bots/${aBot.id}/video-studio`, { key })).json.version;
+  const started = await call(alice, "POST", `/bots/${aBot.id}/studio-mp4`, { name, version });
+  assert.equal(started.status, 202);
+  const poll = () => call(alice, "GET", `/bots/${aBot.id}/studio-mp4?name=${name}&version=${version}`);
+  await until(async () => ["failed", "ready"].includes((await poll()).json.job?.state), "the omitted-overlay export");
+  const job = (await poll()).json.job;
+  assert.equal(job.state, "failed");
+  assert.ok(job.error);
+  assert.equal(job.file, undefined);
+  assert.equal(attachmentAt(aBot.id, "exports/Overlay missing.mp4"), null);
 });
 
 test("export to every platform: one MP4 per platform, named after it, reframed when the format differs", async () => {
