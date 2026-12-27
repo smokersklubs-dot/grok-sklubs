@@ -413,10 +413,20 @@ export function createSocialStore(db: Db) {
       return tx(() => {
         const p = postRow(ownerId, id);
         if (!p) throw new SocialError(404, "Post not found.");
+        const candidates = deliveries(ownerId, id).filter((d) => d.status === "awaiting_approval" && (!opts.accountIds || opts.accountIds.includes(d.account_id)));
+        // A provider can become unavailable between requesting approval and the owner's decision.
+        // Re-run exactly the same preflight as requestApproval/publisher within this transaction;
+        // never schedule only part of the selected set or change an unusable delivery's approval.
+        if (decision === "approved") {
+          const bad: Record<string, Issue[]> = {};
+          for (const d of candidates) {
+            const issues = issuesOf(ownerId, p, d);
+            if (blocking(issues)) bad[d.account_id] = issues;
+          }
+          if (Object.keys(bad).length) throw new SocialError(422, "Some networks would refuse this post: fix it first.", "invalid", bad);
+        }
         let done = 0;
-        for (const d of deliveries(ownerId, id)) {
-          if (opts.accountIds && !opts.accountIds.includes(d.account_id)) continue;
-          if (d.status !== "awaiting_approval") continue;
+        for (const d of candidates) {
           const ap = get<{ id: string; content_hash: string; scheduled_at: number }>("SELECT id, content_hash, scheduled_at FROM social_approvals WHERE owner_id = ? AND post_id = ? AND account_id = ? AND status = 'pending' ORDER BY requested_at DESC LIMIT 1", ownerId, id, d.account_id);
           if (!ap) continue;
           const current = contentHash(p, d);
