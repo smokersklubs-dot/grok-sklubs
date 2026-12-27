@@ -9,7 +9,7 @@ export type SocialIdentity = { id: string; network: NetworkId; handle: string; d
 const clean = (x:string) => typeof x==="string" ? x.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120) : "";
 export const SOCIAL_ACCOUNT_STATUS = "social_account_status";
 export const SOCIAL_STATUS_CAPABILITY_SCHEMA = {type:"object",properties:{},additionalProperties:false};
-export const SOCIAL_STATUS_TOOL_SCHEMA = {type:"object",properties:{account_id:{type:"string",minLength:1,maxLength:80}},required:["account_id"],additionalProperties:false};
+export const SOCIAL_STATUS_TOOL_SCHEMA = {type:"object" as const,properties:{account_id:{type:"string",minLength:1,maxLength:80}},required:["account_id"],additionalProperties:false};
 
 /** The owner-scoped store list is passed in; revoked/unknown networks disappear rather than becoming usable bindings. */
 export function socialIdentities(rows:readonly AccountRecord[], allowed:(network:NetworkId)=>boolean):SocialIdentity[]{

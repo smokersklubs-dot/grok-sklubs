@@ -1,3 +1,4 @@
+import { socialHandoffWords } from "./clientshared/projecthandoffwords.js";
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -52,6 +53,7 @@ function previewOf(body: RowBody, locale: Locale): string {
   if (body.kind === "event") return body.text;
   if (body.kind === "card") {
     const c = body.card;
+    if (c.type === "project_handoff") return socialHandoffWords(locale).saved;
     if (c.type === "approval") return tr(locale, "Waiting for you: {title}", { title: c.title });
     if (c.type === "question") return c.question;
     if (c.type === "takeover") return tr(locale, "Needs you on its screen"); if (c.type === "code") return tr(locale, "Needs a code from you"); // L91

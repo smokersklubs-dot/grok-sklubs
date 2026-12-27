@@ -1,4 +1,4 @@
-import type { Locale } from "./locales";
+import type { Locale } from "./locales.js";
 const TEXT: Record<Locale, readonly [string,string,string,string,string]> = {
   "fr": [
     "Brouillon enregistré",
