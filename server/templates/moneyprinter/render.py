@@ -127,6 +127,17 @@ def level_filter(clip):
     return f"volume='clip({expr},0,1)':eval=frame,"
 
 
+def balance_filter(clip):
+    """Match the browser stereo balance: linear attenuation, no crossfeed or center boost."""
+    balance = clip.get("balance", 0)
+    if isinstance(balance, bool) or not isinstance(balance, (int, float)) or not math.isfinite(balance) or not -1 <= balance <= 1:
+        raise ValueError("Invalid audio balance")
+    if balance == 0:
+        return ""
+    left, right = 1 - max(0, balance), 1 + min(0, balance)
+    return f",pan=stereo|c0={left:.9g}*c0|c1={right:.9g}*c1"
+
+
 def mix_tracks(clips, inputs, total, temp, ducking=None):
     args, chains, labels = [], [], []
     for index, clip in enumerate(clips):
@@ -136,12 +147,12 @@ def mix_tracks(clips, inputs, total, temp, ducking=None):
         delay = round(clip["start"] * 48000)
         duck = duck_commands(index, ducking["points"], temp) if ducking and clip.get("duck") in ducking["tracks"] else ""
         chains.append(f"[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{level_filter(clip)}volume={clip.get('volume', 1)},adelay={delay}S:all=1{duck}[a{index}]")
+                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{level_filter(clip)}volume={clip.get('volume', 1)}{balance_filter(clip)},adelay={delay}S:all=1{duck}[a{index}]")
         labels.append(f"[a{index}]")
     chains.append("".join(labels) + f"amix=inputs={len(clips)}:normalize=0,apad[mixed]")
     result = temp / "soundtrack.wav"
     subprocess.run(ffmpeg(*args, "-filter_complex_threads", 1, "-filter_complex", ";".join(chains),
-                          "-map", "[mixed]", "-t", total, "-ar", 48000, "-ac", 2, result), check=True)
+                          "-map", "[mixed]", "-t", total, "-ar", 48000, "-ac", 2, "-f", "wav", result), check=True)
     return str(result)
 
 
