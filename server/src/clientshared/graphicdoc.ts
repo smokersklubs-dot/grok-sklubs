@@ -1,4 +1,6 @@
 // Native SKLUBS graphic document, schema v1. Pure functions, no DOM: usable by the editor and by bots.
+import { assertTextTypography, resizeTextTypography, type TextTypography } from "./graphictypography.ts";
+export * from "./graphictypography.ts";
 export const DOC_SCHEMA = "sklubs.graphic.v1";
 export type LayerType = "text" | "rect" | "ellipse" | "image";
 /** Fonts a design may use: web-safe stacks only (nothing is downloaded, nothing can be tracked). The brand kit picks among these. */
@@ -29,6 +31,8 @@ export interface Layer {
   mask?: string;
   /** Text: one of FONTS (default Inter). */
   fontFamily?: FontName;
+  /** Optional advanced typography; absent on legacy designs and prohibited on non-text layers. */
+  typography?: TextTypography;
   /** Effects: a drop shadow and/or a blur, applied when the page is drawn and exported. */
   shadow?: { x: number; y: number; blur: number; color: string };
   blur?: number;
@@ -68,6 +72,7 @@ export function assertLayer(l: Layer): void {
   if (l.crop !== undefined) { if (l.type !== "image") throw Error("Invalid image crop"); assertImageCrop(l.crop); }
   if (l.mask !== undefined && (l.type!=="image" || !safeSrc(l.mask) || !/^data:image\/(png|webp);/i.test(l.mask))) throw Error("Invalid image mask");
   if (l.fontFamily !== undefined && !(FONTS as readonly string[]).includes(l.fontFamily)) throw Error("Invalid font");
+  if (l.typography !== undefined) { if (l.type !== "text") throw Error("Invalid text typography"); assertTextTypography(l.typography); }
   if (l.shadow !== undefined && !(l.shadow && num(l.shadow.x, -500, 500) && num(l.shadow.y, -500, 500) && num(l.shadow.blur, 0, 200) && color(l.shadow.color))) throw Error("Invalid effect");
   if (l.blur !== undefined && !num(l.blur, 0, 100)) throw Error("Invalid effect");
   if (l.anim !== undefined && !(l.anim && (ANIM_KINDS as readonly string[]).includes(l.anim.kind) && num(l.anim.ms, 100, 5000) && num(l.anim.delay, 0, 10000))) throw Error("Invalid animation");
@@ -136,6 +141,7 @@ export function resizeLayers(layers: Layer[], from: { width: number; height: num
   return layers.map((l) => {
     const r: Layer = { ...l, x: round(ox + l.x * fx), y: round(oy + l.y * fy), width: Math.max(1, round(l.width * fx)), height: Math.max(1, round(l.height * fy)) };
     if (l.fontSize !== undefined) r.fontSize = Math.max(4, Math.min(1000, round(l.fontSize * s)));
+    if (l.typography !== undefined) r.typography = resizeTextTypography(l.typography, s);
     if (l.shadow) r.shadow = { ...l.shadow, x: round(l.shadow.x * s), y: round(l.shadow.y * s), blur: Math.min(200, round(l.shadow.blur * s)) };
     if (l.blur !== undefined) r.blur = Math.min(100, round(l.blur * s));
     return r;
