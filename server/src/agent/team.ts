@@ -290,7 +290,13 @@ export function dispatchToRoom(room: BotRecord, user: UserRecord, text: string, 
  */
 export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, fromBot: BotRecord | null, depth: number, tainted: boolean, thread: number, targets: BotRecord[], notes?: Map<string, string>) {
   if (depth >= MAX_HOPS || !targets.length) return;
-  const members = awakeMembers(room.memberIds.map((id) => bots.byId(id)).filter((b): b is BotRecord => !!b && b.kind === "agent" && b.userId === room.userId && !isPaused(b)));
+  const fresh=bots.byId(room.id);
+  if(!fresh||fresh.kind!=="room"||fresh.userId!==user.id||room.userId!==user.id||fresh.generation!==room.generation)return;
+  // The target and room must still be eligible at the point of admission, not merely when routing began.
+  const members=awakeMembers(fresh.memberIds.map(id=>bots.byId(id)).filter((b): b is BotRecord=>
+    !!b&&b.kind==="agent"&&b.userId===fresh.userId&&!b.hidden&&!b.parentId&&!b.listHidden&&!isPaused(b)));
+  if(fromBot&&!members.some(b=>b.id===fromBot!.id&&b.generation===fromBot!.generation))return;
+  room=fresh;
   const parent = thread ? rows.get(room.id, room.generation, thread) : null;
   const roster = members.map((m) => m.name).join(", ");
   const about = parent && parent.body.kind === "message"
@@ -298,8 +304,11 @@ export function wakeInRoom(room: BotRecord, user: UserRecord, text: string, from
     : "";
   const quiet = roomRouting.get(room.id).discreet
     ? "\nThis group is set to discreet: answer only what you were asked or what is clearly for you; never add unprompted remarks. When the message is not for you, call stay_quiet." : "";
-  for (const target of targets) {
-    if (target.userId !== room.userId || target.kind !== "agent" || roomHolds.held(room.id, target.id)) continue;
+  const seen=new Set<string>();
+  for (const proposed of targets) {
+    const target=members.find(b=>b.id===proposed.id&&b.generation===proposed.generation);
+    if(!target||proposed.userId!==room.userId||seen.has(target.id)||roomHolds.held(room.id,target.id))continue;
+    seen.add(target.id);
     watchMemberTurn(room, target, thread); expectRoomTurn(target.id, room.id); // L155: its time limit in this group, if it has one; its cost counts for the group (roomusage.ts)
     const note = notes?.get(target.id);
     enqueue(target.id, {
