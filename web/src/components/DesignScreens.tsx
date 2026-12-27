@@ -1,28 +1,38 @@
-import { useMemo, useState } from "react";
-import { useT } from "../i18n";
-import { FONTS, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
+import { useId, useMemo, useState } from "react";
+import { useT, useLocale } from "../i18n";
+import { useDesignControlText } from "../lib/designControlText";
+import { FONTS, cropPixels, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
 import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
 import { aiModelLabel, thumbUrl, type AiStatus, type BrandKit } from "../lib/creative-graphics/designapi";
 import type { DesignInfo } from "../lib/creative-graphics/useDesignSync";
+import { gradientPoints } from "../lib/creative-graphics/compose";
+import { PRINT_FORMATS, printDefaults, pdfPageGeometry, DEFAULT_PRINT_OPTIONS, type PrintOptions, type PrintDpi } from "../lib/creative-graphics/pdf";
 
 // The other screens of the Design Studio: library, new design (formats and templates), brand kit, download.
 // They only show and ask; the editor (DesignStudio.tsx) owns the document and does the work.
 
-const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350]];
+const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350], ...PRINT_FORMATS.map(p=>[p.name,p.width,p.height] as [string,number,number])];
 const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /** A small drawing of a design (templates, version previews): shapes and the first words of each text. */
 export function MiniPage({ doc, label }: { doc: Pick<GraphicDoc, "width" | "height" | "background" | "layers">; label: string }) {
-  const clip = (l: Layer) => `mp-${l.id}`;
+  const prefix=useId().replace(/[^\w-]/g,"");
+  const clip = (l: Layer) => `mp-${prefix}-${l.id}`;
   return (
     <svg className="ds-mini" viewBox={`0 0 ${doc.width} ${doc.height}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
       <rect width={doc.width} height={doc.height} style={{ fill: doc.background }} />
       {doc.layers.filter((l) => l.visible).map((l) => {
-        const o = { opacity: l.opacity };
-        if (l.type === "rect") return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: l.fill, ...o }} />;
-        if (l.type === "ellipse") return <ellipse key={l.id} cx={l.x + l.width / 2} cy={l.y + l.height / 2} rx={l.width / 2} ry={l.height / 2} style={{ fill: l.fill, ...o }} />;
-        if (l.type === "text") return <g key={l.id}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={l.x} y={l.y + (l.fontSize ?? 40)} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{ fill: l.fill, fontFamily: l.fontFamily ?? "Inter, system-ui, sans-serif", fontWeight: 700, ...o }}>{(l.text ?? "").split("\n")[0].slice(0, 28)}</text></g>;
-        return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: "var(--surface-3)", ...o }} />;
+        const o = { opacity: l.opacity, mixBlendMode:l.blendMode&&l.blendMode!=="source-over"?l.blendMode:"normal" as const };
+        if (l.type === "rect"||l.type==="ellipse"){
+          const g=l.gradient?gradientPoints(l,l.gradient):null, id=clip(l)+"-gradient", ox=l.x+(l.type==="ellipse"?l.width/2:0),oy=l.y+(l.type==="ellipse"?l.height/2:0),fill=g?`url(#${id})`:l.fill;
+          return <g key={l.id} transform={`rotate(${l.rotation} ${l.x} ${l.y})`} style={o}>{g&&<defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1={ox+g.start.x} y1={oy+g.start.y} x2={ox+g.end.x} y2={oy+g.end.y}>{l.gradient!.stops.map((v,i)=><stop key={i} offset={v.offset} style={{stopColor:v.color}} />)}</linearGradient></defs>}{l.type==="rect"?<rect x={l.x} y={l.y} width={l.width} height={l.height} style={{fill}} />:<ellipse cx={ox} cy={oy} rx={l.width/2} ry={l.height/2} style={{fill}} />}</g>;
+        }
+        if (l.type === "text") {
+          const ty=l.typography, align=ty?.align, x=l.x+(align==="center"?l.width/2:align==="right"?l.width:0);
+          return <g key={l.id} transform={`rotate(${l.rotation} ${l.x} ${l.y})`}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={x} y={l.y+(l.fontSize??40)} textAnchor={align==="center"?"middle":align==="right"?"end":"start"} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{fill:l.fill,fontFamily:l.fontFamily??"Inter, system-ui, sans-serif",fontWeight:ty?.weight??"normal",fontStyle:ty?.style??"normal",letterSpacing:ty?.letterSpacing,textDecoration:ty?.decoration, ...o}}>{(l.text??"").split("\n")[0].slice(0,28)}</text></g>;
+        }
+        const crop = cropPixels(l.crop,100,100);
+        return <svg key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`} preserveAspectRatio="none" style={{...o,overflow:"hidden"}}>{l.mask&&<defs><mask id={clip(l)+"-alpha"} style={{maskType:"alpha"}} maskUnits="userSpaceOnUse" x={0} y={0} width={100} height={100}><image href={l.mask} width={100} height={100} preserveAspectRatio="none"/></mask></defs>}<image href={l.src} width={100} height={100} preserveAspectRatio="none" mask={l.mask?`url(#${clip(l)}-alpha)`:undefined}/></svg>;
       })}
     </svg>
   );
@@ -78,7 +88,7 @@ export function DesignNew({ templates, onBlank, onBuiltin, onUser, onRemoveTempl
       <div className="ds-screen-head"><h2>{t("cvx.newDesign")}</h2></div>
       <h3>{t("cvx.chooseFormat")}</h3>
       <div className="ds-formats">
-        {FORMATS.map(([k, fw, fh]) => <button key={k} className="ds-format-card" onClick={() => onBlank(fw, fh)}><span className="ds-fmt-box" style={{ aspectRatio: `${fw} / ${fh}` }} /><strong>{text(k)}</strong><span>{fw}×{fh}</span></button>)}
+        {FORMATS.map(([k, fw, fh]) => <button key={k} className="ds-format-card" onClick={() => onBlank(fw, fh)}><span className="ds-fmt-box" style={{ aspectRatio: `${fw} / ${fh}` }} /><strong>{k.startsWith("cvx.")?text(k):k}</strong><span>{fw}×{fh}</span></button>)}
         <form className="ds-custom" onSubmit={(e) => { e.preventDefault(); if (ok) onBlank(w, h); }}>
           <strong>{t("cvx.customSize")}</strong>
           <span className="ds-row"><input type="number" aria-label={t("cvx.w")} value={w} min={1} max={8000} onChange={(e) => setW(Number(e.target.value))} />×<input type="number" aria-label={t("cvx.h")} value={h} min={1} max={8000} onChange={(e) => setH(Number(e.target.value))} /></span>
@@ -153,9 +163,14 @@ export function DesignBrand({ brand, onSave, onError }: { brand: BrandKit; onSav
 }
 
 export type ExportKind = "png" | "jpg" | "pdf" | "webm" | "json";
-export function DesignExport({ pages, current, hasAnim, busy, onExport }: { pages: number; current: number; hasAnim: boolean; busy: boolean; onExport: (kind: ExportKind, scope: "page" | "all") => void }) {
-  const t = useT();
+export function DesignExport({ pages, current, dimensions = [], hasAnim, busy, onExport }: { pages: number; current: number; dimensions?: {width:number;height:number}[]; hasAnim: boolean; busy: boolean; onExport: (kind: ExportKind, scope: "page" | "all", options?:PrintOptions) => void }) {
+  const t = useT(), locale=useLocale();
+  const labels=useDesignControlText();
   const [kind, setKind] = useState<ExportKind>("png"), [scope, setScope] = useState<"page" | "all">("page");
+  const [print,setPrint]=useState<PrintOptions>(()=>dimensions[current]?printDefaults(dimensions[current].width,dimensions[current].height):{...DEFAULT_PRINT_OPTIONS});
+  const printPages=(scope==="all"?dimensions.map((d,i)=>({d,i})):dimensions[current]?[{d:dimensions[current],i:current}]:[]).map(({d,i})=>{try{return {d,i,geometry:pdfPageGeometry(d.width,d.height,print)}}catch{return {d,i,geometry:null}}});
+  const printInvalid=kind==="pdf"&&printPages.some(p=>!p.geometry);
+  const mm=(n:number)=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n);
   const KINDS: [ExportKind, string, string][] = [["png", "PNG", "cvx.exportPngHint"], ["jpg", "JPG", "cvx.exportJpgHint"], ["pdf", "PDF", "cvx.exportPdfHint"], ["webm", "WebM", "cvx.exportWebmHint"], ["json", "JSON", "cvx.exportJsonHint"]];
   const video = kind === "webm", json = kind === "json";
   return (
@@ -170,8 +185,14 @@ export function DesignExport({ pages, current, hasAnim, busy, onExport }: { page
           <label className="ds-grant"><input type="radio" name="scope" checked={scope === "all"} onChange={() => setScope("all")} /><span>{t("cvx.allPages", { n: pages })}</span></label>
         </div>
       )}
+      {kind==="pdf" && <div className="ds-field" data-testid="pdf-print-options">
+        <label>{labels.printDpi}<select aria-label={labels.printDpi} value={print.dpi} onChange={e=>setPrint(p=>({...p,dpi:Number(e.target.value) as PrintDpi}))} disabled={busy}>{[96,150,300].map(n=><option key={n} value={n}>{n} dpi</option>)}</select></label>
+        <label>{labels.printBleed}<select aria-label={labels.printBleed} value={print.bleedMm} disabled={busy} onChange={e=>setPrint(p=>({...p,bleedMm:Number(e.target.value) as 0|3}))}><option value={0}>0 mm</option><option value={3}>3 mm</option></select></label>
+        {printPages.map(({d,i,geometry:g})=><p key={i} className="ds-hint">{t("cvx.currentPage",{n:i+1})} · {d.width}×{d.height} px · {g?<>{labels.printSize}: {mm(g.widthMm)}×{mm(g.heightMm)} mm{print.bleedMm>0&&<> · {labels.printTrim}: {mm(g.trimWidthMm)}×{mm(g.trimHeightMm)} mm</>}</>:labels.printInvalid}</p>)}
+        <p className="ds-hint">{labels.printNote}</p>
+      </div>}
       {video && !hasAnim && <p className="ds-hint" role="status">{t("cvx.noAnimation")}</p>}
-      <button className="btn btn-accent" disabled={busy || (video && !hasAnim)} onClick={() => onExport(kind, video || json ? "page" : scope)}>{busy ? t("cvx.exporting") : t("cvx.downloadNow")}</button>
+      <button className="btn btn-accent" disabled={busy || printInvalid || (video && !hasAnim)} onClick={() => onExport(kind, video || json ? "page" : scope,kind==="pdf"?print:undefined)}>{busy ? t("cvx.exporting") : t("cvx.downloadNow")}</button>
     </section>
   );
 }

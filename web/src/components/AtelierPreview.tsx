@@ -9,6 +9,7 @@ import { renderMarkdown } from "../lib/markdown";
 import type { Atelier } from "../lib/useAtelier";
 import type { CreationDetail, VersionFile } from "../types";
 import { VersionFileView } from "./CreationVersion";
+import { canvixEntryAccount } from "../lib/creative-graphics/entry";
 import { Icon } from "./Icon";
 import { ErrorNote, Loading } from "./ui";
 
@@ -61,7 +62,10 @@ interface WorkshopStatus {
  * current versions can interact with the app. Comparisons, old versions and drafts stay passive. */
 function PublishedFile({ cr, a, file, files }: PublishedProps) {
   const account = useStore(s => s.user?.id);
-  const props = { botId: cr.botId, creationId: cr.id, versionId: a.baseVersionId ?? undefined, f: file, files };
+  const canvixAccount = canvixEntryAccount({ account, access: cr.access, currentVersionId: cr.currentVersionId,
+    baseVersionId: a.baseVersionId, loadedVersionId: a.base?.id ?? null, state: a.state, dirty: a.dirty });
+  const canvixOwnerAccount = cr.access.owner && cr.access.canEdit ? account : undefined;
+  const props = { botId: cr.botId, creationId: cr.id, versionId: a.baseVersionId ?? undefined, f: file, files, canvixAccount, canvixOwnerAccount };
   if (!account || !cr.access.owner || a.dirty || a.state !== "saved" ||
       !a.base || a.base.id !== cr.currentVersionId || a.base.id !== a.baseVersionId ||
       file.kind !== "page" || !file.path.startsWith("artifacts/") || file.available === false || !file.pageToken || !file.pageVersion)
@@ -71,7 +75,7 @@ function PublishedFile({ cr, a, file, files }: PublishedProps) {
 }
 
 function CurrentArtifact({ account, token, ...props }: {
-  account: string; token: string; botId: string; creationId: string; versionId?: string; f: VersionFile; files: VersionFile[];
+  account: string; token: string; botId: string; creationId: string; versionId?: string; f: VersionFile; files: VersionFile[]; canvixAccount?: string; canvixOwnerAccount?: string;
 }) {
   const [result, setResult] = useState<{ revision: number; project?: WorkshopStatus } | null>(null);
   const activeToken = result?.project?.token ?? token;

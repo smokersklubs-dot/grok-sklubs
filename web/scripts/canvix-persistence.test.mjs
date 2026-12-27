@@ -85,13 +85,20 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
         import { createElement } from "react"; import { createRoot } from "react-dom/client";
         import { VersionFileView } from "/src/components/CreationVersion.tsx";
         import { getCreation } from "/src/lib/workApi.ts"; import { setLocale } from "/src/i18n/index.ts";
+        import { api } from "/src/api.ts"; import { useStore } from "/src/store.ts";
+        import { canvixEntryAccount } from "/src/lib/creative-graphics/entry.ts";
         import "/src/styles/tokens.css"; import "/src/components/CanvixEditor.css";
         await setLocale("fr");
-        const id = new URL(location.href).searchParams.get("creation");
+        const params = new URL(location.href).searchParams;
+        const id = params.get("creation");
         if (id) {
-          const cr = await getCreation(id), version = cr.versions.find(v => v.id === cr.currentVersionId);
+          const {user} = await api("GET", "/me");
+          useStore.setState({user});
+          const cr = await getCreation(id), version = cr.versions.find(v => v.id === (params.get("version") || cr.currentVersionId));
           const f = version.files.find(f => f.name.endsWith("-canvix.png")) ?? version.files.find(f => f.name.endsWith(".png"));
-          createRoot(document.getElementById("test-root")).render(createElement(VersionFileView, { botId: cr.botId, creationId: cr.id, versionId: version.id, f, files: version.files }));
+          const canvixAccount = canvixEntryAccount({account:user?.id,access:cr.access,currentVersionId:cr.currentVersionId,baseVersionId:version.id,loadedVersionId:version.id,state:"saved",dirty:params.has("dirty")});
+          const canvixOwnerAccount = cr.access.owner && cr.access.canEdit ? user?.id : undefined;
+          createRoot(document.getElementById("test-root")).render(createElement(VersionFileView, { botId: cr.botId, creationId: cr.id, versionId: version.id, f, files: version.files, canvixAccount, canvixOwnerAccount }));
         }
       ` : undefined,
       configureServer(vite) { vite.middlewares.use(async (req, res, next) => {
@@ -225,5 +232,42 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   await mobile.getByRole("button", { name: "Ajouter un texte" }).tap();
   await save(mobile);
   assert.equal((await latest()).n, 5, "touch editor also reopens and saves through the same native routes");
+
+  // Old versions and dirty Atelier drafts remain inspectable/downloadable; no impossible save editor.
+  const gatePage=await context.newPage();gatePage.setDefaultTimeout(15_000);
+  await gatePage.goto(origin + `/__canvix-page?creation=${id}&version=${first.json.version.id}`);
+  await gatePage.locator(".version-media").waitFor();
+  assert.equal(await gatePage.getByRole("button",{name:"Modifier dans Canvix"}).count(),0);
+  assert.equal(await gatePage.locator("a[download]").count(),1);
+  await gatePage.goto(origin + `/__canvix-page?creation=${id}&dirty=1`);
+  await gatePage.locator(".version-media").waitFor();
+  assert.equal(await gatePage.getByRole("button",{name:"Modifier dans Canvix"}).count(),0);
+
+  // The actual server may make the image visible to a workspace viewer, but saving a Canvix
+  // document remains an owner's action. This is a local fictitious workspace, no external email.
+  const workspace=await call("POST","/workspaces",{name:"Canvix local test"});assert.equal(workspace.status,200);
+  const invite=await call("POST",`/workspaces/${workspace.json.workspace.id}/invites`,{email:"stranger-canvix@example.test",role:"viewer"});
+  assert.ok(invite.json.invite);
+  const token=new URL(invite.json.invite.link).searchParams.get("invite");
+  assert.equal((await call("POST","/invites/accept",{token},stranger.request)).status,200);
+  assert.equal((await call("PUT",`/bots/${botId}/share`,{workspaceId:workspace.json.workspace.id,access:"all"})).status,200);
+  const viewerCreation=await call("GET",`/creations/${id}`,undefined,stranger.request);
+  assert.equal(viewerCreation.status,200);assert.deepEqual(viewerCreation.json.creation.access,{canEdit:false,owner:false});
+  const viewer=await stranger.newPage(); await viewer.goto(origin + `/__canvix-page?creation=${id}`);
+  await viewer.locator(".version-media").waitFor();
+  assert.equal(await viewer.getByRole("button",{name:"Modifier dans Canvix"}).count(),0);
+
+  // A newer version arrives after a valid owner button was painted but before the person clicks.
+  const before=await latest();await gatePage.goto(origin+`/__canvix-page?creation=${id}`);
+  await gatePage.getByRole("button",{name:"Modifier dans Canvix"}).waitFor();
+  const raced=await call("POST",`/creations/${id}/versions`,{baseVersionId:before.id,files:before.files,sources:before.sources});
+  assert.equal(raced.status,201);
+  await gatePage.getByRole("button",{name:"Modifier dans Canvix"}).click();
+  await gatePage.getByRole("alert").filter({hasText:"Une version plus récente"}).waitFor();
+  assert.equal(await gatePage.locator(".canvix-canvas-wrap canvas").count(),0,"do not load the old private source after a stale click");
+  const restored=await call("POST",`/creations/${id}/versions/${first.json.version.id}/restore`,{baseVersionId:raced.json.version.id});
+  assert.equal(restored.status,201);
+  assert.equal(restored.json.version.files[0].digest,original.digest);
+  await open(gatePage); // restored as a new current version; it is editable again.
   assert.deepEqual(errors, [], "no runtime exceptions in the real component");
 });
