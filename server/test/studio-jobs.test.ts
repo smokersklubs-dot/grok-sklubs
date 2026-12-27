@@ -231,16 +231,16 @@ test("an export can be cancelled while it waits or renders, and the queue limit 
   q.run("DELETE FROM studio_exports WHERE id LIKE 'filler-%' OR id IN (?,?)", square.id, reels.id);
 });
 
-test("all five platforms fit in the last five slots and a retry at capacity is idempotent", async () => {
+test("all six formats fit in the last six slots and a retry at capacity is idempotent", async () => {
   const key = "00000000-0000-4000-8000-00000000000c", name = "artifact-video-" + key;
   storeBytes(aBot.id, "uploads", "rush.mp4", mp4);
   saveProject(name, story("vertical") as never, { bot: aBot, user: alice });
   const version = (await call(alice, "POST", `/bots/${aBot.id}/video-studio`, { key })).json.version;
-  const platforms = ["tiktok", "reels", "shorts", "youtube", "square"];
+  const platforms = ["tiktok", "reels", "shorts", "youtube", "square", "portrait"];
   const post = () => call(alice, "POST", `/bots/${aBot.id}/studio-mp4-batch`, { name, version, platforms });
   const count = () => q.get<{ n: number }>("SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')", aBot.id)!.n;
   // A non-expired lease keeps these requests queued without starting the fake renderer.
-  for (let i = 0; i < 3; i++) q.run(`INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,state,expires)
+  for (let i = 0; i < 2; i++) q.run(`INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,state,expires)
     VALUES(?,?,?,?,1,0,0,'fr','fr','{}',?,?,?)`, "reserved-" + i, aBot.id, aBot.generation, "r" + i, Date.now(), i ? "queued" : "working", Date.now() + 60_000);
   try {
     const first = await post();

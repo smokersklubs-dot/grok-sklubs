@@ -26,7 +26,7 @@ const rush = /^uploads\/([^/\\\x00-\x1f]{1,180}\.(?:mp4|mov|webm))$/i;
 export function filmRatio(story: Pick<StudioStory, "aspect" | "platform">): number {
   const spec = story.platform ? platformSpecs[story.platform] : undefined;
   if (spec) return spec.width / spec.height;
-  return story.aspect === "vertical" ? 9 / 16 : story.aspect === "square" ? 1 : 16 / 9;
+  return story.aspect === "vertical" ? 9 / 16 : story.aspect === "square" ? 1 : story.aspect === "portrait" ? 4 / 5 : 16 / 9;
 }
 
 /** Analyse `length` seconds of the rush from `start` and make its track (or a reason in French). */

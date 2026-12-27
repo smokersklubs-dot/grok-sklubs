@@ -223,6 +223,11 @@ test("unavailable: what the studio cannot do has no control at all — no notice
   await phone.page.locator('.studio-phone-bar [data-action="format"]').click();
   await phone.page.locator(".studio-sheet").waitFor();
   assert.equal(await phone.page.locator("[data-unavailable]").count(), 0, "no « Indisponible » notice in the product");
-  for (const name of [/4:5/, /Export libre/i, /Mixage avancé/i]) assert.equal(await phone.page.getByRole("button", { name }).count(), 0);
+  for (const name of [/Export libre/i, /Mixage avancé/i]) assert.equal(await phone.page.getByRole("button", { name }).count(), 0);
+  const portrait = phone.page.locator('[data-group="format"] [data-preset="portrait"]');
+  await portrait.waitFor();
+  await portrait.click();
+  assert.equal(await portrait.getAttribute("aria-checked"), "true");
+  await phone.page.waitForFunction(() => window.__studioSaves.at(-1)?.story?.aspect === "portrait");
   assert.deepEqual(phone.errors, []);
 });

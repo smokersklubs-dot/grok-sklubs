@@ -210,8 +210,8 @@ def render(job, temp):
 
     story = job["story"]
     preset = job.get("platform")
-    width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280)}[story["aspect"]]
-    fps = 25
+    width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280), "portrait": (1080,1350)}[story["aspect"]]
+    fps = 30 if story["aspect"] == "portrait" else 25
     if preset:
         width, height, fps = preset["width"], preset["height"], preset["fps"]
     clips = story.get("clips", [])

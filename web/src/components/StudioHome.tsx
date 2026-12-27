@@ -20,7 +20,7 @@ export interface StudioProjectCard {
 /** What a « Commencer » card starts: an empty film, a format already chosen, or a rush to subtitle. */
 export type StudioStart = { aspect?: Story["aspect"]; rush?: boolean };
 
-const RATIO: Record<string, string> = { wide: "16:9", vertical: "9:16", square: "1:1" };
+const RATIO: Record<string, string> = { wide: "16:9", vertical: "9:16", square: "1:1", portrait: "4:5" };
 /** Each card shows its format as a picture (web/public/media/studio-start-<id>.webp). */
 const STARTS: { id: "blank" | "vertical" | "wide" | "square" | "rush"; start: StudioStart }[] = [
   { id: "blank", start: {} },

@@ -75,8 +75,8 @@ export function StudioPlayback({
     [error, setError] = useState("");
   const sources = JSON.stringify(visualSources(story));
   const total = duration(story),
-    width = story.aspect === "vertical" ? 720 : 1280,
-    height = story.aspect === "wide" ? 720 : story.aspect === "square" ? 1280 : 1280;
+    width = story.aspect === "vertical" || story.aspect === "portrait" ? 720 : 1280,
+    height = story.aspect === "wide" ? 720 : story.aspect === "portrait" ? 900 : 1280;
   useEffect(() => {
     let active = true;
     setReady(false);
@@ -339,7 +339,7 @@ export function StudioPlayback({
       {desk && <div className="studio-player-bar">
         <span className="studio-player-bar-title">{tr("studio.player.title")}</span>
         <span className="studio-player-bar-gap" />
-        <span className="studio-player-chip">{story.aspect === "wide" ? "16:9" : story.aspect === "square" ? "1:1" : "9:16"}</span>
+        <span className="studio-player-chip">{story.aspect === "wide" ? "16:9" : story.aspect === "square" ? "1:1" : story.aspect === "portrait" ? "4:5" : "9:16"}</span>
         <button type="button" className="studio-player-chip" aria-pressed={guides} onClick={() => { setGuides(!guides); keep("studio.guides", !guides); }}>{tr("studio.view.guides")}</button>
       </div>}
       <div className="studio-stage-area">

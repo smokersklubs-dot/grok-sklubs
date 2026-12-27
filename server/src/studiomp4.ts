@@ -96,7 +96,7 @@ async function encode(
     story,
     voices,
     javascript,
-    ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect) } : {}),
+    ...(story.motion ? { motionHtml: timelineComposition(story.motion, story.aspect, story.platform ? platformSpecs[story.platform] : undefined) } : {}),
     // Export preset (size, bitrate, loudness) and the music ducking curve: the same tables and maths as the preview.
     ...(story.platform ? { platform: platformSpecs[story.platform] } : {}),
     ...(story.ducking?.tracks.length ? { ducking: { tracks: story.ducking.tracks,
