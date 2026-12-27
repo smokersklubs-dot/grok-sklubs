@@ -8,6 +8,7 @@ import type { Context, Hono } from "hono";
 import { db, q } from "./db.js";
 import { chantiers, tasks } from "./chantiers.js";
 import { projectWorkflowRuntime, type WorkflowRuntimeStatus, type TransferRow } from "./workflow-runtime-status.js";
+import { structuredMixedProposal, MIXED_LOCAL_OPS } from "./workflow-mixed-contract.js";
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { universalCapabilities, universalCapabilitySources } from "./universal-capability-source.js";
@@ -28,6 +29,10 @@ q.run(`CREATE TABLE IF NOT EXISTS workflow_chantier_links (
  draft_id TEXT NOT NULL, revision INTEGER NOT NULL, fingerprint TEXT NOT NULL,
  chantier_id TEXT NOT NULL UNIQUE,
  PRIMARY KEY(owner_id,draft_id,revision))`);
+q.run(`CREATE TABLE IF NOT EXISTS workflow_mixed_contracts (
+ chantier_id TEXT PRIMARY KEY REFERENCES chantiers(id) ON DELETE CASCADE,
+ owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ draft_id TEXT NOT NULL, revision INTEGER NOT NULL, fingerprint TEXT NOT NULL, draft_json TEXT NOT NULL)`);
 q.run(`CREATE TABLE IF NOT EXISTS workflow_transfer_receipts (
  chantier_id TEXT NOT NULL REFERENCES chantiers(id) ON DELETE CASCADE,
  task_key TEXT NOT NULL, attempt INTEGER NOT NULL, batch_id TEXT NOT NULL, upstream_key TEXT NOT NULL,
@@ -218,7 +223,8 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
         const item=store.get(ownerId,id);
         if(!item)throw new WorkflowStorageError(404,"Workflow not found.");
         if(item.revision!==body.expectedRevision)throw new WorkflowStorageError(409,"Workflow changed; reload before preparing.");
-        const p=workflowChantierProposal(item.draft,ownerId,agent=>eligibleAgent(ownerId,agent));
+        const mixed=item.draft.nodes.some(n=>n.kind==="agent")&&item.draft.nodes.some(n=>n.kind==="action"&&MIXED_LOCAL_OPS.some(k=>k===(n.config?.operation as {kind?:unknown}|undefined)?.kind));
+        const p=mixed ? structuredMixedProposal(item.draft,ownerId,agent=>eligibleAgent(ownerId,agent)) : workflowChantierProposal(item.draft,ownerId,agent=>eligibleAgent(ownerId,agent));
         const fingerprint=planWorkflowDraft(item.draft,ownerId).fingerprint;
         const old=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",ownerId,id,item.revision);
         if(old){
@@ -231,6 +237,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
         const project=chantiers.create(ownerId,{title:"Workflow "+id,brief:"Review the imported manual agent graph and complete its task contracts before approval. No execution was requested by this import.",plannerBotId:p.plannerBotId});
         chantiers.set(project.id,{status:"proposed",plan:p.plan});
         q.run("INSERT INTO workflow_chantier_links(owner_id,draft_id,revision,fingerprint,chantier_id) VALUES(?,?,?,?,?)",ownerId,id,item.revision,fingerprint,project.id);
+        if(mixed)q.run("INSERT INTO workflow_mixed_contracts(chantier_id,owner_id,draft_id,revision,fingerprint,draft_json) VALUES(?,?,?,?,?,?)",project.id,ownerId,id,item.revision,fingerprint,JSON.stringify(item.draft));
         return {chantierId:project.id,status:"proposed",created:true,executionAuthorized:false};
       });
       return c.json(out,out.created?201:200);
