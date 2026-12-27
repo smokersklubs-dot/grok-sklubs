@@ -133,6 +133,9 @@ export function setRetouch(doc: EditorDoc, patch: Partial<Retouch>): EditorDoc {
   return { ...doc, rev: doc.rev + 1, retouch: r };
 }
 
+/** Replacing only the background does not change the composition or touch any editable layer. */
+export function backgroundReplaced(doc: EditorDoc): EditorDoc { return { ...doc, rev: doc.rev + 1 }; }
+
 /** Trim only the original image, leaving the page and text exactly where they are. */
 export function setImageCrop(doc: EditorDoc, crop: ImageCrop): EditorDoc {
   assertImageCrop(crop);
