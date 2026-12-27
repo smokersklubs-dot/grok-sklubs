@@ -204,6 +204,20 @@ test("tool search: switched off, or with few tools, everything is sent as before
   assert.ok(searchTools(r.tools, "mémoire chercher memory").some((t) => t.name.startsWith("memory_")));
 });
 
+test("natural-language discovery loads only available tools in actual chat and respects disabled tool groups", async()=>{
+  const bot=await fresh("Discovery");
+  await say(bot.id, 'chain tool_search {"query":"lancer un renfort temporaire"}');await idle(bot.id);
+  const mine=of("Discovery");assert.ok(mine.length>=2);
+  assert.deepEqual([...loadedInTurn(mine.at(-1)!.messages)],["helper_start"]);
+  assert.ok(toolsForCall(mine.at(-1)!.tools,mine.at(-1)!.messages).some(t=>t.name==="helper_start"));
+  assert.match((await replies(bot.id)).join("\n"),/Loaded tools: helper_start/);
+  assert.equal((await call("PATCH",`/bots/${bot.id}`,{disabledTools:["team"]})).status,200);
+  await say(bot.id,'chain tool_search {"query":"启动临时助手"}');await idle(bot.id);
+  const last=of("Discovery").at(-1)!;assert.ok(!last.tools.some(t=>t.name==="helper_start"));
+  assert.deepEqual([...loadedInTurn(last.messages)],[]);
+  assert.match((await replies(bot.id)).at(-1)!,/No available tool matched/);
+});
+
 // ── run_steps ────────────────────────────────────────────────────────────────
 test("run_steps: several reads in one step, results combined", async () => {
   const bot = await fresh("Lots");

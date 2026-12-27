@@ -1,4 +1,5 @@
 import type { ChatMessage, ToolSpec } from "./types.js";
+import { aliasToolNames } from "./toolsearch-aliases.js";
 import { turnStartIndex } from "./cachelayout.js";
 
 /**
@@ -113,6 +114,14 @@ export function searchTools(tools: ToolSpec[], query: string, limit = 5): ToolSp
   // Only exact names asked for: exactly those.
   const named = tools.filter((t) => exact.has(t.name) && t.name !== TOOL_SEARCH);
   if (named.length && named.length === exact.size) return named.slice(0, 20);
+  if (exact.size===1 && exact.has(TOOL_SEARCH)) return [];
+  // Recognized concrete natural-language intents should not return unrelated lexical matches when a tool is absent.
+  // Only actual tools supplied by this turn can appear. Exact names in a mixed query are still ranked first.
+  const aliased=aliasToolNames(q);
+  if(aliased.size){
+    const cap=Math.max(1,Math.min(20,limit));
+    return [...named,...tools.filter(t=>aliased.has(t.name)&&t.name!==TOOL_SEARCH&&!exact.has(t.name))].slice(0,cap);
+  }
   const qw = words(q);
   const scored = tools.filter((t) => t.name !== TOOL_SEARCH).map((t) => {
     if (exact.has(t.name)) return { t, s: 1000 };
