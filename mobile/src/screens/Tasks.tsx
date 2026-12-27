@@ -11,6 +11,7 @@ import { Icon } from "../components/Icon";
 import { Chip, Empty, Loading, Segmented, tap, text } from "../components/ui";
 import { useT } from "../i18n";
 import { relTime } from "../lib/format";
+import { workWords } from "../lib/nativeWorkWords";
 import { useStore } from "../state/store";
 import { useTheme } from "../theme";
 import type { RootStack } from "./types";
@@ -42,6 +43,11 @@ export function TasksScreen() {
         <Pressable accessibilityRole="button" onPress={() => { tap(); nav.navigate("Chantiers"); }} style={({ pressed }) => [styles.task, { backgroundColor: pressed ? c.surface2 : c.surface, borderColor: c.border, alignItems: "center", paddingVertical: 10 }]}>
           <Icon name="tasks" size={18} color={c.text2} />
           <Text style={{ color: c.text, fontSize: 15, fontWeight: "600", flex: 1 }}>{t("chantier.open")}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { tap(); nav.navigate("Missions"); }} style={({ pressed }) => [styles.task, { backgroundColor: pressed ? c.surface2 : c.surface, borderColor: c.border, alignItems: "center", paddingVertical: 10 }]}>
+          <Icon name="tasks" size={18} color={c.text2} />
+          <Text style={{ color: c.text, fontSize: 15, fontWeight: "600", flex: 1 }}>{workWords(t.locale).missions}</Text>
+          <Icon name="chevron" color={c.text2} />
         </Pressable>
         <Segmented label={t("tasks.title")} value={filter} onChange={setFilter} options={[{ id: "open", label: openCount ? `${t("tasks.filter.open")} (${openCount})` : t("tasks.filter.open") }, { id: "done", label: t("tasks.filter.done") }, { id: "all", label: t("tasks.filter.all") }]} />
       </View>
