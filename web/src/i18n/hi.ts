@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: PartialDict = {
+  "creation.sourceZip": "सोर्स ZIP",
+  "creation.sourceZipNote": "केवल इस सहेजे गए संस्करण की फ़ाइलें। बिल्ड, हस्ताक्षर या प्रकाशन नहीं हुआ है। साझा करने से पहले फ़ाइलें जाँचें।",
+  "creation.sourceZipUnavailable": "कुछ सोर्स फ़ाइलें गायब हैं, उपलब्ध नहीं हैं या समर्थित नहीं हैं। कुछ भी निर्यात नहीं हुआ।",
+  "creation.sourceZipLarge": "सोर्स पैकेज बहुत बड़ा है।",
+  "creation.sourceZipBusy": "दूसरा निर्यात चल रहा है। फिर कोशिश करें।",
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "टेलीफ़ोनी",
   "tel.intro": "कॉल, SMS और WhatsApp Business के लिए आपके सभी बॉट्स के साझा नियम, कॉल न करने की सूची और लॉग। नंबर ख़ुद हर बॉट पर अलग से जुड़ते हैं: बॉट की सेटिंग्स → चैनल। किसी और को हर कॉल या संदेश से पहले आपसे पूछा जाता है; Twilio और Meta आपसे सीधे बिल लेते हैं।",
@@ -8396,6 +8401,9 @@ export const hi: PartialDict = {
   "board.pr.workspace.prepare": "अलग Git वर्कस्पेस तैयार करें",
   "board.pr.workspace.preparing": "Git वर्कस्पेस तैयार हो रहा है…",
   "board.pr.workspace.ready": "अलग Git वर्कस्पेस:",
+  "board.pr.workspace.commits": "आधार से {n} कमिट",
+  "board.pr.workspace.testsNotRun": "इस तुलना ने परीक्षण नहीं चलाए। बिना कमिट किए बदलाव अंतर में शामिल नहीं हैं।",
+  "board.pr.workspace.noCommittedDiff": "इस आधार से कोई कमिट किया हुआ अंतर नहीं है।",
   "board.pr.account": "GitHub अकाउंट",
   "board.pr.more": "और सेटिंग्स",
   "board.pr.base": "टारगेट ब्रांच",

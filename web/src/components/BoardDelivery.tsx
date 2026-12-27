@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
-import type { BoardDelivery, BoardTask } from "../../../server/src/workboardtypes";
+import type { BoardDelivery, BoardTask, WorkspaceReview } from "../../../server/src/workboardtypes";
+import { useStore } from "../store";
 import { Icon } from "./Icon";
 import "./BoardDelivery.css";
 
@@ -25,8 +26,9 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
     return <div className="wb-card-actions"><button type="button" className="btn btn-small btn-ghost" onClick={() => setEditing(true)}><Icon name="upload" size={13} />{t("board.pr.set")}</button></div>;
   }
   const prState = d.prState || (d.prNumber ? "open" : "");
-  const independent = d.folder.startsWith("developer-workspaces/");
-  const canPrepare = task.state === "waiting" && !task.armed && !!task.botId && !d.prNumber && ["idle", "refused"].includes(d.phase) && !independent;
+  const independent = d.workspace ?? null;
+  const reserved = d.folder.startsWith("developer-workspaces/");
+  const canPrepare = task.state === "waiting" && !task.armed && !!task.botId && !d.prNumber && ["idle", "refused"].includes(d.phase) && !reserved;
   return (
     <div className="wb-pr" aria-label={t("board.pr.title")}>
       <p className="wb-line wb-pr-head">
@@ -39,7 +41,9 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
           {prState && <span className={`chip ch-tone-${PR_TONE[prState]} wb-pr-chip`}>{t(PR_KEY[prState])}</span>}
         </p>
       )}
-      {independent && <p className="wb-line muted wb-small">{t("board.pr.workspace.ready")} <code>{d.folder}</code></p>}
+      {independent && <p className="wb-line muted wb-small">{t("board.pr.workspace.ready")} <code>{d.folder}</code> <code title={independent.baseCommit}>{independent.baseCommit.slice(0,12)}</code></p>}
+      {independent && !task.armed && !["running", "delivering"].includes(task.state) &&
+        <WorkspaceComparison key={JSON.stringify([task.id,task.botId,d.repo,d.folder,d.branch,independent.baseCommit])} taskId={task.id} base={independent.baseCommit} branch={d.branch}/>}
       {d.phase === "approval" && d.pending && <Approval task={task} d={d} act={act} />}
       {d.phase === "pushing" && <p className="wb-line muted">{t("board.pr.pushing")}</p>}
       {d.note && d.note !== task.note && d.phase !== "approval" && <p className="wb-line wb-note">{d.note}</p>}
@@ -54,6 +58,44 @@ export function TaskDelivery({ task, act }: { task: BoardTask; act: (fn: () => P
       </div>
     </div>
   );
+}
+
+/** No automatic execution or approval; a snapshot tied to the current account, task and receipt. */
+type WorkspaceComparisonProps={taskId:string;base:string;branch:string};
+function WorkspaceComparison(props:WorkspaceComparisonProps) {
+  const account=useStore(s=>s.user?.id);
+  return account?<OwnedWorkspaceComparison key={account} {...props} account={account}/>:null;
+}
+function OwnedWorkspaceComparison({taskId,base,branch,account}:WorkspaceComparisonProps&{account:string}) {
+  const t=useT();
+  const [review,setReview]=useState<WorkspaceReview|null>(null), [error,setError]=useState<string|null>(null);
+  const [busy,setBusy]=useState(false), flight=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{flight.current?.abort();flight.current=null;},[]);
+  const compare=async()=>{
+    if(flight.current||useStore.getState().user?.id!==account)return;
+    const request=new AbortController();flight.current=request;setBusy(true);setReview(null);setError(null);
+    const current=()=>!request.signal.aborted&&flight.current===request&&useStore.getState().user?.id===account;
+    try {
+      const r=await api<{review:WorkspaceReview}>("POST",`/board/tasks/${encodeURIComponent(taskId)}/delivery/workspace/review`,undefined,request.signal,account);
+      if(!current())return;
+      if(r.review.baseCommit!==base||r.review.branch!==branch||r.review.tests!=="not_run")throw new Error(t("review.inconclusive"));
+      setReview(r.review);
+    } catch(e) {if(current())setError(errText(e));}
+    finally {if(current())setBusy(false);if(flight.current===request)flight.current=null;}
+  };
+  return <div className="wb-pr-comparison">
+    <button type="button" className="btn btn-small btn-ghost" disabled={!account||busy} onClick={()=>void compare()}>
+      {t(busy?"review.reviewing":"review.reviewChanges")}
+    </button>
+    {error&&<p role="alert" className="wb-line wb-note">{error}</p>}
+    {review&&<div className="wb-pr-review">
+      <p className="wb-line muted wb-small"><code title={review.baseCommit}>{review.baseCommit.slice(0,12)}</code> → <code title={review.headCommit}>{review.headCommit.slice(0,12)}</code></p>
+      <p className="wb-line muted wb-small">{t("board.pr.workspace.commits",{n:review.commits})} · {new Date(review.checkedAt).toLocaleTimeString()}</p>
+      {review.dirty&&<p className="wb-line wb-note">{t("botwt.dirty")}</p>}
+      <p className="wb-line muted wb-small">{t("board.pr.workspace.testsNotRun")}</p>
+      {review.diff?<pre className="wb-pr-diff" tabIndex={0}>{review.diff}</pre>:<p className="wb-line muted wb-small">{t("board.pr.workspace.noCommittedDiff")}</p>}
+    </div>}
+  </div>;
 }
 
 function Approval({ task, d, act }: { task: BoardTask; d: BoardDelivery; act: (fn: () => Promise<unknown>) => void }) {

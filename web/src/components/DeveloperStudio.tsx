@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, enc } from "../api";
-import { useT, type Key } from "../i18n";
+import { useLocale,useT, type Key } from "../i18n";
+import { staticPreviewWords } from "../../../server/src/clientshared/developerpreview";
+import { DeveloperStaticPreviewPanel } from "./DeveloperStaticPreviewPanel";
 import { useStore } from "../store";
 import { studioAgent, studioAgents, studioTarget } from "../lib/studioNavigation";
 import { shownOffers } from "../lib/serverOffers";
@@ -16,8 +18,8 @@ import { BotSshComputers } from "./BotSshComputers";
 import { asDeveloperStatus, ExportPanel, JournalPanel, StarterPanel, StudioLimits, type DeveloperStatus } from "./DeveloperStudioPanels";
 import "./DeveloperStudio.css";
 
-type Panel = "new" | "files" | "export" | "journal" | "terminal" | "worktrees" | "ssh";
-const PANEL_TITLE: Record<Panel, Key> = {
+type Panel = "preview" | "new" | "files" | "export" | "journal" | "terminal" | "worktrees" | "ssh";
+const PANEL_TITLE: Record<Exclude<Panel,"preview">, Key> = {
   new: "devStudio.new", files: "finStudio.files", export: "devStudio.export", journal: "devStudio.journal",
   terminal: "terminal.title", worktrees: "botwt.title", ssh: "botssh.title",
 };
@@ -35,6 +37,7 @@ export function DeveloperStudio(){
  return account?<DeveloperRoom key={account} account={account}/>:null;
 }
 function DeveloperRoom({account}:{account:string}){
+ const words=staticPreviewWords(useLocale());
  const t=useT(),bots=useStore(s=>s.bots),selected=useStore(s=>s.selectedId),computer=useStore(s=>s.computer);
  const [chosen,setChosen]=useState("");
  const [panel,setPanel]=useState<Panel|null>(null);
@@ -57,6 +60,7 @@ function DeveloperRoom({account}:{account:string}){
  const offers=shownOffers(status); // worktrees and SSH: only where this server can do them
  const terminalOff=status&&!status.terminal.on&&status.terminal.off?t(`terminal.off.${status.terminal.off}` as Key):undefined;
  const tiles:{id:string;title:string;description?:string;icon:IconName;run:()=>void;disabled?:boolean;active?:boolean}[]=[
+  ...(status?.staticPreview?.on===true&&status.staticPreview.mode==="static-snapshot"?[{id:"preview",title:words.title,description:words.hint,icon:"eye" as const,run:open("preview"),disabled:!bot,active:panel==="preview"}]:[]),
   {id:"new",title:t("devStudio.new"),description:needBot(t("devStudio.newDesc")),icon:"sparkle",run:open("new"),disabled:!bot,active:panel==="new"},
   {id:"projects",title:t("devStudio.projects"),description:t("devStudio.projectsDesc"),icon:"layers",run:()=>openCreation(null)},
   {id:"files",title:t("finStudio.files"),description:needBot(t("finStudio.filesDesc")),icon:"folder",run:open("files"),disabled:!bot,active:panel==="files"},
@@ -65,7 +69,7 @@ function DeveloperRoom({account}:{account:string}){
   {id:"terminal",title:t("terminal.title"),description:needBot(terminalOff),icon:"terminal",run:open("terminal"),disabled:!bot,active:panel==="terminal"},
   ...(offers.worktrees?[{id:"worktrees",title:t("botwt.title"),description:needBot(t("devStudio.worktreesDesc")),icon:"wrench" as const,run:open("worktrees"),disabled:!bot,active:panel==="worktrees"}]:[]),
   ...(offers.ssh!=="off"?[{id:"ssh",title:t("botssh.title"),description:needBot(t(offers.ssh==="on"?"devStudio.sshDesc":"botssh.off")),icon:"key" as const,run:open("ssh"),disabled:!bot,active:panel==="ssh"}]:[]),
-  {id:"board",title:t("board.title"),description:t("board.strip"),icon:"tasks",run:()=>openBoard("board")},
+  {id:"board",title:t("board.title"),description:t(status?.independentWorkspace===true?"board.pr.workspace.prepare":"board.strip"),icon:"tasks",run:()=>openBoard("board")},
   {id:"computer",title:t("finStudio.computer"),description:!bot?t("devStudio.noAgent"):noComputer?t("devStudio.noComputer"):t("finStudio.computerDesc"),icon:"monitor",run:()=>withBot(id=>useStore.getState().openViewer(id)),disabled:!bot||noComputer},
   {id:"chat",title:t("finStudio.chat"),description:needBot(t("finStudio.chatDesc")),icon:"thread",run:()=>withBot(id=>useStore.getState().selectBot(id)),disabled:!bot},
   {id:"apps",title:t("finStudio.apps"),description:t("finStudio.appsDesc"),icon:"plug",run:()=>useStore.getState().openModal({kind:"connectors"})},
@@ -78,8 +82,8 @@ function DeveloperRoom({account}:{account:string}){
   </header>
   <div className="dev-content">
    <div className="dev-grid">{tiles.map(x=><button type="button" key={x.id} className="btn dev-entry" disabled={x.disabled} aria-pressed={x.active} onClick={()=>action(x.run)}><span className="dev-icon"><Icon name={x.icon} size={22}/></span><span className="dev-entry-copy"><strong>{x.title}</strong>{x.description&&<small>{x.description}</small>}</span><Icon name="chevronRight" size={16}/></button>)}</div>
-   {bot&&panel&&<section key={bot.id+":"+panel} className="dev-tool-surface"><header><h2>{t(PANEL_TITLE[panel])}</h2><IconButton icon="close" label={t("common.close")} onClick={()=>setPanel(null)}/></header>
-    {panel==="terminal"?<NativeTerminalPanel botId={bot.id} showUnavailable/>
+   {bot&&panel&&<section key={bot.id+":"+panel} className="dev-tool-surface"><header><h2>{panel==="preview"?words.title:t(PANEL_TITLE[panel])}</h2><IconButton icon="close" label={t("common.close")} onClick={()=>setPanel(null)}/></header>
+    {panel==="preview"?<DeveloperStaticPreviewPanel botId={bot.id} account={account}/>:panel==="terminal"?<NativeTerminalPanel botId={bot.id} showUnavailable/>
      :panel==="files"?<LibraryTab bot={bot}/>
      :panel==="new"?<StarterPanel botId={bot.id} account={account}/>
      :panel==="export"?<ExportPanel botId={bot.id} status={status}/>
@@ -87,7 +91,7 @@ function DeveloperRoom({account}:{account:string}){
      :panel==="worktrees"?<BotWorktrees bot={bot}/>
      :<BotSshComputers bot={bot} removeOnly={offers.ssh!=="on"}/>}
    </section>}
-   <StudioLimits/>
+   <StudioLimits status={status}/>
   </div>
  </section>;
 }

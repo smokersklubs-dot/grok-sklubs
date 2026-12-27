@@ -1,6 +1,8 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
   "Group work did not resume because the conversation or recipient changed. Ask again in the group.": "Die Gruppenaufgabe wurde nicht fortgesetzt, weil sich die Unterhaltung oder der Empfänger geändert hat. Stelle die Anfrage erneut in der Gruppe.",
+  "Review a prepared workspace after stopping its task.": "Prüfe einen vorbereiteten Arbeitsbereich, nachdem seine Aufgabe angehalten wurde.",
+  "The workspace changed or could not be compared. No review was recorded.": "Der Arbeitsbereich wurde geändert oder konnte nicht verglichen werden. Keine Prüfung wurde gespeichert.",
   "Job does not exist.": "Der Hintergrundauftrag existiert nicht.",
   "Select Claude Code, Codex or OpenCode.": "Wähle Claude Code, Codex oder OpenCode.",
   "Select an authorized SSH profile.": "Wähle ein autorisiertes SSH-Profil.",

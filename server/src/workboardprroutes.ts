@@ -11,7 +11,7 @@
  */
 import type { Context, Hono } from "hono";
 import type { UserRecord } from "./store.js";
-import { approveDelivery, clearDelivery, declineDelivery, DeliveryError, deps, retryDelivery, setDelivery, prepareDeliveryWorkspace } from "./workboardpr.js";
+import { approveDelivery, clearDelivery, declineDelivery, DeliveryError, deps, retryDelivery, setDelivery, prepareDeliveryWorkspace, reviewDeliveryWorkspace } from "./workboardpr.js";
 import { dt } from "./workboardpri18n.js";
 
 type Env = { Variables: { user: UserRecord } };
@@ -30,6 +30,10 @@ export function registerBoardDeliveryRoutes(api: Hono<Env>) {
   api.put("/board/tasks/:id/delivery", (c) => guard(c, async () => c.json({ delivery: await setDelivery(uid(c), id(c), ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>) })));
   api.delete("/board/tasks/:id/delivery", (c) => guard(c, () => { clearDelivery(uid(c), id(c)); return c.json({ ok: true }); }));
   api.post("/board/tasks/:id/delivery/workspace", (c) => guard(c, async () => c.json({ delivery: await prepareDeliveryWorkspace(uid(c), id(c)) })));
+  api.post("/board/tasks/:id/delivery/workspace/review", (c) => guard(c, async () => {
+    c.header("Cache-Control", "no-store");
+    return c.json({ review: await reviewDeliveryWorkspace(uid(c),id(c)) });
+  }));
   api.post("/board/tasks/:id/delivery/approve", (c) => guard(c, async () => c.json({ delivery: await approveDelivery(uid(c), id(c)) })));
   api.post("/board/tasks/:id/delivery/decline", (c) => guard(c, () => c.json({ delivery: declineDelivery(uid(c), id(c)) })));
   api.post("/board/tasks/:id/delivery/retry", (c) => guard(c, async () => c.json({ delivery: await retryDelivery(uid(c), id(c)) })));
