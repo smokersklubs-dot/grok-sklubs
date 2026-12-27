@@ -2386,6 +2386,7 @@ export const hi: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Sklubot टीम टोकन छिपाया गया। इसे अपने कंप्यूटर पर Claude Code कनेक्शन प्रॉम्प्ट में इस्तेमाल करें।",
   "Tool not found.": "टूल नहीं मिला।",
   "This tool has changed. Reopen its latest version.": "यह टूल बदल गया है। इसका नया वर्ज़न फिर से खोलें।",
+  "The mission result is no longer verified. Resume the goal to check its evidence before approval.": "मिशन का परिणाम अब सत्यापित नहीं है। मंजूरी से पहले उसके प्रमाण की जाँच करने के लिए लक्ष्य फिर शुरू करें.",
   "This result predates a change. Resume the goal to check the revised request before approval.": "यह नतीजा आपके पिछले बदलाव से पहले का है। लक्ष्य को फिर से शुरू करें ताकि बॉट उस बदलाव को शामिल करे, फिर मंज़ूरी दें।",
   "Unknown announce choice.": "अनजान अनाउंसमेंट विकल्प।",
   "That step does not exist.": "यह स्टेप मौजूद नहीं है।",

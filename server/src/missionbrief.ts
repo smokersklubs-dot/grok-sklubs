@@ -30,7 +30,7 @@ export function missionBrief(m: Pick<MissionRow, "id" | "title" | "goal" | "help
     constraints.length ? `Constraints:\n${constraints.join("\n")}` : "",
     proofState ? `Promises to prove (each needs its own proof before "done": mission_update with keep {promiseId, kind, ref}):\n${proofState}` : "",
     `Report on the mission as you go with mission_update (missionId ${m.id}): progress and its note; status "done" with what you produced and where, or "blocked" with the reason.`,
-    "When it is done, mark the goal complete with evidence (what you produced and where). If you cannot finish, mark it blocked with the reason.",
+    "Before marking the goal complete, use mission_update status done with a verifiable result, and back every promise with current proof. A report alone does not close the goal. If an earlier result is missing, recheck it before retrying; reopen the mission if needed. If you cannot finish, mark the goal blocked with the reason.",
     loc && loc !== "en" ? `Answer the owner in ${languageName(loc)}.` : "",
   ].filter(Boolean).join("\n\n");
 }

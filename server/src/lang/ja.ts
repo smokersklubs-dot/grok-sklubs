@@ -2386,6 +2386,7 @@ export const ja: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Sklubot のチームトークンを非表示にしました。パソコンの Claude Code の接続画面で使ってください。",
   "Tool not found.": "ツールが見つかりません。",
   "This tool has changed. Reopen its latest version.": "このツールは変更されました。最新バージョンを開き直してください。",
+  "The mission result is no longer verified. Resume the goal to check its evidence before approval.": "ミッションの結果は現在確認できません。目標を再開し、証拠を確認してから承認してください。",
   "This result predates a change. Resume the goal to check the revised request before approval.": "この結果は、最後の変更依頼より前のものです。目標を再開してボットに変更を反映させてから、承認してください。",
   "Unknown announce choice.": "不明なお知らせの選択です。",
   "That step does not exist.": "そのステップは存在しません。",

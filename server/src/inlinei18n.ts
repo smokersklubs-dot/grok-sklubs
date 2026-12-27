@@ -84,6 +84,7 @@ export const INLINE_FR: Record<string, string> = {
   "Sklubot team token hidden. Use it at the Claude Code connection prompt on your computer.": "Jeton d’équipe Sklubot masqué. Utilise-le dans l’invite de connexion de Claude Code sur ton ordinateur.",
   "Tool not found.": "Outil introuvable.",
   "This tool has changed. Reopen its latest version.": "Cet outil vient de changer. Rouvre sa dernière version.",
+  "The mission result is no longer verified. Resume the goal to check its evidence before approval.": "Le résultat de la mission n’est plus vérifié. Reprends l’objectif pour contrôler ses preuves avant de valider.",
   "This result predates a change. Resume the goal to check the revised request before approval.": "Ce résultat date d'avant ta dernière demande de changement. Appuie sur « Reprendre » pour que le bot en tienne compte, puis valide.",
   "That routine does not exist.": "Cette routine n'existe pas.",
   "Unknown announce choice.": "Choix d'annonce inconnu.",
