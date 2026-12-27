@@ -275,7 +275,7 @@ function accept(room: BotRecord, user: UserRecord, o: Offer, bot: BotRecord) {
   const loc = users.localeOf(room.userId);
   rows.append(room, { kind: "notice", tone: "info", text: say(loc, "{bot} is on it.", { bot: bot.name }) }, o.thread);
   const note = `${user.name} said yes to your offer. Start the task now: "${clip(o.task, 1500)}". Post the result in the group with room_post.`;
-  wakeInRoom(room, user, o.task, null, 0, false, o.thread, [bot], new Map([[bot.id, note]]));
+  wakeInRoom(room, user, o.task, null, 0, false, o.thread, [bot], new Map([[bot.id, note]]),o.sourceSeq);
 }
 
 /** A short « oui » / « non » while a member's offer waits. True when it was the answer (nobody else is woken). */
@@ -359,7 +359,7 @@ export function routeAuto(room: BotRecord, user: UserRecord, text: string, membe
     rows.append(fresh, { kind: "notice", tone: "info", text: routeLine(loc, choice.bot, choice.by === "none" ? "" : choice.why), action }, thread);
     if (!choice.bot) return;
     const { targets, notes } = notesFor(fresh,choice,text,thread,messageSeq);
-    wakeInRoom(fresh, user, text, null, 0, false, thread, targets, notes);
+    wakeInRoom(fresh, user, text, null, 0, false, thread, targets, notes,messageSeq);
   })().catch((err) => console.error("[room routing]", err));
   lastRun = run;
   return run;
@@ -388,7 +388,7 @@ export function reroute(room: BotRecord, user: UserRecord, noticeSeq: number, bo
   rows.rewrite(room, room.generation, noticeSeq, { ...row.body, text: routeLine(loc, bot, next.why), action: next });
   const o=offerOf(room.id,action.thread);
   if(o&&o.botId===action.botId&&o.sourceSeq===action.messageSeq)offers.delete(offerKey(room.id,action.thread));
-  wakeInRoom(room, user, text, null, 0, false, action.thread, [bot], new Map([[bot.id, `${user.name} asked for you to answer this message instead of ${action.botName || "nobody"}. Answer it yourself.`]]));
+  wakeInRoom(room, user, text, null, 0, false, action.thread, [bot], new Map([[bot.id, `${user.name} asked for you to answer this message instead of ${action.botName || "nobody"}. Answer it yourself.`]]),action.messageSeq);
   return next;
 }
 
