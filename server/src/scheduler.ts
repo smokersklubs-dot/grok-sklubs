@@ -429,12 +429,14 @@ export function catchUp() {
     if (!missionAdmission(r)) { unschedule(r.id); continue; }
     // One-off routines that fell due are picked up by the normal timer; only repeating ones need this.
     if (r.trigger === "cron") {
+      const at = now(), cutoff = at - 24 * 3600_000;
       const since = r.lastRunAt ?? r.createdAt;
-      const missed = nextRun(r.schedule, r.timezone, since);
-      // Only make up runs missed in the last day; older ones are stale.
-      if (missed && missed <= now() && missed >= now() - 24 * 3600_000 && routineOptions(r.id).skipMissed) {
+      // Search inside the existing last-day catch-up window. The first slot after an older run may be weeks old,
+      // but it must not prevent a more recent, eligible slot from being considered. nextRun is strictly after its input.
+      const missed = nextRun(r.schedule, r.timezone, Math.max(since, cutoff - 1));
+      if (missed && missed <= at && missed >= cutoff && routineOptions(r.id).skipMissed) {
         if (routines.claimSlot(r.id, String(missed))) { runs.skipped(r.id, MISSED_SKIP_NOTE); const b = bots.byId(r.botId); if (b) emit(b.userId, { type: "routines", botId: b.id }); }
-      } else if (missed && missed <= now() && missed >= now() - 24 * 3600_000) setTimeout(() => void dueRoutine(r, missed).catch((e) => console.error("[routine]", e?.message ?? e)), CATCHUP_STAGGER_MS * made++).unref();
+      } else if (missed && missed <= at && missed >= cutoff) setTimeout(() => void dueRoutine(r, missed).catch((e) => console.error("[routine]", e?.message ?? e)), CATCHUP_STAGGER_MS * made++).unref();
     }
   }
 }
