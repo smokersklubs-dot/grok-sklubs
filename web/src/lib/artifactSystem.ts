@@ -32,6 +32,20 @@ export function downloadText(name:string,text:string,mime:string) {
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
+/** Only actual bounded UTF-8 text is eligible for the second approval. The OS picker accept filter is a hint,
+ * not a security check; File.text() would silently replace invalid bytes in a selected binary file. */
+export async function readPickedText(file: File): Promise<PickedFile|null|"too_large"> {
+  if(file.size>FILE_MAX_BYTES)return "too_large";
+  try {
+    const bytes=await file.arrayBuffer();
+    if(bytes.byteLength>FILE_MAX_BYTES)return "too_large";
+    const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+    if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text))return "too_large";
+    const name=file.name.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").slice(0,120);
+    return {name,text};
+  } catch { return "too_large"; }
+}
+
 /** Opens the system file picker. Resolves null if the person closes it, "too_large" over 1 MiB or for binary content. */
 export function pickTextFile(accept:string):Promise<PickedFile|null|"too_large"> {
   return new Promise(resolve=>{
@@ -41,11 +55,7 @@ export function pickTextFile(accept:string):Promise<PickedFile|null|"too_large">
     input.addEventListener("change",async ()=>{
       const file=input.files?.[0];
       if(!file)return resolve(null);
-      if(file.size>FILE_MAX_BYTES)return resolve("too_large");
-      try {
-        const text=await file.text();
-        resolve(text.includes("\u0000")?"too_large":{name:file.name.slice(0,120),text});
-      } catch { resolve(null); }
+      resolve(await readPickedText(file));
     },{once:true});
     input.click();
   });

@@ -29,6 +29,7 @@ const { bots, rows, rowScope, memories } = await import("../src/store.js");
 const { _resetKeyRests, keyOrder } = await import("../src/providerkeys.js");
 const { netRefusal, browserPolicy, applyBrowserPolicy, setBrowserPolicyWriter } = await import("../src/netpolicy.js");
 const { runDueDeliveries, eventsOf, BACKOFF_MS } = await import("../src/outwebhooks.js");
+const { onInternalEvent } = await import("../src/internalevents.js");
 const { PUBLIC_ROUTES, deprecationHeaders, openApiDocument } = await import("../src/openapi.js");
 const { excludedWhy, memoryFacts, detectSource } = await import("../src/localimport.js");
 const { apiLimits } = await import("../src/botapi.js");
@@ -298,11 +299,19 @@ test("L170: outgoing webhooks: signed (Standard Webhooks), retried with backoff,
     assert.equal(eventsOf([{ botId: botA2, generation: 0, seq: row.seq, rev: 1, createdAt: 0, body: { kind: "message", role: "assistant", text: "x" } }]).length, 1);
     const log = await call("a", "GET", `/bots/${botA2}/webhooks`);
     assert.equal(log.json.webhooks[0].deliveries[0].status, "done");
-    // A delivery that keeps failing ends "failed" after the last backoff step.
+    // A delivery that keeps failing ends "failed" after the last backoff step — and says so as an internal event,
+    // so an event trigger can alert the owner instead of the failure staying silent in the log.
+    const dead: any[] = [];
+    onInternalEvent((e) => { if (e.type === "webhook.delivery_failed") dead.push(e); });
     fail = true;
     assert.equal((await call("a", "POST", `/bots/${botA2}/webhooks/${made.json.webhook.id}/test`)).status, 200);
     for (let i = 0; i <= BACKOFF_MS.length; i++) { q.run("UPDATE webhook_deliveries SET next_at = 0 WHERE status = 'pending'"); await runDueDeliveries(); }
     assert.ok(q.get("SELECT 1 FROM webhook_deliveries WHERE status = 'failed' AND attempts = ?", BACKOFF_MS.length + 1));
+    await until(() => dead.length === 1, "dead-letter event");
+    assert.equal(dead[0].botId, botA2);
+    assert.equal(dead[0].label, "message.created");
+    assert.equal(dead[0].data.attempts, BACKOFF_MS.length + 1);
+    assert.equal(dead[0].data.lastStatus, 500);
   } finally { await hook.close(); }
 });
 

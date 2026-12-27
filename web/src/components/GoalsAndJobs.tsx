@@ -100,28 +100,39 @@ const minutes = (from: number, to: number | null) => Math.max(0, Math.round(((to
 
 /** `withTerminal`: false in Developer Studio, which shows the terminal in its own panel (never twice). */
 export function JobsList({ botId, withTerminal = true }: { botId: string; withTerminal?: boolean }) {
-  const t = useT();
-  const own = useStore(s => !!s.bots[botId] && !s.bots[botId]?.access);
+  const account=useStore(s=>s.user?.id);
+  const own=useStore(s=>!!s.bots[botId]&&!s.bots[botId]?.access);
+  return account&&own?<ScopedJobsList key={account+":"+botId} account={account} botId={botId} withTerminal={withTerminal}/>:null;
+}
+function ScopedJobsList({botId,account,withTerminal}:{botId:string;account:string;withTerminal:boolean}) {
+  const t=useT();
   const [list, setList] = useState<BotJob[] | null>(null);
+  const [selected,setSelected]=useState("");
+  const scoped=async<T,>(method:string,path:string,body?:unknown,signal?:AbortSignal):Promise<T>=>{
+    if(useStore.getState().user?.id!==account)throw Error("Account changed.");
+    const result=await api<T>(method,path,body,signal,account);
+    if(useStore.getState().user?.id!==account)throw Error("Account changed.");
+    return result;
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    let dead = false;
-    const load = () => api<{ jobs: BotJob[] }>("GET", `/bots/${enc(botId)}/jobs`).then((r) => !dead && setList(r.jobs), () => undefined);
+    const ac=new AbortController();let pending=false;
+    const load = async () => {if(pending||ac.signal.aborted)return;pending=true;try{const r=await scoped<{jobs:BotJob[]}>("GET",`/bots/${enc(botId)}/jobs`,undefined,ac.signal);if(!ac.signal.aborted)setList(r.jobs);}catch{/* retry on next visible poll */}finally{pending=false;}};
     void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 5000);
-    return () => { dead = true; window.clearInterval(timer); };
-  }, [botId]);
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},5000);
+    return ()=>{ac.abort();window.clearInterval(timer);};
+  }, [botId,account]);
   const stop = async (id: string) => {
     setBusy(id);
     setError(null);
-    try { setList((await api<{ jobs: BotJob[] }>("POST", `/bots/${enc(botId)}/jobs/${enc(id)}/stop`)).jobs); }
+    try { setList((await scoped<{ jobs: BotJob[] }>("POST", `/bots/${enc(botId)}/jobs/${enc(id)}/stop`)).jobs); }
     catch (e) { setError(errText(e)); }
     finally { setBusy(null); }
   };
   // Running jobs, then the last few that ended in the past day.
   const shown = (list ?? []).filter((j) => j.status === "running" || (j.endedAt ?? 0) > Date.now() - 86_400_000).slice(0, 6);
-  const terminal = own && withTerminal ? <NativeTerminalPanel key={botId} botId={botId}/> : null;
+  const terminal = withTerminal ? <NativeTerminalPanel key={botId} botId={botId}/> : null;
   if (!shown.length) return terminal;
   return (<>
     <div className="jobs" aria-label={t("jobs.title")}>
@@ -136,6 +147,7 @@ export function JobsList({ botId, withTerminal = true }: { botId: string; withTe
                 {t(`jobs.status.${j.status}` as Key, { code: j.exitCode ?? "?" })} · {t("jobs.minutes", { n: minutes(j.startedAt, j.endedAt) })}{j.note ? ` · ${j.note}` : ""}
               </span>
             </span>
+            <button type="button" className="btn btn-small" aria-expanded={selected===j.id} onClick={()=>setSelected(current=>current===j.id?"":j.id)}>{t("terminal.output")}</button>
             {j.status === "running" && (
               <button type="button" className="btn btn-small btn-ghost-danger" disabled={busy !== null} onClick={() => void stop(j.id)} aria-label={t("jobs.stopLabel", { id: j.id })}>
                 <Icon name="stop" size={11} /> {t(busy === j.id ? "common.working" : "jobs.stop")}
@@ -144,8 +156,37 @@ export function JobsList({ botId, withTerminal = true }: { botId: string; withTe
           </li>
         ))}
       </ul>
+      {selected && shown.some(j=>j.id===selected) && <JobOutput key={selected} botId={botId} account={account} jobId={selected}/>}
       {error && <p className="card-error" role="alert">{error}</p>}
     </div>
     {terminal}
   </>);
+}
+
+/** A separate, read-only view of agent jobs, with one request at a time and no client cache. */
+function JobOutput({botId,account,jobId}:{botId:string;account:string;jobId:string}) {
+  const t=useT();
+  const [view,setView]=useState<{available:boolean;output:string;size:number}|null>(null);
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    const ac=new AbortController();let pending=false;
+    const load=async()=>{
+      if(pending||ac.signal.aborted||useStore.getState().user?.id!==account)return;
+      pending=true;
+      try{
+        const r=await api<{available:boolean;output:string;size:number}>("GET",`/bots/${enc(botId)}/jobs/${enc(jobId)}/output`,undefined,ac.signal,account);
+        if(!ac.signal.aborted&&useStore.getState().user?.id===account){setView(r);setError("");}
+      }catch(e){if(!ac.signal.aborted){setView(null);setError(errText(e));}}
+      finally{pending=false;}
+    };
+    void load();
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},3000);
+    return()=>{ac.abort();window.clearInterval(timer);};
+  },[botId,account,jobId]);
+  return <section className="dev-terminal" aria-label={t("terminal.output")}>
+    {error?<p role="alert" className="card-error">{error}</p>:!view?<p className="muted">{t("common.loading")}</p>:!view.available?<p className="muted">{t("localTools.status.unavailable")}</p>:<>
+      <p className="muted wb-small">{jobId} · {Math.min(view.size,20000)} / {view.size} B</p>
+      <pre aria-label={t("terminal.output")} style={{maxHeight:280,overflow:"auto",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{view.output||" "}</pre>
+    </>}
+  </section>;
 }

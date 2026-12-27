@@ -37,7 +37,7 @@ export function TeamCard({ card: c, now, caps, index = 0 }: { card: CommandCard;
   return (
     <article className={`team-card xf-card xf-agent is-${c.state} ${c.primary ? "is-primary" : ""}`} aria-labelledby={titleId} style={{ "--i": index + 5 } as CSSProperties}>
       <div className="team-card-head">
-        <span className="xf-agent-mascot"><BotAvatar bot={avatar} size={66} interactive /></span>
+        <span className="xf-agent-mascot"><BotAvatar bot={avatar} size={66} interactive missionState={c.state} /></span>
         <div className="team-card-id">
           <h3 id={titleId} className="team-card-name truncate">{c.name}{c.primary && <span className="xf-star" title={t("xf.agents.lead")}><Icon name="star" size={13} /><span className="sr-only">{t("xf.agents.lead")}</span></span>}</h3>
           {(c.label || c.shared) && <p className="team-card-role truncate">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}

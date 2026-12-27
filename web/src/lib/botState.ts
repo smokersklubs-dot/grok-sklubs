@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { useStore } from "../store";
 import { useCheer } from "./cheer";
-import { resolveCharacterState, type CharacterState } from "./characterState";
-import type { Row } from "../types";
+import { operationalState } from "./agentProfile";
+import { characterMissionState, resolveCharacterState, turnOutcome, type CharacterMissionState, type CharacterState } from "./characterState";
 
 export { CHARACTER_STATES, type CharacterState } from "./characterState";
 
@@ -18,47 +18,53 @@ const HAPPY_MS = 1500;
 
 const useHappy = create<{ until: Record<string, number> }>(() => ({ until: {} }));
 
-function lastAssistantSeq(rows: Row[] | undefined): number {
-  if (!rows) return -1;
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const b = rows[i].body;
-    if (b.kind === "message") return b.role === "assistant" ? rows[i].seq : -1;
-  }
-  return -1;
-}
-
-interface RunMark { seq: number; at: number }
+interface RunMark { seq: number; generation: number; lane: number }
 const runStart: Record<string, RunMark> = {};
-const wasRunning: Record<string, boolean> = {};
 let watching = false;
 
 function watchTurns(): void {
   if (watching) return;
   watching = true;
-  let prevLive = useStore.getState().live;
-  for (const [id, l] of Object.entries(prevLive)) wasRunning[id] = l.running;
-  useStore.subscribe((s) => {
-    if (s.live === prevLive) return;
-    prevLive = s.live;
+  useStore.subscribe((s, prev) => {
+    if (s.live === prev.live) return;
     for (const [id, l] of Object.entries(s.live)) {
-      const before = wasRunning[id] ?? false;
-      wasRunning[id] = l.running;
+      const before = prev.live[id]?.running;
+      const thread = s.threads[id];
       if (!before && l.running) {
-        runStart[id] = { seq: lastAssistantSeq(s.threads[id]?.rows), at: s.bots[id]?.lastActivityAt ?? 0 };
-      } else if (before && !l.running && !l.awaiting) {
+        delete runStart[id];
+        if (thread?.loaded) runStart[id] = { seq: thread.rows.at(-1)?.seq ?? -1, generation: thread.generation, lane: l.thread ?? 0 };
+        if (useHappy.getState().until[id]) useHappy.setState((h) => ({ until: { ...h.until, [id]: 0 } }));
+      } else if (before && !l.running) {
         const mark = runStart[id];
         delete runStart[id];
-        const thread = s.threads[id];
-        const seq = lastAssistantSeq(thread?.rows);
-        // The thread may not be loaded (another bot): then any new activity on the bot counts.
-        const replied = thread?.loaded ? seq >= 0 && (!mark || seq > mark.seq) : (s.bots[id]?.lastActivityAt ?? 0) > (mark?.at ?? 0);
-        if (replied) useHappy.setState((h) => ({ until: { ...h.until, [id]: Date.now() + HAPPY_MS } }));
+        // A reconnect, an unread thread or a new conversation gives no evidence that this turn succeeded.
+        if (!mark || l.awaiting || !thread?.loaded || thread.generation !== mark.generation) continue;
+        if (turnOutcome(thread.rows, mark.lane, mark.seq) === "reply") {
+          useHappy.setState((h) => ({ until: { ...h.until, [id]: Date.now() + HAPPY_MS } }));
+        }
       }
     }
   });
 }
 
 /* ---------- The derived state ---------- */
+
+/** Reuse the current chat's authorized data when a command card is not on screen. */
+export function useBotWorkState(botId?: string, cardState?: CharacterMissionState): CharacterMissionState {
+  return useStore((s) => {
+    if (cardState || !botId) return cardState ?? "idle";
+    const bot = s.bots[botId];
+    const live = s.live[botId];
+    const state = operationalState({ pause: bot?.pause, live });
+    const tasks = bot && !bot.access ? s.tasks : null;
+    if (state === "paused" || state === "waiting") return state;
+    if (tasks?.some(t => t.botId === botId && t.state === "needs_input")) return "waiting";
+    if (state === "working") return state;
+    const thread = s.threads[botId];
+    if (thread?.loaded && turnOutcome(thread.rows) === "error") return "error";
+    return tasks?.some(t => t.botId === botId && t.state === "working") ? "working" : "idle";
+  });
+}
 
 function baseState(s: ReturnType<typeof useStore.getState>, botId: string): CharacterState {
   const live = s.live[botId];
@@ -68,14 +74,6 @@ function baseState(s: ReturnType<typeof useStore.getState>, botId: string): Char
   if (inCall && call.speaking) return "speaking";
   if (live?.running) return live.activity?.kind === "thinking" || !live.activity ? "thinking" : "working";
   if (inCall && !call.muted) return "listening";
-  // A persistent task can remain active between turns. Use only this bot's
-  // already-authorized store data, never inferred work or another account.
-  const bot = s.bots[botId];
-  if (bot && !bot.access) {
-    if (s.tasks?.some(t => t.botId === botId && t.state === "needs_input")) return "waiting";
-    if (bot.pause) return "sleeping";
-    if (s.tasks?.some(t => t.botId === botId && t.state === "working")) return "working";
-  }
   const c = s.computer;
   if (c && c.kind === "linux") {
     const d = c.desktops.find((x) => x.botId === botId);
@@ -85,8 +83,9 @@ function baseState(s: ReturnType<typeof useStore.getState>, botId: string): Char
 }
 
 /** The character state of a bot (re-renders only when that bot's state word changes). */
-export function useBotState(botId: string | undefined): CharacterState {
+export function useBotPresence(botId: string | undefined, cardState?: CharacterMissionState) {
   watchTurns();
+  const work = useBotWorkState(botId, cardState);
   const base = useStore((s) => (botId ? baseState(s, botId) : "idle"));
   const happyUntil = useHappy((h) => (botId ? h.until[botId] ?? 0 : 0));
   const cheerUntil = useCheer((c) => (botId ? c.until[botId] ?? 0 : 0));
@@ -100,5 +99,10 @@ export function useBotState(botId: string | undefined): CharacterState {
     const timer = window.setTimeout(() => setNow(Date.now()), Math.min(...ends) - Date.now() + 10);
     return () => window.clearTimeout(timer);
   }, [happy, happyUntil, euphoric, cheerUntil]);
-  return resolveCharacterState(base, happy, euphoric);
+  const expression = resolveCharacterState(base, happy && work === "idle", euphoric);
+  return { state: characterMissionState(expression, work), work };
+}
+
+export function useBotState(botId: string | undefined): CharacterState {
+  return useBotPresence(botId).state;
 }

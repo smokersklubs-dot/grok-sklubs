@@ -167,6 +167,12 @@ services:
       GOOGLE_LOGIN_CLIENT_ID: "${SKLUBOT_GOOGLE_LOGIN_CLIENT_ID:-}"
       GOOGLE_LOGIN_CLIENT_SECRET: "${SKLUBOT_GOOGLE_LOGIN_CLIENT_SECRET:-}"
       COMPUTER: "linux"
+      # Explicit operator opt-in; hosted mode and personal sandbox checks still apply.
+      SKLUBOT_NATIVE_TERMINAL: "${SKLUBOT_NATIVE_TERMINAL:-0}"
+      SKLUBOT_TERMINAL_KEEP_AWAKE: "${SKLUBOT_TERMINAL_KEEP_AWAKE:-1}"
+      SKLUBOT_TERMINAL_LIMIT: "${SKLUBOT_TERMINAL_LIMIT:-4}"
+      SKLUBOT_TERMINAL_LIFETIME_SECONDS: "${SKLUBOT_TERMINAL_LIFETIME_SECONDS:-3600}"
+      SKLUBOT_SSH_PROFILES: "${SKLUBOT_SSH_PROFILES:-}"
       DATA_VOLUME: "sklubot_data"
       # Les ordinateurs des bots sont sur leur propre réseau (BOTS_NETWORK, créé par Sklubot, sans trafic entre eux) et
       # joignent Sklubot par une prise (socket) qui leur est propre, servie à part : ils n'atteignent ni ses ports, ni le

@@ -1,0 +1,60 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {registrySearch,registryResults} from "../../server/src/marketRegistry.ts";
+import {matchesMarket} from "../src/lib/marketSearch.ts";
+const source=file=>readFileSync(new URL(file,import.meta.url),"utf8");
+const fixture=(url="https://tools.example.org/mcp",type="streamable-http")=>({
+ _meta:{"io.modelcontextprotocol.registry/official":{isLatest:true,status:"active"}},
+ server:{name:"org.example/public",remotes:[{type,url}]}
+});
+test("registre officiel uniquement, paramètre encodé",()=>{
+ const q=registrySearch("org.example/public");
+ assert.equal(q.origin,"https://registry.modelcontextprotocol.io");
+ assert.equal(q.searchParams.get("search"),"org.example/public");
+ for(const bad of ["","?","abc&limit=1","https://example.net","a".repeat(65)])assert.throws(()=>registrySearch(bad));
+});
+test("résultat projeté sans contenu de l’éditeur et dédoublonné",()=>{
+ const item=fixture(); item.server.description="untrusted";item.server.packages=[{}];
+ assert.deepEqual(registryResults({servers:[item,item]}),[{name:"org.example/public",url:"https://tools.example.org/mcp",host:"tools.example.org"}]);
+});
+test("pas de serveur local, de secrets dans une URL ni de paquets",()=>{
+ for(const bad of ["http://tools.example.org","https://localhost/mcp","https://127.0.0.1/mcp","https://a.internal","https://a.org/mcp?k=123","https://login@a.org/mcp","https://a.org/{id}","https://a.org:9443/mcp","https://a.org/../mcp"])
+ assert.deepEqual(registryResults({servers:[fixture(bad)]}),[]);
+ assert.deepEqual(registryResults({servers:[fixture(undefined,"sse"),{server:{packages:[{}]}}]}),[]);
+});
+test("inactif, ancienne version ou en-têtes requis écartés",()=>{
+ const a=fixture(),b=fixture(),c=fixture();
+ a._meta["io.modelcontextprotocol.registry/official"].status="deleted";
+ b._meta["io.modelcontextprotocol.registry/official"].isLatest=false;
+ c.server.remotes[0].headers=[{name:"Authorization"}];
+ assert.deepEqual(registryResults({servers:[a,b,c]}),[]);
+ assert.throws(()=>registryResults(null));
+});
+test("volume borné",()=>assert.equal(registryResults({servers:Array.from({length:50},(_,i)=>fixture("https://svc"+i+".example.org"))}).length,15));
+test("recherche métier en français avec accents et termes multiples",()=>{
+ assert.ok(matchesMarket("Referencement seo","native-searchconsole","Search Console"));
+ assert.ok(matchesMarket("agenda","native-gcalendar"));
+ assert.ok(matchesMarket("jira","atlassian"));
+ assert.ok(matchesMarket("GPT oss","groq"));
+ assert.ok(!matchesMarket("montage vidéo","github-code"));
+});
+test("passage au formulaire sans envoi ni jeton privé",()=>{
+ const ui=source("../src/components/MarketRegistry.tsx"),modal=source("../src/components/Modals.tsx");
+ assert.doesNotMatch(ui,/\/connectors"|apiKey|clientSecret|dangerouslySetInnerHTML/);
+ assert.match(modal,/disabled=\{manualOauth \|\| fromRegistry\}/);
+ assert.match(modal,/!fromRegistry && privateNet && selfHosted/);
+ assert.match(modal,/!fromRegistry && token.trim/);
+ assert.match(modal,/readOnly=\{fromRegistry\}/);
+});
+test("route protégée sans redirection",()=>{
+ const s=source("../../server/src/connectorcatalogroutes.ts");
+ for(const guard of ['if (!id)','redirect:"error"','cooldown.has(id)','readBodyWithinLimit(res, 1024*1024)','AbortSignal.timeout(8000)'])assert.ok(s.includes(guard));
+});
+test("fiches distinctes et adresses HTTPS connues",()=>{
+ const cards=source("../../server/src/catalog.ts").split("\n").filter(l=>l.trim().startsWith('{"id":')).map(l=>JSON.parse(l.trim().slice(0,-1)));
+ assert.equal(cards.length,7);
+ assert.equal(new Set(cards.map(c=>c.id)).size,7);
+ for(const c of cards)assert.equal(new URL(c.url).protocol,"https:");
+ assert.equal(new URL(cards.find(c=>c.id==="supabase").url).searchParams.get("read_only"),"true");
+});

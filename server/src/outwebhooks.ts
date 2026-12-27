@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { subscribe } from "./bus.js";
 import { sealValue, unsealValue } from "./datakey.js";
+import { emitInternal } from "./internalevents.js";
 import { q } from "./db.js";
 import { newSecret } from "./hooktrust.js";
 import { assertPublicUrl, fetchProblem, guardedFetch } from "./net.js";
@@ -162,7 +163,17 @@ export async function deliverOne(d: { id: string; webhook_id: string; payload: s
   }
   const attempts = d.attempts + 1;
   const wait = h ? BACKOFF_MS[attempts - 1] : undefined;
-  if (wait === undefined) { q.run("UPDATE webhook_deliveries SET status = 'failed', attempts = ?, last_status = ?, last_error = ? WHERE id = ?", attempts, status, error, d.id); return "failed"; }
+  if (wait === undefined) {
+    q.run("UPDATE webhook_deliveries SET status = 'failed', attempts = ?, last_status = ?, last_error = ? WHERE id = ?", attempts, status, error, d.id);
+    // Dead letter: the owner's address could not be reached after every retry. Say so as an internal event, so an
+    // event trigger can alert the owner (notice in the bot's chat, a routine, another webhook) instead of the
+    // failure staying silent in the delivery log. Never the payload or the secret here.
+    if (h) {
+      const ev = q.get<{ event: string }>("SELECT event FROM webhook_deliveries WHERE id = ?", d.id);
+      emitInternal({ type: "webhook.delivery_failed", userId: h.user_id, botId: h.bot_id, subjectId: d.id, label: ev?.event ?? "webhook", data: { attempts, lastStatus: status, lastError: clip(error, 200) } });
+    }
+    return "failed";
+  }
   q.run("UPDATE webhook_deliveries SET attempts = ?, last_status = ?, last_error = ?, next_at = ? WHERE id = ?", attempts, status, error, now() + wait, d.id);
   return "pending";
 }

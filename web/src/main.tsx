@@ -22,6 +22,7 @@ import "./styles/rtl.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";
+import { SERVICE_WORKER_URL } from "./lib/serviceWorker";
 import { AppMode, appModeToken } from "./components/AppMode";
 
 // L161: the colour theme the owner applied from a bot's proposal (lib/customtheme.ts).
@@ -33,7 +34,7 @@ listenForInstallPrompt();
 // The service worker only makes the app shell launch offline; it never touches /api/ requests.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    navigator.serviceWorker.register(SERVICE_WORKER_URL).catch(() => undefined);
   });
 }
 

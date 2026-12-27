@@ -80,3 +80,14 @@ test("the preference is safe to read during server rendering", () => {
   assert.equal(reducedMotion(), false);
   assert.doesNotThrow(() => subscribeReducedMotion(() => {})());
 });
+
+test("individual activity follows configured intensity, and still means no unsolicited play", async () => {
+  const { companionPlayProfile } = await import("../../server/src/clientshared/companionPlayProfile.ts");
+  const calm = companionPlayProfile(0.1, false);
+  const lively = companionPlayProfile(1, false);
+  assert.ok(calm.minDelay > lively.minDelay);
+  assert.equal(companionPlayProfile(0, false).autonomous, false);
+  assert.equal(companionPlayProfile(1, true).autonomous, false);
+  assert.deepEqual(companionPlayProfile(NaN, false), companionPlayProfile(0.6, false));
+  assert.deepEqual(companionPlayProfile(2, false), lively);
+});

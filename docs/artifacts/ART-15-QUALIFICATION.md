@@ -99,3 +99,26 @@ Ce que cet essai ne prouve pas : un connecteur tiers réel (Gmail, Drive…), un
 - **Un vrai connecteur MCP tiers, avec ses clés** : le parcours `connect` sur un service réel (ART-04). Le vrai modèle est fait (voir plus haut), pas le connecteur tiers.
 - **La préproduction Coolify** : le scénario complet sur l'instance de préproduction, avec deux vrais comptes, la sauvegarde et la restauration. Cette instance est utilisée par une autre session.
 - **La réception commerciale** : une CI verte et ce test ne la remplacent pas.
+
+
+## Reprise Ollobu — 23 décembre 2026
+
+Base examinée : `008905485a138d7111cf3fa01e96dfee5b302a33` (main). Les PR #276, #277, #287, #288, #289, #292, #295, #299, #301, #306, #307, #318, #326, #327 et #331 sont fusionnées. Elles ne doivent pas être réimplémentées.
+
+Candidat `codex/art08-15-shortcut-safety-20261223` :
+- ART-08 : choix d'un nom Windows non occupé, écriture exclusive (y compris si un autre processus a créé le fichier après le choix), aucune suppression d'un fichier non identifié comme raccourci de cette création. Protection du nom réservé Windows, sauvegarde des réglages avec retour arrière en mémoire en cas d'erreur, opérations natives sérialisées. Les fenêtres installées sont fermées lors d'un changement de serveur ; un lien déjà installé sur un autre serveur ne s'ouvre pas sur celui-ci. Le raccourci existant vérifié est conservé à la réinstallation ; pour renommer son fichier, désinstaller puis réinstaller.
+- ART-12 : une fenêtre ne réutilise plus une réponse signée chargée pour un autre compte ou jeton en attendant l'autorisation courante.
+- ART-15 : un scénario Electron/Xvfb supplémentaire vérifie que la confirmation d'installation ne peut pas écraser un fichier Linux préexistant.
+
+Contrôles exécutés sur les fichiers du candidat copiés depuis GitHub et modifiés localement, Node 24.24 :
+- 25 tests unitaires bureau (installed-apps, deep-link, desktop-core), dont les cas de collision, lien étranger et erreur d'écriture sur un vrai système de fichiers temporaire : 25 réussis.
+- 24 tests web (artifact-bridge, artifact-offline, app-manager) : 24 réussis.
+- `desktop-file-validate` sur un fichier généré par le moteur : code 0.
+- Syntaxe JavaScript et transpilation TSX vérifiées ; typecheck strict isolé de appManager.ts réussi.
+- Le test navigateur local a été tenté mais le binaire Chromium de l'environnement n'existe pas derrière son lanceur. Ne pas compter cet essai comme réussi. La suite Electron/Xvfb et le typecheck/CI intégraux restent à exécuter sur le candidat dans GitHub Actions. Aucun appel IA payant, aucune donnée réelle, aucune production.
+
+**Gates toujours ouvertes** : installation Windows/macOS/Linux réelle (icône macOS séparée et signatures non livrées), permissions système supplémentaires et contrôle natif par application avec consentement, migrations de données explicites compatibles, IA/MCP native mobile, connecteur tiers réel, galerie publique modérée, recette Coolify isolée et appareils physiques. L'ouverture à froid hors connexion reste désactivée conformément à la décision antérieure de conserver le sandbox. Les téléchargements HTML autonomes restent distincts des exécutables installables signés. Aucun résultat de CI ni de réception physique n'est déclaré sans preuve.
+
+Complément du même candidat : ART-10/11/14 : export des collections nommées `constructor` et `toString` (sans collision avec le prototype), import autonome limité aux deux formats documentés, doublons internes ignorés sans écrasement, quota vérifié avant toute écriture. `server/test/artifact-storage-edge.test.ts` : 3/3 réussis avec Node 24, un vrai fichier SQLite temporaire fermé puis rouvert, révocation réelle de la ligne d'invitation et exécution du JavaScript autonome dans VM avec stockage contrôlé (pas un navigateur physique). En local seul le résolveur d'imports a été adapté `.js` → `.ts` pour Node type-stripping ; le test du dépôt utilise le résolveur tsx existant. Total des contrôles ciblés locaux : 52 réussis. CI à rejouer sur la nouvelle tête.
+
+ART-09 : la sélection de fichiers reste sous double consentement. Avant la deuxième approbation, lecture des octets réels dans un décodeur UTF-8 strict, contrôle de taille et refus des commandes/contrôles invisibles (y compris les octets invalides qu'un File.text() remplaçait silencieusement). Deux tests Node File réels réussis : texte français/chinois, octets malformés, contrôles et taille. Total local 54/54. Les trois nouveaux tests ART-10/11/14 échouent sur les blobs main d'origine (0/3) et réussissent sur le candidat (3/3), ce qui reproduit les défauts. La qualification des sélecteurs système sur les appareils physiques reste ouverte.

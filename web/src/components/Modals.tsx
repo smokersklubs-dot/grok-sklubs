@@ -1,3 +1,7 @@
+import { matchesMarket } from "../lib/marketSearch";
+import { MarketRegistry } from "./MarketRegistry";
+import { ApiProvidersSection } from "./SecretsFilesProviders";
+import "./Market.css";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ConnectedSites, ConnectorBots } from "./AccessPanels";
 import { api, enc, errText } from "../api";
@@ -11,6 +15,7 @@ import { NEW_BOT_COLOR } from "../lib/colors";
 import { connectorError } from "../lib/connectorError";
 import { openSignInWindow, onSignInDone, startSignIn } from "../lib/oauth";
 import { Avatar, BotAvatar } from "./Avatar";
+import { useCompanionChoice } from "./CompanionPicker";
 import { AccessoryChips, CharacterStage, EyeChips, JoyToggles, LookPicker, TypeCards } from "./CharacterEditor";
 
 export { LookPicker };
@@ -38,6 +43,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
     const taken = Object.values(useStore.getState().bots).filter((b) => b.kind === "agent" && !b.access).map((b) => companionFor(b));
     return { ...DEFAULT_CHARACTER, companion: pickCompanion(taken, taken.length) };
   });
+  const choice = useCompanionChoice({ shape, color, character });
   const [mode, setMode] = useState<BotMode>("personal");
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");
@@ -57,7 +63,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    if (!n || busy) return;
+    if (!n || busy || choice.pending) return;
     setBusy(true);
     setError(null);
     try {
@@ -94,7 +100,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="field">
           <span className="field-label">{t("createBot.look")}</span>
-          <LookPicker name={name} shape={shape} color={color} character={character} onShape={setShape} onColor={setColor} onCharacter={setCharacter} />
+          <LookPicker choice={choice} name={name} shape={shape} color={color} character={character} onShape={setShape} onColor={setColor} onCharacter={setCharacter} />
         </div>
         {character.type === "mascot" && (
           <>
@@ -139,7 +145,7 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
           </button>
           <span className="spacer" />
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy}>
+          <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy || !!choice.pending}>
             {t(busy ? "common.creating" : "createBot.submit")}
           </button>
         </div>
@@ -488,6 +494,7 @@ function CatalogCard({ app, existing, redirectUri, open, onToggle, prefill, onAd
         <div className="list-row-text">
           <span className="list-row-title">{app.name}</span>
           <span className="list-row-sub">{app.description}</span>
+          <span className="muted small" dir="ltr">{app.auth==="oauth"?"OAuth":app.auth==="token"?"API":"MCP"} · {app.url.split("/")[2] ?? "HTTPS"}</span>
         </div>
         {signedIn ? (
           <span className="chip state-ready">
@@ -557,13 +564,19 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
     };
   }, []);
 
+  const [category,setCategory]=useState("");
+  const [connectedOnly,setConnectedOnly]=useState(false);
+  const nativeAccounts = useStore(s => s.native?.accounts);
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const shown = (apps ?? []).filter((a) => !needle || `${a.name} ${a.description}`.toLowerCase().includes(needle));
+    const shown = (apps ?? []).filter(a => (!category || a.category===category)
+      && matchesMarket(needle,a.id,a.name,a.category,a.description,a.auth)
+      && (!connectedOnly || (a.native ? nativeAccounts?.some(n=>n.app===a.native && n.status==="ready")
+        : connectors?.some(c=>c.status==="ready" && (a.instanceUrl ? c.name===a.name : sameUrl(c.url,a.url) && c.auth===a.auth)))));
     const byCategory = new Map<string, CatalogApp[]>();
     for (const a of shown) byCategory.set(a.category, [...(byCategory.get(a.category) ?? []), a]);
     return [...byCategory.entries()];
-  }, [apps, q]);
+  }, [apps, q, category, connectedOnly, nativeAccounts, connectors]);
 
   if (apps && apps.length === 0) return null;
 
@@ -578,6 +591,14 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
           </div>
         )}
       </div>
+      {apps && <div className="market-bar">
+        <select className="input" aria-label={t("catalog.title")} value={category} onChange={e=>setCategory(e.target.value)}>
+          <option value="">{t("catalog.title")} ({apps.length})</option>
+          {[...new Set(apps.map(a=>a.category))].sort().map(k=><option key={k} value={k}>{k}</option>)}
+        </select>
+        <button type="button" className="btn btn-small" aria-pressed={connectedOnly} onClick={()=>setConnectedOnly(!connectedOnly)}>{t("catalog.connected")}</button>
+        <output>{groups.reduce((n,[,list])=>n+list.length,0)} / {apps.length}</output>
+      </div>}
       {!apps && !failed && <Loading label={t("catalog.loading")} />}
       {failed && <p className="muted small">{t("catalog.failed")}</p>}
       {apps && groups.length === 0 && <p className="muted small">{t("catalog.none", { q: q.trim() })}</p>}
@@ -625,6 +646,10 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
   const [formOpen, setFormOpen] = useState(!!prefill);
   const ids = { name: useId(), url: useId(), token: useId(), form: useId() };
   const nativeAccounts = useNative()?.accounts ?? [];
+  const [visitedModels,visitModels]=useState(false);
+  const [market,setMarket]=useState("apps");
+  const [fromRegistry,setFromRegistry]=useState(false);
+  const [manualOauth,setManualOauth]=useState(false);
   const [crmAvailable, setCrmAvailable] = useState(false);
   const crmConnected = connectors?.some(c => c.url === new URL("/api/v1/sklubs-crm/mcp", location.origin).href);
 
@@ -660,8 +685,8 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
       const added = await api<{ connector: Connector }>("POST", "/connectors", {
         name: name.trim(),
         url: url.trim(),
-        ...(token.trim() ? { token: token.trim() } : {}),
-        ...(privateNet && selfHosted ? { privateNetwork: true } : {}),
+        ...(manualOauth ? {auth:"oauth"} : !fromRegistry && token.trim() ? { token: token.trim() } : {}),
+        ...(!fromRegistry && privateNet && selfHosted ? { privateNetwork: true } : {}),
         ...(prefill ? { botId: prefill.botId, seq: prefill.seq } : {}),
       });
       await loadConnectors();
@@ -672,7 +697,7 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
       }
       setName("");
       setUrl("");
-      setToken("");
+      setToken(""); setFromRegistry(false); setManualOauth(false); setPrivateNet(false);
       setFormOpen(false);
     } catch (err) {
       setError(errText(err));
@@ -684,6 +709,17 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
   return (
     <Modal title={prefill ? t("connect.title", { name: prefill.name }) : t("connectors.title")} onClose={onClose} size="lg">
       <div className="modal-body connectors">
+        {!prefill && <div className="market-bar">
+          {[["apps",t("catalog.title")],["models",t("providers.heading")],["registry","MCP Registry"]].map(([key,label])=>
+            <button type="button" className="btn btn-small" key={key} aria-pressed={market===key} disabled={busy} onClick={()=>{if(key==="models")visitModels(true);setMarket(key);}}>{label}</button>)}
+        </div>}
+        {visitedModels && <div className="market-panel" hidden={market!=="models"}><ApiProvidersSection onChanged={()=>{}} /></div>}
+        {market==="registry" && <div className="market-panel"><MarketRegistry prepare={item=>{
+          if(name || url || token || privateNet) { setMarket("apps"); setFormOpen(true); setError(t("manual.intro")); }
+          else { setError(null); setFromRegistry(true); setName(item.name.slice(0,60)); setUrl(item.url); setToken(""); setPrivateNet(false); setManualOauth(false); setMarket("apps"); setFormOpen(true); }
+          requestAnimationFrame(()=>document.getElementById(ids.url)?.focus());
+        }}/></div>}
+        <div className="market-panel" hidden={market!=="apps"}>
         <p className="muted">{t("connectors.intro")}</p>
         {crmAvailable && !crmConnected && <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void connectCrm()}>Connecter SKLUBS CRM</button>}
         {crmAvailable && !formOpen && error && <ErrorNote>{error}</ErrorNote>}
@@ -717,6 +753,7 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
           </button>
           {formOpen && (
             <form id={ids.form} className="connector-form" onSubmit={submit}>
+              <label><input type="checkbox" checked={manualOauth} disabled={busy} onChange={e=>{setToken("");setManualOauth(e.target.checked);}}/> OAuth · {t("connector.signIn")}</label>
               <p className="muted small">{t("manual.intro")}</p>
               <div className="form-cols">
                 <div className="field">
@@ -725,15 +762,15 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
                 </div>
                 <div className="field">
                   <label className="field-label" htmlFor={ids.url}>{t("manual.url")}</label>
-                  <input id={ids.url} className="input" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp" autoComplete="off" spellCheck={false} />
+                  <input id={ids.url} readOnly={fromRegistry} className="input" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp" autoComplete="off" spellCheck={false} />
                 </div>
               </div>
               <div className="field">
                 <label className="field-label" htmlFor={ids.token}>{t("catalog.token")} <span className="muted">{t("common.optional")}</span></label>
-                <input id={ids.token} className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" placeholder={t("manual.tokenPlaceholder")} />
+                <input id={ids.token} disabled={manualOauth || fromRegistry} className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" placeholder={t("manual.tokenPlaceholder")} />
                 <p className="field-hint">{t("catalog.tokenStored")}</p>
               </div>
-              {selfHosted && (
+              {selfHosted && !fromRegistry && (
                 <label className="check-row">
                   <input type="checkbox" checked={privateNet} onChange={(e) => setPrivateNet(e.target.checked)} />
                   <span>{t("manual.private")}<span className="field-hint" style={{ display: "block" }}>{t("manual.privateHint")}</span></span>
@@ -742,13 +779,14 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
               <ErrorNote>{error}</ErrorNote>
               <div className="modal-foot">
                 <span className="spacer" />
-                <button type="button" className="btn btn-ghost" onClick={() => setFormOpen(false)}>{t("common.cancel")}</button>
+                <button type="button" className="btn btn-ghost" onClick={() => { if(fromRegistry){setName("");setUrl("");setManualOauth(false);setFromRegistry(false);}setFormOpen(false);}}>{t("common.cancel")}</button>
                 <button type="submit" className="btn btn-primary" disabled={!valid || busy}>
                   {busy ? <><Spinner size={14} /> {t("common.connecting")}</> : t("manual.submit")}
                 </button>
               </div>
             </form>
           )}
+        </div>
         </div>
       </div>
     </Modal>

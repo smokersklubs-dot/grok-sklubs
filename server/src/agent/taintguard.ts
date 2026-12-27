@@ -42,7 +42,7 @@ export const CARRIES_FURTHER: Record<string, string> = {
  * Their own card (gate) asks in the turn that read something: a page others can open (onlinewrites.ts), the bot's own
  * instructions, the profile every bot reads, a public address for a file, the owner's address, a mission's board.
  */
-const OWN_CARD = new Set(["page_edit", "artifact_react_update", "artifact_react_patch", "self_update", "profile_update", "file_public_link", "contact_details", "mission_board_post"]);
+const OWN_CARD = new Set(["page_edit", "artifact_react_update", "artifact_react_patch", "self_update", "profile_update", "file_public_link", "contact_details", "mission_board_post", "partner_share"]);
 
 type Ask = Extract<Verdict, { kind: "ask" }>;
 /** The card, unless the owner already settled this key ("Always": null, "Never": blocked). */

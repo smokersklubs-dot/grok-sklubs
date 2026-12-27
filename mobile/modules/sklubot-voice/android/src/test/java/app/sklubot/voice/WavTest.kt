@@ -45,6 +45,14 @@ class WavTest {
         assertNull(Wav.parse(wav(shortArrayOf(1), bits = 8)))
     }
 
+    @Test fun playbackWindowUsesFrameNotQueuedBytes() {
+        val p = Pcm(8000, 2, ShortArray(1280) { if (it < 640) 0 else 16384 })
+        assertEquals(0.0, Wav.playbackLevel(p, 0), 1e-9)
+        assertEquals(0.5, Wav.playbackLevel(p, 320), 1e-9)
+        assertEquals(0.5, Wav.playbackLevel(p, 639), 1e-9)
+        assertEquals(0.0, Wav.playbackLevel(p, 640), 1e-9)
+    }
+
     @Test fun levelAndBytes() {
         assertEquals(0.0, Wav.level(ShortArray(4)), 1e-9)
         assertEquals(0.5, Wav.level(shortArrayOf(16384, -16384)), 1e-9)

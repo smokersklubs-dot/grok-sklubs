@@ -14,7 +14,8 @@ import { nativeForHistorical } from "./legacyDestinationBridge";
  * `&creation=`, `&version=`), so a reload, Back and Forward, a shared link and a resolver path (`/missions/<id>`…,
  * clientshared/workpaths.ts) open the same screen.
  */
-export const useWorkRoute = create<WorkOpen>(() => ({ ...NOTHING_OPEN }));
+// Focus, like a click on the profile's jump links, is a one-shot intent, not another history entry.
+export const useWorkRoute = create<WorkOpen & { agentFocus?: "activity" }>(() => ({ ...NOTHING_OPEN }));
 
 /** Show a mission's page (null: the list of missions). */
 export function openMission(id: string | null): void {
@@ -38,8 +39,8 @@ export function openCreation(id: string | null, version: string | null = null): 
 }
 
 /** Show an agent's profile (lot C, `?view=agents&agent=<id>`; null: the team). */
-export function openAgent(id: string | null): void {
-  useWorkRoute.setState({ ...NOTHING_OPEN, agent: id });
+export function openAgent(id: string | null, agentFocus?: "activity"): void {
+  useWorkRoute.setState({ ...NOTHING_OPEN, agent: id, agentFocus });
   const s = useStore.getState();
   if (s.view !== "agents") s.setView(nativeForHistorical("agents"));
 }

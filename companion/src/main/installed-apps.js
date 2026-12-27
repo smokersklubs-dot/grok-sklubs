@@ -16,6 +16,7 @@
  * Pure logic, unit-tested in test/unit/installed-apps.test.js; app-window.js wires Electron.
  */
 const path = require('node:path');
+const fs = require('node:fs');
 
 /** A creation's public token (pages.token: url-safe, no dot, no slash). */
 const TOKEN_RE = /^[A-Za-z0-9_-]{12,64}$/;
@@ -34,7 +35,8 @@ function cleanTitle(raw) {
 /** A file name from a title: letters, digits, spaces, dashes and underscores only (no dot, no slash). @param {string} title */
 function fileTitle(title) {
   const s = cleanTitle(title).normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
-  return s || 'Application Sklubot';
+  // Windows reserves these names even when a file extension is appended.
+  return /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$/i.test(s) ? `Application ${s}` : s || DEFAULT_TITLE;
 }
 
 /** The page the window shows. @param {string} origin @param {string} token */
@@ -79,12 +81,17 @@ function shortcutPlan(o) {
   if (!validToken(o.token)) throw new Error('invalid token');
   const title = cleanTitle(o.title);
   if (o.platform === 'win32') {
-    let p = path.join(o.desktopDir, `${fileTitle(title)}.lnk`);
-    if (o.taken && o.taken(p)) p = path.join(o.desktopDir, `${fileTitle(title)} ${o.token.slice(0, 6)}.lnk`);
+    const base = fileTitle(title);
+    const candidates = [base, `${base} ${o.token.slice(0, 6)}`, ...Array.from({ length: MAX_APPS }, (_, i) => `${base} ${o.token.slice(0, 6)}-${i + 2}`)];
+    const name = candidates.find((candidate) => !o.taken?.(path.join(o.desktopDir, `${candidate}.lnk`)));
+    if (!name) throw new Error('shortcut names occupied');
+    const p = path.join(o.desktopDir, `${name}.lnk`);
     return { kind: 'lnk', path: p, options: { target: o.exe, args: appLink(o.token), description: title, icon: o.icon || o.exe, iconIndex: 0, appUserModelId: appUserModelId(o.token) } };
   }
   if (o.platform === 'linux') {
-    return { kind: 'desktop-entry', path: path.join(o.appsDir, `sklubot-app-${o.token}.desktop`), content: desktopEntry(title, o.exe, o.token, o.icon) };
+    const p = path.join(o.appsDir, `sklubot-app-${o.token}.desktop`);
+    if (o.taken?.(p)) throw new Error('shortcut already exists');
+    return { kind: 'desktop-entry', path: p, content: desktopEntry(title, o.exe, o.token, o.icon) };
   }
   return { kind: 'none' };
 }
@@ -114,4 +121,53 @@ function desktopEntry(title, exe, token, icon) {
   ].join('\n');
 }
 
-module.exports = { TOKEN_RE, MAX_APPS, validToken, cleanTitle, fileTitle, appUrl, appLink, cleanApps, shortcutPlan, desktopEntry, appUserModelId };
+/** Write a new shortcut without replacing an existing file, including dangling symlinks.
+ * @param {ReturnType<typeof shortcutPlan>} plan
+ * @param {(p: string, options: {target:string,args:string,description:string,icon:string,iconIndex:number,appUserModelId:string}) => boolean} createLink
+ * @returns {string | null}
+ */
+function writeShortcutExclusive(plan, createLink) {
+  if (plan.kind === 'none') return null;
+  if (plan.kind === 'desktop-entry') {
+    fs.mkdirSync(path.dirname(plan.path), { recursive: true });
+    fs.writeFileSync(plan.path, plan.content, { mode: 0o644, flag: 'wx' });
+  } else {
+    // Electron's `create` may replace a .lnk. Stage in a private directory, then copy exclusively.
+    const staging = fs.mkdtempSync(path.join(path.dirname(plan.path), '.sklubot-shortcut-'));
+    try {
+      const tmp = path.join(staging, 'app.lnk');
+      if (!createLink(tmp, plan.options)) throw new Error('shortcut');
+      fs.copyFileSync(tmp, plan.path, fs.constants.COPYFILE_EXCL);
+    } finally { try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* do not undo a successful exclusive copy */ } }
+  }
+  return plan.path;
+}
+
+/** A stored path is not proof of ownership: verify the location, regular file and app identity before removal.
+ * @param {{ platform: string, token: string, shortcut: string | null, desktopDir: string, appsDir: string, exe: string, readLink: (p: string) => {args?:string,target?:string,appUserModelId?:string} }} o
+ */
+function ownsShortcut(o) {
+  if (!o.shortcut || !validToken(o.token)) return false;
+  try {
+    const p = path.resolve(o.shortcut);
+    const stat = fs.lstatSync(p);
+    if (!stat.isFile() || stat.size > 64 * 1024) return false;
+    if (o.platform === 'linux') {
+      if (p !== path.resolve(o.appsDir, `sklubot-app-${o.token}.desktop`)) return false;
+      const body = fs.readFileSync(p, 'utf8');
+      const lines = body.split(/\r?\n/);
+      const execs = lines.filter((line) => line.startsWith('Exec='));
+      return lines[0] === '[Desktop Entry]' && lines.includes(`StartupWMClass=sklubot-app-${o.token}`) &&
+        execs.length === 1 && execs[0].endsWith(` ${appLink(o.token)}`);
+    }
+    if (o.platform === 'win32') {
+      if (path.dirname(p).toLowerCase() !== path.resolve(o.desktopDir).toLowerCase() || path.extname(p).toLowerCase() !== '.lnk') return false;
+      const details = o.readLink(p);
+      return details.args === appLink(o.token) && (details.appUserModelId === appUserModelId(o.token) ||
+        (!!details.target && path.resolve(details.target).toLowerCase() === path.resolve(o.exe).toLowerCase()));
+    }
+  } catch { /* missing, foreign, or unreadable: never delete */ }
+  return false;
+}
+
+module.exports = { writeShortcutExclusive, ownsShortcut, TOKEN_RE, MAX_APPS, validToken, cleanTitle, fileTitle, appUrl, appLink, cleanApps, shortcutPlan, desktopEntry, appUserModelId };

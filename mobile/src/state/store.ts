@@ -31,6 +31,8 @@ interface State {
   threads: Record<string, Thread>;
   bundles: Record<string, BotBundle>;
   tasks: Task[] | null;
+  /** A successful GET /bots may legitimately return an empty list. */
+  botsLoaded: boolean;
   botsError: string | null;
   /** The chat on screen (no notification for it while the app is in front). */
   openBotId: string | null;
@@ -91,6 +93,8 @@ function makeClient(origin: string, token: string | null): ApiClient {
   });
 }
 
+const emptyRoster = () => ({ bots: {}, botsLoaded: false, botsError: null, openBotId: null });
+
 async function sessionLost() {
   const s = useStore.getState();
   if (s.boot !== "ready") return;
@@ -100,7 +104,7 @@ async function sessionLost() {
   liveDisable();
   s.client?.setToken(null);
   if (s.origin) await saveToken(s.origin, null);
-  useStore.setState({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
+  useStore.setState({ boot: "signedOut", user: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
   void s.refreshMe();
 }
 
@@ -113,10 +117,10 @@ function startStream() {
     headers: () => c.authHeaders(),
     onOpen: (reconnected) => {
       useStore.setState({ online: true });
-      // Missed events while the stream was down: catch up from the server.
+      // A cold start offline has no roster even on the first successful stream connection.
+      const s = useStore.getState();
+      if (reconnected || !s.botsLoaded) void s.loadBots();
       if (reconnected) {
-        const s = useStore.getState();
-        void s.loadBots();
         if (s.openBotId) void s.loadRows(s.openBotId, true);
         void s.loadTasks();
       }
@@ -164,13 +168,11 @@ export const useStore = create<State>((set, get) => ({
   me: null,
   user: null,
   online: true,
-  bots: {},
+  ...emptyRoster(),
   live: {},
   threads: {},
   bundles: {},
   tasks: null,
-  botsError: null,
-  openBotId: null,
   blocked: [],
   setBlocked(ids) { set({ blocked: ids }); },
   async loadBlocked() {
@@ -211,7 +213,7 @@ export const useStore = create<State>((set, get) => ({
       relaySetServer(origin);
       const client = makeClient(origin, await loadToken(origin));
       get().client?.setToken(null);
-      set({ origin, client, user: null, me: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null });
+      set({ origin, client, user: null, me: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null });
     }
     await get().refreshMe();
     const me = get().me;
@@ -227,7 +229,7 @@ export const useStore = create<State>((set, get) => ({
     liveDisable();
     get().client?.setToken(null);
     await saveOrigin(null);
-    set({ boot: "server", origin: null, client: null, user: null, me: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null });
+    set({ boot: "server", origin: null, client: null, user: null, me: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null });
   },
 
   async refreshMe() {
@@ -268,7 +270,7 @@ export const useStore = create<State>((set, get) => ({
     try { await client?.post("/auth/logout"); } catch { /* signed out locally anyway */ }
     if (origin) await saveToken(origin, null);
     client?.setToken(null);
-    set({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null, blocked: [] });
+    set({ boot: "signedOut", user: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
     void get().refreshMe();
   },
 
@@ -281,7 +283,7 @@ export const useStore = create<State>((set, get) => ({
     liveDisable();
     if (origin) await saveToken(origin, null);
     client?.setToken(null);
-    set({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null, blocked: [] });
+    set({ boot: "signedOut", user: null, ...emptyRoster(), live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
     void get().refreshMe();
   },
 
@@ -295,7 +297,7 @@ export const useStore = create<State>((set, get) => ({
       if (get().boot !== "ready" || get().client !== client || get().user?.id !== owner || get().origin !== origin) return;
       const bots: Record<string, Bot> = {};
       for (const b of r.bots) bots[b.id] = b;
-      set({ bots, live: r.live ?? {}, botsError: null, online: true });
+      set({ bots, live: r.live ?? {}, botsLoaded: true, botsError: null, online: true });
     } catch (e) {
       if (get().boot === "ready" && get().client === clientAtStart && get().user?.id === owner && get().origin === origin) set({ botsError: errText(e) });
     }

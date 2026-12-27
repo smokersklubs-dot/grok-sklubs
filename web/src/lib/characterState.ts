@@ -11,6 +11,8 @@ export function resolveCharacterState(base: CharacterState, happy: boolean, euph
 }
 
 
+export { turnOutcome } from "../../../server/src/clientshared/companionTurn.ts";
+
 /** A persisted mission can be active even between model turns. This is presentation only:
  * never turn a stale mission snapshot into an actual speaking or success event. */
 export type CharacterMissionState = "working" | "waiting" | "error" | "paused" | "idle";

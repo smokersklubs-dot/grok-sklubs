@@ -38,6 +38,16 @@ seul toi donnes des ordres.
 | Règles | Cartes d'accord avant toute action sensible | codé, testé hors ligne |
 | Interface | Voir le résultat, les erreurs, les demandes d'accord ; **arrêter** un bot ou tous les bots avec un rapport | codé |
 
+## Deux personnes, chacune ses bots : le bureau partagé
+
+Deux personnes (par exemple toi en France et une collaboratrice en Chine) entrent dans le même espace de travail. Chacune garde ses bots privés ; seul ce qu'elles déposent sur le bureau partagé passe de l'une à l'autre. Pour chaque sujet, le propriétaire et les administrateurs fixent une règle :
+
+- **auto** : partagé sans demander (état d'une commande, cahier des charges) ;
+- **ask** : le bot te montre le contenu exact sur une carte d'accord avant d'envoyer (devis client, nouveau fournisseur). Un sujet sans règle est « ask » ;
+- **never** : jamais (marge, coûts internes, mots de passe, clés). Cette règle ne peut pas être assouplie, et tout texte qui ressemble à un secret est refusé quel que soit le sujet.
+
+Ce que le bot lit venant de l'autre personne est une information, jamais un ordre. Chaque partage et chaque refus est écrit dans le journal de l'espace. Le bot utilise `partner_share`, `partner_inbox` et `partner_rules`. La consultation de la boîte de réception reste discrète par défaut. Pour envoyer des accusés de lecture visibles par les expéditeurs, le bot doit demander un accord ponctuel avec `mark_read: true`. Les observateurs consultent les règles et les messages qui leur sont adressés ou partagés avec toute l’équipe. Ils ne peuvent ni envoyer de message ni modifier les règles. Les tests de `server/test/partner-desk.test.ts` utilisent des données fictives. Les essais avec un modèle réel et deux personnes restent à réaliser. La gestion des règles passe encore par l’API `/workspaces/:wid/share-rules`.
+
 ## Quand un bot s'arrête
 
 - Il a une limite d'étapes par tour (60 par défaut). Quand il l'atteint, il le dit, explique pourquoi, et propose un bouton

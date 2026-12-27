@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'none'; img-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ollobu — Terminal Windows local</title>
+<link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="owner-terminal.css">
+</head><body>
+<header><div class="heading"><h1>Terminal Windows</h1><p>Session locale · Contrôle par le propriétaire uniquement</p></div>
+<div class="actions"><label for="shell">Shell</label><select id="shell"><option value="powershell">PowerShell</option><option value="cmd">Invite de commandes</option></select><button id="start" type="button">Ouvrir</button><button id="stop" type="button" disabled>Fermer</button></div></header>
+<div id="status" role="status">Choisissez un shell. Claude Code, Codex et OpenCode peuvent être lancés s'ils sont installés sur votre PC.</div>
+<main id="terminal" aria-label="Terminal interactif local"></main>
+<script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="owner-terminal.js"></script>
+</body></html>

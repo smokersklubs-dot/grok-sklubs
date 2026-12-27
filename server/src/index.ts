@@ -26,6 +26,7 @@ import { closeAllBotLinks, initBotLinks } from "./botlink.js";
 import { membersOf, sharedComputers } from "./sharedcomputers.js";
 import { startDiskWatchdog } from "./diskwatch.js";
 import { startScheduler } from "./scheduler.js";
+import { startNativeTerminalWatch } from "./native-terminal.js";
 import { startAutoBackup } from "./autobackup.js";
 import { startGithubIssueWorker } from "./githubissues.js";
 import { startStudioExports } from "./studiomp4.js";
@@ -151,6 +152,7 @@ if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are ma
 const cvcForgotten = forgetStoredCvc();
 if (cvcForgotten) console.log(`${cvcForgotten} saved card(s): security code removed from storage.`);
 sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
+startNativeTerminalWatch();
 startScheduler();
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.
 startSessionSweep();

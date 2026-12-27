@@ -96,7 +96,7 @@ function records(collection,scope){
  });
 }
 function exportData(){return run(function(){
- var out={format:"sklubot-standalone-1",exportedAt:new Date().toISOString(),values:{},collections:{personal:{},shared:{}}};
+ var out={format:"sklubot-standalone-1",exportedAt:new Date().toISOString(),values:{},collections:{personal:Object.create(null),shared:Object.create(null)}};
  ["personal","shared"].forEach(function(sc){
   var v=read("v/"+sc);if(v)out.values[sc]={revision:v.revision,value:v.value};
   keys("r/"+sc+"/").sort().forEach(function(k){var r=read(k);if(!r)return;var name=k.split("/")[2];(out.collections[sc][name]=out.collections[sc][name]||[]).push(entry(k,r))});
@@ -106,8 +106,8 @@ function exportData(){return run(function(){
 /* Adds what does not exist yet (a value only where none is saved, an entry only for a new id), all or nothing.
    Reads this format or a Sklubot records backup ({format:"sklubot-records-1",scope,collections}). */
 function importData(data){return run(function(){
- if(!data||typeof data!=="object")throw new Error("invalid");
- var cols=data.format==="sklubot-records-1"?{}:data.collections||{},writes=[],added=0,skipped=0;
+ if(!data||typeof data!=="object"||(data.format!=="sklubot-standalone-1"&&data.format!=="sklubot-records-1"))throw new Error("invalid");
+ var cols=data.format==="sklubot-records-1"?Object.create(null):data.collections||{},writes=[],added=0,skipped=0,seen=new Set(),counts={personal:keys("r/personal/").length,shared:keys("r/shared/").length};
  if(data.format==="sklubot-records-1")cols[scopeOf(data.scope||"personal")]=data.collections||{};
  Object.keys(data.values||{}).forEach(function(sc){
   var v=data.values[sc],k="v/"+scopeOf(sc),old=read(k);
@@ -120,7 +120,9 @@ function importData(data){return run(function(){
   cols[sc][name].forEach(function(e){
    if(!e||typeof e.id!=="string"||!ID.test(e.id))throw new Error("invalid");
    var k="r/"+sc+"/"+name+"/"+e.id;
-   if(read(k)){skipped++;return}
+   if(read(k)||seen.has(k)){skipped++;return}
+   if(counts[sc]>=PER_APP)throw new Error("quota");
+   counts[sc]++;seen.add(k);
    var now=Date.now(),c=typeof e.createdAt==="number"?e.createdAt:now;
    writes.push([k,{revision:1,value:JSON.parse(text(e.value)),createdAt:c,updatedAt:typeof e.updatedAt==="number"?e.updatedAt:c}]);added++;
   });

@@ -1,3 +1,4 @@
+import { isNetworkId } from "./social-types.js";
 /** Until remote publishing is qualified, only these existing native local routes are admitted. */
 export function localSocialAllowed(method:string,path:string):boolean{
  const p=path.replace(/^\/api(?=\/)/,"");
@@ -19,7 +20,7 @@ export function isLocalSocialMime(mime:string):boolean{
  * empty list keeps everything local.
  */
 export function socialRemoteNetworks(env: Record<string, string | undefined> = process.env): string[] {
- return [...new Set((env.SOCIAL_REMOTE_NETWORKS ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z_]{2,32}$/.test(x)))];
+ return [...new Set((env.SOCIAL_REMOTE_NETWORKS ?? "").split(",").map((x) => x.trim()).filter((x) => isNetworkId(x) && (x !== "sandbox" || env.SOCIAL_SANDBOX === "1")))];
 }
 export const socialRemoteEnabled = (env: Record<string, string | undefined> = process.env): boolean => socialRemoteNetworks(env).length > 0;
 export const socialRemoteNetworkAllowed = (network: string, env: Record<string, string | undefined> = process.env): boolean => socialRemoteNetworks(env).includes(network);
