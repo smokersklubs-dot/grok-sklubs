@@ -7,6 +7,10 @@ import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { NETWORKS } from "./social-registry.js";
 import { createSocialDraft, social, socialStatus } from "./social-service.js";
 import { SocialError, type PostInput } from "./social-store.js";
+import { offerSocialHandoff } from "./social-handoff.js";
+import { socialIdentities,SOCIAL_ACCOUNT_STATUS,SOCIAL_STATUS_TOOL_SCHEMA } from "./social-account-capability.js";
+import { socialRemoteNetworkAllowed } from "./social-local-policy.js";
+import { structuredResult } from "./connector-structured-result.js";
 
 const by = (c: ToolContext) => `agent:${c.bot.id}`;
 const owner = (c: ToolContext) => c.bot.userId;
@@ -33,6 +37,17 @@ const postProps = {
 
 export const socialAgentTools: BuiltinTool[] = [
   {
+    spec:{name:SOCIAL_ACCOUNT_STATUS,description:"Read one existing Social account’s stored identity and connection status. No remote verification, reconnection or publishing.",inputSchema:SOCIAL_STATUS_TOOL_SCHEMA},
+    activity:"reading",label:"Lire le compte Social",parallel:true,
+    run:async(a,c)=>{
+      const entry=socialIdentities(social.accounts.list(owner(c)),socialRemoteNetworkAllowed).find(x=>x.id===a.account_id);
+      if(!entry||entry.status!=="connected")return {isError:true,content:"Social account unavailable."};
+      const {id,network,handle,displayName,status,remoteVerified}=entry;
+      const value={id,network,handle,displayName,status,remoteVerified};
+      return {content:JSON.stringify(value),structured:structuredResult("social-local",value)};
+    },
+  },
+  {
     spec: { name: "social_status", description: "Social Studio: connected accounts (ids, networks), each network's limits, and counts (scheduled, awaiting approval, published this week). Read-only.", inputSchema: { type: "object", properties: { postId: { type: "string", description: "Optional: one post's detail." } } } },
     activity: "reading", label: "Lire le Social Studio", parallel: true,
     run: async (a, c) => {
@@ -47,14 +62,14 @@ export const socialAgentTools: BuiltinTool[] = [
     spec: { name: "social_draft_create", description: "Write a social post as a DRAFT in Social Studio (one variant per account if needed). Never publishes: the owner approves in Social Studio.", inputSchema: { type: "object", properties: postProps, required: ["text"] } },
     activity: "writing", label: "Rédiger une publication", audited: true,
     run: async (a, c) => {
-      try { const p = createSocialDraft(owner(c), input(a), by(c)); return { content: JSON.stringify(brief(p)), summary: `Brouillon ${p.title || p.text.slice(0, 40)}` }; } catch (e) { return err(e); }
+      try { const p = createSocialDraft(owner(c), input(a), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)), summary: `Brouillon ${p.title || p.text.slice(0, 40)}` }; } catch (e) { return err(e); }
     },
   },
   {
     spec: { name: "social_draft_revise", description: "Revise a draft (text, variants, accounts, time). Any change revokes a pending or given approval: the owner approves again.", inputSchema: { type: "object", properties: { postId: { type: "string" }, expectedRevision: { type: "number" }, ...postProps }, required: ["postId", "expectedRevision"] } },
     activity: "writing", label: "Réviser une publication", audited: true,
     run: async (a, c) => {
-      try { const p = social.posts.update(owner(c), String(a.postId), Number(a.expectedRevision), input(a), by(c)); return { content: JSON.stringify(brief(p)) }; } catch (e) { return err(e); }
+      try { const p = social.posts.update(owner(c), String(a.postId), Number(a.expectedRevision), input(a), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)) }; } catch (e) { return err(e); }
     },
   },
   {

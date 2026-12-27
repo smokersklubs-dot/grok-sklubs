@@ -12,6 +12,7 @@ import { BotAvatar } from "../Avatar";
 import { Icon } from "../Icon";
 import { EmptyState, NetworkLogo, issueText, when } from "./SocialBits";
 import { authorOf, type Overview, type Post } from "./socialApi";
+import { approvalBlocker } from "./approvalPreflight";
 
 export function Author({ createdBy }: { createdBy: string }) {
   const t = useT();
@@ -35,6 +36,7 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
   const localWhy = local ? t("social.localOnly") : undefined;
   const waiting = posts.filter((p) => p.deliveries.some((d) => d.status === "awaiting_approval"));
   const decide = async (p: Post, approve: boolean) => {
+    if (approve && approvalBlocker(p)) return;
     setBusy(p.id); setError("");
     try {
       const pend = p.deliveries.filter((d) => d.status === "awaiting_approval");
@@ -51,8 +53,10 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
       {local && <p className="dest-note" role="status"><Icon name="info" size={14} />{localWhy}</p>}
       {error && <p className="sx-error" role="alert">{error}</p>}
       <ul className="sx-appr-list">
-        {waiting.map((p) => (
-          <li key={p.id} className="sx-appr">
+        {waiting.map((p) => {
+          const issue = approvalBlocker(p);
+          const approvalWhy = localWhy ?? (issue ? issueText(t, issue.code, issue.vars) : undefined);
+          return <li key={p.id} className="sx-appr">
             <div className="sx-appr-head">
               <strong>{p.title || p.text.slice(0, 80)}</strong>
               <span className="sx-appr-when"><Icon name="clock" size={14} />{when(p.scheduledAt, loc)}</span>
@@ -82,10 +86,10 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
               <button type="button" className="btn btn-small btn-ghost" onClick={() => onOpen(p)}><Icon name="edit" size={14} />{t("social.approvals.edit")}</button>
               <span className="sx-spacer" />
               <button type="button" className="btn btn-small" disabled={local || busy === p.id} title={localWhy} onClick={() => void decide(p, false)}>{t("social.approvals.reject")}</button>
-              <button type="button" className="btn btn-small btn-primary" disabled={local || busy === p.id} title={localWhy} onClick={() => void decide(p, true)}><Icon name="check" size={14} />{t("social.approvals.approve")}</button>
+              <button type="button" className="btn btn-small btn-primary" disabled={local || busy === p.id || !!issue} title={approvalWhy} onClick={() => void decide(p, true)}><Icon name="check" size={14} />{t("social.approvals.approve")}</button>
             </div>
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
     </section>
   );

@@ -7,6 +7,7 @@ import { cardDetail } from "../lib/carddetail";
 import { useStore } from "../store";
 import type { Card } from "../types";
 import { Icon } from "./Icon";
+import { ProjectHandoffCardView } from "./ProjectHandoffCard";
 import { NudgeCardView, TaskCardView, Uncertain } from "./RulesAndNudges";
 import { BatchCardView } from "./BatchCard";
 import { ApiConnectorCardView, MemoryCardView, SkillCardView, SpendCardView } from "./SpendSkillsFiles";
@@ -397,6 +398,7 @@ function Secret({ card, botId, seq }: { card: SecretCard; botId: string; seq: nu
 
 export function CardView({ card, botId, seq }: { card: Card; botId: string; seq: number }) {
   switch (card.type) {
+    case "project_handoff": return <ProjectHandoffCardView card={card} />;
     case "approval":
       return <Approval card={card} botId={botId} />;
     case "question":

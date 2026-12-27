@@ -20,6 +20,8 @@ import { SocialFeeds } from "./social/SocialFeeds";
 import { SocialHeader } from "./social/SocialHeader";
 import { SocialChannels, SocialDrafts } from "./social/SocialSidePanels";
 import { bestSlots } from "./social/bestSlots";
+import { consumeSocialHandoff, pendingSocialHandoff } from "../lib/socialProjectHandoff";
+import { clearSocialConnectQuery, socialConnectNotice } from "../../../server/src/clientshared/socialconnect";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
 import { localToIso, isoToLocal, useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
@@ -43,6 +45,12 @@ function AccountSocialStudio() {
   const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(location.search).get("tab"); return (TABS as readonly string[]).includes(q ?? "") ? q as Tab : "calendar"; });
   const [editing, setEditing] = useState<{ post: Post | null; day: Date | null } | null>(null);
   const [writer, setWriter] = useState(false);
+  const [incoming] = useState(pendingSocialHandoff);
+  useEffect(() => {
+    if (!incoming) return;
+    const post = consumeSocialHandoff(incoming);
+    if (post) { setEditing({ post, day: null }); setWriter(false); }
+  }, [incoming]);
   const [notice, setNotice] = useState("");
   const [fail, setFail] = useState("");
   // On a phone the planner shows one pane at a time, chosen in the bar at the bottom.
@@ -53,10 +61,14 @@ function AccountSocialStudio() {
   // Back from a network's sign-in page: say what happened, then clean the address.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (q.has("connected")) setNotice(t("social.notice.connected", { n: Number(q.get("connected")) || 0 }));
-    if (q.has("socialError")) setFail(q.get("socialError") ?? "");
-    if (q.has("connected") || q.has("socialError")) { q.delete("connected"); q.delete("socialError"); history.replaceState(null, "", `${location.pathname}?${q.toString()}`); }
-  }, [t]);
+    const result = socialConnectNotice(q, overview?.accounts ?? null);
+    if (result.kind === "none" || (result.kind === "waiting" && !error)) return;
+    if (result.kind === "connected") { setNotice(t("social.notice.connected", { n: result.count })); setFail(""); }
+    else { setFail(t("api.generic")); setNotice(""); }
+    clearSocialConnectQuery(q);
+    const rest = q.toString();
+    history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+  }, [t, overview, error]);
   const changed = useCallback((n: string) => { setNotice(n); setFail(""); void reload(); }, [reload]);
   const openPost = (p: Post) => { if(editing&&!window.confirm(t("social.confirm.discard")))return; setEditing({ post: p, day: null }); setWriter(false); };
   const newPost = (day: Date | null = null) => {
