@@ -12,7 +12,7 @@ const CASE = "arithmetic-v1";
 const MAX_CASE_BYTES = 128;
 const INPUT_TIMEOUT_MS = 5_000;
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const page = (content: string) => `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Essai Contabo — SKLUBOT</title><body><main><h1>Essai du modèle Contabo</h1>${content}</main></body></html>`;
+const page = (content: string) => `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Essai Contabo — Ollobu</title><body><main><h1>Essai du modèle Contabo</h1>${content}</main></body></html>`;
 
 /** Small bounded body; never accepts a prompt, bot, history, file, URL or model from the caller. */
 async function readCase(request: Request): Promise<"json" | "form"> {

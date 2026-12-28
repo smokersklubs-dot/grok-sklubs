@@ -81,7 +81,7 @@ class DeviceError extends Error { constructor(public status: 403 | 404 | 409 | 4
 // ── Device family (coarse, from the User-Agent) ─────────────────────────────────────────────────────────────────
 export function deviceFamily(ua: string | null | undefined): string {
   const s = String(ua ?? "").slice(0, 512);
-  const browser = /Sklubot|okhttp|Expo\b|ReactNative|Dalvik/i.test(s) ? "app"
+  const browser = /(?:Sklubot|Ollobu)|okhttp|Expo\b|ReactNative|Dalvik/i.test(s) ? "app"
     : /Edg(e|A|iOS)?\//.test(s) ? "Edge" : /OPR\/|Opera/.test(s) ? "Opera" : /SamsungBrowser/.test(s) ? "Samsung Internet"
     : /Firefox\/|FxiOS/.test(s) ? "Firefox" : /Chrome\/|CriOS|Chromium/.test(s) ? "Chrome" : /Safari\//.test(s) ? "Safari" : "";
   const os = /Windows/.test(s) ? "Windows" : /Android/.test(s) ? "Android" : /iPhone|iPad|iPod|iOS/.test(s) ? "iOS"

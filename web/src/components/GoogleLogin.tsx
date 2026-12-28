@@ -21,7 +21,7 @@ const TEXT = {
     statusOff: "Pas encore configurée : l'inscription et la connexion avec Google sont désactivées, les visiteurs ne voient pas le bouton « Continuer avec Google » (ils passent par l'e-mail).",
     fromEnv: "Les clés viennent de l'environnement du serveur (GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET). Pour les changer, modifie le fichier .env du serveur.",
     guideTitle: "Comment obtenir les clés (5 minutes)",
-    step1: "Ouvre Google Cloud Console (console.cloud.google.com) et crée un projet, par exemple «\u00a0Sklubot\u00a0».",
+    step1: "Ouvre Google Cloud Console (console.cloud.google.com) et crée un projet, par exemple «\u00a0Ollobu\u00a0».",
     step2: "Menu «\u00a0Google Auth Platform\u00a0» (ou «\u00a0API et services → Écran de consentement OAuth\u00a0»)\u00a0: choisis le type «\u00a0Externe\u00a0», donne un nom à l'application (par exemple Ollobu) et ton adresse e-mail d'assistance, puis enregistre. Dans «\u00a0Audience\u00a0», publie l'application («\u00a0En production\u00a0») pour que d'autres personnes que toi puissent se connecter.",
     step3: "«\u00a0Clients\u00a0» (ou «\u00a0Identifiants → Créer des identifiants → ID client OAuth\u00a0»)\u00a0: type d'application «\u00a0Application Web\u00a0».",
     step4: "Dans «\u00a0URI de redirection autorisés\u00a0», ajoute exactement cette adresse\u00a0:",

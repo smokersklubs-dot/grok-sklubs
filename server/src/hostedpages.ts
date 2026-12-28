@@ -46,8 +46,8 @@ function page(loc: Loc, title: string, body: string, other: [string, string]): s
 /** The third-party notices (licences.ts), word for word: escaped, never read as Markdown. They are in English. */
 export function licencesPage(loc: Loc, notices: string): string {
   const w = {
-    fr: { title: "Licences", intro: "Sklubot utilise des voix, des modèles et des logiciels faits par d'autres. Voici leurs licences et leurs crédits, mot pour mot, en anglais.", other: ["/licenses", "English version"] as [string, string] },
-    en: { title: "Licences", intro: "Sklubot uses voices, models and software made by others. Here are their licences and credits, word for word.", other: ["/licences", "Version française"] as [string, string] },
+    fr: { title: "Licences", intro: "Ollobu utilise des voix, des modèles et des logiciels faits par d'autres. Voici leurs licences et leurs crédits, mot pour mot, en anglais.", other: ["/licenses", "English version"] as [string, string] },
+    en: { title: "Licences", intro: "Ollobu uses voices, models and software made by others. Here are their licences and credits, word for word.", other: ["/licences", "Version française"] as [string, string] },
   }[loc];
   return page(loc, w.title, `<h1>${w.title}</h1><p>${w.intro}</p><pre class="notices" lang="en">\n${esc(notices)}</pre>`, w.other);
 }

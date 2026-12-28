@@ -3,7 +3,7 @@
  * It caches the app shell only (the page, its scripts and styles, the icons).
  * Requests under /api/ are never handled here, so they always go straight to the network.
  */
-const CACHE = "sklubot-shell-v5";
+const CACHE = "sklubot-shell-v6";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg?v=ollobu", "/icon-192.png?v=ollobu", "/icon-512.png?v=ollobu", "/apple-touch-icon.png?v=ollobu"];
 
 self.addEventListener("install", (event) => {

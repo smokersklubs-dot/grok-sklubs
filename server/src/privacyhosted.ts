@@ -44,7 +44,7 @@ function aiCompanies(): { names: string[]; other: boolean } {
 
 const TEXT = {
   fr: {
-    title: "Politique de confidentialité de Sklubot", updated: "Dernière mise à jour : 21 décembre 2026.", scope: (site: string) => `Service Sklubot en ligne (${site}) et applis Sklubot (Android, iPhone).`,
+    title: "Politique de confidentialité de Ollobu", updated: "Dernière mise à jour : 21 décembre 2026.", scope: (site: string) => `Service Ollobu en ligne (${site}) et applis Ollobu (Android, iPhone).`,
     brief: "En bref", briefText: "Ton compte, tes conversations, tes fichiers et tes accès sont gardés sur les serveurs de ce service. Tes mots de passe d'applis et tes clés sont chiffrés dans un coffre. Pour te répondre, tes bots envoient le texte utile à un fournisseur de modèle d'IA. Il n'y a ni publicité, ni mesure d'audience, ni traceur publicitaire, et tes données ne sont pas vendues.",
     who: "Qui est responsable de tes données", whoIs: (n: string, a: string) => `${n}${a ? `, ${a}` : ""}, qui édite ce service.`, whoMissing: "L'éditeur de ce service. Son nom n'est pas encore publié ici.", write: "Pour toute question ou demande sur tes données, écris à", noContact: "L'adresse où écrire à l'éditeur n'est pas encore publiée ici.",
     keeps: "Ce que le service garde, et pourquoi",
@@ -76,10 +76,10 @@ const TEXT = {
     removalPaid: ", les références des paiements", removalEnd: "), sans ton nom ni ton adresse e-mail", rotation: (d: number, w: number) => ` Les sauvegardes s'effacent à leur rotation : ${d} quotidiennes et ${w} hebdomadaires sont gardées.`, rotationOther: " Les sauvegardes du serveur, s'il y en a, s'effacent à leur rotation.",
     noAccess: `Sans accès au site ni à l'appli : <a href="/suppression-compte">demander la suppression du compte</a>.`,
     rights: "Tes droits", rightsText: "Tu peux demander l'accès à tes données, leur correction, leur effacement, leur copie, ou t'opposer à leur utilisation. Tu peux le faire en partie toi-même : Réglages → Compte → Exporter mes données, ou Supprimer mon compte. Tu peux aussi adresser une réclamation à la CNIL (cnil.fr).",
-    app: "Les applis Sklubot", appText: "Dans la suite, « ton serveur » désigne les serveurs de ce service. Ce qu'ils transmettent ensuite est décrit plus haut.", contact: "Contact",
+    app: "Les applis Ollobu", appText: "Dans la suite, « ton serveur » désigne les serveurs de ce service. Ce qu'ils transmettent ensuite est décrit plus haut.", contact: "Contact",
   },
   en: {
-    title: "Sklubot privacy policy", updated: "Last updated: December 21, 2026.", scope: (site: string) => `The Sklubot online service (${site}) and the Sklubot apps (Android, iPhone).`,
+    title: "Ollobu privacy policy", updated: "Last updated: December 21, 2026.", scope: (site: string) => `The Ollobu online service (${site}) and the Ollobu apps (Android, iPhone).`,
     brief: "In short", briefText: "Your account, conversations, files and access details are kept on this service's servers. Your app passwords and keys are encrypted in a vault. To answer you, your bots send the text they need to an AI model provider. There are no ads, no analytics, no advertising trackers, and your data is not sold.",
     who: "Who is responsible for your data", whoIs: (n: string, a: string) => `${n}${a ? `, ${a}` : ""}, the publisher of this service.`, whoMissing: "The publisher of this service. Its name is not published here yet.", write: "For any question or request about your data, write to", noContact: "The address to write to the publisher is not published here yet.",
     keeps: "What the service keeps, and why",
@@ -111,7 +111,7 @@ const TEXT = {
     removalPaid: ", the payment references", removalEnd: "), without your name or e-mail address", rotation: (d: number, w: number) => ` Backups are erased as they rotate: ${d} daily and ${w} weekly ones are kept.`, rotationOther: " The server's backups, if any, are erased as they rotate.",
     noAccess: `Without access to the website or the app: <a href="/account-deletion">request the account's deletion</a>.`,
     rights: "Your rights", rightsText: "You can ask to access, correct, erase or copy your data, or object to its use. You can do part of it yourself: Settings → Account → Export my data, or Delete my account. You can also complain to the CNIL, the French data protection authority (cnil.fr).",
-    app: "The Sklubot apps", appText: "Below, “your server” means this service's servers. What they then pass on is described above.", contact: "Contact",
+    app: "The Ollobu apps", appText: "Below, “your server” means this service's servers. What they then pass on is described above.", contact: "Contact",
   },
 };
 

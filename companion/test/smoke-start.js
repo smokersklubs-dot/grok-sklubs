@@ -24,10 +24,10 @@ function defaultExecutable() {
   if (process.platform === 'darwin') {
     // electron-builder names the folder after the arch: mac-universal (our config), mac-arm64 or mac.
     for (const d of ['mac-universal', 'mac-arm64', 'mac']) {
-      const p = path.join(dist, d, 'Sklubot.app', 'Contents', 'MacOS', 'Sklubot');
+      const p = path.join(dist, d, `${require('../package.json').productName}.app`, 'Contents', 'MacOS', require('../package.json').productName);
       if (fs.existsSync(p)) return p;
     }
-    return path.join(dist, 'mac-universal', 'Sklubot.app', 'Contents', 'MacOS', 'Sklubot');
+    return path.join(dist, 'mac-universal', `${require('../package.json').productName}.app`, 'Contents', 'MacOS', require('../package.json').productName);
   }
   return path.join(dist, 'linux-unpacked', 'sklubot'); // "executableName" in package.json
 }

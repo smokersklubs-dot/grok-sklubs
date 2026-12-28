@@ -71,7 +71,7 @@ const BADGE_PERMISSIONS = [
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   ...(process.env.SKLUBOT_EXPO_OWNER?.trim() ? { owner: process.env.SKLUBOT_EXPO_OWNER.trim() } : {}),
-  name: store ? "Sklubot" : "Sklubot Complet",
+  name: store ? "Ollobu" : "Ollobu Complet",
   slug: "sklubot",
   version: VERSION,
   orientation: "default",

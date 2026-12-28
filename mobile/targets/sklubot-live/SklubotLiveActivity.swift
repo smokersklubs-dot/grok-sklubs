@@ -125,7 +125,7 @@ private struct TeamMetrics: View {
   var body: some View {
     if context.isStale {
       if compact { Image(systemName: "clock") }
-      else { Text("Open SKLUBOT to refresh").font(.caption).lineLimit(2) }
+      else { Text("Open Ollobu to refresh").font(.caption).lineLimit(2) }
     } else if compact {
       Text((context.state.teamRunning ?? 0) + (context.state.teamWaiting ?? 0), format: .number)
         .font(.caption2.monospacedDigit()).foregroundColor(context.state.awaiting ? waitColor : .primary).privacySensitive()

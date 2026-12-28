@@ -26,7 +26,7 @@ export interface LinkEnv {
 }
 
 /** An Electron window of the Ollobu app (its default user agent names the app and Electron). */
-export const isSklubotElectronUa = (ua: string): boolean => /\bElectron\/\d/.test(ua) && /sklubot/i.test(ua);
+export const isSklubotElectronUa = (ua: string): boolean => /\bElectron\/\d/.test(ua) && /(?:sklubot|ollobu)/i.test(ua);
 
 export function linkMode(e: LinkEnv): LinkMode {
   const d = e.desktop as { isDesktop?: unknown; relay?: { link?: unknown; status?: unknown } } | null | undefined;

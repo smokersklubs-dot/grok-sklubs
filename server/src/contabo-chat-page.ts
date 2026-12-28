@@ -49,7 +49,7 @@ function addCopy(box){for(const pre of box.querySelectorAll('pre')){const b=el('
 async function refresh(){if(busy)return;try{const r=await fetch(BASE+'/state',{cache:'no-store'});const j=await r.json();if(!r.ok){setState('error',ERR[j.code]||j.code);return;}
 if(Array.isArray(j.modes))for(const l of document.querySelectorAll('.modes label[data-m]')){const off=!j.modes.includes(l.dataset.m);l.hidden=off;if(off&&l.querySelector('input').checked)f.querySelector('input[value=think]').checked=true;}
 $('via').textContent=j.via==='orchestrator'?'Connecté à l’intelligence centrale (orchestrateur '+(j.version||'')+') : même file de priorités et même moteur que les autres applications.'+(j.queued?' File : '+j.queued+'.':''):'';
-setState(j.state,j.state==='ready'?j.model:(ERR[j.code]||''));}catch{setState('unavailable','serveur SKLUBOT injoignable');}}
+setState(j.state,j.state==='ready'?j.model:(ERR[j.code]||''));}catch{setState('unavailable','serveur Ollobu injoignable');}}
 const sec=(ms)=>(ms/1000).toFixed(1).replace('.',',')+' s';
 function done(){clearInterval(timer);busy=false;ctl=null;send.disabled=false;nw.disabled=false;stop.hidden=true;}
 async function ask(text,mode){busy=true;send.disabled=true;nw.disabled=true;stop.hidden=false;err.textContent='';convo.push({role:'user',content:text});const mine=el('div','msg user',text);log.appendChild(mine);

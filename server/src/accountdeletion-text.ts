@@ -56,7 +56,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     privacy: "Política de privacidad", languages: "Otros idiomas", privacyPath: "/privacy",
   },
   de: {
-    title: "Dein Sklubot-Konto löschen", lead: "Du kannst dein Sklubot-Konto und alle seine Daten (Bots, Unterhaltungen, Erinnerungen, Dateien, Routinen, verbundene Apps, Tresor) jederzeit löschen. Die Löschung ist endgültig.",
+    title: "Dein Ollobu-Konto löschen", lead: "Du kannst dein Ollobu-Konto und alle seine Daten (Bots, Unterhaltungen, Erinnerungen, Dateien, Routinen, verbundene Apps, Tresor) jederzeit löschen. Die Löschung ist endgültig.",
     app: "In der App: Einstellungen → Mein Konto löschen, dann bestätigen (mit deinem Passwort oder deiner E-Mail-Adresse, wenn du dich mit Google oder einem Link anmeldest).",
     web: "Auf der Website deines Servers: anmelden, dann Einstellungen → Konto → Mein Konto löschen.",
     mailHead: "Kein Zugang mehr zur App oder zur Website?", mailLead: "Gib die Adresse deines Kontos ein: Wenn ein Konto sie nutzt, erhält es einen Löschlink, der eine Stunde gültig ist.",
@@ -66,7 +66,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "Was aufbewahrt wird: nur das Verwaltungsprotokoll des Dienstes (Datum, Tarif, Beträge und Zahlungsnummern), ohne deinen Namen und deine E-Mail-Adresse. Falls der Dienst das Konto gesperrt hatte, wird auch ein Fingerabdruck seiner Adresse 12 Monate lang aufbewahrt. Alles andere wird vom Server gelöscht; Sicherungen werden bei ihrer Rotation gelöscht.",
     confirmHead: "Löschung bestätigen", confirmLead: "Das Konto {email} und alle seine Daten werden gelöscht. Das kann nicht rückgängig gemacht werden.",
     confirm: "Endgültig löschen", done: "Dein Konto und seine Daten wurden gelöscht.", bad: "Dieser Link ist nicht mehr gültig. Fordere einen neuen an.",
-    subject: "Löschung deines Sklubot-Kontos", mail: "Jemand (vermutlich du) hat die Löschung des Sklubot-Kontos {email} verlangt.\n\nUm es mit allen Daten zu löschen, öffne diesen Link innerhalb einer Stunde und bestätige:\n{link}\n\nWenn du nichts verlangt hast, ignoriere diese Nachricht: Es wird nichts gelöscht.",
+    subject: "Löschung deines Ollobu-Kontos", mail: "Jemand (vermutlich du) hat die Löschung des Ollobu-Kontos {email} verlangt.\n\nUm es mit allen Daten zu löschen, öffne diesen Link innerhalb einer Stunde und bestätige:\n{link}\n\nWenn du nichts verlangt hast, ignoriere diese Nachricht: Es wird nichts gelöscht.",
     privacy: "Datenschutzerklärung", languages: "Andere Sprachen", privacyPath: "/privacy",
   },
   it: {
