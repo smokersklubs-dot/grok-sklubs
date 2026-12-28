@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -59,6 +60,8 @@ const A = (m: string, u: string, b?: unknown) => call(api, "a", m, u, b);
 const ids: Record<string, string> = {};
 let userA = "", userB = "", userV = "";
 const t = Date.now();
+const privateDesignSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const cutoutInput = {baseVersion:1, page:0, layerId:"private-image", sourceHash:createHash("sha256").update(privateDesignSrc).digest("hex")};
 
 test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 shared, B is a stranger", async () => {
   userA = (await call(api, "a", "POST", "/auth/signup", { email: "alice.alphasecret@example.com", name: "Alice ALPHASECRET", password: "password123", acceptTerms: true })).json.user.id;
@@ -233,6 +236,14 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ids.designDoc=design.id;
   ids.designProposal=designProposals.add(userA,design.id,{pageId:"p1",ops:[{op:"background",color:"#eeeeee"}],summary:"ALPHASECRET proposal",author:"assistant"})!.id;
   assert.equal((await A("GET","/design/docs/"+design.id)).status,200);
+  // Native GraphicDoc (distinct from the design-store above), with an actual image and version.
+  const {createDoc}=await import("../src/clientshared/graphicdoc.js");
+  const graphic=await A("POST","/designs",{title:"ALPHASECRET graphic",doc:{...createDoc(),layers:[{
+    id:"private-image",type:"image",name:"ALPHASECRET image",x:0,y:0,width:20,height:30,rotation:0,opacity:1,visible:true,locked:false,src:privateDesignSrc
+  }]}});
+  assert.equal(graphic.status,200,graphic.text);
+  ids.graphicDesign=graphic.json.design.id;
+  assert.equal((await A("GET","/designs/"+ids.graphicDesign)).status,200);
   // MA03: real owned mission, not a nonexistent ID.
   ids.mission = "a_mission";
   const lead = q.get<{id:string}>("SELECT id FROM bots WHERE user_id=? AND is_primary=1",userA)?.id ?? ids.bot2;
@@ -359,7 +370,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // L161 (finishroutes.ts): a colour theme proposed by A's bot (apply, remove are the owner's alone).
     "themes:themeId": "thm_alpha",
     // Design Studio SKLUBS (graphicdocroutes.ts): a design of A's (a design of someone else is "not found", never "forbidden").
-    "designs:id": "a_design", "versions:v": "1",
+    "designs:id": ids.graphicDesign, "versions:v": "1",
     // L153 « pas à pas » (stepguide.ts): a Docteur line (the card goes to the caller's own main bot).
     "guides:checkId": "account.two_factor",
     // L99 « lots en parallèle » (agent/batches.ts): a batch of A's bot (its cost and Stop are the owner's alone).
@@ -494,7 +505,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /mcp/:botId": { status: 503, why: "no socket in an in-process request; the engine token check is covered in security.test.ts" },
 };
 /** Bodies for routes that validate their input before looking the resource up, so the lookup itself is reached. */
-const BODY: Record<string, unknown> = { "POST /continuity/queue/:job": { action: "dismiss" }, "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
+const BODY: Record<string, unknown> = { "POST /designs/:id/portrait-cutout": cutoutInput, "POST /designs/:id/object-cutout": { ...cutoutInput, prompt: { box: [0, 0, 1, 1] } }, "POST /continuity/queue/:job": { action: "dismiss" }, "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
 
 /**
  * Routes a workspace VIEWER may use on a bot shared with their workspace (accessBot(c, "view") in routes.ts), with the
@@ -783,6 +794,10 @@ test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reach
 });
 
 test("A's things are all still there (nothing B or V tried changed them)", async () => {
+  const graphic = await A("GET", "/designs/"+ids.graphicDesign);
+  assert.equal(graphic.status,200);
+  assert.equal(graphic.json.design.version,1);
+  assert.equal(graphic.json.design.doc.layers[0].src,privateDesignSrc);
   const freeLlm = await A("GET", "/freellmapi");
   assert.equal(freeLlm.json.providers.find((item: { id: string }) => item.id === "openrouter").connected, true);
   assert.doesNotMatch(freeLlm.text, /ALPHASECRET FreeLLMAPI key/);

@@ -163,9 +163,20 @@ test("companion: add, update, move, remove, all or nothing", () => {
 test("companion: no images, no forged provenance, no identity change, bounded batches", () => {
   const d = botCreateDesign(alice.id, aBot.id, { title: "Garde-fous" });
   refused(() => botEditDesign(alice.id, aBot.id, d.id, 1, [{ op: "add", layer: { ...textLayer(), type: "image", src: "data:image/png;base64,AAAA" } }]), 400, /text, rect and ellipse/);
-  const e = botEditDesign(alice.id, aBot.id, d.id, 1, [{ op: "add", layer: textLayer({ id: "t1", provenance: { source: "user", note: "forged" } }) }]);
+  // The retouch contract rejects—not silently strips—unapproved fields, atomically.
+  refused(() => botEditDesign(alice.id, aBot.id, d.id, 1, [{ op: "add", layer: textLayer({ id: "t1", provenance: { source: "user", note: "forged" } }) }]), 400, /Unsupported field/);
+  assert.equal(getDesign(alice.id, d.id).version, 1);
+  assert.deepEqual(getDesign(alice.id, d.id).doc.layers, []);
+  const e = botEditDesign(alice.id, aBot.id, d.id, 1, [{ op: "add", layer: textLayer({ id: "t1" }) }]);
   assert.equal(e.doc.layers[0].provenance?.source, "bot");
-  const f = botEditDesign(alice.id, aBot.id, d.id, e.version, [{ op: "update", id: "t1", patch: { type: "image", id: "x", src: "data:image/png;base64,AAAA", provenance: { source: "user" }, x: 5 } }]);
+  assert.equal(e.doc.layers[0].provenance?.note, aBot.id);
+  for (const patch of [{ type: "image" }, { id: "x" }, { src: "data:image/png;base64,AAAA" }, { provenance: { source: "user" } }]) {
+    refused(() => botEditDesign(alice.id, aBot.id, d.id, e.version, [{ op: "update", id: "t1", patch: { x: 5 } }, { op: "update", id: "t1", patch }]), 400, /Unsupported field/);
+    const unchanged = getDesign(alice.id, d.id);
+    assert.equal(unchanged.version, e.version);
+    assert.deepEqual(unchanged.doc, e.doc, "rejected batch cannot apply even the preceding valid edit");
+  }
+  const f = botEditDesign(alice.id, aBot.id, d.id, e.version, [{ op: "update", id: "t1", patch: { x: 5 } }]);
   assert.deepEqual([f.doc.layers[0].type, f.doc.layers[0].id, f.doc.layers[0].provenance?.source, f.doc.layers[0].x], ["text", "t1", "bot", 5]);
   refused(() => botEditDesign(alice.id, aBot.id, d.id, f.version, []), 400);
   refused(() => botEditDesign(alice.id, aBot.id, d.id, f.version, Array.from({ length: MAX_BOT_COMMANDS + 1 }, () => ({ op: "page", width: 900 }))), 400);
