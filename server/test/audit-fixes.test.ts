@@ -50,9 +50,9 @@ async function call(method: string, url: string, body?: unknown, lang = "") {
 }
 
 test("setup: a French account", async () => {
-  const r = await call("POST", "/auth/signup", { email: "audit@example.com", password: "password-1", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "audit@example.com", password: "password-123", locale: "fr" });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  if (!cookie) cookie = (await api.request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "audit@example.com", password: "password-1" }) })).headers.get("set-cookie")!.split(";")[0];
+  if (!cookie) cookie = (await api.request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "audit@example.com", password: "password-123" }) })).headers.get("set-cookie")!.split(";")[0];
 });
 
 // ── R1: a deferred tool named exactly in the turn's opening message is sent in full ──────────────────────────────

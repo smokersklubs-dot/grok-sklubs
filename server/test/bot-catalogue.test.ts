@@ -57,7 +57,7 @@ test("the catalogue ships twelve bots and twelve starter skills, in French, free
 });
 
 test("one click installs a bot with its routines paused, its skills, and what to connect; others see none", async () => {
-  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
   const list = await call("a", "GET", "/catalogue");
   assert.equal(list.status, 200);
   const sales = list.json.bots.find((b: any) => b.id === "suivi-des-ventes");
@@ -97,7 +97,7 @@ test("one click installs a bot with its routines paused, its skills, and what to
   const missing = await call("a", "POST", "/catalogue/bots/nope/install");
   assert.equal(missing.status, 404);
   assert.equal(missing.json.error, "Ce bot du catalogue n'existe pas.");
-  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2", locale: "fr" });
+  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234", locale: "fr" });
   assert.equal((await call("b", "GET", "/catalogue")).json.bots.find((b: any) => b.id === "suivi-des-ventes").installed, 0);
   assert.equal((await call("anon", "GET", "/catalogue")).status, 401);
 

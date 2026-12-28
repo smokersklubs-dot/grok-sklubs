@@ -65,8 +65,8 @@ async function served(who: ReturnType<typeof client>, token: string) {
 }
 
 test("setup: two accounts, an artifact with three files", async () => {
-  ids.a = (await A.api("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B.api("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A.api("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B.api("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   ids.aBot = bots.list(ids.a).find((x) => x.kind === "agent")!.id;
   ids.bBot = bots.list(ids.b).find((x) => x.kind === "agent")!.id;
   const r = await tool("artifact_create").run({ title: "Compteur", html: HTML, files: FILES }, ctx("a"));

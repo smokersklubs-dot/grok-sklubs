@@ -108,8 +108,8 @@ const wait = async (ok: () => boolean, ms = 10000) => { const t = Date.now(); wh
 const task = (id: string) => q.get<{ state: string; note: string }>("SELECT state, note FROM board_tasks WHERE id = ?", id)!;
 const view = async (id: string) => (await call("a", "GET", "/board")).json.tasks.find((t: any) => t.id === id);
 
-await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("b", "POST", "/auth/signup", { email: "stranger@example.com", name: "Other", password: "password-1", locale: "en" });
+await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("b", "POST", "/auth/signup", { email: "stranger@example.com", name: "Other", password: "password-123", locale: "en" });
 const botA = (await call("a", "GET", "/bots")).json.bots[0];
 
 /** The bot's clone of acme/site in its files, with one commit of its own. */

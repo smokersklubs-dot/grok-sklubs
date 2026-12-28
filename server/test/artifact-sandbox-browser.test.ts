@@ -76,7 +76,7 @@ Promise.all(loads).then(done);
 </script></body></html>`;
 
 test("S5: in Chromium, an artifact's code reaches nothing of the app or of the account (same origin and with PAGES_ORIGIN)", { skip: mustRun("browser", !chromium ? "Playwright is not installed" : chromiumMissing()) }, async () => {
-  const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: APP, host: `127.0.0.1:${port}` }, body: JSON.stringify({ email: "owner@example.com", name: "Owner", password: "password123", acceptTerms: true }) });
+  const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: APP, host: `127.0.0.1:${port}` }, body: JSON.stringify({ email: "owner@example.com", name: "Owner", password: "mot-de-passe-test", acceptTerms: true }) });
   assert.equal(signup.status, 200, await signup.clone().text());
   const session = signup.headers.get("set-cookie")!.split(";")[0].split("=")[1];
   sessionValue = session;

@@ -157,7 +157,7 @@ const deviceId = () => relay.deviceId;
 const sessionOf = async () => (await call("GET", "/relay/devices")).json.devices.find((d: any) => d.id === deviceId())?.session?.botName ?? null;
 
 test("setup: one account, two bots, one linked computer", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   leaId = r.json.user.id;
   alice = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
@@ -287,7 +287,7 @@ test("« Ordinateur de ce bot »: the choice, an offline choice said clearly, ba
 
 test("isolation: another account never sees nor sets this account's bots, computers or policy", async () => {
   who = "max";
-  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "password123", locale: "en" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "mot-de-passe-test", locale: "en" })).status, 200);
   assert.equal((await call("GET", `/bots/${alice.id}/computer`)).status, 404);
   assert.equal((await call("PUT", `/bots/${alice.id}/computer`, { deviceId: null })).status, 404);
   const mine = (await call("GET", "/bots")).json.bots[0] as Bot;

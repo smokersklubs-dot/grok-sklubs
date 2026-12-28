@@ -32,7 +32,7 @@ async function call(method: string, url: string, body?: unknown) {
   let json: any = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
   return { status: res.status, json, text };
 }
-assert.equal((await call("POST", "/auth/signup", { email: "codes@example.com", password: "password123" })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { email: "codes@example.com", password: "mot-de-passe-test" })).status, 200);
 const lea = users.all()[0];
 const { createSession, SESSION_COOKIE } = await import("../src/auth.js");
 const stranger = users.create("stranger@example.com", "Stranger", "x", "en");

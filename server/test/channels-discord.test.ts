@@ -101,7 +101,7 @@ const OWNER = { id: "100000000000000001", username: "owner" };
 const LEA = { id: "200000000000000002", username: "lea", global_name: "Léa" };
 
 channels.start();
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 
 test("connect: token checked and sealed; Gateway Identify with the DIRECT_MESSAGES intent; heartbeats; invite link", async () => {

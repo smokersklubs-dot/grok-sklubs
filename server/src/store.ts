@@ -739,7 +739,7 @@ export const paused = {
  * wait for the [start, end) window in the account's timezone instead of running outside it. */
 export interface NightShiftState { enabled: boolean; heavy: boolean; botIds: string[]; start: string; end: string }
 export const NIGHT_SHIFT_DEFAULT: NightShiftState = { enabled: false, heavy: false, botIds: [], start: "23:00", end: "07:00" };
-export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number; night?: NightShiftState }
+export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number; night?: NightShiftState; /** « Mode simple » on the account (absent = never chosen) */ simpleMode?: boolean }
 const CHECKIN_DEFAULT: CheckinState = { enabled: false, times: ["09:00", "16:30"], timezone: "UTC", lastSlot: "", quietStreak: 0 };
 export const settings = {
   checkins(userId: string): CheckinState {
@@ -762,6 +762,9 @@ export const settings = {
     settings.saveCheckins(userId, { ...cur, night });
     return night;
   },
+  /** « Mode simple » of the account, or null when never chosen (the client default then applies). Kept in the checkins JSON, like the night shift. */
+  simpleMode(userId: string): boolean | null { const v = settings.checkins(userId).simpleMode; return typeof v === "boolean" ? v : null; },
+  saveSimpleMode(userId: string, on: boolean) { settings.saveCheckins(userId, { ...settings.checkins(userId), simpleMode: on }); },
   budgetWarned: (userId: string) => q.get<{ budget_warned: string }>("SELECT budget_warned FROM settings WHERE user_id = ?", userId)?.budget_warned ?? "",
   setBudgetWarned: (userId: string, month: string) => q.run("UPDATE settings SET budget_warned = ? WHERE user_id = ?", month, userId),
   reliability(userId: string): Omit<ReliabilitySettings, "envFallbacks"> {

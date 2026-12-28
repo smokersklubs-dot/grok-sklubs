@@ -7,6 +7,7 @@ import { bots, users } from "../store.js";
 import { recordServiceCost } from "../usage.js";
 import { turnAttended } from "../usagecaps.js";
 import { assertVoiceBudget } from "./budget.js";
+import { OllobuError, ollobuAppel, ollobuDictee, ollobuReady, ollobuView, saveOllobuSettings } from "./ollobu.js";
 import { inSttLine } from "./sttqueue.js";
 import { whisperFields, whisperText } from "./whisper-context.js";
 import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, type SttProvider, type TtsProvider, type VoiceSettings, type VoiceStatus } from "../shared.js";
@@ -63,7 +64,7 @@ export const DEFAULT_VOICE: VoiceSettings = {
   bargeIn: { enabled: true, minSpeechMs: 250 },
 };
 
-interface Stored { mode?: string; stt?: Record<string, unknown>; tts?: Record<string, unknown>; bargeIn?: Record<string, unknown>; sttKeyEnc?: string; ttsKeyEnc?: string; fishKeyEnc?: string; elevenKeyEnc?: string }
+interface Stored { mode?: string; stt?: Record<string, unknown>; tts?: Record<string, unknown>; bargeIn?: Record<string, unknown>; sttKeyEnc?: string; ttsKeyEnc?: string; fishKeyEnc?: string; elevenKeyEnc?: string; ollobu?: Record<string, unknown>; ollobuTokenEnc?: string }
 const read = (userId: string): Stored => { try { return JSON.parse(q.get<{ voice: string }>("SELECT voice FROM settings WHERE user_id = ?", userId)?.voice || "{}") as Stored; } catch { return {}; } };
 const str = (v: unknown, max: number, fallback = "") => (typeof v === "string" ? v.trim().slice(0, max) : fallback);
 const cleanUrl = (v: unknown) => { const s = str(v, 300); if (!s) return ""; try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? s.replace(/\/$/, "") : ""; } catch { return ""; } };
@@ -80,6 +81,7 @@ export function voiceSettings(userId: string): VoiceSettings {
     bargeIn: { enabled: s.bargeIn?.enabled !== false, minSpeechMs: Number.isFinite(ms) ? Math.min(1500, Math.max(100, Math.round(ms))) : DEFAULT_VOICE.bargeIn.minSpeechMs },
     fish: { hasKey: !!s.fishKeyEnc },
     elevenlabs: { hasKey: !!s.elevenKeyEnc },
+    ollobu: ollobuView(userId),
   };
 }
 
@@ -109,9 +111,14 @@ export function saveVoiceSettings(userId: string, f: Record<string, any>): Voice
     ttsKeyEnc: f.ttsKey === null ? undefined : typeof f.ttsKey === "string" && f.ttsKey ? seal(f.ttsKey.trim()) : cur.ttsKeyEnc,
     fishKeyEnc: f.fishKey === null ? undefined : typeof f.fishKey === "string" && f.fishKey.trim() ? seal(f.fishKey.trim().slice(0, 300)) : cur.fishKeyEnc,
     elevenKeyEnc: f.elevenKey === null ? undefined : typeof f.elevenKey === "string" && f.elevenKey.trim() ? seal(f.elevenKey.trim().slice(0, 300)) : cur.elevenKeyEnc,
+    ollobu: cur.ollobu,
+    ollobuTokenEnc: cur.ollobuTokenEnc,
   };
   for (const part of [merged.stt!, merged.tts!]) { delete part.hasKey; delete part.key; }
   q.run("INSERT INTO settings (user_id, voice) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET voice = excluded.voice", userId, JSON.stringify(merged));
+  // Réglage « Voix Ollobu » (adresse + jeton scellé + consentement) : voice/ollobu.ts en est l'autorité.
+  if ((f.ollobu && typeof f.ollobu === "object") || f.ollobuToken !== undefined)
+    saveOllobuSettings(userId, { ...(f.ollobu ?? {}), ...(f.ollobuToken !== undefined ? { token: f.ollobuToken } : {}) });
   return voiceSettings(userId);
 }
 
@@ -273,11 +280,15 @@ export function usesPrivateVoice(userId: string, botId?: string | null): boolean
 
 export function voiceStatus(userId: string, botId?: string | null): VoiceStatus {
   const s = voiceSettings(userId);
+  const ollobu = ollobuView(userId);
+  // Voix Ollobu configurée + consentie : le parcours natif gratuit par défaut, avant tout ancien fournisseur.
+  if (ollobu.configured && ollobu.consent && s.mode !== "browser")
+    return { mode: "server", stt: "ollobu", tts: "ollobu", reason: "", dictation: true, ollobu: { configured: true, consent: true } };
   // One-shot dictation (POST /voice/transcribe) only needs speech-to-text, whatever the call mode: the app uses it when
   // the browser has no recognition of its own, or when it fails (iOS Safari, Firefox, Brave, many Android web views).
   const stt = endpoint(userId, "stt");
   const dictation = !!stt;
-  if (s.mode === "browser") return { mode: "browser", stt: null, tts: null, reason: "browser mode chosen", dictation };
+  if (s.mode === "browser") return { mode: "browser", stt: null, tts: null, reason: "browser mode chosen", dictation, ollobu: { configured: ollobu.configured, consent: ollobu.consent } };
   const own = botVoiceFor(userId, botId);
   const accountTts = own ? true : endpoint(userId, "tts");
   // Internal engine: when the account's own TTS is unavailable, the bundled Pocket sidecar speaks (local, no key).
@@ -289,7 +300,7 @@ export function voiceStatus(userId: string, botId?: string | null): VoiceStatus 
   if (!stt || !tts) return { mode: "browser", stt: stt ? s.stt.provider : null, tts: tts ? ttsName : null, reason: !stt && !tts ? "no speech service configured" : !stt ? "no speech-to-text service" : "no text-to-speech service", dictation };
   const bot = botId ? bots.byId(botId) : null;
   const voice = bot ? botVoiceRow(userId, bot).voiceName : "";
-  return { mode: "server", stt: s.stt.provider, tts: ttsName, reason: "", dictation, ...(voice ? { voice } : {}) };
+  return { mode: "server", stt: s.stt.provider, tts: ttsName, reason: "", dictation, ...(voice ? { voice } : {}), ollobu: { configured: ollobu.configured, consent: ollobu.consent } };
 }
 
 /** Who pays a Fish Audio line: the account's own key ("own" in hosted mode; nothing to say otherwise). */
@@ -317,7 +328,30 @@ function wavSeconds(wav: Buffer): number {
   return byteRate > 0 ? Math.max(0, wav.length - 44) / byteRate : 0;
 }
 
+/**
+ * Speech-to-text du parcours par défaut : Ollobu (natif, gratuit, sans budget) quand il est
+ * configuré et consenti ; repli propre sur la reconnaissance locale gratuite si le serveur
+ * vocal est absent — jamais de repli silencieux vers un fournisseur payant.
+ */
 export function sttFor(userId: string, lang?: string, botId?: string | null, purpose?: "call"): Stt | null {
+  // Ollobu configuré mais pas consenti (ou accord retiré) : aucun audio ne part, pas de contournement silencieux.
+  const ov = ollobuView(userId);
+  if (ov.configured && !ov.consent)
+    return async () => { throw new OllobuError("consentement", "Your agreement is needed before your voice is sent to the Ollobu server. You can accept or withdraw it in Settings → Voice.", 403); };
+  if (ollobuReady(userId)) {
+    const legacy = voiceSettings(userId).stt.provider === "whisper-cpp" ? legacySttFor(userId, lang, botId, purpose) : null;
+    return async (wav, signal, preview) => {
+      try { return await ollobuDictee(userId, wav, lang ?? "", signal); }
+      catch (x) {
+        if (legacy && x instanceof OllobuError && (x.code === "serveur_absent" || x.code === "non_disponible")) return legacy(wav, signal, preview);
+        throw x;
+      }
+    };
+  }
+  return legacySttFor(userId, lang, botId, purpose);
+}
+
+function legacySttFor(userId: string, lang?: string, botId?: string | null, purpose?: "call"): Stt | null {
   const s = voiceSettings(userId);
   const e = endpoint(userId, "stt");
   if (!e) return null;
@@ -360,8 +394,38 @@ export interface TtsFor {
   provider?: "fish" | "kokoro" | "piper" | "omnivoice" | "pocket";
 }
 
-/** Text-to-speech for the account (and, with `botId`, in that bot's own voice when it has one). */
+/**
+ * Text-to-speech du parcours par défaut : la voix Ollobu quand elle est configurée et
+ * consentie (gratuite, sans budget). Garde-fou : l'audio d'Ollobu n'est joué que s'il
+ * correspond au texte demandé — sinon, ou si le serveur vocal est absent, repli propre
+ * sur la voix locale gratuite (Piper/Kokoro/Pocket), jamais un fournisseur payant.
+ */
 export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
+  if (ollobuReady(userId) && !opts.voiceId) {
+    const s = voiceSettings(userId);
+    const botVoice = botVoiceFor(userId, opts.botId);
+    const freeLegacy = ["piper", "kokoro", "pocket", "omnivoice"].includes(s.tts.provider) || (botVoice !== null && botVoice.provider !== "fish");
+    const legacy = freeLegacy ? legacyTtsFor(userId, opts) : null;
+    const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const synth: Tts = async (text, signal) => {
+      try {
+        const r = await ollobuAppel(userId, { texte: text, lang: "" }, signal);
+        const spoken = r.reponse || r.texte;
+        if (r.audio && r.audio.length && (!spoken || norm(spoken) === norm(text) || norm(spoken).startsWith(norm(text).slice(0, 60)))) return r.audio;
+        if (legacy) return legacy(text, signal);
+        throw new OllobuError("non_disponible", "The Ollobu voice returned no audio for this sentence. Written conversation continues.", 501);
+      } catch (x) {
+        if (legacy && x instanceof OllobuError && (x.code === "serveur_absent" || x.code === "non_disponible")) return legacy(text, signal);
+        throw x;
+      }
+    };
+    return synth;
+  }
+  return legacyTtsFor(userId, opts);
+}
+
+/** Text-to-speech for the account (and, with `botId`, in that bot's own voice when it has one). */
+function legacyTtsFor(userId: string, opts: TtsFor = {}): Tts | null {
   const synth = rawTtsFor(userId, opts);
   if (!synth) return null;
   const check = () => assertVoiceBudget(userId, opts.botId, opts.attended ?? (opts.botId ? turnAttended(opts.botId) : true));
@@ -460,7 +524,8 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
  * free server whose address the account typed (whisper.cpp or an OpenAI-compatible one without a key); "paid" = OpenAI
  * with a key, or Fish Audio (billed per minute by them); "none" = nothing set up.
  */
-export function sttCost(userId: string): { provider: SttProvider | null; cost: "local" | "own-server" | "paid" | "none" } {
+export function sttCost(userId: string): { provider: SttProvider | "ollobu" | null; cost: "local" | "own-server" | "paid" | "none" } {
+  if (ollobuReady(userId)) return { provider: "ollobu", cost: "local" };
   const s = voiceSettings(userId);
   const e = endpoint(userId, "stt");
   if (!e) return { provider: null, cost: "none" };

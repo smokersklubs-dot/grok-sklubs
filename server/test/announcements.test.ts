@@ -56,7 +56,7 @@ const tick = () => (clock += H);
 
 test("setup: five accounts (the first is the owner) and a workspace with two members", async () => {
   for (const who of ["owner", "op", "ann", "bob", "cleo"] as const) {
-    const r = await call(who, "POST", "/auth/signup", { email: `${who}@example.com`, name: who, password: "password123", acceptTerms: true });
+    const r = await call(who, "POST", "/auth/signup", { email: `${who}@example.com`, name: who, password: "mot-de-passe-test", acceptTerms: true });
     assert.equal(r.status, 200, r.text);
     ids[who] = r.json.user.id;
   }

@@ -25,8 +25,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
 }
 
 test("mute a chat: 8 h or until turned back on; approval questions still notify; owner only", async () => {
-  const su = await call("a", "POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password-1", locale: "fr" });
-  await call("b", "POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password-1", locale: "fr" });
+  const su = await call("a", "POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password-123", locale: "fr" });
+  await call("b", "POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password-123", locale: "fr" });
   assert.equal(su.status, 200, JSON.stringify(su.json));
   const bot = (await call("a", "GET", "/bots")).json.bots[0];
   const me = su.json.user.id;

@@ -75,7 +75,7 @@ function fillTo(botId: string, target: number): void {
 }
 
 test("setup: A with two bots", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "alice@coord.example", name: "Alice", password: "password123", acceptTerms: true })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "alice@coord.example", name: "Alice", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   bot1 = (await A("POST", "/bots", { name: "Coord One" })).json.bot.id;
   bot2 = (await A("POST", "/bots", { name: "Coord Two" })).json.bot.id;
   assert.ok(bot1 && bot2);
@@ -111,7 +111,7 @@ test("an account with no agent bot gets no coordinator pick", async () => {
 });
 
 test("a mission created without botId is taken by the coordinator (main bot on a tie)", async () => {
-  const c = await call("c", "POST", "/auth/signup", { email: "carol@coord.example", name: "Carol", password: "password123", acceptTerms: true });
+  const c = await call("c", "POST", "/auth/signup", { email: "carol@coord.example", name: "Carol", password: "mot-de-passe-test", acceptTerms: true });
   const carolId = c.json.user.id;
   const carolBot1 = (await call("c", "POST", "/bots", { name: "Carol One" })).json.bot.id;
   const carolBot2 = (await call("c", "POST", "/bots", { name: "Carol Two" })).json.bot.id;

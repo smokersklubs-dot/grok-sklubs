@@ -66,7 +66,7 @@ const rowsOf = async (): Promise<Row[]> => (await call("GET", `/bots/${bot.id}/r
 const saved = () => q.get<{ session_id: string }>("SELECT session_id FROM engine_sessions WHERE bot_id = ? AND engine = 'codex'", bot.id)?.session_id ?? null;
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "cx@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "cx@example.com", password: "password-123", locale: "en" });
   bot = (await call("POST", "/bots", { name: "Cx" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "codex:default" })).status, 200);
 });

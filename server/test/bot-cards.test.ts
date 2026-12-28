@@ -85,7 +85,7 @@ test("checkCard: required fields, sizes, keys, trend and chart checked; control 
 });
 
 test("in a turn: the bot sets, updates, lists and removes its own cards; the owner sees and removes them; others never", async () => {
-  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
   const botId = (await call("a", "GET", "/bots")).json.bots[0].id;
   const userId = bots.byId(botId)!.userId;
   const events: string[] = [];
@@ -116,7 +116,7 @@ test("in a turn: the bot sets, updates, lists and removes its own cards; the own
   assert.match(results.at(-1)!, /removed from the dashboard/);
   assert.equal((await call("a", "GET", "/dashboard/cards")).json.cards.length, 1);
 
-  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2", locale: "fr" });
+  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234", locale: "fr" });
   assert.deepEqual((await call("b", "GET", "/dashboard/cards")).json.cards, []);
   const id = (await call("a", "GET", "/dashboard/cards")).json.cards[0].id;
   const refused = await call("b", "DELETE", `/dashboard/cards/${id}`);

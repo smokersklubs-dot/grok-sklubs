@@ -32,6 +32,7 @@ import { validPocketVoice, pocketCreateClone, pocketDeleteClone, pocketVoices } 
 import { availablePiperVoices, PIPER_MODELS, piperModelsNow, piperVoice } from "./piper.js";
 import { REALTIME_MODELS, REALTIME_VOICES, realtimeSettings, realtimeStatus, XAI_VOICES } from "./realtime.js";
 import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoint, omnivoiceEndpoint, piperEndpoint, pocketEndpoint, ttsFor, voiceSettings, voiceStatus } from "./providers.js";
+import { OLLOBU_FR, OllobuError, ollobuAppel, ollobuConsent, ollobuHealth, ollobuView, saveOllobuSettings } from "./ollobu.js";
 
 /**
  * Routes of the voice per bot and of the voice pickers (Fish Audio's library, the self-hosted Kokoro's voices). All
@@ -92,9 +93,10 @@ const VOICE_FR: Record<string, string> = {
   "Invalid voice or line.": "Voix ou réplique invalide.",
   "The voice could not be generated.": "La voix n'a pas pu être générée.",
   "enabled must be true or false.": "enabled doit valoir true ou false.",
+  "The Ollobu voice ran into a problem. Try again in a moment.": "La voix Ollobu a rencontré un problème. Réessaie dans un instant.",
 };
 /** An error answer, in the account's language (a text without translation stays as it is). */
-const err = (c: Context, status: 400 | 404 | 409 | 502, error: string, code?: string) => {
+const err = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 501 | 502, error: string, code?: string) => {
   const locale = (c.get("user") as UserRecord | undefined)?.locale;
   return c.json({ error: localize(locale, error, VOICE_FR), ...(code ? { code } : {}) }, status);
 };
@@ -127,6 +129,46 @@ const SAMPLES: Record<string, string> = {
 export const sampleText = (lang: string, name: string) => (SAMPLES[lang.slice(0, 2).toLowerCase()] ?? SAMPLES.en).replace("{name}", name.slice(0, 40));
 
 export function registerVoiceRoutes(api: Hono<Env>) {
+  // ── Voix Ollobu (voice/ollobu.ts) : le moteur vocal natif et gratuit, parcours par défaut ──
+  // Le jeton est scellé hors du code et n'est jamais renvoyé ; le consentement est révocable.
+  const ollobuProblem = (c: Context, x: unknown) =>
+    x instanceof OllobuError ? c.json({ error: localize((c.get("user") as UserRecord | undefined)?.locale, x.en, OLLOBU_FR), code: `ollobu_${x.code}` }, (x.status === 400 || x.status === 401 || x.status === 403 || x.status === 409 || x.status === 501 ? x.status : 502) as 400 | 401 | 403 | 409 | 501 | 502)
+      : err(c, 502, "The Ollobu voice ran into a problem. Try again in a moment.", "ollobu_erreur");
+  api.get("/voice/ollobu", (c) => c.json({ ollobu: ollobuView(c.get("user").id), status: voiceStatus(c.get("user").id) }));
+  api.put("/voice/ollobu", async (c) => {
+    const user = c.get("user");
+    const b = await json(c);
+    try {
+      const ollobu = saveOllobuSettings(user.id, { url: b.url, token: b.token });
+      audit(user.id, "account", "Réglage Voix Ollobu modifié (adresse/jeton)");
+      return c.json({ ollobu, status: voiceStatus(user.id) });
+    } catch (x) { return ollobuProblem(c, x); }
+  });
+  api.get("/voice/ollobu/sante", async (c) => c.json(await ollobuHealth(c.get("user").id)));
+  api.post("/voice/ollobu/consentement", async (c) => {
+    const user = c.get("user");
+    const b = await json(c);
+    if (typeof b.accord !== "boolean") return err(c, 400, "enabled must be true or false.");
+    try {
+      const ollobu = await ollobuConsent(user.id, b.accord);
+      audit(user.id, "account", b.accord ? "Consentement voix Ollobu accordé" : "Consentement voix Ollobu retiré");
+      return c.json({ ollobu, status: voiceStatus(user.id) });
+    } catch (x) { return ollobuProblem(c, x); }
+  });
+  // Appel compagnon Ollobu : phrase écrite ou dite (audio_base64) → transcription + réponse (+ audio si fourni).
+  api.post("/voice/ollobu/appel", async (c) => {
+    const user = c.get("user");
+    const b = await json(c);
+    const texte = typeof b.texte === "string" ? b.texte.trim().slice(0, 4000) : "";
+    const audio = typeof b.audio_base64 === "string" && b.audio_base64 ? Buffer.from(b.audio_base64, "base64") : undefined;
+    if (!texte && !audio) return err(c, 400, "Invalid voice or line.");
+    if (audio && audio.length > 4 * 1024 * 1024) return err(c, 400, "Reference audio is too large (25 MB at most).");
+    try {
+      const r = await ollobuAppel(user.id, { texte: texte || undefined, audio, lang: typeof b.langue === "string" ? b.langue : user.locale });
+      return c.json({ texte: r.texte, reponse: r.reponse, ...(r.audio ? { audio_base64: r.audio.toString("base64") } : {}) });
+    } catch (x) { return ollobuProblem(c, x); }
+  });
+
   // L167: the real-time voice model option (voice/realtime.ts). It never shows or takes a key: it uses the one already saved.
   const realtimeView = (userId: string) => ({ realtime: realtimeStatus(userId), models: REALTIME_MODELS, voices: [...REALTIME_VOICES, ...XAI_VOICES] });
   api.get("/voice/realtime", (c) => c.json(realtimeView(c.get("user").id)));
