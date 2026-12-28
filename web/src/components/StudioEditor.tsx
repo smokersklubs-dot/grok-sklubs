@@ -51,6 +51,7 @@ import "./StudioRoom.css";
 import "./StudioControls.css";
 
 type Tab = "plan" | "media" | "cuts" | "shot" | "text" | "layers" | "graphics" | "film";
+import { newUuid } from "../lib/uuid";
 const tabKey = { plan: "studio.panel.plan", media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", graphics: "studio.panel.graphics", film: "studio.panel.film" } as const;
 const AUDIO = ".mp3,.wav,.m4a,.aac,.ogg,.flac,.opus", PICTURES = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov";
 const stored = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
@@ -278,7 +279,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   };
   async function upload(file: File, use: (path: string) => void) {
     // Each file shows in the bin while it is sent (« Envoi · 64 % », then « Préparation… »); the editor stays usable.
-    const id = crypto.randomUUID();
+    const id = newUuid();
     setUploads(list => [...list, { id, name: file.name, percent: 0 }]);
     setError("");
     try {
@@ -309,7 +310,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         return;
       }
       const start = rounded(Math.min(at, MAX_PROJECT_SECONDS - 0.04));
-      const clip: StudioClip = { id: crypto.randomUUID(), kind: kind === "sound" ? "audio" : "visual", name: path.split("/").pop()!.slice(0, 100), path,
+      const clip: StudioClip = { id: newUuid(), kind: kind === "sound" ? "audio" : "visual", name: path.split("/").pop()!.slice(0, 100), path,
         start, inPoint: 0, outPoint: rounded(Math.max(0.04, Math.min(seconds, MAX_PROJECT_SECONDS - start))) };
       const clips = [...(model.clips ?? []), clip];
       if (clips.length > MAX_CLIPS || !validClips(clips)) { setError(tr("studio.bin.noRoom")); return; }
