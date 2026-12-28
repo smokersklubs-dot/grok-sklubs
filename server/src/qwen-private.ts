@@ -309,7 +309,7 @@ function answerStream(req: TurnRequest) {
       for (const c of calls) { req.onToolStart?.(c.id, c.name); req.onToolInput?.(JSON.stringify(c.input).length); }
       // Withheld text that turned out not to be a call is shown after all; a cut-off block never is.
       if (!calls.length && !truncated && filter.held) req.onText?.(filter.held);
-      const shown = !calls.length && truncated && sawBlock ? answer.slice(0, answer.indexOf(TOOL_OPEN)).replace(/\s+$/, "") : text;
+      const shown = !calls.length && truncated && sawBlock ? answer.slice(0, answer.indexOf(TOOL_OPEN)).trimEnd() : text;
       const content: Block[] = [...(shown ? [{ type: "text", text: shown } as Block] : []), ...calls];
       return { content, stopReason: truncated ? "max_tokens" : calls.length ? "tool_use" : "end" };
     },

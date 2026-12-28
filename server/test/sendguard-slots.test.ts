@@ -53,7 +53,7 @@ const { dueRoutine, tickRoutines } = await import("../src/scheduler.js");
 const { routines, runs } = await import("../src/routines.js");
 const { trackRun } = await import("../src/routineplus.js");
 const { setRoutineOptions } = await import("../src/routineoptions.js");
-const { bots, settings, users } = await import("../src/store.js");
+const { approvals, bots, settings, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { actionHash, executions, markUncertain } = await import("../src/agent/executions.js");
 const { onceOnly, sendKey, sentBefore } = await import("../src/agent/sendguard.js");
@@ -69,13 +69,11 @@ const DAY = 86_400_000;
 /** What the scripted model does when it starts a turn (last message not a tool result), then what it does with the result. */
 let plan: { first: () => Block[]; then: () => Block[] };
 const say = (text: string): Block[] => [{ type: "text", text }];
-const refusals: string[] = [];
 registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     const last = req.messages[req.messages.length - 1];
     const results = last.content.filter((b) => b.type === "tool_result") as { isError?: boolean; content: unknown }[];
-    for (const r of results) if (r.isError) refusals.push(JSON.stringify(r.content));
     const content = (results.length ? plan.then() : plan.first()).map((b) => (b.type === "tool_use" ? { ...b, id: randomUUID().slice(0, 12), name: req.tools?.find((t) => t.name.endsWith(b.name))?.name ?? b.name } : b));
     for (const b of content) if (b.type === "text") req.onText?.(b.text);
     return { content, stopReason: content.some((b) => b.type === "tool_use") ? "tool_use" : "end", model: req.model, usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
@@ -95,18 +93,45 @@ async function until<T>(probe: () => Promise<T | undefined | false | null> | T |
   throw new Error(`timed out waiting for ${label}`);
 }
 await call("POST", "/auth/signup", { email: "rappels@example.invalid", password: "password-1", locale: "fr" });
-await call("POST", "/connectors", { name: "Messagerie", url: `${origin}/mcp` });
+const connector = await call("POST", "/connectors", { name: "Messagerie", url: `${origin}/mcp` });
+assert.equal(connector.status, 200);
+assert.equal(connector.json.connector.status, "ready");
 const user = users.byEmail("rappels@example.invalid")!;
-settings.saveReview(user.id, { unattended: "rules" }); // the owner let routines act alone: no card before each send
+settings.saveReview(user.id, { unattended: "rules" }); // even this setting cannot lift exact approval for an untrusted MCP send
 const botId = (await call("POST", "/bots", { name: "Rappel" })).json.bot.id as string;
 assert.equal((await call("PATCH", `/bots/${botId}`, { autonomy: "trusted" })).status, 200);
 const bot = () => bots.byId(botId)!;
 const idle = () => until(() => !loop.isBusy(botId), "idle");
 const weekly = (name: string) => routines.create(botId, { name, prompt: "Chaque lundi, envoie le rappel.", schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" });
-const cards = async () => ((await call("GET", `/bots/${botId}/rows?limit=500`)).json.rows as Row[]).flatMap((r) => (r.body.kind === "card" && r.body.card.type === "approval" ? [r.body.card] : []));
+/** Cards may be in a routine's own thread. Read them through the owner API, not just the root chat. */
+async function cardsOfBot(id: string) {
+  const root = ((await call("GET", `/bots/${id}/rows?limit=500`)).json.rows as Row[]);
+  const threadRows = await Promise.all(root.filter(x => x.body.kind === "message" && x.body.origin?.kind === "routine").map(async x => (await call("GET", `/bots/${id}/rows?limit=500&thread=${x.seq}`)).json.rows as Row[]));
+  return [...root, ...threadRows.flat()].sort((a,b) => a.seq - b.seq).flatMap(r => r.body.kind === "card" && r.body.card.type === "approval" ? [r.body.card] : []);
+}
+const cards = () => cardsOfBot(botId);
+async function pending(id: string, previous: number) {
+  const card = await until(async () => (await cardsOfBot(id)).slice(previous).find(c => c.status === "pending"), "the exact send card");
+  assert.equal(card.once, true);
+  assert.match(approvals.byId(card.approvalId)?.actionHash ?? "", /^[a-f0-9]{64}$/, "approval is bound to the exact action");
+  assert.ok(card.detail.includes(`Connection: ${connector.json.connector.id}`));
+  assert.ok(card.detail.includes(TO));
+  assert.equal(card.draft, undefined, "sensitive MCP arguments cannot be edited on the approval");
+  assert.deepEqual(left, [], "no send before owner approval");
+  return card;
+}
+async function approveNew(id: string, previous: number, decision: "allow" | "deny" = "allow", duplicate = false) {
+  const card = await pending(id, previous);
+  if (duplicate) assert.match(card.title, /Déjà envoyé/);
+  else assert.doesNotMatch(card.title, /Déjà envoyé/);
+  assert.equal((await call("POST", `/approvals/${card.approvalId}`, { decision })).status, 200);
+  return card;
+}
 /** The run of this due time, once it ended. */
-async function due(id: string, slot: number) {
+async function due(id: string, slot: number, expectsSend = true) {
+  const previous = (await cards()).length;
   assert.equal(await dueRoutine(routines.byId(id)!, slot), "fired");
+  if (expectsSend) await approveNew(botId, previous);
   const run = await until(() => runs.list(id).find((r) => r.status !== "running" && r.status !== "skipped") && runs.list(id)[0], "the run");
   await idle();
   return runs.list(id).find((r) => r.id === run.id)!;
@@ -128,10 +153,10 @@ test("a weekly reminder with fixed words leaves at each due time, once each", as
   weekLater(r.id);
   assert.equal((await due(r.id, Date.now() - 60_000)).status, "done");
   assert.deepEqual(left.splice(0), [`${TO}:${text}`], "the reminder of the second week leaves too");
-  assert.equal((await cards()).length, 0);
+  assert.equal((await cards()).length, 2, "each due time received its own exact approval");
 });
 
-test("one due time: the run that failed after sending does not send again on its new try; one that failed before does", async () => {
+test("one due time: a failed approved continuation is not automatically replayed; a failure before any send can retry with a new approval", async () => {
   const text = "Le camion passe demain.";
   const broken = () => { throw new Error("invalid request"); };
   const r = weekly("Rappel qui échoue");
@@ -139,25 +164,28 @@ test("one due time: the run that failed after sending does not send again on its
   await due(r.id, Date.now() - 60_000);
   assert.equal(left.splice(0).length, 1);
   weekLater(r.id);
-  // Second week. First try: the message leaves, then the run fails.
+  // Second week: after an exact approved send, a failed continuation is left to the owner, not auto-replayed.
   plan = { first: () => sms(text), then: broken };
   assert.equal((await due(r.id, Date.now() - 60_000)).status, "error");
   assert.equal(left.splice(0).length, 1);
-  refusals.length = 0;
   plan = { first: () => sms(text), then: () => say("Fait.") };
   const tries = runs.list(r.id).length;
+  const firstRetryCards = (await cards()).length;
+  assert.ok(!q.get("SELECT 1 FROM routine_pacing WHERE routine_id=? AND kind='retry' AND due_at IS NOT NULL", r.id));
   tickRoutines(Date.now() + 6 * 60_000);
-  await until(() => runs.list(r.id).length > tries && runs.list(r.id)[0].status !== "running", "the new try");
   await idle();
-  assert.deepEqual(left.splice(0), [], "the new try of the same due time does not send it a second time");
-  assert.ok(refusals.some((t) => t.includes("already went to")), JSON.stringify(refusals));
+  assert.equal(runs.list(r.id).length, tries, "failed continuation after approval is not automatically replayed");
+  assert.equal((await cards()).length, firstRetryCards);
+  assert.deepEqual(left.splice(0), [], "the same due time does not send again");
   weekLater(r.id);
   // Third week. First try: the run fails before sending anything; the new try, which has no due time of its own, sends.
   plan = { first: broken, then: broken };
-  assert.equal((await due(r.id, Date.now() - 60_000)).status, "error");
+  assert.equal((await due(r.id, Date.now() - 60_000, false)).status, "error");
   plan = { first: () => sms(text), then: () => say("Fait.") };
   const before = runs.list(r.id).length;
+  const secondRetryCards = (await cards()).length;
   tickRoutines(Date.now() + 6 * 60_000);
+  await approveNew(botId, secondRetryCards);
   await until(() => runs.list(r.id).length > before && runs.list(r.id)[0].status !== "running", "the new try");
   await idle();
   assert.deepEqual(left.splice(0), [`${TO}:${text}`], "this week's reminder left on the new try");
@@ -234,9 +262,11 @@ test("an unknown outcome stays held at the next due time, until the owner's own 
 test("asked for in the chat: a card says when it already went, and only that yes sends it again", async () => {
   const text = "Votre colis est prêt.";
   plan = { first: () => sms(text), then: () => say("Fait.") };
-  const ask = async () => { await call("POST", `/bots/${botId}/messages`, { text: `Envoie « ${text} » à ${TO}` }); await until(async () => (await cards()).some((c) => c.status === "pending") || !loop.isBusy(botId), "the turn"); await idle(); };
-  await ask();
-  assert.equal((await cards()).length, 0, "nothing to say the first time");
+  const ask = async () => { const previous = (await cards()).length; await call("POST", `/bots/${botId}/messages`, { text: `Envoie « ${text} » à ${TO}` }); return pending(botId, previous); };
+  const first = await ask();
+  assert.doesNotMatch(first.title, /Déjà envoyé/);
+  assert.equal((await call("POST", `/approvals/${first.approvalId}`, { decision: "allow" })).status, 200);
+  await idle();
   assert.deepEqual(left.splice(0), [`${TO}:${text}`]);
   // The owner says no, then yes.
   for (const decision of ["deny", "allow"] as const) {
@@ -333,7 +363,7 @@ test("a subscription bot's routine always asks before such a send: the owner's y
   const text = "La piscine ferme à 18 h.";
   const id = await engineBot("Rappel abonné", "trusted");
   const r = routines.create(id, { name: "Rappel", prompt: "Chaque lundi, envoie le rappel.", schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" }).id;
-  const cardsOf = async () => ((await call("GET", `/bots/${id}/rows?limit=500`)).json.rows as Row[]).flatMap((x) => (x.body.kind === "card" && x.body.card.type === "approval" ? [x.body.card] : []));
+  const cardsOf = () => cardsOfBot(id);
   const waits = config.approvalExpireMs;
   tool = async (send) => { await send(text); };
   /** One due time: the call asks; the owner says yes at once, or after it stopped waiting. `meanwhile` runs before the yes. */
@@ -346,6 +376,8 @@ test("a subscription bot's routine always asks before such a send: the owner's y
     } finally { (config as { approvalExpireMs: number }).approvalExpireMs = waits; }
     const card = (await cardsOf()).at(-1)!;
     assert.equal(card.status, "pending");
+    assert.equal(card.once, true);
+    assert.ok(approvals.byId(card.approvalId)?.actionHash);
     assert.doesNotMatch(card.title, /Déjà envoyé|Already sent/, "this due time's own reminder is not a second copy");
     assert.deepEqual(left, []);
     meanwhile();
@@ -360,12 +392,16 @@ test("a subscription bot's routine always asks before such a send: the owner's y
   }
   // Another copy left while the card waited: that yes was not about it.
   weekLater(r);
-  const other = () => { q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) SELECT user_id, bot_id, fp, tool, recipient, at + 1000 FROM sent_guard ORDER BY at DESC LIMIT 1"); };
+  const other = () => {
+    // A competing copy leaves *now*, during this due time, not one second after last week's copy.
+    const fp = sendKey(words(text))!.fp;
+    assert.equal(Number(q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) SELECT user_id, bot_id, fp, tool, recipient, ? FROM sent_guard WHERE user_id = ? AND fp = ? ORDER BY at DESC LIMIT 1", Date.now(), user.id, fp).changes), 1);
+  };
   assert.deepEqual(await week(true, other), []);
   assert.match(answers.at(-1)!, /already went to/);
 });
 
-test("a subscription bot whose send needs no card (the owner's own words name it, in the chat) sends it at the next due time too", async () => {
+test("a subscription bot needs exact remote approval even when the owner names the send in chat; read-only stays blocked", async () => {
   const text = "Le portail ferme à 20 h.";
   const id = await engineBot("Portail abonné", "trusted");
   const asked = `Chaque lundi, envoie au ${TO} : ${text}`;
@@ -377,15 +413,19 @@ test("a subscription bot whose send needs no card (the owner's own words name it
   tool = async (send) => { await send(text, asked); };
   for (const due of ["first", "next"]) {
     if (due === "next") weekLater(r);
+    const previous = (await cardsOfBot(id)).length;
     assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+    await approveNew(id, previous);
     await until(() => !loop.isBusy(id) && runs.list(r).every((x) => x.status !== "running" && x.status !== "queued"), `the ${due} run`);
     assert.deepEqual(left.splice(0), [`${TO}:${text}`], `${due}: ${answers.at(-1)}`);
   }
   // Set to « read and prepare only », its runs send nothing, whatever the owner's words allowed.
   assert.equal((await call("PUT", `/routines/${r}/delivery`, { readOnly: true })).status, 200);
   weekLater(r);
+  const previous = (await cardsOfBot(id)).length;
   assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
   await until(() => !loop.isBusy(id) && runs.list(r).every((x) => x.status !== "running" && x.status !== "queued"), "the prepared run");
   assert.deepEqual(left, []);
   assert.match(answers.at(-1)!, /lire et préparer/);
+  assert.equal((await cardsOfBot(id)).length, previous, "read-only must not offer approval");
 });

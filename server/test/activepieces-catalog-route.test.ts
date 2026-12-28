@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";import {mkdtempSync,rmSync} from "node:fs";import {tmpdir} from "node:os";import path from "node:path";import {after,test} from "node:test";
-const dir=mkdtempSync(path.join(tmpdir(),"ollobu-activepieces-catalog-"));Object.assign(process.env,{DATA_DIR:dir,SESSION_SECRET:"synthetic-activepieces-catalog-secret",NO_SCHEDULER:"1",COMPUTER:"none",OPEN_SIGNUP:"1",EMAIL_VERIFICATION:"0",PUBLIC_URL:"https://bots.example.test"});
+const dir=mkdtempSync(path.join(tmpdir(),"ollobu-activepieces-catalog-"));process.env.DATA_DIR=dir;delete process.env.DB_PATH;Object.assign(process.env,{SESSION_SECRET:"synthetic-activepieces-catalog-secret",NO_SCHEDULER:"1",COMPUTER:"none",OPEN_SIGNUP:"1",EMAIL_VERIFICATION:"0",PUBLIC_URL:"https://bots.example.test"});
 for(const k of ["ALLOWED_EMAILS","SETUP_CODE","SKLUBOT_SETUP_CODE","HOSTED_MODE"])delete process.env[k];
 let calls=0;const actualFetch=globalThis.fetch;globalThis.fetch=async()=>{calls++;throw Error("No network allowed for OSS catalogue");};const {api}=await import("../src/routes.js"),{db}=await import("../src/db.js");
 after(()=>{globalThis.fetch=actualFetch;db.close();rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100});});

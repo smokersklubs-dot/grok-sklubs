@@ -9,13 +9,15 @@ const {api}=await import('../src/routes.js');const {users,bots}=await import('..
 test('a browser graphic PNG is accepted only against exact owned saved input and output checksums and valid dimensions',async()=>{
  const a=users.create('graphic-media-a@example.invalid','A','unused'),b=users.create('graphic-media-b@example.invalid','B','unused');const bot=bots.create(a.id,{name:'Studio A'}),foreign=bots.create(b.id,{name:'Studio B'});
  const ta=createSession(a.id).token,tb=createSession(b.id).token;
- const call=(path:string,body:unknown,token=ta,owner?:string)=>api.request(path,{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${token}`,'content-type':'application/json',...(owner?{'X-Sklubot-Account':owner}:{})},body:JSON.stringify(body)});
+ const call=(path:string,body:unknown,token=ta,owner?:string,locale="en")=>api.request(path,{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${token}`,'content-type':'application/json','x-sklubot-locale':locale,...(owner?{'X-Sklubot-Account':owner}:{})},body:JSON.stringify(body)});
  const doc=createDoc(320,240,'#ff5533'),d=createDesign(a.id,{title:'Original graphic',doc});const inputSha256=sha256Of(serializeDoc(d.doc));
  const makePng=(w:number,h:number)=>sharp({create:{width:w,height:h,channels:3,background:'#ff5533'}}).png().toBuffer();const bytes=await makePng(320,240);const outputSha256=sha256Of(bytes),png='data:image/png;base64,'+bytes.toString('base64');
  const route=`/designs/${d.id}/media-snapshot`,data={expected:d.version,page:0,botId:bot.id,destination:'video',inputSha256,outputSha256,png};
  assert.equal((await call(route,{...data,botId:foreign.id},tb)).status,404);assert.equal((await call(route,{...data,botId:foreign.id})).status,404);assert.equal((await call(route,data,ta,b.id)).status,409);
  assert.equal((await call(route,{...data,inputSha256:'0'.repeat(64)})).status,409);assert.equal((await call(route,{...data,expected:2})).status,409);assert.equal((await call(route,{...data,page:4})).status,400);
- assert.equal((await call(route,{...data,outputSha256:'0'.repeat(64)})).status,400);
+ for(const [locale,error] of [["fr","L’empreinte de vérification du PNG est invalide."],["en","PNG checksum is invalid"]]){
+  const refusal=await call(route,{...data,outputSha256:'0'.repeat(64)},ta,undefined,locale);assert.equal(refusal.status,400);assert.equal((await refusal.json() as {error:string}).error,error);
+ }
  const oversized=await api.request(route,{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${ta}`,'content-type':'application/json','content-length':'33554432'},body:'{}'});assert.equal(oversized.status,413);const bad=await makePng(319,240);assert.equal((await call(route,{...data,png:'data:image/png;base64,'+bad.toString('base64'),outputSha256:sha256Of(bad)})).status,400);
  const truncated=bytes.subarray(0,40);assert.equal((await call(route,{...data,png:'data:image/png;base64,'+truncated.toString('base64'),outputSha256:sha256Of(truncated)})).status,400);
  const good=await call(route,data);assert.equal(good.status,200,await good.clone().text());const result=await good.json();assert.equal(result.media.sha256,outputSha256);assert.deepEqual(readLibraryFile(bot.id,result.media.path),bytes);

@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import sharp from "sharp";
 import { after, test } from "node:test";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -444,7 +445,18 @@ test("video through Higgsfield (OAuth app): preferred over the API, tools discov
   policies.set(userId, "Higgsfield: job_status", "always_allow");
   // (The addresses are queued for the scripted model, so the user never names them: only the app does.)
   queue.push({ name: "app_higgsfield__job_status", input: {} }, { name: "media_save", input: { url: `${base}/hf/clip_42.mp4`, filename: "neon" } });
+  const approveHiggsfield = async (tool: string) => {
+    const request = await pendingApproval(bot);
+    assert.equal(request.tool, `Higgsfield: ${tool}`);
+    assert.equal(request.once, true, "standing trust cannot authorize a credit-consuming or opaque remote tool");
+    assert.equal((await call("POST", `/approvals/${request.approvalId}`, { decision: "allow" })).status, 200);
+  };
+  const callsBefore = hf.calls.length;
   await say(bot, "call app_higgsfield__generate_video {}");
+  await until(async () => (await rowsOf(bot.id)).some(r => r.body.kind === "card" && r.body.card.type === "approval" && r.body.card.status === "pending"), "generation approval");
+  assert.equal(hf.calls.length, callsBefore, "no remote generation before the exact owner approval");
+  await approveHiggsfield("generate_video");
+  await approveHiggsfield("job_status");
   await replied(bot, "with a player");
   assert.deepEqual(hf.calls.slice(-2), ["generate_video", "job_status"]);
   const msg = [...(await rowsOf(bot.id))].reverse().find((r) => r.body.kind === "message" && r.body.attachments?.length)!;
@@ -453,6 +465,7 @@ test("video through Higgsfield (OAuth app): preferred over the API, tools discov
   // After reading the app's output, saving from another address asks first (it could carry data out).
   queue.push({ name: "media_save", input: { url: `${base}/elsewhere.mp4` } });
   await say(bot, "call app_higgsfield__job_status {}");
+  await approveHiggsfield("job_status");
   const card = await pendingApproval(bot);
   assert.match(card.tool, /^web: 127\.0\.0\.1$/);
   await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
@@ -512,13 +525,14 @@ test("the screen proxy's RFB reader: handshake, split messages, pointer and keys
 });
 
 test("show me how: record a demonstration, the bot drafts a skill, the user edits and saves it; files are deleted", async () => {
-  // A screen that is on, as far as the recorder can tell (no browser engine in this test).
-  const jpeg = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(300, n)]);
+  // Synthetic screen pixels: the production masker now refuses corrupt JPEGs and unverified inspections.
+  const jpeg = (n: number) => sharp({ create: { width: 48, height: 32, channels: 3, background: { r: 220, g: 180 - n, b: 160 } } }).jpeg().toBuffer();
   let shot = 0;
-  const saved = { isOpen: screen.isOpen, frame: screen.frame, where: screen.where, type: screen.type };
+  const saved = { isOpen: screen.isOpen, frame: screen.frame, where: screen.where, type: screen.type, secretBoxes: screen.secretBoxes };
   screen.isOpen = () => true;
   screen.type = async () => ({ data: "", mediaType: "image/jpeg", url: "", title: "" });
   screen.frame = async () => jpeg(++shot);
+  screen.secretBoxes = async () => ({ boxes: [[0, 0, 16, 16]], truncated: false });
   screen.where = async () => ({ title: "Billing — Acme", url: "https://billing.example/invoices" });
   try {
     const started = await call("POST", `/bots/${bot.id}/teach/start`);
@@ -534,7 +548,7 @@ test("show me how: record a demonstration, the bot drafts a skill, the user edit
     const p = new RfbClientParser();
     for (const part of rfbBytes()) for (const ev of p.push(part)) noteRfb(bot.id, ev);
     await call("POST", `/bots/${bot.id}/screen/input`, { type: "type", text: "s3cret-pass" });
-    await new Promise((r) => setTimeout(r, 900));
+    await until(async () => (await call("GET", `/bots/${bot.id}/teach`)).json.recording?.frames >= 2, "two privacy-checked recording frames");
 
     const stopped = await call("POST", `/bots/${bot.id}/teach/stop`, { note: "Monthly invoice export" });
     assert.equal(stopped.status, 200, stopped.text);
@@ -546,6 +560,12 @@ test("show me how: record a demonstration, the bot drafts a skill, the user edit
     const req = [...requests].reverse().find((r) => r.system.includes(SKILL_FROM_DEMO))!;
     const images = req.messages[0].content.filter((b) => b.type === "image");
     assert.ok(images.length >= 2 && images.length <= 6, `key frames: ${images.length}`);
+    for (const image of images) {
+      const { data: pixels, info } = await sharp(Buffer.from(image.data, "base64")).raw().toBuffer({ resolveWithObject: true });
+      const masked = (8 * info.width + 8) * info.channels, visible = (16 * info.width + 24) * info.channels;
+      assert.ok([...pixels.subarray(masked, masked + 3)].every(n => n < 20), "the inspected secret box is blacked out");
+      assert.ok([...pixels.subarray(visible, visible + 3)].every(n => n > 100), "ordinary screen pixels remain visible");
+    }
     const words = userText(req);
     assert.match(words, /clicked at \(640, 410\)/);
     assert.match(words, /pressed ctrl\+l/);
@@ -581,6 +601,19 @@ test("show me how: record a demonstration, the bot drafts a skill, the user edit
     const dir3 = recordingDir(bot.id)!;
     await call("POST", `/bots/${bot.id}/teach/discard`);
     assert.equal(existsSync(dir3), false, "recording deleted when discarded");
+
+    // A real, decodable frame without proven inspection still must not reach the model.
+    let unverifiedCaptures = 0;
+    screen.secretBoxes = async () => { unverifiedCaptures++; return null; };
+    await call("POST", `/bots/${bot.id}/teach/start`);
+    await until(() => unverifiedCaptures > 0, "unverified inspection attempted");
+    const dir4 = recordingDir(bot.id)!;
+    await call("POST", `/bots/${bot.id}/teach/stop`, {});
+    await until(async () => (await call("GET", `/bots/${bot.id}/teach`)).json.recording?.status === "review", "unverified recording reviewed without frames");
+    const unverified = [...requests].reverse().find(r => r.system.includes(SKILL_FROM_DEMO))!;
+    assert.equal(unverified.messages[0].content.filter(b => b.type === "image").length, 0, "no frame without privacy proof");
+    await call("POST", `/bots/${bot.id}/teach/discard`);
+    assert.equal(existsSync(dir4), false);
   } finally { Object.assign(screen, saved); }
   // Without a screen that is on, nothing can be recorded.
   assert.equal((await call("POST", `/bots/${bot.id}/teach/start`)).status, 409);

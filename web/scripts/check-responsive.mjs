@@ -176,6 +176,27 @@ try {
         }
       }
       if (shots && (!shotFilter || shotFilter.test(q))) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
+      // The explicit slash-picker fixture uses the same fake account/bot as later chat fixtures.
+      // Prove the picker and its saved draft, then clear that fixture's draft through the real composer
+      // before closing the page. Otherwise the app correctly restores '/' on a later page and its open
+      // picker covers unrelated transcript controls (e.g. the table's Show all button).
+      if (q === "section=confort6&slash=1&long=1") {
+        try {
+          const composer = page.locator("textarea.composer-input"), picker = page.locator(".slash-picker[role=listbox]");
+          const key = "sklubot.draft.v2:gallery-user:bot_gallery:1";
+          await picker.waitFor({ state: "visible", timeout: 5000 });
+          if (!(await picker.getByRole("option").count()) || await composer.inputValue() !== "/") throw new Error("slash picker did not open for the fixture's draft");
+          await page.waitForFunction(k => JSON.parse(localStorage.getItem(k) ?? "null")?.text === "/", key, { timeout: 5000 });
+          await composer.press("Escape");
+          await picker.waitFor({ state: "hidden", timeout: 5000 });
+          if (await composer.inputValue() !== "/") throw new Error("Escape must not discard the user's draft");
+          await composer.fill("");
+          if (await composer.inputValue() !== "") throw new Error("the cleared composer still contains the draft");
+          await page.waitForFunction(k => localStorage.getItem(k) === null, key, { timeout: 5000 });
+        } catch (error) {
+          failures.push(`${label}: slash picker / saved draft cleanup did not complete: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
       await page.close();
     }
     await ctx.close();

@@ -127,7 +127,7 @@ export const PRICE_SOURCES = {
   anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
   xai: "https://docs.x.ai/docs/models",
   openai: "https://developers.openai.com/api/docs/pricing",
-  meta: "https://dev.meta.ai/docs/coding-agents",
+  meta: "https://dev.meta.ai/docs/pricing-rate-limits",
   checkedOn: "2026-12-28",
 } as const;
 /**

@@ -4,6 +4,16 @@
  * languages: lang/<code>.ts, same English keys.
  */
 export const ERRORS_FR: Record<string, string> = {
+  "Design bot not found": "Compagnon du design introuvable.",
+  "Design changed. Reopen the saved version.": "Le design a changé. Rouvre la version enregistrée.",
+  "Design media could not be prepared": "Impossible de préparer le média du design.",
+  "Invalid snapshot": "Instantané invalide.",
+  "Invalid snapshot selection": "Sélection de l’instantané invalide.",
+  "PNG checksum is invalid": "L’empreinte de vérification du PNG est invalide.",
+  "PNG dimensions are invalid": "Les dimensions du PNG sont invalides.",
+  "PNG snapshot cannot be decoded": "Impossible de lire l’instantané PNG.",
+  "PNG snapshot is invalid or too large": "L’instantané PNG est invalide ou trop volumineux.",
+  "PNG snapshot is too large": "L’instantané PNG est trop volumineux.",
   "Terminal operation failed; check the session or desktop image. No command was replayed.": "L’opération du terminal a échoué ; vérifie la session ou l’image du bureau. Aucune commande n’a été rejouée.",
   "Terminal engine unavailable; the desktop image must include tmux.": "Le moteur du terminal est indisponible ; l’image du bureau doit inclure tmux.",
   "Native terminal is not enabled for this computer.": "Le terminal natif n’est pas activé pour cet ordinateur.",

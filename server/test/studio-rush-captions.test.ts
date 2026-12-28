@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { captionsFromSpeech, validCaptions } from "../src/studiocaptions.js";
-import { validClips } from "../src/studioclips.js";
+import { after, test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const dataDir=mkdtempSync(join(tmpdir(),"ollobu-studio-rush-"));
+process.env.DATA_DIR=dataDir;process.env.DB_PATH=":memory:";
+after(()=>rmSync(dataDir,{recursive:true,force:true}));
+const { captionsFromSpeech, validCaptions } = await import("../src/studiocaptions.js");
+const { validClips } = await import("../src/studioclips.js");
 
 test("transcription retains the speech timing, gaps and usable tail inside the cut", () => {
   const captions = captionsFromSpeech({ segments: [

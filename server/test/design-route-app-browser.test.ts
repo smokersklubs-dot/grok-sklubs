@@ -21,7 +21,7 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
  const doc={v:1,width:800,height:600,pages:[{id:'p1',name:'Cover',background:'#ffffff',nodes:[]}]};
  const r=await api.request('/design/docs',{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${ta}`,'content-type':'application/json'},body:JSON.stringify({title:'Route fixture A',studio:'graphic',systemId:'sklubot',doc})});
  assert.equal(r.status,200);const id=(await r.json()).design.id as string;
- const vite=await createServer({root:fileURLToPath(new URL('../../web/',import.meta.url)),logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false}});await vite.listen();
+ const vite=await createServer({root:fileURLToPath(new URL('../../web/',import.meta.url)),cacheDir:join(dir,'vite-cache'),logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false}});await vite.listen();
  const base=vite.resolvedUrls!.local[0];const downloadsPath=join(dir,"downloads");mkdirSync(downloadsPath,{recursive:true});
  const browser=await chromium.launch({downloadsPath,headless:true,...(executable?{executablePath:executable}:{}),args:['--disable-dev-shm-usage']});
  const exportedPngs=new Map<string,Buffer>();
@@ -39,7 +39,10 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
  };
  try {
   const ctx=await setup(ta);const p=await ctx.newPage();const pageErrors:string[]=[];p.on('pageerror',e=>pageErrors.push(e.message));
-  await p.goto(base+'?studio=design'); await p.locator('.ds-native-shell .ds-studio').first().waitFor();
+  await p.goto(base+'?studio=design');
+  // The actual App lazily loads the editor from a cold Vite cache. Keep this fixture's cache isolated
+  // from the other browser suites and allow the cold load time under CI's concurrent server tests.
+  await p.locator('.ds-native-shell .ds-studio').first().waitFor({timeout:60_000}).catch(async e=>{console.log('design boot fixture',p.url(),pageErrors,await p.locator('body').innerText().catch(()=>''));throw e;});
   assert.equal(await p.locator('.ds-native-shell .ds-studio').count(),8);assert.match(p.url(),/\?view=design$/);assert.equal(await p.locator('.ds-modal').count(),0);
   await p.locator('.ds-doc-open').filter({hasText:'Route fixture A'}).click();await p.locator('#ds-title').waitFor();
   assert.equal(new URL(p.url()).searchParams.get('design'),id);await p.locator('#ds-title').fill('Route persisted');

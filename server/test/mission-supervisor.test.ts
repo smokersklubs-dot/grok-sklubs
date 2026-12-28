@@ -1,8 +1,14 @@
-import test from "node:test";
+import test, { after } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {missionPlans} from "../src/migrations/040-mission-plans.js";
-import {createMissionPlanStore,validateMissionPlan} from "../src/agent/mission-supervisor.js";
+const dataDir=mkdtempSync(join(tmpdir(),"ollobu-mission-supervisor-"));
+process.env.DATA_DIR=dataDir;process.env.DB_PATH=":memory:";
+after(()=>rmSync(dataDir,{recursive:true,force:true}));
+const {missionPlans}=await import("../src/migrations/040-mission-plans.js");
+const {createMissionPlanStore,validateMissionPlan}=await import("../src/agent/mission-supervisor.js");
 const tasks=[{id:"a",bot:"x",message:"research",dependsOn:[]},{id:"b",bot:"y",message:"check",dependsOn:[]},{id:"c",bot:"x",message:"combine",dependsOn:["a","b"]}];
 function setup(){const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON; CREATE TABLE ma03_boards(id TEXT PRIMARY KEY); INSERT INTO ma03_boards VALUES('m'); CREATE TABLE ma03_entries(seq INTEGER PRIMARY KEY,board TEXT,author TEXT,kind TEXT,text TEXT,created INTEGER); CREATE TABLE bot_queue(id INTEGER PRIMARY KEY,bot_id TEXT,status TEXT);");missionPlans(db);return {db,s:createMissionPlanStore(db,()=>100)};}
 test("reject cycles, foreign recipients and unknown dependencies",()=>{const p=["lead","x","y"];assert.equal(validateMissionPlan(tasks,p,"lead").length,3);for(const x of [[{...tasks[0],dependsOn:["a"]}],[{...tasks[0],bot:"other"}],[{...tasks[0],dependsOn:["missing"]}],[tasks[0],tasks[0]]])assert.throws(()=>validateMissionPlan(x,p,"lead"));});
@@ -40,7 +46,6 @@ test("review candidate is read-only and rechecked at commit time",t=>{
 });
 
 test("accepted evidence invalidated by a later blocker survives reopening and cannot dispatch dependents", async t=>{
- const {mkdtempSync,rmSync}=await import("node:fs"),{tmpdir}=await import("node:os"),{join}=await import("node:path");
  const {missionBoards}=await import("../src/migrations/039-mission-boards.js"),{createMissionBoards}=await import("../src/agent/mission-board.js");
  const dir=mkdtempSync(join(tmpdir(),"ollobu-supervisor-late-")),path=join(dir,"db");let db=new DatabaseSync(path),now=100;
  t.after(()=>{try{db.close();}catch{}rmSync(dir,{recursive:true,force:true});});

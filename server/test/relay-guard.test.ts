@@ -181,6 +181,15 @@ test("the server and the relay hold the same lists and parse commands the same w
     }
   }
   for (const a of [{ app: "Terminal" }, { app: "1Password" }, { app: "firefox", title: "Ollobu" }, { app: "gedit" }]) assert.equal(G.deniedGroup(a), C.deniedGroup(a));
+  // The legacy executable and bundle IDs remain denied, even before a window has a title (e.g. active app switch).
+  for (const app of ["Sklubot", "Sklubot Relais", "Ollobu", "Ollobu Relais", "fr.sklubot.desktop", "sklubot-desktop"]) {
+    for (const a of [{ app }, { bundle: app }]) {
+      assert.equal(G.deniedGroup(a), "self", app);
+      assert.equal(C.deniedGroup(a), "self", app);
+    }
+    assert.equal(G.deniedName(app), "self", app);
+    assert.equal(C.deniedName(app), "self", app);
+  }
   // The command floor (irreversible.ts list reused + the relay's additions), the "Always" prefix, the vault checks.
   assert.deepEqual(G.DESTRUCTIVE_COMMAND.map((r) => r.source), C.DESTRUCTIVE_COMMAND.map((r: RegExp) => r.source));
   assert.deepEqual(G.FLOOR_EXTRA.map((f) => [f.kind, f.re.source, f.re.flags]), C.FLOOR_EXTRA.map((f: { kind: string; re: RegExp }) => [f.kind, f.re.source, f.re.flags]));
@@ -271,7 +280,7 @@ test("another window came to the front since the screenshot: nothing is sent", a
 });
 
 test("refused apps in front (password manager, settings, Ollobu itself): nothing typed, the user sees a line", async () => {
-  for (const a of [{ app: "KeePassXC", title: "KeePassXC" }, { app: "gnome-control-center", title: "Réglages" }, { app: "firefox", title: "Ollobu — Léa" }]) {
+  for (const a of [{ app: "KeePassXC", title: "KeePassXC" }, { app: "gnome-control-center", title: "Réglages" }, { app: "firefox", title: "Ollobu — Léa" }, { app: "Sklubot", title: "Approval" }, { app: "Sklubot Relais", title: "Settings" }]) {
     relay.active = { ...a, pid: 20 };
     await run("call my_screen {}");
     const r = await run('call my_type {"text":"x"}');

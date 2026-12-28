@@ -39,7 +39,7 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
     plugins:[{name:"account-fixture",setup(ctx){
       ctx.onResolve({filter:/^(\.\.\/store|\.\.?\/i18n)$/},a=>({path:a.path,namespace:"fixture"}));
       ctx.onLoad({filter:/.*/,namespace:"fixture"},a=>({contents:a.path.includes("i18n")
-        ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"'
+        ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"; export const getLocale=()=>"en"'
         : `const state={user:{id:"owner"},locale:"en",threads:{b:{rows:[]}},addRows(_,rows){this.threads.b.rows=rows}};
            export const useStore=Object.assign(fn=>fn(state),{getState:()=>state});`}));
     }}]});
@@ -190,15 +190,15 @@ test("ART-02: clearing an empty group or a paginated search reopens chat artifac
     "../store": `const state={user:{id:"owner"},online:true,bots:{a:{id:"a"},b:{id:"b"}},selectedId:"a",
       selectBot(id){state.selectedId=id}, showArtifact(item){window.opened={...item,selected:state.selectedId}}};
       export const primaryBot=()=>state.bots.a,useStore=Object.assign(fn=>fn(state),{getState:()=>state});`,
-    "../i18n": "export const t=k=>k,useT=()=>t,useLocale=()=>\"en\",intlLocale=()=>\"en\";",
-    "./i18n": "export const t=k=>k;",
-    "../lib/workRoute": "export const useWorkRoute=fn=>fn({}), openCreation=()=>{};",
+    "../i18n": "export const t=k=>k,tn=k=>k,useT=()=>t,useLocale=()=>\"en\",intlLocale=()=>\"en\",getLocale=()=>\"en\";",
+    "./i18n": "export const t=k=>k,getLocale=()=>\"en\";",
+    "../lib/workRoute": "export const useWorkRoute=fn=>fn({}), openCreation=()=>{}, openMission=()=>{};",
     "./workEvents": "export const onWorkEvent=()=>()=>{};",
     "./useWorkRevision": "export const useWorkRevision=()=>0;",
-    "../lib/format": "export const relTime=()=>'';",
-    "./WorkParts": `export const BotName=()=>null, CreationStatusChip=BotName, FilterSelect=BotName, KindLabel=BotName;
+    "../lib/format": "export const relTime=()=>'',money=()=>'',shortDate=()=>'';",
+    "./WorkParts": `export const BotName=()=>null, CreationStatusChip=BotName, FilterSelect=BotName, KindLabel=BotName, MissionStateChip=BotName;
       export const SearchField=({value,onChange,label})=><input aria-label={label} value={value} onChange={e=>onChange(e.target.value)}/>;`,
-    "./ui": "export const Empty=()=>null, Loading=Empty, ErrorNote=Empty, IconButton=Empty, useTick=()=>0;",
+    "./ui": "export const Empty=()=>null, Loading=Empty, ErrorNote=Empty, IconButton=Empty, Menu=Empty, MenuItem=Empty, useTick=()=>0;",
   };
   for (const [file, name] of Object.entries({ArtifactStart:"ArtifactStart", SharedArtifacts:"SharedArtifacts",
     CreationPage:"CreationPage", DestinationNav:"DestinationHeader", LiveDocs:"LiveDocsView", OwnerOverview:"OwnerKpis", Icon:"Icon"}))

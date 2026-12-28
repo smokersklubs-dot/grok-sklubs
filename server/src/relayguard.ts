@@ -58,7 +58,7 @@ export const DENIED_APPS: ReadonlyArray<{ group: AppGroup; names: string[]; ids:
     names: ["Finder", "File Explorer", "Windows Explorer", "GNOME Files (Nautilus)", "Dolphin", "Thunar", "Nemo", "Caja", "PCManFM", "Total Commander", "Directory Opus", "Path Finder", "ForkLift", "Double Commander", "Commander One"],
     ids: ["com.apple.finder", "explorer", "nautilus", "org.gnome.Nautilus", "org.kde.dolphin", "thunar", "nemo", "caja", "pcmanfm", "pcmanfm-qt", "totalcmd", "totalcmd64", "dopus", "com.cocoatech.PathFinder", "com.binarynights.ForkLift-3", "doublecmd", "com.eltima.cmd1"],
   },
-  { group: "self", names: ["Ollobu"], ids: ["Ollobu Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
+  { group: "self", names: ["Sklubot", "Ollobu"], ids: ["Sklubot Relais", "Ollobu Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
 ];
 
 const DENIED_INDEX = new Map<string, AppGroup>();

@@ -18,6 +18,8 @@ process.env.EMAIL_VERIFICATION = "0";
 process.env.PUBLIC_URL = "https://bots.example.test";
 process.env.DEFAULT_MODEL = "isoscript:iso-1";
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE"]) delete process.env[k];
+// The Composio fixture is a local evidence row, never a live provider session.
+for (const k of Object.keys(process.env)) if (k.startsWith("OLLOBU_COMPOSIO_")) delete process.env[k];
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api, site } = await import("../src/routes.js");
@@ -44,7 +46,11 @@ type Who = "a" | "b" | "v";
 const jars: Record<Who, string> = { a: "", b: "", v: "" };
 async function call(app: typeof api | typeof site, who: Who | null, method: string, url: string, body?: unknown, signal?: AbortSignal) {
   const headers: Record<string, string> = { "content-type": "application/json", origin: ORIGIN, host: "bots.example.test" };
-  if (who) headers.cookie = jars[who];
+  if (who) {
+    headers.cookie = jars[who];
+    // Test the resource lookup, not just rejection of a missing expected-account header.
+    if (url.startsWith("/connectors/composio/")) headers["x-sklubot-account"] = { a: userA, b: userB, v: userV }[who];
+  }
   const res = await app.request(url, { method, headers, body: body === undefined || method === "GET" || method === "HEAD" ? undefined : JSON.stringify(body), signal });
   const set = res.headers.get("set-cookie");
   // Only the session cookie is kept (a sign-in with Google, for one, sets a cookie of its own).
@@ -240,6 +246,13 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   for(const id of new Set([lead,ids.bot1,ids.bot2])) ins("INSERT INTO ma03_members(board,bot,generation) SELECT ?,id,generation FROM bots WHERE id=?",ids.mission,id);
   ins("INSERT INTO ma03_entries(board,author,idem,kind,text,tainted,created) VALUES(?,?,'iso','finding','ALPHASECRET mission report',0,?)",ids.mission,ids.bot1,t);
   assert.match((await A("GET","/mission-boards/"+ids.mission)).text,MARK);
+  // Composio private authorization evidence: a real A-owned pending attempt (no network or credential).
+  ids.composioAttempt = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+  ins("INSERT INTO composio_auth_attempts(id,user_id,toolkit,config_hash,provider_user,auth_config,account_id,status,created_at,expires_at) VALUES (?,?,?,?,?,?,?,'pending',?,?)", ids.composioAttempt, userA, "gmail", "fixture-config", "ob_alphasecret_fixture", "ac_alphasecret_fixture", "ca_alphasecret_fixture", t, t+600_000);
+  const composio = await A("GET", "/connectors/composio/connections");
+  assert.equal(composio.status,200);assert.equal(composio.json.enabled,false);
+  assert.deepEqual(composio.json.items.map((row:any)=>row.attemptId),[ids.composioAttempt]);
+  assert.doesNotMatch(composio.text,MARK,"even the owner response does not return provider identifiers");
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
@@ -284,6 +297,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const prev = segs[i - 1] ?? "";
   const prev2 = segs[i - 2] ?? "";
   const b = bot;
+  if (routePath === "/connectors/composio/connections/:id" && param === "id") return ids.composioAttempt;
   const table: Record<string, string> = {
     "terminals:terminalId": "pty-" + "a".repeat(32),
     "objectives:id": "a_chief_objective", "departments:id": "a_section",
@@ -551,7 +565,7 @@ function discover(): RouteRef[] {
   return out.sort((x, y) => rank(x.method) - rank(y.method));
 }
 const methodOf = (m: string) => (m === "ALL" ? "POST" : m);
-const leakIn = (text: string) => MARK.test(text) || text.includes(userA) || text.includes("alice.alphasecret");
+const leakIn = (text: string) => MARK.test(text) || text.includes(userA) || text.includes("alice.alphasecret") || (!!ids.composioAttempt && text.includes(ids.composioAttempt));
 
 test("the route table is discovered (and is the whole API)", () => {
   const all = discover();
@@ -813,6 +827,7 @@ test("A's things are all still there (nothing B or V tried changed them)", async
   assert.equal(n("SELECT COUNT(*) AS n FROM bots WHERE user_id = ? AND kind = 'agent' AND name LIKE 'ALPHASECRET%'", userA), 2);
   assert.equal(n("SELECT COUNT(*) AS n FROM vault WHERE user_id = ?", userA), 1);
   assert.equal(n("SELECT COUNT(*) AS n FROM connectors WHERE user_id = ?", userA), 1);
+  assert.equal(q.get<{status:string}>("SELECT status FROM composio_auth_attempts WHERE id=? AND user_id=?",ids.composioAttempt,userA)?.status,"pending","B and V could not revoke A's real Composio attempt");
   assert.equal(n("SELECT COUNT(*) AS n FROM memories WHERE id IN ('a_mem_bot1', 'a_mem_bot2')"), 2);
   assert.equal(n("SELECT COUNT(*) AS n FROM workspaces WHERE id = ?", ids.ws), 1);
   assert.equal(n("SELECT COUNT(*) AS n FROM workspace_members WHERE workspace_id = ? AND user_id = ? AND role = 'viewer'", ids.ws, userV), 1);
@@ -942,7 +957,7 @@ test("mandatory e-mail verification: an unconfirmed account gets 403 email_unver
     assert.equal(ps.emailGateBlocks(u.id), true);
     assert.equal(ps.emailGateBlocks(userA), false, "the owner is never held");
     const asU = async (method: string, url: string) => {
-      const res = await api.request(url, { method, headers: { "content-type": "application/json", origin: ORIGIN, host: "bots.example.test", cookie }, body: method === "GET" || method === "HEAD" ? undefined : "{}" });
+      const res = await api.request(url, { method, headers: { "content-type": "application/json", origin: ORIGIN, host: "bots.example.test", cookie, ...(url.startsWith("/connectors/composio/") ? {"x-sklubot-account":u.id} : {}) }, body: method === "GET" || method === "HEAD" ? undefined : "{}" });
       const text = method === "HEAD" ? "" : await res.text();
       let json: any = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
       return { status: res.status, json, text };
@@ -1022,4 +1037,20 @@ test("no two routes share the same method and path (a later one would be shadowe
   const seen = new Map<string, number>();
   for (const r of discover()) { const k = `${r.app === api ? "api" : "site"} ${r.key}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
   assert.deepEqual([...seen].filter(([, n]) => n > 1).map(([k]) => k), []);
+});
+
+
+test("Composio authorization evidence is personal, and only its owner can revoke it locally", async () => {
+  const url = "/connectors/composio/connections/" + ids.composioAttempt;
+  for (const who of ["b","v"] as const) {
+    const list=await call(api,who,"GET","/connectors/composio/connections");
+    assert.equal(list.status,200);assert.deepEqual(list.json.items,[]);assert.equal(leakIn(list.text),false);
+    const revoked=await call(api,who,"DELETE",url);assert.equal(revoked.status,404);assert.equal(leakIn(revoked.text),false);
+  }
+  const stale=await api.request(url,{method:"DELETE",headers:{cookie:jars.b,origin:ORIGIN,host:"bots.example.test","x-sklubot-account":userA}});
+  assert.equal(stale.status,409,"foreign account header cannot impersonate the owner");
+  assert.equal(q.get<{status:string}>("SELECT status FROM composio_auth_attempts WHERE id=?",ids.composioAttempt)?.status,"pending");
+  const revoked=await A("DELETE",url);
+  assert.equal(revoked.status,200);assert.equal(revoked.json.status,"revoked_locally");assert.equal(revoked.json.providerRevoked,false);assert.equal(revoked.json.executionAvailable,false);
+  assert.doesNotMatch(revoked.text,MARK,"provider identifiers stay private");
 });

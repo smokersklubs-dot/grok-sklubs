@@ -3,7 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { translateCaptionCues } from "../src/studiocaptiontranslate.js";
+process.env.DATA_DIR=mkdtempSync(join(tmpdir(),"studio-captranslate-"));
+Object.assign(process.env,{DB_PATH:":memory:",SESSION_SECRET:"caption-translation-local-only",NO_SCHEDULER:"1",COMPUTER:"browser",OPEN_SIGNUP:"1",EMAIL_VERIFICATION:"0",PUBLIC_URL:"https://bots.example.test",HOSTED_MODE:"0"});
+const { translateCaptionCues } = await import("../src/studiocaptiontranslate.js");
 
 const cues = [{start:0.21,end:1.55,text:"Bonjour"},{start:1.6,end:3,text:"Merci"}];
 const turn = (content:string) => ({stopReason:"end",content:[{type:"text",text:content}]});
@@ -35,7 +37,6 @@ test("invalid same-language, out-of-bounds, and aborted work never reach the pro
   assert.equal(await translateCaptionCues(cues,3,"fr","en",async()=>{a.abort();return turn('["Hi","Thanks"]')},a.signal),null);
 });
 
-Object.assign(process.env,{DATA_DIR:mkdtempSync(join(tmpdir(),"studio-captranslate-")),DB_PATH:":memory:",SESSION_SECRET:"caption-translation-local-only",NO_SCHEDULER:"1",COMPUTER:"browser",OPEN_SIGNUP:"1",EMAIL_VERIFICATION:"0",PUBLIC_URL:"https://bots.example.test",HOSTED_MODE:"0"});
 const {api}=await import("../src/routes.js");
 const {bots}=await import("../src/store.js");
 const {storedStory}=await import("../src/videostudio.js");

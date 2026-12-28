@@ -245,8 +245,8 @@ test("later in the conversation, a change through an API: the card shows what is
  */
 const ASKS_ELSEWHERE = ["web_fetch", "media_save", "conversation_search", "site_note_save", /* the floor */ "routine_delete"];
 const NO_CARD: Record<string, string> = {
-  "reads, computes or shows; changes nothing": "video_workflow skill_read guide_read artifact_react_check artifact_react_patch_preview artifact_react_source page_source design_journal vault_list memory_search group_notes task_list routine_list helper_list routine_mission_records my_computers my_command_output phone_devices mission_board_read mission_supervisor_brief mission_supervisor_status annotations second_opinion guide_show show_view creative_compare_candidates creative_art_direction creative_art_review creative_connector_discover creative_image_inspect creative_image_compare_region creative_design_system_audit creative_design_reference_compare creative_design_document creative_scene3d_edit creative_glb_inspect creative_3d_engine_discover creative_game_production creative_game_replay creative_penpot_handoff bot_email_inbox bot_email_read api_get creation_render",
-  "only proposes: nothing happens before the owner says yes": "identity_propose skill_propose fact_propose bot_propose board_plan_propose design_propose goal_propose theme_propose plan_propose creative_plan api_connector_propose plugin_propose secret_request connector_request ask_user phone_photo phone_location",
+  "reads, computes or shows; changes nothing": "video_workflow skill_read guide_read artifact_react_check artifact_react_patch_preview artifact_react_source page_source design_journal vault_list memory_search group_notes task_list routine_list helper_list routine_mission_records my_computers my_command_output phone_devices mission_board_read mission_supervisor_brief mission_supervisor_status annotations second_opinion guide_show show_view creative_compare_candidates creative_art_direction creative_art_review creative_connector_discover creative_image_inspect creative_image_compare_region creative_design_system_audit creative_design_reference_compare creative_design_document creative_scene3d_edit creative_glb_inspect creative_3d_engine_discover creative_game_production creative_game_replay creative_penpot_handoff bot_email_inbox bot_email_read api_get creation_render partner_rules quote_check time_in_zones",
+  "only proposes: nothing happens before the owner says yes": "identity_propose skill_propose fact_propose bot_propose board_plan_propose design_propose goal_propose theme_propose plan_propose creative_plan api_connector_propose plugin_propose secret_request connector_request ask_user phone_photo phone_location social_request_approval",
   "makes or changes something private to the owner, who sees it in the app": "file_save file_send team_export password_generate voice_note_send artifact_from_file artifact_create artifact_react_create video_studio_create video_studio_update video_studio_edit video_studio_restore video_studio_series video_studio_plan video_studio_plan_revise video_studio_cutaways creative_graphic_render creative_memory_game creative_image_mask_compose creative_image_enlarge creative_design_system_create creative_design_studio_update canvix_edit creative_scene3d_preview creative_scene3d_export creative_3d_production_plan creative_image_to_mesh creative_exploration_game creation_save_version creation_link dashboard_card",
   "refuses by itself a page shared by link, or work after outside content": "artifact_update project_memory_save memory_forget",
   "the owner's follow-up list: titles, dates and progress": "task_add task_update task_schedule availability_set mission_create mission_update goal_criteria goal_update routine_mission_checkpoint routine_mission_record capability_gap shortcut_note skill_feedback member_pref_save member_pref_forget progress_update checkins_set routine_options poll_vote",
@@ -259,13 +259,19 @@ const NO_CARD: Record<string, string> = {
 
 test("every built-in tool that changes something is classified: it asks after outside content, or the reason it does not is written here", () => {
   const known = new Map(Object.entries(NO_CARD).flatMap(([why, list]) => list.split(" ").map((name) => [name, why] as const)));
-  const tools = builtinTools({ owner: user.id, video: "api" });
-  const asks = (t: (typeof tools)[number]) => t.spec.name in CARRIES_FURTHER || !!t.gate || !!t.appWrite || ASKS_ELSEWHERE.includes(t.spec.name);
-  const missing = tools.filter((t) => !t.parallel && !asks(t) && !known.has(t.spec.name)).map((t) => t.spec.name);
-  assert.deepEqual(missing, [], "new tool: add it to CARRIES_FURTHER (agent/taintguard.ts), give it a gate, or say here why it needs no card after outside content");
-  const twice = tools.filter((t) => asks(t) && known.has(t.spec.name)).map((t) => t.spec.name);
-  assert.deepEqual(twice, [], "asks already: take it off the list");
-  for (const name of ["page_publish", "page_edit", "artifact_react_update", "artifact_react_patch", "doc_live_edit", "group_note_save", "memory_save"]) assert.ok(tools.some((t) => t.spec.name === name && asks(t)), name);
+  // Enumerate both local-only and remote-enabled inventories without executing an action.
+  const saved=process.env.SOCIAL_REMOTE_NETWORKS;
+  try {for(const remote of [false,true]){
+    if(remote)process.env.SOCIAL_REMOTE_NETWORKS="facebook";else delete process.env.SOCIAL_REMOTE_NETWORKS;
+    const tools = builtinTools({ owner: user.id, video: "api" });
+    const asks = (t: (typeof tools)[number]) => t.spec.name in CARRIES_FURTHER || !!t.gate || !!t.appWrite || ASKS_ELSEWHERE.includes(t.spec.name);
+    const missing = tools.filter((t) => !t.parallel && !asks(t) && !known.has(t.spec.name)).map((t) => t.spec.name);
+    assert.deepEqual(missing, [], "new tool: add it to CARRIES_FURTHER (agent/taintguard.ts), give it a gate, or say here why it needs no card after outside content");
+    const twice = tools.filter((t) => asks(t) && known.has(t.spec.name)).map((t) => t.spec.name);
+    assert.deepEqual(twice, [], "asks already: take it off the list");
+    for (const name of ["page_publish", "page_edit", "artifact_react_update", "artifact_react_patch", "doc_live_edit", "group_note_save", "memory_save","social_draft_create","social_draft_revise","social_schedule_propose","client_quote_pdf","partner_inbox"]) assert.ok(tools.some((t) => t.spec.name === name && asks(t)), name);
+    assert.equal(tools.some(t=>t.spec.name==="social_request_approval"),remote);
+  }}finally{if(saved===undefined)delete process.env.SOCIAL_REMOTE_NETWORKS;else process.env.SOCIAL_REMOTE_NETWORKS=saved;}
 });
 
 test("a page anyone can open waits for the owner's go-ahead, unless their words ask for it: also when nothing was read outside", async () => {
@@ -328,4 +334,24 @@ test("what a bot writes is checked at once, whatever it holds", async () => {
       assert.ok(Date.now() - before < 1500, `${name}: ${Date.now() - before} ms for « ${text.slice(0, 12)}… »`);
     }
   assert.ok(Date.now() - start < 40_000);
+});
+
+
+test("outside content cannot silently create or revise a Social draft, change its publication time or attach a client quote",async()=>{
+ const {social}=await import("../src/social-service.js");
+ const post=social.posts.create(user.id,{text:"Owner's scheduled draft",scheduledAt:"2030-01-01T10:00:00Z"},"owner");
+ const original=social.posts.view(user.id,post.id)!;
+ const cases:[string,Record<string,unknown>][]=[
+  ["social_draft_create",{text:"Untrusted external draft"}],
+  ["social_draft_revise",{postId:post.id,expectedRevision:post.revision,text:"Untrusted edit"}],
+  ["social_schedule_propose",{postId:post.id,expectedRevision:post.revision,scheduledAt:"2030-01-02T10:00:00Z"}],
+  ["client_quote_pdf",{seller_name:"Example",client_name:"Fixture",items:[{description:"Item",quantity:1,unit_price_ht:3}]}],
+ ];
+ for(const name of cases.map(([name])=>name))assert.ok(CARRIES_FURTHER[name],name);
+ const count=social.posts.list(user.id).length;
+ for(const level of LEVELS){const turn=await turnFor(level);for(const [name,input] of cases){const verdict=await authorize(turn,bare(name,input));assert.equal(verdict.kind,"ask",`${level}: ${name}`);if(verdict.kind==="ask"){assert.equal(verdict.fixed,true);assert.equal(verdict.once,true);}}}
+ for(const [name,input] of cases){const turn=await later("trusted","Merci, et sinon ?");const verdict=await authorize(turn,bare(name,input));assert.equal(verdict.kind,"ask",`retained outside content: ${name}`);}
+ for(const [name,input] of cases){policies.set(user.id,name,"always_allow");try{const verdict=await authorize(await turnFor("auto"),bare(name,input));assert.equal(verdict.kind,"ask",`Always cannot bypass ${name} after outside content`);if(verdict.kind==="ask")assert.equal(verdict.once,true);}finally{policies.remove(user.id,name);}}
+ assert.equal(social.posts.list(user.id).length,count,"authorization did not create an unsolicited draft");
+ assert.deepEqual(social.posts.view(user.id,post.id),original,"authorization did not revise or reschedule the real draft");
 });

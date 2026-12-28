@@ -109,9 +109,9 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
       const item = store.get(ownerId,c.req.param("id"));
       if (!item) throw new WorkflowStorageError(404,"Workflow introuvable.");
       if (body.expectedRevision !== item.revision) throw new WorkflowStorageError(409,"Le workflow a changé : recharge-le avant de le tester.");
-      if (running.has(ownerId)) return c.json({ error:"Une exécution est déjà en cours : attends qu'elle se termine." },409);
+      if (running.has(ownerId)) return c.json({ error:refusalText(c, "A run is already in progress: wait for it to finish.") },409);
       const until = body.until;
-      if (until !== undefined && (typeof until !== "string" || !item.draft.nodes.some(n => n.id === until))) return c.json({error:"Bloc introuvable dans ce workflow."},400);
+      if (until !== undefined && (typeof until !== "string" || !item.draft.nodes.some(n => n.id === until))) return c.json({error:refusalText(c, "Block not found in this workflow.")},400);
       running.add(ownerId);
       try {
         const run = await runWorkflow(item.draft,ownerId,{source:"test",revision:item.revision,...(typeof until === "string" ? {until} : {}),...(body.input !== undefined ? {input:body.input} : {})});
