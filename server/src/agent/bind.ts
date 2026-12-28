@@ -1,3 +1,4 @@
+import { captureSpecialistAccess } from "./specialist-create.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import { browserAvailable, computerKind, lastKnownUrl, screen, type ClickTarget } from "../computer.js";
 import { linuxScreen } from "../linux.js";
@@ -61,6 +62,7 @@ export const hostOf = (url: unknown): string => {
 
 export async function bindCall(turn: Turn, call: ToolUseBlock): Promise<void> {
   const input = call.input as Record<string, unknown>;
+  if(call.name==="bot_create"){input.seen_specialist_access=captureSpecialistAccess(turn.bot,turn.user.id);return;}
   if (call.name === "rule_propose") {
     // A rule change carries the user's own words that ask for it — only once the server found them in their messages.
     delete input.seen_quote;
