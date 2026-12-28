@@ -156,7 +156,9 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
 
   // Prepare the selected *saved* PNG in the owner's existing library. No draft or publication is made here.
   const savedMedia = async (c:Context<E>, destination:"social"|"video") => {
-    const owner=user(c).id, id=c.req.param("id"), b=await body(c), d=designs.get(owner,id);
+    const owner=user(c).id, id=c.req.param("id"), b=await body(c);
+    if(!id)return err(c,404,"design.err.missing");
+    const d=designs.get(owner,id);
     if(!d)return err(c,404,"design.err.missing");
     if(b.expected!==d.version)return err(c,409,"design.err.conflict");
     const page=b.page, scale=b.scale;
