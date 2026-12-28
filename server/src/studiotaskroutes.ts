@@ -4,6 +4,7 @@ import {
   cancelStudioTask, drainStudioTasks, forgetStudioTask, listStudioTasks, ownedStudioTask, studioTaskKinds, studioTaskStatus,
   type StudioTaskKind,
 } from "./studiotasks.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * The studio's background jobs seen from the editor: follow one (progress), find the ones of a project again after
@@ -20,9 +21,9 @@ export function registerStudioTaskRoutes(api: Hono<any>) {
     const bot = botOf(c);
     if (!bot) return c.notFound();
     const kind = c.req.query("kind") as StudioTaskKind;
-    if (!studioTaskKinds.includes(kind)) return c.json({ error: "Travail inconnu." }, 400);
+    if (!studioTaskKinds.includes(kind)) return c.json({ error: refusalText(c, "Unknown job.") }, 400);
     const key = c.req.query("key");
-    if (key !== undefined && key.length > 400) return c.json({ error: "Travail inconnu." }, 400);
+    if (key !== undefined && key.length > 400) return c.json({ error: refusalText(c, "Unknown job.") }, 400);
     drainStudioTasks();
     return c.json({ tasks: listStudioTasks(bot, kind, key) }, 200, noStore);
   });

@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isSklubotElectronUa, linkMode, OPEN_APP_LINK, watchAppOpening } from "../src/lib/linkMode.ts";
 import { onLinkHere, requestLinkHere, takeLinkHere } from "../src/lib/linkRequest.ts";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
@@ -91,7 +91,7 @@ test("a request from the app's menu is taken once, by whoever listens", () => {
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 
-test("each state of « Relier cet ordinateur » shows one obvious action", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 400_000 }, async () => {
+test("each state of « Relier cet ordinateur » shows one obvious action", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 400_000 }, async () => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
   await server.listen();

@@ -18,6 +18,7 @@ import { resumeWidest, setPaused } from "./Pause";
 import { Empty, ErrorNote, IconButton, Loading, Modal, useTick } from "./ui";
 import "../styles/command.css";
 import { HomeTabs } from "./HomeView";
+import { nowLine, STATE_ICON, useCommand } from "./commandShared";
 
 /** « Constellation de l'équipe »: the whole team as a live map, loaded only when its tab is opened. */
 const ConstellationView = lazy(() => import("./ConstellationView"));
@@ -35,7 +36,6 @@ function useMode(): ["cards" | "constellation", (m: "cards" | "constellation") =
  * an event that changes the cards. Phone: a list; tablet: two columns; wide screen: the canvas with its connectors.
  */
 
-export const STATE_ICON: Record<CommandState, IconName> = { working: "bolt", waiting: "hand", error: "alert", paused: "pause", idle: "moon" };
 const MISSION_ICON: Record<NonNullable<CommandCard["mission"]>["kind"], IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
 const WIDE = "(min-width: 1100px)";
 
@@ -48,36 +48,6 @@ function useWide(): boolean {
     return () => mq.removeEventListener("change", on);
   }, []);
   return wide;
-}
-
-/** What in the store means the cards changed: turns starting or stopping, waits, pauses, computers, the roster. */
-function liveKey(live: Record<string, Live>): string {
-  return Object.entries(live).map(([id, l]) => `${id}:${l.running ? 1 : 0}${l.awaiting ? 1 : 0}`).sort().join(",");
-}
-
-export function useCommand() {
-  const [view, setView] = useState<View | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  const load = useCallback(async () => {
-    setBusy(true);
-    try { setView(await api<View>("GET", "/command")); setError(null); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
-  }, []);
-  const soon = useCallback(() => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void load(), 1200); }, [load]);
-  useEffect(() => {
-    void load();
-    let key = liveKey(useStore.getState().live);
-    const off = useStore.subscribe((s, prev) => {
-      const next = s.live === prev.live ? key : liveKey(s.live);
-      if (next !== key || s.bots !== prev.bots || s.pauses !== prev.pauses || s.computer !== prev.computer || s.tasks !== prev.tasks || s.usageTick !== prev.usageTick || s.sections !== prev.sections) { key = next; soon(); }
-    });
-    const again = () => { if (document.visibilityState === "visible") void load(); };
-    const poll = window.setInterval(again, 30_000);
-    document.addEventListener("visibilitychange", again);
-    return () => { off(); window.clearInterval(poll); window.clearTimeout(timer.current); document.removeEventListener("visibilitychange", again); };
-  }, [load, soon]);
-  return { view, error, busy, load, setError };
 }
 
 export function CommandView() {
@@ -270,20 +240,6 @@ function Toolbar({ filter, setFilter, counts, sections, hasShared, hasLoose }: {
       </div>
     </div>
   );
-}
-
-/** What the card says the bot is doing right now. */
-export function nowLine(c: CommandCard, now: number, t: ReturnType<typeof useT>): { icon: IconName; text: string } {
-  if (c.state === "paused" && c.pause) {
-    const why = t(`command.pausedBy.${c.pause.by}` as Key);
-    return { icon: "pause", text: c.pause.queued ? `${why} · ${tn("command.queued", c.pause.queued)}` : why };
-  }
-  if (c.live.awaiting) return { icon: "hand", text: c.live.awaiting.reason || t("activity.waiting") };
-  if (c.live.running) return { icon: "bolt", text: c.live.caption || activityPhrase(c.live, [], now) };
-  if (c.awaiting) return { icon: "hand", text: tn("command.awaiting", c.awaiting) };
-  if (c.state === "error") return { icon: "alert", text: t("command.incidentWaiting") };
-  if (c.missions) return { icon: "bolt", text: t("command.workingOn") };
-  return { icon: "moon", text: t("command.idleSince", { time: relTime(c.lastActivityAt, now) }) };
 }
 
 function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view: View; now: number; onIncidents: () => void }) {

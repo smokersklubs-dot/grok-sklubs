@@ -6,13 +6,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 
-test("presets: a tile per provider, « Créer une clé » opens the vendor's page; masking: « Essayer » never shows the value", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000 }, async () => {
+test("presets: a tile per provider, « Créer une clé » opens the vendor's page; masking: « Essayer » never shows the value", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000 }, async () => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
   await server.listen();

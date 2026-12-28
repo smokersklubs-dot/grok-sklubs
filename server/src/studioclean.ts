@@ -6,6 +6,7 @@ import { bots } from "./store.js";
 import { studioCleanLevels, type StudioCleanLevel } from "./studioclips.js";
 import { enqueueStudioTask, registerStudioTaskRunner, StudioTaskError } from "./studiotasks.js";
 import { registerStudioTaskRoutes } from "./studiotaskroutes.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Voice cleaning of a sound clip (studio, F6): the bot's Linux desktop runs the encoder's own noise filters once
@@ -41,10 +42,10 @@ export function registerStudioClean(api: Hono<any>) {
     const body = await c.req.json().catch(() => null);
     const level = body?.level as StudioCleanLevel;
     if (!body || typeof body.path !== "string" || !source.test(body.path) || !studioCleanLevels.includes(level))
-      return c.json({ error: "Choisis un son du montage et un niveau de nettoyage." }, 400);
+      return c.json({ error: refusalText(c, "Choose an edit sound and a cleanup level.") }, 400);
     const file = attachmentAt(bot.id, body.path);
     if (!file) return c.notFound();
-    if (!studioDesktopReady()) return c.json({ error: "Le nettoyage de la voix a besoin du bureau Linux du bot.", code: "desktop" }, 400);
+    if (!studioDesktopReady()) return c.json({ error: refusalText(c, "Voice cleanup needs the bot's Linux desktop."), code: "desktop" }, 400);
     try {
       // About 1 s per 2 MB of sound plus the desktop's start: only an estimate for the progress bar.
       const job = enqueueStudioTask(bot, user, "clean", body.path, { path: body.path, level }, 15 + file.size / 2_000_000,

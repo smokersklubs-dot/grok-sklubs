@@ -39,9 +39,9 @@ test("before any refresh: the built-in price, with its date, flagged as old past
   assert.equal(info.origin, "builtin");
   assert.deepEqual(info.prices, [2, 6, 0.5]);
   const f = priceFreshness("grok-4.7");
-  assert.equal(f.checkedOn, "2026-11-16");
-  assert.equal(f.stale, Date.now() - Date.parse("2026-11-16") > 7 * 86_400_000);
-  assert.equal(priceFreshness("claude-opus-5-5").checkedOn, "2026-11-16", "Anthropic has no price endpoint: built-in date");
+  assert.equal(f.checkedOn, "2026-12-28");
+  assert.equal(f.stale, Date.now() - Date.parse("2026-12-28") > 7 * 86_400_000);
+  assert.equal(priceFreshness("claude-opus-5-5").checkedOn, "2026-12-28", "Anthropic has no price endpoint: built-in date");
 });
 
 test("xAI's own list refreshes the price: read as USD per million, tiered, dated, and the change is shown", async () => {

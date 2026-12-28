@@ -5,7 +5,7 @@ import { registerAppsRoutes } from "./appsroutes.js";
 import { registerKpiHistoryRoutes } from "./kpihistory.js";
 import { registerCapabilityRoutes } from "./capabilityprojection.js";
 import { registerMissionBoardRoutes } from "./mission-board-routes.js";
-import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
+import { body, fail, HttpError } from "./routeinput.js"; import { callerLocale, knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js"; import { MAX_MESSAGE_CHARS, MESSAGE_TOO_LONG } from "./clientshared/messagelimit.js"; // one message limit, box and server (messagelimit.ts)
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
@@ -192,7 +192,7 @@ api.use("*", async (c, next) => {
   if (!hostGuardOn) return next();
   const p = c.req.path;
   if (p.includes("/v1/bot") || p.includes("/v1/mcp")) return next();
-  if (!hostAllowed(hostNameOf(c.req.header("host")))) return c.json({ error: "Unknown host." }, 403);
+  if (!hostAllowed(hostNameOf(c.req.header("host")))) return c.json({ error: refusalText(c, "Unknown host.") }, 403);
   return next();
 });
 
@@ -200,11 +200,11 @@ api.use("*", async (c, next) => {
 api.onError((err, c) => {
   if (err instanceof HttpError) return c.json({ error: refusalText(c, err.message) }, err.status); // audit 3: in the caller's language (apierrors.ts)
   const known = knownErrorResponse(c, err); if (known) return known; // audit 5: a full disk, said clearly
-  if (err instanceof WorkspaceError) return c.json({ error: err.message }, err.status);
-  if (err instanceof MailError) return c.json({ error: err.message }, 400);
+  if (err instanceof WorkspaceError) return c.json({ error: refusalText(c, err.message) }, err.status);
+  if (err instanceof MailError) return c.json({ error: refusalText(c, err.message) }, 400);
   // Hosted mode: a plan limit or a refusal of the account's plan, in the caller's language, with what to do next.
   if (err instanceof HostedError || isPlanLimit(err)) {
-    const loc = (c.get("user") as UserRecord | undefined)?.locale ?? pickLocale(undefined, c.req.header("accept-language"));
+    const loc = callerLocale(c);
     return c.json({ error: err.text(loc), code: err instanceof HostedError ? err.code ?? "hosted" : "plan_limit", ...(isPlanLimit(err) ? { limit: err.kind } : {}) }, err instanceof HostedError ? err.status : 403);
   }
   // "Importer depuis Grok Bot" (grokimport.ts): a pasted reply that cannot be read, in the caller's language.
@@ -212,10 +212,10 @@ api.onError((err, c) => {
   // Usage caps (usagecaps.ts): a refusal in the caller's language.
   if (err instanceof CapError) return c.json({ error: err.text((c.get("user") as UserRecord | undefined)?.locale) }, err.status);
   // "Aujourd'hui" (today.ts): a date or a setting that cannot be read.
-  if (err instanceof TodayError) return c.json({ error: err.message }, err.status);
+  if (err instanceof TodayError) return c.json({ error: refusalText(c, err.message) }, err.status);
   // MAX_BOTS reached: a clear refusal, never a silent eviction.
   if (err instanceof TeamFullError) {
-    const loc = (c.get("user") as UserRecord | undefined)?.locale ?? pickLocale(undefined, c.req.header("accept-language"));
+    const loc = callerLocale(c);
     return c.json({ error: tr(loc, "The team is full: this installation holds at most {n} bots. Remove one to create another.", { n: err.max }) }, 409);
   }
   console.error("[api]", err);
@@ -265,7 +265,7 @@ site.get("/privacy", (c) => c.html(privacyPage("en"), 200, { "cache-control": "p
 const mcpRoute = async (c: Context) => {
   // Only the bots' computers call this, directly (their own socket, or the internal network). A request that went
   // through a reverse proxy came from the internet: it is refused (Caddy also blocks /mcp/ itself).
-  if (c.req.header("x-forwarded-for") || c.req.header("forwarded")) return c.json({ error: "not found" }, 404);
+  if (c.req.header("x-forwarded-for") || c.req.header("forwarded")) return c.json({ error: refusalText(c, "not found") }, 404);
   const env = c.env as { incoming?: IncomingMessage; outgoing?: ServerResponse } | undefined;
   if (!env?.incoming || !env.outgoing) return c.json({ error: "unavailable" }, 503);
   const parsed = await c.req.json().catch(() => undefined);
@@ -279,7 +279,7 @@ const mcpRoute = async (c: Context) => {
  */
 if (config.botLink === "network") {
   site.post("/mcp/:botId", mcpRoute);
-  site.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: "method not allowed" }, 405));
+  site.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: refusalText(c, "method not allowed") }, 405));
   /**
    * Wave 7 (spec 08 A1): the credential relay for programs on the bots' computers. Like /mcp/, only reached on the
    * internal network (Caddy answers 404 for /egress/ and requests that went through a proxy are refused).
@@ -293,13 +293,13 @@ if (config.botLink === "network") {
  */
 export function botLinkRoutes(allowed: (botId: string) => boolean): Hono {
   const link = new Hono();
-  link.use("/:kind/:botId/*", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: "not found" }, 404); await next(); });
-  link.use("/:kind/:botId", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: "not found" }, 404); await next(); });
+  link.use("/:kind/:botId/*", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: refusalText(c, "not found") }, 404); await next(); });
+  link.use("/:kind/:botId", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: refusalText(c, "not found") }, 404); await next(); });
   link.post("/mcp/:botId", mcpRoute);
   link.post("/personal-plan/:botId/v1/responses", personalResponses);
-  link.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: "method not allowed" }, 405));
+  link.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: refusalText(c, "method not allowed") }, 405));
   link.all("/egress/:botId/*", (c) => handleEgress(c));
-  link.all("*", (c) => c.json({ error: "not found" }, 404));
+  link.all("*", (c) => c.json({ error: refusalText(c, "not found") }, 404));
   return link;
 }
 /** Wave 7 (spec 08 A8): a temporary public link to one library file (GET, or HEAD for services that check first). */
@@ -510,7 +510,7 @@ api.get("/native/:vendor/callback", async (c) => {
   const vendor = c.req.param("vendor") as NativeVendor;
   const session = userForToken(getCookie(c, SESSION_COOKIE));
   let locale = pickLocale(session?.locale, c.req.header("accept-language"));
-  if (!VENDORS.includes(vendor)) return c.json({ error: "No such endpoint." }, 404);
+  if (!VENDORS.includes(vendor)) return c.json({ error: refusalText(c, "No such endpoint.") }, 404);
   let ok = false;
   let message: string;
   try {
@@ -548,10 +548,10 @@ api.use("*", async (c, next) => {
   const user = userForToken(getCookie(c, SESSION_COOKIE));
   if (!user) return c.json({ error: refusalText(c, "Please sign in.") }, 401);
   const expectedAccount = c.req.header("x-sklubot-account");
-  if (expectedAccount && expectedAccount !== user.id) return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
+  if (expectedAccount && expectedAccount !== user.id) return c.json({ error: refusalText(c, "The active account changed."), code: "account_changed" }, 409);
   // State-changing requests must come from our own pages, not from another site using the visitor's cookie.
   // An Origin that is not a URL of this site ("null" from a sandboxed page, garbage) is refused too.
-  if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
+  if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: refusalText(c, "Cross-site request refused.") }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
   // Hosted mode: a suspended account is read-only — it can still look, export, sign out, change its own sign-in details
   // and delete itself; nothing else that changes something.
   const settleSubscription = c.req.method === "POST" && /^(\/api)?\/billing\/subscription\/(checkout(?:\/cancel)?|portal)$/.test(c.req.path);
@@ -869,7 +869,7 @@ async function memberMessage(c: Context<Env>, access: BotAccess, b: Record<strin
   // A secret pasted by a member is masked and dropped (the vault it could go in is the owner's, not theirs).
   const text = screenSecrets(String(b.text ?? "").trim(), user.locale).text;
   if (!text) fail(400, "Write a message first.");
-  if (text.length > 20_000) fail(413, "That message is too long.");
+  if (text.length > MAX_MESSAGE_CHARS) fail(413, MESSAGE_TOO_LONG);
   throttle(`member-msg:${user.id}:${bot.id}`, 60);
   const thread = privateViewOf(bot, user.id, false) !== null ? memberThread(bot, user) : threadParent(bot, b.thread); // EQU07: their own conversation (memberchats.ts)
   const voice = b.origin === "voice";
@@ -943,7 +943,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
     .map((p: unknown) => (typeof p === "string" && p.startsWith("uploads/") ? attachmentAt(bot.id, p) : null))
     .filter((a: Attachment | null): a is Attachment => !!a);
   if (!text && !attachments.length) fail(400, "Write a message first.");
-  if (text.length > 100_000) fail(413, "That message is too long.");
+  if (text.length > MAX_MESSAGE_CHARS) fail(413, MESSAGE_TOO_LONG); // attachments are not counted, and never refused for the text's length alone before this line
   const voice = b.origin === "voice";
   // `thread`: a reply in the thread on that message of the main chat.
   const thread = threadParent(bot, b.thread); reopenThread(bot, thread); // OBT-076: writing in an archived thread reopens it (threadmeta.ts)
@@ -1990,7 +1990,7 @@ api.post("/vault", async (c) => {
   const f = vaultFields(b);
   if (vault.byName(user.id, f.name)) fail(409, "A login with this name already exists.");
   const check = await verifyBeforeSave(b, f);
-  if (check && "refused" in check) return c.json({ error: "The provider refused this key.", health: check.refused }, 422);
+  if (check && "refused" in check) return c.json({ error: refusalText(c, "The provider refused this key."), health: check.refused }, 422);
   audit(user.id, "vault", `Vault item added (${f.kind}): ${f.name}`);
   emit(user.id, { type: "vault" });
   const item = vault.create(user.id, f);
@@ -2005,7 +2005,7 @@ api.patch("/vault/:id", async (c) => {
   const clash = vault.byName(user.id, f.name);
   if (clash && clash.id !== cur.id) fail(409, "A login with this name already exists.");
   const check = await verifyBeforeSave(b, f);
-  if (check && "refused" in check) return c.json({ error: "The provider refused this key.", health: check.refused }, 422);
+  if (check && "refused" in check) return c.json({ error: refusalText(c, "The provider refused this key."), health: check.refused }, 422);
   vault.update(cur.id, f);
   if (check) { recordHealth(user.id, "vault", cur.id, f.name, check, { quiet: true }); emit(user.id, { type: "health" }); }
   return c.json({ item: publicVault(vault.owned(user.id, cur.id)!), health: check ?? undefined });

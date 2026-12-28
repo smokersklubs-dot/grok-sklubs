@@ -5,6 +5,7 @@ import { RateWindow } from "./hardening.js";
 
 import { bots } from "./store.js";
 import { publishedDate } from "./researchsignals.js";
+import { refusalText } from "./apierrors.js";
 
 const searches = new RateWindow(12, 60000);
 const budget = new RateWindow(35, 60000);
@@ -12,12 +13,12 @@ export function registerReader(api: Hono<any>) {
   api.post("/bots/:id/workspace/web/search", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id"));
-    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Bot introuvable." }, 404);
-    if (bot.disabledTools.includes("web")) return c.json({ error: "La recherche web est désactivée pour ce bot." }, 403);
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: refusalText(c, "Bot not found.") }, 404);
+    if (bot.disabledTools.includes("web")) return c.json({ error: refusalText(c, "Web search is turned off for this bot.") }, 403);
     const body = await c.req.json().catch(() => null);
     const query = typeof body?.query === "string" ? body.query.trim() : "";
-    if (!query || query.length > 400) return c.json({ error: "Entre une recherche de 1 à 400 caractères." }, 400);
-    if (searches.over(user.id)) return c.json({ error: "Trop de recherches. Réessaie dans une minute." }, 429);
+    if (!query || query.length > 400) return c.json({ error: refusalText(c, "Enter a search of 1 to 400 characters.") }, 400);
+    if (searches.over(user.id)) return c.json({ error: refusalText(c, "Too many searches. Try again in a minute.") }, 429);
     c.header("Cache-Control", "no-store");
     const { runChain, searchProviders } = await import("./providers.js");
     const providers = searchProviders().filter((p) => p.tier !== "paid");
@@ -33,18 +34,18 @@ export function registerReader(api: Hono<any>) {
       }).slice(0, 8);
       return c.json({ query, results, provider: outcome.servedBy });
     } catch {
-      return c.json({ error: "La recherche a été interrompue." }, 503);
+      return c.json({ error: refusalText(c, "The search was interrupted.") }, 503);
     }
   });
   api.post("/workspace/web/read", async (c) => {
-    if (budget.over(c.get("user").id)) return c.json({ error: "Trop de lectures. Réessaie dans une minute." }, 429);
+    if (budget.over(c.get("user").id)) return c.json({ error: refusalText(c, "Too many reads. Try again in a minute.") }, 429);
     const body = await c.req.json().catch(() => null);
     try {
       c.header("Cache-Control", "no-store");
       return c.json(await readPublicPage(String(body?.url ?? ""), c.req.raw.signal));
     } catch (err) {
-      if (err instanceof ReaderError) return c.json({ error: err.message }, err.status);
-      return c.json({ error: "Lecture impossible. Vérifie l’adresse ou ouvre le site sur le bureau du bot." }, 400);
+      if (err instanceof ReaderError) return c.json({ error: refusalText(c, err.message) }, err.status);
+      return c.json({ error: refusalText(c, "Could not read it. Check the address, or open the site on the bot's desktop.") }, 400);
     }
   });
 }

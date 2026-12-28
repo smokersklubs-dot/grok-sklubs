@@ -39,13 +39,23 @@
         document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", dark ? "#121115" : "#f7f4f0");
-        // Language before the app loads: the saved choice, else the browser's (fr* → fr, otherwise en).
+        // Language before the app loads: the saved choice, else the browser's first known
+        // language (fr-CA → fr, zh-Hans → zh…), else English. Same rule as web/src/i18n.
+        var known = ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"];
         var lang = null;
         try {
           lang = localStorage.getItem("sklubot.locale");
         } catch (e) {}
-        if (lang !== "fr" && lang !== "en") lang = /^fr/i.test(navigator.language || "") ? "fr" : "en";
+        if (known.indexOf(lang) < 0) {
+          lang = "en";
+          var tags = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+          for (var i = 0; i < tags.length; i++) {
+            var base = String(tags[i]).toLowerCase().split(/[-_]/)[0];
+            if (known.indexOf(base) >= 0) { lang = base; break; }
+          }
+        }
         document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
       })();
     </script>
     <style>

@@ -7,6 +7,7 @@ import { CrmError, sklubsCrm } from "./sklubs-crm.js";
 import { privateCrmDraft } from "./sklubs-crm-operations.js";
 import { collectCrmNews, crmNewsCounts, crmNewsCursor, crmNewsFields } from "./sklubs-crm-events.js";
 import type { UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 type Env = { Variables: { user: UserRecord } };
 const path = "/api/v1/sklubs-crm/mcp";
@@ -191,9 +192,9 @@ const refusal = (message: string) => ({ isError: true, content: [{ type: "text" 
 export function registerCrmMcpPublic(api: Hono<Env>) {
   api.on(["GET", "POST", "DELETE"], "/v1/sklubs-crm/mcp", async c => {
     const origin = c.req.header("origin");
-    if (origin && origin !== new URL(config.publicUrl).origin) return c.json({ error: "Origin refused" }, 403);
+    if (origin && origin !== new URL(config.publicUrl).origin) return c.json({ error: refusalText(c, "Origin refused") }, 403);
     const user = sklubsCrm.connectorUser(c.req.header("authorization"));
-    if (!user) return c.json({ error: "CRM credential required" }, 401, { "www-authenticate": "Bearer", "cache-control": "no-store" });
+    if (!user) return c.json({ error: refusalText(c, "CRM credential required") }, 401, { "www-authenticate": "Bearer", "cache-control": "no-store" });
     if (c.req.method !== "POST") return c.body(null, 405, { allow: "POST" });
     return serveControlMcp(c, "sklubs-crm", tools, async (name, args, signal) => {
       const selected = tools.find(item => item.name === name);
@@ -218,8 +219,8 @@ export function registerCrmMcpConnect(api: Hono<Env>) {
   api.post("/crm/mcp/connect", async c => {
     try { return c.json({ connector: await connectCrmMcp(c.get("user")) }); }
     catch (error) {
-      if (error instanceof CrmError) return c.json({ error: "Connecteur CRM indisponible pour ce compte." }, error.status);
-      return c.json({ error: "La connexion au MCP CRM a échoué." }, 502);
+      if (error instanceof CrmError) return c.json({ error: refusalText(c, "CRM connector unavailable for this account.") }, error.status);
+      return c.json({ error: refusalText(c, "The CRM MCP connection failed.") }, 502);
     }
   });
 }

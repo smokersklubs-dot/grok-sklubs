@@ -27,6 +27,7 @@ import { board, BoardError, ideas, IDEAS_PAGE, MAX_FILE_BYTES } from "./workboar
 import { wt } from "./worki18n.js";
 import { modelSets, RoleError, roles } from "./workboardroles.js";
 import { registerBoardDeliveryRoutes } from "./workboardprroutes.js";
+import { refusalText } from "./apierrors.js";
 
 type Env = { Variables: { user: UserRecord } };
 const body = async (c: Context) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, any>;
@@ -46,7 +47,7 @@ async function rawFile(c: Context<Env>): Promise<{ name: string; bytes: Buffer }
   return { name, bytes: Buffer.from(await c.req.arrayBuffer()) };
 }
 const sendFile = (c: Context, f: { file: { name: string; type: string }; bytes: Buffer } | null) => {
-  if (!f) return c.json({ error: "Not found" }, 404);
+  if (!f) return c.json({ error: refusalText(c, "Not found") }, 404);
   return new Response(new Uint8Array(f.bytes), { headers: { "content-type": f.file.type, "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.file.name)}`, "x-content-type-options": "nosniff" } });
 };
 

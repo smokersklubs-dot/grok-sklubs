@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addTextLayer, createDoc, parseDoc, serializeDoc } from "../src/lib/creative-graphics/editor.ts";
 import { parseProject, projectFileFor, projectSource, serializeProject } from "../src/lib/creative-graphics/project.ts";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const source = { kind: "library", path: "uploads/one-source.png", name: "one-source.png", bytes: 42, digest: "1".repeat(64) };
 const preview = { ...source, path: "uploads/one-canvix.png", name: "one-canvix.png", digest: "2".repeat(64) };
@@ -54,7 +54,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second save, conflict and isolation", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), "sklubot-canvix-"));
   const env = { ...process.env, DATA_DIR: dir, DB_PATH: join(dir, "test.db"), SESSION_SECRET: "canvix-isolated-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", PUBLIC_URL: "http://127.0.0.1" };

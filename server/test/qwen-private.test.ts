@@ -118,7 +118,7 @@ test("picker entries: one per model the engine serves, ready with no developer n
   qp._setQwenEnv(null);
 });
 
-test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens, reasoning share and time", async () => {
+test("a bot's turn: tools declared as text (the gateway takes no native tools), streamed, usage at 0 $ with tokens, reasoning share and time", async () => {
   const g = await fakeGateway();
   try {
     useGateway(g.port);
@@ -148,7 +148,12 @@ test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens
     assert.ok(call.body.max_tokens <= 32768);
     for (const m of call.body.messages) assert.deepEqual(Object.keys(m).sort(), ["content", "role"]);
     assert.equal(call.body.messages[0].role, "system");
-    assert.match(call.body.messages[0].content, /no tools/);
+    assert.match(call.body.messages[0].content, /# Tools/);
+    assert.match(call.body.messages[0].content, /"name":"web_search"/);
+    assert.doesNotMatch(call.body.messages[0].content, /you have no tools/);
+    // The earlier call and its result travel in the same text protocol the model is taught.
+    assert.ok(call.body.messages.some((m: any) => m.content === '<tool_call>\n{"name":"web_search","arguments":{}}\n</tool_call>'));
+    assert.ok(call.body.messages.some((m: any) => m.content === "<tool_response>\nweb_search: résultat\n</tool_response>"));
     assert.equal(call.body.messages.at(-1).role, "user");
     assert.doesNotMatch(JSON.stringify(call.body), /AAAA/, "an image is never sent");
   } finally { g.server.close(); qp._setQwenEnv(null); }

@@ -4,6 +4,7 @@ import { db, q } from "./db.js";
 import { bots, type BotRecord } from "./store.js";
 import type { ResearchBrief, ResearchSection } from "./researchevidence.js";
 import { relevance } from "./researchsignals.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * L87, the rest of « Recherche approfondie fiable » (Sklubot's own code):
@@ -123,7 +124,7 @@ export function atomFor(token: string, message: (brief: ResearchBrief, sections:
 export function registerResearchFeedPublic(api: Hono<any>, message: (brief: ResearchBrief, sections: ResearchSection[]) => string) {
   api.get("/research-feed/:token", (c) => {
     const doc = atomFor(String(c.req.param("token") ?? "").replace(/\.atom$/, ""), message);
-    if (!doc) return c.json({ error: "Unknown feed." }, 404);
+    if (!doc) return c.json({ error: refusalText(c, "Unknown feed.") }, 404);
     return c.body(doc, 200, { "Content-Type": "application/atom+xml; charset=utf-8", "Cache-Control": "private, no-store" });
   });
 }

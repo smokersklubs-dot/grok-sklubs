@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 
 test("cutaways: the owner's own files offered, the matching one first, placed silently, small, then removed", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async (t) => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: join(dirname(fileURLToPath(import.meta.url)), ".."), logLevel: "error", server: { port: 0, strictPort: false } });
@@ -59,7 +59,7 @@ test("cutaways: the owner's own files offered, the matching one first, placed si
 
 // F12: the pacing of a reference video (numbers only) gives the film's still shots its rhythm, as one undoable change.
 test("reference video: its pace is read in the background and applied to the still shots", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async (t) => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: join(dirname(fileURLToPath(import.meta.url)), ".."), logLevel: "error", server: { port: 0, strictPort: false } });

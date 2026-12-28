@@ -2,7 +2,7 @@ import { q } from "./db.js"; import { intlOf } from "./lang/index.js";
 import { config } from "./config.js";
 import { describeCron, nextRun } from "./cron.js"; import { belowFloor, floorNote, nextFlooredRun } from "./routinefloor.js";
 import { defaultModelRef } from "./llm/index.js";
-import { costOf } from "./usage.js";
+import { costEstimate } from "./usage.js";
 import { newId, now, randomToken, users } from "./store.js";
 import { tr } from "./i18n.js";
 import { NATIVE_TRIGGERS, type Locale, type NativeTrigger, type Routine, type RoutineRun } from "./shared.js";
@@ -101,10 +101,18 @@ function cronRunsPerMonth(schedule: string, timezone: string): number {
   monthCounts.set(key, { at: start, n: count });
   return count;
 }
-/** What one run of a bot costs, by default: a typical turn (8 000 tokens in, 600 out) at its model's price. */
+/**
+ * What one run of a bot costs, by default: a typical turn (8 000 tokens in, 600 out) at its model's price. A model
+ * without a known price counts at the conservative estimate (usage.ts UNKNOWN_ESTIMATE), never at a silent 0 $: the
+ * monthly projection of a routine on such a model must not read "free". A subscription tool keeps its whole
+ * reference ("claude-code:sonnet"), which costEstimate prices at 0 on purpose; every other reference is priced by
+ * its bare model name, as the usage table records it.
+ */
 export function typicalRunUsd(modelRef: string, userId?: string): number {
   const ref = modelRef || defaultModelRef();
-  return costOf(ref.includes(":") ? ref.slice(ref.indexOf(":") + 1) : ref, { inputTokens: 8000, outputTokens: 600, cachedTokens: 0 }, userId);
+  const model = /^(claude-code|codex|acp):/.test(ref) || !ref.includes(":") ? ref : ref.slice(ref.indexOf(":") + 1);
+  const e = costEstimate(model, { inputTokens: 8000, outputTokens: 600, cachedTokens: 0 }, userId);
+  return e.cost + e.estimate;
 }
 /** Projected monthly cost: the average of its recent runs (or a typical run) times how often it fires. */
 function projected(r: any): number | null {

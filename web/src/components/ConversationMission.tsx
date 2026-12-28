@@ -5,7 +5,7 @@ import { useMission, useMissionList } from "../lib/useWorkData";
 import { PHONE_QUERY, useMedia } from "../lib/useMedia";
 import { openMission } from "../lib/workRoute";
 import type { Bot, MissionSummary } from "../types";
-import { CreationCard } from "./CreationsView";
+import { CreationCard } from "./workCards";
 import { Icon, type IconName } from "./Icon";
 import { MissionPage } from "./MissionPage";
 import { Empty, Loading, useTick } from "./ui";

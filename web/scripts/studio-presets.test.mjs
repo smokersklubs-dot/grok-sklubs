@@ -7,7 +7,7 @@ import { presetIds, transitionAt, transitionLength, ease } from "../src/lib/stud
 import { validStory, visualTimes } from "../src/lib/studioStory.ts";
 import { studioCameras, studioLooks, studioTextStyles, studioTransitions } from "../../server/src/studiopresets.ts";
 import { studioCanvasSource } from "../../server/src/studiocanvassource.ts";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
@@ -43,7 +43,7 @@ test("transitions start at the cut, fit short shots, and keep the outgoing rush 
   }
 });
 
-test("in Chromium, the export module draws the same frame for the same instant with every preset", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
+test("in Chromium, the export module draws the same frame for the same instant with every preset", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)) }, async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();

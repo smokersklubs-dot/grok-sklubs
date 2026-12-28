@@ -16,7 +16,8 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "XAI_BASE_URL
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { costOf, costEstimate, noteSubscription, priceInfo, summary, UNKNOWN_ESTIMATE } = await import("../src/usage.js");
+const { builtinModels, costOf, costEstimate, noteSubscription, priceInfo, summary, UNKNOWN_ESTIMATE } = await import("../src/usage.js");
+const { typicalRunUsd } = await import("../src/routines.js");
 const { q } = await import("../src/db.js");
 import type { LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Row } from "../src/shared.js";
@@ -78,6 +79,36 @@ test("built-in prices come from the official pages, with their tiers", () => {
   delete process.env.OPENAI_BASE_URL;
   // Subscription tools are never "unknown".
   assert.deepEqual(costEstimate("claude-code:sonnet", { inputTokens: 5, outputTokens: 5, cachedTokens: 0 }), { cost: 0, status: "subscription", estimate: 0 });
+});
+
+test("every built-in model is priced above 0, successors and older Grok included (re-read 2026-12-28)", () => {
+  // 6 Claude + 7 Grok + 7 GPT: the server defaults, the models llm/xai.ts names, and the current successors.
+  assert.equal(builtinModels().length, 20);
+  for (const m of builtinModels()) {
+    const info = priceInfo(m);
+    assert.ok(info && info.origin === "builtin", m);
+    assert.ok(costOf(m, { inputTokens: 100_000, outputTokens: 10_000, cachedTokens: 0 }) > 0, m);
+  }
+  // Claude Opus/Sonnet 5.6 carry the 5.5 prices; grok-4.3 doubles from a 200k prompt, cache included in the count.
+  assert.deepEqual(priceInfo("claude-opus-5-6")!.prices, [4, 20, 0.2]);
+  assert.deepEqual(priceInfo("claude-sonnet-5-6")!.prices, [2, 10, 0.1]);
+  assert.equal(costOf("grok-4.3", { inputTokens: 100_000, outputTokens: 10_000, cachedTokens: 0 }), 0.125 + 0.025);
+  assert.equal(costOf("grok-4.3", { inputTokens: 200_000, outputTokens: 10_000, cachedTokens: 0 }), 0.5 + 0.05);
+  // OpenAI gpt-6.2-sol: $2 / $0.10 cached / $10 up to 272,000 prompt tokens; over, input doubles and output is x1.5.
+  assert.equal(costOf("gpt-6.2-sol", { inputTokens: 272_000, outputTokens: 10_000, cachedTokens: 0 }), 0.544 + 0.1);
+  assert.equal(costOf("gpt-6.2-sol", { inputTokens: 272_001, outputTokens: 10_000, cachedTokens: 0 }).toFixed(6), (272_001 * 4 / 1e6 + 0.15).toFixed(6));
+  // The retired gpt-5 family keeps its last published price (old lines still count).
+  assert.deepEqual(priceInfo("gpt-5")!.prices, [1.25, 10, 0.125]);
+  // The unknown estimate is the dearest known tier (gpt-6.3-astra long context): never below a known price.
+  assert.deepEqual(UNKNOWN_ESTIMATE, [16, 60, 1]); // cached: grok-4.7 long-context tier
+});
+
+test("a routine projection never reads a silent 0 $ for an unpriced model", () => {
+  assert.ok(typicalRunUsd("fakemystery:mystery-1") > 0, "unknown price: conservative estimate, not free");
+  assert.equal(typicalRunUsd("fakemystery:mystery-1"), (8000 * UNKNOWN_ESTIMATE[0] + 600 * UNKNOWN_ESTIMATE[1]) / 1e6);
+  assert.ok(typicalRunUsd("xai:grok-4.7") > 0);
+  assert.equal(typicalRunUsd("claude-code:sonnet"), 0, "a subscription tool has no per-token charge");
+  assert.equal(typicalRunUsd("codex:default"), 0);
 });
 
 test("a turn on grok-4.7 is billed more than 0 $", async () => {

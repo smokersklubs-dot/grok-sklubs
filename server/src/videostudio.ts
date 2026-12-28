@@ -33,6 +33,7 @@ import { cleanEffects, validEffects, type StudioEffect } from "./studioeffects.j
 import { legacyPlan, validPlan, type StudioPlan } from "./studioplan.js";
 import { tidyCutaways, validCutaways, type StudioCutaway } from "./studiocutaways.js";
 import { cleanPace, validPace, type StudioPace } from "./studiopacing.js";
+import { refusalText } from "./apierrors.js";
 
 interface Scene extends StudioShotPresets {
   technique?: StudioTechnique;
@@ -295,19 +296,19 @@ export function registerVideoStudio(api: Hono<any>) {
     const body = await c.req.json().catch(() => null);
     if (!body || typeof body.name !== "string" || !/^artifact-video-[a-f0-9-]{36}$/.test(body.name) ||
         !Number.isSafeInteger(body.version) || typeof body.brief !== "string" || body.brief.trim().length < 3 || body.brief.length > 700)
-      return c.json({ error: "Projet ou consigne musicale invalide." }, 400);
+      return c.json({ error: refusalText(c, "Invalid project or music brief.") }, 400);
     const path = "artifacts/" + body.name + ".html";
     const page = pages.forPath(bot.id, path, config.publicUrl);
     if (!page || page.userId !== user.id || page.visibility !== "private") return c.notFound();
     const current = () => pageVersions.list(bot.id, path)[0]?.id === body.version;
-    if (!current()) return c.json({ error: "Version obsolète." }, 409);
+    if (!current()) return c.json({ error: refusalText(c, "Outdated version.") }, 409);
     const story = storedStory(bot.id, path);
     if (!story) return c.notFound();
     const seconds = Math.max(story.scenes.reduce((n, s) => n + s.seconds, 0),
       ...(story.clips ?? []).map(clip => clip.start + clipLength(clip)));
     const take = await videoScore(body.brief, seconds, { bot, user, depth: 0, origin: "user", signal: c.req.raw.signal });
     if (!take.path) return c.json({ error: take.error }, 503);
-    if (!current()) return c.json({ error: "Version obsolète." }, 409);
+    if (!current()) return c.json({ error: refusalText(c, "Outdated version.") }, 409);
     return c.json({ path: take.path });
   });
   // Review notes export: the project's markers (named or not) as CSV, for another tool or a client review.
@@ -317,11 +318,11 @@ export function registerVideoStudio(api: Hono<any>) {
     if (!bot || bot.kind !== "agent" || bot.hidden) return c.notFound();
     const key = c.req.query("key") ?? "";
     const version = Number(c.req.query("version"));
-    if (!/^[a-f0-9-]{36}$/.test(key) || !Number.isSafeInteger(version)) return c.json({ error: "Projet invalide." }, 400);
+    if (!/^[a-f0-9-]{36}$/.test(key) || !Number.isSafeInteger(version)) return c.json({ error: refusalText(c, "Invalid project.") }, 400);
     const path = "artifacts/artifact-video-" + key + ".html";
     const page = pages.forPath(bot.id, path, config.publicUrl);
     if (!page || page.userId !== user.id || page.visibility !== "private") return c.notFound();
-    if (pageVersions.list(bot.id, path)[0]?.id !== version) return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
+    if (pageVersions.list(bot.id, path)[0]?.id !== version) return c.json({ error: refusalText(c, "Another version was saved. Reopen the edit.") }, 409);
     const story = storedStory(bot.id, path);
     if (!story) return c.notFound();
     return new Response(markersCsv(story.markers ?? []), {
@@ -334,21 +335,21 @@ export function registerVideoStudio(api: Hono<any>) {
     if (!bot || bot.kind !== "agent" || bot.hidden) return c.notFound();
     const body = await c.req.json().catch(() => null);
     if (!body || typeof body.key !== "string" || !/^[a-f0-9-]{36}$/.test(body.key) ||
-      !Number.isSafeInteger(body.version)) return c.json({ error: "Projet invalide." }, 400);
+      !Number.isSafeInteger(body.version)) return c.json({ error: refusalText(c, "Invalid project.") }, 400);
     const path = "artifacts/artifact-video-" + body.key + ".html";
     const page = pages.forPath(bot.id, path, config.publicUrl);
     const version = pageVersions.list(bot.id, path)[0];
     if (!page || page.userId !== user.id || page.visibility !== "private" || !version) return c.notFound();
-    if (version.id !== body.version) return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
+    if (version.id !== body.version) return c.json({ error: refusalText(c, "Another version was saved. Reopen the edit.") }, 409);
     const file = pageFiles.get(bot.id, path, "studio.json");
     const story = file && storyFor(bot.id, JSON.parse(file));
-    if (!story || !roughSource(story)) return c.json({ error: "Le dérushage nécessite un seul rush continu." }, 400);
+    if (!story || !roughSource(story)) return c.json({ error: refusalText(c, "Derushing needs a single continuous rush.") }, 400);
     const strength = body.strength === undefined ? undefined : roughStrengths.find(s => s === body.strength);
     const redo = Array.isArray(body.redo) && body.redo.length <= 50 && body.redo.every((r: any) => r && Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start)
       ? body.redo.map((r: any) => ({ start: r.start, end: r.end })) : body.redo === undefined ? [] : null;
-    if ((body.strength !== undefined && !strength) || !redo) return c.json({ error: "Réglage invalide." }, 400);
+    if ((body.strength !== undefined && !strength) || !redo) return c.json({ error: refusalText(c, "Invalid setting.") }, 400);
     if (story.roughCut && !strength && !redo.length) return c.json(story.roughCut);
-    if (!studioDesktopReady()) return c.json({ error: "Ce montage nécessite un bureau Linux pour le bot.", code: "desktop" }, 400);
+    if (!studioDesktopReady()) return c.json({ error: refusalText(c, "This edit needs a Linux desktop for the bot."), code: "desktop" }, 400);
     // A background job (studiorushtasks.ts): the editor follows it, can be left and reopened, and can cancel it.
     try {
       return c.json({ job: enqueueRoughCut(bot, user, body.key, body.version, roughSource(story)!.duration, strength, redo) }, 202);
@@ -359,10 +360,10 @@ export function registerVideoStudio(api: Hono<any>) {
   api.post("/bots/:id/video-studio", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     const b = await c.req.json().catch(() => null);
     if (!b || typeof b.key !== "string" || !/^[a-f0-9-]{36}$/.test(b.key))
-      return c.json({ error: "Projet invalide." }, 400);
+      return c.json({ error: refusalText(c, "Invalid project.") }, 400);
     const name = "artifact-video-" + b.key;
     const path = "artifacts/" + name + ".html";
     const prior = pages.forPath(bot.id, path, config.publicUrl);
@@ -374,13 +375,13 @@ export function registerVideoStudio(api: Hono<any>) {
     });
     if (prior && b.version == null) return c.json(result(prior));
     if (b.version != null && (!prior || pageVersions.list(bot.id, path)[0]?.id !== b.version))
-      return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
+      return c.json({ error: refusalText(c, "Another version was saved. Reopen the edit.") }, 409);
     if (b.rush && typeof b.rush === "object") {
       // A rush is read by Whisper (up to 5 minutes of speech): a background job whose result is the project to open.
       if (prior) return c.json(result(prior));
-      if (!studioDesktopReady()) return c.json({ error: "Ce montage nécessite un bureau Linux pour le bot.", code: "desktop" }, 400);
+      if (!studioDesktopReady()) return c.json({ error: refusalText(c, "This edit needs a Linux desktop for the bot."), code: "desktop" }, 400);
       if (typeof b.rush.file !== "string" || !/^uploads\/[^/\\\x00-\x1f]{1,180}\.(mp4|mov|webm)$/i.test(b.rush.file) || !attachmentAt(bot.id, b.rush.file))
-        return c.json({ error: "Choisis un rush MP4, MOV ou WebM dans les fichiers envoyés à ce bot." }, 400);
+        return c.json({ error: refusalText(c, "Choose an MP4, MOV or WebM rush from the files sent to this bot.") }, 400);
       try {
         return c.json({ job: enqueueRushProject(bot, user, b.key, b.rush) }, 202);
       } catch (error) {

@@ -1,9 +1,4 @@
-import { VideoStudio } from "./components/VideoStudio";
-import { WorkflowStudio } from "./components/WorkflowStudio";
-import { SocialStudio } from "./components/SocialStudio";
 import { BootScreen } from "./components/BootScreen";
-import { DesignStudio } from "./components/design/DesignStudio";
-import { DeveloperStudio } from "./components/DeveloperStudio";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
 import { BrandCopyPrompt } from "./components/BrandCopy";
@@ -14,36 +9,19 @@ import { forgetArtifact, recalledArtifact, rememberArtifact } from "./lib/artifa
 import { useT } from "./i18n";
 import { api, errText } from "./api";
 import { applyTheme, useStore, type Toast } from "./store";
-import { AppSettings } from "./components/AppSettings";
-import { ConnectFlow } from "./components/AiAccounts";
-import { BotSettings } from "./components/BotSettings";
 import { ChatView } from "./components/ChatView";
-import { ComputerViewer } from "./components/ComputerViewer";
-import { RelayViewer } from "./components/MyComputer";
-import { HistoryViewer } from "./components/HistoryViewer";
-import { DetailsPanel } from "./components/DetailsPanel"; import { ErrorBoundary } from "./components/ErrorBoundary"; // a display error never blanks the whole screen
-import { ConnectorsModal, CreateBotModal, CreateRoomModal } from "./components/Modals";
-import { CommandPalette } from "./components/CommandPalette";
-import { DuplicateBotModal } from "./components/DuplicateBotModal";
-import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates"; import { useTemplateLink } from "./components/TemplatePublish";
-import { CatalogueModal } from "./components/Catalogue";
-import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
+import { ErrorBoundary } from "./components/ErrorBoundary"; // a display error never blanks the whole screen
+import { useTemplateLink } from "./components/TemplatePublish";
 import { Sidebar } from "./components/Sidebar";
 import { PhoneBar } from "./components/DestinationNav";
 import { SignIn } from "./components/SignIn";
 import { EmailConfirmPage, ResetPasswordPage, takeLinkAction } from "./components/AccountRecovery";
-import { InboxView } from "./components/InboxView"; import { CreationsView } from "./components/CreationsView";
-import { TodayView } from "./components/TodayView";
 import { HomeView } from "./components/HomeView";
-import { SurveillanceView } from "./components/SurveillanceView";
-import { CommandView } from "./components/CommandView";
-import { AnnouncementsView } from "./components/AnnouncementsView";
 import { SiteAnnouncementBanner } from "./components/AnnouncementCard";
 import { UpdateReady } from "./components/UpdateReady";
 import { useAnnouncements } from "./lib/announcements";
 import { useRouteSync } from "./lib/useRoute";
 import { ThreadPanel } from "./components/ThreadPanel"; import { SideChat, useSideBots } from "./components/SideChat"; import { ChatLayoutsHost } from "./components/ChatLayouts"; import { layoutClass } from "./lib/sidechat";
-import { ChantierOverlay } from "./components/Chantier"; import { WorkBoardOverlay } from "./components/WorkBoard";
 import { isDownloadPath } from "./lib/platform";
 import { useDesktopBadge } from "./lib/desktop"; import { useDesktopRelayOffer } from "./lib/desktopRelay";
 import { takeVerifyLink, VerifyEmailGate, VerifyEmailPage } from "./components/VerifyEmail";
@@ -55,6 +33,41 @@ const CanvixStudio = lazy(() => import("./components/DesignStudio"));
 const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
+// Heavy or occasional screens load on demand, not in the first load: the studios (@xyflow in Workflow, Konva in
+// Canvix), the computer viewers (@novnc), settings, modals and the secondary views. Chat and Home stay in the entry:
+// they are the first screens. Each lazy screen is wrapped in <Suspense> where it is mounted below.
+const VideoStudio = lazy(() => import("./components/VideoStudio").then((m) => ({ default: m.VideoStudio })));
+const WorkflowStudio = lazy(() => import("./components/WorkflowStudio").then((m) => ({ default: m.WorkflowStudio })));
+const SocialStudio = lazy(() => import("./components/SocialStudio").then((m) => ({ default: m.SocialStudio })));
+const DeveloperStudio = lazy(() => import("./components/DeveloperStudio").then((m) => ({ default: m.DeveloperStudio })));
+const ComputerViewer = lazy(() => import("./components/ComputerViewer").then((m) => ({ default: m.ComputerViewer })));
+const RelayViewer = lazy(() => import("./components/MyComputer").then((m) => ({ default: m.RelayViewer })));
+const HistoryViewer = lazy(() => import("./components/HistoryViewer").then((m) => ({ default: m.HistoryViewer })));
+const DetailsPanel = lazy(() => import("./components/DetailsPanel").then((m) => ({ default: m.DetailsPanel })));
+const AppSettings = lazy(() => import("./components/AppSettings").then((m) => ({ default: m.AppSettings })));
+const BotSettings = lazy(() => import("./components/BotSettings").then((m) => ({ default: m.BotSettings })));
+const ConnectFlow = lazy(() => import("./components/AiAccounts").then((m) => ({ default: m.ConnectFlow })));
+const ConnectorsModal = lazy(() => import("./components/Modals").then((m) => ({ default: m.ConnectorsModal })));
+const CreateBotModal = lazy(() => import("./components/Modals").then((m) => ({ default: m.CreateBotModal })));
+const CreateRoomModal = lazy(() => import("./components/Modals").then((m) => ({ default: m.CreateRoomModal })));
+const CommandPalette = lazy(() => import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })));
+const DuplicateBotModal = lazy(() => import("./components/DuplicateBotModal").then((m) => ({ default: m.DuplicateBotModal })));
+const TemplatesModal = lazy(() => import("./components/TeamTemplates").then((m) => ({ default: m.TemplatesModal })));
+const ExportTemplateModal = lazy(() => import("./components/TeamTemplates").then((m) => ({ default: m.ExportTemplateModal })));
+const CatalogueModal = lazy(() => import("./components/Catalogue").then((m) => ({ default: m.CatalogueModal })));
+const TeamMdImportModal = lazy(() => import("./components/TeamMarkdown").then((m) => ({ default: m.TeamMdImportModal })));
+const TeamMdShareModal = lazy(() => import("./components/TeamMarkdown").then((m) => ({ default: m.TeamMdShareModal })));
+const ChantierOverlay = lazy(() => import("./components/Chantier").then((m) => ({ default: m.ChantierOverlay })));
+const WorkBoardOverlay = lazy(() => import("./components/WorkBoard").then((m) => ({ default: m.WorkBoardOverlay })));
+const InboxView = lazy(() => import("./components/InboxView").then((m) => ({ default: m.InboxView })));
+const CreationsView = lazy(() => import("./components/CreationsView").then((m) => ({ default: m.CreationsView })));
+const TodayView = lazy(() => import("./components/TodayView").then((m) => ({ default: m.TodayView })));
+const CommandView = lazy(() => import("./components/CommandView").then((m) => ({ default: m.CommandView })));
+const SurveillanceView = lazy(() => import("./components/SurveillanceView").then((m) => ({ default: m.SurveillanceView })));
+const AnnouncementsView = lazy(() => import("./components/AnnouncementsView").then((m) => ({ default: m.AnnouncementsView })));
+/** A lazy view while its chunk arrives: the same empty busy screen as the Pixel views. */
+const ViewFallback = <div className="boot" aria-busy="true" />;
+
 type Entry = "landing" | "login" | "signup";
 /** Where a signed-out visitor starts: ?auth=login|signup, or a link that needs the form (invitation, plan, expired link). */
 function entryFromUrl(): Entry {
@@ -192,32 +205,32 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <Suspense fallback={ViewFallback}><DeveloperStudio /></Suspense> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <Suspense fallback={ViewFallback}><SocialStudio /></Suspense> : view === "workflow" ? <Suspense fallback={ViewFallback}><WorkflowStudio /></Suspense> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <Suspense fallback={ViewFallback}><InboxView /></Suspense> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <Suspense fallback={ViewFallback}><CreationsView /></Suspense>) : view === "today" ? <Suspense fallback={ViewFallback}><TodayView /></Suspense> : view === "command" ? <Suspense fallback={ViewFallback}><CommandView /></Suspense> : view === "surveillance" && sentinel ? <Suspense fallback={ViewFallback}><SurveillanceView /></Suspense> : view === "announcements" && author ? <Suspense fallback={ViewFallback}><AnnouncementsView /></Suspense> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
-      {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
+      {modal?.kind === "videoStudio" && <Suspense fallback={null}><VideoStudio onClose={close}/></Suspense>}
       {modal?.kind === "designStudio" && <Suspense fallback={null}><CanvixStudio onClose={close}/></Suspense>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
-      {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
+      {showDetails && <ErrorBoundary area="details"><Suspense fallback={null}><DetailsPanel /></Suspense></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
 
-      {appSettings && <ErrorBoundary area="settings" resetKey={appSettings}><AppSettings section={appSettings} /></ErrorBoundary>}
-      {botSettings && <ErrorBoundary area="botSettings"><BotSettings botId={botSettings.botId} tab={botSettings.tab} /></ErrorBoundary>}
-      {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
-      {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
-      {modal?.kind === "search" && <CommandPalette onClose={close} />}
-      {modal?.kind === "templates" && <TemplatesModal key={modal.open ?? "gallery"} onClose={close} tab={modal.tab} open={modal.open} />}
-      {modal?.kind === "catalogue" && <CatalogueModal onClose={close} tab={modal.tab} />}
-      {modal?.kind === "exportTemplate" && <ExportTemplateModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
-      {modal?.kind === "teamMdImport" && <TeamMdImportModal onClose={close} />}
-      {modal?.kind === "teamMdShare" && <TeamMdShareModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} />}
-      {modal?.kind === "duplicate" && <DuplicateBotModal key={modal.botId} botId={modal.botId} onClose={close} />}
-      {modal?.kind === "connectors" && <ConnectorsModal key={modal.prefill ? `${modal.prefill.botId}:${modal.prefill.seq}` : "all"} onClose={close} prefill={modal.prefill} catalogId={modal.catalogId} />}
-      {viewerBotId && <ComputerViewer key={viewerBotId} botId={viewerBotId} />}
-      {relayViewerId && <RelayViewer key={relayViewerId} deviceId={relayViewerId} />}
+      {appSettings && <ErrorBoundary area="settings" resetKey={appSettings}><Suspense fallback={null}><AppSettings section={appSettings} /></Suspense></ErrorBoundary>}
+      {botSettings && <ErrorBoundary area="botSettings"><Suspense fallback={null}><BotSettings botId={botSettings.botId} tab={botSettings.tab} /></Suspense></ErrorBoundary>}
+      {modal?.kind === "createBot" && <Suspense fallback={null}><CreateBotModal onClose={close} /></Suspense>}
+      {modal?.kind === "createRoom" && <Suspense fallback={null}><CreateRoomModal onClose={close} /></Suspense>}
+      {modal?.kind === "search" && <Suspense fallback={null}><CommandPalette onClose={close} /></Suspense>}
+      {modal?.kind === "templates" && <Suspense fallback={null}><TemplatesModal key={modal.open ?? "gallery"} onClose={close} tab={modal.tab} open={modal.open} /></Suspense>}
+      {modal?.kind === "catalogue" && <Suspense fallback={null}><CatalogueModal onClose={close} tab={modal.tab} /></Suspense>}
+      {modal?.kind === "exportTemplate" && <Suspense fallback={null}><ExportTemplateModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} /></Suspense>}
+      {modal?.kind === "teamMdImport" && <Suspense fallback={null}><TeamMdImportModal onClose={close} /></Suspense>}
+      {modal?.kind === "teamMdShare" && <Suspense fallback={null}><TeamMdShareModal onClose={close} sectionId={modal.sectionId} botIds={modal.botIds} /></Suspense>}
+      {modal?.kind === "duplicate" && <Suspense fallback={null}><DuplicateBotModal key={modal.botId} botId={modal.botId} onClose={close} /></Suspense>}
+      {modal?.kind === "connectors" && <Suspense fallback={null}><ConnectorsModal key={modal.prefill ? `${modal.prefill.botId}:${modal.prefill.seq}` : "all"} onClose={close} prefill={modal.prefill} catalogId={modal.catalogId} /></Suspense>}
+      {viewerBotId && <Suspense fallback={null}><ComputerViewer key={viewerBotId} botId={viewerBotId} /></Suspense>}
+      {relayViewerId && <Suspense fallback={null}><RelayViewer key={relayViewerId} deviceId={relayViewerId} /></Suspense>}
 
-      {history && <HistoryViewer key={`${history.botId}:${history.generation}:${history.seq}`} target={history} />}
+      {history && <Suspense fallback={null}><HistoryViewer key={`${history.botId}:${history.generation}:${history.seq}`} target={history} /></Suspense>}
 
-      <ChantierOverlay /><WorkBoardOverlay />
+      <Suspense fallback={null}><ChantierOverlay /><WorkBoardOverlay /></Suspense>
       <Onboarding /><BrandCopyPrompt />
       <ToastView toast={toast} />
       <AskDialogHost />
@@ -345,6 +358,6 @@ function MainApp() {
   if (boot === "signedOut") return landing ? <SignIn key={entry} initialMode={entry === "signup" ? "signup" : "login"} onBack={goHome} /> : <SignIn />;
   if (unverified) return <VerifyEmailGate />;
   return <><Shell />{target?.kind === "agent" && !target.access &&
-    <ConnectFlow engine="claude-code" targetBotId={target.id} info={{ allowed: true, why: null, whyText: null, bots: [target], mainBotId: target.id }} onClose={() => setConnectBot(null)} />}
+    <Suspense fallback={null}><ConnectFlow engine="claude-code" targetBotId={target.id} info={{ allowed: true, why: null, whyText: null, bots: [target], mainBotId: target.id }} onClose={() => setConnectBot(null)} /></Suspense>}
   </>;
 }

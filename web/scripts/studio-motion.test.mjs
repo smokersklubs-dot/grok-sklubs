@@ -10,7 +10,7 @@ import { motionPresets, buildPreset } from "../../server/src/studiomotionpresets
 import { studioEffectIds, stylizedTransitions, newEffect } from "../../server/src/studioeffects.ts";
 import { readFileSync } from "node:fs";
 import { motionPresets as catalogue, presetCategories, gridPlaces } from "../../server/src/studiomotionpresets.ts";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
@@ -54,7 +54,7 @@ test("the Graphismes panel has a name for every template, input, family, place a
   }
 });
 
-test("in Chromium, layers, presets, effects and stylised transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
+test("in Chromium, layers, presets, effects and stylised transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)) }, async () => {
   const presets = motionPresets.filter((_, i) => i % 4 === 0)
     .flatMap((p, i) => buildPreset({ id: p.id, start: Math.max(0, Math.min(i * 0.6, 6 - p.length - 0.01)) }, "p" + i, safe).layers);
   const browser = await chromium.launch();
@@ -127,7 +127,7 @@ test("in Chromium, layers, presets, effects and stylised transitions draw the sa
 // The « Graphismes » panel in the real editor (dev gallery): a tap adds a template at the playhead, its text rebuilds
 // it, « Séparer en calques » keeps the layers, a film look is added, Ctrl+Z goes back, and every step is autosaved.
 test("in the editor, the Graphismes panel adds, edits and breaks apart a template, adds a look, and undo goes back", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async (t) => {
   const { createServer } = await import("vite");
   const { dirname, join } = await import("node:path");

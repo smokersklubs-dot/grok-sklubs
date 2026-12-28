@@ -16,7 +16,8 @@ import { GoalCardView } from "./GoalsAndJobs";
 import { FailureCardView } from "./Incidents"; import { ElicitCardView } from "./ElicitCard";
 import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { MeetingActionsCardView } from "./MeetingActions"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox"; import { ClaimsCardView } from "./ValidatedFacts";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
-import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards"; import { CardKeyHint, useCardKeys } from "./CardKeys"; import { RedactionPanel } from "./ShareCheck";
+import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards";
+import { cardFolds, cardFoldTitle } from "../lib/cleanchat"; import { useSimpleMode } from "../lib/simplemode"; import { CardKeyHint, useCardKeys } from "./CardKeys"; import { RedactionPanel } from "./ShareCheck";
 
 type ApprovalCard = Extract<Card, { type: "approval" }>;
 type QuestionCard = Extract<Card, { type: "question" }>;
@@ -395,7 +396,7 @@ function Secret({ card, botId, seq }: { card: SecretCard; botId: string; seq: nu
   );
 }
 
-export function CardView({ card, botId, seq }: { card: Card; botId: string; seq: number }) {
+function CardFull({ card, botId, seq }: { card: Card; botId: string; seq: number }) {
   switch (card.type) {
     case "approval":
       return <Approval card={card} botId={botId} />;
@@ -461,6 +462,29 @@ export function CardView({ card, botId, seq }: { card: Card; botId: string; seq:
     default:
       return null;
   }
+}
+
+/**
+ * Conversation épurée (lib/cleanchat.ts) : en Mode Simple, une carte résolue (ou « fichiers modifiés »)
+ * se replie en une ligne dépliante au lieu de rester en pleine carte pour toujours dans l'historique.
+ * En attente d'une décision : pleine carte, comme avant. Rien n'est retiré : le déplié est la carte entière.
+ */
+export function CardView({ card, botId, seq }: { card: Card; botId: string; seq: number }) {
+  const simple = useSimpleMode((s) => s.simple);
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  if (!simple || !cardFolds(card)) return <CardFull card={card} botId={botId} seq={seq} />;
+  const title = cardFoldTitle(card as unknown as Record<string, unknown>) || t("clean.card.resolved");
+  return (
+    <div className="card-folded">
+      <button type="button" className="card-folded-line" aria-expanded={open} title={open ? t("clean.card.hide") : t("clean.card.show")} onClick={() => setOpen((v) => !v)}>
+        <Icon name="check" size={13} />
+        <span className="truncate">{title}</span>
+        <Icon name="chevronRight" size={13} className={open ? "is-rotated" : ""} />
+      </button>
+      {open && <CardFull card={card} botId={botId} seq={seq} />}
+    </div>
+  );
 }
 
 /* ---------- Wave 6: an email received at the bot's own address ---------- */

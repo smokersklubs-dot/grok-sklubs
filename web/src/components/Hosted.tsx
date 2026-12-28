@@ -4,11 +4,12 @@
  * buttons under a notice that the plan stopped some work. Texts live here (French and English), like GoogleLogin.tsx.
  */
 import { AdminCapsEditor } from "./UsageCaps";
-import { CreditsSection } from "./Credits";
+// Credits (and AiAccounts/@novnc behind it) loads only in the subscription section, not with SignIn/the chat entry.
+const CreditsSection = lazy(() => import("./Credits").then((m) => ({ default: m.CreditsSection })));
 import { SubscriptionPayments } from "./SubscriptionPayments";
 import { AdminRevokeSessions } from "./TwoFactor";
 import { FreeServiceAccept } from "./FreeService"; import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { api, enc, errText } from "../api";
 import { useStore } from "../store"; import { colon, euros, sideText, intlTag, t as tr, type Locale } from "../i18n";
 import type { AdminAuditEntry, AdminCustomer, HostedAccountView, HostedNoticeAction, HostedPlan, HostedSettings, PlanInviteView, SubscriptionStatus } from "../types";
@@ -233,7 +234,7 @@ function AccountSubscriptionSection({ title, accountId }: { title: string; accou
         </div>
       )}
       {/* Hosted mode's free accounts: the three ways their bots work and the prepaid credits (Credits.tsx), then the plan. */}
-      {view && !view.operator && <CreditsSection />}
+      {view && !view.operator && <Suspense fallback={null}><CreditsSection /></Suspense>}
       {view && !view.operator && view.plan && <><h3 className="pane-heading">{h("yourPlan")}</h3><CustomerView view={view} /></>}
       <h3 className="pane-heading">{h("linksTitle")}</h3>
       <HostedLinks className="hosted-doc-links" />

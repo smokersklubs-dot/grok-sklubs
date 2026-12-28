@@ -10,7 +10,7 @@ import { checkFrames, checkMontage, slideshowScore, addCameraMoves } from "../sr
 import { duration, fitWords, validStory } from "../src/lib/studioStory.ts";
 import { transitionLength } from "../src/lib/studioPresets.ts";
 import { studioCanvasSource } from "../../server/src/studiocanvassource.ts";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
@@ -100,7 +100,7 @@ test("new fields: the platform must match the format, and transitions follow the
   assert.equal(fitWords({ ...film, words }).words, words, "unchanged when it fits");
 });
 
-test("in Chromium, word captions, clip zooms and new transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed") }, async () => {
+test("in Chromium, word captions, clip zooms and new transitions draw the same frame for the same instant", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)) }, async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();

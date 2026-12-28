@@ -17,6 +17,7 @@ import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
 import { load } from "./studiobottools.js";
 import { platformSpecs } from "./studioplatforms.js";
 import { cropOf, studioTrackModes, trackPath, type StudioTrack, type StudioTrackMode } from "./studioreframe.js";
+import { refusalText } from "./apierrors.js";
 
 const python = "/opt/sklubot/audio-tools/bin/python";
 const script = readFileSync(new URL("../templates/moneyprinter/reframe.py", import.meta.url), "utf8");
@@ -111,12 +112,12 @@ export function registerStudioReframe(api: Hono<any>) {
   api.post("/bots/:id/video-studio/reframe", async c => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     const b = await c.req.json().catch(() => null);
     const focus = b?.focus && typeof b.focus.x === "number" && typeof b.focus.y === "number" &&
       b.focus.x >= 0 && b.focus.x <= 1 && b.focus.y >= 0 && b.focus.y <= 1 ? { x: b.focus.x, y: b.focus.y } : undefined;
     if (!b || typeof b.media !== "string" || typeof b.start !== "number" || typeof b.length !== "number" || typeof b.ratio !== "number" ||
-      (b.mode !== undefined && !studioTrackModes.includes(b.mode)) || (b.split !== undefined && typeof b.split !== "boolean")) return c.json({ error: "Demande invalide." }, 400);
+      (b.mode !== undefined && !studioTrackModes.includes(b.mode)) || (b.split !== undefined && typeof b.split !== "boolean")) return c.json({ error: refusalText(c, "Invalid request.") }, 400);
     const made = await analyseRush(bot.id, user.id, b.media, b.start, b.length, b.ratio, b.mode ?? "auto", focus, c.req.raw.signal, b.split === true);
     if ("error" in made) return c.json({ error: made.error }, 400);
     return c.json({ track: made });

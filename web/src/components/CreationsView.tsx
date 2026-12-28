@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { errText } from "../api";
 import { createCreation } from "../lib/workApi";
 import { useT, type Key } from "../i18n";
@@ -11,8 +11,9 @@ import type { CreationKind, CreationStatus, CreationSummary } from "../types";
 import { CREATION_KINDS, CREATION_STATUSES, CREATION_GROUPS, type CreationGroup } from "../../../server/src/missiontypes";
 import { ArtifactStart } from "./ArtifactStart";
 import { SharedArtifacts } from "./SharedArtifacts";
-import { AppManager, openWorkshop } from "./AppManager";
-import { CreationPage } from "./CreationPage";
+import { AppManager } from "./AppManager";
+import { CreationCard } from "./workCards";
+const CreationPage = lazy(() => import("./CreationPage").then((m) => ({ default: m.CreationPage })));
 import { DestinationHeader } from "./DestinationNav";
 import { LiveDocsView } from "./LiveDocs";
 import { OwnerKpis } from "./OwnerOverview";
@@ -33,7 +34,7 @@ export function CreationsView() {
   const open = useWorkRoute((s) => s.creation);
   const version = useWorkRoute((s) => s.version);
   const [docs, setDocs] = useState(false);
-  if (open) return <CreationPage key={open} id={open} versionId={version} />;
+  if (open) return <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={open} id={open} versionId={version} /></Suspense>;
   return docs ? <LiveDocsView onBack={() => setDocs(false)} /> : <CreationCatalogue onDocs={() => setDocs(true)} />;
 }
 
@@ -168,47 +169,5 @@ function NewCreation({ onClose }: { onClose: () => void }) {
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
     </form>
-  );
-}
-
-/** A thumbnail of the current version when it has a picture (or a render of one); the kind's icon otherwise. */
-export const CREATION_ART: Partial<Record<CreationKind, string>> = {
-  code: "web", app: "apps", artifact: "layers", page: "web", image: "image", video: "video",
-};
-
-function CreationThumb({ c }: { c: CreationSummary }) {
-  const [failed, setFailed] = useState(false);
-  const [artFailed, setArtFailed] = useState(false);
-  const art = c.cover?.media === "video" ? "video" : c.cover?.media === "page" ? "web" : CREATION_ART[c.kind];
-  const src = c.cover && c.cover.media === "image" ? fileSource(c.botId, c.id, c.cover) : null;
-  const icon: IconName = c.cover?.media === "video" ? "film" : c.cover?.media === "page" ? "globe" : (CREATION_KIND_ICON[c.kind] as IconName);
-  return (
-    <span className={`creation-thumb is-${c.kind}`} aria-hidden="true">
-      {src && !failed ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} /> : art && !artFailed ? <img className="xfield-thumb-art" src={`/xfield/icons/${art}-192.webp`} alt="" loading="lazy" decoding="async" onError={() => setArtFailed(true)} /> : <Icon name={icon} size={26} />}
-    </span>
-  );
-}
-
-export function CreationCard({ c, now, missionTitle }: { c: CreationSummary; now: number; missionTitle?: string }) {
-  const t = useT();
-  const account = useStore((s) => s.user?.id);
-  const open = () => c.workshopToken ? openWorkshop({ token: c.workshopToken, botId: c.botId, title: c.title }, account) : openCreation(c.id);
-  return (
-    <button type="button" className="work-card creation-card" onClick={open} data-creation={c.id}>
-      <CreationThumb c={c} />
-      <span className="creation-card-body">
-        <span className="work-card-title">{c.title}</span>
-        <span className="work-card-meta">
-          <KindLabel kind={c.kind} />
-          <CreationStatusChip status={c.status} />
-        </span>
-        <span className="work-card-meta">
-          <BotName botId={c.botId} size={18} />
-          <span className="work-meta-item">{c.versionCount ? t("creations.version", { n: c.versionCount }) : t("creations.noVersion")}</span>
-        </span>
-        {missionTitle && <span className="work-meta-item creation-card-mission"><Icon name="target" size={13} /><span className="truncate">{missionTitle}</span></span>}
-        <span className="work-card-when">{t("missions.updated", { time: relTime(c.updatedAt, now) })}</span>
-      </span>
-    </button>
   );
 }
