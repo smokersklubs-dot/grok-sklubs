@@ -526,6 +526,7 @@ export const it: Partial<Record<Key, string>> = {
   "skillCard.dismissed": "Non tenuta",
   "apiCard.title": "Connettere l'API {name}?",
   "apiCard.secret": "Token: il secret della cassaforte «{secret}», inviato solo a {host}.",
+  "apiCard.preset.wordpress-read": "WordPress in sola lettura: crea una password per applicazioni separata nel tuo profilo WordPress. Inserisci nome utente:password per applicazioni, non la password di accesso. Questo connettore non può pubblicare o modificare articoli.",
   "apiCard.token": "Incolla il token API",
   "apiCard.never": "Possono essere chiamati solo questi endpoint. Il bot non vede mai il token.",
   "apiCard.dismiss": "Rifiuta",

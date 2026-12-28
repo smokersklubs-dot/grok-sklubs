@@ -3813,6 +3813,7 @@ export const zh: PartialDict = {
   "apiCard.secret": "令牌：保险库密钥“{secret}”，只发送到 {host}。",
   "apiCard.preset.x": "X 官方 API。在 X 开发者门户中创建一个使用 OAuth 2.0 的应用（tweet.read、users.read、tweet.write、offline.access），为你的账号生成令牌并粘贴到这里。读取和发帖使用你的 X 套餐；每次发帖都会询问。",
   "apiCard.preset.instagram": "Instagram 官方 API（专业账号）。在 Meta for Developers 中创建一个带 Instagram 产品的应用，添加你的账号并生成令牌（instagram_business_basic、instagram_business_content_publish、instagram_business_manage_comments）。有效期约 60 天；每次发帖都会询问。",
+  "apiCard.preset.wordpress-read": "WordPress 只读：请在 WordPress 用户资料中另建一个应用程序密码。在下方输入“用户名:应用程序密码”，不要输入登录密码。此连接器不能发布或修改文章。",
   "apiCard.preset.trello": "Trello 官方 API。在 trello.com/power-ups/admin 创建一个 Power-Up 获取密钥，生成令牌，然后在一行中粘贴：OAuth oauth_consumer_key=\"你的密钥\", oauth_token=\"你的令牌\"。创建或移动卡片都会询问。",
   "apiCard.token": "粘贴 API 令牌",
   "apiCard.never": "只能调用这些接口。机器人永远看不到令牌。",

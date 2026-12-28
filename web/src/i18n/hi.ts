@@ -5170,6 +5170,7 @@ export const hi: PartialDict = {
   "apiCard.secret": "टोकन: वॉल्ट सीक्रेट “{secret}”, सिर्फ़ {host} को भेजा जाता है।",
   "apiCard.preset.x": "ऑफ़िशियल X API। X developer portal में OAuth 2.0 (tweet.read, users.read, tweet.write, offline.access) के साथ एक ऐप बनाएँ, अपने अकाउंट के लिए टोकन बनाएँ और यहाँ पेस्ट करें। पढ़ना और पोस्ट करना आपके X प्लान से होता है; हर पोस्ट के लिए पूछा जाएगा।",
   "apiCard.preset.instagram": "ऑफ़िशियल Instagram API (प्रोफ़ेशनल अकाउंट)। Meta for Developers में Instagram प्रोडक्ट के साथ एक ऐप बनाएँ, अपना अकाउंट जोड़ें और टोकन बनाएँ (instagram_business_basic, instagram_business_content_publish, instagram_business_manage_comments)। यह लगभग 60 दिन चलता है; हर पोस्ट के लिए पूछा जाएगा।",
+  "apiCard.preset.wordpress-read": "WordPress केवल पढ़ने के लिए: अपने WordPress उपयोगकर्ता प्रोफ़ाइल में अलग एप्लिकेशन पासवर्ड बनाएँ। नीचे उपयोगकर्ता नाम:एप्लिकेशन पासवर्ड डालें, लॉगिन पासवर्ड नहीं। यह कनेक्टर लेख प्रकाशित या संपादित नहीं कर सकता।",
   "apiCard.preset.trello": "ऑफ़िशियल Trello API। की पाने के लिए trello.com/power-ups/admin पर एक Power-Up बनाएँ, टोकन बनाएँ, फिर एक लाइन में पेस्ट करें: OAuth oauth_consumer_key=\"YOUR_KEY\", oauth_token=\"YOUR_TOKEN\"। कार्ड बनाने या हिलाने के लिए पूछा जाएगा।",
   "apiCard.token": "API टोकन पेस्ट करें",
   "apiCard.never": "सिर्फ़ ये एंडपॉइंट बुलाए जा सकते हैं। बॉट टोकन कभी नहीं देखता।",

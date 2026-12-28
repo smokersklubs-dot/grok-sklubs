@@ -533,6 +533,7 @@ export const hi: Partial<Record<Key, string>> = {
   "skillCard.dismissed": "नहीं रखी",
   "apiCard.title": "{name} API कनेक्ट करें?",
   "apiCard.secret": "टोकन: वॉल्ट सीक्रेट “{secret}”, सिर्फ़ {host} को भेजा जाता है।",
+  "apiCard.preset.wordpress-read": "WordPress केवल पढ़ने के लिए: अपने WordPress उपयोगकर्ता प्रोफ़ाइल में अलग एप्लिकेशन पासवर्ड बनाएँ। नीचे उपयोगकर्ता नाम:एप्लिकेशन पासवर्ड डालें, लॉगिन पासवर्ड नहीं। यह कनेक्टर लेख प्रकाशित या संपादित नहीं कर सकता।",
   "apiCard.token": "API टोकन पेस्ट करें",
   "apiCard.never": "सिर्फ़ ये एंडपॉइंट कॉल किए जा सकते हैं। बॉट टोकन कभी नहीं देखता।",
   "apiCard.dismiss": "मना करें",

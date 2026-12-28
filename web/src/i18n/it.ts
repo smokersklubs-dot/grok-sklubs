@@ -3836,6 +3836,7 @@ export const it: PartialDict = {
   "apiCard.secret": "Token: il secret della cassaforte «{secret}», inviato solo a {host}.",
   "apiCard.preset.x": "API ufficiale di X. Nel portale sviluppatori di X, crea un'app con OAuth 2.0 (tweet.read, users.read, tweet.write, offline.access), genera un token per il tuo account e incollalo qui. Lettura e pubblicazione usano il tuo piano X; ogni post verrà chiesto.",
   "apiCard.preset.instagram": "API ufficiale di Instagram (account professionale). In Meta for Developers, crea un'app con il prodotto Instagram, aggiungi il tuo account e genera un token (instagram_business_basic, instagram_business_content_publish, instagram_business_manage_comments). Dura circa 60 giorni; ogni post verrà chiesto.",
+  "apiCard.preset.wordpress-read": "WordPress in sola lettura: crea una password per applicazioni separata nel tuo profilo WordPress. Inserisci nome utente:password per applicazioni, non la password di accesso. Questo connettore non può pubblicare o modificare articoli.",
   "apiCard.preset.trello": "API ufficiale di Trello. Crea un Power-Up su trello.com/power-ups/admin per ottenere una chiave, genera un token, poi incolla su una riga: OAuth oauth_consumer_key=\"YOUR_KEY\", oauth_token=\"YOUR_TOKEN\". Creare o spostare una scheda verrà chiesto.",
   "apiCard.token": "Incolla il token API",
   "apiCard.never": "Possono essere chiamati solo questi endpoint. Il bot non vede mai il token.",

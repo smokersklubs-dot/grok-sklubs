@@ -529,6 +529,7 @@ export const ja: Partial<Record<Key, string>> = {
   "skillCard.dismissed": "保存しませんでした",
   "apiCard.title": "{name} APIを接続しますか？",
   "apiCard.secret": "トークン：保管庫のシークレット「{secret}」、{host}にだけ送信されます。",
+  "apiCard.preset.wordpress-read": "WordPress 読み取り専用：WordPress のユーザープロフィールで専用のアプリケーションパスワードを作成してください。下にユーザー名:アプリケーションパスワードを入力し、ログインパスワードは入力しないでください。このコネクターは投稿の公開や編集を行いません。",
   "apiCard.token": "APIトークンを貼り付け",
   "apiCard.never": "呼び出せるのはこれらのエンドポイントだけです。ボットにトークンは見えません。",
   "apiCard.dismiss": "断る",

@@ -522,6 +522,7 @@ export const zh: Partial<Record<Key, string>> = {
   "skillCard.dismissed": "未保存",
   "apiCard.title": "连接 {name} API？",
   "apiCard.secret": "令牌：保险库密钥“{secret}”，只发送到 {host}。",
+  "apiCard.preset.wordpress-read": "WordPress 只读：请在 WordPress 用户资料中另建一个应用程序密码。在下方输入“用户名:应用程序密码”，不要输入登录密码。此连接器不能发布或修改文章。",
   "apiCard.token": "粘贴 API 令牌",
   "apiCard.never": "只能调用这些接口。机器人永远看不到令牌。",
   "apiCard.dismiss": "拒绝",

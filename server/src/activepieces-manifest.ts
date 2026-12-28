@@ -30,6 +30,6 @@ const pinned=[
 export function activepiecesIndex(){
  const slugs=new Set<string>();return pinned.map(([slug,name,version,packageSha256,entrySha256])=>{
   if(slugs.has(slug)||!/^[-a-z0-9]+$/.test(slug)||!/^\d+\.\d+\.\d+$/.test(version)||![packageSha256,entrySha256].every(x=>/^[a-f0-9]{64}$/.test(x)))throw Error("Invalid Activepieces source manifest");slugs.add(slug);
-  return {slug,name,version,packageName:`@activepieces/piece-${slug}`,sourceUrl:`${repository}/tree/${ACTIVEPIECES_SOURCE_COMMIT}/packages/pieces/community/${slug}`,packageSha256,entrySha256,license:"MIT-root-community" as const,qualification:"adaptation_required" as const,connectable:false as const,executionAvailable:false as const,providerCost:"not_verified" as const};
+  return {slug,name,version,packageName:`@activepieces/piece-${slug}`,sourceUrl:`${repository}/tree/${ACTIVEPIECES_SOURCE_COMMIT}/packages/pieces/community/${slug}`,packageSha256,entrySha256,license:"MIT-root-community" as const,qualification:"adaptation_required" as const,connectable:false as const,executionAvailable:false as const,providerCost:"not_verified" as const,...(slug==="wordpress"?{adaptedActions:[{id:"wordpress-read",operations:["GET /posts","GET /posts/{id}"],qualification:"adapted_local_fixture" as const,connectionState:"not_connected_via_catalog" as const,ownerSetupRequired:true as const}]}:{})};
  });
 }

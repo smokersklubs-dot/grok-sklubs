@@ -132,7 +132,7 @@ export function ApiConnectorCardView({ card, botId, seq }: { card: Extract<Card,
         ))}
       </ul>
       <p className="card-sub note-line"><Icon name="key" size={13} /> <span>{t("apiCard.secret", { secret: card.secret, host: card.host })}</span></p>
-      {card.preset && ["x", "instagram", "trello"].includes(card.preset) ? <p className="card-sub note-line"><Icon name="info" size={13} /> <span>{t(`apiCard.preset.${card.preset as "x" | "instagram" | "trello"}`)}</span></p> : null}
+      {card.preset && ["x", "instagram", "trello", "wordpress-read"].includes(card.preset) ? <p className="card-sub note-line"><Icon name="info" size={13} /> <span>{t(`apiCard.preset.${card.preset as "x" | "instagram" | "trello" | "wordpress-read"}`)}</span></p> : null}
       {card.status === "pending" ? (
         <form className="secret-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void run("ok", () => api("POST", `/bots/${botId}/cards/${seq}/apiconnector`, { action: "approve", token: token || undefined })); }}>
           {!card.secretSaved && (

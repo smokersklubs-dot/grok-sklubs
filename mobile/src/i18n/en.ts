@@ -544,6 +544,7 @@ export const en: Record<Key, string> = {
   "skillCard.dismissed": "Not kept",
   "apiCard.title": "Connect the {name} API?",
   "apiCard.secret": "Token: the vault secret “{secret}”, sent only to {host}.",
+  "apiCard.preset.wordpress-read": "WordPress read-only: create a separate Application Password in your WordPress user profile. Enter username:application password below, not your login password. This connector cannot publish or edit posts.",
   "apiCard.token": "Paste the API token",
   "apiCard.never": "Only these endpoints can be called. The bot never sees the token.",
   "apiCard.dismiss": "Refuse",

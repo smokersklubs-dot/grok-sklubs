@@ -533,6 +533,7 @@ export const ar: Partial<Record<Key, string>> = {
   "skillCard.dismissed": "لم يُحتفظ بها",
   "apiCard.title": "ربط واجهة {name} البرمجية؟",
   "apiCard.secret": "الرمز: سرّ الخزنة «{secret}»، يُرسل إلى {host} فقط.",
+  "apiCard.preset.wordpress-read": "WordPress للقراءة فقط: أنشئ كلمة مرور تطبيق منفصلة في ملفك الشخصي في WordPress. أدخل اسم المستخدم:كلمة مرور التطبيق أدناه، وليس كلمة مرور تسجيل الدخول. لا يمكن لهذا الموصل نشر المقالات أو تعديلها.",
   "apiCard.token": "الصق رمز الـ API",
   "apiCard.never": "لا يمكن استدعاء إلا هذه النقاط. البوت لا يرى الرمز أبدًا.",
   "apiCard.dismiss": "رفض",

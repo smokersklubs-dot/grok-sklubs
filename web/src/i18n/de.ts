@@ -3836,6 +3836,7 @@ export const de: PartialDict = {
   "apiCard.secret": "Token: das Tresor-Secret „{secret}“, nur an {host} gesendet.",
   "apiCard.preset.x": "Offizielle X-API. Erstelle im X-Entwicklerportal eine App mit OAuth 2.0 (tweet.read, users.read, tweet.write, offline.access), erzeuge ein Token für dein Konto und füge es hier ein. Lesen und Posten laufen über deinen X-Tarif; jeder Post wird gefragt.",
   "apiCard.preset.instagram": "Offizielle Instagram-API (professionelles Konto). Erstelle bei Meta for Developers eine App mit dem Produkt Instagram, füge dein Konto hinzu und erzeuge ein Token (instagram_business_basic, instagram_business_content_publish, instagram_business_manage_comments). Es hält etwa 60 Tage; jeder Post wird gefragt.",
+  "apiCard.preset.wordpress-read": "WordPress nur lesend: Erstelle in deinem WordPress-Benutzerprofil ein separates Anwendungspasswort. Gib unten Benutzername:Anwendungspasswort ein, nicht dein Anmeldepasswort. Dieser Connector kann keine Beiträge veröffentlichen oder bearbeiten.",
   "apiCard.preset.trello": "Offizielle Trello-API. Erstelle ein Power-Up unter trello.com/power-ups/admin, um einen Schlüssel zu bekommen, erzeuge ein Token und füge dann in einer Zeile ein: OAuth oauth_consumer_key=\"YOUR_KEY\", oauth_token=\"YOUR_TOKEN\". Das Erstellen oder Verschieben einer Karte wird gefragt.",
   "apiCard.token": "API-Token einfügen",
   "apiCard.never": "Nur diese Endpunkte können aufgerufen werden. Der Bot sieht das Token nie.",

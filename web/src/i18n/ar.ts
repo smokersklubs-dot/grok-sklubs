@@ -5317,6 +5317,7 @@ export const ar: PartialDict = {
   "apiCard.secret": "الرمز: سرّ الخزنة “{secret}”، يُرسل فقط إلى {host}.",
   "apiCard.preset.x": "واجهة X البرمجية الرسمية. في بوابة مطوري X، أنشئ تطبيقًا بـ OAuth 2.0 (tweet.read، users.read، tweet.write، offline.access)، وأنشئ رمزًا لحسابك والصقه هنا. القراءة والنشر يعتمدان على خطة X الخاصة بك؛ وسيُطلب إذنك لكل منشور.",
   "apiCard.preset.instagram": "واجهة Instagram البرمجية الرسمية (حساب احترافي). في Meta for Developers، أنشئ تطبيقًا بمنتج Instagram، وأضف حسابك وأنشئ رمزًا (instagram_business_basic، instagram_business_content_publish، instagram_business_manage_comments). يدوم نحو 60 يومًا؛ وسيُطلب إذنك لكل منشور.",
+  "apiCard.preset.wordpress-read": "WordPress للقراءة فقط: أنشئ كلمة مرور تطبيق منفصلة في ملفك الشخصي في WordPress. أدخل اسم المستخدم:كلمة مرور التطبيق أدناه، وليس كلمة مرور تسجيل الدخول. لا يمكن لهذا الموصل نشر المقالات أو تعديلها.",
   "apiCard.preset.trello": "واجهة Trello البرمجية الرسمية. أنشئ Power-Up على trello.com/power-ups/admin للحصول على مفتاح، وأنشئ رمزًا، ثم الصق في سطر واحد: OAuth oauth_consumer_key=\"YOUR_KEY\", oauth_token=\"YOUR_TOKEN\". سيُطلب إذنك لإنشاء بطاقة أو نقلها.",
   "apiCard.token": "الصق رمز الواجهة البرمجية",
   "apiCard.never": "لا يمكن استدعاء إلا هذه النقاط. البوت لا يرى الرمز أبدًا.",

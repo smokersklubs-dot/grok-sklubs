@@ -5229,6 +5229,7 @@ export const en = {
   "apiCard.secret": "Token: the vault secret “{secret}”, sent only to {host}.",
   "apiCard.preset.x": "Official X API. In the X developer portal, create an app with OAuth 2.0 (tweet.read, users.read, tweet.write, offline.access), generate a token for your account and paste it here. Reading and posting use your X plan; every post will be asked.",
   "apiCard.preset.instagram": "Official Instagram API (professional account). In Meta for Developers, create an app with the Instagram product, add your account and generate a token (instagram_business_basic, instagram_business_content_publish, instagram_business_manage_comments). It lasts about 60 days; every post will be asked.",
+  "apiCard.preset.wordpress-read": "WordPress read-only: create a separate Application Password in your WordPress user profile. Enter username:application password below, not your login password. This connector cannot publish or edit posts.",
   "apiCard.preset.trello": "Official Trello API. Create a Power-Up at trello.com/power-ups/admin to get a key, generate a token, then paste on one line: OAuth oauth_consumer_key=\"YOUR_KEY\", oauth_token=\"YOUR_TOKEN\". Creating or moving a card will be asked.",
   "apiCard.token": "Paste the API token",
   "apiCard.never": "Only these endpoints can be called. The bot never sees the token.",

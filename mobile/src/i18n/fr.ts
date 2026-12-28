@@ -542,6 +542,7 @@ export const fr = {
   "skillCard.dismissed": "Non gardée",
   "apiCard.title": "Connecter l’API {name} ?",
   "apiCard.secret": "Jeton : le secret « {secret} » du coffre, envoyé seulement à {host}.",
+  "apiCard.preset.wordpress-read": "WordPress en lecture seule : crée un mot de passe d’application distinct dans ton profil WordPress. Saisis identifiant:mot de passe d’application ci-dessous, pas ton mot de passe de connexion. Ce connecteur ne publie ni ne modifie les articles.",
   "apiCard.token": "Colle le jeton de l’API",
   "apiCard.never": "Seules ces adresses peuvent être appelées. Le bot ne voit jamais le jeton.",
   "apiCard.dismiss": "Refuser",

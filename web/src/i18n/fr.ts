@@ -5231,6 +5231,7 @@ export const fr: Dict = {
   "apiCard.secret": "Jeton : le secret « {secret} » du coffre, envoyé seulement à {host}.",
   "apiCard.preset.x": "API officielle de X. Dans le portail développeur de X, crée une app avec OAuth 2.0 (tweet.read, users.read, tweet.write, offline.access), génère un jeton pour ton compte et colle-le ici. La lecture et les publications utilisent ton forfait X ; chaque publication te sera demandée.",
   "apiCard.preset.instagram": "API officielle d'Instagram (compte professionnel). Dans Meta for Developers, crée une app avec le produit Instagram, ajoute ton compte et génère un jeton (instagram_business_basic, instagram_business_content_publish, instagram_business_manage_comments). Il dure environ 60 jours ; chaque publication te sera demandée.",
+  "apiCard.preset.wordpress-read": "WordPress en lecture seule : crée un mot de passe d’application distinct dans ton profil WordPress. Saisis identifiant:mot de passe d’application ci-dessous, pas ton mot de passe de connexion. Ce connecteur ne publie ni ne modifie les articles.",
   "apiCard.preset.trello": "API officielle de Trello. Crée un Power-Up sur trello.com/power-ups/admin pour avoir une clé, génère un jeton, puis colle sur une ligne : OAuth oauth_consumer_key=\"TA_CLÉ\", oauth_token=\"TON_JETON\". Créer ou déplacer une carte te sera demandé.",
   "apiCard.token": "Colle le jeton de l'API",
   "apiCard.never": "Seules ces adresses peuvent être appelées. Le bot ne voit jamais le jeton.",

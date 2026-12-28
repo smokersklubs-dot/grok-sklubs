@@ -5121,6 +5121,7 @@ export const ja: PartialDict = {
   "apiCard.secret": "トークン：金庫の秘密「{secret}」、{host} にだけ送られます。",
   "apiCard.preset.x": "公式 X API。X の開発者ポータルで OAuth 2.0 のアプリ（tweet.read、users.read、tweet.write、offline.access）を作り、自分のアカウント用のトークンを生成してここに貼り付けてください。読み取りと投稿は X のプランを使います。投稿のたびに確認します。",
   "apiCard.preset.instagram": "公式 Instagram API（プロアカウント）。Meta for Developers で Instagram プロダクトのアプリを作り、アカウントを追加してトークン（instagram_business_basic、instagram_business_content_publish、instagram_business_manage_comments）を生成してください。有効期間は約60日。投稿のたびに確認します。",
+  "apiCard.preset.wordpress-read": "WordPress 読み取り専用：WordPress のユーザープロフィールで専用のアプリケーションパスワードを作成してください。下にユーザー名:アプリケーションパスワードを入力し、ログインパスワードは入力しないでください。このコネクターは投稿の公開や編集を行いません。",
   "apiCard.preset.trello": "公式 Trello API。trello.com/power-ups/admin で Power-Up を作ってキーを取得し、トークンを生成して、1行で貼り付けてください：OAuth oauth_consumer_key=\"YOUR_KEY\", oauth_token=\"YOUR_TOKEN\"。カードの作成や移動は確認します。",
   "apiCard.token": "API トークンを貼り付け",
   "apiCard.never": "呼び出せるのはこのエンドポイントだけです。ボットがトークンを見ることはありません。",
