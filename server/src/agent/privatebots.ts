@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
 import { audit, bots, users, type BotRecord, type UserRecord } from "../store.js";
+import { refusalText } from "../apierrors.js";
 
 /**
  * Platform item 4 — « Bot privé »: a bot the owner keeps to themselves (a diary, the accounts, health…).
@@ -53,7 +54,7 @@ export function registerPrivateBotRoutes(api: Hono<any>) {
     const { user, bot } = own(c);
     if (!bot) return c.json({ error: tr(user.locale, "That bot does not exist.") }, 404);
     const b = await c.req.json().catch(() => ({})) as { on?: unknown };
-    if (typeof b.on !== "boolean") return c.json({ error: "on must be true or false." }, 400);
+    if (typeof b.on !== "boolean") return c.json({ error: refusalText(c, "on must be true or false.") }, 400);
     const on = setPrivateBot(bot, b.on);
     if (on) for (const room of bots.list(user.id).filter((r) => r.kind === "room" && r.memberIds.includes(bot.id))) bots.patch(room.id, { memberIds: room.memberIds.filter((id) => id !== bot.id) });
     audit(user.id, "account", `${bot.name}: private bot ${on ? "on (taken out of its group chats)" : "off"}`, bot.id);

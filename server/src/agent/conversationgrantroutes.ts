@@ -3,6 +3,7 @@ import { approvals, type UserRecord } from "../store.js";
 import { conversationGrants } from "./conversationgrants.js";
 import { decideApproval } from "./loop.js";
 import type { FloorPass } from "../floorrule.js";
+import { refusalText } from "../apierrors.js";
 
 /**
  * « Autoriser pour cette conversation » (conversationgrants.ts), the owner's side. Behind the session like every /api
@@ -19,7 +20,7 @@ type Env = { Variables: { user: UserRecord } };
 export function registerConversationGrantRoutes(api: Hono<Env>) {
   api.get("/conversation-grants", (c) => c.json({ grants: conversationGrants.list(c.get("user").id) }));
   api.delete("/conversation-grants/:grantId", (c) => {
-    if (!conversationGrants.revoke(c.get("user").id, c.req.param("grantId"))) return c.json({ error: "That permission no longer exists." }, 404);
+    if (!conversationGrants.revoke(c.get("user").id, c.req.param("grantId"))) return c.json({ error: refusalText(c, "That permission no longer exists.") }, 404);
     return c.json({ ok: true });
   });
 }

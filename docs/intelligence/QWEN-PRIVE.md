@@ -48,7 +48,7 @@ la passerelle :
 - **Consigne du bot** : son prompt système est transmis comme `instructions` de l'application. L'orchestrateur le place
   après ses propres règles, sans jamais les remplacer.
 - **Réflexion légère → FAST, réflexion poussée → THINK**, en flux ; arrêter le tour ferme le flux, ce qui annule la mission.
-- Ce qui ne change pas : qui peut l'utiliser, le coût de 0 €, l'absence d'outils et d'images pour ce modèle, le repli
+- Ce qui ne change pas : qui peut l'utiliser, le coût de 0 €, les outils en protocole texte (ci-dessous), l'absence d'images,, le repli
   immédiat sur le modèle de secours.
 - Des réglages de l'orchestrateur invalides ne retombent jamais en silence sur la passerelle directe : le modèle est
   alors indiqué comme indisponible.
@@ -67,7 +67,7 @@ Dans le choix du cerveau d'un bot et dans les listes de modèles, l'entrée **«
 
 | État | Ce qui est affiché |
 |---|---|
-| Prêt | « 0 € par message · sur ton propre serveur · réponses en texte, sans outils » |
+| Prêt | « 0 € par message · sur ton propre serveur » |
 | Occupé | « Occupé par une autre réponse : ton message attendra son tour. » (choix possible) |
 | Ne répond pas | « Indisponible : le serveur Qwen ne répond pas. Tes bots utilisent leur modèle de secours en attendant. » (grisé) |
 | Trouvé, clé absente | « Indisponible : … Renseigne QWEN_GATEWAY_TOKEN … » (grisé) |
@@ -83,7 +83,8 @@ L'état est vérifié au plus toutes les 20 s, en 4 s au maximum. Rien n'est aff
 
 ## Limites assumées
 
-- **Texte seulement.** La passerelle refuse les outils et les images. Les outils du bot ne sont pas proposés au modèle et une phrase le lui dit. Les images sont remplacées par une mention, et les appels et résultats d'outils précédents par un court texte.
+- **Outils en protocole texte.** La passerelle et l'orchestrateur refusent les outils natifs (champ `tools`, rôle `tool`) : ils n'acceptent que des messages texte. Les outils du bot sont donc déclarés en JSON dans le prompt système (`server/src/qwen-tools.ts`, même jeu central + catalogue `tool_search` que les fournisseurs compatibles OpenAI), le modèle appelle avec des blocs `<tool_call>{"name": …, "arguments": {…}}</tool_call>` en fin de réponse, et le résultat lui revient en message `<tool_response>`. La boucle d'agent juge et exécute chaque appel comme pour les autres modèles (autorisations, approbations, validation des arguments). Un bloc cité en exemple, illisible ou coupé par la limite de sortie n'est jamais exécuté ; le protocole brut n'apparaît pas dans le chat. Limite assumée : rien ne force le modèle à appeler un outil ni à écrire un JSON parfait — un modèle qui ignore le protocole répond en texte, comme avant. Les images restent remplacées par une mention.
+- **Outils natifs (à faire, dépôt contabo).** Le vrai `tool_calls` compatible OpenAI demande, côté passerelle (`gateway/server.py`) : accepter `tools`/`tool_choice` bornés, les messages `assistant.tool_calls` et le rôle `tool`, relayer les deltas `tool_calls` en flux ; côté moteur llama.cpp : gabarit de chat avec outils (`--jinja`) vérifié par modèle servi ; côté orchestrateur : transmettre les outils dans la mission et remonter les appels. Sklubot sait déjà émettre et lire ce format (`server/src/llm/openai-compat.ts`) : le jour où la passerelle l'accepte, le protocole texte pourra être retiré.
 - **Petit contexte.** L'historique est coupé pour tenir dans 8 192 jetons : on garde l'instruction du bot (début) et les messages les plus récents. Le résumé automatique de Sklubot n'est pas déclenché, car il compte les outils et résumerait à chaque tour sur ce CPU.
 - **Réflexion.** Elle est activée pour un effort « élevé » ou plus ; sinon on utilise le mode rapide (`enable_thinking: false`). Elle compte dans les 2 048 jetons.
 - **Contrôle de santé.** Il lit la liste authentifiée des modèles, sans générer de réponse.

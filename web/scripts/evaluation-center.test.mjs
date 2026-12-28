@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { pageAudit } from "./a11y-rules.mjs";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = join(root, "..");
@@ -16,7 +16,7 @@ let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* Optional locally; required by the CI browser gate. */ }
 
 test("imported real failure: honest costs, safe evidence, reset, comparison and responsive access", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async (context) => {
   // The committed report is a real failed execution, not a synthetic success or a provider benchmark.
   const recorded = JSON.parse(await readFile(reportPath, "utf8"));

@@ -53,11 +53,14 @@ export const EQUIVALENT_RATES: Readonly<Record<string, EquivalentRate>> = {
 /** A subscription tool's model, by name, to the official API model it stands for (usage.ts BUILTIN). */
 function subscriptionBasis(model: string): { id: string; exact: boolean } | null {
   const name = model.slice(model.indexOf(":") + 1).toLowerCase();
+  // An exact model id the tool reported keeps its own price (claude-opus-5-5 is not approximated by 5.6).
+  const exact = builtinPrice(name);
+  if (exact && ((model.startsWith("claude-code:") && exact.provider === "anthropic") || (model.startsWith("codex:") && exact.provider === "openai"))) return { id: name, exact: true };
   if (model.startsWith("claude-code:")) {
-    for (const [word, id] of [["fable", "claude-fable-5-2"], ["opus", "claude-opus-5-5"], ["haiku", "claude-haiku-5-5"], ["sonnet", "claude-sonnet-5-5"]] as const) {
+    for (const [word, id] of [["fable", "claude-fable-5-2"], ["opus", "claude-opus-5-6"], ["haiku", "claude-haiku-5-5"], ["sonnet", "claude-sonnet-5-6"]] as const) {
       if (name.includes(word)) return { id, exact: name === id };
     }
-    return { id: "claude-sonnet-5-5", exact: false }; // the tool's default model
+    return { id: "claude-sonnet-5-6", exact: false }; // the tool's default model (same price as 5.5)
   }
   if (model.startsWith("codex:")) {
     for (const [word, id] of [["nano", "gpt-5-nano"], ["mini", "gpt-5-mini"]] as const) if (name.includes(word)) return { id, exact: name === id };
@@ -92,12 +95,12 @@ export function equivalentRate(model: string): EquivalentRate | null {
   const sub = subscriptionBasis(model);
   if (sub) {
     const b = builtinPrice(sub.id);
-    return b ? { basis: sub.id, prices: b.prices, source: "built-in official price (usage.ts)", checkedOn: "2026-11-16", approximate: !sub.exact } : null;
+    return b ? { basis: sub.id, prices: b.prices, source: "built-in official price (usage.ts)", checkedOn: "2026-12-28", approximate: !sub.exact } : null;
   }
   // "vendor/model:free" (OpenRouter's free variant) is the same model as its paid listing.
   const id = model.replace(/:free$/, "");
   const b = builtinPrice(id);
-  if (b) return { basis: id, prices: b.prices, source: "built-in official price (usage.ts)", checkedOn: "2026-11-16", approximate: false };
+  if (b) return { basis: id, prices: b.prices, source: "built-in official price (usage.ts)", checkedOn: "2026-12-28", approximate: false };
   const ref = PUBLIC_MODEL_RATES.find((r) => r.model === id && r.input + r.output > 0);
   if (ref) return { basis: `${ref.model} (${ref.provider})`, prices: [ref.input, ref.output, ref.cached ?? ref.input], source: ref.source, checkedOn: PUBLIC_MODEL_RATES_DATE, approximate: false };
   const or = cachedOpenRouterPrice(id);

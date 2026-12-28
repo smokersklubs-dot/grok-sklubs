@@ -16,7 +16,7 @@ import { ModelHealthBanner } from "./ModelHealth";
 import { WorkContext } from "./WorkContext";
 import { Icon } from "./Icon";
 import { Transcript } from "./Transcript"; import { SideChatMenuItem } from "./SideChat"; import { EngineWarmupLine } from "./EngineWarmup"; import { SelfCheckHost, SelfCheckMenuItem } from "./BotSelfCheck"; import { PassageBar } from "./PassageComment"; import { ExportMenuItems } from "./ChatExport";
-import { TaskLanes } from "./TaskLanes"; import { InboxHeadButton } from "./InboxView";
+import { TaskLanes } from "./TaskLanes"; import { InboxHeadButton } from "./inboxShared";
 import { FindBar } from "./FindBar";
 import { FilePreviewPanel } from "./SpendSkillsFiles";
 import { PausedBadge, resumeWidest, setPaused } from "./Pause";
@@ -165,7 +165,7 @@ export function ChatView() {
             </button>
           )}
           {wallpaper.available && <IconButton icon="image" label={wallpaper.labels[0]} className="chat-wallpaper-btn" active={wallpaper.value.kind !== "none"} onClick={wallpaper.show} />}
-          <IconButton icon="command" label={t("palette.open")} title={`${t("palette.open")} (${modKey}K)`} onClick={() => openModal({ kind: "search" })} />
+          <IconButton icon="command" label={t("palette.open")} title={`${t("palette.open")} (${modKey}K)`} className="chat-palette-btn" onClick={() => openModal({ kind: "search" })} />
           {!detailsOpen && <IconButton icon="panel" label={t("chat.showDetails")} onClick={() => toggleDetails(true)} />}
         </span>
       </header>

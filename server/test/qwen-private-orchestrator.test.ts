@@ -20,7 +20,7 @@ const { ProviderError } = await import("../src/llm/index.js");
 
 const KEY = "orchestrator-client-fixture-key-not-real";
 const JOB = "b".repeat(32);
-type Mode = "ok" | "busy" | "budget" | "failed" | "deny" | "slow";
+type Mode = "ok" | "busy" | "budget" | "failed" | "deny" | "slow" | "tool";
 type Fake = { server: Server; port: number; jobs: Record<string, any>[]; streams: string[]; closed: () => number };
 
 async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
@@ -50,10 +50,10 @@ async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
         if (mode === "slow") { for (let i = 0; i < 100 && !res.destroyed; i++) { send("delta", { text: "mot " }); await new Promise((r) => setTimeout(r, 30)); } return; }
         send("phase", { stage: "answer", thinking: true });
         send("thinking", { text: "Je réfléchis" });
-        send("delta", { text: "Bonjour " });
-        send("delta", { text: "!" });
+        if (mode === "tool") send("delta", { text: '<tool_call>{"name":"web_search","arguments":{"query":"carton"}}</tool_call>' });
+        else { send("delta", { text: "Bonjour " }); send("delta", { text: "!" }); }
         if (mode === "failed") send("done", { id: JOB, status: "failed", error: "budget_exhausted", result: null, metrics: { tokens: 5 } });
-        else send("done", { id: JOB, status: "succeeded", result: { answer: "Bonjour !", truncated: false }, metrics: { tokens: 21, engine_seconds: 4, seconds: 5 } });
+        else send("done", { id: JOB, status: "succeeded", result: { answer: mode === "tool" ? '<tool_call>{"name":"web_search","arguments":{"query":"carton"}}</tool_call>' : "Bonjour !", truncated: false }, metrics: { tokens: 21, engine_seconds: 4, seconds: 5 } });
         res.end();
         return;
       }
@@ -117,7 +117,8 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     assert.equal(res.model, "qwen4-35b-a3b");
     assert.ok(job.max_tokens >= 64 && job.max_tokens <= 32768);
     assert.match(job.instructions, /^Tu es Grok, un bot de démonstration\./);
-    assert.match(job.instructions, /no tools/);
+    assert.match(job.instructions, /# Tools/);
+    assert.match(job.instructions, /"name":"web_search"/);
     assert.deepEqual(job.history, [{ role: "user", content: "Je m'appelle Camille." }, { role: "assistant", content: "Enchanté Camille." }]);
     assert.deepEqual(o.streams, [`/v1/jobs/${JOB}/stream?cancel_on_disconnect=1`]);
     // A light effort is FAST (no reasoning).
@@ -218,3 +219,22 @@ test("invalid orchestrator settings never fall back silently to the direct gatew
 
 
 test("MA03: background agent inference is sent as background to the same orchestrator",async()=>{const o=await fakeOrchestrator();try{via(o.port);const input={model:"qwen4-35b-a3b",system:"",effort:"low" as const,tools:[],messages:[{role:"user" as const,content:[{type:"text" as const,text:"synthetic task"}]}]};await qp.qwenProvider.runTurn({...input,executionPriority:"background"});await qp.qwenProvider.runTurn({...input,executionPriority:"interactive"});assert.deepEqual(o.jobs.map(j=>j.priority),["background","interactive"]);assert.equal(o.jobs.length,2);}finally{stop(o);}});
+
+test("tools through the orchestrator: declared in the instructions, a <tool_call> answer becomes a tool_use block", async () => {
+  const o = await fakeOrchestrator("tool");
+  try {
+    via(o.port);
+    const streamed: string[] = [];
+    const res = await qp.qwenProvider.runTurn({
+      model: "qwen4-35b-a3b", system: "Tu es un bot.", effort: "low", onText: (d) => streamed.push(d),
+      tools: [{ name: "web_search", description: "Search.", inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } }],
+      messages: [{ role: "user", content: [{ type: "text", text: "Cherche carton." }] }],
+    });
+    assert.equal(res.stopReason, "tool_use");
+    assert.equal(res.content.length, 1);
+    assert.equal((res.content[0] as { name: string }).name, "web_search");
+    assert.deepEqual((res.content[0] as { input: unknown }).input, { query: "carton" });
+    assert.equal(streamed.join(""), "", "the raw protocol never reaches the chat");
+    assert.match(o.jobs[0].instructions, /# Tools/);
+  } finally { stop(o); }
+});

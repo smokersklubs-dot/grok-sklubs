@@ -62,6 +62,7 @@ import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.j
 import { apkRedirect } from "./apkdownload.js";
 import { forgetStoredCvc } from "./agent/payments.js";
 import { registerCompanionAnimRoute } from "./companions-r2.js";
+import { refusalText } from "./apierrors.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
@@ -84,7 +85,7 @@ import { scoreWorker } from "./scoreworker.js";
 import { openRouterCatalog } from "./openrouter.js";
 app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
-app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
+app.all("/api/*", (c) => c.json({ error: refusalText(c, "No such endpoint.") }, 404));
 
 registerWebBotAuthDirectory(app);
 app.route("/", site);

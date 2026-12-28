@@ -5,7 +5,7 @@ import { useAnnouncements } from "../lib/announcements";
 import { DEFAULT_VIEW, DESTINATION_ICON, DESTINATION_OF, DESTINATIONS, PHONE_BAR, PHONE_MORE, PRODUCTION, tabsFor, type Destination, type View } from "../lib/destinations";
 import { initials } from "../lib/format";
 import { setPaused } from "./Pause";
-import { useInbox } from "./InboxView";
+import { useInbox } from "./inboxShared";
 import { Icon } from "./Icon";
 import { IconButton, Modal, modKey } from "./ui";
 import { NOTHING_OPEN } from "../lib/destinations";

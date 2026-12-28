@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = "/subscription-payments-test.mjs";
@@ -30,7 +30,7 @@ const key = (method, path, owner = "account-a") => `${owner} ${method} ${path}`;
 
 // Render the shipped components and API helper. All API/provider replies are synthetic; checkout URLs stay on this page.
 test("subscription payments preserve consent, account isolation and hosted recovery in Chromium", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 180_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 180_000,
 }, async (context) => {
   const { createServer } = await import("vite");
   const cacheDir = await mkdtemp(join(tmpdir(), "sklubot-subscriptions-vite-"));

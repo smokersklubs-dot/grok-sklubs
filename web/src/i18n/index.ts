@@ -2,19 +2,19 @@
  * A tiny i18n layer: dictionaries, a `t()` lookup with `{name}` placeholders, plural forms, and a `useT()` hook that
  * re-renders its component when the language changes.
  *
- * Languages come from server/src/clientshared/locales.ts (one list for the server, web and mobile). French and English
- * are in the main bundle; every other language is its own file (`./es.ts`, …) loaded on demand, so the app does not
- * grow with each language. A text missing in a language falls back to English, never to the raw key.
+ * Languages come from server/src/clientshared/locales.ts (one list for the server, web and mobile). Every language,
+ * French and English included, is its own file (`./fr.ts`, `./es.ts`, …) loaded on demand: the first load carries
+ * only the language shown (plus English as the fallback of a partial language), never two full dictionaries.
+ * A text missing in a language falls back to English, never to the raw key.
  * How to add a language: docs/LANGUES.md.
  */
 import { useSyncExternalStore } from "react";
 import { LOCALE_INTL, LOCALE_LABELS, isLocale as isKnownLocale, localeFromTag, textDir, type Locale } from "../../../server/src/clientshared/locales";
-import { en, type Dict } from "./en";
-import { fr } from "./fr";
+import type { Dict } from "./en"; // type only: the English texts themselves load on demand, like every language
 import { fill, setLookup } from "./lookup";
 
 export type { Locale };
-export type Key = keyof typeof en;
+export type Key = keyof Dict;
 export type Vars = Record<string, string | number>;
 /** Keys that come in `_one` / `_other` pairs, without the suffix. */
 export type PluralKey = { [K in Key]: K extends `${infer Base}_one` ? Base : never }[Key];
@@ -30,10 +30,12 @@ export type PartialDict = Partial<Dict> & ExtraPlurals;
 export type ExtraPlurals = Partial<Record<`${PluralKey}_${"zero" | "two" | "few" | "many"}`, string>>;
 
 /**
- * The languages loaded on demand: register a new dictionary here (one line), see docs/LANGUES.md.
- * Each loader is a separate chunk in the production build (npm run check:bundle -w web checks it).
+ * Every language loaded on demand, French and English included: register a new dictionary here (one line),
+ * see docs/LANGUES.md. Each loader is a separate chunk in the production build (npm run check:bundle -w web checks it).
  */
 const LOADERS: Partial<Record<Locale, () => Promise<LangModule>>> = {
+  fr: () => import("./fr").then((m) => ({ dict: m.fr })),
+  en: () => import("./en").then((m) => ({ dict: m.en })),
   es: () => import("./es").then((m) => ({ dict: m.es, side: m.side })),
   de: () => import("./de").then((m) => ({ dict: m.de, side: m.side })),
   it: () => import("./it").then((m) => ({ dict: m.it, side: m.side })),
@@ -49,12 +51,12 @@ interface LangModule { dict: PartialDict; side?: SideTexts }
 /** Per table name (web/src/i18n/sides.ts), the table's texts in one language. */
 export type SideTexts = Record<string, Record<string, string>>;
 
-const DICTS: Partial<Record<Locale, PartialDict>> = { en, fr };
+const DICTS: Partial<Record<Locale, PartialDict>> = {};
 const SIDES: Partial<Record<Locale, SideTexts>> = {};
 
-/** The languages offered in the pickers: French, English and every language with a dictionary. */
+/** The languages offered in the pickers: every language with a dictionary. */
 export const LOCALES: { id: Locale; label: string }[] = (Object.keys(LOCALE_LABELS) as Locale[])
-  .filter((id) => id === "fr" || id === "en" || LOADERS[id])
+  .filter((id) => LOADERS[id])
   .map((id) => ({ id, label: LOCALE_LABELS[id] }));
 const STORAGE_KEY = "sklubot.locale";
 
@@ -91,18 +93,32 @@ function markDocument(locale: Locale): void {
 }
 markDocument(current);
 
-/** Loads a language's dictionary once (French and English are always there). Never throws: on failure, English shows. */
-function load(locale: Locale): Promise<void> {
+const LOADING = new Map<Locale, Promise<void>>();
+/** Loads one language's dictionary once. Never throws: on failure, the English fallback (or the key) shows. */
+function loadOne(locale: Locale): Promise<void> {
   if (DICTS[locale] || !LOADERS[locale]) return Promise.resolve();
-  return LOADERS[locale]!().then(
-    (m) => {
-      DICTS[locale] = m.dict;
-      SIDES[locale] = m.side ?? {};
-      // Already showing this language (in English while it loaded): redraw with its texts.
-      if (locale === current) { version++; BOUND.clear(); for (const fn of listeners) fn(); }
-    },
-    () => undefined,
-  );
+  let pending = LOADING.get(locale);
+  if (!pending) {
+    pending = LOADERS[locale]!().then(
+      (m) => {
+        DICTS[locale] = m.dict;
+        SIDES[locale] = m.side ?? {};
+        // Already showing this language (in the fallback while it loaded): redraw with its texts.
+        if (locale === current) { version++; BOUND.clear(); for (const fn of listeners) fn(); }
+      },
+      () => undefined,
+    );
+    LOADING.set(locale, pending);
+  }
+  return pending;
+}
+
+/**
+ * Loads a language ready to show: French and English are complete, so they load alone; every other language also
+ * loads English, its key-by-key fallback. Never throws.
+ */
+function load(locale: Locale): Promise<void> {
+  return locale === "fr" || locale === "en" ? loadOne(locale) : Promise.all([loadOne(locale), loadOne("en")]).then(() => undefined);
 }
 
 /** Resolves once the starting language's texts are loaded (main.tsx waits for it before the first render). */
@@ -135,7 +151,7 @@ function subscribe(fn: () => void): () => void {
 }
 
 function translate(locale: Locale, key: Key, vars?: Vars): string {
-  const text = DICTS[locale]?.[key] ?? en[key] ?? key;
+  const text = DICTS[locale]?.[key] ?? DICTS.en?.[key] ?? key;
   // A text missing in this language is English: its plural forms follow English rules.
   return fill(text, vars, DICTS[locale]?.[key] !== undefined ? locale : "en");
 }
@@ -144,7 +160,8 @@ function translate(locale: Locale, key: Key, vars?: Vars): string {
 export function t(key: Key, vars?: Vars): string {
   return translate(current, key, vars);
 }
-setLookup((key, vars) => (key in en ? translate(current, key as Key, vars) : undefined));
+// Known key = present in the shown language or in the English fallback; before either loads, the caller's English shows.
+setLookup((key, vars) => (DICTS[current]?.[key as Key] !== undefined || DICTS.en?.[key as Key] !== undefined ? translate(current, key as Key, vars) : undefined));
 
 const rules = new Map<Locale, Intl.PluralRules>();
 /**

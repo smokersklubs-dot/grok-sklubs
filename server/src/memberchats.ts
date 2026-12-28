@@ -3,6 +3,7 @@ import { q } from "./db.js";
 import { tr } from "./i18n.js";
 import type { Live, Row, ServerEvent } from "./shared.js";
 import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Platform item 9 (EQU07) — « Conversations privées » with a bot shared to a workspace.
@@ -105,7 +106,7 @@ export function registerMemberChatRoutes(api: Hono<any>) {
     const { user, bot } = own(c);
     if (!bot) return c.json({ error: tr(user.locale, "That bot does not exist.") }, 404);
     const b = await c.req.json().catch(() => ({})) as { mode?: unknown };
-    if (b.mode !== "private" && b.mode !== "shared") return c.json({ error: "mode must be private or shared." }, 400);
+    if (b.mode !== "private" && b.mode !== "shared") return c.json({ error: refusalText(c, "mode must be private or shared.") }, 400);
     q.run("INSERT INTO member_chat_mode (bot_id, mode) VALUES (?, ?) ON CONFLICT(bot_id) DO UPDATE SET mode = excluded.mode", bot.id, b.mode);
     audit(user.id, "account", `${bot.name}: conversations of the workspace ${b.mode === "private" ? "private per person" : "shared by everyone"}`, bot.id);
     return c.json({ mode: memberChatMode(bot.id) });

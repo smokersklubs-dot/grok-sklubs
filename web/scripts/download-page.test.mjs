@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 import { allFiles, filesFor, installFor, mbOf } from "../src/lib/downloads.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,7 +67,7 @@ test("public pages never keep a section invisible until it scrolls into view", (
 let chromium = null;
 try { ({ chromium } = await import("playwright")); } catch { /* not installed */ }
 
-test("the page in a browser: every system, real links, honest gaps, no sideways scroll at 390 px", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 180_000 }, async () => {
+test("the page in a browser: every system, real links, honest gaps, no sideways scroll at 390 px", { skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 180_000 }, async () => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
   await server.listen();

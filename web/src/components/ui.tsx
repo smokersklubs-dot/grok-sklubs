@@ -390,13 +390,16 @@ export function Loading({ label }: { label?: string }) {
   );
 }
 
-export function ErrorNote({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
+export function ErrorNote({ children, onDismiss, onRetry }: { children: ReactNode; onDismiss?: () => void; onRetry?: () => void }) {
   const t = useT();
   if (!children) return null;
   return (
     <div className="error-note" role="alert">
       <Icon name="alert" size={16} />
       <span>{children}</span>
+      {onRetry && (
+        <button type="button" className="btn btn-small" onClick={onRetry}>{t("common.retry")}</button>
+      )}
       {onDismiss && (
         <button type="button" className="error-note-x" aria-label={t("common.dismiss")} onClick={onDismiss}>
           <Icon name="close" size={14} />

@@ -27,13 +27,14 @@ import { metricsAllowed, prometheusText, usageMetrics } from "./metrics.js";
 import { pollText, polls } from "./polls.js";
 import { body, fail } from "./routeinput.js";
 import type { BotRecord, UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 const iconHits = new Map<string, number[]>();
 const previewHits = new Map<string, number[]>();
 
 export function registerMetricsRoute(api: Hono<any>) {
   api.get("/metrics", (c) => {
-    if (!metricsAllowed(c.req.header("authorization"))) return c.json({ error: "Metrics are off, or the token is wrong." }, 401);
+    if (!metricsAllowed(c.req.header("authorization"))) return c.json({ error: refusalText(c, "Metrics are off, or the token is wrong.") }, 401);
     return c.body(prometheusText(usageMetrics(null)), 200, { "content-type": "text/plain; version=0.0.4; charset=utf-8", "cache-control": "no-store" });
   });
 }

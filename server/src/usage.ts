@@ -72,15 +72,25 @@ interface BuiltinPrice {
 
 /**
  * Built-in prices of the models the server's own keys (.env: ANTHROPIC_API_KEY, XAI_API_KEY, OPENAI_API_KEY) are set
- * up for (llm/index.ts, llm/anthropic.ts). Taken ONLY from the providers' official pricing pages, read on 2026-11-16:
- *  - Anthropic — https://platform.claude.com/docs/en/about-claude/pricing ("Model pricing" table: base input, cache hits
- *    and refreshes, output). Claude Haiku 5.5 has a second tier for prompts over 100,000 tokens (same table).
+ * up for (llm/index.ts, llm/anthropic.ts), plus the other text models those providers list and the code names
+ * (llm/xai.ts: grok-4.6/4.5/4.3/4.20) and their current successors, so switching XAI_MODELS / OPENAI_MODELS to one
+ * of them never falls back to "unknown". Taken ONLY from the providers' official pricing pages, first read
+ * 2026-11-16 and re-read 2026-12-28 (every price below unchanged at the re-read, except the additions):
+ *  - Anthropic — https://platform.claude.com/docs/en/about-claude/pricing ("Model pricing" table: base input, cache
+ *    hits and refreshes, output). Claude Opus 5.6 and Sonnet 5.6 (2026-12-21) carry the 5.5 prices; Claude Haiku 5.5
+ *    has a second tier for prompts over 100,000 tokens (same table).
  *    Not modelled: cache writes (1.25x / 2x input), batch, fast mode, US-only inference (1.1x) — Sklubot uses none of them.
- *  - xAI — https://docs.x.ai/docs/models (grok-4.7: input $2.00, cached input $0.50, output $6.00; prompts of 200k tokens
- *    or more: $4.00 / $1.00 / $12.00 for all tokens of the request). Region us-east-1/us-west-2; us-central-1 is listed
+ *  - xAI — https://docs.x.ai/docs/models (grok-4.7 and grok-4.6: input $2.00, cached input $0.50, output $6.00;
+ *    grok-4.5: $2.00 / $0.30 / $6.00; grok-4.3 and the grok-4.20-0309 variants: $1.25 / $0.20 / $2.50; prompts of
+ *    200k tokens or more: double for all tokens of the request). Region us-east-1/us-west-2; us-central-1 is listed
  *    10% higher on the same page — set the price in Settings → Models if your key bills there.
- *  - OpenAI — https://developers.openai.com/api/docs/pricing (Standard tier, text tokens: gpt-5 $1.25 / cached $0.125 /
- *    output $10.00; gpt-5-mini $0.25 / $0.025 / $2.00; gpt-5-nano $0.05 / $0.005 / $0.40).
+ *  - OpenAI — https://developers.openai.com/api/docs/pricing (Standard tier, text tokens). Current line, prompts up
+ *    to 272,000 tokens (over: input and cached double, output x1.5, for the whole request): gpt-6.3-astra
+ *    $8.00 / cached $0.40 / output $40.00; gpt-6.2-sol $2.00 / $0.10 / $10.00; gpt-6.1-terra $1.00 / $0.05 / $5.00;
+ *    gpt-6-luna $0.10 / $0.01 / $0.50. The gpt-5 family (gpt-5 $1.25 / $0.125 / $10.00; gpt-5-mini $0.25 / $0.025 /
+ *    $2.00; gpt-5-nano $0.05 / $0.005 / $0.40) was retired on 2026-12-11 and is no longer on that page: its last
+ *    published prices stay here so old usage lines and a still-configured OPENAI_MODELS keep counting, but a new
+ *    setup should name a gpt-6 model. Cache writes (1.25x / 2.5x input) are not modelled, as for Anthropic.
  * A model not listed here (another XAI_MODELS / OPENAI_MODELS entry, a model of another OpenAI-compatible service) has
  * NO built-in price: it is "unknown" until the instance owner sets one (model_prices). Nothing is guessed.
  * A built-in price only applies while its provider's address is the official one (an OPENAI_BASE_URL pointing to another
@@ -88,10 +98,22 @@ interface BuiltinPrice {
  */
 const BUILTIN: Record<string, BuiltinPrice> = {
   "claude-fable-5-2": { provider: "anthropic", prices: [8, 40, 0.2] },
+  "claude-opus-5-6": { provider: "anthropic", prices: [4, 20, 0.2] },
   "claude-opus-5-5": { provider: "anthropic", prices: [4, 20, 0.2] },
+  "claude-sonnet-5-6": { provider: "anthropic", prices: [2, 10, 0.1] },
   "claude-sonnet-5-5": { provider: "anthropic", prices: [2, 10, 0.1] },
   "claude-haiku-5-5": { provider: "anthropic", prices: [0.1, 0.5, 0.01], over: { atPrompt: 100_001, prices: [0.5, 2.5, 0.05] } },
   "grok-4.7": { provider: "xai", prices: [2, 6, 0.5], over: { atPrompt: 200_000, prices: [4, 12, 1] } },
+  "grok-4.6": { provider: "xai", prices: [2, 6, 0.5], over: { atPrompt: 200_000, prices: [4, 12, 1] } },
+  "grok-4.5": { provider: "xai", prices: [2, 6, 0.3], over: { atPrompt: 200_000, prices: [4, 12, 0.6] } },
+  "grok-4.3": { provider: "xai", prices: [1.25, 2.5, 0.2], over: { atPrompt: 200_000, prices: [2.5, 5, 0.4] } },
+  "grok-4.20-0309-reasoning": { provider: "xai", prices: [1.25, 2.5, 0.2], over: { atPrompt: 200_000, prices: [2.5, 5, 0.4] } },
+  "grok-4.20-0309-non-reasoning": { provider: "xai", prices: [1.25, 2.5, 0.2], over: { atPrompt: 200_000, prices: [2.5, 5, 0.4] } },
+  "grok-4.20-multi-agent-0309": { provider: "xai", prices: [1.25, 2.5, 0.2], over: { atPrompt: 200_000, prices: [2.5, 5, 0.4] } },
+  "gpt-6.3-astra": { provider: "openai", prices: [8, 40, 0.4], over: { atPrompt: 272_001, prices: [16, 60, 0.8] } },
+  "gpt-6.2-sol": { provider: "openai", prices: [2, 10, 0.1], over: { atPrompt: 272_001, prices: [4, 15, 0.2] } },
+  "gpt-6.1-terra": { provider: "openai", prices: [1, 5, 0.05], over: { atPrompt: 272_001, prices: [2, 7.5, 0.1] } },
+  "gpt-6-luna": { provider: "openai", prices: [0.1, 0.5, 0.01], over: { atPrompt: 272_001, prices: [0.2, 0.75, 0.02] } },
   "gpt-5": { provider: "openai", prices: [1.25, 10, 0.125] },
   "gpt-5-mini": { provider: "openai", prices: [0.25, 2, 0.025] },
   "gpt-5-nano": { provider: "openai", prices: [0.05, 0.4, 0.005] },
@@ -100,7 +122,7 @@ export const PRICE_SOURCES = {
   anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
   xai: "https://docs.x.ai/docs/models",
   openai: "https://developers.openai.com/api/docs/pricing",
-  checkedOn: "2026-11-16",
+  checkedOn: "2026-12-28",
 } as const;
 /**
  * Magpie audit item 6: which built-in prices have an official machine-readable source (checked 2026-11-30).

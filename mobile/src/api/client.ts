@@ -41,6 +41,8 @@ export interface ClientOptions {
   /** Called when a request that needs a session gets a 401 (the session expired or was revoked). */
   onUnauthorized?: () => void;
   timeoutMs?: number;
+  /** The screen's language, read per request: the server answers refusals in it (X-Sklubot-Locale). */
+  locale?: () => string;
 }
 
 const enc = encodeURIComponent;
@@ -89,6 +91,7 @@ export class ApiClient {
   async request<T>(method: string, path: string, body?: unknown, extra?: { raw?: { body: Uint8Array | Blob; contentType: string; filename?: string }; timeoutMs?: number }): Promise<T> {
     const version = this.sessionVersion;
     const headers: Record<string, string> = { Accept: "application/json", ...this.authHeaders() };
+    const locale = this.opts.locale?.(); if (locale) headers["X-Sklubot-Locale"] = locale;
     let payload: unknown;
     if (extra?.raw) {
       payload = extra.raw.body;

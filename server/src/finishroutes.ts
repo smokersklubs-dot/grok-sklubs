@@ -4,6 +4,7 @@ import { globalRecap } from "./globalrecap.js";
 import { notesArchive } from "./notesarchive.js";
 import { fail } from "./routeinput.js";
 import { audit, bots, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * L161 (second half), after the session check:
@@ -18,7 +19,7 @@ import { audit, bots, type UserRecord } from "./store.js";
 export function registerFinishRoutes(api: Hono<any>) {
   const user = (c: Context) => c.get("user") as UserRecord;
   const themed = (fn: (c: Context) => unknown) => (c: Context) => {
-    try { return c.json(fn(c) as object); } catch (err) { if (err instanceof ThemeError) return c.json({ error: err.message }, err.status); throw err; }
+    try { return c.json(fn(c) as object); } catch (err) { if (err instanceof ThemeError) return c.json({ error: refusalText(c, err.message) }, err.status); throw err; }
   };
   api.get("/themes", themed((c) => themesView(user(c).id)));
   api.post("/themes/reset", themed((c) => applyTheme(user(c).id, null)));

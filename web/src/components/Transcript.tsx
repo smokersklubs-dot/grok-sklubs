@@ -27,6 +27,7 @@ import { RouteNoticeActions } from "./RoomRouting";
 import { ENGINE_BRAND } from "../lib/engines";
 import { ReportAction } from "./ReportMessage"; import { SourcePills } from "./SourcePills"; import { captureAnchor, restoreAnchor, type ScrollAnchor } from "../lib/scrollanchor";
 import { ReplyAction, useMessageEnhance } from "./ReplyAction"; import { SimplerAction } from "./PassageComment"; import { TurnDebugAction } from "./ChatExport"; import { stableMarkdown, useNewLineSeq, withNewLine } from "../lib/chatreading"; import { CopyMessage, MessageMore } from "./MessageMore"; import { LinkPreview } from "./ChatPlus"; import { TurnNoticeActions } from "./TurnCards"; import { requestSummary } from "../lib/requestSummary"; import { AudioAttachment } from "./AudioAttachment"; // L154
+import { eventFolds, noticeFolds } from "../lib/cleanchat"; import { useSimpleMode } from "../lib/simplemode"; import { useLongPressActions } from "../lib/longpress"; // conversation épurée
 
 type MessageBody = Extract<RowBody, { kind: "message" }>;
 type StepBody = Extract<RowBody, { kind: "step" }>;
@@ -372,6 +373,7 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
   const n = item.rows.length;
   const t = useT();
   const { mode } = useContext(RowContext);
+  const { actionsSeq, pressStart, pressEnd, pressMove } = useLongPressActions();
   return (
     <div className={`group ${item.mine ? "is-mine" : "is-theirs"}`}>
       {item.origin && <SenderLabel origin={item.origin} role={item.role} />}
@@ -379,7 +381,8 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
         const b = row.body as MessageBody;
         const pos = n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
         return (
-          <div key={row.seq} className={`msg is-${pos}${b.pinned ? " is-pinned" : ""}`} data-seq={row.seq}>
+          <div key={row.seq} className={`msg is-${pos}${b.pinned ? " is-pinned" : ""}${actionsSeq === row.seq ? " is-actions-open" : ""}`} data-seq={row.seq}
+            onPointerDown={pressStart(row.seq)} onPointerUp={pressEnd} onPointerLeave={pressEnd} onPointerCancel={pressEnd} onPointerMove={pressMove}>
             {b.attachments && b.attachments.length > 0 && <Attachments botId={row.botId} files={b.attachments} />}
             {b.deleted ? <p className="msg-deleted muted small">{t("c7.msg.deleted")}</p> : (b.text.trim() || b.streaming) && (
               <div className={`bubble ${b.streaming ? "is-streaming" : ""}`}>
@@ -437,6 +440,7 @@ const hasProblem = (rows: Row[]) => rows.some((r) => r.body.kind === "step" && (
 function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; waiting: boolean } }) {
   const [open, setOpen] = useState(false);
   const t = useT();
+  const simple = useSimpleMode((s) => s.simple);
   const problem = hasProblem(rows);
   const steps = rows.map((r) => r.body as StepBody);
   const last = steps[steps.length - 1];
@@ -459,7 +463,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
       <button type="button" className={`steps-toggle ${active?.waiting ? "steps-waiting" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
         <span>{tn("count.step", count)}</span>
-        {!open && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
+        {!open && !simple && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
         {active?.waiting && !open && <span className="dot-inline dot-waiting" title={t("thinking.waitingDot")} />}
         {problem && !open && !active?.waiting && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>
@@ -476,6 +480,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
 function WorkGroup({ item }: { item: Extract<Item, { t: "work" }> }) {
   const [open, setOpen] = useState(false);
   const t = useT();
+  const simple = useSimpleMode((s) => s.simple);
   const botId = item.rows[0].botId;
   // A search hit inside the folded rows opens the chip, so the message is on the page to scroll to.
   const jumpSeq = useStore((s) => (s.jump?.botId === botId ? s.jump.seq : null));
@@ -483,9 +488,10 @@ function WorkGroup({ item }: { item: Extract<Item, { t: "work" }> }) {
   const problem = hasProblem(item.rows);
   return (
     <div className="steps work">
-      <button type="button" className="steps-toggle work-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="steps-toggle work-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        title={simple ? t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) }) : undefined}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
-        <span>{t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) })}</span>
+        <span>{simple ? tn("count.step", item.steps) : t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) })}</span>
         {problem && !open && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>
       {open && (
@@ -520,7 +526,12 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const guest = useStore((s) => !!s.bots[botId]?.access);
+  const simple = useSimpleMode((s) => s.simple);
   const action = body.action;
+  // Épuré : notice résolue/info = ligne discrète ; actionnable = pilule et boutons (lib/cleanchat.ts).
+  if (simple && noticeFolds(body.tone, action)) {
+    return <div className="notice is-folded" data-seq={seq}><span>{body.text}</span></div>;
+  }
   return (
     <div className={`notice is-${body.tone} ${action ? "has-action" : ""}`} data-seq={seq}>
       <span>{body.text}</span>
@@ -605,6 +616,11 @@ function EventRow({ body, botName, botId, seq, canUndo }: { body: EventBody; bot
   const t = useT();
   const call = body.call;
   const lines = call?.transcript ?? [];
+  const simple = useSimpleMode((s) => s.simple);
+  // Épuré : événement système = ligne discrète, sans score ; appel/self-update/relais gardent leur ligne.
+  if (simple && eventFolds(body.event)) {
+    return <div className="event is-folded" data-seq={seq}><span>{body.text}</span></div>;
+  }
   if (body.event === "progress") {
     // An interim update the bot posted during long work: a light line, not its reply.
     return (

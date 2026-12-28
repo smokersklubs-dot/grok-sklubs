@@ -27,20 +27,24 @@ if (found.length) {
   console.error(`The dev gallery leaked into the production build:\n${found.join("\n")}\nKeep its import behind \`import.meta.env.DEV\` (web/src/main.tsx).`);
   process.exit(1);
 }
-// Each language other than French and English is loaded on demand (src/i18n/index.ts LOADERS): its texts must be in a
-// chunk of their own, never in the entry script, so the app does not grow with every language (docs/LANGUES.md).
+// Every language, French and English included, is loaded on demand (src/i18n/index.ts LOADERS): its texts must be in a
+// chunk of their own, never in the entry script, so the first load carries one language, not two (docs/LANGUES.md).
 const { readDict, ROOT } = await import("../../scripts/i18n/dicts.mjs");
 const indexHtml = readFileSync(join(dist, "index.html"), "utf8");
 const entryName = /<script[^>]+src="\/?assets\/([^"]+\.js)"/.exec(indexHtml)?.[1];
-const entry = entryName ? readFileSync(join(dist, "assets", entryName), "utf8") : "";
-const lazy = readdirSync(join(ROOT, "web/src/i18n")).map((f) => /^([a-z]{2})\.ts$/.exec(f)?.[1]).filter((l) => l && l !== "fr" && l !== "en");
-const others = new Set([...readDict("web/src/i18n/en.ts", /^en$/).map.values(), ...readDict("web/src/i18n/fr.ts", /^fr$/).map.values()]);
+// The whole first load (entry + modulepreload + stylesheets), not just the entry script: a dictionary grouped into a
+// preloaded shared chunk would still be downloaded by everyone.
+const firstLoad = [...new Set([...indexHtml.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]))];
+const firstText = firstLoad.map((f) => readFileSync(join(dist, f), "utf8")).join("\n");
+const lazy = readdirSync(join(ROOT, "web/src/i18n")).map((f) => /^([a-z]{2})\.ts$/.exec(f)?.[1]).filter(Boolean);
+const dicts = new Map(lazy.map((l) => [l, [...readDict(`web/src/i18n/${l}.ts`, new RegExp(`^${l}$`)).map.values()]]));
 const leaks = [];
 for (const lang of lazy) {
+  const others = new Set(lazy.filter((l) => l !== lang).flatMap((l) => dicts.get(l)));
   // A long text only this language has (JSON-escaped, as the bundler writes it, without the surrounding quotes).
-  const marker = [...readDict(`web/src/i18n/${lang}.ts`, new RegExp(`^${lang}$`)).map.values()].filter((v) => typeof v === "string" && !others.has(v) && /^[^"\\]{40,200}$/.test(v)).sort((a, b) => b.length - a.length)[0];
+  const marker = dicts.get(lang).filter((v) => typeof v === "string" && !others.has(v) && /^[^"\\]{40,200}$/.test(v)).sort((a, b) => b.length - a.length)[0];
   if (!marker) continue;
-  if (entry.includes(marker)) leaks.push(`${lang}: its texts are in the entry script ${entryName}`);
+  if (firstText.includes(marker)) leaks.push(`${lang}: its texts are in the first load (${entryName} and its preloads)`);
   else if (!files.some((f) => readFileSync(f, "utf8").includes(marker))) leaks.push(`${lang}: its texts are in no chunk (is it registered in src/i18n/index.ts LOADERS?)`);
 }
 if (leaks.length) {
@@ -50,9 +54,9 @@ if (leaks.length) {
 // What every visitor downloads before the first real screen, on a phone too: the files index.html asks for itself. The
 // limit is just above today's weight: a big screen belongs in a lazy() import (web/src/App.tsx), not in this list. It is
 // lowered when the weight goes down.
-const ENTRY_LIMIT_KB = 1720;
+const ENTRY_LIMIT_KB = 760; // 689 KB measured 2026-12-28 after lazy studios/viewers/settings and on-demand fr/en (was 1636, limit 1720)
 const { gzipSync } = await import("node:zlib");
-const first = [...new Set([...indexHtml.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]))];
+const first = firstLoad;
 const weightKb = Math.round(first.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length, 0) / 1024);
 if (weightKb > ENTRY_LIMIT_KB) {
   console.error(`The first load weighs ${weightKb} KB compressed (${first.length} files), over its limit of ${ENTRY_LIMIT_KB} KB: load the new screen on demand, with lazy() (web/src/App.tsx).`);

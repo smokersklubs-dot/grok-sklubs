@@ -185,6 +185,9 @@
 .composer-action.is-end { background: var(--danger); color: var(--on-strong); }
 .composer-action.is-voice { background: var(--surface-3); color: var(--text); }
 .composer-action.is-voice:hover:not(:disabled) { background: var(--border-strong); }
+/* The message-length counter: only near the limit (messagelimit.ts), discreet; over it, the clear refusal line. */
+.composer-count { margin: 0; padding-inline: 14px; text-align: end; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.composer-count.is-over { color: var(--danger); font-weight: 550; }
 
 /* Voice call bar */
 .callbar { display: flex; flex-direction: column; gap: 8px; width: calc(100% - 40px); max-width: 760px; margin: 0 auto 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); flex: none; }

@@ -8,6 +8,7 @@ import { ask } from "./memory.js";
 import { automaticSkillWork, latestSkillWork, readSkillWork, skillLearningAllowed, skillRequestAllowed, skillThreadAllowed, type WorkSummary } from "./skillpassprivacy.js";
 import { memoryPrefs } from "./memoryprefs.js";
 import type { Trigger } from "./turn-request.js";
+import { refusalText } from "../apierrors.js";
 export type { WorkSummary } from "./skillpassprivacy.js";
 
 /**
@@ -87,7 +88,7 @@ export function latestWork(bot: BotRecord): WorkSummary | null {
 export function registerSkillPassRoutes(api: Hono<any>) {
   api.post("/bots/:id/skills/learn-now", async (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     if (!skillLearningAllowed(bot)) return c.json({ proposed: false, reason: "off" });
     const work = latestWork(bot);
     if (!work) return c.json({ proposed: false, reason: "small" });

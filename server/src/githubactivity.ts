@@ -4,6 +4,7 @@ import { githubActionsRead, githubAccounts } from "./connectors.js";
 import { q } from "./db.js";
 import { bots, rows } from "./store.js";
 import { submitApiMessage } from "./agent/loop.js";
+import { refusalText } from "./apierrors.js";
 
 interface Watch {
   repo: string;
@@ -56,14 +57,14 @@ export function registerGithubActivity(api: Hono<any>, throttle: (key: string, l
     if (!bot) return c.notFound();
     const b = await c.req.json().catch(() => null),
       repo = repositoryName(String(b?.repo ?? ""))?.toLowerCase();
-    if (!repo) return c.json({ error: "Dépôt GitHub invalide." }, 400);
+    if (!repo) return c.json({ error: refusalText(c, "Invalid GitHub repository.") }, 400);
     if (b.remove === true) {
       q.run("DELETE FROM github_watches WHERE bot=? AND repo=?", bot.id, repo);
       return c.json({ ok: true });
     }
     const connector = b.connector ?? null;
     if (connector !== null && !githubAccounts(user.id).some((a) => a.id === connector))
-      return c.json({ error: "Connexion GitHub introuvable." }, 400);
+      return c.json({ error: refusalText(c, "GitHub connection not found.") }, 400);
     throttle("github-watch:" + user.id, 30);
     try {
       await githubActionsRead(user.id, connector, repo, "runs?per_page=1");
@@ -71,7 +72,7 @@ export function registerGithubActivity(api: Hono<any>, throttle: (key: string, l
       return c.json({ error: (e as Error).message }, 422);
     }
     if (!watches(bot.id).some((w) => w.repo === repo) && watches(bot.id).length >= 5)
-      return c.json({ error: "Cinq dépôts maximum par bot." }, 400);
+      return c.json({ error: refusalText(c, "Five repositories at most per bot.") }, 400);
     q.run(
       "INSERT INTO github_watches(bot,repo,connector) VALUES(?,?,?) ON CONFLICT(bot,repo) DO UPDATE SET connector=excluded.connector",
       bot.id,
@@ -111,14 +112,14 @@ export function registerGithubActivity(api: Hono<any>, throttle: (key: string, l
     if (!bot) return c.notFound();
     const b = await c.req.json().catch(() => null),
       watch = watches(bot.id).find((w) => w.repo === b?.repo);
-    if (!watch || !positive(b?.run)) return c.json({ error: "Événement GitHub introuvable." }, 404);
+    if (!watch || !positive(b?.run)) return c.json({ error: refusalText(c, "GitHub event not found.") }, 404);
     throttle("github-explain:" + user.id, 25);
     try {
       const run = event(
         watch.repo,
         (await githubActionsRead(user.id, watch.connector, watch.repo, "runs/" + b.run)) as Run,
       );
-      if (!run || run.id !== b.run) return c.json({ error: "Ce test n’est plus en échec." }, 409);
+      if (!run || run.id !== b.run) return c.json({ error: refusalText(c, "This test is no longer failing.") }, 409);
       const key = [bot.id, bot.generation, watch.repo, run.id, run.attempt].join("/");
       const previous = () =>
         q.get<{ seq: number }>("SELECT seq FROM github_discussions WHERE source=?", key)?.seq;

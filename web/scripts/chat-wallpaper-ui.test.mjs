@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const playwright = await import("playwright").catch(() => null);
-const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !playwright && "Playwright is not installed");
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
 async function open(t, device) {
   const { createServer } = await import("vite");

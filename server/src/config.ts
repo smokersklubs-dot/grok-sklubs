@@ -153,9 +153,10 @@ export const config = {
   /**
    * Model calls by API (llm/timeouts.ts), cut on our side so a silent provider never holds a turn or a bot's queue.
    * MODEL_CONNECT_TIMEOUT_SEC: longest wait for the first byte of an answer. MODEL_IDLE_TIMEOUT_SEC: longest
-   * silence in the middle of a stream. MODEL_CALL_TIMEOUT_MIN: longest one call may last in all. Owner decision
-   * (2026-12-15): no default cut — a private CPU model may spend very long prefilling a full window; set a value
-   * to re-arm that one cut.
+   * silence in the middle of a stream. MODEL_CALL_TIMEOUT_MIN: longest one call may last in all. The defaults
+   * (180 s / 180 s / 30 min) match what the big assistants allow a single answer; the private Qwen models are
+   * exempt here (llm/timeouts.ts OWN_TIMEOUT_PROVIDERS) because a CPU model may spend very long prefilling a
+   * full window — they keep their own gateway limit instead.
    * 0 switches one off. A call cut this way is a passing error: tried again with backoff, then the backup model, then the
    * failure card (agent/reliability.ts, agent/failures.ts). Fractions are accepted (tests use small values).
    */

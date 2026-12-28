@@ -12,6 +12,8 @@ import "./styles/today.css";
 import "./styles/signature.css";
 import "./styles/xfield-unified.css";
 import "./styles/adaptive.css";
+// Mode Simple / conversation épurée : chargé toujours, après adaptive.css pour gagner sur le tactile permanent.
+import "./components/SimpleMode.css";
 import "./styles/phone-bar.css";
 // The finished Pixel Close destination styling ships in every build (App.tsx mounts those screens).
 import "./styles/destinations.css";

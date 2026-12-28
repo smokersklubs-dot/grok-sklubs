@@ -110,11 +110,24 @@ const SERVER_FR: Record<string, string> = {
 
 const SERVER_TEXT: Partial<Record<Locale, Record<string, string>>> = { fr: SERVER_FR, es: serverEs, de: serverDe, it: serverIt, pt: serverPt, zh: serverZh, ja: serverJa, ar: serverAr, hi: serverHi };
 
-/** A readable message for any error thrown by the API client. */
+/** Plumbing, not an explanation: a one-word code or an HTTP status line, never shown as it is. */
+const RAW_MESSAGE = /^[a-z][a-z0-9_.-]*$/i;
+
+/** A readable message for any error thrown by the API client, in the screen's language. */
 export function errText(e: unknown): string {
   const err = e as { status?: number; serverMessage?: string | null; message?: string };
   if (err && err.status === 0) return t("api.unreachable");
-  if (err && err.serverMessage) return SERVER_TEXT[current]?.[err.serverMessage] ?? err.serverMessage;
-  if (err && typeof err.status === "number") return t("api.failed", { status: err.status });
+  if (err && err.serverMessage && !RAW_MESSAGE.test(err.serverMessage.trim()))
+    return SERVER_TEXT[current]?.[err.serverMessage] ?? err.serverMessage;
+  if (err && typeof err.status === "number") {
+    if (err.status === 401) return t("api.errSession");
+    if (err.status === 403) return t("api.errForbidden");
+    if (err.status === 404) return t("api.errNotFound");
+    if (err.status === 409) return t("api.errConflict");
+    if (err.status === 413) return t("api.errTooLarge");
+    if (err.status === 429) return t("api.errTooMany");
+    if (err.status >= 500) return t("api.errServer");
+    return t("api.failed", { status: err.status });
+  }
   return t("api.generic");
 }

@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from "hono";
 import { MAX_UPLOAD_BODY, PART_BYTES } from "./uploadlimits.js";
 import { bodyLimit } from "hono/body-limit";
 import { PORTABLE_IMPORT_BODY_LIMIT } from "./clientshared/portablearchives.js";
+import { refusalText, refusalVars } from "./apierrors.js";
 
 /**
  * Protections that apply to every request of the web server (review findings M3, M6, M7).
@@ -39,7 +40,7 @@ export const bodyLimitFor = (path: string) => BODY_LIMITS.find((l) => l.test.tes
 const limiters = new Map<number, MiddlewareHandler>();
 const limiter = (max: number) => {
   let l = limiters.get(max);
-  if (!l) limiters.set(max, (l = bodyLimit({ maxSize: max, onError: (c) => c.json({ error: `Request too large (${Math.round(max / MB) || "<1"} MB at most).` }, 413) })));
+  if (!l) limiters.set(max, (l = bodyLimit({ maxSize: max, onError: (c) => c.json({ error: refusalVars(c, "Request too large ({max} MB at most).", { max: Math.round(max / MB) || "<1" }) }, 413) })));
   return l;
 };
 /** Hono middleware: refuses a body over the limit of its route with 413, before any handler reads it. */
@@ -49,7 +50,7 @@ export const limitBodies: MiddlewareHandler = async (c, next) => {
   // Avoid buffering chunked uploads here and again in the file handler.
   const max = bodyLimitFor(c.req.path);
   if ((max === MAX_UPLOAD_BODY || max === PART_BYTES && /\/uploads\//.test(c.req.path) || PORTABLE_PREVIEW_PATH.test(c.req.path)) && c.req.method === "POST") {
-    if (Number(c.req.header("content-length")) > max) return c.json({ error: "Upload or import request too large." }, 413);
+    if (Number(c.req.header("content-length")) > max) return c.json({ error: refusalText(c, "Upload or import request too large.") }, 413);
     return next();
   }
   return limiter(max)(c, next);
@@ -98,7 +99,7 @@ export const limitJsonDepth: MiddlewareHandler = async (c, next) => {
   const length = Number(c.req.header("content-length"));
   if (Number.isFinite(length) && length > DEFAULT_BODY_LIMIT) return next();
   const text = await readBodyWithinLimit(c.req.raw.clone(), DEFAULT_BODY_LIMIT);
-  if (text !== null && jsonTooDeep(text)) return c.json({ error: `This request is nested too deeply (${MAX_JSON_DEPTH} levels at most).`, code: "bad_request" }, 400);
+  if (text !== null && jsonTooDeep(text)) return c.json({ error: refusalVars(c, "This request is nested too deeply ({max} levels at most).", { max: MAX_JSON_DEPTH }), code: "bad_request" }, 400);
   return next();
 };
 

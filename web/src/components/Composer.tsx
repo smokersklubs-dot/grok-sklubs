@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ComposerMeta } from "./ComposerMeta"; import { archiveKind, longPasteFile, prepareFiles } from "../lib/attachplus";
 import { api, errText, SEND_TIMEOUT_MS } from "../api";
-import { t, useT } from "../i18n";
+import { intlLocale, t, useT } from "../i18n";
+import { MAX_MESSAGE_CHARS, messageLength } from "../../../server/src/clientshared/messagelimit"; // the one message limit, same as the server's
 import { useStore, type Upload } from "../store";
 import type { Bot, Live, Row, SkillRef } from "../types";
 import { findSecrets } from "../../../server/src/shared";
@@ -26,6 +27,14 @@ import { lastReplySeq, localCommand, OPEN_MODEL_MENU, type Builtin } from "../li
 import { composerInSimple, useSimpleMode } from "../lib/simplemode"; // « Mode Simple »: advanced « + » entries step aside
 
 const NO_UPLOADS: Upload[] = [];
+
+/** 32 000 in French, 32,000 in English: the counter's numbers in the reader's language. */
+let countFmt: { locale: string; fmt: Intl.NumberFormat } | null = null;
+const fmtCount = (n: number) => {
+  const locale = intlLocale();
+  if (!countFmt || countFmt.locale !== locale) countFmt = { locale, fmt: new Intl.NumberFormat(locale) };
+  return countFmt.fmt.format(n);
+};
 
 function hasFiles(e: { dataTransfer: DataTransfer | null }): boolean {
   return !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
@@ -356,7 +365,10 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   }, [anyModal, inCall, dictation.start, dictation.stop]);
   const isRoom = bot.kind === "room";
   const voiceOk = callPossible() && !isRoom;
-  const canSend = (text.length > 0 || ready.length > 0) && !uploading && !sending;
+  // The message limit (clientshared/messagelimit.ts): counted trimmed, like the server; attachments never count.
+  // Over it, sending is blocked here with a clear line under the box — never a silent truncation, never a 413 surprise.
+  const length = messageLength(draft);
+  const canSend = (text.length > 0 || ready.length > 0) && !uploading && !sending && !length.over;
 
   const [attachNote, setAttachNote] = useState<string | null>(null); // platform item 6 (lib/attachplus.ts)
   const addFiles = (files: File[], note?: string) => {
@@ -459,7 +471,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
         : t("composer.micStart");
 
   let action: { label: string; icon: "arrowUp" | "phoneOff" | "stop" | "wave"; run: () => void; disabled: boolean; cls: string };
-  if (text || uploads.length > 0) action = { label: uploading ? t("composer.waitUploads") : t("composer.send"), icon: "arrowUp", run: () => void send(), disabled: !canSend, cls: "is-send" };
+  if (text || uploads.length > 0) action = { label: length.over ? t("composer.tooLongSend") : uploading ? t("composer.waitUploads") : t("composer.send"), icon: "arrowUp", run: () => void send(), disabled: !canSend, cls: "is-send" };
   else if (inCall) action = { label: t("composer.endCall"), icon: "phoneOff", run: endCall, disabled: false, cls: "is-end" };
   else if (live.running) action = { label: t("composer.stop"), icon: "stop", run: () => void stop(), disabled: stopping, cls: "is-stop" };
   else if (isRoom) action = { label: t("composer.send"), icon: "arrowUp", run: () => undefined, disabled: true, cls: "is-send" };
@@ -639,6 +651,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           value={draft}
           placeholder={placeholder}
           aria-label={placeholder}
+          aria-invalid={length.over || undefined}
+          aria-describedby={length.showCounter ? `composer-count-${bot.id}` : undefined}
           onChange={(e) => { setDraft(bot.id, e.target.value); mentions.sync(e.target, true); }}
           onSelect={e => mentions.sync(e.currentTarget)}
           onPaste={(e) => {
@@ -702,6 +716,13 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
         </button>
         {dictation.state !== "idle" && <DictationBar state={dictation.state} level={dictation.level} silenceMs={silenceMs} onCancel={cancelDictation} onDone={dictation.stop} />}
       </div>
+      {length.showCounter && (
+        <p id={`composer-count-${bot.id}`} className={`composer-count${length.over ? " is-over" : ""}`}>
+          {length.over
+            ? t("composer.tooLong", { n: fmtCount(length.chars), max: fmtCount(MAX_MESSAGE_CHARS) })
+            : t("composer.charCount", { n: fmtCount(length.chars), max: fmtCount(MAX_MESSAGE_CHARS) })}
+        </p>
+      )}
       {dragging && (
         <div className="composer-drop" aria-hidden="true">
           <Icon name="clip" size={18} /> {t("composer.drop")}

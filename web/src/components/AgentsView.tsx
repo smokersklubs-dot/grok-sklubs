@@ -4,7 +4,7 @@ import { useStore } from "../store";
 import { useCapabilities } from "../lib/capabilities";
 import type { Capability } from "../../../server/src/clientshared/capabilities";
 import type { CommandState } from "../types";
-import { useCommand } from "./CommandView";
+import { useCommand } from "./commandShared";
 import { CapabilityRow } from "./Capability";
 import { useServerData } from "../lib/useServerData";
 import { TeamCard } from "./TeamCards";

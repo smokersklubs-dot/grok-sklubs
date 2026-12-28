@@ -175,6 +175,14 @@ l'objectif atteint (avec preuves), bloqué (avec la raison), ou la limite de tou
 contrôle des dépenses, aucun nouveau tour ne part. Marche avec les modèles par API et avec Claude Code / Codex (chaque
 tour reprend la session).
 
+**Longueur et vitesse des réponses.** Tu ne règles aucun chiffre : le « Niveau de réflexion » du bot (Léger,
+Moyen, Poussé, Maximum, dans ses réglages ou au-dessus du champ de saisie pour une conversation) décide à la fois
+de la vitesse et de la longueur maximale d'une réponse — courte et rapide en Léger, longue et minutieuse en
+Maximum — de la même façon quel que soit le modèle (Claude, OpenAI, xAI, un fournisseur ajouté, les modèles
+gratuits gardent leur propre plafond plus bas). Une réponse coupée à cette limite continue toute seule. Pour des
+réponses vraiment courtes au quotidien, active « Réponses courtes » dans les réglages du bot. L'exploitant du
+serveur peut plafonner toutes les réponses avec `MODEL_MAX_REPLY_TOKENS` (par exemple 8192).
+
 **Longs tours (modèles par API).** Avant chaque étape, si la demande dépasse `COMPACT_RATIO` (80 %) de la fenêtre de
 contexte du modèle (`CONTEXT_WINDOW_TOKENS`, 200 000 par défaut ; celle d'un fournisseur ajouté dans Réglages → Modèles
 sinon), le début du tour est résumé et la fin gardée telle quelle ; un « trop long » renvoyé par le fournisseur déclenche

@@ -35,6 +35,7 @@ import { gt } from "./guidei18n.js";
 import type { GuideStep, StepGuideCard } from "./guidetypes.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { Locale } from "./shared.js";
+import { refusalText } from "./apierrors.js";
 
 type StepIn = Omit<GuideStep, "state" | "id" | "title" | "detail"> & { title: string; detail: string };
 const step = (loc: Locale, i: number, s: StepIn, vars: Record<string, string | number> = {}): GuideStep => {
@@ -189,15 +190,15 @@ export function registerStepGuideRoutes(api: Hono<{ Variables: { user: UserRecor
   api.post("/bots/:id/setup-guide", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     return c.json({ seq: post(bot, await setupGuide(user)) });
   });
   api.post("/bots/:id/rows/:seq/stepguide", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     const b = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
     try { return c.json({ card: await answerGuide(bot, user, Number(c.req.param("seq")), b.action, b.step) }); }
-    catch (e) { if (e instanceof GuideRefused) return c.json({ error: e.message }, e.status); throw e; }
+    catch (e) { if (e instanceof GuideRefused) return c.json({ error: refusalText(c, e.message) }, e.status); throw e; }
   });
 }

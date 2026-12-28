@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
-const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed");
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium));
 let browser, bundle;
 
 // Exercise the shipped component, noVNC and the existing retry hook. Only the RFB peer is

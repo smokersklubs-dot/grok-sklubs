@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let playwright;
 try { playwright = await import("playwright"); } catch { /* optional outside CI */ }
-const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !playwright && "Playwright is not installed");
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
 test("finished export: play it in the app, download stays offered", { skip, timeout: 120_000 }, async t => {
   const { createServer } = await import("vite");

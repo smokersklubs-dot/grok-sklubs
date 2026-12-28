@@ -7,6 +7,7 @@ import { accounts, NativeAuthError } from "./native/accounts.js";
 import { slack } from "./native/tools.js";
 import { searchPublicRepositories } from "./githubsearch.js";
 import { isGithubConnector, repositoryName } from "./clientshared/chatmentions.js";
+import { refusalText } from "./apierrors.js";
 
 export function registerConnectorCatalog(api: Hono<any>) {
   registerReader(api);
@@ -33,7 +34,7 @@ export function registerConnectorCatalog(api: Hono<any>) {
     c.header("Cache-Control", "private, no-store");
     const body = await c.req.json().catch(() => null);
     const query = typeof body?.query === "string" && body.query.trim();
-    if (!query || query.length > 240) return c.json({ error: "Invalid query" }, 400);
+    if (!query || query.length > 240) return c.json({ error: refusalText(c, "Invalid query") }, 400);
     const user = c.get("user");
     const source = connectors.list(user.id).find(app => isGithubConnector(app.url) && app.status === "ready" && app.tools.some(t => t.name === "search_repositories" && t.readOnly));
     if (!source) return c.json({ error: tr(user.locale, "Connect GitHub to search your repositories.") }, 409);
@@ -51,7 +52,7 @@ export function registerConnectorCatalog(api: Hono<any>) {
   });
   api.get("/connectors/github/public-search", async c => {
     const query = c.req.query("q")?.trim();
-    if (!query || query.length > 240) return c.json({ error: "Invalid query" }, 400);
+    if (!query || query.length > 240) return c.json({ error: refusalText(c, "Invalid query") }, 400);
     try { return c.json({ repositories: await searchPublicRepositories(query, c.req.raw.signal) }); }
     catch { return c.json({ error: tr(c.get("user").locale, "Public GitHub search is unavailable. You can paste a repository link.") }, 503); }
   });

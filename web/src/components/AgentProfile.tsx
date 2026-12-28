@@ -9,7 +9,7 @@ import { lazy, Suspense } from "react";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { BotAvatar } from "./Avatar";
 import { StatusChip } from "./Capability";
-import { nowLine, useCommand } from "./CommandView";
+import { nowLine, useCommand } from "./commandShared";
 import { Icon } from "./Icon";
 import { Empty, IconButton, Loading, useTick } from "./ui";
 import "./AgentProfile.css";

@@ -9,6 +9,7 @@ import { bots, sections, now, type UserRecord } from "./store.js";
 import { isPrivateBot } from "./agent/privatebots.js";
 import { lanesRunning, laneWaiting, laneCap } from "./agent/lanes.js";
 import { roles, executorFor } from "./workboardroles.js";
+import { refusalText } from "./apierrors.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS chief_department_leads (
  section_id TEXT PRIMARY KEY REFERENCES bot_sections(id) ON DELETE CASCADE,
@@ -69,14 +70,14 @@ export function registerChiefOfStaffRoutes(api:Hono<Env>){
  api.put("/command/departments/:id/lead",async c=>{
   const user=c.get("user"),id=c.req.param("id");
   const raw:unknown=await c.req.json().catch(()=>null);
-  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length!==1||!("botId" in raw))return c.json({error:"Expected botId or null."},400);
+  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length!==1||!("botId" in raw))return c.json({ error: refusalText(c, "Expected botId or null.")},400);
   const botId=raw.botId;
-  if(botId!==null&&(typeof botId!=="string"||!botId||botId.length>128))return c.json({error:"Invalid botId."},400);
-  if(!sections.owned(user.id,id))return c.json({error:"Department not found."},404);
+  if(botId!==null&&(typeof botId!=="string"||!botId||botId.length>128))return c.json({ error: refusalText(c, "Invalid botId.")},400);
+  if(!sections.owned(user.id,id))return c.json({ error: refusalText(c, "Department not found.")},404);
   if(botId===null)q.run("DELETE FROM chief_department_leads WHERE section_id=? AND user_id=?",id,user.id);
   else{
    const bot=agentsOf(user.id).find(b=>b.id===botId&&b.sectionId===id);
-   if(!bot)return c.json({error:"Agent is not eligible for this department."},404);
+   if(!bot)return c.json({ error: refusalText(c, "Agent is not eligible for this department.")},404);
    q.run("INSERT INTO chief_department_leads(section_id,user_id,bot_id,updated_at) VALUES(?,?,?,?) ON CONFLICT(section_id) DO UPDATE SET bot_id=excluded.bot_id,updated_at=excluded.updated_at WHERE chief_department_leads.user_id=excluded.user_id",id,user.id,bot.id,now());
   }
   return c.json(chiefOfStaffView(user.id));

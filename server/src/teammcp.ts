@@ -15,6 +15,7 @@ import { audit, bots, newId, now, sha256, users, type BotRecord, type UserRecord
 import type { BotApiScope } from "./shared.js";
 import { hostedMode, suspended } from "./hosted.js";
 import { callTeachTool, isTeachTool, TEACH_TOOLS } from "./teamteach.js";
+import { refusalText } from "./apierrors.js";
 
 export const TEAM_SECRET_PREFIX = "sk-team-";
 /** Team access only: "teach" adds the propose_skill and add_note tools (teamteach.ts). Bot keys never have it. */
@@ -144,7 +145,7 @@ export function registerTeamMcp(api: Hono<any>) {
     "/v1/team/mcp",
     handleApiRequest((c) => {
       authenticate(c);
-      return c.json({ error: "Method not allowed.", code: "method" }, 405, { allow: "POST" });
+      return c.json({ error: refusalText(c, "Method not allowed."), code: "method" }, 405, { allow: "POST" });
     }),
   );
 }

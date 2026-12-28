@@ -16,6 +16,7 @@ import { hostedHoldsBot, isBusy, submitApiMessage, type ApiAuthor } from "./agen
 import { createGoal, goals } from "./agent/goals.js";
 import { screen as screenSecrets } from "./pastedsecrets.js";
 import { BOT_API_SCOPES, type Attachment, type BotApiKeyView, type BotApiKeysView, type BotApiScope, type Locale, type Row } from "./shared.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * "Accès API" — per-bot API keys, the REST API under /api/v1 and the limited MCP control server (botmcp.ts).
@@ -508,7 +509,7 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
   api.post("/v1/bot/resume", handle((c) => once(c, "resume", (caller) => setBotPaused(caller, false))));
   // The MCP control server (botmcp.ts): Streamable HTTP, stateless, POST only (no server-initiated stream to offer).
   api.post("/v1/mcp", handle(async (c) => mcp(c, callerOf(c))));
-  api.on(["GET", "DELETE"], "/v1/mcp", handle((c) => { callerOf(c); return c.json({ error: "Method not allowed.", code: "method" }, 405, { allow: "POST" }); }));
+  api.on(["GET", "DELETE"], "/v1/mcp", handle((c) => { callerOf(c); return c.json({ error: refusalText(c, "Method not allowed."), code: "method" }, 405, { allow: "POST" }); }));
 }
 
 /** The owner's routes (session): list, create (the key is in that one answer), revoke. */

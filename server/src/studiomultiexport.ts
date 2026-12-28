@@ -6,6 +6,7 @@ import { framingFor, platformSpecs, studioPlatforms, type StudioPlatform } from 
 import { drainStudioExports, exportableStory } from "./studiomp4.js";
 import { cancelExport, enqueueExportBatch, StudioQueueFull, exportStatus, ownedExportRow, setExportCover, versionExports } from "./studioqueue.js";
 import type { StudioStory } from "./videostudio.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * « Toutes les plateformes »: one click renders the saved version once per chosen platform (TikTok, Reels, Shorts,
@@ -45,7 +46,7 @@ export function registerStudioMultiExport(api: Hono<any>, threadParent: (bot: Bo
     if (!body || typeof body.name !== "string" || typeof body.version !== "number" || !platforms.length ||
       platforms.length > studioPlatforms.length || new Set(platforms).size !== platforms.length ||
       !platforms.every(p => studioPlatforms.includes(p as StudioPlatform)))
-      return c.json({ error: "Choisis au moins une plateforme." }, 400);
+      return c.json({ error: refusalText(c, "Choose at least one platform.") }, 400);
     const thread = threadParent(bot, body.thread);
     const language: string = ["en", "fr"].includes(body.language) ? body.language : user.locale;
     try {
@@ -59,7 +60,7 @@ export function registerStudioMultiExport(api: Hono<any>, threadParent: (bot: Bo
       return c.json({ batch, jobs, framing: Object.fromEntries((platforms as StudioPlatform[]).map(p => [p, framingFor(story.aspect, p)])) }, 202);
     } catch (e) {
       if (e instanceof StudioQueueFull)
-        return c.json({ error: "Huit rendus au plus peuvent attendre sur ce bureau. Attends la fin des rendus en cours, ou choisis moins de plateformes.", code: "busy" }, 409);
+        return c.json({ error: refusalText(c, "At most eight renders can wait on this desktop. Wait for the current renders to finish, or choose fewer platforms."), code: "busy" }, 409);
       return c.json({ error: e instanceof Error ? e.message : "Projet invalide." }, 400);
     }
   });
@@ -67,7 +68,7 @@ export function registerStudioMultiExport(api: Hono<any>, threadParent: (bot: Bo
     const bot = botOf(c);
     if (!bot) return c.notFound();
     const version = Number(c.req.query("version"));
-    if (!Number.isSafeInteger(version)) return c.json({ error: "Version introuvable." }, 400);
+    if (!Number.isSafeInteger(version)) return c.json({ error: refusalText(c, "Version not found.") }, 400);
     const thread = threadParent(bot, Number(c.req.query("thread") || 0));
     return c.json({ jobs: versionExports(bot, c.req.query("name") ?? "", version, thread) }, 200, { "cache-control": "no-store" });
   });
@@ -78,11 +79,11 @@ export function registerStudioMultiExport(api: Hono<any>, threadParent: (bot: Bo
   api.post("/bots/:id/studio-mp4/:job/cover", async c => {
     const bot = botOf(c), job = bot && ownedExportRow(bot, c.req.param("job") ?? "");
     if (!job) return c.notFound();
-    if (exportStatus(job).state !== "ready" || !job.file) return c.json({ error: "Attends que la vidéo soit prête pour ranger sa couverture." }, 409);
-    if (Number(c.req.header("content-length")) > COVER_BYTES) return c.json({ error: "Cette image est trop lourde (8 Mo au plus)." }, 413);
+    if (exportStatus(job).state !== "ready" || !job.file) return c.json({ error: refusalText(c, "Wait until the video is ready before filing its cover.") }, 409);
+    if (Number(c.req.header("content-length")) > COVER_BYTES) return c.json({ error: refusalText(c, "This image is too large (8 MB at most).") }, 413);
     const bytes = Buffer.from(await c.req.arrayBuffer());
     if (bytes.length < 64 || bytes.length > COVER_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)
-      return c.json({ error: "L’image de couverture doit être un JPEG." }, 400);
+      return c.json({ error: refusalText(c, "The cover image must be a JPEG.") }, 400);
     const video = (JSON.parse(job.file) as { name: string }).name.replace(/\.mp4$/i, "");
     const cover = storeBytes(bot.id, "exports", video + " - couverture.jpg", bytes);
     return c.json(setExportCover(job, cover), 200, { "cache-control": "no-store" });

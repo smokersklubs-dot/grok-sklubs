@@ -29,6 +29,7 @@ import { clipLength, playable } from "./studioclips.js";
 import { platformNames, platformSpecs, type StudioPlatform } from "./studioplatforms.js";
 import { duckBreakpoints, speechSpans } from "./studioducking.js";
 import type { Hono } from "hono";
+import { refusalText } from "./apierrors.js";
 
 const namePattern = /^artifact-video-[a-f0-9-]{36}$/;
 const template = (name: string) =>
@@ -216,7 +217,7 @@ export function registerStudioMp4(api: Hono<any>, threadParent: (bot: BotRecord,
     if (!bot || bot.hidden || bot.kind !== "agent") return c.notFound();
     const body = await c.req.json().catch(() => null);
     if (!body || typeof body.name !== "string" || typeof body.version !== "number")
-      return c.json({ error: "Invalid project" }, 400);
+      return c.json({ error: refusalText(c, "Invalid project") }, 400);
     const thread = threadParent(bot, body.thread);
     try {
       return c.json(

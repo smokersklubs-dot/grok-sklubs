@@ -2,6 +2,7 @@ import type { Context, Hono, Env } from "hono";
 import { storeBytes } from "./computer.js";
 import { MAX_UPLOAD_BODY, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { beginUpload, cancelUpload, receivePart } from "./uploadparts.js";
+import { refusalText } from "./apierrors.js";
 
 export function registerUploadRoutes<E extends Env>(api: Hono<E>, ownAgent: (c: Context<E>) => { id: string; userId: string }) {
   api.post("/bots/:id/uploads", c => receiveUpload(c, ownAgent(c).id));
@@ -24,17 +25,17 @@ export async function receiveUpload(c: Context, botId: string) {
   let rawFilename: string | undefined;
   if (rawName !== null) {
     try { rawFilename = decodeURIComponent(rawName); } catch { /* invalid header */ }
-    if (!rawFilename || rawFilename.length > 1024) return c.json({ error: "Invalid file name." }, 400);
+    if (!rawFilename || rawFilename.length > 1024) return c.json({ error: refusalText(c, "Invalid file name.") }, 400);
   }
   const limit = rawFilename === undefined ? MAX_UPLOAD_BODY : SINGLE_UPLOAD_BYTES;
   const length = Number(request.headers.get("content-length"));
-  const tooLarge = () => c.json({ error: "Use a multipart upload session for files over 96 MB." }, 413);
+  const tooLarge = () => c.json({ error: refusalText(c, "Use a multipart upload session for files over 96 MB.") }, 413);
   if (length > limit) return tooLarge();
-  if (!request.body) return c.json({ error: "No file was sent." }, 400);
+  if (!request.body) return c.json({ error: refusalText(c, "No file was sent.") }, 400);
   const large = !length || length > 25_000_000;
   if (large && largeUploads >= 2) {
     c.header("Retry-After", "2");
-    return c.json({ error: "Two large files are uploading. Try again shortly." }, 429);
+    return c.json({ error: refusalText(c, "Two large files are uploading. Try again shortly.") }, 429);
   }
   if (large) largeUploads++;
   try {
@@ -54,16 +55,16 @@ export async function receiveUpload(c: Context, botId: string) {
         bytes = Buffer.from(await body.arrayBuffer());
       } else {
         const file = (await body.formData()).get("file");
-        if (!(file instanceof File)) return c.json({ error: "No file was sent." }, 400);
+        if (!(file instanceof File)) return c.json({ error: refusalText(c, "No file was sent.") }, 400);
         if (file.size > SINGLE_UPLOAD_BYTES) return tooLarge();
         name = file.name;
         bytes = Buffer.from(await file.arrayBuffer());
       }
     } catch {
       if (received > limit) return tooLarge();
-      return c.json({ error: "Could not read the uploaded file." }, 400);
+      return c.json({ error: refusalText(c, "Could not read the uploaded file.") }, 400);
     }
-    if (!bytes.length) return c.json({ error: "That file is empty." }, 400);
+    if (!bytes.length) return c.json({ error: refusalText(c, "That file is empty.") }, 400);
     return c.json({ attachment: storeBytes(botId, "uploads", name, bytes) });
   } finally {
     if (large) largeUploads--;

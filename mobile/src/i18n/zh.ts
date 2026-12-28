@@ -240,6 +240,8 @@ export const zh: Partial<Record<Key, string>> = {
   "composer.removeFile": "移除 {name}",
   "composer.tooBig": "“{name}”超过 1 GB，无法添加。",
   "composer.tooMany": "每条消息最多添加 10 个文件。",
+  "composer.charCount": "{n} / {max} 个字符",
+  "composer.tooLong": "消息太长：{n} 个字符，最多 {max} 个。请缩短它，或把文本作为文件附上——在此之前无法发送。",
   "composer.waitUploads": "请等上传完成",
   "notes.hint": "机器人会在下一步读取，并在工作之余回复它们。",
   "poll.multi": "多选",

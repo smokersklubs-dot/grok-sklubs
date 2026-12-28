@@ -6,11 +6,11 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
-const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed");
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium));
 
 const src = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const css = [

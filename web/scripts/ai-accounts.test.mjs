@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = "/ai-accounts-test.mjs";
@@ -12,7 +12,7 @@ let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional browser test outside CI */ }
 
 test("AI account controls use the selected bot and no longer offer Ergo", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 90_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 90_000,
 }, async (testContext) => {
   const { createServer } = await import("vite");
   // The other browser suites start Vite at the same time. Give this virtual entry its own optimized dependencies.

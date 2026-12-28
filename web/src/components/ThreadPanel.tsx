@@ -10,6 +10,7 @@ import { IconButton } from "./ui";
 import { ThreadTools } from "./ThreadTools"; // rename / archive / delete this thread, and the other threads (server threadmeta.ts)
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { SIDE_MIN_WIDTH, useSideChat } from "../lib/sidechat"; // « Ouvrir à côté »: this thread as a second conversation beside the chat
+import { MAX_MESSAGE_CHARS, messageLength } from "../../../server/src/clientshared/messagelimit"; // the one message limit, same as the server's
 
 const EMPTY: Row[] = [];
 
@@ -57,9 +58,10 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
 
   if (!bot) return null;
 
+  const length = messageLength(text);
   const send = async () => {
     const words = text.trim();
-    if (!words || sending) return;
+    if (!words || sending || length.over) return;
     setSending(true);
     setError(null);
     try {
@@ -121,10 +123,11 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
         />
-        <button type="submit" className="btn btn-primary btn-icon" disabled={!text.trim() || sending} aria-label={t("thread.send")} title={t("thread.send")}>
+        <button type="submit" className="btn btn-primary btn-icon" disabled={!text.trim() || sending || length.over} aria-label={length.over ? t("composer.tooLongSend") : t("thread.send")} title={length.over ? t("composer.tooLongSend") : t("thread.send")}>
           <Icon name="send" size={16} />
         </button>
       </form>
+      {length.showCounter && <p className={`composer-count${length.over ? " is-over" : ""}`}>{length.over ? t("composer.tooLong", { n: length.chars.toLocaleString(), max: MAX_MESSAGE_CHARS.toLocaleString() }) : t("composer.charCount", { n: length.chars.toLocaleString(), max: MAX_MESSAGE_CHARS.toLocaleString() })}</p>}
       {error && <p className="thread-error" role="alert">{error}</p>}
     </aside>
   );

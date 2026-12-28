@@ -33,6 +33,7 @@ import type { BoardPlanCard, PlanTask } from "./boardplantypes.js";
 import type { RecruitCard } from "./recruittypes.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { q } from "./db.js";
+import { refusalText } from "./apierrors.js";
 
 export const MAX_PLAN_TASKS = 12;
 const isKind = (k: unknown): k is TaskKind => (TASK_KINDS as readonly string[]).includes(String(k));
@@ -200,13 +201,13 @@ export function registerBoardPlanRoutes(api: Hono<{ Variables: { user: UserRecor
   api.post("/bots/:id/rows/:seq/boardplan", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     const body = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
     try { return c.json({ card: await answerPlan(bot, user, Number(c.req.param("seq")), body) }); }
-    catch (e) { if (e instanceof PlanRefused) return c.json({ error: e.message }, e.status); throw e; }
+    catch (e) { if (e instanceof PlanRefused) return c.json({ error: refusalText(c, e.message) }, e.status); throw e; }
   });
   api.post("/board/roles/:role/propose-bot", (c) => {
     try { return c.json(proposeRoleBot(c.get("user"), c.req.param("role"))); }
-    catch (e) { if (e instanceof PlanRefused) return c.json({ error: e.message }, e.status); throw e; }
+    catch (e) { if (e instanceof PlanRefused) return c.json({ error: refusalText(c, e.message) }, e.status); throw e; }
   });
 }

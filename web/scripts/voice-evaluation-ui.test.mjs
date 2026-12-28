@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { pageAudit } from "./a11y-rules.mjs";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = "/voice-evaluation-ui-test.mjs";
@@ -13,7 +13,7 @@ let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* Optional locally, required by the browser gate. */ }
 
 test("voice reader: local import, honest diagnostics, comparison guards, reset and responsive access", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async context => {
   const benchmark = JSON.parse(await readFile(join(root, "../docs/voice/fr-benchmark.json"), "utf8"));
   // Synthetic adversarial UI input only; this is not a recorded hardware or provider run.

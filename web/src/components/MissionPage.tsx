@@ -8,7 +8,7 @@ import { useMission } from "../lib/useWorkData";
 import { openConversationTarget, openMission } from "../lib/workRoute";
 import { dateTime, money, relTime } from "../lib/format";
 import type { MissionDetail, WorkEvent, WorkLink } from "../types";
-import { CreationCard } from "./CreationsView";
+import { CreationCard } from "./workCards";
 import { Icon, type IconName } from "./Icon";
 import { MissionEdit } from "./MissionEdit";
 import { MissionPromises } from "./MissionPromises";

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 import { CHANTIER_ONLY_KINDS, WORKFLOW_NODE_KINDS, workflowExecutionMode } from "../../server/src/workflow-draft.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -83,7 +83,7 @@ try { ({ chromium } = await import("playwright")); } catch { /* optional browser
 const entry = "/workflow-mode-test.mjs";
 
 test("browser: a workflow with an agent block cannot be run now or scheduled, and says why (fr, en)", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async (t) => {
   const { createServer } = await import("vite");
   const cacheDir = await mkdtemp(join(tmpdir(), "sklubot-workflow-mode-vite-"));

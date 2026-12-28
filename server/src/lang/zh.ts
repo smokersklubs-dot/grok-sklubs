@@ -443,6 +443,7 @@ export const zh: Record<string, string> = {
   "🔒 Only the owner can send files to {bot}. Write your message as text.": "🔒 只有所有者能给 {bot} 发文件。请用文字写你的消息。",
   "Slow down a little: too many messages in a minute.": "慢一点：一分钟内消息太多了。",
   "That message is too long.": "这条消息太长了。",
+  "That message is too long (32,000 characters at most). Shorten it, or attach the text as a file.": "这条消息太长了（最多 32,000 个字符）。请缩短它，或把文本作为文件附上。",
   "⏸ {bot} is paused: your message is kept and will be handled when it is resumed.": "⏸ {bot} 已暂停：你的消息会保留，恢复后处理。",
   "Write to me in a direct message.": "请通过私信给我写信。",
   "This file is over 20 MB: send it from the app instead.": "这个文件超过 20 MB：请改用应用发送。",

@@ -14,14 +14,15 @@ import { SocialError } from "./social-store.js";
 import { sandboxEnabled } from "./social-net-sandbox.js";
 import { isNetworkId, NETWORK_IDS, ProviderError, type NetworkId } from "./social-types.js";
 import type { UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 type E = { Variables: { user: UserRecord } };
 const uid = (c: Context<E>) => c.get("user").id;
 
 function fail(c: Context<E>, e: unknown) {
-  if (e instanceof SocialError) return c.json({ error: e.message, code: e.code, ...(e.issues ? { issues: e.issues } : {}) }, e.status);
-  if (e instanceof ProviderError) return c.json({ error: e.message, code: e.code, providerStatus: e.status }, 502);
-  if (e instanceof SyntaxError) return c.json({ error: "Invalid JSON.", code: "json" }, 400);
+  if (e instanceof SocialError) return c.json({ error: refusalText(c, e.message), code: e.code, ...(e.issues ? { issues: e.issues } : {}) }, e.status);
+  if (e instanceof ProviderError) return c.json({ error: refusalText(c, e.message), code: e.code, providerStatus: e.status }, 502);
+  if (e instanceof SyntaxError) return c.json({ error: refusalText(c, "Invalid JSON."), code: "json" }, 400);
   throw e;
 }
 async function body(c: Context<E>): Promise<Record<string, any>> {
@@ -45,7 +46,7 @@ export function registerSocialRoutes(api: Hono<E>) {
   if(!socialRemoteEnabled())social.setPublicUrl(m=>"/api/social/media/"+encodeURIComponent(m.id)+"/preview");
   api.use("/social/*",async(c,next)=>{
     c.header("Cache-Control","private, no-store");
-    if(!localSocialAllowed(c.req.method,c.req.path)&&!remoteSocialAllowed(c.req.method,c.req.path))return c.json({error:"Social provider actions are not enabled.",code:"social_local_only"},403);
+    if(!localSocialAllowed(c.req.method,c.req.path)&&!remoteSocialAllowed(c.req.method,c.req.path))return c.json({ error: refusalText(c, "Social provider actions are not enabled."),code:"social_local_only"},403);
     await next();
   });
   api.get("/social/media/:id/preview",wrap(c=>{
@@ -155,7 +156,7 @@ export function registerSocialRoutes(api: Hono<E>) {
   // Campaigns.
   api.get("/social/campaigns", wrap((c) => c.json({ campaigns: social.campaigns.list(uid(c)) })));
   api.post("/social/campaigns", wrap(async (c) => { const b = await body(c); return c.json({ id: social.campaigns.save(uid(c), { ...b, id: undefined }) }, 201); }));
-  api.put("/social/campaigns/:campaignId", wrap(async (c) => !social.campaigns.list(uid(c)).some((x) => x.id === c.req.param("campaignId")) ? c.json({ error: "Campaign not found." }, 404) : c.json({ id: social.campaigns.save(uid(c), { ...(await body(c)), id: c.req.param("campaignId") }) })));
+  api.put("/social/campaigns/:campaignId", wrap(async (c) => !social.campaigns.list(uid(c)).some((x) => x.id === c.req.param("campaignId")) ? c.json({ error: refusalText(c, "Campaign not found.") }, 404) : c.json({ id: social.campaigns.save(uid(c), { ...(await body(c)), id: c.req.param("campaignId") }) })));
   api.delete("/social/campaigns/:campaignId", wrap((c) => { social.campaigns.remove(uid(c), c.req.param("campaignId")!); return c.json({ ok: true }); }));
 
   api.get("/social/audit", wrap((c) => c.json({ audit: social.auditLog(uid(c)) })));

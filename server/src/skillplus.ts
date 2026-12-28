@@ -5,6 +5,7 @@ import { q } from "./db.js";
 import { accounts as nativeAccounts } from "./native/accounts.js";
 import { TOOL_GROUPS, type ToolGroup } from "./shared.js";
 import { bots, skills, type BotRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Skills, more (our own code):
@@ -77,18 +78,18 @@ export function missingPrereqs(bot: Pick<BotRecord, "id" | "userId" | "disabledT
 export function registerSkillPlusRoutes(api: Hono<any>) {
   api.get("/bots/:id/skills/plus", (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     const out: Record<string, SkillPlus & { missing: string[] }> = {};
     for (const s of skills.list(bot.id)) { const p = skillPlus.get(s.id); if (p.example || p.requires.length) out[s.id] = { ...p, missing: missingPrereqs(bot, s.id) }; }
     return c.json({ skills: out });
   });
   api.put("/skills/:id/plus", async (c) => {
     const s = skills.owned(c.get("user").id, c.req.param("id"));
-    if (!s) return c.json({ error: "That skill does not exist." }, 404);
+    if (!s) return c.json({ error: refusalText(c, "That skill does not exist.") }, 404);
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     let requires: string[] | undefined;
     if (b.requires !== undefined) { const r = checkPrereqs(b.requires); if (!Array.isArray(r)) return c.json({ error: r.error }, 400); requires = r; }
-    if (b.example !== undefined && typeof b.example !== "string") return c.json({ error: "example must be text." }, 400);
+    if (b.example !== undefined && typeof b.example !== "string") return c.json({ error: refusalText(c, "example must be text.") }, 400);
     const saved = skillPlus.set(s.id, { example: b.example as string | undefined, requires });
     const bot = bots.byId(s.botId)!;
     return c.json({ plus: { ...saved, missing: missingPrereqs(bot, s.id) } });
