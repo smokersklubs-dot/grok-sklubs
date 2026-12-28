@@ -57,9 +57,10 @@ export function cardFoldTitle(card: Record<string, unknown>): string {
 export interface NoticeActionLike { kind: string; status?: string }
 
 /**
- * Une notice devient-elle une ligne discrète (pas une pilule) dans le fil épuré ?
+ * Une notice devient-elle une ligne discrète repliée (sans action) dans le fil épuré ?
  * Résolue ou simple information : oui. Actionnable (continuer, attendre, annuler…) ou
- * avertissement/erreur sans action : non, elle garde sa pilule et ses boutons.
+ * avertissement/erreur : non — elle devient une ligne d'alerte discrète avec point de
+ * ton, action compacte et détail dépliant (AlertRows.tsx, alertes épurées 28/12/2026).
  */
 export function noticeFolds(tone: string, action?: NoticeActionLike | null): boolean {
   if (!action) return tone === "info";
@@ -76,6 +77,20 @@ export function eventFolds(event: string): boolean {
 export function gaugeShown(percent: number | null, simple: boolean): boolean {
   if (!simple) return true;
   return percent !== null && percent >= 80;
+}
+
+/**
+ * Statut du bot épuré (clientshared/botstatus.ts) : les boutons Attendre / Changer d'IA
+ * n'apparaissent en épuré que si le blocage dure vraiment. « Attendre » ne fait rien
+ * (c'est le comportement par défaut) : jamais en épuré. « Changer d'IA » et « Vérifier
+ * la connexion » seulement après un silence prolongé (la notice watch part à 20 s ;
+ * +60 s = ~80 s sans le moindre signe), en action compacte sur la ligne de statut.
+ * « Arrêter et reprendre » (blocage de 5 min déjà) reste immédiat. Mode complet : inchangé.
+ */
+export const WATCH_ACTIONS_AFTER_MS = 60_000;
+export function watchActionsShown(watch: "silent" | "stalled", ageMs: number | null, simple: boolean): boolean {
+  if (!simple || watch === "stalled") return true;
+  return ageMs === null || ageMs >= WATCH_ACTIONS_AFTER_MS;
 }
 
 /** Les sources : une ligne « Sources (n) » dépliante dès qu'il y en a plusieurs ; une seule pill reste telle quelle. */
