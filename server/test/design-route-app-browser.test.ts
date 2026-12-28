@@ -1,4 +1,4 @@
-/** Actual App entry + real design HTTP/SQLite in a private local Vite browser, not a component gallery. */
+/** Actual App production bundle + real design HTTP/SQLite in a private local browser, not a component gallery. */
 import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,existsSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -11,7 +11,7 @@ process.env.DATA_DIR=dir;process.env.DB_PATH=join(dir,'test.sqlite');process.env
 const executable=process.env.SKLUBOT_CHROMIUM_EXECUTABLE;
 const missing=executable?(existsSync(executable)?false:"Configured Chromium executable missing"):chromiumMissing();
 test('Design canonical and legacy links: real App, native gallery/editor, save/reload/download, other account, legacy library', {skip:mustRun('browser',missing),timeout:180_000},async()=>{
- const {createServer}=await import('vite');const {chromium}=await import('playwright');
+ const {build,preview}=await import('vite');const {chromium}=await import('playwright');
  const {api}=await import('../src/routes.js');const {users,bots}=await import('../src/store.js');const {createSession,SESSION_COOKIE}=await import('../src/auth.js');
  const a=users.create('design-route-a@example.invalid','Design A','unused-hash','fr');const b=users.create('design-route-b@example.invalid','Design B','unused-hash','fr');
  const ta=createSession(a.id).token,tb=createSession(b.id).token;const botA=bots.create(a.id,{name:'Studio fixture A'});
@@ -21,7 +21,12 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
  const doc={v:1,width:800,height:600,pages:[{id:'p1',name:'Cover',background:'#ffffff',nodes:[]}]};
  const r=await api.request('/design/docs',{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${ta}`,'content-type':'application/json'},body:JSON.stringify({title:'Route fixture A',studio:'graphic',systemId:'sklubot',doc})});
  assert.equal(r.status,200);const id=(await r.json()).design.id as string;
- const vite=await createServer({root:fileURLToPath(new URL('../../web/',import.meta.url)),cacheDir:join(dir,'vite-cache'),logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false}});await vite.listen();
+ const root=fileURLToPath(new URL('../../web/',import.meta.url));
+ // The CI builds the production bundle before this suite. Serving it removes cold Vite dependency optimization/reload races
+ // without bypassing the actual App, its lazy chunks, or any of the account and editor assertions. Local runs can build it.
+ let outDir=join(root,'dist');
+ if(!existsSync(join(outDir,'index.html'))){outDir=join(dir,'web-dist');await build({root,logLevel:'error',build:{outDir,emptyOutDir:true}});}
+ const vite=await preview({root,configFile:false,logLevel:'error',build:{outDir},preview:{host:'127.0.0.1',port:0,strictPort:false}});
  const base=vite.resolvedUrls!.local[0];const downloadsPath=join(dir,"downloads");mkdirSync(downloadsPath,{recursive:true});
  const browser=await chromium.launch({downloadsPath,headless:true,...(executable?{executablePath:executable}:{}),args:['--disable-dev-shm-usage']});
  const exportedPngs=new Map<string,Buffer>();
@@ -38,11 +43,10 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
   return ctx;
  };
  try {
-  const ctx=await setup(ta);const p=await ctx.newPage();const pageErrors:string[]=[];p.on('pageerror',e=>pageErrors.push(e.message));
+  const ctx=await setup(ta);const p=await ctx.newPage();const pageErrors:string[]=[];const failedRequests:string[]=[];p.on('pageerror',e=>pageErrors.push(e.message));p.on('requestfailed',r=>failedRequests.push(`${r.method()} ${r.url()}: ${r.failure()?.errorText??'unknown'}`));
   await p.goto(base+'?studio=design');
-  // The actual App lazily loads the editor from a cold Vite cache. Keep this fixture's cache isolated
-  // from the other browser suites and allow the cold load time under CI's concurrent server tests.
-  await p.locator('.ds-native-shell .ds-studio').first().waitFor({timeout:60_000}).catch(async e=>{console.log('design boot fixture',p.url(),pageErrors,await p.locator('body').innerText().catch(()=>''));throw e;});
+  // The real lazy editor must be visible from the same immutable bundle served in production.
+  await p.locator('.ds-native-shell .ds-studio').first().waitFor({timeout:60_000}).catch(async e=>{console.log('design boot fixture',p.url(),pageErrors,failedRequests.slice(-20),await p.locator('body').innerText().catch(()=>''));throw e;});
   assert.equal(await p.locator('.ds-native-shell .ds-studio').count(),8);assert.match(p.url(),/\?view=design$/);assert.equal(await p.locator('.ds-modal').count(),0);
   await p.locator('.ds-doc-open').filter({hasText:'Route fixture A'}).click();await p.locator('#ds-title').waitFor();
   assert.equal(new URL(p.url()).searchParams.get('design'),id);await p.locator('#ds-title').fill('Route persisted');

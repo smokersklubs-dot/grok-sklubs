@@ -52,5 +52,11 @@ test("outside hosted mode, the page only links to pages that exist", async () =>
   const html = await (await site.request("/licences")).text();
   const links = [...html.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]!);
   assert.ok(links.includes("/confidentialite") && links.includes("/licenses"), links.join());
-  for (const gone of ["/tarifs", "/cgu", "/mentions-legales"]) assert.ok(!links.includes(gone), gone);
+  // These public pages are served in both modes (hosted-off.test.ts); verify actual reachable links.
+  for (const publicPage of ["/tarifs", "/cgu", "/mentions-legales", "/confidentialite", "/licenses"]) {
+    assert.ok(links.includes(publicPage), `${publicPage}: present in the footer`);
+    const response = await site.request(publicPage);
+    assert.equal(response.status, 200, publicPage);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html/, publicPage);
+  }
 });
