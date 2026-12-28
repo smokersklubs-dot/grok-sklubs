@@ -15,7 +15,7 @@ import { maskSecrets } from "./shared.js";
  * each frame) lose the values of their sensitive query parameters (token, key, code, password, secret, signature…).
  *
  * Limits, said in the docs: only what a web page in the bot's browser shows can be found (a desktop app's window cannot
- * be read this way); when the page cannot be asked, the picture is kept as it is (as before).
+ * be read this way). An uninspectable page is never treated as proof that a screenshot is safe.
  */
 export type Box = [number, number, number, number];
 
@@ -34,17 +34,17 @@ for (const el of document.querySelectorAll('input, textarea')) {
 const KEY = /(?:sk-(?:ant-|proj-|or-)?[A-Za-z0-9_-]{16,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[abeprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xai-[A-Za-z0-9]{16,}|hf_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}|\\b(?:\\d[ -]?){13,19}\\b)/;
 const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
 let n = 0; while (walker.nextNode() && n < 4000) { n++; const node = walker.currentNode; if (!node.nodeValue || node.nodeValue.length < 12 || !KEY.test(node.nodeValue)) continue; const range = document.createRange(); range.selectNodeContents(node); for (const r of range.getClientRects()) add(r); }
-return { boxes: out.slice(0, 200) };
+return { boxes: out.slice(0, 200), truncated: out.length > 200 || n >= 4000 };
 })()`;
 }
 
-/** The picture with every box painted black (JPEG, same size). Unchanged when there is nothing to hide or it cannot be read. */
+/** The picture with every box painted black (JPEG, same size). Raster errors throw so callers can discard the frame. */
 export async function blackOut(jpeg: Buffer, boxes: Box[]): Promise<Buffer> {
-  if (!boxes.length) return jpeg;
   try {
     const meta = await sharp(jpeg).metadata();
     const w = meta.width ?? 0, h = meta.height ?? 0;
-    if (!w || !h) return jpeg;
+    if (!w || !h) throw new Error("Uninspectable recording frame");
+    if (!boxes.length) return jpeg;
     const rects = boxes.map(([x, y, bw, bh]) => {
       const x0 = Math.max(0, Math.min(w, x)), y0 = Math.max(0, Math.min(h, y));
       const x1 = Math.max(0, Math.min(w, x + bw)), y1 = Math.max(0, Math.min(h, y + bh));
@@ -53,11 +53,20 @@ export async function blackOut(jpeg: Buffer, boxes: Box[]): Promise<Buffer> {
     if (!rects) return jpeg;
     const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${rects}</svg>`);
     return await sharp(jpeg).composite([{ input: svg, top: 0, left: 0 }]).jpeg({ quality: 55 }).toBuffer();
-  } catch { return jpeg; }
+  } catch { throw new Error("Unable to apply privacy mask to recording frame"); }
 }
 
 /** The boxes a page answered ({ boxes: [...] }: the page helper only passes objects back), checked. */
 export const asBoxes = (raw: unknown): Box[] => { const v = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as { boxes?: unknown }).boxes : raw; return Array.isArray(v) ? v.filter((b): b is Box => Array.isArray(b) && b.length === 4 && b.every((n) => typeof n === "number" && Number.isFinite(n))).slice(0, 200) : []; };
+
+/** Unlike asBoxes, absent, malformed, or truncated inspection is not an empty set of secrets. */
+export function verifiedPageBoxes(raw: unknown): Box[] | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const value = raw as { boxes?: unknown; truncated?: unknown };
+  if (value.truncated !== false || !Array.isArray(value.boxes) || value.boxes.length > 200) return null;
+  const boxes = asBoxes(value.boxes);
+  return boxes.length === value.boxes.length && boxes.every(([, , w, h]) => w > 0 && h > 0) ? boxes : null;
+}
 
 const SENSITIVE_PARAM = /^(?:token|access_token|id_token|refresh_token|code|key|api_key|apikey|password|pass|pwd|secret|client_secret|sig|signature|auth|session|otp|state)$/i;
 /** A page address as a recording keeps it: sensitive query values and secret-looking parts replaced. */

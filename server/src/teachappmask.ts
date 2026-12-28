@@ -111,17 +111,22 @@ export const screenWidth = () => Number(config.desktopResolution.split("x")[0]) 
 export const screenHeight = () => Number(config.desktopResolution.split("x")[1]) || 800;
 
 /** The boxes to hide in the windows of apps on the bot's Linux screen (screen pixels); all of it when they cannot be listed. Never throws. */
-export async function appSecretBoxes(botId: string, run: typeof docker = docker): Promise<Box[]> {
+export async function appSecretBoxes(botId: string, run: typeof docker = docker, browserInspected = true): Promise<Box[]> {
   const name = containerName(botId);
   let windows: AppWindow[];
   try {
     const r = await run(["exec", name, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>/dev/null"], { timeoutMs: 6000 });
     if (r.code !== 0) throw new Error("no window list");
-    windows = parseWindows(r.stdout.toString("utf8")).filter((w) => !isBrowserWindow(w));
+    windows = parseWindows(r.stdout.toString("utf8"));
   } catch { return [[0, 0, screenWidth(), screenHeight()]]; }
   const out: Box[] = [];
+  const browserCount = windows.filter(isBrowserWindow).length;
   for (const w of windows) {
     const whole: Box = [w.x, w.y, w.w, w.h];
+    if (isBrowserWindow(w)) {
+      if (!browserInspected || browserCount !== 1) out.push(whole);
+      continue;
+    }
     if (SECRET_WINDOW.test(w.title)) { out.push(whole); continue; }
     try {
       const crop = `${w.w}x${w.h}+${w.x}+${w.y}`;
