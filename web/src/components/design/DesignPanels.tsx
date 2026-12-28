@@ -7,9 +7,10 @@
  *  - Export: PNG, SVG, PDF, HTML, PPTX — the file is checked by the server and the check is shown (format, size).
  *  - Image: the free path first (upload, the Higgsfield art of the house), then the OPTIONAL paid picture.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "../../store";
 import { tn, useT, type Key } from "../../i18n";
+import { openSocialMedia } from "../../lib/socialProjectHandoff";
 import { Character } from "../Character";
 import { DesignMascot } from "./DesignMascot";
 import { DesignImagePanel } from "./DesignImagePanel";
@@ -170,6 +171,17 @@ function ExportPanel({ design, doc, pageId, dirty, studio, onSave }: Props) {
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState("");
   const [results, setResults] = useState<{ format: string; ok: boolean; text: string }[]>([]);
+  const account=useStore(s=>s.user?.id), ownBots=useStore(s=>s.bots), selected=useStore(s=>s.selectedId);
+  const own=Object.values(ownBots).filter(b=>b.kind==="agent"&&!b.access);
+  const bot=own.find(b=>b.id===design.botId)??own.find(b=>b.id===selected)??own[0];
+  const socialLock=useRef(false);
+  const prepare=async()=>{
+    if(!account||!bot||dirty||socialLock.current)return;
+    socialLock.current=true;setBusy("social");
+    try {const result=await openSocialMedia(`/design/docs/${encodeURIComponent(design.id)}/social-media`,{expected:design.version,page,scale,botId:bot.id},design.title,account);if(result!=="ready")throw Error();}
+    catch {setResults(x=>[{format:"png",ok:false,text:t("social.handoff.unavailableMedia")},...x].slice(0,6));}
+    finally {socialLock.current=false;setBusy("");}
+  };
   const order = [...studio.exports, ...FORMATS.filter((f) => !studio.exports.includes(f))];
   const go = async (format: string) => {
     setBusy(format);
@@ -198,6 +210,8 @@ function ExportPanel({ design, doc, pageId, dirty, studio, onSave }: Props) {
           </li>
         ))}
       </ul>
+      <button type="button" className="ds-btn" disabled={!!busy||dirty||!bot||!account} aria-busy={busy==="social"} onClick={()=>void prepare()}>{t("social.handoff.prepare")} · PNG</button>
+      {!bot&&<p className="ds-muted">{t("social.handoff.noLibrary")}</p>}
       <ul className="ds-results" aria-live="polite">
         {results.map((r, i) => <li key={i} className={r.ok ? "is-ok" : "is-error"}><strong>{r.format.toUpperCase()}</strong> {r.text}</li>)}
       </ul>

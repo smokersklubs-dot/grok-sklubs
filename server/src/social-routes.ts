@@ -9,7 +9,8 @@ import { localSocialAllowed, remoteSocialAllowed, socialAgentToolsEnabled, socia
 import { NETWORKS, available, describe } from "./social-registry.js";
 import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./social-oauth.js";
 import { socialHttp } from "./social-http.js";
-import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, privateSocialMedia, publisher, social, socialFeeds, telegramBots } from "./social-service.js";
+import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, privateSocialMedia, publisher, requireSocialApprovalNetworks, social, socialFeeds, telegramBots } from "./social-service.js";
+import { socialConnectReturnPath } from "./clientshared/socialconnect.js";
 import { SocialError } from "./social-store.js";
 import { sandboxEnabled } from "./social-net-sandbox.js";
 import { isNetworkId, NETWORK_IDS, ProviderError, type NetworkId } from "./social-types.js";
@@ -34,7 +35,7 @@ async function body(c: Context<E>): Promise<Record<string, any>> {
 }
 const network = (c: Context<E>): NetworkId => {
   const n = c.req.param("network");
-  if (!isNetworkId(n) || !available(n) || (socialRemoteEnabled() && !socialRemoteNetworkAllowed(n))) throw new SocialError(404, "Unknown network.");
+  if (!isNetworkId(n) || !available(n) || !socialRemoteNetworkAllowed(n)) throw new SocialError(404, "Unknown network.");
   return n;
 };
 const wrap = (fn: (c: Context<E>) => Promise<Response> | Response) => async (c: Context<E>) => { try { return await fn(c); } catch (e) { return fail(c, e); } };
@@ -81,16 +82,32 @@ export function registerSocialRoutes(api: Hono<E>) {
     return c.json({ accounts: await connectWithFields(social, socialHttp, uid(c), n, await body(c)) });
   }));
   api.get("/social/oauth/callback", async (c) => {
-    let added = 0, error = "";
-    try { added = (await finishOAuth(social, socialHttp, uid(c), c.req.query())).length; } catch (e) { error = e instanceof Error ? e.message : String(e); }
-    const to = `/?view=social&tab=accounts&${error ? `socialError=${encodeURIComponent(error.slice(0, 200))}` : `connected=${added}`}`;
-    return c.redirect(to, 302);
+    try { return c.redirect(socialConnectReturnPath(await finishOAuth(social, socialHttp, uid(c), c.req.query())), 302); }
+    catch { return c.redirect(socialConnectReturnPath(), 302); }
   });
   api.delete("/social/accounts/:accountId", wrap(async (c) => {
     const owner = uid(c), id = c.req.param("accountId")!;
+    const row = social.accounts.row(owner, id);
+    if (!row) throw new SocialError(404, "Social account not found.");
+    // Capture credentials only for the expressly requested remote disconnect, then stop local work synchronously.
+    // The local revocation must not wait on OAuth/network latency; no further publisher call can use this account.
+    let acct: ReturnType<typeof social.accounts.ctx> | undefined;
+    if (row.status !== "revoked" && socialRemoteNetworkAllowed(row.network)) {
+      try { acct = social.accounts.ctx(owner, id); } catch { /* local revocation still succeeds */ }
+    }
+    const result = social.accounts.revoke(owner, id);
     let revokedAtNetwork = false;
-    try { const acct = social.accounts.ctx(owner, id); const m = NETWORKS[acct.network]; if (m.revoke) { await m.revoke(socialHttp, acct); revokedAtNetwork = true; } } catch (e) { if (e instanceof SocialError && e.status === 404) throw e; }
-    return c.json({ ...social.accounts.revoke(owner, id), revokedAtNetwork });
+    try {
+      if (acct) { const m = NETWORKS[acct.network]; if (socialRemoteNetworkAllowed(acct.network) && m.revoke) {
+        const networkId = acct.network;
+        await m.revoke(req => {
+          if (!socialRemoteNetworkAllowed(networkId)) throw new SocialError(403, "This social network is not enabled.", "network_disabled");
+          return socialHttp(req);
+        }, acct);
+        revokedAtNetwork = true;
+      } }
+    } catch { /* local disconnect remains complete */ }
+    return c.json({ ...result, revokedAtNetwork });
   }));
 
   // Posts.
@@ -112,10 +129,16 @@ export function registerSocialRoutes(api: Hono<E>) {
     return c.json({ post: social.posts.update(uid(c), c.req.param("postId")!, b.expectedRevision, b, "user") });
   }));
   api.delete("/social/posts/:postId", wrap((c) => { social.posts.remove(uid(c), c.req.param("postId")!, "user"); return c.json({ ok: true }); }));
-  api.post("/social/posts/:postId/request-approval", wrap((c) => c.json({ post: social.posts.requestApproval(uid(c), c.req.param("postId")!, "user") })));
+  api.post("/social/posts/:postId/request-approval", wrap((c) => { requireSocialApprovalNetworks(uid(c), c.req.param("postId")!, "request"); return c.json({ post: social.posts.requestApproval(uid(c), c.req.param("postId")!, "user") }); }));
   api.post("/social/posts/:postId/approve", wrap(async (c) => {
     const b = await body(c);
-    return c.json({ post: social.posts.decide(uid(c), c.req.param("postId")!, "approved", `user:${uid(c)}`, { accountIds: Array.isArray(b.accountIds) ? b.accountIds.map(String) : undefined, expectHash: b.expectHash && typeof b.expectHash === "object" ? b.expectHash : undefined }) });
+    const accountIds = Array.isArray(b.accountIds) ? b.accountIds.map(String) : undefined;
+    const pending = requireSocialApprovalNetworks(uid(c), c.req.param("postId")!, "approve", accountIds);
+    const expectHash = b.expectHash;
+    if (!expectHash || typeof expectHash !== "object" || Array.isArray(expectHash) ||
+        pending.some(d => !Object.hasOwn(expectHash, d.accountId) || typeof expectHash[d.accountId] !== "string" || !/^[a-f0-9]{64}$/.test(expectHash[d.accountId])))
+      throw new SocialError(409, "Review the current content for each delivery before approving.", "hash_required");
+    return c.json({ post: social.posts.decide(uid(c), c.req.param("postId")!, "approved", `user:${uid(c)}`, { accountIds, expectHash }) });
   }));
   api.post("/social/posts/:postId/reject", wrap(async (c) => {
     const b = await body(c);
@@ -149,7 +172,7 @@ export function registerSocialRoutes(api: Hono<E>) {
       const m=addUrlMedia(owner,b.url,typeof b.alt==="string"?b.alt:undefined);
       return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) } }, 201);
     }
-    const m = addLibraryMedia(owner, String(b.botId ?? ""), String(b.path ?? ""));
+    const m = addLibraryMedia(owner, String(b.botId ?? ""), String(b.path ?? ""), b.reuse === true);
     return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) } }, 201);
   }));
 
@@ -169,6 +192,7 @@ export function registerSocialRoutes(api: Hono<E>) {
  */
 export function registerSocialSiteRoutes(site: Hono) {
   site.get("/social-media/:token/:name", (c) => {
+    if (!socialRemoteEnabled()) return c.text("Not found", 404);
     const f = mediaFile(c.req.param("token"));
     if (!f || !/^(image|video)\//.test(f.type)) return c.text("Not found", 404);
     return c.body(new Uint8Array(f.bytes), 200, { "content-type": f.type, "content-length": String(f.bytes.length), "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'", "content-disposition": "inline" });

@@ -5,6 +5,7 @@
  */
 import { intlLocale, tn, useT } from "../../i18n";
 import { Icon } from "../Icon";
+import { postDisplay } from "./deliveryState";
 import { NetworkLogo, StatusPill, when } from "./SocialBits";
 import type { Overview, Post } from "./socialApi";
 import "./socialDashboard.css";
@@ -38,11 +39,11 @@ export function SocialDashboard({ overview, posts, agentName, onTab, onOpen, onN
       <div className="sx-dash-grid">
         <section className="home-section sx-dash-card" aria-labelledby="sxd-acc">
           <div className="home-section-head"><h3 id="sxd-acc"><Icon name="plug" size={16} />{t("social.dash.accounts")}</h3>
-            <button type="button" className="btn btn-small" onClick={() => onTab("accounts")}><Icon name="plus" size={14} />{t("social.dash.connect")}</button></div>
+            <button type="button" className="btn btn-small" onClick={() => onTab("accounts")}><Icon name={overview.remoteEnabled ? "plus" : "plug"} size={14} />{t(overview.remoteEnabled ? "social.dash.connect" : "social.accounts.title")}</button></div>
           {overview.accounts.length === 0 ? <p className="muted">{t("social.dash.noAccounts")}</p> : (
             <ul className="sx-dash-list">{overview.accounts.slice(0, 5).map((a) => (
               <li key={a.id}><NetworkLogo id={a.network} size={26} /><span className="sx-dash-main"><strong>{a.displayName || a.network}</strong><small>{a.handle}</small></span>
-                <span className={`status-chip ${a.status === "connected" ? "is-ok" : "is-warn"}`}><Icon name={a.status === "connected" ? "check" : "alert"} size={13} />{t(a.status === "connected" ? "social.dash.connected" : "social.dash.reauth")}</span></li>
+                <span className={`status-chip ${overview.remoteEnabled && a.status === "connected" ? "is-ok" : "is-warn"}`}><Icon name={overview.remoteEnabled && a.status === "connected" ? "check" : "alert"} size={13} />{t(!overview.remoteEnabled ? "social.accounts.localState" : a.status === "connected" ? "social.dash.connected" : "social.dash.reauth")}</span></li>
             ))}</ul>
           )}
         </section>
@@ -51,7 +52,7 @@ export function SocialDashboard({ overview, posts, agentName, onTab, onOpen, onN
             <button type="button" className="sx-link" onClick={() => onTab("calendar")}>{t("social.dash.seeAll")}</button></div>
           {upcoming.length === 0 ? <p className="muted">{t("social.dash.noUpcoming")}</p> : (
             <ul className="sx-dash-list">{upcoming.slice(0, 3).map((p) => (
-              <li key={p.id}><button type="button" className="sx-dash-row" onClick={() => onOpen(p)}><span className="sx-dash-main"><strong>{snippet(p)}</strong><small>{when(p.scheduledAt, loc)}</small></span><StatusPill status={p.status} /></button></li>
+              <li key={p.id}><button type="button" className="sx-dash-row" onClick={() => onOpen(p)}><span className="sx-dash-main"><strong>{snippet(p)}</strong><small>{when(p.scheduledAt, loc)}</small></span><StatusPill status={postDisplay(p)} /></button></li>
             ))}</ul>
           )}
         </section>

@@ -19,6 +19,7 @@ export function NetworkLogo({ id, label, size = 22 }: { id: string; label?: stri
 const TONE: Record<string, { tone: string; icon: IconName }> = {
   draft: { tone: "", icon: "edit" }, awaiting_approval: { tone: "is-warn", icon: "hand" }, scheduled: { tone: "is-info", icon: "clock" },
   publishing: { tone: "is-info", icon: "send" }, published: { tone: "is-ok", icon: "check" }, failed: { tone: "is-danger", icon: "alert" },
+  remote_pending: { tone: "is-info", icon: "clock" }, remote_unknown: { tone: "is-warn", icon: "eye" }, remote_deleted: { tone: "", icon: "close" },
   needs_check: { tone: "is-warn", icon: "eye" }, cancelled: { tone: "", icon: "close" }, partial: { tone: "is-warn", icon: "alert" },
 };
 /** A state in a word and an icon, never by colour alone. */

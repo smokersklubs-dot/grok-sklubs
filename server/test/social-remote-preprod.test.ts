@@ -23,7 +23,8 @@ test("qualification mode: approved post published once, nothing replayed or lost
   try {
     const first = run(`
       const { api } = await import("./src/routes.ts");
-      const { users } = await import("./src/store.ts");
+      const { users, bots } = await import("./src/store.ts");
+      const { builtinTools } = await import("./src/agent/tools.ts");
       const { createSession, SESSION_COOKIE } = await import("./src/auth.ts");
       const { social, publisher } = await import("./src/social-service.ts");
       const { sandboxState } = await import("./src/social-net-sandbox.ts");
@@ -35,21 +36,29 @@ test("qualification mode: approved post published once, nothing replayed or lost
       };
       const overview = await call("GET", "/social/overview");
       const blocked = await call("POST", "/social/connect/linkedin", {});
-      const acc = social.accounts.upsert(u.id, "sandbox", { externalId: "sb_q", handle: "@qualif", displayName: "Qualif", creds: { token: "T" }, scopes: ["sandbox.write"] });
-      const created = await call("POST", "/social/posts", { text: "Publication de test SS24", scheduledAt: new Date(Date.now() - 60000).toISOString(), accounts: [acc.id] });
-      const id = created.json.post.id;
+      const connected = await call("POST", "/social/connect/sandbox", { name: "Qualif" });
+      const acc = connected.json.accounts[0];
+      const bot = bots.create(u.id, { name: "Fixture agent" });
+      const agentTools = builtinTools({ owner: u.id });
+      const draft = agentTools.find(t=>t.spec.name==="social_draft_create");
+      const made = await draft.run({ text: "Publication de test SS24", scheduledAt: new Date(Date.now() - 60000).toISOString(), accounts: [acc.id] }, { bot, user: u, depth: 0, origin: "user", signal: AbortSignal.timeout(6000) });
+      const id = JSON.parse(made.content).id;
+      const created = await call("GET", "/social/posts/" + id);
       const asked = await call("POST", "/social/posts/" + id + "/request-approval");
-      const approved = await call("POST", "/social/posts/" + id + "/approve", {});
+      const missingHash = await call("POST", "/social/posts/" + id + "/approve", {});
+      const staleHash = await call("POST", "/social/posts/" + id + "/approve", { expectHash: { [acc.id]: "0".repeat(64) } });
+      const approved = await call("POST", "/social/posts/" + id + "/approve", { expectHash: { [acc.id]: asked.json.post.deliveries[0].contentHash } });
       const ticks = await publisher.tick();
       const after = await call("GET", "/social/posts/" + id);
       console.log(JSON.stringify({ uid: u.id, id, remote: overview.json.remoteEnabled, networks: overview.json.networks.map((n) => n.id), blocked: blocked.status,
-        created: created.status, asked: asked.status, approved: approved.status, ticks, sent: sandboxState.posts.length,
+        created: created.status, connected: connected.status, creator: created.json.post.createdBy, missingHash: missingHash.status, staleHash: staleHash.status, asked: asked.status, approved: approved.status, ticks, sent: sandboxState.posts.length,
         deliveries: after.json.post.deliveries.map((d) => ({ status: d.status, externalId: d.externalId })) }));
     `);
     assert.equal(first.remote, true);
     assert.deepEqual(first.networks, ["sandbox"], "only the listed network is offered");
     assert.equal(first.blocked, 403, "a network outside the list cannot be connected");
-    assert.deepEqual([first.created, first.asked, first.approved], [201, 200, 200]);
+    assert.deepEqual([first.connected, first.created, first.missingHash, first.staleHash, first.asked, first.approved], [200, 200, 409, 409, 200, 200]);
+    assert.match(first.creator, /^agent:/);
     assert.deepEqual(first.ticks, ["published"]);
     assert.equal(first.sent, 1);
     assert.equal(first.deliveries.length, 1);

@@ -40,7 +40,7 @@ test("FIN03 native Social Studio: authenticated local CRUD, ownership, stale edi
   assert.equal((await req("POST", "/social/posts", ta, { text: "blocked" }, { origin: "https://foreign.invalid" })).status, 403);
   const overview = await json("GET", "/social/overview", ta, 200);
   assert.equal(overview.remoteEnabled, false);
-  assert.equal(overview.agentToolsEnabled, false);
+  assert.equal(overview.agentToolsEnabled, true, "local draft tools are available even without a remote network");
   const campaign = await json("POST", "/social/campaigns", ta, 201, { name: "Qualification fixture" });
   await json("PUT", "/social/campaigns/" + campaign.id, tb, 404, { name: "forbidden" });
   await json("POST", "/social/posts", tb, 404, { text: "forbidden", campaignId: campaign.id });

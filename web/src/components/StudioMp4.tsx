@@ -3,6 +3,8 @@ import { t as tr } from "../i18n";
 import { api, errText } from "../api";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
+import { useStore } from "../store";
+import { openSocialMedia } from "../lib/socialProjectHandoff";
 import { Icon } from "./Icon";
 import { StudioExportDialog } from "./StudioExportDialog";
 import type { Story } from "../lib/studioStory";
@@ -62,6 +64,16 @@ export function StudioMp4({
   const voice = canNarrate && (choice ?? job?.narration ?? false);
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState(false);
+  const account=useStore(s=>s.user?.id);
+  const [socialBusy,setSocialBusy]=useState(false);
+  const socialLock=useRef(false);
+  const prepareSocial=async()=>{
+    if(!account||!job?.file||job.state!=="ready"||dirty||socialLock.current)return;
+    socialLock.current=true;setSocialBusy(true);setError("");
+    try {const result=await openSocialMedia("/social/media",{botId:bot,path:job.file.path,reuse:true},story?.title??job.file.name,account);if(result!=="ready")setError(tr("social.handoff.unavailableMedia"));}
+    catch {setError(tr("social.handoff.unavailableMedia"));}
+    finally {socialLock.current=false;setSocialBusy(false);}
+  };
   const base = "/bots/" + encodeURIComponent(bot) + "/studio-mp4";
   useEffect(() => {
     const abort = new AbortController();
@@ -166,6 +178,7 @@ export function StudioMp4({
           >
             {tr("studio.downloadMp")}
           </a>
+          {job.state==="ready"&&account&&<button type="button" className="btn btn-small" disabled={socialBusy} onClick={()=>void prepareSocial()}>{tr("social.handoff.prepare")}</button>}
           {playing && <Modal title={tr("studio.export.play")} onClose={() => setPlaying(false)} size="lg">
             {/* The same inline, range-served view the chat uses: the film that was just made, played where it was made. */}
             <video className="studio-mp4-player" controls autoPlay playsInline

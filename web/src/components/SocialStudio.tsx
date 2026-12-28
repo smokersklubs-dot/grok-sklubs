@@ -20,9 +20,11 @@ import { SocialFeeds } from "./social/SocialFeeds";
 import { SocialHeader } from "./social/SocialHeader";
 import { SocialChannels, SocialDrafts } from "./social/SocialSidePanels";
 import { bestSlots } from "./social/bestSlots";
+import { consumeSocialHandoff, pendingSocialHandoff, consumeSocialMedia, pendingSocialMedia } from "../lib/socialProjectHandoff";
+import { clearSocialConnectQuery, socialConnectNotice } from "../../../server/src/clientshared/socialconnect";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
-import { localToIso, isoToLocal, useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
+import { useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
 import "./social/social.css";
 
 // The calendar first (where a planner lives), then the lists; the set-up views after a separator.
@@ -41,8 +43,16 @@ function AccountSocialStudio() {
   const { overview, posts, campaigns, error, reload } = useSocialData();
   const agents = useSocialAgents();
   const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(location.search).get("tab"); return (TABS as readonly string[]).includes(q ?? "") ? q as Tab : "calendar"; });
-  const [editing, setEditing] = useState<{ post: Post | null; day: Date | null } | null>(null);
+  const [editing, setEditing] = useState<{ post: Post | null; day: Date | null; seed?: NonNullable<ReturnType<typeof pendingSocialMedia>> } | null>(null);
   const [writer, setWriter] = useState(false);
+  const [incoming] = useState(pendingSocialHandoff);
+  const [mediaIncoming]=useState(pendingSocialMedia);
+  useEffect(()=>{if(!mediaIncoming)return;const seed=consumeSocialMedia(mediaIncoming);if(seed){setEditing({post:null,day:null,seed});setWriter(false);}},[mediaIncoming]);
+  useEffect(() => {
+    if (!incoming) return;
+    const post = consumeSocialHandoff(incoming);
+    if (post) { setEditing({ post, day: null }); setWriter(false); }
+  }, [incoming]);
   const [notice, setNotice] = useState("");
   const [fail, setFail] = useState("");
   // On a phone the planner shows one pane at a time, chosen in the bar at the bottom.
@@ -53,10 +63,14 @@ function AccountSocialStudio() {
   // Back from a network's sign-in page: say what happened, then clean the address.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (q.has("connected")) setNotice(t("social.notice.connected", { n: Number(q.get("connected")) || 0 }));
-    if (q.has("socialError")) setFail(q.get("socialError") ?? "");
-    if (q.has("connected") || q.has("socialError")) { q.delete("connected"); q.delete("socialError"); history.replaceState(null, "", `${location.pathname}?${q.toString()}`); }
-  }, [t]);
+    const result = socialConnectNotice(q, overview?.accounts ?? null);
+    if (result.kind === "none" || (result.kind === "waiting" && !error)) return;
+    if (result.kind === "connected") { setNotice(t("social.notice.connected", { n: result.count })); setFail(""); }
+    else { setFail(t("api.generic")); setNotice(""); }
+    clearSocialConnectQuery(q);
+    const rest = q.toString();
+    history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+  }, [t, overview, error]);
   const changed = useCallback((n: string) => { setNotice(n); setFail(""); void reload(); }, [reload]);
   const openPost = (p: Post) => { if(editing&&!window.confirm(t("social.confirm.discard")))return; setEditing({ post: p, day: null }); setWriter(false); };
   const newPost = (day: Date | null = null) => {
@@ -68,7 +82,7 @@ function AccountSocialStudio() {
     if (to.getTime() < Date.now() && !window.confirm(t("social.confirm.past"))) return;
     const hadApproval = p.deliveries.some((d) => d.status === "scheduled" || d.status === "awaiting_approval");
     if (hadApproval && !window.confirm(t("social.confirm.move"))) return;
-    try { await api("PUT", `/social/posts/${p.id}`, { expectedRevision: p.revision, scheduledAt: localToIso(isoToLocal(to.toISOString())) }); changed(t(hadApproval ? "social.notice.movedRevoked" : p.scheduledAt ? "social.notice.moved" : "social.notice.planned")); }
+    try { await api("PUT", `/social/posts/${p.id}`, { expectedRevision: p.revision, scheduledAt: to.toISOString() }); changed(t(hadApproval ? "social.notice.movedRevoked" : p.scheduledAt ? "social.notice.moved" : "social.notice.planned")); }
     catch (e) { setFail(errText(e)); }
   };
   const awaiting = overview?.stats.awaiting ?? 0;
@@ -83,23 +97,23 @@ function AccountSocialStudio() {
 
   return (
     <section className="main dest-page sx-studio" aria-labelledby="sx-title">
-      <SocialHeader remoteEnabled={overview?.remoteEnabled ?? true} stats={overview?.stats ?? null} onStat={(s) => setTab(s)} actions={<>
-        <button type="button" className="btn btn-small sx-with-agent" disabled={!overview?.agentToolsEnabled} title={!overview?.agentToolsEnabled?t("social.localAgentUnavailable"):undefined} onClick={() => { setWriter(true); setEditing(null); }}>
+      <SocialHeader remoteEnabled={overview?.remoteEnabled ?? false} stats={overview?.stats ?? null} onStat={(s) => setTab(s)} actions={<>
+        {overview?.agentToolsEnabled && <button type="button" className="btn btn-small sx-with-agent" onClick={() => { setWriter(true); setEditing(null); }}>
           {nova ? <BotAvatar bot={nova} size={26} interactive named /> : <Icon name="sparkle" size={15} />}
           {nova ? t("social.agent.with", { name: nova.name }) : t("social.agent.title")}
-        </button>
+        </button>}
         <button type="button" className="btn btn-small btn-primary" disabled={!overview||!posts} onClick={() => newPost()}><Icon name="plus" size={15} />{t("social.new")}</button>
       </>} />
       <div className="dest-body sx-body">
         {overview&&!overview.remoteEnabled&&<p className="sx-warn" role="status"><Icon name="lock" size={16}/>{t("social.localOnly")}</p>}
         {notice && <p className="sx-notice" role="status"><Icon name="check" size={14} />{notice}<button type="button" className="sx-dismiss" onClick={() => setNotice("")} aria-label={t("common.close")}><Icon name="close" size={13} /></button></p>}
         {(fail || !!error) && <p className="sx-error" role="alert"><Icon name="alert" size={14} />{fail || errText(error)}<button type="button" className="btn btn-small" onClick={()=>{setFail("");void reload();}}>{t("common.tryAgain")}</button></p>}
-        {overview && overview.accounts.length === 0 && tab !== "accounts" && (
+        {overview?.remoteEnabled && !overview.accounts.some(a=>a.status==="connected") && tab !== "accounts" && (
           <p className="sx-warn"><Icon name="plug" size={14} />{t("social.noAccount")}<button type="button" className="sx-link" onClick={() => setTab("accounts")}>{t("social.noAccountAction")}</button></p>
         )}
-        {writer && overview?.agentToolsEnabled && <section className="home-section"><SocialAgentWriter accounts={overview.accounts} onClose={() => setWriter(false)} onDrafts={() => void reload()} /></section>}
+        {writer && overview?.agentToolsEnabled && <section className="home-section"><SocialAgentWriter remoteEnabled={overview.remoteEnabled} accounts={overview.accounts} onClose={() => setWriter(false)} onDrafts={() => void reload()} /></section>}
         {editing && overview && (
-          <SocialComposer key={editing.post?.id ?? "new" + (editing.day?.getTime() ?? "")} overview={overview} campaigns={campaigns} post={editing.post} day={editing.day} best={best} agent={overview.agentToolsEnabled ? nova ?? null : null}
+          <SocialComposer key={editing.post?.id ?? "new" + (editing.day?.getTime() ?? "")} overview={overview} campaigns={campaigns} seed={editing.seed} post={editing.post} day={editing.day} best={best} agent={overview.agentToolsEnabled ? nova ?? null : null}
             onAgent={(n) => { setEditing(null); changed(n); setWatchUntil(Date.now() + 3 * 60_000); }}
             onSaved={(p, n) => { changed(n); if (!p) setEditing(null); }} onClose={() => setEditing(null)} />
         )}
@@ -133,7 +147,7 @@ function AccountSocialStudio() {
             {tab === "queue" && <SocialQueue posts={posts} onChanged={changed} onOpen={openPost} remoteEnabled={overview.remoteEnabled} />}
             {tab === "campaigns" && <SocialCampaigns campaigns={campaigns} posts={posts} onChanged={changed} onOpen={openPost} />}
             {tab === "feeds" && <SocialFeeds overview={overview} onChanged={changed} />}
-            {tab === "accounts" && <SocialAccounts overview={overview} onChanged={changed} />}
+            {tab === "accounts" && <SocialAccounts overview={overview} onChanged={changed} onCompose={() => newPost()} />}
             {tab === "analytics" && <SocialAnalytics posts={posts} overview={overview} />}
           </>
         )}

@@ -4,6 +4,7 @@ import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { intlLocale, useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
+import { postDisplay } from "./deliveryState";
 import { EmptyState, StatusPill } from "./SocialBits";
 import type { Campaign, Post } from "./socialApi";
 
@@ -49,7 +50,7 @@ export function SocialCampaigns({ campaigns, posts, onChanged, onOpen }: { campa
                   <button type="button" className="btn btn-small btn-ghost" onClick={() => void remove(c)} aria-label={t("social.campaigns.delete", { name: c.name })}><Icon name="trash" size={14} /></button>
                 </div>
                 {c.goal && <p className="muted">{c.goal}</p>}
-                {open === c.id && <ul className="sx-camp-posts">{mine.map((p) => <li key={p.id}><button type="button" className="sx-link" onClick={() => onOpen(p)}>{p.title || p.text.slice(0, 70)}</button><StatusPill status={p.status} /></li>)}</ul>}
+                {open === c.id && <ul className="sx-camp-posts">{mine.map((p) => <li key={p.id}><button type="button" className="sx-link" onClick={() => onOpen(p)}>{p.title || p.text.slice(0, 70)}</button><StatusPill status={postDisplay(p)} /></li>)}</ul>}
               </li>
             );
           })}

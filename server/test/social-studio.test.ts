@@ -10,6 +10,9 @@ import { test } from "node:test";
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-"));
 process.env.SESSION_SECRET ??= "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
+// The providers in this isolated test are the local sandbox or a fake Http supplied explicitly below.
+process.env.SOCIAL_SANDBOX = "1";
+process.env.SOCIAL_REMOTE_NETWORKS = "sandbox,medium,mastodon,x";
 const { socialStudio } = await import("../src/migrations/social-studio-candidate.js");
 const { createSocialStore, SocialError, sharedAppKeys, sharedAppEnvNames } = await import("../src/social-store.js");
 const { createPublisher, LEASE_MS } = await import("../src/social-publisher.js");
@@ -256,10 +259,12 @@ test("a restart keeps everything: a new store on the same database sees posts, a
   assert.deepEqual(await createPublisher(again, noHttp).tick(), ["published"]);
 });
 
-test("agents get draft tools only: no tool approves, publishes or deletes", async () => {
+test("agents can read status and prepare drafts, never approve, publish or delete", async () => {
   const { socialAgentTools } = await import("../src/social-agent-tools.js");
   const names = socialAgentTools.map((t) => t.spec.name);
-  assert.deepEqual(names, ["social_status", "social_draft_create", "social_draft_revise", "social_schedule_propose", "social_request_approval"]);
+  assert.deepEqual(names, ["social_account_status", "social_status", "social_draft_create", "social_draft_revise", "social_schedule_propose", "social_request_approval"]);
+  assert.deepEqual(socialAgentTools.filter((t) => t.activity === "reading").map((t) => t.spec.name),
+    ["social_account_status", "social_status"]);
   assert.ok(!names.some((n) => /approve$|publish|delete/.test(n)));
 });
 

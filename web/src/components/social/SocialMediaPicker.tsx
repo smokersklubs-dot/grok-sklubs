@@ -3,7 +3,7 @@
  * address. A chosen library file gets an unguessable link the networks fetch it from (Instagram, Threads, TikTok,
  * Pinterest pull media by URL); nothing is uploaded anywhere before the owner approves and the post goes out.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { useT } from "../../i18n";
@@ -11,23 +11,25 @@ import { Icon } from "../Icon";
 import { EmptyState } from "./SocialBits";
 import type { LibraryFile, MediaRow } from "./socialApi";
 
-export function SocialMediaPicker({ onPick, onClose, remoteEnabled }: { onPick: (m: MediaRow) => void; onClose: () => void; remoteEnabled:boolean }) {
+export function SocialMediaPicker({ onPick, onClose, remoteEnabled, onBusyChange }: { onPick: (m: MediaRow) => void; onClose: () => void; remoteEnabled:boolean; onBusyChange?: (busy:boolean)=>void }) {
   const t = useT();
   const api=useSocialApi();
   const [files, setFiles] = useState<LibraryFile[] | null>(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api<{ files: LibraryFile[] }>("GET", "/social/library").then((r) => setFiles(r.files)).catch((e) => setError(errText(e))); }, []);
+  const inFlight=useRef(false);
+  const alive=useRef(true), busyChange=useRef(onBusyChange); busyChange.current=onBusyChange;
+  useEffect(() => { let active=true;alive.current=true;api<{ files: LibraryFile[] }>("GET", "/social/library").then(r=>{if(active)setFiles(r.files)}).catch(e=>{if(active)setError(errText(e))});return()=>{active=false;alive.current=false;if(inFlight.current)busyChange.current?.(false)}; }, []);
   const add = async (body: Record<string, string>) => {
-    setBusy(true); setError("");
-    try { const r = await api<{ media: MediaRow }>("POST", "/social/media", body); onPick(r.media); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+    if(inFlight.current)return;inFlight.current=true;setBusy(true);busyChange.current?.(true);setError("");
+    try { const r = await api<{ media: MediaRow }>("POST", "/social/media", body); if(alive.current)onPick(r.media); } catch (e) { if(alive.current)setError(errText(e)); } finally { inFlight.current=false;if(alive.current){setBusy(false);busyChange.current?.(false);} }
   };
   return (
     <div className="sx-picker" role="group" aria-labelledby="sx-picker-title">
       <div className="home-section-head">
         <h3 id="sx-picker-title"><Icon name="image" size={16} />{t("social.media.title")}</h3>
-        <button type="button" className="btn btn-small btn-ghost" onClick={onClose}>{t("common.close")}</button>
+        <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={onClose}>{t("common.close")}</button>
       </div>
       {error && <p className="sx-error" role="alert">{error}</p>}
       {files === null ? <p className="muted">{t("social.loading")}</p> : files.length === 0
@@ -48,13 +50,13 @@ export function SocialMediaPicker({ onPick, onClose, remoteEnabled }: { onPick: 
           </ul>
         )}
       {!remoteEnabled&&<p className="muted">{t("social.localMediaUnavailable")}</p>}
-      <form className="sx-picker-url" onSubmit={(e) => { e.preventDefault(); if (remoteEnabled&&url.trim()) void add({ url: url.trim() }); }}>
+      {remoteEnabled && <form className="sx-picker-url" onSubmit={(e) => { e.preventDefault(); if (remoteEnabled&&url.trim()) void add({ url: url.trim() }); }}>
         <label className="sx-field">
           <span>{t("social.media.url")}</span>
           <input className="input" disabled={!remoteEnabled} type="url" inputMode="url" placeholder="https://…/image.jpg" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         <button type="submit" className="btn btn-small" disabled={!remoteEnabled||busy || !url.trim()}>{t("social.media.addUrl")}</button>
-      </form>
+      </form>}
     </div>
   );
 }

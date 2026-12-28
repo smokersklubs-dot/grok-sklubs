@@ -1,3 +1,4 @@
+import { ProjectHandoffCardView } from "./ProjectHandoffCard";
 import { useState } from "react";
 import { CapCardView } from "./UsageCaps";
 import { useTick } from "./ui"; import { FloorCodeField, useFloorCode } from "./SecurityLot1";
@@ -398,6 +399,7 @@ function Secret({ card, botId, seq }: { card: SecretCard; botId: string; seq: nu
 
 function CardFull({ card, botId, seq }: { card: Card; botId: string; seq: number }) {
   switch (card.type) {
+    case "project_handoff": return <ProjectHandoffCardView card={card}/>;
     case "approval":
       return <Approval card={card} botId={botId} />;
     case "question":

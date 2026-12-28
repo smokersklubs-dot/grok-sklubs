@@ -16,17 +16,17 @@ export function SocialChannels({ overview, onManage }: { overview: Overview; onM
   return (
     <section className="home-section sx-channels" aria-labelledby="sx-channels-title">
       <h2 id="sx-channels-title" className="sx-side-head"><Icon name="plug" size={16} />{t("social.channels.title")}<span className="home-count">{accounts.length}</span></h2>
-      {accounts.length === 0 ? <p className="muted small">{t("social.channels.none")}</p> : (
+      {accounts.length === 0 ? <p className="muted small">{t(overview.remoteEnabled ? "social.channels.none" : "social.accounts.localState")}</p> : (
         <ul className="sx-channel-list">
           {accounts.map((a) => (
-            <li key={a.id} className={`sx-channel${a.status !== "connected" ? " is-off" : ""}`}>
+            <li key={a.id} className={`sx-channel${!overview.remoteEnabled || a.status !== "connected" ? " is-off" : ""}`}>
               <NetworkLogo id={a.network} size={30} label={overview.networks.find((n) => n.id === a.network)?.label} />
-              <span className="sx-channel-text"><strong>{a.displayName || a.handle}</strong><small>{a.status === "connected" ? a.handle : t("social.account.reauth")}</small></span>
+              <span className="sx-channel-text"><strong>{a.displayName || a.handle}</strong><small>{!overview.remoteEnabled ? t("social.accounts.localState") : a.status === "connected" ? a.handle : t("social.account.reauth")}</small></span>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" className="btn btn-small sx-channel-add" onClick={onManage}><Icon name="plus" size={14} />{t("social.channels.add")}</button>
+      <button type="button" className="btn btn-small sx-channel-add" onClick={onManage}><Icon name={overview.remoteEnabled ? "plus" : "plug"} size={14} />{t(overview.remoteEnabled ? "social.channels.add" : "social.accounts.title")}</button>
     </section>
   );
 }

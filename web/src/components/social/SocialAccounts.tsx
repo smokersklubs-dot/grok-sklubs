@@ -5,7 +5,9 @@
  * A network with no app at all says « pas encore activé ». Connected accounts show their handle, scopes and state, and can be disconnected
  * (future posts on that account are cancelled; the token is revoked at the network where its API allows it).
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useStore } from "../../store";
+import { connectionCard, connectionState, connectAccount } from "./connectionCard";
 import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { useT, type Key } from "../../i18n";
@@ -16,21 +18,21 @@ import { GUIDE_URL, type Account, type NetworkInfo, type Overview } from "./soci
 function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; onDone: (notice: string) => void }) {
   const t = useT();
   const api=useSocialApi();
+  const owner=useStore(s=>s.user?.id);
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const saveKeys = async () => {
     setBusy(true); setError("");
-    try { await api("PUT", `/social/apps/${n.id}`, keys); setKeys({}); onDone(t("social.notice.appSaved")); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+    try { await api("PUT", `/social/apps/${n.id}`, keys); setKeys({}); if (useStore.getState().user?.id === owner) onDone(t("social.notice.appSaved")); } catch { setError(t("api.generic")); } finally { setBusy(false); }
   };
   const connect = async () => {
     setBusy(true); setError("");
     try {
-      const r = await api<{ url?: string; accounts?: Account[] }>("POST", `/social/connect/${n.id}`, fields);
-      if (r.url) { window.location.assign(r.url); return; }
-      setFields({}); onDone(t("social.notice.connected", { n: r.accounts?.length ?? 0 }));
-    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+      const r = await connectAccount(n, overview.remoteEnabled, owner, () => useStore.getState().user?.id, api, fields, url => window.location.assign(url));
+      if (r.kind === "connected") { setFields({}); onDone(t("social.notice.connected", { n: r.count })); }
+    } catch { setError(t("api.generic")); } finally { setBusy(false); }
   };
   const anchor = n.id.replace(/_/g, "-");
   const oauth = n.auth === "oauth2";
@@ -56,9 +58,6 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
     <div className="sx-setup">
       {oauth && (n.appConfigured ? (
         <div className="sx-oneclick">
-          <button type="button" className="btn btn-primary sx-oneclick-btn" disabled={busy} onClick={() => void connect()}>
-            <Icon name="plug" size={18} />{t("social.account.signIn", { network: n.label })}
-          </button>
           <p className="muted small">{t("social.connect.oneClick", { network: n.label })}</p>
         </div>
       ) : <p className="sx-warn"><Icon name="clock" size={14} />{t("social.connect.notEnabled")}</p>)}
@@ -74,11 +73,11 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
               </select></label>
           ) : (
             <label key={f.key} className="sx-field"><span>{t(`social.field.${f.key}` as Key)}{f.required ? " *" : ""}</span>
-              {f.kind === "textarea" ? <textarea className="input" rows={2} placeholder={f.placeholder} value={fields[f.key] ?? ""} onChange={(e) => setFields((x) => ({ ...x, [f.key]: e.target.value }))} />
-                : <input className="input" type={f.secret ? "password" : f.kind === "url" ? "url" : "text"} autoComplete="off" placeholder={f.placeholder} value={fields[f.key] ?? ""} onChange={(e) => setFields((x) => ({ ...x, [f.key]: e.target.value }))} />}
+              {f.kind === "textarea" ? <textarea className="input" rows={2} required={f.required} placeholder={f.placeholder} value={fields[f.key] ?? ""} onChange={(e) => setFields((x) => ({ ...x, [f.key]: e.target.value }))} />
+                : <input className="input" type={f.secret ? "password" : f.kind === "url" ? "url" : "text"} required={f.required} autoComplete="off" placeholder={f.placeholder} value={fields[f.key] ?? ""} onChange={(e) => setFields((x) => ({ ...x, [f.key]: e.target.value }))} />}
             </label>
           ))}
-          <button type="submit" className="btn btn-small btn-primary" disabled={busy}><Icon name="plug" size={14} />{t("social.account.connect")}</button>
+          <button type="submit" className="btn btn-small btn-primary" disabled={busy || !n.appConfigured}><Icon name="plug" size={14} />{t("social.account.connect")}</button>
         </form>
       )}
       {error && <p className="sx-error" role="alert">{error}</p>}
@@ -93,11 +92,30 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
   );
 }
 
-export function SocialAccounts({ overview, onChanged }: { overview: Overview; onChanged: (notice: string) => void }) {
+export function SocialAccounts({ overview, onChanged, onCompose }: { overview: Overview; onChanged: (notice: string) => void; onCompose?: () => void }) {
   const t = useT();
   const api=useSocialApi();
+  const owner=useStore(s=>s.user?.id);
   const [open, setOpen] = useState<string>("");
   const [error, setError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const connectInFlight = useRef(false);
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) { connectInFlight.current = false; setConnecting(false); } };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
+  const connectOAuth = async (n: NetworkInfo) => {
+    if (connectInFlight.current || !connectionCard(n, overview).directOAuth) return;
+    connectInFlight.current = true;
+    setConnecting(true); setError("");
+    let redirected = false;
+    try {
+      const result = await connectAccount(n, overview.remoteEnabled, owner, () => useStore.getState().user?.id, api, {}, url => window.location.assign(url));
+      redirected = result.kind === "redirect";
+    } catch { setError(t("api.generic")); }
+    finally { if (!redirected) { connectInFlight.current = false; setConnecting(false); } }
+  };
   const disconnect = async (a: Account) => {
     if(!overview.remoteEnabled)return;
     if (!window.confirm(t("social.confirm.disconnect", { handle: a.handle }))) return;
@@ -106,33 +124,34 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
   return (
     <section className="home-section" aria-labelledby="sx-acc-title">
       <div className="home-section-head"><h2 id="sx-acc-title"><Icon name="plug" size={18} />{t("social.accounts.title")}</h2></div>
-      <p className="dest-note"><Icon name="lock" size={14} />{t("social.accounts.rule")}</p>
+      {overview.remoteEnabled ? <p className="dest-note"><Icon name="lock" size={14} />{t("social.accounts.rule")}</p> : <div className="sx-row sx-local-account-note"><p className="muted">{t("social.accounts.localInfo")}</p>{onCompose && <button type="button" className="btn btn-small" onClick={onCompose}><Icon name="edit" size={14}/>{t("social.drafts.write")}</button>}</div>}
       {error && <p className="sx-error" role="alert">{error}</p>}
       <ul className="sx-net-grid">
         {overview.networks.map((n) => {
-          const accts = overview.accounts.filter((a) => a.network === n.id);
-          const ready = n.appConfigured;
+          const { accounts: accts, active, needsReauth, ready, directOAuth } = connectionCard(n, overview);
+          const state = connectionState(n, overview);
+          const chip = state === "local" ? "social.accounts.localState" : state === "unavailable" ? "social.accounts.notEnabled" : state === "reauth" ? "social.account.reauth" : state === "connected" ? "social.accounts.connected" : "social.accounts.ready";
           return (
-            <li key={n.id} className={`sx-net${accts.length ? " is-connected" : ""}${open === n.id ? " is-open" : ""}`}>
+            <li key={n.id} className={`sx-net${state === "connected" ? " is-connected" : ""}${open === n.id ? " is-open" : ""}`}>
               <div className="sx-net-head">
                 <NetworkLogo id={n.id} size={36} />
                 <div className="sx-net-name"><strong>{n.label}</strong>
-                  <small>{accts.length ? t("social.accounts.count", { n: accts.length }) : ready ? t("social.accounts.ready") : t("social.accounts.notEnabled")}</small></div>
-                <span className={`status-chip ${accts.length ? "is-ok" : ready ? "is-info" : "is-warn"}`}>
-                  {accts.length ? t("social.accounts.connected") : ready ? t("social.accounts.notConnected") : t("social.accounts.notEnabled")}
-                </span>
+                  {overview.remoteEnabled && ready && active > 0 && <small>{t("social.accounts.count", { n: active })}</small>}</div>
+                <span className={`status-chip ${state === "connected" ? "is-ok" : state === "ready" ? "is-info" : "is-warn"}`}>{t(chip)}</span>
               </div>
               {accts.map((a) => (
                 <div key={a.id} className="sx-acct">
                   <span className="sx-acct-handle">{a.handle}</span>
-                  {a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
-                  <span className="sx-scopes">{a.scopes.slice(0, 4).map((s) => <code key={s}>{s}</code>)}</span>
-                  <button type="button" className="btn btn-small btn-ghost" disabled={!overview.remoteEnabled} onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>
+                  {overview.remoteEnabled && a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
+                  {overview.remoteEnabled && <button type="button" className="btn btn-small btn-ghost" onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>}
                 </div>
               ))}
-              <button type="button" className="btn btn-small sx-net-toggle" disabled={!overview.remoteEnabled} aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
-                {accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.connect.details")}<Icon name="chevronDown" size={14} />
-              </button>
+              {directOAuth && <button type="button" className="btn btn-small btn-primary sx-net-toggle" disabled={connecting} onClick={() => void connectOAuth(n)}>
+                <Icon name="plug" size={14} />{needsReauth ? t("social.account.reauth") : active ? t("social.account.add") : t("social.account.signIn", { network: n.label })}
+              </button>}
+              {overview.remoteEnabled && <button type="button" className="btn btn-small sx-net-toggle" aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
+                {directOAuth ? t("social.connect.details") : accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.connect.details")}<Icon name="chevronDown" size={14} />
+              </button>}
               {overview.remoteEnabled && open === n.id && <Setup n={n} overview={overview} onDone={(notice) => { onChanged(notice); }} />}
             </li>
           );

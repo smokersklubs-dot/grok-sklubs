@@ -2,7 +2,7 @@
  * Social Studio — what the browser reads from the server (server/src/social-routes.ts) and the shared pure checks
  * (server/src/social-text.ts, the same rules the server applies before approval and before publishing).
  */
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api as nativeApi } from "../../api";
 import { useStore } from "../../store";
 import type { Capabilities, FieldSpec, NetworkId } from "../../../../server/src/social-types.js";
@@ -21,22 +21,23 @@ export interface Account { id: string; network: NetworkId; externalId: string; h
 export interface Stats { scheduled: number; awaiting: number; accounts: number; needsReauth: number; publishedWeek: number; failed: number }
 export interface Overview { remoteEnabled:boolean; agentToolsEnabled:boolean; stats: Stats; networks: NetworkInfo[]; accounts: Account[]; telegramBots: { id: string; name: string }[]; sandbox: boolean; redirectUri: string }
 export type DeliveryStatus = "draft" | "awaiting_approval" | "scheduled" | "publishing" | "published" | "failed" | "needs_check" | "cancelled";
-export interface Variant { text?: string; title?: string; options?: Record<string, string> }
+export interface Variant { text?: string; title?: string; options?: Record<string, string>; media?: PostMedia[] }
+export type VariantInput = Omit<Variant, "media"> & { media?: { id: string; alt: string }[] };
 export interface Delivery {
   accountId: string; network: NetworkId | null; handle: string; variant: Variant; contentHash: string; status: DeliveryStatus;
   externalId: string | null; externalUrl: string | null; remoteStatus: string | null; attempts: number; nextTryAt: number | null; lastError: string | null;
   publishedAt: number | null; verifiedAt: number | null; approval: { id: string; status: string; requested_by: string; decided_by: string | null; decided_at: number | null } | null;
   issues: Issue[]; metrics: Record<string, number> | null;
 }
-export interface PostMedia { id: string; alt: string; name: string; kind: "image" | "video"; mime: string; url: string }
+export interface PostMedia { id: string; alt: string; name: string; kind: "image" | "video"; mime: string; url: string; bytes?: number | null; width?: number | null; height?: number | null; seconds?: number | null }
 export interface Post {
   id: string; campaignId: string | null; title: string; text: string; link: string; firstComment: string; media: PostMedia[];
   scheduledAt: string | null; createdBy: string; revision: number; createdAt: number; updatedAt: number; status: string; deliveries: Delivery[];
 }
 export interface Campaign { id: string; name: string; goal: string; color: string; startsAt: number | null; endsAt: number | null; posts: number }
 export interface LibraryFile { botId: string; botName: string; path: string; name: string; size: number; mime: string; kind: "image" | "video"; modifiedAt: number }
-export interface MediaRow { id: string; name: string; mime: string; kind: "image" | "video"; bytes: number | null; source: string; url: string }
-export interface PostInput { title?: string; text?: string; link?: string; firstComment?: string; media?: { id: string; alt: string }[]; scheduledAt?: string | null; campaignId?: string | null; accounts?: string[]; variants?: Record<string, Variant> }
+export interface MediaRow { id: string; name: string; mime: string; kind: "image" | "video"; bytes: number | null; source: string; url: string; width?: number | null; height?: number | null; seconds?: number | null }
+export interface PostInput { title?: string; text?: string; link?: string; firstComment?: string; media?: { id: string; alt: string }[]; scheduledAt?: string | null; campaignId?: string | null; accounts?: string[]; variants?: Record<string, VariantInput> }
 
 /** The whole studio's data: overview (networks, accounts, counts), posts and campaigns; reload after any change. */
 export const SocialAccountContext=createContext<string|null>(null);
@@ -53,15 +54,18 @@ export function useSocialData() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [error, setError] = useState<unknown>(null);
+  const generation=useRef(0);
   const reload = useCallback(async () => {
+    const request=++generation.current;
     try {
       const [o, p, c] = await Promise.all([
         api<Overview>("GET", "/social/overview"), api<{ posts: Post[] }>("GET", "/social/posts"), api<{ campaigns: Campaign[] }>("GET", "/social/campaigns"),
       ]);
+      if(request!==generation.current)return;
       setOverview(o); setPosts(p.posts); setCampaigns(c.campaigns); setError(null);
-    } catch (e) { setError(e); }
+    } catch (e) { if(request===generation.current)setError(e); }
   }, [api]);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { void reload(); return ()=>{ generation.current++; }; }, [reload]);
   return { overview, posts, campaigns, error, reload };
 }
 

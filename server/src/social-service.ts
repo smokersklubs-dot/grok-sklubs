@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { closeSync, readSync } from "node:fs";
-import { isLocalSocialMime, SOCIAL_LOCAL_MEDIA_MAX, socialRemoteEnabled } from "./social-local-policy.js";
+import { isLocalSocialMime, SOCIAL_LOCAL_MEDIA_MAX, socialRemoteEnabled, socialRemoteNetworkAllowed } from "./social-local-policy.js";
 import { config } from "./config.js";
 import { openValue } from "./datakey.js";
 import { db } from "./db.js";
@@ -70,13 +70,34 @@ export function libraryMedia(ownerId: string) {
   }
   return out.sort((a, b) => b.modifiedAt - a.modifiedAt).slice(0, 300);
 }
-export function addLibraryMedia(ownerId: string, botId: string, path: string) {
+export function addLibraryMedia(ownerId: string, botId: string, path: string, reuse = false) {
   const b = bots.byId(botId);
-  if (!b || b.userId !== ownerId) throw new SocialError(404, "That bot does not exist.");
-  const item = libraryMedia(ownerId).find((m) => m.botId === botId && m.path === path);
+  if (!b || b.userId !== ownerId || b.hidden || b.kind !== "agent") throw new SocialError(404, "That bot does not exist.");
+  // Exact file lookup: the visible library is capped at 300, but a saved export remains addressable.
+  const pieces=path.split("/");
+  if(pieces.length>2||pieces.some(part=>!part||part.startsWith(".")||part.includes("\\")))throw new SocialError(404,"That file is not in this library.");
+  let entry;
+  try { entry=listFiles(botId,pieces.length===2?pieces[0]:"").find(e=>!e.dir&&e.name===pieces.at(-1)); } catch {}
+  const name=entry?.name;
+  const mime=name&&MEDIA_EXT.test(name)?(mimeOf(name)==="application/octet-stream"?(/mov$/i.test(name)?"video/quicktime":"video/mp4"):mimeOf(name)):null;
+  const item=entry&&name&&mime?{name,mime,kind:(mime.startsWith("video/")?"video":"image") as "video"|"image",size:entry.size}:null;
   if (!item) throw new SocialError(404, "That file is not an image or a video of this library.");
-  if(!isLocalSocialMime(item.mime)||item.size>SOCIAL_LOCAL_MEDIA_MAX)throw new SocialError(400,"Unsupported or oversized local media.");
-  return social.media.add(ownerId, { source: "library", ref: `${botId}:${path}`, name: item.name, mime: item.mime, kind: item.kind, bytes: item.size });
+  if(!isLocalSocialMime(item.mime)||item.size<1||item.size>SOCIAL_LOCAL_MEDIA_MAX)throw new SocialError(400,"Unsupported or oversized local media.");
+  if(reuse){
+    try{
+      const {fd,size}=openLibraryFile(botId,path);
+      try {
+        if(size!==item.size)throw Error("changed");
+        // The studio handoff admits only actual PNG and MP4 artifacts, not arbitrary renamed content.
+        const header=Buffer.alloc(12),n=readSync(fd,header,0,header.length,0);
+        if(n<12||!(item.mime==="image/png"&&header.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||item.mime==="video/mp4"&&header.toString("ascii",4,8)==="ftyp"))throw Error("invalid");
+      }finally{closeSync(fd);}
+    }catch{throw new SocialError(400,"The exported PNG or MP4 is missing or invalid.","bad_media");}
+  }
+  const ref=`${botId}:${path}`;
+  const prior=reuse?social.media.findLibrary(ownerId,ref,item.size):undefined;
+  if(prior)return prior;
+  return social.media.add(ownerId, { source: "library", ref, name: item.name, mime: item.mime, kind: item.kind, bytes: item.size });
 }
 export function addUrlMedia(ownerId: string, url: string, alt?: string) {
   if (!/^https:\/\/\S+$/.test(url) || url.length > 2000) throw new SocialError(400, "A media address must start with https://.", "bad_url");
@@ -92,14 +113,27 @@ export function addUrlMedia(ownerId: string, url: string, alt?: string) {
  * For other code (agents' tools, the Workflow Studio « Brouillon social » node): a DRAFT only. It never asks for
  * approval on its own unless `requestApproval` is set, and it can never approve or publish: that is the owner's alone.
  */
+/** Provider approval requests are local records, but must never promise unavailable deliveries. */
+export function requireSocialApprovalNetworks(ownerId: string, postId: string, phase: "request" | "approve", accountIds?: string[]) {
+  const post = social.posts.view(ownerId, postId);
+  if (!post) throw new SocialError(404, "Post not found.");
+  const candidates = post.deliveries.filter(d => (phase === "request" ? d.status === "draft" || d.status === "failed" : d.status === "awaiting_approval") &&
+    (!accountIds || accountIds.includes(d.accountId)));
+  if (!socialRemoteEnabled() || candidates.some(d => !d.network || !socialRemoteNetworkAllowed(d.network))) {
+    throw new SocialError(403, "A selected social network is not enabled.", "network_disabled");
+  }
+  return candidates;
+}
 export function createSocialDraft(ownerId: string, input: PostInput & { requestApproval?: boolean }, createdBy: string) {
   const post = social.posts.create(ownerId, input, createdBy);
-  return input.requestApproval && post.scheduledAt && post.deliveries.length ? social.posts.requestApproval(ownerId, post.id, createdBy) : post;
+  if (!input.requestApproval || !post.scheduledAt || !post.deliveries.length || !socialRemoteEnabled()) return post;
+  requireSocialApprovalNetworks(ownerId, post.id, "request");
+  return social.posts.requestApproval(ownerId, post.id, createdBy);
 }
 /** A short status for agents and workflows: counts and what waits for the owner. */
 export function socialStatus(ownerId: string) {
   const weekStart = Date.now() - 7 * 86_400_000;
-  return { ...social.stats(ownerId, weekStart), accounts: social.accounts.list(ownerId).map((a) => ({ id: a.id, network: a.network, handle: a.handle, status: a.status })) };
+  return { ...social.stats(ownerId, weekStart), accounts: social.accounts.list(ownerId).map((a) => ({ id: a.id, network: a.network, handle: a.handle, status: a.status === "connected" && !socialRemoteNetworkAllowed(a.network) ? "disabled" : a.status })) };
 }
 
 /** SM01 drafts (social-draft-store.ts) become posts once, on the owner's request. */
