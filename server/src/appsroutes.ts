@@ -1,3 +1,4 @@
+import { appsAllowed } from "./agent/permission-presets.js";
 /**
  * Refonte, lot D — the Applications destination (docs/experience/MISE-EN-OEUVRE.md « Lot D »): one page per connected
  * app with its availability (the capability contract), the account(s) behind it and who connected them, what was
@@ -45,7 +46,7 @@ function journalFor(userId: string, prefixes: string[], names: Map<string, strin
 }
 
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent" && !b.hidden);
-const appsOn = (b: BotRecord) => !(b.disabledTools ?? []).includes("apps");
+const appsOn = appsAllowed;
 const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/(?<!\/)\/+$/, ""); } catch { return ""; } };
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return null; } };
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };

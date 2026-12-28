@@ -40,7 +40,7 @@ import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, stopLeftoverEngine, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js";
-import { effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { appsAllowed, effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { appError, markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
@@ -452,17 +452,17 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   let nativeSearch = false;
   try { nativeSearch = resolveModel(modelRef, user.id).provider.id === "anthropic"; } catch { /* no provider yet: the turn will say so */ }
   const scope = trigger?.workshop;
-  const appsOff = scope ? !scope.connectorId || !workshopAppsAllowed(bot) : bot.disabledTools.includes("apps");
+  const appsOff = !appsAllowed(bot) || (!!scope && !scope.connectorId);
   // App tools: the account's connectors, and this bot's own local tool servers (started on its computer when needed).
   const remoteTools = appsOff ? [] : scope
-    ? (await connectors.toolsFor(user.id).catch(() => [])).filter(tool => permittedRemote(scope, tool))
-    : [...await connectors.toolsFor(user.id).catch(() => []), ...localTools.toolsFor(bot.id)];
+    ? (await connectors.toolsFor(user.id, bot.id).catch(() => [])).filter(tool => permittedRemote(scope, tool))
+    : [...await connectors.toolsFor(user.id, bot.id).catch(() => []), ...localTools.toolsFor(bot.id)];
   // Built-in app accounts (Gmail, Outlook, Slack…): one set of tools per signed-in account.
   const nativeTools = appsOff || scope ? [] : nativeToolsFor(user.id).map((t) => ({ spec: outsiderHere(bot) ? withoutIdentity(t.spec) : t.spec, connectorId: "", connectorName: t.accountName, remoteName: t.action, readOnly: t.risk === "read", native: { accountId: t.accountId, risk: t.risk, label: t.label } }));
   const outside = outsiderHere(bot), nativeAll = appsOff || scope ? [] : nativeAccounts.list(user.id); if (!outside) await prepareMeaningRecall(bot); // only when « Mémoire par le sens » is on
   // A subscription tool has its own shell, file and web tools; ours would only duplicate them.
   // Videos go through the user's Higgsfield app when it is connected (and apps are on for this bot), else a video API.
-  const video = bot.disabledTools.includes("video") ? null : bot.disabledTools.includes("apps") ? (videoService() ? "api" : null) : videoRoute(user.id);
+  const video = bot.disabledTools.includes("video") ? null : appsOff ? (videoService() ? "api" : null) : videoRoute(user.id);
   const builtins = builtinTools({ owner: bot.userId, nativeSearch: nativeSearch || forEngine, modelSearch: !!nativeRoute({ model: modelRef, userId: user.id }), disabled: effectiveDisabledGroups({ disabledTools: bot.disabledTools, permissionPreset: bot.character.permissionPreset }), video }).filter((t) => !forEngine || !["shell_run", "web_fetch", "search_web", "job_output", "job_stop", "job_list"].includes(t.spec.name))
     // The user's own computers: only for users who linked one with Ollobu Relais.
     .filter((t) => t.group !== "mycomputer" || relayDevices.count(user.id) > 0)
@@ -1285,7 +1285,7 @@ export type Verdict = { kind: "allow" } | { kind: "block" } | { kind: "ask"; pol
 export function judge(turn: Turn, call: ToolUseBlock): Verdict {
   const { bot, user } = turn;
   const builtin = turn.builtin.get(call.name);
-  const remote = turn.remote.get(call.name);
+  const remote = turn.remote.get(call.name); if (remote && !turnAppsAllowed(turn)) return { kind: "block" };
   if (!builtin && !remote) return { kind: "allow" }; // unknown tools fail on their own with a clear error
   const loc = user.locale;
   // Some tools decide per call what they need permission for (e.g. one saved login, not all of them).
@@ -1346,10 +1346,13 @@ function currentWorkshopVersion(bot:BotRecord,scope:WorkshopScope) {
       AND v.id=(SELECT max(id) FROM page_versions WHERE bot_id=p.bot_id AND path=p.path)`,scope.version,bot.userId,bot.id);
 }
 
+const turnAppsAllowed=(turn:Turn)=>{const live=bots.owned(turn.bot.userId,turn.bot.id);return live?.generation===turn.generation&&appsAllowed(live);};
+
 export async function execute(turn: Turn, raw: ToolUseBlock, executionId = "", approvedHash = ""): Promise<ToolOutput> {
   const closed = closedHere(turn, raw.name); if (closed) return closed; if (turn.workshop && (!permittedRemote(turn.workshop,turn.remote.get(raw.name)) || turn.builtin.has(raw.name) ||
       !currentWorkshopVersion(turn.bot,turn.workshop) || !workshopAppsAllowed(bots.byId(turn.bot.id))))
     return {content:"The preview has no permission to use this tool. No action was performed.",isError:true};
+  if(turn.remote.has(raw.name)&&!turnAppsAllowed(turn))return {content:"App permission was removed. No action was performed.",isError:true};
   // The tool may have waited on a user approval since authorization. Reapply the
   // monitoring allowlist at execution, including the resumed-approval path.
   if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(raw.name)&&turn.remote.get(raw.name)?.native?.risk!=="read")
@@ -1374,7 +1377,7 @@ async function dispatch(turn: Turn, call: ToolUseBlock, approvedHash=""): Promis
     return builtin.run(call.input, { bot: turn.bot, user: turn.user, depth: turn.depth, signal: turn.signal, tainted: turn.tainted, thread: turn.thread, appUrls: turn.appUrls, origin: turn.origin, toolsRun: turn.toolsRun ?? 0, turn });
   }
   const remote = turn.remote.get(call.name); if (remote) call.input = coerceForApp(turn.tools, call);
-  const fence=exactRemoteFence(turn,call,approvedHash);fence?.();
+  const exact=exactRemoteFence(turn,call,approvedHash);const fence=()=>{if(!turnAppsAllowed(turn))throw Error("App permission was removed. No action was performed.");exact?.();};if(remote)fence();
   if (remote?.native) {
     activity(turn, "connector", remote.connectorName);
     const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id, thread: turn.thread, workflowNativeWrite:turn.workflowNativeWrite });

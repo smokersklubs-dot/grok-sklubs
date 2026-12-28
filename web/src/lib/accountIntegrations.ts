@@ -1,8 +1,9 @@
 import { api, errText } from "../api";
 import type { NativeState } from "../store";
-import type { Connector, User } from "../types";
+import { invalidateTodayAccount } from "./todayAccount";
+import type { Connector, TodayReport, User } from "../types";
 
-type IntegrationState = { user: User | null; connectors: Connector[] | null; connectorsError: string | null; native: NativeState | null };
+type IntegrationState = { user: User | null; connectors: Connector[] | null; connectorsError: string | null; native: NativeState | null; today: TodayReport | null };
 type Get = () => Pick<IntegrationState, "user">;
 type Set = (patch: Partial<IntegrationState>) => void;
 let connectorLoad = 0, nativeLoad = 0;
@@ -10,8 +11,8 @@ let connectorLoad = 0, nativeLoad = 0;
 /** Clear old account data in the same store update that changes the signed-in user. */
 export function accountIntegrationSignIn(previous: User | null, user: User): Partial<IntegrationState> {
   if (previous?.id === user.id) return { user };
-  connectorLoad++; nativeLoad++;
-  return { user, connectors: null, connectorsError: null, native: null };
+  connectorLoad++; nativeLoad++; invalidateTodayAccount();
+  return { user, connectors: null, connectorsError: null, native: null, today: null };
 }
 
 /** A response is usable only for the account and generation of the request that fetched it. */

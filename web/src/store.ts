@@ -1,6 +1,6 @@
 import { readPrefs, writePrefs } from "./lib/chatPrefs";
 import type { VideoMediaSeed } from "./lib/videoMediaHandoff";
-import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } from "./lib/accountIntegrations";
+import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } from "./lib/accountIntegrations"; import { loadAccountToday } from "./lib/todayAccount";
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
@@ -210,7 +210,7 @@ interface Store {
   toggleRoutine(routine: Routine, enabled: boolean): Promise<void>;
   loadTasks(): Promise<void>;
   /** Loads the Today page's report for `date` (YYYY-MM-DD, the user's day; default: today). Throws on failure. */
-  loadToday(date?: string): Promise<TodayReport>;
+  loadToday(date?: string, owner?: string, signal?: AbortSignal): Promise<TodayReport>;
   loadComputer(): Promise<void>;
   loadRelay(): Promise<void>;
   openRelayViewer(deviceId: string): void;
@@ -580,11 +580,7 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
-  async loadToday(date) {
-    const r = await api<TodayReport>("GET", `/today${date ? `?date=${encodeURIComponent(date)}` : ""}`);
-    set({ today: r });
-    return r;
-  },
+  async loadToday(date, owner, signal) { return loadAccountToday(get, set, date, owner, signal); },
   async loadTasks() {
     try {
       const r = await api<{ tasks: Task[] }>("GET", "/tasks");

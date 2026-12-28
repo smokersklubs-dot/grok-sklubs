@@ -1,3 +1,4 @@
+import { appsAllowed } from "./permission-presets.js";
 import { emit, getLive } from "../bus.js"; import { languageName } from "../clientshared/locales.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
@@ -116,7 +117,7 @@ export async function preparationPass(botId: string, force = false): Promise<Pas
   bump(bot.id, { pass: true });
   const user = users.byId(bot.userId)!;
   // Read-only tools only: reads of the user's connected apps, and the bot's own memory.
-  const reads = nativeToolsFor(user.id).filter((t) => t.risk === "read");
+  const reads = appsAllowed(bot) ? nativeToolsFor(user.id).filter((t) => t.risk === "read") : [];
   const team = teamWatchPass(bot); // V1-030: a shared bot also watches the team's board and alerts the person responsible
   const tools: ToolSpec[] = [...reads.map((t) => t.spec), { name: "memory_search", description: "Search your notes about the user.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Words to look for" } }, required: ["query"] } }, RAISE, ...(team ? [TEAM_ALERT_TOOL as unknown as ToolSpec] : [])];
   const open = nudges.forBot(bot.id).slice(0, 30).map((n) => `- ${n.matter} (${n.status})`).join("\n") || "(none)";

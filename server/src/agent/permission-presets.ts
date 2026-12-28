@@ -26,3 +26,8 @@ export function presetDisabledGroups(name: unknown): string[] {
 export function effectiveDisabledGroups(bot: { disabledTools?: readonly string[]; permissionPreset?: string | null }): string[] {
   return [...new Set([...(bot.disabledTools ?? []), ...presetDisabledGroups(bot.permissionPreset)])];
 }
+
+/** One app-family permission, shared by tool discovery, execution and live revocation. */
+export function appsAllowed(bot: { disabledTools: readonly string[]; character: {permissionPreset?: string} } | null | undefined): boolean {
+  return !!bot && !effectiveDisabledGroups({disabledTools:bot.disabledTools, permissionPreset:bot.character.permissionPreset}).includes("apps");
+}

@@ -1,8 +1,8 @@
-import { effectiveDisabledGroups } from "../agent/permission-presets.js";
+import { appsAllowed } from "../agent/permission-presets.js";
 import { tr } from "../i18n.js";
 
 export function workshopAppsAllowed(bot: { disabledTools: readonly string[]; character: {permissionPreset?: string} } | null | undefined) {
-  return !!bot && !effectiveDisabledGroups({disabledTools:bot.disabledTools, permissionPreset:bot.character.permissionPreset}).includes("apps");
+  return appsAllowed(bot);
 }
 
 /** A generic Continue or retry would restore all the bot's tools. Request fresh review instead. */

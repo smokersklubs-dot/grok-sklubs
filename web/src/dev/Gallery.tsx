@@ -133,7 +133,7 @@ export async function mountGallery(root: HTMLElement): Promise<void> {
   await setLocale(UI_LANG ?? current.lang);
   document.title = "Ollobu — galerie des états (dev)";
   // The cards read their bot's name from the store.
-  useStore.setState({ bots: { [GALLERY_BOT_ID]: fakeBot({ lang: current.lang, long: false }) } });
+  useStore.setState({ user: { id: "gallery-user", name: "Camille", email: "gallery@example.test", locale: current.lang }, bots: { [GALLERY_BOT_ID]: fakeBot({ lang: current.lang, long: false }) } });
   // « Annonces »: what a reader sees on Today and in the band, from the fixtures.
   useAnnouncements.setState({ state: announcementsState(current, current.empty) });
   createRoot(root).render(<Gallery />);

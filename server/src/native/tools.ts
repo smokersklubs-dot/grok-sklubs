@@ -1,3 +1,4 @@
+import { appsAllowed } from "../agent/permission-presets.js";
 import { randomBytes } from "node:crypto";
 import { mimeOf, readLibraryFile } from "../computer.js";
 import type { ToolSpec } from "../llm/types.js";
@@ -580,7 +581,7 @@ export async function runNativeTool(accountId: string, action: string, args: Rec
   const def = toolsOfApp(acc.app).find((t) => t.action === action);
   if (!def) throw new Error(`there is no ${action} for ${acc.name}`);
   const bot = bots.byId(ctx.botId), owner = bot?.userId;
-  if(acc.app==="gsheets"&&owner!==acc.userId)throw Error("Google Sheets account unavailable.");
+  if(owner!==acc.userId||!appsAllowed(bot))throw Error("App account unavailable or permission removed.");
   if(ctx.workflowNativeWrite){
     const s=ctx.workflowNativeWrite,p=s.pin;
     if(action==="sheet_append"&&p.operation==="sheet_append"&&acc.app==="gsheets"){
@@ -609,6 +610,7 @@ export async function runNativeTool(accountId: string, action: string, args: Rec
   }
   // OBT-183: an approved e-mail waits a few seconds, and the owner may still stop it (sendhold.ts).
   if (action === "mail_send" && bot && await holdSend(bot, String(args.to ?? "").slice(0, 200), ctx.thread)) return { text: HOLD_CANCELLED, summary: "cancelled" };
+  if(!appsAllowed(bots.owned(acc.userId,ctx.botId)))throw Error("App permission was removed. No action was performed.");
   try {
     const result = await def.run(acc, args, { ...ctx, locale: ctx.locale ?? (owner ? users.localeOf(owner) : "en") });
     if (result.verificationPending) throw new ConnectorOutcomeUnknown("Provider acknowledged the send, but the approved message could not be verified. Check the original mailbox.");
