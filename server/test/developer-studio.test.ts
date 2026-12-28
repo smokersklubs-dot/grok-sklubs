@@ -114,6 +114,31 @@ test("export refuses: another account, outside the library, a link, a missing fo
   } finally { studio.EXPORT_LIMITS.maxFiles = keep; }
 });
 
+test("explicit folder selection cannot bypass exclusions, including nested hidden directories", async () => {
+  mkdirSync(lib("demo-site/.private/deeper"), { recursive: true });
+  writeFileSync(lib("demo-site/.private/deeper/secret.txt"), "synthetic secret");
+  for (const folder of ["demo-site/.git", "demo-site/node_modules/pkg", "demo-site/.private/deeper", "demo-site/assets/../.git"]) {
+    const response = await call("GET", `/bots/${bot}/developer/export?path=${encodeURIComponent(folder)}`);
+    assert.equal(response.status, 400, folder);
+    assert.equal(((await response.json()) as any).code, "path");
+  }
+  mkdirSync(lib("hidden-dir/.gitignore"), { recursive: true });
+  writeFileSync(lib("hidden-dir/.gitignore/hidden.txt"), "synthetic secret");
+  writeFileSync(lib("hidden-dir/readme.md"), "visible");
+  const response = await call("GET", `/bots/${bot}/developer/export?path=hidden-dir`);
+  assert.equal(response.status, 200);
+  assert.deepEqual([...unzip(Buffer.from(await response.arrayBuffer())).keys()], ["readme.md"]);
+});
+
+test("export rejects an unsafe archive entry before normalising backslashes", { skip: process.platform === "win32" ? "Linux names can contain literal backslashes" : false }, async () => {
+  mkdirSync(lib("unsafe-name"), { recursive: true });
+  writeFileSync(lib("unsafe-name/readme.md"), "visible");
+  writeFileSync(lib("unsafe-name/safe\\..\\..\\escaped.txt"), "synthetic traversal");
+  const response = await call("GET", `/bots/${bot}/developer/export?path=unsafe-name`);
+  assert.equal(response.status, 400);
+  assert.equal(((await response.json()) as any).code, "path");
+});
+
 test("a big export lets the rest of the server answer, is packed as before, and is one at a time per account", async () => {
   mkdirSync(lib("big"), { recursive: true });
   for (let i = 0; i < 400; i++) writeFileSync(lib(`big/file-${String(i).padStart(3, "0")}.txt`), `${i} ${"some fictitious text, line after line\n".repeat(800)}`);

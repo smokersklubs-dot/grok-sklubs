@@ -11,7 +11,7 @@ import { reachAvailable, reachSubtitles, reachWebSearch } from "./reach.js";
 import { unseal } from "./auth.js";
 import type { Connector, Locale, ProviderAttempt } from "./shared.js";
 import { bots, clip, now, vault, type BotRecord } from "./store.js";
-import { idemKeyOf, release, reserve, settle } from "./thirdparty.js";
+import { idemKeyOf, release, reserve, settle, unknownSpend, UNCERTAIN_SPEND_MESSAGE } from "./thirdparty.js";
 import { sttFor, voiceSettings } from "./voice/providers.js";
 
 /**
@@ -92,7 +92,7 @@ export async function runChain<A, R>(capability: string, list: Provider<A, R>[],
     let reservation: string | null = null;
     if (p.tier === "paid") {
       const r = reserve({ userId: ctx.bot.userId, botId: ctx.bot.id, tool: capability, provider: p.id, maxUsd: estimate ?? cap - cost, idemKey: idemKeyOf(ctx.bot.id, capability, p.id, args) });
-      if (r.kind === "refused") { attempts.push({ provider: p.label, tier: p.tier, outcome: "too_expensive", detail: r.reason === "daily_cap" ? "daily cap reached" : r.reason === "usage_cap" ? "usage cap reached" : "monthly budget reached", costUsd: 0 }); return out(null, null, { refusal: r.message }); }
+      if (r.kind === "refused") { attempts.push({ provider: p.label, tier: p.tier, outcome: r.reason === "uncertain" ? "error" : "too_expensive", detail: r.reason === "uncertain" ? "previous charge unknown" : r.reason === "daily_cap" ? "daily cap reached" : r.reason === "usage_cap" ? "usage cap reached" : "monthly budget reached", costUsd: 0 }); return out(null, null, { refusal: r.message }); }
       if (r.kind === "busy") { attempts.push({ provider: p.label, tier: p.tier, outcome: "error", detail: "the same request is still running", costUsd: 0 }); return out(null, null); }
       if (r.kind === "replay") { attempts.push({ provider: p.label, tier: p.tier, outcome: "served", detail: "same request: earlier result, not charged again", costUsd: 0 }); return out(JSON.parse(r.result) as R, p.label); }
       reservation = r.id;
@@ -112,6 +112,11 @@ export async function runChain<A, R>(capability: string, list: Provider<A, R>[],
       attempts.push({ provider: p.label, tier: p.tier, outcome: "served", detail: "", costUsd: paid });
       return out(result, p.label);
     } catch (err) {
+      if (reservation && unknownSpend(reservation, err, !!ctx.signal?.aborted)) {
+        if (ctx.signal?.aborted) throw err;
+        attempts.push({ provider: p.label, tier: p.tier, outcome: "error", detail: "charge unknown; reservation held", costUsd: 0 });
+        return out(null, null, { refusal: UNCERTAIN_SPEND_MESSAGE });
+      }
       if (reservation) { if (p.billsFailures) settle(reservation, estimate ?? 0, "null"); else release(reservation); }
       if (ctx.signal?.aborted) throw err;
       const final = err instanceof ProviderFailure ? err.final : !!(err as { final?: boolean })?.final;

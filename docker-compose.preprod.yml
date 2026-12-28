@@ -25,6 +25,8 @@ services:
       # Facultatif : autres noms d'hôte acceptés par l'API en plus de PUBLIC_URL, sans « https:// », séparés par des virgules
       # (l'ancien domaine, avant d'en changer). Vide : seulement PUBLIC_URL, comme avant.
       SKLUBOT_HOST_ALLOWLIST: "${SKLUBOT_HOST_ALLOWLIST:-}"
+      # Origine des pages publiée optionnelle, dédiée à la préproduction (jamais celle de production).
+      PAGES_ORIGIN: "${SKLUBOT_PREPROD_PAGES_ORIGIN:-}"
       # Facultatif : téléphone entrant (SMS, appels) → message au bot routé ; éteint sans le secret (.env.example).
       AGENTPHONE_WEBHOOK_SECRET: "${AGENTPHONE_WEBHOOK_SECRET:-}"
       SKLUBOT_PHONE_ROUTES: "${SKLUBOT_PHONE_ROUTES:-}"
