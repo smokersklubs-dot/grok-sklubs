@@ -39,11 +39,13 @@ test("Chromium: actual HTTP editor maps a scoped observed typed result, and refu
   const map=page.locator("section.wf-http-mapping"),ref="{{#start/quantity}}";
   await map.locator("select").first().selectOption(ref);
   assert.match(await map.innerText(),/12345/);
-  await map.locator("input").fill("quantity");
+  const parameterName=map.getByRole("textbox",{name:"Parameter or key name",exact:true});
+  await parameterName.fill("quantity");
   await map.getByRole("button").click();
   assert.equal(await page.locator(".wf-http-url input").inputValue(),"https://api.example.test/v1?quantity="+ref);
   await map.locator("select").nth(1).selectOption("json");
-  await map.locator("input").fill("count");
+  assert.equal(await map.getByRole("checkbox",{name:"Validate the observed type before sending",exact:true}).isChecked(),true);
+  await parameterName.fill("count");
   await map.getByRole("button").click();
   await page.locator(".wf-http > button").last().click();
   const [applied]=await page.evaluate(()=>window.applied);

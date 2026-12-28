@@ -39,3 +39,21 @@ test("official catalogue additions have exact public HTTPS addresses and documen
   assert.match(all.find(a => a.id === "fal-docs")!.description, /ne génère pas/);
   for (const id of ["figma", "vercel", "shopify", "dropbox", "fal", "make", "trello", "elevenlabs"]) assert.ok(!CATALOG.some(a => a.id === id), `${id} not falsely advertised as qualified`);
 });
+
+test("every official catalogue addition has a real description and connection guidance in all supported languages", () => {
+  for (const locale of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const) {
+    const localized = catalogFor(locale);
+    for (const [id] of expected) {
+      const source = CATALOG.find(a => a.id === id)!;
+      const app = localized.find(a => a.id === id)!;
+      assert.ok(app.description.trim(), `${locale} ${id} description`);
+      assert.notEqual(app.description, source.description, `${locale} ${id} description fallback`);
+      if (source.tokenHelp) {
+        assert.ok(app.tokenHelp.trim(), `${locale} ${id} instructions`);
+        assert.notEqual(app.tokenHelp, source.tokenHelp, `${locale} ${id} instructions fallback`);
+      }
+      assert.equal(app.url, source.url, `${locale} ${id} endpoint`);
+      assert.equal(app.auth, source.auth, `${locale} ${id} auth`);
+    }
+  }
+});

@@ -1,3 +1,4 @@
+import { remoteExactRisk } from "./remote-safety.js";
 import { memoryBlock } from "./memoryproof.js";
 import { config } from "../config.js"; import { languageName } from "../clientshared/locales.js";
 import { workUnattended } from "./unattended.js";
@@ -15,7 +16,7 @@ import { allSaid, apiAction, apiArgs, apiBody } from "./apiaction.js";
 import { irreversibility } from "./irreversible.js";
 import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { isEngineRef } from "./engine.js";
-import { actionHash, grants } from "./executions.js";
+import { actionHashFor, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { describeArgs, judge, type Turn, type Verdict } from "./loop.js";
 import { marked } from "./outsidemark.js";
@@ -65,7 +66,7 @@ const EXTERNAL_BUILTINS = new Set(["my_vault_fill", "bot_email_send", "page_publ
 /** Tools that change something: they get the `user_quote` argument. */
 export function groundable(turn: Pick<Turn, "builtin" | "remote">, name: string): boolean {
   const r = turn.remote.get(name);
-  if (r) return r.native ? r.native.risk !== "read" : !r.readOnly;
+  if (r) return r.native ? r.native.risk !== "read" : !!remoteExactRisk(r)||!r.readOnly;
   const b = turn.builtin.get(name);
   if (!b) return false;
   return !!b.sensitive || !!b.gate || name in CARRIES_FURTHER || EXTRA_GROUNDABLE.has(name) || (b.group === "mycomputer" && !["my_screen", "my_windows", "my_computers", "my_screen_other", "my_window_wait", "my_release", "my_window_focus", "my_files", "my_file_read", "my_command_output", "my_command_stop", "phone_devices", "phone_screen", "phone_ui_tree"].includes(name));
@@ -73,7 +74,7 @@ export function groundable(turn: Pick<Turn, "builtin" | "remote">, name: string)
 /** Tools whose run is reserved before it starts and can end up "uncertain". A click is, when it commits something. */
 export function external(turn: Pick<Turn, "builtin" | "remote">, name: string, input?: Record<string, unknown>): boolean {
   const r = turn.remote.get(name);
-  if (r) return r.native ? r.native.risk !== "read" : !r.readOnly;
+  if (r) return r.native ? r.native.risk !== "read" : !!remoteExactRisk(r)||!r.readOnly;
   if ((name === "screen_click" || name === "element_click") && input) { const t = seenTarget(input); return !!t && !!committingKind(t.label); }
   return EXTERNAL_BUILTINS.has(name);
 }
@@ -176,7 +177,7 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
   // retain per-action owner approval even when the ordinary bot is trusted.
   const remoteWrite=turn.remote.get(call.name);
   const directAction=/^(?:shell_run|code_run|api_send|element_(?:click|type|fill|select|upload)|screen_(?:click|type|key|drag)|my_(?:command|click|type|key|drag|ui_act)|phone_(?:tap|type|key|swipe))$/.test(call.name);
-  if(managedMode==="continuous"&&(irr||directAction||(remoteWrite&&!remoteWrite.readOnly))&&d.kind!=="block"&&!(d.kind==="allow"&&d.grant?.by==="retry")){
+  if(managedMode==="continuous"&&(irr||directAction||(remoteWrite&&(remoteExactRisk(remoteWrite)||!remoteWrite.readOnly)))&&d.kind!=="block"&&!(d.kind==="allow"&&d.grant?.by==="retry")){
     const base=d.kind==="ask"?d:floorAsk(turn,call);
     return {...base,once:true,fixed:true,why:"A continuing mission is not permission for this external action. Review the exact action before authorizing it."};
   }
@@ -261,7 +262,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   if (verdict.kind === "allow" && isGroundable) {
     const floor = floorFor(turn, call, name);
     if (floor) {
-      if (grants.take(turn.bot.id, actionHash(call.name, call.input))) return { kind: "allow", grant: { by: "retry" } };
+      if (grants.take(turn.bot.id, actionHashFor(turn, call))) return { kind: "allow", grant: { by: "retry" } };
       return { ...floorAsk(turn, call), why: tr(loc, floor.reason, floor.vars), ...(quote ? { quote } : {}), once: true };
     }
   }
@@ -273,7 +274,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
     }
     return { kind: "allow" };
   }
-  if (grants.take(turn.bot.id, actionHash(call.name, call.input))) return { kind: "allow", grant: { by: "retry" } };
+  if (grants.take(turn.bot.id, actionHashFor(turn, call))) return { kind: "allow", grant: { by: "retry" } };
   if (verdict.fixed || !isGroundable) {
     // A per-call gate still says when the deterministic floor is why it asks (a payment, a deletion…).
     const floor = isGroundable ? floorFor(turn, call, name) : null;

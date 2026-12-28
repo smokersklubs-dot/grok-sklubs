@@ -128,3 +128,11 @@
 .apps-market-account { display:flex; flex-direction:column; gap:4px; }
 .apps-market-account > .btn { flex-wrap:wrap; justify-content:space-between; text-align:start; overflow-wrap:anywhere; }
 @media(max-width:520px){.apps-market-grid{grid-template-columns:1fr}.apps-market-tabs button{flex:1;justify-content:center}.apps-market-card>.btn{align-self:stretch}}
+
+.apps-discovery{display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-block:0 12px;min-width:0}
+.apps-discovery h2,.apps-discovery p{margin:0;overflow-wrap:anywhere}
+.apps-discovery-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.apps-discovery-form .input{flex:1;min-width:min(100%,210px)}
+.apps-discovery-unverified{font-size:12px;color:var(--text);border:1px solid var(--border);padding:4px 8px;border-radius:8px;align-self:flex-start}
+.apps-discovery-remotes{padding-inline-start:18px;overflow-wrap:anywhere}
+.apps-discovery-remotes code,.apps-discovery-remotes small{display:block;white-space:normal;overflow-wrap:anywhere}

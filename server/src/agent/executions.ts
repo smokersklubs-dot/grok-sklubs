@@ -1,3 +1,7 @@
+import { remoteExactRisk } from "./remote-safety.js";
+import { coerceForApp } from "./appenvelope.js";
+import type { Turn } from "./loop.js";
+import type { ToolUseBlock } from "../llm/index.js";
 import { createHash } from "node:crypto";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
@@ -26,6 +30,18 @@ export function canonical(value: unknown, top = true): string {
   return JSON.stringify(value ?? null);
 }
 export const actionHash = (tool: string, args: Record<string, unknown>) => createHash("sha256").update(`${tool}\n${canonical(args)}`).digest("hex");
+
+/** Sensitive MCP approvals include the selected connection, not its mutable display name.
+ * Account or endpoint configuration changes invalidate the old hash (only encrypted configuration is hashed).
+ * Native and ordinary tool hashes remain compatible with existing approvals.
+ */
+export function actionHashFor(turn:Pick<Turn,"remote"|"tools"|"user"|"generation">, call:Pick<ToolUseBlock,"name"|"input">):string {
+ const remote=turn.remote.get(call.name);
+ if(!remote||!remoteExactRisk(remote))return actionHash(call.name,call.input);
+ const state=remote.command?q.get("SELECT command,args FROM local_tool_servers WHERE id=? AND user_id=?",remote.connectorId,turn.user.id):q.get("SELECT url,auth,token_enc,oauth_enc FROM connectors WHERE id=? AND user_id=?",remote.connectorId,turn.user.id);
+ const scope=canonical(["mcp-exact-v1",turn.user.id,turn.generation,remote.connectorId,remote.remoteName,!!remote.command,state??null]);
+ return actionHash(call.name+"\n"+scope,coerceForApp(turn.tools??[],{...call,type:"tool_use",id:""}));
+}
 
 export type ExecStatus = "running" | "done" | "failed" | "uncertain";
 export interface ExecutionRecord { id: string; botId: string; userId: string; approvalId: string | null; tool: string; label: string; detail: string; actionHash: string; grantBy: string; quote: string; status: ExecStatus; generation: number; thread: number; cardSeq: number | null; startedAt: number; finishedAt: number | null }

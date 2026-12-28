@@ -99,18 +99,23 @@ test("usage by key: phone table is bounded, named and keyboard-scrollable to its
       await page.keyboard.press("Tab");
       assert(await region.evaluate(element => element === document.activeElement), "the actual component provides keyboard focus");
       for (let press = 0; press < 16; press++) await page.keyboard.press("ArrowRight");
-      await page.waitForFunction(() => {
-        const element = document.querySelector(".table-wrap");
-        return element.scrollLeft >= element.scrollWidth - element.clientWidth - 1;
-      });
-      assert(await region.evaluate(element => {
+      // Native keyboard scrolling may still be animating when the rounded scrollWidth is within one pixel.
+      // Fractional cell bounds can remain clipped then; wait for the same actual geometry we assert, not a proxy.
+      const finalColumnVisible = element => {
+        if (!element || element.scrollLeft < element.scrollWidth - element.clientWidth - 1) return false;
         const box = element.getBoundingClientRect();
         const left = box.left + element.clientLeft, right = left + element.clientWidth;
-        return [...element.querySelectorAll("tr")].every(row => {
+        const rows = [...element.querySelectorAll("tr")];
+        return rows.length > 0 && rows.every(row => {
           const cell = row.lastElementChild.getBoundingClientRect();
           return cell.width > 0 && cell.left >= left - 1 && cell.right <= right + 1;
         });
-      }), "all final-column cells are visible after keyboard scrolling");
+      };
+      const frame = await region.elementHandle();
+      try {
+        await page.waitForFunction(finalColumnVisible, frame);
+        assert(await region.evaluate(finalColumnVisible), "all final-column cells are visible after keyboard scrolling");
+      } finally { await frame.dispose(); }
       if (shotDirectory) await page.screenshot({ path: join(shotDirectory, `usage-keys-${width}-${lang}-${theme}-end.png`), fullPage: true });
       await page.keyboard.press("Tab");
       assert(await page.getByRole("button", { name: "After table", exact: true }).evaluate(element => element === document.activeElement), "the table does not trap keyboard focus");

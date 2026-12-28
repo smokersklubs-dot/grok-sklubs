@@ -308,13 +308,14 @@ export const localTools = {
     return out;
   },
   /** Calls one tool, starting the server first if needed. The computer stays awake while the call runs. */
-  async call(id: string, tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ConnectorToolResult> {
+  async call(id: string, tool: string, args: Record<string, unknown>, signal?: AbortSignal,beforeDispatch?:()=>void): Promise<ConnectorToolResult> {
     const rec = recOf(id);
     if (!rec) throw new Error("this local tool server was removed");
     let client: Client;
     try { client = await ensureStarted(rec); } catch (err) { throw new Error(`the local tool server "${rec.name}" is not running: ${(err as Error).message}`); }
     const release = launcher.hold(rec.botId);
     try {
+      beforeDispatch?.();
       const res = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: timeouts.call, signal });
       return mcpResult(res);
     } finally { release(); }

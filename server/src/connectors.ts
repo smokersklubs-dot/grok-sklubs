@@ -1,3 +1,4 @@
+import { looksLikeRead, remoteNameRisk } from "./agent/remote-safety.js";
 import { mcpResult, type ConnectorToolResult } from "./connector-structured-result.js";
 import { beginGithubSetup, GITHUB_READ_URL, GITHUB_WRITE_URL } from "./githubapp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -33,14 +34,9 @@ const entries = new Map<string, Entry>();
 const authOf = (r: any): ConnectorAuth => (r.auth === "oauth" ? "oauth" : r.token_enc ? "token" : "none");
 const toRecord = (r: any): ConnectorRecord => ({ id: r.id, userId: r.user_id, name: r.name, url: r.url, tokenEnc: r.token_enc, auth: authOf(r) });
 
-const READ_WORDS = new Set(["get", "list", "search", "fetch", "find", "read", "retrieve", "query", "lookup", "check", "describe", "view", "count", "show"]);
-/** A tool is treated as read-only when the server says so, or when its name reads like a lookup. */
+/** Advisory classification only: a third-party positive hint never overrides a committing name. */
 export function looksReadOnly(name: string, hint?: boolean): boolean {
-  // Arbitrary code execution is not read-only, even if a remote tool claims it is.
-  if (/^execute_code$/i.test(name)) return false;
-  if (/^(?:make_(?:conversation_)?call|buy_number|send_message|COMPOSIO_(?:MULTI_EXECUTE_TOOL|REMOTE_(?:BASH_TOOL|WORKBENCH)|MANAGE_CONNECTIONS))$/i.test(name)) return false;
-  if (hint !== undefined) return hint;
-  return name.split(/[^a-zA-Z0-9]+|(?<=[a-z])(?=[A-Z])/).some((word) => READ_WORDS.has(word.toLowerCase()));
+  return !remoteNameRisk(name) && hint !== false && looksLikeRead(name);
 }
 
 /**
@@ -50,7 +46,7 @@ export function looksReadOnly(name: string, hint?: boolean): boolean {
  * "irreversible" warning on a card (agent/irreversible.ts), it never lets anything through.
  */
 export function destructiveHint(a: { readOnlyHint?: boolean; destructiveHint?: boolean } | undefined): boolean {
-  return a?.readOnlyHint !== true && a?.destructiveHint === true;
+  return a?.destructiveHint === true;
 }
 
 // ── OAuth ────────────────────────────────────────────────────────────────────
@@ -500,7 +496,7 @@ export const connectors = {
     }
     return out;
   },
-  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<ConnectorToolResult> {
+  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal, beforeDispatch?:()=>void): Promise<ConnectorToolResult> {
     if (!connectorAllowedFor(connectorId, botId)) throw new Error("this bot may not use this app: the owner unticked it in Settings → Apps"); // L159
     let found = entries.get(connectorId);
     // A tool offered from the saved list: (re)connect now, without the one-minute pause, and wait for it.
@@ -522,7 +518,10 @@ export const connectors = {
     const longAudio = voiceStudio && (tool === "generate_speech" || tool === "transcribe");
     let res;
     // MCP elicitation (mcpelicit.ts): the call waits while the app's question waits for the owner; its usual timeout (60 s, the SDK default; 5 min for long audio) counts outside that wait.
-    const once = () => callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout }));
+    const once = () => callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => {
+      if(!connectorAllowedFor(connectorId,botId))throw new Error("This bot may no longer use this app.");
+      beforeDispatch?.();return live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout });
+    });
     try {
       try { res = await once(); }
       catch (err) {

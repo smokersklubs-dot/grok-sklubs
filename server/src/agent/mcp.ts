@@ -13,7 +13,7 @@ import { explorationAllows, exploring } from "./navigation.js";
 import { forgetCall, PARKED, parkedGrant } from "./approval-wait.js";
 import { approvals } from "../store.js";
 import { bindCall } from "./bind.js";
-import { actionHash } from "./executions.js";
+import { actionHashFor } from "./executions.js";
 import type { Grant } from "../shared.js";
 import { LoopGuard, loopStopText } from "./reliability.js";
 import { handleCodeMcp } from "./toolcode.js";
@@ -81,7 +81,7 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
     const asked: { approvalId?: string } = {};
     // A request the owner answered "yes" to after its call had stopped waiting (approval-wait.ts): this exact action
     // — same tool, same arguments — runs on that approval, once. Anything else is asked again, as always.
-    const hash = actionHash(call.name, call.input);
+    const hash = actionHashFor(turn, call);
     const earlier = verdict.kind === "ask" ? parkedGrant(botId, hash) : null;
     if (earlier && approvals.consume(earlier, hash)) { forgetCall(earlier); asked.approvalId = earlier; grant = { by: "approval" }; }
     else if (verdict.kind === "ask") {

@@ -46,14 +46,14 @@ test("GET /apps and /apps/:id return the account's real apps, the catalogue of t
   assert.equal(empty.cache, "no-store");
   assert.deepEqual(empty.json.apps, []);
   const marketplace=empty.json.marketplace;
-  assert.equal(marketplace.length,36);
-  assert.equal(new Set(marketplace.map((m:any)=>m.id)).size,36);
+  assert.equal(marketplace.length,45);
+  assert.equal(new Set(marketplace.map((m:any)=>m.id)).size,45);
   assert.equal(catalogIdForConnector({url:"https://api.githubcopilot.com/mcp/",auth:"oauth"}),"github-code");
   assert.equal(catalogIdForConnector({url:"https://api.githubcopilot.com/mcp/",auth:"token"}),"github");
   assert.equal(catalogIdForConnector({url:"https://api.githubcopilot.com/mcp/readonly",auth:"oauth"}),"github-repositories");
   assert.equal(catalogIdForConnector({url:"https://private.example.test/mcp",auth:"token"}),null);
   assert.equal(marketplace.filter((m:any)=>m.kind==="native").length,7);
-  assert.equal(marketplace.filter((m:any)=>m.kind==="catalog").length,29);
+  assert.equal(marketplace.filter((m:any)=>m.kind==="catalog").length,38);
   assert.ok(marketplace.every((m:any)=>m.capability.state==="needs_setup"&&m.connectionIds.length===0));
   assert.ok(!marketplace.some((m:any)=>/sklubs|webacollab/i.test(m.id+" "+m.name)));
   const gmailOffer = empty.json.catalog.find((c: any) => c.id === "native-gmail");
@@ -82,7 +82,7 @@ test("GET /apps and /apps/:id return the account's real apps, the catalogue of t
   assert.ok(entry.agents.some((g: any) => g.botId === bot.id && typeof g.allowed === "boolean"), "the account's agents are listed");
   assert.deepEqual(entry.log, [], "the list carries no access lines");
   assert.ok(!list.json.catalog.some((c: any) => c.id === "native-gmail"), "legacy configure-only list unchanged");
-  assert.equal(list.json.marketplace.length,36,"storefront retains all cards");
+  assert.equal(list.json.marketplace.length,45,"storefront retains all cards");
   const gmailCard=list.json.marketplace.find((m:any)=>m.id==="native-gmail");
   assert.deepEqual(gmailCard.connectionIds,[acc.id]);
   assert.equal(gmailCard.capability.state,"needs_setup","unsuccessful sign-in must not be shown available");
@@ -90,7 +90,7 @@ test("GET /apps and /apps/:id return the account's real apps, the catalogue of t
   const b=await call("b","POST","/auth/signup",{email:"apps-b@example.com",name:"Owner B",password:"password-2"});
   assert.ok(b.status>=200&&b.status<300);
   const other=await call("b","GET","/apps");
-  assert.equal(other.json.marketplace.length,36);
+  assert.equal(other.json.marketplace.length,45);
   assert.deepEqual(other.json.marketplace.find((m:any)=>m.id==="native-gmail").connectionIds,[]);
   assert.equal((await call("b","GET",`/apps/${encodeURIComponent(acc.id)}`)).status,404);
 
@@ -109,6 +109,6 @@ test("GET /apps and /apps/:id return the account's real apps, the catalogue of t
   const afterDisconnect = await call("a", "GET", "/apps");
   assert.deepEqual(afterDisconnect.json.apps, []);
   assert.ok(afterDisconnect.json.catalog.some((c: any) => c.id === "native-gmail"));
-  assert.equal(afterDisconnect.json.marketplace.length,36);
+  assert.equal(afterDisconnect.json.marketplace.length,45);
   assert.deepEqual(afterDisconnect.json.marketplace.find((m:any)=>m.id==="native-gmail").connectionIds,[]);
 });

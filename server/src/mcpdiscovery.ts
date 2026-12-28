@@ -59,8 +59,8 @@ const invalid=()=>new DiscoveryError(400,"invalid_query");
 const unavailable=()=>new DiscoveryError(503,"registry_unavailable");
 const throttled=()=>new DiscoveryError(429,"rate_limited");
 
-async function readJson(response: Response, signal: AbortSignal): Promise<unknown> {
-  if (response.status !== 200 || response.redirected || (response.url && new URL(response.url).origin + new URL(response.url).pathname !== REGISTRY) ||
+export async function readBoundedCatalogJson(response: Response, signal: AbortSignal, endpoint: string): Promise<unknown> {
+  if (response.status !== 200 || response.redirected || (response.url && new URL(response.url).origin + new URL(response.url).pathname !== endpoint) ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") ?? "") || Number(response.headers.get("content-length")) > MAX_BYTES || !response.body) {
     void response.body?.cancel().catch(()=>{}); throw unavailable();
   }
@@ -88,7 +88,7 @@ async function registryPage(fetcher:typeof fetch, q:string, limit:number, cursor
   if(cursor!==null)url.searchParams.set("cursor",cursor);
   const deadline=AbortSignal.any([signal,AbortSignal.timeout(8000)]);
   const response=await fetcher(url,{method:"GET",headers:{accept:"application/json","user-agent":"Ollobu"},credentials:"omit",redirect:"error",signal:deadline});
-  const data=await readJson(response,deadline);
+  const data=await readBoundedCatalogJson(response,deadline,REGISTRY);
   if(!object(data)||!Array.isArray(data.servers)||data.servers.length>limit||!object(data.metadata)||data.metadata.count!==data.servers.length)throw unavailable();
   const next=data.metadata.nextCursor;
   if(next!==undefined&&next!==null&&next!==""&&(typeof next!=="string"||next.length>1024||/[\x00-\x1f\x7f]/.test(next)||next===cursor))throw unavailable();

@@ -17,7 +17,7 @@ import { FlowPreview, RecentRuns } from "./WorkflowOverview";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowFileImportEditor } from "./WorkflowFileImportEditor";
 import { WorkflowDataEditor } from "./WorkflowDataEditor";
-import { WorkflowArtifactRecordEditor, NEW_ARTIFACT_RECORD, artifactRecordText } from "./WorkflowArtifactRecordEditor";
+import { WorkflowArtifactRecordEditor, NEW_ARTIFACT_RECORD } from "./WorkflowArtifactRecordEditor";
 import { workflowUpstream, workflowRunStep } from "./workflowUpstream";
 import { WorkflowBlockSettings } from "./WorkflowBlockSettings";
 import { WorkflowConnectorInspector } from "./WorkflowConnectorInspector";
@@ -69,7 +69,6 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [studioStage, setStudioStage] = useState<WorkflowStage>("editor");
   const [connectorTarget,setConnectorTarget] = useState("");
   const stages = workflowStageText(useLocale());
-  const recordLabels = artifactRecordText(useLocale());
   const setDirty = (value: boolean) => {
     setDirtyState(value);
     if (useStore.getState().user?.id === accountId) useStore.getState().setWorkflowDirty(value);
@@ -457,7 +456,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step" hidden={node.id !== source?.id}>
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
-                <span>{isHttp(node) ? t("workflow.block.http") : isRead(node) ? t("workflow.block.readNoWrite") : isSub(node) ? t("workflow.block.sub") : isFile(node) ? t("workflow.files.title") : isRecord(node) ? recordLabels[0] : node.kind === "action" ? t("workflow.block.data") : LABELS[node.kind]}</span>
+                <span>{isHttp(node) ? t("workflow.block.http") : isRead(node) ? t("workflow.block.readNoWrite") : isSub(node) ? t("workflow.block.sub") : isFile(node) ? t("workflow.files.title") : isRecord(node) ? t("workflow.artifactRecord.title") : node.kind === "action" ? t("workflow.block.data") : LABELS[node.kind]}</span>
                 <input className="input" aria-label={t("workflow.studio.stepName", { n: idx + 1 })} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
 
@@ -475,7 +474,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
               </fieldset>}
               {isFile(node)&&node.id===source?.id&&<WorkflowFileImportEditor key={accountId+":"+edited.id+":"+node.id+":"+current.revision} config={node.config} accountId={accountId} disabled={busy||chantierMode} onApply={operation=>changeConfig(node.id,{operation})} onReset={()=>changeConfig(node.id,{operation:{kind:"select",path:""}})}/>}
               {isRecord(node)&&<WorkflowArtifactRecordEditor key={edited.id+":"+node.id} accountId={accountId} operation={node.config!.operation as Record<string,unknown>} active={node.id===source?.id} disabled={busy} onApply={operation=>{const {onError:_error,each:_each,...settings}=settingsOf(node.config);changeConfig(node.id,{...settings,operation});}} onRemove={()=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"select",path:""}})}/>}
-              {node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&!isRecord(node)&&!isFile(node)&&<button type="button" className="btn btn-small" disabled={busy||chantierMode} onClick={()=>changeConfig(node.id,{operation:{...NEW_ARTIFACT_RECORD}})}>{recordLabels[0]}</button>}
+              {node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&!isRecord(node)&&!isFile(node)&&<button type="button" className="btn btn-small" disabled={busy||chantierMode} onClick={()=>changeConfig(node.id,{operation:{...NEW_ARTIFACT_RECORD}})}>{t("workflow.artifactRecord.title")}</button>}
               {node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&!isFile(node)&&!isRecord(node)&&<button type="button" className="btn btn-small" disabled={busy||chantierMode} onClick={()=>changeConfig(node.id,{operation:{kind:"file_import"}})}>{t("workflow.files.add")}</button>}
               {node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&!isFile(node)&&!isRecord(node)&&<button type="button" className="btn btn-small" disabled={busy} onClick={()=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"subworkflow",draftId:""}})}>{t("workflow.sub.add")}</button>}
               {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&!isFile(node)&&!isRecord(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} active={node.id===source?.id} joinInputs={edited.nodes.filter(n=>edited.edges.some(e=>e.source===n.id&&e.target===node.id)).map(n=>({nodeId:n.id,label:n.label}))} upstream={workflowUpstream(edited,current.draft,current.revision,node.id,lastRun)} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
