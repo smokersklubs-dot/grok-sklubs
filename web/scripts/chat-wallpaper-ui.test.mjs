@@ -30,7 +30,9 @@ async function open(t, device) {
   const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
   const page = await (await browser.newContext({ ...(device ?? { viewport: { width: 1440, height: 900 } }), locale: "fr-FR" })).newPage();
   // Keep the desktop full-mode scenario; the phone exercises the default Simple mode menu.
-  if (!device) await page.addInitScript(() => localStorage.setItem("sklubot.simpleMode", "0"));
+  if (!device) await page.addInitScript(() => {
+    if (window === window.top) localStorage.setItem("sklubot.simpleMode", "0");
+  });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(`${base}?dev=gallery&embed=1&section=chat&test=1&lang=fr`, { waitUntil: "networkidle" });
