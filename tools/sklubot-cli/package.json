@@ -1,0 +1,18 @@
+{
+  "name": "sklubot-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Le CLI de Bernard pour Sklubot, dans l'esprit de Claude Code et Codex : terminal, bot, cerveau choisi.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "sklubot": "src/sklubot.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/sklubot.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

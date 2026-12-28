@@ -6,6 +6,7 @@ import type { Row } from "../types";
 import { accentStyle } from "../lib/colors";
 import { Icon } from "./Icon";
 import { ActivityLine, buildItems, RowItems } from "./Transcript";
+import { useSimpleMode } from "../lib/simplemode"; import { groupBotStatus } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré
 import { IconButton } from "./ui";
 import { ThreadTools } from "./ThreadTools"; // rename / archive / delete this thread, and the other threads (server threadmeta.ts)
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
@@ -41,7 +42,9 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
   const items = useMemo(() => buildItems(rows, running, seq), [rows, running, seq, t]);
   const last = replies[replies.length - 1]?.body;
   const streaming = last?.kind === "message" && !!last.streaming;
-  const showActivity = here && ((live.running && !streaming) || !!live.awaiting);
+  const simple = useSimpleMode((s) => s.simple);
+  const liveStatus = useMemo(() => (simple ? groupBotStatus(replies).liveSeq : null), [simple, replies]); // statut épuré : pas de doublon avec la ligne ouverte
+  const showActivity = here && liveStatus === null && ((live.running && !streaming) || !!live.awaiting);
 
   useEffect(() => {
     input.current?.focus();

@@ -180,7 +180,7 @@ function markBot(bot: BotRecord, engine: Engine, seq: number | null, queued: boo
 export function noteLimitFallback(bot: BotRecord, limit: { until: number; engine: Engine }, backup: string) {
   if (botRow(bot.userId, limit.engine, bot.id)) return;
   const loc = users.localeOf(bot.userId);
-  const row = rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "Your {brand} subscription is at its limit until {time}: I am using {model}.", { brand: engineBrand(limit.engine), time: untilText(bot.userId, loc, limit.until), model: modelLabel(backup, bot.userId) }) });
+  const row = rows.append(bot, { kind: "notice", tone: "info", botStatus: "limit", text: tr(loc, "Your {brand} subscription is at its limit until {time}: I am using {model}.", { brand: engineBrand(limit.engine), time: untilText(bot.userId, loc, limit.until), model: modelLabel(backup, bot.userId) }) });
   markBot(bot, limit.engine, row.seq, false);
 }
 

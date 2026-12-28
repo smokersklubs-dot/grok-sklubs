@@ -83,6 +83,21 @@ export const MODEL_PRESETS: ModelPreset[] = [
     keysUrl: "https://console.x.ai/team/default/api-keys", source: "https://docs.x.ai/docs/tutorial", checkedOn: CHECKED, listsModels: true,
   },
   {
+    // Muse (Meta) — Meta Model API publique, lue 2026-12-28 : https://dev.meta.ai/docs/coding-agents
+    // (« Base URL: https://api.meta.ai/v1 », clé MODEL_API_KEY créée au tableau de bord dev.meta.ai,
+    // modèles muse-wonder-1.0 / muse-spark-1.3, Chat Completions OpenAI-compatible avec streaming et outils).
+    // Ce n'est PAS l'assistant personnel Muse ni un abonnement Muse : API payée au token, clé propre.
+    // Prix lus le même jour : Wonder $4/$20/caché $0.20, Spark 1.3 $1.25/$4.25/caché $0.15 par million.
+    preset: "meta", name: "Muse (Meta)", baseUrl: "https://api.meta.ai/v1", images: true,
+    keysUrl: "https://dev.meta.ai", source: "https://dev.meta.ai/docs/coding-agents", checkedOn: "2026-12-28",
+    listsModels: false, modelsUrl: "https://dev.meta.ai/docs/coding-agents", keyName: "MODEL_API_KEY",
+    modelIds: ["muse-wonder-1.0", "muse-spark-1.3"],
+    models: [
+      { id: "muse-wonder-1.0", contextWindow: 1048576, input: 4, output: 20, cached: 0.2, images: true },
+      { id: "muse-spark-1.3", contextWindow: 1048576, input: 1.25, output: 4.25, cached: 0.15, images: true },
+    ],
+  },
+  {
     // https://docs.mistral.ai/inference/quickstarts/send-your-first-request — POST https://api.mistral.ai/v1/chat/completions,
     // "Authorization: Bearer"; keys: https://console.mistral.ai/api-keys
     // (https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key); GET /v1/models

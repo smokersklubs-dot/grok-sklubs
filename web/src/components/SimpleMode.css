@@ -60,6 +60,54 @@ html[data-simple="1"] .step-grant { display: none; }
 .notice.is-folded span { padding: 0; background: none; font-size: 12px; color: var(--text-3); }
 .event.is-folded { padding: 2px 12px; font-size: 12px; }
 
+/* Alertes épurées (AlertRows.tsx, clientshared/alerts.ts) : une alerte ou un appel
+   = une ligne discrète dans le fil, plus de gros bandeau coloré. Point de ton
+   (ambre = avertissement, rouge = erreur critique, toujours visible), texte sur
+   une ligne (détail dépliant), action compacte en petit lien. Dédupliquées en
+   amont : une seule occurrence par alerte. */
+.notice.is-line {
+  justify-content: flex-start; align-items: baseline; gap: 7px;
+  padding: 3px 12px; font-size: 12.5px; color: var(--text-2); text-align: start;
+}
+.notice.is-line .notice-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-3); transform: translateY(-1px);
+}
+.notice.is-line.is-warn .notice-dot { background: var(--warn); }
+.notice.is-line.is-error .notice-dot { background: var(--danger); }
+.notice.is-line.is-error { color: var(--danger); font-weight: 550; }
+.notice.is-line > .notice-text {
+  padding: 0; background: none; border-radius: 0; font-size: 12.5px; text-align: start;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.notice.is-line > .notice-text.is-open { white-space: normal; overflow-wrap: anywhere; }
+.notice.is-line.has-action { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
+/* Action compacte : « Ouvrir clés et connexions », « Vérifier la connexion… » en
+   petit lien discret sur la même ligne, pas un gros bouton sous un bandeau. */
+.notice.is-line > .btn,
+.notice.is-line .notice-actions .btn,
+.notice.is-line .hosted-notice-actions .btn {
+  padding: 1px 4px; border: none; background: none; box-shadow: none;
+  font-size: 12.5px; font-weight: 600; color: var(--accent, var(--text));
+  text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;
+}
+.notice.is-line > .btn:hover,
+.notice.is-line .notice-actions .btn:hover,
+.notice.is-line .hosted-notice-actions .btn:hover { background: var(--hover); }
+.notice.is-line .notice-actions, .notice.is-line .hosted-notice-actions {
+  display: inline-flex; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 8px;
+}
+.notice-detail { flex: none; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.notice-detail:hover { color: var(--text); }
+/* Appel vocal commencé/terminé regroupé : une ligne, résumé/transcription dépliants. */
+.event.is-call.is-line, .event.is-selfupdate.is-line {
+  align-items: flex-start; padding: 3px 12px; font-size: 12.5px; color: var(--text-2); text-align: start;
+}
+.event.is-call.is-line .event-line, .event.is-selfupdate.is-line .event-line {
+  gap: 6px; justify-content: flex-start; padding: 0; background: none; font-weight: 400;
+}
+.event.is-call.is-line .event-summary, .event.is-call.is-line .event-transcript { font-size: 12.5px; }
+
 /* Pendant le travail : une seule ligne d'activité (la phrase + le temps).
    L'avatar, le nom et le statut répètent l'en-tête ; le chip file d'attente
    doublonne les notes en file juste en dessous. */
@@ -92,3 +140,46 @@ html[data-simple="1"] .composer-meta .composer-model {
   border-color: transparent; background: transparent; font-size: 12px; color: var(--text-3);
 }
 html[data-simple="1"] .composer-meta .composer-model:hover { color: var(--text); background: var(--hover); }
+
+/* Statut du bot épuré (clientshared/botstatus.ts, AlertRows.tsx) : silence,
+   blocage et bascules d'un tour = une seule ligne discrète qui se met à jour
+   sur place, mention courte du secours, historique des bascules en détail
+   dépliant. La ligne ouverte pulse doucement ; les choix (Changer d'IA…)
+   sont des liens compacts sur la même ligne, seulement si ça dure. */
+.notice.is-line.is-status .notice-text { color: var(--text-3); }
+.notice.is-line.is-status.is-live .notice-dot { animation: thinking-pulse 1.6s ease-in-out infinite; }
+.notice.is-line.is-status.is-warn .notice-text { color: var(--text-2); }
+.status-history { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; padding: 2px 0 2px 14px; }
+.status-history-line { font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .notice.is-line.is-status.is-live .notice-dot, .thinking.is-minimal .thinking-dot { animation: none; }
+}
+
+/* Badge « réfléchit » minimal : point discret + une ligne, plus de gros badge
+   noir avec mascotte dans le fil (Transcript.tsx ActivityLine, mode épuré). */
+html[data-simple="1"] .thinking.is-minimal {
+  min-height: 0; margin-top: 8px; gap: 8px; align-items: baseline;
+  padding-inline: 12px; font-size: 13px;
+}
+.thinking.is-minimal .thinking-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-3); transform: translateY(-1px);
+  animation: thinking-pulse 1.6s ease-in-out infinite;
+}
+.thinking.is-minimal.is-waiting .thinking-dot { background: var(--warn); animation: none; }
+.thinking.is-minimal .thinking-caption { color: var(--text-3); animation: none; }
+
+/* Composer : « Mémoire active » est l'état normal, il ne s'affiche plus en
+   permanence en épuré ; mémoire réduite/coupée (anormal) reste visible.
+   La jauge Contexte reste masquée sous 80 % (règle ci-dessus) ; modèle et
+   niveau de réflexion vivent dans le composer, pas répétés dans le fil. */
+html[data-simple="1"] .composer-meta .composer-memory[data-state="on"] { display: none; }
+
+/* Séparateur NOUVEAU et dates discrets en épuré : petit texte gris, ligne
+   fine, plus de rouge criard. Les horodatages par message sont déjà au
+   survol / appui long seulement (règles ci-dessus). */
+html[data-simple="1"] .divider { padding: 10px 0 6px; }
+html[data-simple="1"] .divider span { font-size: 11px; font-weight: 500; color: var(--text-3); }
+html[data-simple="1"] .divider.is-new::before,
+html[data-simple="1"] .divider.is-new::after { background: var(--border); opacity: 1; }
+html[data-simple="1"] .divider.is-new span { color: var(--text-3); letter-spacing: 0.04em; }

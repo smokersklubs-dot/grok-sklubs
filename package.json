@@ -32,7 +32,8 @@
     "eval:local": "node --import tsx scripts/intelligence/local-qualification.mjs",
     "eval:quote": "node --import tsx scripts/intelligence/quote-qualification.mjs",
     "eval:verify": "node --import tsx scripts/intelligence/verify-report.mjs",
-    "eval": "npm run eval -w server --"
+    "eval": "npm run eval -w server --",
+    "test:cli": "node --test tools/muse-cli/muse-cli.test.mjs tools/sklubot-cli/test/cli.test.mjs"
   },
   "overrides": {
     "mailauth@8.0.6": {

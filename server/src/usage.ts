@@ -64,7 +64,7 @@ function subscriptionsOf(userId: string, since: number): SubscriptionUsage[] {
 /** USD per million tokens: [input (not cached), output, cached input]. */
 export type Prices = [number, number, number];
 interface BuiltinPrice {
-  provider: "anthropic" | "xai" | "openai";
+  provider: "anthropic" | "xai" | "openai" | "meta";
   prices: Prices;
   /** Tiered models: a request whose prompt (input tokens, cached included) reaches `atPrompt` is billed at `prices` for all its tokens. */
   over?: { atPrompt: number; prices: Prices };
@@ -117,11 +117,17 @@ const BUILTIN: Record<string, BuiltinPrice> = {
   "gpt-5": { provider: "openai", prices: [1.25, 10, 0.125] },
   "gpt-5-mini": { provider: "openai", prices: [0.25, 2, 0.025] },
   "gpt-5-nano": { provider: "openai", prices: [0.05, 0.4, 0.005] },
+  // Meta Model API (dev.meta.ai), prix lus le 2026-12-28 : Muse Wonder $4 / caché $0.20 / sortie $20 ;
+  // Muse Spark 1.3 $1.25 / caché $0.15 / sortie $4.25. Les variantes « -contributor » (Meta peut entraîner
+  // sur les prompts) ne sont volontairement pas tarifées ni proposées.
+  "muse-wonder-1.0": { provider: "meta", prices: [4, 20, 0.2] },
+  "muse-spark-1.3": { provider: "meta", prices: [1.25, 4.25, 0.15] },
 };
 export const PRICE_SOURCES = {
   anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
   xai: "https://docs.x.ai/docs/models",
   openai: "https://developers.openai.com/api/docs/pricing",
+  meta: "https://dev.meta.ai/docs/coding-agents",
   checkedOn: "2026-12-28",
 } as const;
 /**
@@ -145,6 +151,7 @@ const OFFICIAL: Record<BuiltinPrice["provider"], [string, string]> = {
   anthropic: ["ANTHROPIC_BASE_URL", "api.anthropic.com"],
   xai: ["XAI_BASE_URL", "api.x.ai"],
   openai: ["OPENAI_BASE_URL", "api.openai.com"],
+  meta: ["META_BASE_URL", "api.meta.ai"],
 };
 export function officialEndpoint(provider: BuiltinPrice["provider"]): boolean {
   const [env, host] = OFFICIAL[provider];

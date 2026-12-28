@@ -64,3 +64,27 @@ export function journalCsv(userId: string, f: JournalFilter = {}): string {
     .map((e) => [new Date(e.at).toISOString(), e.botName, e.tool, e.label, e.decision, e.quote, e.reason, e.status, e.costUsd.toFixed(6), e.origin].map(cell).join(","));
   return ["time,bot,tool,action,decision,quote,reason,status,cost_usd,origin", ...lines].join("\n") + "\n";
 }
+
+/** One stretch of work of a bot: its journal lines that follow each other with less than RUN_GAP_MS between two. */
+export interface JournalRun { botId: string; botName: string; from: number; to: number; steps: number; done: number; failed: number; denied: number; uncertain: number; costUsd: number; first: string; last: string; entries: JournalEntry[] }
+export const RUN_GAP_MS = 10 * 60_000;
+
+/**
+ * « Ligne du temps » : the journal read as stretches of work, newest first, so a piece of work can be read from its
+ * first action to its last. A stretch is cut by time (a silence of RUN_GAP_MS), not by an exact task id: the journal
+ * does not store one. Nothing is written; the lines are those of listJournal, in the order they happened.
+ */
+export function journalRuns(userId: string, f: JournalFilter = {}, maxRuns = 20): JournalRun[] {
+  const lines = listJournal(userId, { ...f, limit: Math.min(f.limit ?? 2000, 5000) }).reverse();
+  const open = new Map<string, JournalRun>();
+  const runs: JournalRun[] = [];
+  for (const e of lines) {
+    let r = open.get(e.botId);
+    if (!r || e.at - r.to > RUN_GAP_MS) {
+      r = { botId: e.botId, botName: e.botName, from: e.at, to: e.at, steps: 0, done: 0, failed: 0, denied: 0, uncertain: 0, costUsd: 0, first: e.label, last: e.label, entries: [] };
+      open.set(e.botId, r); runs.push(r);
+    }
+    r.to = e.at; r.steps++; r[e.status]++; r.costUsd += e.costUsd; r.last = e.label; r.entries.push(e);
+  }
+  return runs.sort((a, b) => b.to - a.to).slice(0, Math.min(Math.max(1, maxRuns), 100));
+}

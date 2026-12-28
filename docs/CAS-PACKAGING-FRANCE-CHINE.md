@@ -27,7 +27,7 @@ qualité → expédition → douane → livraison.
 | Maquettes de boîtes avec le logo du client | Outils d'images | codé ; 12 tests hors ligne passent |
 | Traduction français ↔ chinois, glossaire technique | Fait par le modèle ; **pas de glossaire packaging dans le code** | non vérifié |
 | Heure France / Chine | À calculer par le bot ; je n'ai pas trouvé de fonction dédiée | non vérifié |
-| Devis PDF mis en page | Je n'ai pas trouvé de générateur de PDF de devis | non vérifié |
+| Devis PDF mis en page | Outil `client_quote_pdf` (`server/src/clientquote.ts`) : prix de vente HT seulement, champs internes refusés, TVA jamais devinée | codé ; tests hors ligne (`client-quote.test.ts`) |
 
 ## Scénario de qualification (données fictives)
 

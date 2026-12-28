@@ -137,7 +137,7 @@ export function tellSwitch(bot: BotRecord, thread: number, locale: Locale | unde
   const prev = told.get(bot.id);
   told.set(bot.id, { from, to });
   if (prev && prev.from === from && prev.to === to) return;
-  rows.append(bot, { kind: "notice", tone: "info", text: switchLine(locale, cause, bot.name, modelLabel(to, bot.userId), providerName(from, bot.userId)) }, thread);
+  rows.append(bot, { kind: "notice", tone: "info", botStatus: "switch", text: switchLine(locale, cause, bot.name, modelLabel(to, bot.userId), providerName(from, bot.userId)) }, thread);
 }
 
 /**
@@ -167,7 +167,7 @@ export function answered(bot: BotRecord, thread: number, locale: Locale | undefi
   const t = told.get(bot.id);
   if (!t || t.from !== ref) return;
   told.delete(bot.id);
-  rows.append(bot, { kind: "notice", tone: "info", text: backLine(locale, bot.name, modelLabel(ref, bot.userId)) }, thread);
+  rows.append(bot, { kind: "notice", tone: "info", botStatus: "back", text: backLine(locale, bot.name, modelLabel(ref, bot.userId)) }, thread);
 }
 
 /**

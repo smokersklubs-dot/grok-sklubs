@@ -23,6 +23,15 @@ const providers: LlmProvider[] = [
     id: "xai", label: "xAI", baseUrl: process.env.XAI_BASE_URL ?? "https://api.x.ai/v1", apiKeyEnv: "XAI_API_KEY",
     models: list(process.env.XAI_MODELS, ["grok-4.7"]), sendsEffort: false,
   }),
+  // « Muse (Meta) » : les modèles Muse de Meta via la Meta Model API publique (dev.meta.ai, lue 2026-12-28 :
+  // https://dev.meta.ai/docs/coding-agents — base https://api.meta.ai/v1, Chat Completions OpenAI-compatible,
+  // Authorization: Bearer $MODEL_API_KEY). Ce n'est PAS l'assistant personnel Muse ni un abonnement Muse :
+  // c'est une API payée au token avec la clé de l'instance (MODEL_API_KEY), absente = fournisseur invisible.
+  new OpenAiCompatProvider({
+    id: "meta", label: "Muse (Meta)", baseUrl: process.env.META_BASE_URL ?? "https://api.meta.ai/v1", apiKeyEnv: "MODEL_API_KEY",
+    models: list(process.env.META_MODELS, ["muse-wonder-1.0", "muse-spark-1.3"]), sendsEffort: true,
+    maxTokensField: "max_completion_tokens",
+  }),
   new OpenAiCompatProvider({
     id: "openai", label: "OpenAI-compatible", baseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1", apiKeyEnv: "OPENAI_API_KEY",
     models: list(process.env.OPENAI_MODELS, ["gpt-5"]), sendsEffort: false,
@@ -182,7 +191,7 @@ function resolveBase(ref: string | null | undefined, userId?: string | null): { 
   // No model on the server itself: a model the user set up is better than nothing.
   const first = implicitUsable[0] ?? ownFirst(userId);
   if (!first && gate && userId) { const e = gate.none(userId); if (e) throw e; }
-  if (!first) throw new Error("No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.");
+  if (!first) throw new Error("No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY / MODEL_API_KEY for Muse (Meta)) to .env.");
   return { provider: first, model: first.models[0] };
 }
 
