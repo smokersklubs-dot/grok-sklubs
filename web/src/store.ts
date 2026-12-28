@@ -2,6 +2,7 @@ import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } fr
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
+import type { WorkflowSelection } from "./lib/workflowEntry";
 import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
 import { api, apiUpload, errText, SEND_TIMEOUT_MS, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
@@ -262,6 +263,11 @@ interface Store {
   removeUpload(botId: string, id: string): void;
   clearUploads(botId: string, ids: string[]): void;
   setTheme(theme: Theme): void;
+  workflowSelection: WorkflowSelection | null;
+  workflowDirty: boolean;
+  setWorkflowSelection(selection: WorkflowSelection | null): void;
+  setWorkflowDirty(dirty: boolean): void;
+  openWorkflowDraft(selection: WorkflowSelection): void;
   setView(view: NativeView): void;
   toggleDetails(open?: boolean): void;
   toggleSidebar(): void;
@@ -356,6 +362,8 @@ export const useStore = create<Store>((set, get) => ({
 
   selectedId: prefs.selectedId,
   view: "chat",
+  workflowSelection: null,
+  workflowDirty: false,
   detailsOpen: prefs.detailsOpen && !narrow,
   sidebarCollapsed: prefs.sidebarCollapsed,
   mobileNav: false,
@@ -395,7 +403,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async signedIn(user) {
-    set(accountIntegrationSignIn(get().user, user));
+    set({ ...accountIntegrationSignIn(get().user, user), ...(get().user?.id !== user.id ? { workflowSelection: null, workflowDirty: false } : {}) });
     // Once signed in, the account's language wins over the device's.
     if (isLocale(user.locale)) {
       applyLocale(user.locale);
@@ -453,7 +461,8 @@ export const useStore = create<Store>((set, get) => ({
 
   async logout() {
     if (!mayLeaveAllArtifacts(() => void get().logout())) return;
-    set({artifact:null,artifactTabs:[]});
+    if (get().workflowDirty && !window.confirm(t("workflow.studio.discardConfirm"))) return;
+    set({artifact:null,artifactTabs:[],workflowSelection:null,workflowDirty:false});
     // ART-13 offline: the copies and queued changes of the creations stay on this device only while signed in.
     { const store = deviceStore(); if (store) forgetAll(store); }
     try {
@@ -491,6 +500,8 @@ export const useStore = create<Store>((set, get) => ({
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
     if (!bot) return;
+    if (get().view === "workflow" && get().workflowDirty && !window.confirm(t("workflow.studio.discardConfirm"))) return;
+    set({workflowDirty:false});
     writePrefs({ selectedId: id });
     set((st) => ({ selectedId: id, view: "chat", mobileNav: false, openThread: st.openThread?.botId === id ? st.openThread : null, find: st.find?.botId === id ? st.find : null }));
     void get().loadRows(id);
@@ -935,7 +946,20 @@ export const useStore = create<Store>((set, get) => ({
     applyTheme(theme);
     set({ theme });
   },
+  setWorkflowSelection(selection) {
+    if (!selection || selection.accountId === get().user?.id) set({ workflowSelection: selection });
+  },
+  setWorkflowDirty(dirty) { set({ workflowDirty: dirty }); },
+  openWorkflowDraft(selection) {
+    if (selection.accountId !== get().user?.id || get().view !== "apps") return;
+    set({ workflowSelection: selection });
+    get().setView("workflow");
+  },
   setView(view) {
+    if (get().view === "workflow" && view !== "workflow" && get().workflowDirty) {
+      if (!window.confirm(t("workflow.studio.discardConfirm"))) return;
+      set({ workflowDirty: false });
+    }
     if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
     // The video studio is a window over a page, not a page: changing page closes it (audit 16/12: it stayed over Social Studio).
     set({ view, mobileNav: false, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });

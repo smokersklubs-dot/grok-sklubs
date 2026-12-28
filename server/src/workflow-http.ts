@@ -18,6 +18,9 @@
 import { fetchProblem, guardedFetch } from "./net.js";
 import { boundedJson, type Json } from "./workflow-data.js";
 import { workflowCredentials } from "./workflow-credentials.js";
+import { assertRequiredWriteFields, assertWriteReferences, parseRequiredFields, type RequiredField } from "./workflow-http-write-validation.js";
+import { collectHttpPages, parseHttpPagination, type HttpPagination } from "./workflow-http-pagination.js";
+import { stableReferencesIn, stableWorkflowPointer, staticWorkflowHttpsAddress, WORKFLOW_REF, WORKFLOW_WHOLE_REF } from "./workflow-reference.js";
 
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type HttpMethod = (typeof HTTP_METHODS)[number];
@@ -25,6 +28,8 @@ export interface HttpOperation {
   kind: "http"; method: HttpMethod; url: string; headers: Record<string, string>;
   body: { mode: "none" } | { mode: "input" } | { mode: "json"; value: Json };
   credentialId: string | null; timeoutMs: number; retries: number; retryDelayMs: number; continueOnFail: boolean;
+  requiredFields?: RequiredField[];
+  pagination?: HttpPagination;
 }
 export interface HttpAttempt { attempt: number; status: number | null; ms: number; error: string | null }
 export interface HttpResult { output: Json; attempts: HttpAttempt[]; failed: string | null; secrets: string[]; /** A write whose outcome is unknown: it may have been applied, and it is never repeated. */ uncertain: boolean }
@@ -66,10 +71,16 @@ export function parseHttpOperation(raw: unknown): HttpOperation {
     else bad("type de corps invalide.");
   }
   if (body.mode !== "none" && method === "GET") bad("un appel GET n'a pas de corps.");
+  const requiredFields = parseRequiredFields(raw.requiredFields);
+  if (requiredFields.length && (method === "GET" || body.mode === "none")) bad("les champs obligatoires exigent un corps JSON d’écriture.");
   const credentialId = raw.credentialId === undefined || raw.credentialId === null || raw.credentialId === "" ? null : String(raw.credentialId);
   if (credentialId !== null && !/^[A-Za-z0-9_-]{1,80}$/.test(credentialId)) bad("référence de clé invalide.");
   if (raw.continueOnFail !== undefined && typeof raw.continueOnFail !== "boolean") bad("« continuer en cas d'échec » invalide.");
+  const pagination = raw.pagination === undefined ? undefined : parseHttpPagination(raw.pagination);
+  if (pagination && (method !== "GET" || raw.continueOnFail === true)) bad("la pagination exige une lecture GET sans continuation sur échec.");
   return {
+    ...(pagination ? { pagination } : {}),
+    ...(requiredFields.length ? { requiredFields } : {}),
     kind: "http", method: method as HttpMethod, url, headers, body, credentialId,
     timeoutMs: int(raw.timeoutMs, 1000, 30_000, 15_000), retries: int(raw.retries, 0, 5, 2), retryDelayMs: int(raw.retryDelayMs, 100, 30_000, 1000),
     continueOnFail: raw.continueOnFail === true,
@@ -78,24 +89,30 @@ export function parseHttpOperation(raw: unknown): HttpOperation {
 
 /** Values of the blocks already run in this run, by label: « {{@Étape/a/b}} » reads from one of them, not only from the block before. */
 export type Named = Record<string, Json>;
-function lookup(input: Json, pointer: string, named?: Named): Json | undefined {
+export function lookupWorkflowReference(input: Json, pointer: string, named?: Named, byId?: Named): Json | undefined {
+  if(pointer.startsWith("#")){
+    const ref=stableWorkflowPointer(pointer);
+    if(!ref||!byId||!Object.prototype.hasOwnProperty.call(byId,ref.nodeId))return undefined;
+    return lookupWorkflowReference(byId[ref.nodeId]!,ref.path);
+  }
   if (pointer.startsWith("@")) {
     const cut = pointer.indexOf("/");
     const label = (cut < 0 ? pointer.slice(1) : pointer.slice(1, cut)).trim();
     if (!named || !Object.prototype.hasOwnProperty.call(named, label)) return undefined;
-    return lookup(named[label]!, cut < 0 ? "" : pointer.slice(cut));
+    return lookupWorkflowReference(named[label]!, cut < 0 ? "" : pointer.slice(cut));
   }
   if (pointer === "") return input;
+  if(!pointer.startsWith("/"))return undefined;
   let v: Json = input;
   for (const raw of pointer.slice(1).split("/")) {
     const key = raw.replace(/~1/g, "/").replace(/~0/g, "~");
     if (["__proto__", "prototype", "constructor"].includes(key)) return undefined;
+    if(Array.isArray(v)&&(!/^(0|[1-9]\d*)$/.test(key)||!Number.isSafeInteger(Number(key))))return undefined;
     if (v === null || typeof v !== "object" || !Object.prototype.hasOwnProperty.call(v, key)) return undefined;
     v = (v as Record<string, Json>)[key]!;
   }
   return v;
 }
-const REF = /\{\{\s*((?:@[^{}/]+)?(?:\/[^{}\s]*)?)\s*\}\}/g;
 const text = (v: Json | undefined) => v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
 
 /**
@@ -103,9 +120,10 @@ const text = (v: Json | undefined) => v === undefined || v === null ? "" : typeo
  * address (« {{/site}} » or « {{/site}}/status ») supplies its start, scheme and site included, so it is inserted as is;
  * the result is then checked like any address (https only, no credentials in it).
  */
-export function fillUrl(template: string, input: Json, named?: Named): string {
-  const out = template.trim().replace(REF, (_m, p: string, offset: number) => {
-    const v = lookup(input, p, named);
+export function fillUrl(template: string, input: Json, named?: Named, byId?: Named): string {
+  if(stableReferencesIn(template).length&&!staticWorkflowHttpsAddress(template))bad("une référence de bloc exige une adresse HTTPS fixe.");
+  const out = template.trim().replace(WORKFLOW_REF, (_m, p: string, offset: number) => {
+    const v = lookupWorkflowReference(input, p, named, byId);
     if (v === undefined) bad(`l'adresse utilise ${p || "l'entrée"}, absent des données reçues.`);
     return offset === 0 ? text(v).trim() : encodeURIComponent(text(v));
   });
@@ -116,14 +134,20 @@ export function fillUrl(template: string, input: Json, named?: Named): string {
   return url.toString();
 }
 /** JSON body: a string that is exactly « {{/p}} » takes the value with its type; other references are written as text. */
-export function fillJson(value: Json, input: Json, named?: Named): Json {
+export function fillJson(value: Json, input: Json, named?: Named, byId?: Named): Json {
   if (typeof value === "string") {
-    const whole = /^\{\{\s*((?:@[^{}/]+)?(?:\/[^{}\s]*)?)\s*\}\}$/.exec(value);
-    if (whole) { const v = lookup(input, whole[1]!, named); return v === undefined ? null : v; }
-    return value.replace(REF, (_m, p: string) => text(lookup(input, p, named)));
+    stableReferencesIn(value); // malformed stable pointers are never sent as literal text
+    const resolve=(p:string)=>{
+      const v=lookupWorkflowReference(input,p,named,byId);
+      if(p.startsWith("#")&&v===undefined)bad(`la référence de bloc ${p} est absente des données actives.`);
+      return v;
+    };
+    const whole = WORKFLOW_WHOLE_REF.exec(value);
+    if (whole) { const v = resolve(whole[1]!); return v === undefined ? null : v; }
+    return value.replace(WORKFLOW_REF, (_m, p: string) => text(resolve(p)));
   }
-  if (Array.isArray(value)) return value.map((v) => fillJson(v, input, named));
-  if (value && typeof value === "object") { const out: Record<string, Json> = {}; for (const [k, v] of Object.entries(value)) out[k] = fillJson(v, input, named); return out; }
+  if (Array.isArray(value)) return value.map((v) => fillJson(v, input, named, byId));
+  if (value && typeof value === "object") { const out: Record<string, Json> = {}; for (const [k, v] of Object.entries(value)) out[k] = fillJson(v, input, named, byId); return out; }
   return value;
 }
 
@@ -159,13 +183,20 @@ export const UNCERTAIN_WRITE = "résultat incertain : l'écriture a peut-être �
 
 export interface ResolvedRequest { op: HttpOperation; url: string; bodyText: string | undefined }
 /** The exact request this block would send for this input: address filled, body written. No network, no key. */
-export function resolveRequest(rawOp: unknown, input: Json, named?: Named): ResolvedRequest {
+export function resolveRequest(rawOp: unknown, input: Json, named?: Named, byId?: Named): ResolvedRequest {
   const op = parseHttpOperation(rawOp);
-  const url = fillUrl(op.url, input, named);
+  if(op.body.mode==="json"&&stableReferencesIn(op.body.value).length&&!staticWorkflowHttpsAddress(op.url))bad("une référence de bloc exige une adresse HTTPS fixe.");
+  if (op.method !== "GET") {
+    const read = (pointer: string) => lookupWorkflowReference(input, pointer, named, byId);
+    assertWriteReferences(op.url, WORKFLOW_REF, read, "/url", true);
+    if (op.body.mode === "json") assertWriteReferences(op.body.value, WORKFLOW_REF, read, "/body");
+  }
+  const url = fillUrl(op.url, input, named, byId);
   let bodyText: string | undefined;
   if (op.body.mode === "input") bodyText = JSON.stringify(input);
-  else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input, named));
+  else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input, named, byId));
   if (bodyText !== undefined && Buffer.byteLength(bodyText) > 256_000) bad("le corps dépasse 256 Ko.");
+  if (op.method !== "GET") assertRequiredWriteFields(bodyText, op.requiredFields);
   return { op, url, bodyText };
 }
 /** A write changes something in the service; only GET is a read. */
@@ -178,6 +209,8 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
 /** Sends an already resolved request (the key is added here, only for its own host). */
 export async function sendRequest(ownerId: string, resolved: ResolvedRequest, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
   const { op, url, bodyText: body } = resolved;
+  if (op.pagination) bad("utilise le parcours de pagination du workflow.");
+  if (op.method !== "GET") assertRequiredWriteFields(body, parseRequiredFields(op.requiredFields));
   const headers = new Headers({ ...op.headers, "user-agent": "Sklubot-Workflow/1" });
   const secrets: string[] = [];
   let sendUrl = url;
@@ -238,4 +271,21 @@ export async function sendRequest(ownerId: string, resolved: ResolvedRequest, si
   const failed = ok ? null : (lastError ?? (last ? `le service a répondu ${last.status}` : "l'appel a échoué"));
   // « Continue on failure » never hides an uncertain write: the run stops and says so.
   return { output, attempts, failed: failed && op.continueOnFail && !uncertain ? null : failed, secrets: secrets.filter((s) => s.length >= 4), uncertain };
+}
+
+/** Only the direct runner supplies the shared per-page call budget. No credentials in cursors or receipts. */
+export async function sendPaginatedRead(ownerId: string, resolved: ResolvedRequest, record: (out: HttpResult) => void, beforePage: () => void, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<Json> {
+  const { pagination, ...op } = resolved.op;
+  if (!pagination || op.method !== "GET" || op.continueOnFail || resolved.bodyText !== undefined) return bad("pagination non autorisée.");
+  if (op.credentialId) {
+    const credential = workflowCredentials.secret(ownerId, op.credentialId);
+    if (!credential) return bad("la clé enregistrée a disparu ou ne peut pas être ouverte.");
+    if (credential.location === "query" && credential.header.toLowerCase() === pagination.cursorParam.toLowerCase()) return bad("le curseur ne peut pas remplacer la clé enregistrée.");
+  }
+  return collectHttpPages(resolved.url, pagination, async url => {
+    beforePage();
+    const out = await sendRequest(ownerId, { ...resolved, url, op }, signal, fetcher);
+    record(out);
+    return out;
+  }, signal);
 }

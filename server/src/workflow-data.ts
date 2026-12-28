@@ -79,9 +79,54 @@ export function firstMatchingCase(input:unknown,tests:unknown):number{
  const fs=tests.map(t=>predicate(t));
  return fs.findIndex(f=>f(data));
 }
+/** Join branches by an exact stable text/safe integer ID, never by row or edge position. */
+export function parseJoinOperation(raw:unknown, incoming?:readonly string[]){
+ const reject=(m:string):never=>{throw Error(`Jointure : ${m}`);};
+ if(!plain(raw)||raw.kind!=="join"||Object.keys(raw).some(k=>!["kind","sources","mode"].includes(k))||!Array.isArray(raw.sources)||raw.sources.length<2||raw.sources.length>10)return reject("choisis de 2 à 10 entrées.");
+ const mode=raw.mode??"strict";
+ if(mode!=="strict"&&mode!=="inner")return reject("mode inconnu.");
+ const ids=new Set<string>(),aliases=new Set<string>();
+ const sources=raw.sources.map((v:unknown)=>{
+  if(!plain(v)||Object.keys(v).sort().join(",")!=="as,nodeId,path"||typeof v.nodeId!=="string"||!(/^[A-Za-z0-9_-]{1,80}$/).test(v.nodeId)||forbidden.has(v.nodeId)||ids.has(v.nodeId))return reject("ID d’entrée invalide ou en double.");
+  if(typeof v.as!=="string"||!(/^[A-Za-z_][A-Za-z0-9_-]{0,79}$/).test(v.as)||forbidden.has(v.as)||v.as==="key"||aliases.has(v.as))return reject("alias invalide, réservé ou en double.");
+  const path=pointer(v.path);if(!path.length)return reject("indique le champ de clé.");
+  ids.add(v.nodeId);aliases.add(v.as);return {nodeId:v.nodeId,as:v.as,path};
+ });
+ if(incoming&&(incoming.length!==sources.length||new Set(incoming).size!==incoming.length||incoming.some(id=>!ids.has(id))))return reject("les entrées reliées doivent correspondre exactement aux sources configurées.");
+ return {sources,mode};
+}
+function keyedJoin(data:Json,operation:unknown):Json{
+ const reject=(m:string):never=>{throw Error(`Jointure : ${m}`);};
+ const {sources,mode}=parseJoinOperation(operation);
+ if(!plain(data)||Object.keys(data).length!==sources.length||sources.some(s=>!own(data,s.nodeId)))return reject("une entrée est absente ou inattendue.");
+ type Key=string|number;
+ const index=sources.map(s=>{
+  const rows=data[s.nodeId];if(!Array.isArray(rows)||rows.length>1000)return reject("chaque entrée doit contenir une liste (1000 lignes au plus).");
+  const map=new Map<Key,Json>();
+  for(const [i,row] of rows.entries()){
+   if(!plain(row))return reject(`objet attendu dans l’entrée ${s.as}, ligne ${i+1}.`);
+   const found=lookup(row,s.path);if(!found.found)return reject(`clé absente dans l’entrée ${s.as}, ligne ${i+1}.`);
+   const key=found.value;
+   if(!((typeof key==="string"&&key.trim()!==""&&key===key.trim()&&key.length<=500)||(typeof key==="number"&&Number.isSafeInteger(key))))return reject(`type ou valeur de clé invalide dans l’entrée ${s.as}, ligne ${i+1} (texte non vide ou entier sûr).`);
+   if(map.has(key))return reject(`doublon de clé dans l’entrée ${s.as}, ligne ${i+1}.`);
+   map.set(key,row);
+  }
+  return map;
+ });
+ const first=index[0]!;
+ if(mode==="strict"&&index.some(m=>m.size!==first.size||[...first.keys()].some(k=>!m.has(k))))return reject("clés non appariées : vérifie les valeurs et leurs types, ou choisis explicitement l’intersection.");
+ const out:Json[]=[];
+ for(const key of first.keys()){
+  if(index.some(m=>!m.has(key)))continue;
+  const row:Record<string,Json>=Object.create(null);row.key=key;
+  sources.forEach((s,i)=>{row[s.as]=index[i]!.get(key)!;});out.push(row);
+ }
+ return boundedJson(out);
+}
 export function evaluateWorkflowData(input:unknown,operation:unknown):Json{
  const data=boundedJson(input);
  if(!plain(operation))return bad();
+ if(operation.kind==="join")return keyedJoin(data,operation);
  if(operation.kind==="select"){
   const got=lookup(data,pointer(operation.path));if(!got.found)return bad();return got.value;
  }

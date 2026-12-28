@@ -38,7 +38,7 @@ import { nightHolds, nightOpensAt } from "./nightshift.js"; // heavy routines wa
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js"; import { stopReasonText } from "./agent/stopreason.js"; import { NO_AI_MODEL } from "./freeservice.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
-import { automationOf, runWithoutAi } from "./automations.js";
+import { automationOf, runWithoutAi, reconcileWorkflowRoutineRuns } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, onDemoModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
@@ -349,6 +349,7 @@ const accountOfRoutine = (r: RoutineRecord) => bots.byId(r.botId)?.userId ?? r.b
 export const startsWaiting = () => [...starts.values()].reduce((n, l) => n + l.length, 0);
 
 export function tickRoutines(t = now()) {
+  reconcileWorkflowRoutineRuns();
   expireMissions(t);
   // L62 new tries of failed runs, L183 heavy runs whose quota window opened (routinepacing.ts).
   for (const d of takeDue(t)) {
@@ -545,6 +546,7 @@ export function startScheduler() {
   lastBeat = Date.now();
   syncSlackSockets();
   recoverRetries(); // new tries planned before the server stopped (agent/failures.ts)
+  reconcileWorkflowRoutineRuns(); // durable workflow terminal receipts before another native run can start
   catchUp();
   for (const id of routines.enabledIds()) schedule(id);
   const guard = (fn: () => unknown) => () => { try { void Promise.resolve(fn()).catch((e) => console.error("[scheduler]", e)); } catch (e) { console.error("[scheduler]", e); } };
