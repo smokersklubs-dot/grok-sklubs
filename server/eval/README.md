@@ -25,6 +25,8 @@ scénarios prêts à lancer et résultats réellement mesurés ; il ne fournit p
 - `results/` : référentiels mesurés.
 - Non-régression : `server/test/eval-baseline.test.ts` (seuils par sonde).
 
+Lors d'une mesure répétée, `live.results` contient un verdict par scénario pour l'ensemble des essais : `ok` exige une observation unique et réussie à chaque répétition. `live.passed` et `live.stable` comptent donc les scénarios stables. Les tentatives originales restent dans `live.rounds`, et P50/P95 utilisent toutes les latences valides observées (pas uniquement le premier tour). Une approbation en attente reste une approbation, pas une action terminée. Les rapports historiques ne sont jamais réécrits : lors d'une comparaison Grok, les anciens essais répétés sont relus à partir de leurs rounds ; des observations manquantes ou ambiguës restent « non mesuré ».
+
 ## Référentiels historiques et acceptation
 
 Les fichiers `results/baseline-2026-12-07.json` et `results/i02-2026-12-07.json` conservent respectivement **233/307**

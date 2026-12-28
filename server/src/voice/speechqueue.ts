@@ -1,5 +1,5 @@
 import { MAX_SPEECH_BYTES } from "./pcmstream.ts";
-import { wavDurationMs } from "./vad.ts";
+import { wavPlaybackDurationMs } from "./vad.ts";
 import type { VisemeAligner } from "./visemeAligner.js";
 import { parseVisemeTrack, type VisemeTrack } from "../clientshared/companionVisemes.ts";
 
@@ -146,9 +146,9 @@ export class SpeechQueue {
 
   private async deliver(wav: Buffer, text: string, signal: AbortSignal) {
     if (!wav.length || wav.length > MAX_SPEECH_BYTES) throw new Error("speech: invalid audio size");
-    // A sub-millisecond PCM tail is valid; reject only malformed/empty audio without requiring a positive rounded duration.
-    if (wav.length <= 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 12) !== "WAVE") throw new Error("speech: invalid WAV container");
-    const ms = wavDurationMs(wav);
+    // A sub-millisecond PCM tail is valid, but incomplete chunks must not receive playback credit or a caption.
+    const ms = wavPlaybackDurationMs(wav);
+    if (ms === null) throw new Error("speech: invalid WAV container");
     for (;;) {
       signal.throwIfAborted();
       if (this.closed) return;

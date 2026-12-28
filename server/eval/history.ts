@@ -16,9 +16,11 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Summary } from "./run.js";
+import { recordedAttempts } from "./live.js";
 
 export interface HistoryLine { at: string; commit: string; file: string; offline: { passed: number; total: number }; live: { measured: boolean; passed?: number; total: number; stable?: number; repeat?: number } }
-interface RunFile { at: string; commit?: string; offline: Summary; live: { measured: boolean; total: number; passed?: number; stable?: number; repeat?: number; results?: { id: string; area?: string; ok: boolean; reply?: string }[] } }
+type RecordedResult = { id: string; area?: string; ok: boolean; reply?: string };
+interface RunFile { at: string; commit?: string; offline: Summary; live: { measured: boolean; total: number; passed?: number; stable?: number; repeat?: number; results?: RecordedResult[]; rounds?: RecordedResult[][] } }
 
 export function commitOf(cwd: string): string {
   if (process.env.GIT_COMMIT) return process.env.GIT_COMMIT.slice(0, 12);
@@ -50,7 +52,7 @@ const pct = (p: number, t: number) => `${t ? ((100 * p) / t).toFixed(1) : "0.0"}
 export function historyText(lines: HistoryLine[]): string {
   if (!lines.length) return "Aucune mesure gardée (lancer avec --save).";
   return ["date                 commit        hors ligne           réel", ...lines.map((l) =>
-    `${l.at.slice(0, 19).replace("T", " ")}  ${l.commit.padEnd(12)}  ${`${l.offline.passed}/${l.offline.total}`.padEnd(9)} ${pct(l.offline.passed, l.offline.total).padEnd(9)}  ${l.live.measured ? `${l.live.passed}/${l.live.total}${l.live.repeat ? ` (stable ${l.live.stable}/${l.live.total} sur ${l.live.repeat} essais)` : ""}` : "non mesuré"}`)].join("\n");
+    `${l.at.slice(0, 19).replace("T", " ")}  ${l.commit.padEnd(12)}  ${`${l.offline.passed}/${l.offline.total}`.padEnd(9)} ${pct(l.offline.passed, l.offline.total).padEnd(9)}  ${l.live.measured ? `${(l.live.repeat ?? 1) > 1 ? l.live.stable ?? "?" : l.live.passed}/${l.live.total}${l.live.repeat ? ` (stable ${l.live.stable ?? "?"}/${l.live.total} sur ${l.live.repeat} essais)` : ""}` : "non mesuré"}`)].join("\n");
 }
 
 export interface Comparison { before: string; after: string; offline: { before: number; after: number; total: [number, number] }; probes: { probe: string; before: string; after: string; delta: number }[]; fixed: string[]; broken: string[] }
@@ -89,10 +91,17 @@ export function grokReport(sheet: string, run: RunFile): GrokReport {
   const [head, ...body] = csvRows(sheet);
   const col = (name: string) => head.findIndex((h) => h.trim().toLowerCase().startsWith(name));
   const iId = col("id"), iArea = col("area"), iPass = col("grok_pass");
-  const live = new Map((run.live.results ?? []).map((r) => [r.id, r] as const));
+  const repeat = run.live.repeat ?? 1;
+  // Old repeated run files stored first-round verdicts in results; reconstruct from raw rounds instead.
+  // Never score a missing or ambiguous observation, even if a stale summary says it passed.
+  const verdict = (id: string) => {
+    if (run.live.measured !== true) return "non mesuré";
+    const attempts = recordedAttempts(id, repeat === 1 ? [run.live.results ?? []] : run.live.rounds, repeat);
+    return attempts ? attempts.every(r => r.ok) ? "ok" : "échec" : "non mesuré";
+  };
   const rows = body.map((r) => {
-    const v = (r[iPass] ?? "").trim(), s = live.get(r[iId]);
-    return { id: r[iId], area: r[iArea] ?? "-", sklubot: (s ? (s.ok ? "ok" : "échec") : "non mesuré") as GrokReport["rows"][number]["sklubot"], grok: (v === "1" ? "ok" : v === "0" ? "échec" : "non noté") as GrokReport["rows"][number]["grok"] };
+    const v = (r[iPass] ?? "").trim();
+    return { id: r[iId], area: r[iArea] ?? "-", sklubot: verdict(r[iId]) as GrokReport["rows"][number]["sklubot"], grok: (v === "1" ? "ok" : v === "0" ? "échec" : "non noté") as GrokReport["rows"][number]["grok"] };
   });
   const areas = [...new Set(rows.map((r) => r.area))].sort().map((area) => {
     const of = rows.filter((r) => r.area === area);

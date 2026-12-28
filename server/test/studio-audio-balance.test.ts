@@ -21,8 +21,9 @@ test("the bot can change and reread one balance with the other tracks unchanged"
 });
 
 const missing=spawnSync("ffmpeg",["-version"]).status!==0?"ffmpeg missing":
+  spawnSync("ffprobe",["-version"]).status!==0?"ffprobe missing":
   spawnSync("python3",["-c","import os; assert hasattr(os,'memfd_create')"]).status!==0?"Python/Linux memfd support missing":false;
-test("real FFmpeg mix: stereo balance preserves center, independent tracks, source duration and delay",{
+test("real FFmpeg mix and MP4: stereo balance, precise tempo cuts, pitch and adjacent tracks",{
   skip:process.platform!=="linux"?"Linux isolated renderer fixture":mustRun("tools",missing),
 },()=>{
   const fixture=fileURLToPath(new URL("./studio-audio-balance.py",import.meta.url));
@@ -30,4 +31,6 @@ test("real FFmpeg mix: stereo balance preserves center, independent tracks, sour
   const result=spawnSync("python3",[fixture,renderer],{encoding:"utf8",timeout:30000});
   assert.equal(result.status,0,result.stderr||String(result.error??""));
   assert.match(result.stdout,/FFmpeg: center exact; full L\/R isolation; half attenuation; 2 independent tones; delay and duration verified/);
+  assert.match(result.stdout,/FFmpeg: short tempo survives, exact sample cut, slow flush, pitch choice and adjacent clip verified/);
+  assert.match(result.stdout,/FFmpeg: immutable VideoProject MP4 contains retimed audio/);
 });

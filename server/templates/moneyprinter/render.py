@@ -101,7 +101,10 @@ def tempo(clip):
         steps.append(.5)
         speed /= .5
     steps.append(speed)
-    return "".join(f"atempo={step:.6f}," for step in steps)
+    # atempo needs trailing samples to flush its pitch-preserving windows.
+    # A short valid trim can otherwise vanish entirely at high speed. Add only
+    # silence, then bound the output at the exact timeline cut in mix_tracks.
+    return "apad=pad_dur=0.15," + "".join(f"atempo={step:.6f}," for step in steps)
 
 
 def duck_commands(index, points, temp):
@@ -145,9 +148,10 @@ def mix_tracks(clips, inputs, total, temp, ducking=None):
         args.extend(["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,mp3,wav,ogg,aac,flac",
                      "-ss", clip["inPoint"], "-t", length, "-i", inputs[clip["path"]]])
         delay = round(clip["start"] * 48000)
+        samples = round(clip_seconds(clip) * 48000)
         duck = duck_commands(index, ducking["points"], temp) if ducking and clip.get("duck") in ducking["tracks"] else ""
         chains.append(f"[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS,{tempo(clip)}{level_filter(clip)}volume={clip.get('volume', 1)}{balance_filter(clip)},adelay={delay}S:all=1{duck}[a{index}]")
+                      f"asetpts=PTS-STARTPTS,{tempo(clip)}atrim=end_sample={samples},{level_filter(clip)}volume={clip.get('volume', 1)}{balance_filter(clip)},adelay={delay}S:all=1{duck}[a{index}]")
         labels.append(f"[a{index}]")
     chains.append("".join(labels) + f"amix=inputs={len(clips)}:normalize=0,apad[mixed]")
     result = temp / "soundtrack.wav"
