@@ -3,6 +3,7 @@ import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
 import type { WorkflowSelection } from "./lib/workflowEntry";
+import { mayLeaveDesign } from "./lib/designRoute";
 import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
 import { api, apiUpload, errText, SEND_TIMEOUT_MS, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
@@ -460,6 +461,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async logout() {
+    if (get().view === "design" && !mayLeaveDesign(get().user?.id)) return;
     if (!mayLeaveAllArtifacts(() => void get().logout())) return;
     if (get().workflowDirty && !window.confirm(t("workflow.studio.discardConfirm"))) return;
     set({artifact:null,artifactTabs:[],workflowSelection:null,workflowDirty:false});
@@ -496,6 +498,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   selectBot(id) {
+    if (get().view === "design" && !mayLeaveDesign(get().user?.id)) return;
     if (get().selectedId !== id && !mayLeaveAllArtifacts(() => get().selectBot(id))) return;
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
@@ -960,9 +963,10 @@ export const useStore = create<Store>((set, get) => ({
       if (!window.confirm(t("workflow.studio.discardConfirm"))) return;
       set({ workflowDirty: false });
     }
+    if (get().view === "design" && view !== "design" && !mayLeaveDesign(get().user?.id)) return;
     if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
     // The video studio is a window over a page, not a page: changing page closes it (audit 16/12: it stayed over Social Studio).
-    set({ view, mobileNav: false, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });
+    set({ view, mobileNav: false, ...((get().modal?.kind === "videoStudio" || get().modal?.kind === "designStudio") ? { modal: null } : {}) });
     const s = get();
     if (view === "tasks") void s.loadTasks();
     else if (s.selectedId && s.bots[s.selectedId]?.unread) void s.markRead(s.selectedId);

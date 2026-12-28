@@ -17,11 +17,12 @@ import { STUDIOS, type StudioId } from "./designTemplates.ts";
 import "./DesignStudio.css";
 import { useStore } from "../../store";
 import { IconButton } from "../ui";
+import { designIdFromAddress, designSearch, isDesignAddress, mayLeaveDesign } from "../../lib/designRoute";
 
-const param = () => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("design") : null);
+const param = () => (typeof location !== "undefined" ? designIdFromAddress(location.search) : null);
 function setParam(id: string | null) {
   const u = new URL(location.href);
-  if (id) u.searchParams.set("design", id); else u.searchParams.delete("design");
+  u.search = designSearch(id);
   history.replaceState(history.state, "", u);
 }
 
@@ -50,11 +51,22 @@ function AccountDesignStudio(){
   useEffect(() => { if (!open) refresh(); }, [open, refresh]);
 
   const go = (id: string | null) => { setParam(id); setOpen(id); };
+  useEffect(() => {
+    const onPop = () => {
+      if (!isDesignAddress(location.search) || useStore.getState().view !== "design") return;
+      const id = param();
+      if (id === open) return;
+      if (!mayLeaveDesign(useStore.getState().user?.id)) { setParam(open); return; }
+      setOpen(id);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open]);
   const shown = useMemo(() => (docs ?? []).filter((d) => filter === "all" || d.studio === filter), [docs, filter]);
   const odCount = systems.filter((s) => s.source === "open-design").length;
   const brand = systems.some((s) => s.source === "brand");
 
-  if (open) return <DesignEditor id={open} onClose={() => go(null)} />;
+  if (open) return <DesignEditor key={open} id={open} onClose={() => go(null)} />;
 
   return (
     <div className="ds-page">
@@ -119,6 +131,11 @@ function AccountDesignStudio(){
       </section>
 
       <DesignLibrary systems={systems} />
+      <section className="ds-section" aria-labelledby="ds-previous-h">
+        <h2 className="ds-h2" id="ds-previous-h">{t("design.home.previous")}</h2>
+        <p>{t("design.home.previousHelp")}</p>
+        <button type="button" className="ds-btn" onClick={() => useStore.getState().openModal({ kind: "designStudio" })}>{t("design.home.previousOpen")}</button>
+      </section>
 
       {creating && <DesignNewDialog studio={creating} systems={systems} initialSystem={brand ? "brand" : "sklubot"} onClose={() => setCreating(null)} onCreated={(d) => { setCreating(null); go(d.id); }} />}
     </div>

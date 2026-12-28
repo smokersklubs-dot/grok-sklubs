@@ -48,7 +48,7 @@ export function consumeNativeView(raw:string|null,open:(view:NativeView)=>void):
   const view=nativeViewFromAddress(raw);
   if(!view)return false;
   open(view);
-  const url=new URL(window.location.href);url.searchParams.delete("view");
+  const url=new URL(window.location.href); if (view !== "design") url.searchParams.delete("view");
   window.history.replaceState(null,"",url);
   return true;
 }

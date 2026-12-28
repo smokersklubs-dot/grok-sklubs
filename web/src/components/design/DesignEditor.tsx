@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../../store";
+import { registerDesignLeave } from "../../lib/designRoute";
 import type { ApiError } from "../../api";
 import { tn, useT, type Key } from "../../i18n";
 import { DesignCanvas } from "./DesignCanvas";
@@ -21,6 +22,7 @@ import { HOUSE_TOKENS, STUDIOS } from "./designTemplates.ts";
 
 export function DesignEditor({ id, onClose }: { id: string; onClose: () => void }) {
   const designApi=useDesignApi();
+  const account=useStore(s=>s.user?.id);
   const t = useT();
   const [design, setDesign] = useState<DesignFull | null>(null);
   const [hist, setHist] = useState<History | null>(null);
@@ -59,6 +61,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
 
   const doc = live ?? hist?.present ?? null;
   const dirty = !!doc && (doc !== savedDoc || title !== design?.title);
+  useEffect(() => account ? registerDesignLeave(account,id,()=>!dirty || window.confirm(t("design.leave.confirm"))) : undefined,[account,id,dirty,t]);
   const studio = STUDIOS.find((s) => s.id === design?.studio) ?? STUDIOS[0];
   const system = systems.find((s) => s.id === design?.systemId);
   const tokens = system?.tokens ?? HOUSE_TOKENS;
@@ -136,7 +139,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
   const previewSrc = useMemo(() => (preview && doc ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pageSvg(doc, doc.pages.indexOf(page!), { animate: true }))}` : ""), [preview, doc, page]);
 
   if (!design || !doc || !hist || !page) {
-    return <div className="ds-editor ds-loading" role="status">{message || t("design.loading")}</div>;
+    return <div className="ds-editor ds-loading"><button type="button" className="ds-btn" onClick={onClose}>{t("design.back")}</button><p role={message ? "alert" : "status"}>{message || t("design.loading")}</p></div>;
   }
 
   const close = () => { if (!dirty || window.confirm(t("design.leave.confirm"))) onClose(); };

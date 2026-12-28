@@ -30,6 +30,7 @@ import { EmailLinkPage, GoogleSignupPage, takeEmailLink, takeGoogleSignup } from
 
 // The public landing page (OPEN_SIGNUP): its own chunk, loaded only for signed-out visitors of an open server.
 const CanvixStudio = lazy(() => import("./components/DesignStudio"));
+const DesignStudio = lazy(() => import("./components/design/DesignStudio"));
 const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
@@ -205,7 +206,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <Suspense fallback={ViewFallback}><DeveloperStudio /></Suspense> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <Suspense fallback={ViewFallback}><SocialStudio /></Suspense> : view === "workflow" ? <Suspense fallback={ViewFallback}><WorkflowStudio /></Suspense> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <Suspense fallback={ViewFallback}><InboxView /></Suspense> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <Suspense fallback={ViewFallback}><CreationsView /></Suspense>) : view === "today" ? <Suspense fallback={ViewFallback}><TodayView /></Suspense> : view === "command" ? <Suspense fallback={ViewFallback}><CommandView /></Suspense> : view === "surveillance" && sentinel ? <Suspense fallback={ViewFallback}><SurveillanceView /></Suspense> : view === "announcements" && author ? <Suspense fallback={ViewFallback}><AnnouncementsView /></Suspense> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <Suspense fallback={ViewFallback}><DeveloperStudio /></Suspense> : view === "design" ? <Suspense fallback={ViewFallback}><DesignStudio /></Suspense> : view === "social" ? <Suspense fallback={ViewFallback}><SocialStudio /></Suspense> : view === "workflow" ? <Suspense fallback={ViewFallback}><WorkflowStudio /></Suspense> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <Suspense fallback={ViewFallback}><InboxView /></Suspense> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <Suspense fallback={ViewFallback}><CreationsView /></Suspense>) : view === "today" ? <Suspense fallback={ViewFallback}><TodayView /></Suspense> : view === "command" ? <Suspense fallback={ViewFallback}><CommandView /></Suspense> : view === "surveillance" && sentinel ? <Suspense fallback={ViewFallback}><SurveillanceView /></Suspense> : view === "announcements" && author ? <Suspense fallback={ViewFallback}><AnnouncementsView /></Suspense> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <Suspense fallback={null}><VideoStudio onClose={close}/></Suspense>}
       {modal?.kind === "designStudio" && <Suspense fallback={null}><CanvixStudio onClose={close}/></Suspense>}
@@ -295,12 +296,6 @@ function MainApp() {
     if (boot !== "ready" || unverified) return;
     const url = new URL(location.href);
     const s = useStore.getState();
-    if (url.searchParams.get("studio") === "design") {
-      s.openModal({kind:"designStudio"});
-      url.searchParams.delete("studio");
-      history.replaceState(history.state, "", url);
-      return;
-    }
     if (url.searchParams.get("studio") === "video") {
       s.openModal({kind:"videoStudio"});
       url.searchParams.delete("studio");
