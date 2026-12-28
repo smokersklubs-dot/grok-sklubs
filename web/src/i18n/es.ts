@@ -218,6 +218,7 @@ export const es: PartialDict = {
   "creation.first.save": "Guardar la primera versión",
   "creation.first.summary": "Primera versión",
   "creation.first.exists": "Ya hay un archivo con este nombre en la biblioteca del agente: elige otro nombre.",
+  "design.home.advanced": "Crear con capas avanzadas",
   "design.home.previous": "Proyectos anteriores",
   "design.home.previousHelp": "Encuentra los proyectos, plantillas y borradores guardados en el editor anterior. No se trasladan ni modifican.",
   "design.home.previousOpen": "Abrir proyectos anteriores",

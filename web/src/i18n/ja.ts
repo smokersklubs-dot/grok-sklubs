@@ -1203,6 +1203,7 @@ export const ja: PartialDict = {
   "finalHome.kpiToHandle": "対応が必要",
   "finalHome.kpiOperational": "稼働中",
   "finalHome.agents_other": "エージェント {n} 人",
+  "design.home.advanced": "高度なレイヤーで作成",
   "design.home.previous": "以前のプロジェクト",
   "design.home.previousHelp": "以前のエディターで保存したプロジェクト、テンプレート、下書きを開けます。移動や変更は行いません。",
   "design.home.previousOpen": "以前のプロジェクトを開く",

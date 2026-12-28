@@ -218,6 +218,7 @@ export const zh: PartialDict = {
   "creation.first.save": "保存第一个版本",
   "creation.first.summary": "第一个版本",
   "creation.first.exists": "智能体资料库中已有同名文件：请换一个名称。",
+  "design.home.advanced": "使用高级图层创建",
   "design.home.previous": "以前的项目",
   "design.home.previousHelp": "查找在旧版编辑器中保存的项目、模板和草稿。它们不会被移动或修改。",
   "design.home.previousOpen": "打开以前的项目",

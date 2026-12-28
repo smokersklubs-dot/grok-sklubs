@@ -21,3 +21,10 @@ export function registerDesignLeave(account: string, id: string, allow: () => bo
 }
 export function mayLeaveDesign(account?: string): boolean { return !guard || guard.account !== account || guard.allow(); }
 export function activeDesignId(account?: string): string | null { return guard && guard.account === account ? guard.id : null; }
+
+/** Old graphic documents have UUIDs; native editable models use dsg_* IDs. Never fall back to another project on failure. */
+export const isGraphicDesignId=(id: string):boolean=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+export type DesignCatalogEntry={id:string;title:string;studio:string;version:number;updatedAt:number;engine:"native"|"graphic";thumb?:string};
+export function combineDesignCatalog(native: readonly {id:string;title:string;studio:string;version:number;updatedAt:number;thumb?:string}[], graphic: readonly {id:string;title:string;version:number;updatedAt:number}[]):DesignCatalogEntry[]{
+ return [...native.map(d=>({...d,engine:"native" as const})),...graphic.filter(d=>isGraphicDesignId(d.id)).map(d=>({...d,studio:"graphic",engine:"graphic" as const}))].sort((a,b)=>b.updatedAt-a.updatedAt || a.id.localeCompare(b.id));
+}

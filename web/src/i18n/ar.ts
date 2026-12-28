@@ -1303,6 +1303,7 @@ export const ar: PartialDict = {
   "finalHome.agents_two": "وكيلان",
   "finalHome.agents_few": "{n} وكلاء",
   "finalHome.agents_many": "{n} وكيلًا",
+  "design.home.advanced": "إنشاء بطبقات متقدمة",
   "design.home.previous": "المشاريع السابقة",
   "design.home.previousHelp": "اعثر على المشاريع والقوالب والمسودات المحفوظة في المحرر السابق. لن يتم نقلها أو تعديلها.",
   "design.home.previousOpen": "فتح المشاريع السابقة",

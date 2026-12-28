@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {designSearch,designIdFromAddress,isDesignAddress,registerDesignLeave,mayLeaveDesign,activeDesignId} from '../src/lib/designRoute.ts';
+import {combineDesignCatalog,isGraphicDesignId,designSearch,designIdFromAddress,isDesignAddress,registerDesignLeave,mayLeaveDesign,activeDesignId} from '../src/lib/designRoute.ts';
 import {searchFor} from '../src/lib/destinations.ts';
 test('canonical and legacy addresses preserve a validated design identifier',()=>{
  for(const q of ['?studio=design&design=dsg_ab12','?view=design&design=dsg_ab12','?view=home&studio=design&design=dsg_ab12']) {
@@ -34,4 +34,15 @@ test('both editors namespace their overlapping selectors',()=>{
   assert.ok(css.includes(`:where(${scope}) .ds-chip`));
   assert.doesNotMatch(css,/^\s*\.ds-tool\s*\{/m);
  }
+});
+
+test('one catalogue retains native and graphics projects, stable IDs and original versions',()=>{
+ const graphic='7d209a38-3ce7-4a2d-b80d-b3ec70330751';
+ const native=[{id:'dsg_x',title:'Same title',studio:'web',version:3,updatedAt:10,thumb:'svg'}];
+ const old=[{id:graphic,title:'Same title',version:9,updatedAt:15}];
+ const list=combineDesignCatalog(native,old);
+ assert.deepEqual(list.map(({engine,id,version})=>({engine,id,version})),[{engine:'graphic',id:graphic,version:9},{engine:'native',id:'dsg_x',version:3}]);
+ assert.equal(list[0].studio,'graphic');assert.equal(list[1].studio,'web');
+ assert.equal(isGraphicDesignId(graphic),true);assert.equal(isGraphicDesignId('dsg_x'),false);
+ assert.equal(old[0].version,9);assert.equal(native[0].version,3);
 });

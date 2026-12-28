@@ -1228,6 +1228,7 @@ export const hi: PartialDict = {
   "finalHome.kpiOperational": "चालू",
   "finalHome.agents_one": "{n} एजेंट",
   "finalHome.agents_other": "{n} एजेंट",
+  "design.home.advanced": "उन्नत लेयर के साथ बनाएँ",
   "design.home.previous": "पिछले प्रोजेक्ट",
   "design.home.previousHelp": "पिछले संपादक में सहेजे गए प्रोजेक्ट, टेम्पलेट और ड्राफ्ट खोलें। उन्हें स्थानांतरित या बदला नहीं जाता।",
   "design.home.previousOpen": "पिछले प्रोजेक्ट खोलें",

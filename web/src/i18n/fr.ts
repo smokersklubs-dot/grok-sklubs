@@ -1231,6 +1231,7 @@ export const fr: Dict = {
   "finalHome.kpiOperational": "Opérationnel",
   "finalHome.agents_one": "{n} agent",
   "finalHome.agents_other": "{n} agents",
+  "design.home.advanced": "Créer avec calques avancés",
   "design.home.previous": "Anciens projets",
   "design.home.previousHelp": "Retrouve tes projets, modèles et brouillons enregistrés dans l’éditeur précédent. Ils ne sont ni déplacés ni modifiés.",
   "design.home.previousOpen": "Ouvrir les anciens projets",

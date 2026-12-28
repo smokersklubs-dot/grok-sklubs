@@ -4,6 +4,7 @@ import Konva from "konva";
 import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
+import { registerDesignLeave, designSearch } from "../lib/designRoute";
 import { DesignLicences } from "./DesignLicences";
 import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
@@ -32,20 +33,20 @@ function PlacedImage({ layer, common }: { layer: Layer; common: Record<string, u
   return <KImage {...common} image={img} width={layer.width} height={layer.height} />;
 }
 
-export function DesignStudio({ onClose }: { onClose: () => void }) {
+export function DesignStudio({ onClose, initialId }: { onClose: () => void; initialId?:string }) {
   const account = useStore((s) => s.user?.id);
   if (!account && !import.meta.env.DEV) return null;
   // Reset the canvas, undo history and pending timers together when the account changes.
-  return <AccountDesignStudio key={account} account={account} onClose={onClose} />;
+  return <AccountDesignStudio key={`${account??""}:${initialId??""}`} account={account} initialId={initialId} onClose={onClose} />;
 }
 
-function AccountDesignStudio({ account, onClose }: { account: string | undefined; onClose: () => void }) {
+function AccountDesignStudio({ account, onClose, initialId }: { account: string | undefined; onClose: () => void; initialId?:string }) {
   // Logout clears the offline namespace. Never assign the old, ownerless draft to a signed-in user.
   const draftKey = account ? `sklubot.offline.v1.canvix.user.${account}` : "sklubot.offline.v1.canvix.gallery";
   const { api, aiGenerate, aiStatus, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand } = useMemo(() => createDesignApi(account), [account]);
   const t = useT();
   const [h, setH] = useState<History>(() => {
-    try { const raw = localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
+    try { const raw = initialId ? null : localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
     return history(createDoc(1080, 1080, "var(--bot-blanc-perle)"));
   });
   const hr = useRef(h); hr.current = h;
@@ -67,7 +68,12 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     if (!st || st.width() < 8) return undefined;
     try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
   }, []);
-  const sync = useDesignSync(doc, load, api, getThumb);
+  const sync = useDesignSync(doc, load, api, getThumb, initialId);
+  // The explicitly opened saved project must never overwrite the account-level offline draft.
+  const canLeave=()=>!sync.dirty || window.confirm(t("design.leave.confirm"));
+  useEffect(()=>initialId&&account?registerDesignLeave(account,sync.currentId||initialId,()=>!sync.dirty||window.confirm(t("design.leave.confirm"))):undefined,[account,initialId,sync.currentId,sync.dirty,t]);
+  useEffect(()=>{if(!initialId||!sync.dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};window.addEventListener("beforeunload",warn);return ()=>window.removeEventListener("beforeunload",warn);},[initialId,sync.dirty]);
+  useEffect(()=>{if(initialId&&sync.currentId&&sync.initialReady){ const url=new URL(location.href);url.search=designSearch(sync.currentId);history.replaceState(history.state,"",url);}},[initialId,sync.currentId,sync.initialReady]);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
   const info = sync.list.find((d) => d.id === sync.currentId);
@@ -101,11 +107,11 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   }, []);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 5000); return () => clearTimeout(t); }, [note]);
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(""), 7000); return () => clearTimeout(t); }, [error]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(draftKey, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc, draftKey]);
+  useEffect(() => { if(initialId)return;const t = setTimeout(() => { try { localStorage.setItem(draftKey, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc, draftKey, initialId]);
   useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !P.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input,textarea,select") || screen !== "editor") return;
+      if (!sync.initialReady || (e.target as HTMLElement).closest("input,textarea,select") || screen !== "editor") return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); setH((p) => (e.shiftKey ? redo(p) : undo(p))); }
       else if (e.key === "Delete" || e.key === "Backspace") { if (sel) { run({ op: "remove", id: sel }); setSel(null); } }
     };
@@ -271,8 +277,9 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const idx = cur ? P.layers.findIndex((l) => l.id === cur.id) : -1;
   const tool = (key: keyof typeof ICON, label: string, onClick: () => void) => <button className="ds-tool" onClick={onClick} aria-label={label}><Ic d={ICON[key]} /><span>{label}</span></button>;
   const icon = (key: keyof typeof ICON, label: string, onClick: () => void, o: { disabled?: boolean; pressed?: boolean } = {}) => <button className="ds-ico" onClick={onClick} aria-label={label} title={label} disabled={o.disabled} aria-pressed={o.pressed}><Ic d={ICON[key]} /></button>;
+  if(initialId&&!sync.initialReady)return <Modal title={t("cvx.sklubsDesignStudio")} onClose={onClose} size="xl" className="ds-modal"><div className="ds"><p role={sync.status==="offline"?"alert":"status"}>{t(sync.status==="offline"?"design.err.missing":"design.loading")}</p>{sync.status==="offline"&&<button className="btn" onClick={()=>void sync.open(initialId)}>{t("common.tryAgain")}</button>}<button className="btn" onClick={onClose}>{t("design.back")}</button></div></Modal>;
   return (
-    <Modal title={t("cvx.sklubsDesignStudio")} onClose={onClose} size="xl" className="ds-modal">
+    <Modal title={t("cvx.sklubsDesignStudio")} onClose={()=>{if(!initialId||canLeave())onClose();}} size="xl" className="ds-modal">
       <div className="ds" data-testid="design-studio">
         <div className="ds-top">
           <input className="ds-title" aria-label={t("cvx.designTitle")} placeholder={t("cvx.untitled")} maxLength={120} value={sync.title} onChange={(e) => sync.setTitle(e.target.value)} />

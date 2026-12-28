@@ -1229,6 +1229,7 @@ export const en = {
   "finalHome.kpiOperational": "Operational",
   "finalHome.agents_one": "{n} agent",
   "finalHome.agents_other": "{n} agents",
+  "design.home.advanced": "Create with advanced layers",
   "design.home.previous": "Previous projects",
   "design.home.previousHelp": "Find the projects, templates and drafts saved in the previous editor. They are not moved or changed.",
   "design.home.previousOpen": "Open previous projects",
