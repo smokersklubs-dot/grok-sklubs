@@ -17,6 +17,7 @@ import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { config, ROOT } from "./config.js";
+import { loadFlatProof, verifiedFlatRangeFetcher, type FlatArchiveProof } from "./companions-r2-flat-proof.js";
 import { COMPANION_ARCHIVE_KEYS } from "./companionArchives.js";
 import { isCompanionId } from "./companions.js";
 import { ANIMATED_COMPANIONS, COMPANION_MOODS, type CompanionMood } from "./clientshared/companionAnimation.js";
@@ -37,6 +38,9 @@ export interface CompanionAnimDeps {
   /** Overrides the ranged R2 read (tests); `range` is an HTTP Range value (`bytes=a-b` or `bytes=-n`). */
   fetchRange?: (key: string, range: string) => Promise<RangeRead | null>;
   archiveKeys?: Readonly<Record<string, string>>;
+  /** Operator-verified flat-key receipt, never inferred from an object name. */
+  flatProofs?: ReadonlyMap<string,FlatArchiveProof>;
+  fetchImpl?: typeof fetch;
   /** Parsed central directories kept in memory (one per archive; a few KB each). */
   maxDirectories?: number;
   /** Byte cap of the decoded-loop LRU. */
@@ -185,7 +189,10 @@ const REVALIDATE = "public, no-cache";
 const paths = (id: string, px: string, file: string) => [`${id}/${px}/${file}`, `${px}/${file}`];
 
 function companionMedia(deps: CompanionAnimDeps) {
-  const fetchRange = deps.fetchRange ?? r2RangeFetcher(deps);
+  const canonicalRange = deps.fetchRange ?? r2RangeFetcher(deps,deps.fetchImpl);
+  const flatProofs = deps.flatProofs ?? new Map<string,FlatArchiveProof>();
+  const flatRange = verifiedFlatRangeFetcher(deps,flatProofs,deps.fetchImpl);
+  const fetchRange = (key:string,range:string)=>flatProofs.has(key) ? flatRange(key,range) : canonicalRange(key,range);
   const archiveKeys = deps.archiveKeys ?? COMPANION_ARCHIVE_KEYS;
   const enabled = Boolean(deps.account && deps.token);
   const maxDirectories = Math.max(1, deps.maxDirectories ?? 48);
@@ -393,6 +400,7 @@ function defaultDeps(): CompanionAnimDeps {
     bucket: config.companionsR2Bucket,
     account: config.cloudflareAccountId,
     token: config.cloudflareApiToken,
+    flatProofs: loadFlatProof(config.companionsR2FlatProofFile,{account:config.cloudflareAccountId,bucket:config.companionsR2Bucket}),
     localRoots: [config.webDist, path.join(ROOT, "web", "public")],
   };
 }

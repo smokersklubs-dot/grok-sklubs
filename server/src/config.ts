@@ -250,6 +250,7 @@ export const config = {
   companionsR2Bucket: (process.env.COMPANIONS_R2_BUCKET ?? "sklubot-assets").trim() || "sklubot-assets",
   cloudflareAccountId: (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim(),
   cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN ?? "",
+  companionsR2FlatProofFile: (process.env.COMPANIONS_R2_FLAT_PROOF_FILE ?? "").trim(),
   // ── Wave 6 ──
   /** Seats a new workspace starts with, and the most an owner may set. */
   workspaceSeats: Math.max(1, num("WORKSPACE_SEATS", 10)),

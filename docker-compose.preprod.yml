@@ -32,6 +32,7 @@ services:
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
       # Facultatif : lecture des animations originales du coffre privé, uniquement par le serveur.
       COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
+      COMPANIONS_R2_FLAT_PROOF_FILE: "${COMPANIONS_R2_FLAT_PROOF_FILE:-}"
       CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
       CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       TRUST_PROXY: "1"
