@@ -15,16 +15,13 @@ import { ErrorNote, IconButton, Loading, Toggle, useTick } from "./ui";
 import { SubLimitList } from "./SubLimit";
 import { TodayAnnouncements } from "./AnnouncementCard";
 import { HomeTabs } from "./HomeView";
+import { NEED_ICON, openLink } from "./todayShared";
 
 /**
  * "Aujourd'hui": one page for the day — what only you can fix, what the bots finished (by bot), the time it saved as an
  * estimate (with its formula) and what the day cost. Data: GET /api/today (server/src/today.ts).
  */
 
-export const NEED_ICON: Record<TodayNeed["kind"], IconName> = {
-  approval: "shield", question: "chat", cap: "chart", spend: "chart", paused: "pause", stalled: "clock", silent: "clock", continue: "play",
-  routine: "alert", connector: "plug", disk: "folder", takeover: "hand", secret: "key", uncertain: "alert", goal: "target", review: "eye", plan: "star", incident: "shield", failure: "alert",
-};
 const DONE_ICON: Record<TodayKind, IconName> = {
   task: "tasks", bgTask: "bolt", goal: "target", routine: "clock", job: "terminal", fileEdit: "file", emailSent: "mail",
   messagePosted: "chat", eventBooked: "calendar", pagePublished: "globe", research: "search",
@@ -40,20 +37,6 @@ export function useMinutes() {
 function dayBefore(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
-}
-
-export function openLink(link: TodayLink | null) {
-  if (!link) return;
-  const s = useStore.getState();
-  if (link.kind === "settings") return s.openAppSettings(link.section);
-  if (link.kind === "surveillance") return s.setView("surveillance");
-  if (!s.bots[link.botId]) return;
-  if (link.kind === "botSettings") return s.openBotSettings(link.botId, link.tab);
-  if (link.kind === "bot") return s.selectBot(link.botId);
-  if (link.thread) {
-    s.jumpTo(link.botId, link.thread);
-    s.openThreadPanel(link.botId, link.thread);
-  } else s.jumpTo(link.botId, link.seq);
 }
 
 type Day = "today" | "yesterday";
