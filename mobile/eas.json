@@ -10,6 +10,12 @@
       "env": { "SKLUBOT_VARIANT": "store" },
       "android": { "buildType": "apk" }
     },
+    "ios-simulator-fallback": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": { "SKLUBOT_VARIANT": "store", "SKLUBOT_NATIVE_APNS": "0", "SKLUBOT_IOS_VOICE_PREVIEW": "0" },
+      "ios": { "simulator": true }
+    },
     "production": {
       "distribution": "store",
       "environment": "production",

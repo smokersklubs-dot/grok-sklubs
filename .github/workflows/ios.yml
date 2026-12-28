@@ -4,6 +4,15 @@ on:
   pull_request:
     paths: ['mobile/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Architecture du runner standard (mêmes contrôles iOS)'
+        type: choice
+        required: true
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
 
 permissions:
   contents: read
@@ -14,7 +23,9 @@ concurrency:
 
 jobs:
   simulator:
-    runs-on: macos-26
+    # PR #391: ARM64 jobs were cancelled before acquisition; try the standard Intel pool.
+    # Preserve the identical simulator gate and its check name for both architectures.
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner) || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227' && 'macos-26-intel') || 'macos-26' }}
     permissions:
       contents: read
       actions: read
