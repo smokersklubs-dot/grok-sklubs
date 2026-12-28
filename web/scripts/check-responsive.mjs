@@ -170,7 +170,10 @@ try {
           const expanded = await page.evaluate(horizontalOverflow, SCROLLERS);
           if (expanded.scrollWidth > expanded.vw || expanded.out.length) failures.push(`${label}: expanded content overflows: ${expanded.out.join(", ") || expanded.scrollWidth}`);
           for (const trap of await page.evaluate(`(${scrollTrap.toString()})()`)) failures.push(`${label}: expanded content: ${trap}`);
-        } catch { failures.push(`${label}: a folded block cannot be opened by its visible control`); }
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          failures.push(`${label}: a folded block cannot be opened by its visible control: ${detail}`);
+        }
       }
       if (shots && (!shotFilter || shotFilter.test(q))) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
       await page.close();
