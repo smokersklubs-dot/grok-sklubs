@@ -112,10 +112,10 @@ const grantsOf = async (who: "owner" | "other" = "owner") => (await call(who, "G
 const stateOf = (id: string) => q.get<{ state: string; ended_reason: string | null; uses: number }>("SELECT state, ended_reason, uses FROM conversation_grants WHERE id = ?", id);
 
 test("setup: two accounts", async () => {
-  const a = await call("owner", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password123", locale: "fr" });
+  const a = await call("owner", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(a.status, 200, a.text);
   ownerId = a.json.user.id;
-  const b = await call("other", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password123", locale: "fr" });
+  const b = await call("other", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(b.status, 200, b.text);
   otherId = b.json.user.id;
   assert.notEqual(ownerId, otherId);

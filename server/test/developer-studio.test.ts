@@ -28,7 +28,7 @@ async function call(method: string, url: string, cookie?: string) {
   return res;
 }
 async function signup(email: string, cookie?: string) {
-  const res = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", cookie: cookie ?? "" }, body: JSON.stringify({ email, name: "Demo", password: "motdepasse1" }) });
+  const res = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", cookie: cookie ?? "" }, body: JSON.stringify({ email, name: "Demo", password: "motdepasse-test" }) });
   return (res.headers.get("set-cookie") ?? "").split(";")[0];
 }
 

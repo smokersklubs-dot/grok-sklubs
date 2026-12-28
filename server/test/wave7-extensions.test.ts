@@ -59,7 +59,7 @@ let userId = "", botId = "";
 const ctx = () => { const bot = bots.byId(botId)!; return { bot, user: { id: userId, locale: "fr" }, signal: new AbortController().signal, tainted: false } as any; };
 
 test("setup: account and bot", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   const b = (await call("GET", "/bots")).json.bots.find((x: any) => x.primary);
   botId = b.id; userId = bots.byId(botId)!.userId;
 });
@@ -377,7 +377,7 @@ test("L174 plugin: proposed by the bot (nothing runs), installed by the owner, o
 test("isolation: another account sees none of these", async () => {
   const mine = cookie;
   cookie = "";
-  await call("POST", "/auth/signup", { email: "paul@example.com", name: "Paul", password: "password123", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "paul@example.com", name: "Paul", password: "mot-de-passe-test", locale: "fr" });
   assert.deepEqual((await call("GET", "/livedocs")).json.docs, []);
   assert.deepEqual((await call("GET", "/remote-agents")).json.agents, []);
   assert.equal((await call("GET", "/vault-live")).json.providers.every((p: any) => !p.connected), true);

@@ -45,11 +45,15 @@ export function markDocument(on: boolean) {
 
 const KEY = "sklubot.simpleMode";
 const read = () => { try { return simpleByDefault(localStorage.getItem(KEY)); } catch { return true; } };
-export const useSimpleMode = create<{ simple: boolean; set: (on: boolean) => void }>((set) => {
+export const useSimpleMode = create<{ simple: boolean; set: (on: boolean) => void; syncFromAccount: (on: boolean | undefined) => void }>((set, get) => {
   const first = typeof localStorage === "undefined" ? true : read();
   markDocument(first);
+  const apply = (on: boolean) => { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* not kept */ } markDocument(on); set({ simple: on }); };
   return {
     simple: first,
-    set: (on) => { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* not kept */ } markDocument(on); set({ simple: on }); },
+    // Hard test 3: the choice follows the account (PUT /prefs), so a new browser — or a language change, which
+    // re-reads the account — never silently brings Simple mode back. The device copy stays as the pre-login value.
+    set: (on) => { apply(on); void fetch("/api/prefs", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ simpleMode: on }) }).catch(() => undefined); }, // fetch, not api.ts: this module is unit-tested in node
+    syncFromAccount: (on) => { if (typeof on === "boolean" && on !== get().simple) apply(on); },
   };
 });

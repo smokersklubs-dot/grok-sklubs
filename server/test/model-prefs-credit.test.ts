@@ -80,8 +80,8 @@ const userTurn = { kind: "user", text: "bonjour" } as any;
 const routineTurn = { kind: "routine", runId: "r1" } as any;
 
 test("setup", async () => {
-  assert.equal((await me("POST", "/auth/signup", { email: "l150@example.com", password: "password-1", locale: "fr" })).status, 200);
-  assert.equal((await other("POST", "/auth/signup", { email: "l150b@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await me("POST", "/auth/signup", { email: "l150@example.com", password: "password-123", locale: "fr" })).status, 200);
+  assert.equal((await other("POST", "/auth/signup", { email: "l150b@example.com", password: "password-123", locale: "en" })).status, 200);
   const b = (await me("GET", "/bots")).json.bots.find((x: any) => x.primary);
   botId = b.id;
   userId = bots.byId(botId)!.userId;

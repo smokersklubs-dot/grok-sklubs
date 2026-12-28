@@ -114,7 +114,7 @@ function sendIn(f: { from: string; to: string; subject: string; text: string; si
 let bot: Bot;
 
 test("setup: an address for the bot; relay secrets are sealed and never returned", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots[0];
   bot = (await call("PATCH", `/bots/${bot.id}`, { model: "script:s", autonomy: "balanced" })).json.bot;
   assert.equal((await call("PUT", `/bots/${bot.id}/email`, { localPart: "postmaster" })).status, 400);

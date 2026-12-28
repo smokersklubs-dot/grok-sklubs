@@ -92,7 +92,7 @@ async function until<T>(probe: () => Promise<T | undefined | false | null> | T |
   for (let i = 0; i < 600; i++) { const v = await probe(); if (v) return v; await new Promise((r) => setTimeout(r, 15)); }
   throw new Error(`timed out waiting for ${label}`);
 }
-await call("POST", "/auth/signup", { email: "rappels@example.invalid", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "rappels@example.invalid", password: "password-123", locale: "fr" });
 const connector = await call("POST", "/connectors", { name: "Messagerie", url: `${origin}/mcp` });
 assert.equal(connector.status, 200);
 assert.equal(connector.json.connector.status, "ready");

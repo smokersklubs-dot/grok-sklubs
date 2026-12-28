@@ -43,6 +43,10 @@ self.addEventListener("fetch", (event) => {
   // An empty index can be temporary while the server opens the archive. Respect
   // its no-store policy and let the HTTP cache revalidate the animated WebPs.
   if (url.pathname === "/companions/animations.json" || url.pathname.startsWith("/companions/anim/")) return;
+  // Media is never cached: promo films and landing videos are megabytes each and the shell cache has no
+  // size cap, so one visit to the landing page used to fill the visitor's storage with video.
+  if (/\.(mp4|webm|mov|mp3|wav|ogg)$/i.test(url.pathname)) return;
+  if (url.pathname.startsWith("/promo/") || url.pathname.startsWith("/media/") || url.pathname.startsWith("/landing/video/")) return;
 
   // Opening the app: try the network for a fresh page, fall back to the cached shell when offline. Only the app's own
   // address is kept as the shell: the server's other pages (privacy, terms, prices) would open in its place offline.

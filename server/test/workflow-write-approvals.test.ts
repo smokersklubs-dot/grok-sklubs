@@ -31,7 +31,7 @@ const { writeApprovals, sweepWrites, WRITE_APPROVAL } = await import("../src/wor
 const { q } = await import("../src/db.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("wa-owner@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("wa-owner@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 const other = users.create("wa-other@example.test", "Other", hashPassword("other-password-1"), "fr");
 const cookie = `sklubot_session=${createSession(owner.id).token}`;
 const otherCookie = `sklubot_session=${createSession(other.id).token}`;

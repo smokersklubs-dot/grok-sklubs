@@ -73,9 +73,9 @@ function pendingApprovalWithStaleCopy(bot: NonNullable<ReturnType<typeof bots.by
 }
 
 test("setup: A with three bots and a group chat, a stranger B, V a viewer of A's workspace where Ada is shared", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123" })).json.user.id;
-  await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123" });
-  userV = (await call("v", "POST", "/auth/signup", { email: "v@example.com", name: "Vera", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test" })).json.user.id;
+  await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test" });
+  userV = (await call("v", "POST", "/auth/signup", { email: "v@example.com", name: "Vera", password: "mot-de-passe-test" })).json.user.id;
   id.ada = (await call("a", "POST", "/bots", { name: "Ada" })).json.bot.id;
   id.bea = (await call("a", "POST", "/bots", { name: "Bea" })).json.bot.id;
   id.cid = (await call("a", "POST", "/bots", { name: "Cid" })).json.bot.id;

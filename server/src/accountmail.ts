@@ -30,7 +30,7 @@
 import net from "node:net"; import { localize, pickLocale } from "./lang/index.js"; import { byLocale } from "./lang/index.js";
 import type { Context, Hono } from "hono";
 import nodemailer from "nodemailer";
-import { hashPasswordAsync, originAllowed, seal, unseal, verifyPassword } from "./auth.js";
+import { hashPasswordAsync, originAllowed, passwordProblem, seal, unseal, verifyPassword } from "./auth.js";
 import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -106,7 +106,9 @@ const FR: Record<string, string> = {
   "Too many attempts. Wait a few minutes and try again.": "Trop d'essais. Attends quelques minutes puis réessaie.",
   "Cross-site request refused.": "Requête d'un autre site refusée.",
   "Enter a valid email address.": "Entre une adresse e-mail valide.",
-  "Choose a password of at least 8 characters.": "Choisis un mot de passe d'au moins 8 caractères.",
+  "Choose a password of at least 12 characters.": "Choisis un mot de passe d'au moins 12 caractères.",
+  "That password is too common. Choose a less predictable one.": "Ce mot de passe est trop courant. Choisis-en un moins prévisible.",
+  "Your password must not contain your email address or the product name.": "Ton mot de passe ne doit contenir ni ton adresse e-mail ni le nom du produit.",
   "This link has expired or was already used. Ask for a new one.": "Ce lien a expiré ou a déjà servi. Demande-en un nouveau.",
   "This server cannot send e-mails yet (no SMTP account).": "Ce serveur ne peut pas encore envoyer d'e-mails (aucun compte SMTP).",
   "The password is wrong.": "Le mot de passe est faux.",
@@ -381,7 +383,7 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     deps.throttle(`reset-ip:${deps.clientIp(c)}`, 30);
     const password = String(b.password ?? "");
     // Checked before the link is used, so a too-short password does not burn it.
-    if (password.length < 8 || password.length > 1024) throw new AccountMailError(400, "Choose a password of at least 8 characters.");
+    const pwProblem = passwordProblem(password); if (pwProblem) throw new AccountMailError(400, pwProblem);
     const userId = takeReset(String(b.token ?? ""));
     const user = userId ? users.byId(userId) : null;
     if (!user) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");

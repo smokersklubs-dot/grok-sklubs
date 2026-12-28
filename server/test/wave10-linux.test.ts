@@ -60,7 +60,7 @@ const woken: { botId: string; text: string; jobIds: string[] }[] = [];
 after(async () => { if (linux && bot) await screen.reset(bot.id).catch(() => {}); });
 
 test("setup", { skip }, async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "w10l@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "w10l@example.com", password: "password-123", locale: "en" })).status, 200);
   bot = bots.byId((await call("POST", "/bots", { name: "Jobs" })).json.bot.id)!;
   setJobWaker((botId, t) => { woken.push({ botId, text: t.text, jobIds: t.jobIds }); });
   setJobBlocked(() => false);

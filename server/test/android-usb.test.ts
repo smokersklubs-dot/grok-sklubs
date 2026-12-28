@@ -151,9 +151,9 @@ const phonesView = async () => (await call("GET", `/relay/devices/${deviceId()}/
 
 test("setup: Léa, her bot Alice, one computer whose Relais offers Android by USB; Max, another account", async () => {
   who = "max";
-  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "password123", locale: "en" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "mot-de-passe-test", locale: "en" })).status, 200);
   who = "lea";
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   alice = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
   alice = (await call("PATCH", `/bots/${alice.id}`, { name: "Alice", model: "ausb:ausb-1", autonomy: "trusted" })).json.bot;
   relay = await new Relay().open();

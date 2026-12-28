@@ -35,7 +35,7 @@ async function call(who: string, method: string, url: string, body?: unknown) {
 after(() => { db.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 test("GET /apps and /apps/:id return the account's real apps, the catalogue of the rest, and forget a disconnected one", async () => {
-  const a = await call("a", "POST", "/auth/signup", { email: "apps-a@example.com", name: "Owner A", password: "password-1" });
+  const a = await call("a", "POST", "/auth/signup", { email: "apps-a@example.com", name: "Owner A", password: "password-123" });
   assert.ok(a.status >= 200 && a.status < 300);
   const userId = a.json.user.id as string;
   const bot = bots.list(userId).find((x) => x.kind === "agent") ?? bots.create(userId, { name: "Juno" });
@@ -87,7 +87,7 @@ test("GET /apps and /apps/:id return the account's real apps, the catalogue of t
   assert.deepEqual(gmailCard.connectionIds,[acc.id]);
   assert.equal(gmailCard.capability.state,"needs_setup","unsuccessful sign-in must not be shown available");
   assert.equal(gmailCard.method,"native");
-  const b=await call("b","POST","/auth/signup",{email:"apps-b@example.com",name:"Owner B",password:"password-2"});
+  const b=await call("b","POST","/auth/signup",{email:"apps-b@example.com",name:"Owner B",password:"password-234"});
   assert.ok(b.status>=200&&b.status<300);
   const other=await call("b","GET","/apps");
   assert.equal(other.json.marketplace.length,45);

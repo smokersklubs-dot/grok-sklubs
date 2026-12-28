@@ -58,7 +58,7 @@ function wav(seconds: number, rate = 16000, channels = 1): Buffer {
 
 let n = 0;
 function account(locale: "fr" | "en" = "fr") {
-  const u = users.create(`t${++n}@example.com`, `T${n}`, hashPassword("password123"), locale);
+  const u = users.create(`t${++n}@example.com`, `T${n}`, hashPassword("mot-de-passe-test"), locale);
   return { user: u, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` };
 }
 async function post(cookie: string, url: string, body: Uint8Array | ReadableStream | string, type = "audio/wav", extra: Record<string, string> = {}) {

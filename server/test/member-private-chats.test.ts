@@ -44,7 +44,7 @@ async function call(method: string, url: string, body?: unknown, as = alice, exp
   let json: any = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
   return { status: res.status, json, text, cookie: set ? set.split(";")[0] : "" };
 }
-const person = (email: string, name: string) => { const u = users.create(email, name, hashPassword("password123"), "en"); return { id: u.id, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` }; };
+const person = (email: string, name: string) => { const u = users.create(email, name, hashPassword("mot-de-passe-test"), "en"); return { id: u.id, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` }; };
 async function until<T>(probe: () => Promise<T | undefined | false | null>, label: string): Promise<T> {
   for (let i = 0; i < 800; i++) { const v = await probe(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); }
   throw new Error(`timed out waiting for ${label}`);
@@ -55,7 +55,7 @@ let bob = { id: "", cookie: "" }, carl = { id: "", cookie: "" }, dave = { id: ""
 const bobEvents: ServerEvent[] = [];
 
 test("setup: Alice shares her bot with Bob and Carl (members) and Dave (admin)", async () => {
-  const r = await call("POST", "/auth/signup", { email: "alice@example.com", name: "Alice", password: "password123" });
+  const r = await call("POST", "/auth/signup", { email: "alice@example.com", name: "Alice", password: "mot-de-passe-test" });
   alice = r.cookie;
   botId = (await call("GET", "/bots")).json.bots[0].id;
   await call("PATCH", `/bots/${botId}`, { model: "script:script-1", autonomy: "trusted" });

@@ -84,7 +84,7 @@ async function call(method: string, url: string, body?: unknown, cookie = "", or
   return { status: res.status, json: (await res.json().catch(() => null)) as any, session };
 }
 
-const signup = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" });
+const signup = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" });
 assert.equal(signup.status, 200);
 const lea = signup.session!;
 const leaUser = users.byEmail("lea@example.com")!;
@@ -93,7 +93,7 @@ const marcUser = users.create("marc@example.com", "Marc", "scrypt$x$y", "en");
 const marc = `sklubot_session=${createSession(marcUser.id).token}`;
 const dev = new Authenticator();
 
-async function addPasskey(a: Authenticator, cookie: string, password = "motdepasse1", name?: string) {
+async function addPasskey(a: Authenticator, cookie: string, password = "motdepasse-test", name?: string) {
   const o = await call("POST", "/account/passkeys/options", { password }, cookie);
   assert.equal(o.status, 200, JSON.stringify(o.json));
   return call("POST", "/account/passkeys", { flow: o.json.flow, response: a.create(o.json.options), name }, cookie);
@@ -115,7 +115,7 @@ test("adding a passkey needs the password; options ask user verification and a d
   const wrong = await call("POST", "/account/passkeys/options", { password: "nope-nope" }, lea);
   assert.equal(wrong.status, 401);
   assert.match(wrong.json.error, /mot de passe est faux/);
-  const o = await call("POST", "/account/passkeys/options", { password: "motdepasse1" }, lea);
+  const o = await call("POST", "/account/passkeys/options", { password: "motdepasse-test" }, lea);
   assert.equal(o.status, 200);
   assert.equal(o.json.options.rp.id, "bots.example.test");
   assert.equal(Buffer.from(o.json.options.challenge, "base64url").length, 32, "32 random bytes");
@@ -127,7 +127,7 @@ test("adding a passkey needs the password; options ask user verification and a d
 });
 
 test("register, then the flow cannot be replayed; the passkey is listed and announced", async () => {
-  const o = await call("POST", "/account/passkeys/options", { password: "motdepasse1" }, lea);
+  const o = await call("POST", "/account/passkeys/options", { password: "motdepasse-test" }, lea);
   const response = dev.create(o.json.options);
   const saved = await call("POST", "/account/passkeys", { flow: o.json.flow, response, name: "Mon téléphone" }, lea);
   assert.equal(saved.status, 200, JSON.stringify(saved.json));
@@ -147,7 +147,7 @@ test("register, then the flow cannot be replayed; the passkey is listed and anno
 test("registration refuses another origin, another RP ID and a device that did not verify the user", async () => {
   for (const [opt, want] of [[{ origin: "https://evil.example" }, /pas pu être vérifiée/], [{ rpId: "evil.example" }, /pas pu être vérifiée/], [{ flags: 0x01 }, /n'a pas vérifié que c'est toi/]] as const) {
     const a = new Authenticator(); a.id = Buffer.from("other-device-" + JSON.stringify(opt));
-    const o = await call("POST", "/account/passkeys/options", { password: "motdepasse1" }, lea);
+    const o = await call("POST", "/account/passkeys/options", { password: "motdepasse-test" }, lea);
     const r = await call("POST", "/account/passkeys", { flow: o.json.flow, response: a.create(o.json.options, opt) }, lea);
     assert.equal(r.status, 400, JSON.stringify(opt));
     assert.match(r.json.error, want);
@@ -198,7 +198,7 @@ test("a login challenge cannot be used to register, nor a registration challenge
   const a = new Authenticator(); a.id = Buffer.from("cross-purpose-device");
   const r = await call("POST", "/account/passkeys", { flow: login.json.flow, response: a.create({ ...login.json.options, user: { id: "x" } }) }, lea);
   assert.equal(r.status, 410);
-  const reg = await call("POST", "/account/passkeys/options", { password: "motdepasse1" }, lea);
+  const reg = await call("POST", "/account/passkeys/options", { password: "motdepasse-test" }, lea);
   assert.equal((await call("POST", "/auth/passkey/verify", { flow: reg.json.flow, response: dev.get(reg.json.options) }, "")).status, 410);
 });
 
@@ -215,11 +215,11 @@ test("rename and remove: own passkeys only; the password still signs in once eve
   const extraId = `/account/passkeys/${encodeURIComponent(b64u(extra.id))}`;
   assert.equal((await call("DELETE", extraId, {}, lea)).status, 401, "removing needs the password too");
   assert.equal((await call("DELETE", extraId, { password: "wrong-one" }, lea)).status, 401);
-  const removed = await call("DELETE", extraId, { password: "motdepasse1" }, lea);
+  const removed = await call("DELETE", extraId, { password: "motdepasse-test" }, lea);
   assert.equal(removed.json.passkeys.length, 1);
   // Recovery: no passkey at all, the password still works.
   q.run("DELETE FROM passkeys WHERE user_id = ?", leaUser.id);
-  const pw = await call("POST", "/auth/login", { email: "lea@example.com", password: "motdepasse1" }, "");
+  const pw = await call("POST", "/auth/login", { email: "lea@example.com", password: "motdepasse-test" }, "");
   assert.equal(pw.status, 200);
   dev.counter = 0;
   assert.equal((await addPasskey(dev, lea)).status, 200, "the same device can be added again");
@@ -269,7 +269,7 @@ test("floor approvals: a passkey proof bound to that card works once, instead of
 test("with two-factor on, a passkey sign-in is the second factor itself; the password still asks the code", async () => {
   const s = beginSetup(leaUser);
   confirmSetup(leaUser, totpNow(parseTotp(s.secret)).code);
-  const pw = await call("POST", "/auth/login", { email: "lea@example.com", password: "motdepasse1" }, "");
+  const pw = await call("POST", "/auth/login", { email: "lea@example.com", password: "motdepasse-test" }, "");
   assert.ok(pw.json.twoFactor, "the password needs the code");
   const o = await call("POST", "/auth/passkey/options", {}, "");
   const r = await call("POST", "/auth/passkey/verify", { flow: o.json.flow, response: dev.get(o.json.options) }, "");

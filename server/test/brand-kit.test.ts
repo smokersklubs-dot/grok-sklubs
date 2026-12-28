@@ -15,7 +15,7 @@ const { hashPassword } = await import("../src/auth.js");
 const { brandKit, saveBrandKit, clearBrandKit, brandBlock, brandCss, BrandKitError } = await import("../src/brandkit.js");
 const { tr } = await import("../src/i18n.js");
 
-const alice = users.create("alice@example.test", "Alice", hashPassword("alice-password-1"), "fr");
+const alice = users.create("alice@example.test", "Alice", hashPassword("riviere-calme-1"), "fr");
 const good = { name: "SKLUBS", colors: { primary: "#1F3A5F", accent: "#d9822b", background: "#fbfaf7", text: "#1b1b1b" }, fonts: { heading: "Space Grotesk", body: "Inter" }, logo: "~/files/brand/logo.svg", tone: "direct,\nchaleureux", avoid: "dégradés violets" };
 
 test("a kit is checked, kept and given to the bots", () => {

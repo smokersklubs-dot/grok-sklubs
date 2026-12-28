@@ -21,11 +21,11 @@ test("Applications storefront: all 45 real catalog entries, existing account det
  skip:mustRun("browser",!(chromium&&executablePath&&existsSync(executablePath))&&"Chromium not installed"),timeout:120_000
 },async()=>{
  const root=fileURLToPath(new URL("../../web/",import.meta.url));
- const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json",origin:process.env.PUBLIC_URL!,host:"bots.example.test"},body:JSON.stringify({name:"Owner",email:"market-owner@example.test",password:"password-1"})});
+ const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json",origin:process.env.PUBLIC_URL!,host:"bots.example.test"},body:JSON.stringify({name:"Owner",email:"market-owner@example.test",password:"password-123"})});
  assert.ok(signup.ok);const user=(await signup.json() as any).user;
  const cookie=signup.headers.get("set-cookie")!.split(";")[0];
  const pending=accounts.create(user.id,"gmail","work");
- const signup2=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json",origin:process.env.PUBLIC_URL!,host:"bots.example.test"},body:JSON.stringify({name:"Other",email:"market-other@example.test",password:"password-2"})});
+ const signup2=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json",origin:process.env.PUBLIC_URL!,host:"bots.example.test"},body:JSON.stringify({name:"Other",email:"market-other@example.test",password:"password-234"})});
  assert.ok(signup2.ok);const other=(await signup2.json() as any).user;const cookie2=signup2.headers.get("set-cookie")!.split(";")[0];
  const {createServer}=await import("vite");
  const fixture=`

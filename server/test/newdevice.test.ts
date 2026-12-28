@@ -42,11 +42,11 @@ async function call(method: string, url: string, o: { body?: unknown; cookie?: s
   const set = res.headers.getSetCookie();
   return { status: res.status, json: (await res.json().catch(() => null)) as any, session: cookieOf(set, "sklubot_session"), device: cookieOf(set, "sklubot_device") };
 }
-const login = (o: { cookie?: string; ua?: string } = {}) => call("POST", "/auth/login", { body: { email: "lea@example.com", password: "motdepasse1" }, ...o });
+const login = (o: { cookie?: string; ua?: string } = {}) => call("POST", "/auth/login", { body: { email: "lea@example.com", password: "motdepasse-test" }, ...o });
 const waitMail = async (n: number) => { for (let i = 0; i < 100 && inbox.length < n; i++) await new Promise((r) => setTimeout(r, 20)); };
 const alerts = () => q.all<{ id: string; notified: number; denied_at: number | null; session_hash: string }>("SELECT * FROM sign_in_alerts ORDER BY at");
 
-const signup = await call("POST", "/auth/signup", { body: { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" } });
+const signup = await call("POST", "/auth/signup", { body: { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" } });
 assert.equal(signup.status, 200);
 const lea = users.byEmail("lea@example.com")!;
 const homeDevice = signup.device!;
@@ -164,9 +164,9 @@ test("works for every way in: the passkey and Google go through the same place (
 
 test("no alert while the account's address is not confirmed yet (no mail to an unproven address); once confirmed, alerts work", async () => {
   const { hashPassword } = await import("../src/auth.js");
-  const id = users.create("held@example.com", "Held", hashPassword("motdepasse1"), "fr").id;
+  const id = users.create("held@example.com", "Held", hashPassword("motdepasse-test"), "fr").id;
   q.run("UPDATE users SET email_verify_pending = 1 WHERE id = ?", id); // what a public sign-up does (publicsignup.ts accountOpened)
-  const signIn = (ua: string) => call("POST", "/auth/login", { body: { email: "held@example.com", password: "motdepasse1" }, ua });
+  const signIn = (ua: string) => call("POST", "/auth/login", { body: { email: "held@example.com", password: "motdepasse-test" }, ua });
   assert.equal((await signIn(CHROME_WIN)).status, 200); // its first device: remembered
   assert.equal((await signIn(SAFARI_IOS)).status, 200); // another one, while the address is unconfirmed
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM sign_in_alerts WHERE user_id = ?", id)!.n, 0);

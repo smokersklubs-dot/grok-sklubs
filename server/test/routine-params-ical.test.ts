@@ -42,8 +42,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   return { status: res.status, json, text, type: res.headers.get("content-type") ?? "" };
 }
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" }, "b");
 const bot = (await call("GET", "/bots")).json.bots[0];
 const other = (await call("GET", "/bots", undefined, "b")).json.bots[0];
 const t0 = Date.now();

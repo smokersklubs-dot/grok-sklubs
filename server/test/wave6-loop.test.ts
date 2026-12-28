@@ -78,7 +78,7 @@ async function until<T>(fn: () => T | undefined | null | false, label: string): 
   for (let i = 0; i < 800; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); }
   throw new Error(`timed out: ${label}`);
 }
-await call("POST", "/auth/signup", { email: "w6@example.com", name: "Zoé", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "w6@example.com", name: "Zoé", password: "password-123", locale: "fr" });
 const userId = (await call("GET", "/me")).json.user.id as string;
 const main = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary) as Bot;
 await call("PATCH", `/bots/${main.id}`, { model: "script:script-1" });
@@ -388,7 +388,7 @@ test("account isolation: another account gets 404 on the new routes with this ac
   const r = routines.create(b.id, { name: "Privée", prompt: "x", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
   const mine = cookie;
   cookie = "";
-  await call("POST", "/auth/signup", { email: "other-w6@example.com", name: "Autre", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "other-w6@example.com", name: "Autre", password: "password-123", locale: "en" });
   assert.equal((await call("GET", `/routines/${r.id}/options`)).status, 404);
   assert.equal((await call("PUT", `/routines/${r.id}/options`, { heavy: true })).status, 404);
   assert.equal(routineOptions(r.id).heavy, false);

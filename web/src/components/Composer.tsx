@@ -9,7 +9,7 @@ import { findSecrets } from "../../../server/src/shared";
 import { botTitle, fileSize } from "../lib/format";
 import { callPossible, endCall, startCall } from "../lib/call";
 import { canRecognize, recognitionLang } from "../lib/speech";
-import { canRecord, useDictation } from "../lib/dictation"; import { DictationBar } from "./DictationBar";
+import { canRecord, clearBotVoiceStatus, useDictation } from "../lib/dictation"; import { DictationBar } from "./DictationBar";
 import { useDictationPrefs } from "../lib/dictationPrefs"; import { AUDIO_IMPORT_ACCEPT, transcribeAudioFile } from "../lib/audioImport";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote, Menu, MenuItem, useEscape } from "./ui";
@@ -25,6 +25,7 @@ import { clearDraft, loadDraft, restoredUploads, saveDraft } from "../lib/draftk
 import { enterSends, touchKeyboard, useEnterMode } from "../lib/enterkey"; // Enter / Ctrl+Enter setting
 import { lastReplySeq, localCommand, OPEN_MODEL_MENU, type Builtin } from "../lib/slashbuiltins"; // « / » lists built-ins too
 import { composerInSimple, useSimpleMode } from "../lib/simplemode"; // « Mode Simple »: advanced « + » entries step aside
+import { newUuid } from "../lib/uuid";
 
 const NO_UPLOADS: Upload[] = [];
 
@@ -237,12 +238,15 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
 
   // Neither the browser's recognition nor the server's works here: say so, with the way to Settings → Voice.
   const [micUnavailable, setMicUnavailable] = useState(false);
+  const [ollobuConsentAsk, setOllobuConsentAsk] = useState(false);
+  const [liveDictation, setLiveDictation] = useState("");
   // Mode dictée: the words go into the box while the user talks. A running guess (partial) keeps its place in the box
   // and is replaced by the next guess, then by the final words; final words are inserted where the caret is.
   const livePhrase = useRef<{ start: number; len: number } | null>(null);
   /** The draft before the dictation started (✕ puts it back) and whether the words still belong to that dictation. */
   const beforeDictation = useRef<{ draft: string; live: boolean } | null>(null);
   const dictated = useCallback((text: string, partial = false) => {
+    setLiveDictation((cur) => (partial ? text : `${cur} ${text}`.trim()).slice(-200));
     if (beforeDictation.current && !beforeDictation.current.live) return;
     const lp = livePhrase.current;
     if (!lp) {
@@ -264,7 +268,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const autoSend = useDictationPrefs((s) => s.autoSend);
   const [autoSendAsk, setAutoSendAsk] = useState(0);
   const dictation = useDictation(bot.id, recognitionLang(bot.voice), dictated, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); },
-    (heard) => { livePhrase.current = null; if (heard && autoSend) setAutoSendAsk((n) => n + 1); });
+    (heard) => { livePhrase.current = null; setLiveDictation(""); if (heard && autoSend) setAutoSendAsk((n) => n + 1); },
+    () => setOllobuConsentAsk(true));
   // « Importer un fichier audio »: its words land in the box (never sent by themselves).
   const audioPicker = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState<string | null>(null);
@@ -448,12 +453,14 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const startDictation = () => {
     beforeDictation.current = { draft: useStore.getState().drafts[bot.id] ?? "", live: true };
     livePhrase.current = null;
+    setLiveDictation("");
     dictation.start();
   };
   const cancelDictation = () => {
     const was = beforeDictation.current;
     dictation.cancel();
     livePhrase.current = null;
+    setLiveDictation("");
     if (was) { was.live = false; setDraft(bot.id, was.draft); }
   };
   const micToggle = () => {
@@ -526,6 +533,14 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           <button type="button" className="error-note-x" aria-label={t("common.dismiss")} onClick={() => setMicUnavailable(false)}>
             <Icon name="close" size={14} />
           </button>
+        </div>
+      )}
+      {ollobuConsentAsk && (
+        <div className="error-note mic-unavailable" role="alert">
+          <Icon name="mic" size={16} />
+          <span>Ton accord est nécessaire avant d'envoyer ta voix à ton serveur Ollobu (voix native gratuite, aucun prix). Tu pourras le retirer à tout moment dans Réglages → Voix.</span>
+          <button type="button" className="btn btn-small btn-primary" onClick={() => { setOllobuConsentAsk(false); void api("POST", "/voice/ollobu/consentement", { accord: true }).then(() => { clearBotVoiceStatus(bot.id); startDictation(); }, (e) => setError(errText(e))); }}>J'accepte, dicter</button>
+          <button type="button" className="btn btn-small" onClick={() => setOllobuConsentAsk(false)}>Non merci</button>
         </div>
       )}
       {bot.pause && !live.running && <PauseBanner bot={bot} />}
@@ -601,7 +616,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
               setDraft(bot.id, t("artifact.createPrompt") + " " + draft);
               requestAnimationFrame(() => area.current?.focus());
             }}>{t("artifact.create")}</MenuItem>}
-            {bot.kind === "agent" && !bot.access && shown("web") && <MenuItem icon="globe" onClick={()=>{setMenu(false);useStore.getState().showArtifact({kind:"web",token:crypto.randomUUID(),botId:bot.id,title:t("workspace.web")});}}>{t("workspace.web")}</MenuItem>}
+            {bot.kind === "agent" && !bot.access && shown("web") && <MenuItem icon="globe" onClick={()=>{setMenu(false);useStore.getState().showArtifact({kind:"web",token:newUuid(),botId:bot.id,title:t("workspace.web")});}}>{t("workspace.web")}</MenuItem>}
             {bot.kind === "agent" && !bot.access && !bot.disabledTools.includes("web") && shown("research") && <MenuItem icon="search" onClick={()=>{
               setMenu(false);
               const state = useStore.getState();
@@ -714,7 +729,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
         <button type="button" className={`composer-action ${action.cls}`} aria-label={action.label} title={action.label} onClick={action.run} disabled={action.disabled}>
           <Icon name={action.icon} size={19} />
         </button>
-        {dictation.state !== "idle" && <DictationBar state={dictation.state} level={dictation.level} silenceMs={silenceMs} onCancel={cancelDictation} onDone={dictation.stop} />}
+        {dictation.state !== "idle" && <DictationBar state={dictation.state} level={dictation.level} silenceMs={silenceMs} liveText={liveDictation} onCancel={cancelDictation} onDone={dictation.stop} />}
       </div>
       {length.showCounter && (
         <p id={`composer-count-${bot.id}`} className={`composer-count${length.over ? " is-over" : ""}`}>

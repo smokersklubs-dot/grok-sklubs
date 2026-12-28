@@ -136,7 +136,7 @@ const settle = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 after(() => { channels.stopAll(); for (const s of ssockets.values()) s.terminate(); dsocket?.terminate(); swss.close(); dwss.close(); local.closeAllConnections(); local.close(); });
 
 channels.start();
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const ids = {} as Record<Name, string>;
 ids.lea = (await call("POST", "/bots", { name: "Lea" })).json.bot.id;
 ids.marc = (await call("POST", "/bots", { name: "Marc" })).json.bot.id;

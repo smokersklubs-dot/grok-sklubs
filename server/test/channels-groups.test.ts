@@ -138,7 +138,7 @@ const settle = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 after(() => { channels.stopAll(); telegram.stopAll(); for (const s of [...dsockets, ...ssockets]) s.terminate(); dwss.close(); swss.close(); local.closeAllConnections(); local.close(); });
 
 channels.start();
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 const groupsOf = async () => (await call("GET", `/bots/${botId}/channels`)).json.groups as any[];
 const threadRows = (thread: number) => rows.list(botId, bots.byId(botId)!.generation, 400, undefined, thread);

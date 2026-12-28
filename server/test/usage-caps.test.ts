@@ -101,8 +101,8 @@ async function say(bot: Bot, text: string, who: "a" | "b" | "c" = "a") {
 
 let owner = "", ada: Bot, bea: Bot, sub: Bot;
 test("setup: an owner with three bots (one on a Claude subscription), and a stranger", async () => {
-  owner = (await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-1", locale: "en" })).json.user.id;
-  await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+  owner = (await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-123", locale: "en" })).json.user.id;
+  await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
   ada = (await call("POST", "/bots", { name: "Ada" })).json.bot;
   bea = (await call("POST", "/bots", { name: "Bea" })).json.bot;
   sub = (await call("POST", "/bots", { name: "Sub" })).json.bot;

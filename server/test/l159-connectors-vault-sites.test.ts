@@ -46,8 +46,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   if (set) cookies[who] = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
 const me = (await call("GET", "/me")).json.user;
 const first = (await call("GET", "/bots")).json.bots[0];
 const second = (await call("POST", "/bots", { name: "Scout" })).json.bot;

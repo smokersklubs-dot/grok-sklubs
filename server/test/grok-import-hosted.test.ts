@@ -50,8 +50,8 @@ const reply = JSON.stringify({ format: "sklubot-bots", version: 1, bots: [{ name
 let freeId = "";
 
 test("the plan's room is shown in the preview, and an import that does not fit creates nothing", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
-  const f = await free("POST", "/auth/signup", { email: "free@example.com", password: "password123", plan: "free", acceptTerms: true, locale: "fr" });
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  const f = await free("POST", "/auth/signup", { email: "free@example.com", password: "mot-de-passe-test", plan: "free", acceptTerms: true, locale: "fr" });
   assert.equal(f.status, 200, f.text);
   freeId = f.json.user.id;
   const plan = hosted.accountView(freeId).usage;

@@ -60,8 +60,8 @@ const prompt = (botId: string) => buildSystemPrompt(bots.byId(botId)!, users.byI
 const age = (id: string, days: number) => { const t = Date.now() - days * DAY; q.run("UPDATE skills SET created_at = ? WHERE id = ?", t, id); health.metaOf(id); q.run("UPDATE skill_meta SET first_seen_at = ? WHERE skill_id = ?", t, id); };
 
 test("setup: two accounts, three bots for A", async () => {
-  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   ids.aBot = bots.list(ids.a).find((x) => x.kind === "agent")!.id;
   ids.bBot = bots.list(ids.b).find((x) => x.kind === "agent")!.id;
   ids.a2 = (await A("POST", "/bots", { name: "Compta" })).json.bot.id;

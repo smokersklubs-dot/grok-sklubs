@@ -277,8 +277,8 @@ const footprint = (userId: string) => ({
 });
 
 test("setup: two accounts", async () => {
-  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   // A bot already called "Capucine": the template's bot must not take its name.
   ids.capucine = (await A("POST", "/bots", { name: "Capucine" })).json.bot.id;
 });
@@ -610,7 +610,7 @@ test("gallery (V1-076): several categories, a limits line, the creator, and « E
 // ── Spec 09, V1-073: publish with a link ─────────────────────────────────────────────────────────────────────────
 const C = client();
 test("publish (V1-073): team scope — only the workspace's members list and open it; others get the same 404 as for nothing", async () => {
-  ids.c = (await C("POST", "/auth/signup", { email: "c@example.com", name: "Carole", password: "password123", acceptTerms: true })).json.user.id;
+  ids.c = (await C("POST", "/auth/signup", { email: "c@example.com", name: "Carole", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   const ws = await A("POST", "/workspaces", { name: "Atelier" });
   assert.equal(ws.status, 200, ws.text);
   ids.ws = ws.json.workspace.id;

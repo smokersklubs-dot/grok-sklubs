@@ -67,9 +67,9 @@ let userA = "", userB = "", userV = "";
 const t = Date.now();
 
 test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 shared, B is a stranger", async () => {
-  userA = (await call(api, "a", "POST", "/auth/signup", { email: "alice.alphasecret@example.com", name: "Alice ALPHASECRET", password: "password123", acceptTerms: true })).json.user.id;
-  userB = (await call(api, "b", "POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
-  userV = (await call(api, "v", "POST", "/auth/signup", { email: "vera@example.com", name: "Vera", password: "password123", acceptTerms: true })).json.user.id;
+  userA = (await call(api, "a", "POST", "/auth/signup", { email: "alice.alphasecret@example.com", name: "Alice ALPHASECRET", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
+  userB = (await call(api, "b", "POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
+  userV = (await call(api, "v", "POST", "/auth/signup", { email: "vera@example.com", name: "Vera", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   ids.bot1 = (await A("POST", "/bots", { name: "ALPHASECRET One" })).json.bot.id;
   ids.bot2 = (await A("POST", "/bots", { name: "ALPHASECRET Two" })).json.bot.id;
   ids.room = (await A("POST", "/rooms", { name: "ALPHASECRET Room", members: [ids.bot1, ids.bot2] })).json?.bot?.id ?? "";
@@ -607,6 +607,9 @@ test("without a session, every non-public route says 401 (and nothing else)", as
   for (const r of discover().filter((x) => x.app === api && !PUBLIC.has(x.key))) {
     const res = await call(api, null, methodOf(r.method), fill(r.path, "bot1"), {});
     if (leakIn(res.text)) problems.push(`${r.key} LEAKS`);
+    // The sign-in screen can fail before a session exists. Its bounded, same-origin diagnostics endpoint
+    // returns no content or account lookup, including on an empty report. Dedicated tests check its guards.
+    if (r.key === "POST /client-errors") { if (res.status !== 204 || res.text !== "") problems.push(`${r.key} → ${res.status} (expected empty 204)`); continue; }
     // A handful of public routes have no parameter (health, me, downloads, sign-in, forgot-password status…): they must not leak either.
     if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook|POST \/webhooks\/agentphone|POST \/telephony\/twilio\/(voice|sms|status|approval))$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
     // Twilio's webhooks (telephony/routes.ts) have no session by nature: unsigned (no X-Twilio-Signature made with the

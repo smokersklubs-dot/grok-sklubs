@@ -26,7 +26,7 @@ const events:string[]=[];
 onInternalEvent(e=>{if(e.type==="routine.run_ok"&&e.subjectId===meta?.parent)events.push(e.type);});
 if(mode==="boundary"){
  const response=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json",origin:"http://localhost",host:"localhost"},
-  body:JSON.stringify({email:"terminal-"+scenario+"@example.test",name:"R",password:"password-1",locale:"en"})});
+  body:JSON.stringify({email:"terminal-"+scenario+"@example.test",name:"R",password:"password-123",locale:"en"})});
  if(response.status!==200&&response.status!==201)throw Error("signup "+response.status+" "+await response.text());
  const owner=users.byEmail("terminal-"+scenario+"@example.test")!,bot=bots.primary(owner.id)!;
  const graph:WorkflowDraft={id:"terminal-"+scenario,ownerId:owner.id,version:1,status:"draft",

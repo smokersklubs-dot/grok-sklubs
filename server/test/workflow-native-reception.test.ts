@@ -33,8 +33,8 @@ async function waitForDone(id:string){
  throw Error("Native routine did not finish.");
 }
 test("WF native: owner session, pinned activation, due slot, receipt, isolation and revocation",async()=>{
- await call("a","POST","/auth/signup",{email:"wf-owner@example.com",name:"WF Owner",password:"password-1",locale:"en"});
- await call("b","POST","/auth/signup",{email:"wf-other@example.com",name:"WF Other",password:"password-1",locale:"en"});
+ await call("a","POST","/auth/signup",{email:"wf-owner@example.com",name:"WF Owner",password:"password-123",locale:"en"});
+ await call("b","POST","/auth/signup",{email:"wf-other@example.com",name:"WF Other",password:"password-123",locale:"en"});
  const botsA=await call("a","GET","/bots");
  assert.equal(botsA.status,200);
  const bot=botsA.json.bots.find((b:any)=>b.kind==="agent");

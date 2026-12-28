@@ -63,7 +63,7 @@ async function until(probe: () => unknown, label: string, tries = 400) {
 const idle = (botId: string) => until(() => !botQueue.unfinished().some((r) => r.bot_id === botId), "the bot to be idle");
 const seen = (mark: string) => prompts.filter((p) => p.includes(mark));
 
-await call("POST", "/auth/signup", { email: "kept@example.com", name: "Lou", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "kept@example.com", name: "Lou", password: "password-123", locale: "fr" });
 const newBot = async (name: string) => bots.byId((await call("POST", "/bots", { name })).json.bot.id)!;
 
 test("three webhook calls close together: three runs, each with its own data, in order", async () => {

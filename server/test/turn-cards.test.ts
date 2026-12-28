@@ -73,7 +73,7 @@ const cards = async (id: string) => (await rowsOf(id)).filter((r) => r.body.kind
 
 let bot: Bot; let userId = "";
 test("setup", async () => {
-  const s = await call("POST", "/auth/signup", { email: "cards@example.com", password: "password-1", locale: "en" });
+  const s = await call("POST", "/auth/signup", { email: "cards@example.com", password: "password-123", locale: "en" });
   userId = s.json?.user?.id ?? "";
   bot = (await call("POST", "/bots", { name: "Carder" })).json.bot;
   userId ||= q.get<{ user_id: string }>("SELECT user_id FROM bots WHERE id = ?", bot.id)!.user_id;

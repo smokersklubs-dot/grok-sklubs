@@ -195,7 +195,7 @@ const SEND = "gmail_perso__mail_send";
 const SEARCH = "gmail_perso__mail_search";
 
 test("setup: an account with a signed-in Gmail mailbox", async () => {
-  const r = await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
   primary = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
@@ -649,7 +649,7 @@ test("pages: private pages only for their owner, signed in; page_edit applies ex
   const own = await site.request(`/p/${page.token}`, { headers: { cookie } });
   assert.equal(own.status, 200);
   assert.match(await own.text(), /Bonjour/);
-  const other = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "eve@example.com", name: "Eve", password: "password123" }) });
+  const other = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "eve@example.com", name: "Eve", password: "mot-de-passe-test" }) });
   const eve = other.headers.get("set-cookie")?.split(";")[0] ?? "";
   assert.equal((await site.request(`/p/${page.token}`, { headers: { cookie: eve } })).status, 404, "another account gets nothing");
   assert.equal((await call("PATCH", `/pages/${page.token}`, { visibility: "link" })).status, 200);

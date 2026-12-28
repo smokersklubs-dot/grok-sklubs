@@ -18,8 +18,8 @@ async function request(method:string,url:string,cookie="",body?:unknown,account?
 test("real authenticated API exposes discovery separately and creates no account connector",async()=>{
  const endpoint="/connectors/mcp/discover?q=mail";
  assert.equal((await request("GET",endpoint)).status,401);assert.equal(calls,0);
- const a=await request("POST","/auth/signup","",{email:"a@fixture.example",name:"A",password:"password-1"});
- const b=await request("POST","/auth/signup","",{email:"b@fixture.example",name:"B",password:"password-1"});
+ const a=await request("POST","/auth/signup","",{email:"a@fixture.example",name:"A",password:"password-123"});
+ const b=await request("POST","/auth/signup","",{email:"b@fixture.example",name:"B",password:"password-123"});
  assert.ok(a.cookie&&b.cookie);
  const before=(await request("GET","/connectors",a.cookie)).json;
  const mismatch=await request("GET",endpoint,a.cookie,undefined,b.json.user.id);assert.equal(mismatch.status,409);assert.equal(calls,0);

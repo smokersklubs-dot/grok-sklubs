@@ -51,7 +51,7 @@ test("the rule itself: balanced by default, a bot's bot never freer than its mak
 });
 
 test("a person's bots: the sign-up's first bot and the « Nouveau bot » form are balanced; the choice is kept", async () => {
-  const r = await call("POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   cookie = r.cookie; userId = r.json.user.id;
   assert.equal(bots.primary(userId)!.autonomy, "balanced");

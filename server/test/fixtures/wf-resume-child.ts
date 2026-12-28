@@ -11,7 +11,7 @@ const { runWorkflow, workflowRuns } = await import("../../src/workflow-runner.js
 const { writeApprovals } = await import("../../src/workflow-write-approvals.js");
 const out: Record<string, unknown> = {};
 if (mode === "hold") {
-  const u = users.create("resume-restart@example.test", "R", hashPassword("owner-password-1"), "fr");
+  const u = users.create("resume-restart@example.test", "R", hashPassword("soleil-levant-1"), "fr");
   const d: WorkflowDraft = { id: "rr1", ownerId: u.id, version: 1, status: "draft", nodes: [
     { id: "t", kind: "trigger", label: "Départ", config: { input: { id: 9 } } },
     { id: "w", kind: "action", label: "Envoi", config: { operation: { kind: "http", method: "POST", url: origin + "/restart", retries: 0, body: { mode: "input" } } } },

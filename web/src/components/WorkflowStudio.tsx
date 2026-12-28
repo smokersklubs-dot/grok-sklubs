@@ -32,6 +32,7 @@ import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAg
 import type { WorkflowRuntimeStatus } from "../../../server/src/workflow-runtime-status.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import "./WorkflowStudio.css";
+import { newUuid } from "../lib/uuid";
 
 type Stored = { draft: WorkflowDraft; revision: number; createdAt: number; updatedAt: number };
 type Revision = { revision: number; savedAt: number; draft: WorkflowDraft };
@@ -43,7 +44,7 @@ const isFile = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.
 const isSub = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "subworkflow";
 const isRecord = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "artifact_record";
 const isHttp = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "http";
-const uuid = () => crypto.randomUUID().replace(/-/g, "");
+const uuid = () => newUuid().replace(/-/g, "");
 function newDraft(ownerId: string, label: string): WorkflowDraft {
   return {
     id: "wf_" + uuid(), ownerId, version: 1, status: "draft",

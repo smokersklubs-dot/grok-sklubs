@@ -56,8 +56,8 @@ const { reminderCallTools, reminderTwiml } = await import("../src/voice/reminder
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 await initComputer();
 
-const lea = users.create("lea154@example.com", "Léa", hashPassword("password123"), "fr");
-const max = users.create("max154@example.com", "Max", hashPassword("password123"), "en");
+const lea = users.create("lea154@example.com", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const max = users.create("max154@example.com", "Max", hashPassword("mot-de-passe-test"), "en");
 const cookieOf = (id: string) => `${SESSION_COOKIE}=${createSession(id).token}`;
 const leaCookie = cookieOf(lea.id), maxCookie = cookieOf(max.id);
 async function call(method: string, url: string, body?: unknown, as = leaCookie) {

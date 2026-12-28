@@ -47,7 +47,7 @@ async function call(method: string, url: string, body?: unknown) {
   const set = res.headers.get("set-cookie"); if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("POST", "/auth/signup", { email: "side@example.com", password: "password-1", locale: "en" });
+await call("POST", "/auth/signup", { email: "side@example.com", password: "password-123", locale: "en" });
 const botId = (await call("POST", "/bots", { name: "Thrifty", model: "priced:claude-opus-5-5" })).json.bot.id as string;
 
 test("L69: balanced and strongest bots keep every side pass on their own model; fast / auto use the cheapest priced model", () => {

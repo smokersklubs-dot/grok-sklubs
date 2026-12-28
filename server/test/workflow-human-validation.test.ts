@@ -35,7 +35,7 @@ const { q, db } = await import("../src/db.js");
 const { createWorkflowDraftStore } = await import("../src/workflow-draft-store.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("gate-owner@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("gate-owner@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 const other = users.create("gate-other@example.test", "Other", hashPassword("other-password-1"), "fr");
 let n = 0;
 const wf = (nodes: WorkflowDraft["nodes"], edges: [string, string][], id = "gate" + ++n): WorkflowDraft => ({ id, ownerId: owner.id, version: 1, status: "draft", nodes, edges: edges.map(([source, target], i) => ({ id: "e" + i, source, target })) });

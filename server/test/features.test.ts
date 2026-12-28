@@ -83,7 +83,7 @@ const replied = (bot: Bot, part: string) => until(async () => { const r = lastAs
 let bot: Bot;
 
 test("a French account gets French texts from the server and French-speaking bots", async () => {
-  const res = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" });
+  const res = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" });
   assert.equal(res.json.user.locale, "fr");
   bot = (await call("GET", "/bots")).json.bots[0];
   assert.equal(bot.label, "Bras droit");

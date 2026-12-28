@@ -166,6 +166,44 @@ function demoWave5(req: TurnRequest, texts: string[], results: Block[]): Block[]
   return null;
 }
 
+/**
+ * What the demo says after a tool ran: a human sentence, never the tool's raw answer (hard tests 2/3 showed
+ * `{"id":"rtn_…","when":"Weekdays at 9:00 AM",…}`, `{"id":"tsk_…"}` and « C'est fait. Remembered. » in a French UI).
+ * A JSON answer keeps only its human fields (when/name/title); known English tool sentences become French
+ * when the conversation is French.
+ */
+export function demoToolWords(detail: string, fr: boolean): string {
+  const L = [
+    { routine: (w: string) => `I scheduled the routine: ${w}.`, created: (n: string) => `Created: ${n}.`, task: "I passed the task to the other bot: their answer will arrive in the conversation.", saved: "Saved." },
+    { routine: (w: string) => `J'ai programmé la routine : ${demoWhenFr(w)}.`, created: (n: string) => `C'est créé : ${n}.`, task: "J'ai transmis la tâche à l'autre bot : sa réponse arrivera dans la conversation.", saved: "C'est enregistré." },
+  ][Number(fr)]!;
+  let text = detail.replace(/^\[What follows came from outside[^\]]*\]\s*/, "").trim();
+  const json = /^\{[\s\S]*\}$/.test(text) ? (() => { try { return JSON.parse(text) as Record<string, unknown>; } catch { return null; } })() : null;
+  if (json) {
+    if (typeof json.when === "string" && json.when) return L.routine(json.when);
+    const name = typeof json.name === "string" ? json.name : typeof json.title === "string" ? json.title : "";
+    if (name) return L.created(name);
+    if (typeof json.id === "string" && json.id.startsWith("tsk_")) return L.task;
+    return L.saved;
+  }
+  if (fr) {
+    text = text
+      .replace(/^Remembered\.?\s*/i, "Je l'ai retenu. ")
+      .replace(/Previous version replaced\.?/i, "L'ancienne version est remplacée.")
+      .replace(/^Already remembered, nothing added[^.]*\.?/i, "Je le savais déjà, rien à ajouter.")
+      .replace(/Settings → Memory/g, "Réglages → Mémoire")
+      .trim();
+  }
+  return text;
+}
+/** The routine schedule templates describeRoutine writes in English, in French for the demo's sentence. */
+function demoWhenFr(when: string): string {
+  return when
+    .replace(/^Weekdays at /, "en semaine à ").replace(/^Every day at /, "tous les jours à ")
+    .replace(/^Once on /, "une fois le ").replace(/\bAM\b/g, "").replace(/\bPM\b/g, "")
+    .replace(/\s+/g, " ").trim();
+}
+
 export class DemoProvider implements LlmProvider {
   readonly id = "demo";
   readonly label = "Demo (no model)";
@@ -253,7 +291,8 @@ export class DemoProvider implements LlmProvider {
       const fr = demoFrench(req.system);
       const cheered = /The user saw you celebrate/.test(detail);
       const doneWord = fr ? "C'est fait." : "Done.";
-      content = [{ type: "text", text: failed ? (fr ? `Ça n'a pas marché : ${detail}` : `That did not work: ${detail}`) : cheered ? (fr ? "Youhou ! En analysant tes données, je tiens une vraie pépite : un lead très chaud (93/100). Il a vu ta page de prix 3 fois en 24 h et demande un devis — je te propose de le rappeler aujourd'hui." : "Woohoo! While analysing your data I found a real gem: a very hot lead (93/100). They viewed your pricing page 3 times in 24 h and asked for a quote — I suggest calling them today.") : `${doneWord} ${detail.replace(/^\[What follows came from outside[^\]]*\]\s*/, "")}` }];
+      const words = demoToolWords(detail, fr);
+      content = [{ type: "text", text: failed ? (fr ? `Ça n'a pas marché : ${words}` : `That did not work: ${words}`) : cheered ? (fr ? "Youhou ! En analysant tes données, je tiens une vraie pépite : un lead très chaud (93/100). Il a vu ta page de prix 3 fois en 24 h et demande un devis — je te propose de le rappeler aujourd'hui." : "Woohoo! While analysing your data I found a real gem: a very hot lead (93/100). They viewed your pricing page 3 times in 24 h and asked for a quote — I suggest calling them today.") : (words.startsWith(doneWord) || /^(J'ai|Je l'ai|Je le savais|C'est)/.test(words) ? words : `${doneWord} ${words}`) }];
     } else if (texts.some((x) => x.includes("[System notice]"))) {
       // A notice from the server (a secret was saved, the screen was handed back…): acknowledge, never re-plan from its words.
       content = [{ type: "text", text: demoFrench(req.system) ? "C'est noté, merci ! Je continue." : "Got it, thanks! Carrying on." }];

@@ -11,6 +11,7 @@ import { jobActive, useStudioJob } from "../lib/studioJobs";
 import { StudioJobProgress } from "./StudioJobProgress";
 import { StudioHome } from "./StudioHome";
 import type { VideoMediaSeed } from "../lib/videoMediaHandoff";
+import { newUuid } from "../lib/uuid";
 
 type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
@@ -63,7 +64,7 @@ export function VideoStudio({ onClose,seed }: { onClose: () => void;seed?:VideoM
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(""),
     [error, setError] = useState("");
-  const key = useRef(crypto.randomUUID()),
+  const key = useRef(newUuid()),
     pending = useRef(false),
     uploaded = useRef(new WeakMap<File, { bot: string; path: string }>());
   const [libraryAudio, setLibraryAudio] = useState("");

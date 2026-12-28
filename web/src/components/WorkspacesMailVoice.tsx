@@ -8,10 +8,11 @@ import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { Bot, BotEmail, InboundMail, MailRelay, VoiceSettings, VoiceStatus, Workspace, WorkspaceAdmin, WorkspaceMember, WorkspaceRole } from "../types";
 import { money, relTime } from "../lib/format";
+import { auditText } from "../lib/wsaudit";
 import { Icon } from "./Icon";
 import { ConfirmButton, CopyButton, ErrorNote, Loading, Toggle } from "./ui";
 import { useVT } from "./VoicePicker";
-import { BotVoicesSection } from "./BotVoices"; import { BotRecipientsBlock } from "./SecurityLot1";
+import { BotVoicesSection } from "./BotVoices"; import { OllobuVoiceSection } from "./OllobuVoice"; import { BotRecipientsBlock } from "./SecurityLot1";
 
 /* =====================================================================================
  * Workspaces: members, roles, invitations, shared bots, usage per member, export (wave 6)
@@ -233,7 +234,7 @@ function WorkspacePanel({ ws, meId, onChange, onGone }: { ws: Workspace; meId: s
           {!data || data.audit.length === 0 ? <p className="muted small">{t("ws.noAudit")}</p> : (
             <ul className="list ws-audit">
               {data.audit.slice(0, 30).map((a) => (
-                <li key={a.id} className="list-row small"><span className="muted">{relTime(a.at)}</span> <b>{a.actorName}</b> <span>{a.text}</span></li>
+                <li key={a.id} className="list-row small"><span className="muted">{relTime(a.at)}</span> <b>{a.actorName}</b> <span>{auditText(a.text, t as (k: string, v?: Record<string, string | number>) => string)}</span></li>
               ))}
             </ul>
           )}
@@ -382,6 +383,7 @@ export function VoiceSection() {
     <>
       <h2>{t("settings.section.voice")}</h2>
       <p className="muted">{t("voice.intro")}</p>
+      <OllobuVoiceSection onChange={() => void api<{ settings: VoiceSettings; status: VoiceStatus }>("GET", "/voice").then((r) => { setS(r.settings); setStatus(r.status); }, () => undefined)} />
       {status && (
         <div className={`voice-status is-${status.mode}`} role="status">
           <Icon name={status.mode === "server" ? "wave" : "mic"} size={16} />
@@ -390,6 +392,8 @@ export function VoiceSection() {
       )}
       {status && <p className="muted small" role="status">{t(status.dictation ? "voice.dictationOn" : "voice.dictationOff")}</p>}
       {status && <BotVoicesSection key={`${status.mode}:${s.tts.provider}`} serverMode={status.mode === "server"} />}
+      <details className="voice-legacy">
+        <summary className="muted small">Anciens fournisseurs vocaux (hors parcours par défaut — Ollobu et la voix locale gratuite passent d'abord)</summary>
       <fieldset className="field">
         <legend className="field-label">{t("voice.mode")}</legend>
         {(["auto", "server", "browser"] as const).map((m) => <label key={m} className="radio-row"><input type="radio" checked={s.mode === m} onChange={() => set({ mode: m })} /> {t(`voice.mode.${m}`)}</label>)}
@@ -481,6 +485,7 @@ export function VoiceSection() {
         <input type="range" min={100} max={1000} step={50} value={s.bargeIn.minSpeechMs} onChange={(e) => set({ bargeIn: { ...s.bargeIn, minSpeechMs: Number(e.target.value) } })} aria-label={t("voice.sensitivityAria")} />
       </div>
       <RealtimeVoice />
+      </details>
       <VoicePlus />
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <div className="row-end">

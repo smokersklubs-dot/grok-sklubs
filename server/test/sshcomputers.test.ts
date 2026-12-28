@@ -30,8 +30,8 @@ const { sshTools } = await import("../src/agent/tools-sshexec.js");
 
 const KEY_BODY = "ZmFrZS1rZXktZm9yLXRlc3RzLW9ubHktbm90LWEta2V5";
 const PEM = `-----BEGIN OPENSSH PRIVATE KEY-----\n${KEY_BODY}\n-----END OPENSSH PRIVATE KEY-----`;
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
-const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("mot-de-passe-test"), "fr");
 const cookieOf = (u: typeof owner) => `${SESSION_COOKIE}=${createSession(u.id).token}`;
 const bot = bots.create(owner.id, { name: "Plume" });
 

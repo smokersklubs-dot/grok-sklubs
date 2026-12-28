@@ -79,7 +79,7 @@ const shell = (tool: string, input: Record<string, unknown>) => `call ${tool} ${
 
 test("setup: a bot with a Linux computer", async () => {
   assert.equal(computerKind(), "linux");
-  assert.equal((await call("POST", "/auth/login", { email: "lea@example.com", password: "motdepasse1" })).status, 200); // the bench's account
+  assert.equal((await call("POST", "/auth/login", { email: "lea@example.com", password: "motdepasse-test" })).status, 200); // the bench's account
   bot = (await call("GET", "/bots")).json.bots[0];
 });
 

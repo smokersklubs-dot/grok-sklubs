@@ -4,6 +4,7 @@ import { MAX_CLIPS, MAX_PROJECT_SECONDS, validClips, type StudioClip } from "../
 import { apiUpload, errText } from "../api";
 import { duration, mediaUrl, type Story } from "../lib/studioStory";
 import type { Attachment } from "../types";
+import { newUuid } from "../lib/uuid";
 
 type Props = { bot: string; story: Story; time: number; fr: boolean; editable: boolean; busy: boolean;
   onSeek: (time: number) => void; onChange: (clips: StudioClip[]) => void; onBusy: (busy: boolean) => void;
@@ -49,7 +50,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
   const add = async (path: string) => {
     const kind = /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(path) ? "audio" : "visual";
     const start = Math.min(rounded(time), MAX_PROJECT_SECONDS - .04);
-    const clip: StudioClip = { id: crypto.randomUUID(), kind, name: path.split("/").pop()!.slice(0,100), path,
+    const clip: StudioClip = { id: newUuid(), kind, name: path.split("/").pop()!.slice(0,100), path,
       start, inPoint: 0, outPoint: Math.max(.04, Math.min(rounded(await sourceSeconds(bot,path)), rounded(MAX_PROJECT_SECONDS - start))) };
     if (apply([...clips, clip])) select(clip.id);
   };
@@ -68,7 +69,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
   const split = () => {
     if (!current) return;
     const cut = rounded(current.inPoint + (time - current.start) * (current.speed ?? 1));
-    const second = { ...current, id: crypto.randomUUID(), inPoint: cut, start: rounded(time) };
+    const second = { ...current, id: newUuid(), inPoint: cut, start: rounded(time) };
     if (apply(clips.flatMap(c => c.id === selected ? [{ ...c, outPoint: cut }, second] : [c]))) select(second.id);
   };
   const reorder = (delta: number) => {

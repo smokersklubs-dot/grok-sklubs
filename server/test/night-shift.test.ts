@@ -40,10 +40,10 @@ let botA = "";
 let botB = "";
 
 test("setup: A with two bots, B with one", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "a@night.example", name: "Alice", password: "password123", acceptTerms: true })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "a@night.example", name: "Alice", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   botA = (await call("a", "POST", "/bots", { name: "Night One" })).json.bot.id;
   botB = (await call("a", "POST", "/bots", { name: "Night Two" })).json.bot.id;
-  await call("b", "POST", "/auth/signup", { email: "b@night.example", name: "Bob", password: "password123", acceptTerms: true });
+  await call("b", "POST", "/auth/signup", { email: "b@night.example", name: "Bob", password: "mot-de-passe-test", acceptTerms: true });
   assert.ok(botA && botB);
 });
 

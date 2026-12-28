@@ -38,9 +38,9 @@ let bot = "", other = "", root = "";
 const lib = (rel: string) => path.join(root, rel);
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse1" });
+  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse-test" });
   bot = (await call("POST", "/bots", { name: "Lea" })).json.bot.id;
-  other = ((await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse1" }, "")).set ?? "").split(";")[0];
+  other = ((await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse-test" }, "")).set ?? "").split(";")[0];
   ops.LIMITS.maxBytes = 1_000_000; // smaller for the test (200 MB in use)
   root = path.join(config.workspaceDir, bot);
   mkdirSync(root, { recursive: true });

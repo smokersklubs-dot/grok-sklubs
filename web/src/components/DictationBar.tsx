@@ -12,7 +12,7 @@ const GAP = 2;
  * Dictation in progress, under the text being written (like the big chat apps): the live wave of the voice, the time,
  * what happens next (« j'arrête après 2 s de silence »), ✕ to drop it and ✓ to finish. One tap starts, one tap ends.
  */
-export function DictationBar({ state, level, silenceMs, onCancel, onDone }: { state: DictationState; level: () => number; silenceMs: number; onCancel: () => void; onDone: () => void }) {
+export function DictationBar({ state, level, silenceMs, liveText, onCancel, onDone }: { state: DictationState; level: () => number; silenceMs: number; /** Transcription en direct, une ligne épurée (les derniers mots dits). */ liveText?: string; onCancel: () => void; onDone: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
@@ -78,7 +78,7 @@ export function DictationBar({ state, level, silenceMs, onCancel, onDone }: { st
         <div className="dictation-bar-info" aria-live="polite">
           {recording ? <span className="dictation-bar-dot" aria-hidden="true" /> : <Spinner size={12} />}
           <span className="dictation-bar-clock">{clock}</span>
-          <span className="dictation-bar-hint">{hint}</span>
+          <span className="dictation-bar-hint">{liveText ? liveText.slice(-90) : hint}</span>
         </div>
       </div>
       <button type="button" className="dictation-bar-done" aria-label={t("dictation.bar.done")} title={t("dictation.bar.done")} onClick={onDone} disabled={!recording}>

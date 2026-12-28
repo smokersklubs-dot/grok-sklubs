@@ -5,6 +5,7 @@ import type { CreationVersion, VersionFile } from "../../types";
 import { createDoc, type EditorDoc } from "./editor.ts";
 import { blobDigest, checkSourcePng, MAX_IMAGE_BYTES, parseProject, projectFileFor, projectSource, serializeProject } from "./project.ts";
 import { canvixPng } from "./render.ts";
+import { newUuid } from "../uuid";
 
 export interface CanvixInput {
   imageUrl: string; preview: VersionFile; files: VersionFile[]; baseVersionId: string | null;
@@ -67,7 +68,7 @@ export async function saveCanvix(botId: string, creationId: string, base: Canvix
   if (current.currentVersionId !== base.baseVersionId) throw new ApiError("This creation changed since you opened it.", 409, "version_conflict", { latest: current.versions.find(v => v.id === current.currentVersionId) });
   const version = current.versions.find(v => v.id === base.baseVersionId);
   if (base.baseVersionId && !version?.files.some(f => f.path === base.preview.path && f.kind === base.preview.kind)) throw new Error("Canvix version unavailable");
-  const name = `${(title.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-") || "image").slice(0, 32)}-${crypto.randomUUID()}`;
+  const name = `${(title.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-") || "image").slice(0, 32)}-${newUuid()}`;
   const source = await upload(botId, await canvixPng(image), `${name}-source.png`);
   const preview = await upload(botId, await canvixPng(image, doc), `${name}-canvix.png`);
   const project = await upload(botId, new Blob([serializeProject(doc, source, preview)], { type: "application/json" }), `${name}.canvix.json`);

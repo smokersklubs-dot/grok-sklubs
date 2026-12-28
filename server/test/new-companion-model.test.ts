@@ -22,7 +22,7 @@ registerProvider(provider("fixture", ["legacy", "other"]));
 const client = () => { let cookie = ""; return async (method: string, url: string, b?: unknown) => { const r = await api.request(url, { method, headers: { cookie, "content-type": "application/json" }, body: b === undefined ? undefined : JSON.stringify(b) }); cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie; return { status: r.status, json: await r.json() as any }; }; };
 test("account default is opt-in, exact, private, pinned only on creation, resettable and safe after revocation", async () => {
   const a = client(), b = client();
-  for (const [c, email] of [[a, "default-a@example.test"], [b, "default-b@example.test"]] as const) assert.equal((await c("POST", "/auth/signup", { email, password: "password-1", locale: "en" })).status, 200);
+  for (const [c, email] of [[a, "default-a@example.test"], [b, "default-b@example.test"]] as const) assert.equal((await c("POST", "/auth/signup", { email, password: "password-123", locale: "en" })).status, 200);
   const ua = users.byEmail("default-a@example.test")!, ub = users.byEmail("default-b@example.test")!;
   let available = true;
   setUserProviderSource(id => id === ua.id && available ? [provider("up-fixture-a", ["personal-a"])] : id === ub.id ? [provider("up-fixture-b", ["personal-b"])] : []);

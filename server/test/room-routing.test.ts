@@ -107,8 +107,8 @@ async function post(text: string) {
 
 let lea: Bot, marc: Bot, zoe: Bot, room = "";
 test("setup: an owner with three member bots in an automatic group chat, and a stranger", async () => {
-  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-1", locale: "en" });
-  await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-123", locale: "en" });
+  await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
   lea = (await call("POST", "/bots", { name: "Lea", label: "Compta", description: "Factures, TVA et notes de frais." })).json.bot;
   marc = (await call("POST", "/bots", { name: "Marc", label: "Marketing", description: "Réseaux sociaux et campagnes." })).json.bot;
   zoe = (await call("POST", "/bots", { name: "Zoe", label: "Support", description: "Répond aux clients." })).json.bot;

@@ -37,7 +37,7 @@ const { workflowCredentials } = await import("../src/workflow-credentials.js");
 const { WORKFLOW_TEMPLATES } = await import("../src/workflow-templates.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("wf-owner@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("wf-owner@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 const other = users.create("wf-other@example.test", "Other", hashPassword("other-password-1"), "fr");
 const cookie = `sklubot_session=${createSession(owner.id).token}`;
 const otherCookie = `sklubot_session=${createSession(other.id).token}`;

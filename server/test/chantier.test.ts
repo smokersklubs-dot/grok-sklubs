@@ -126,8 +126,8 @@ async function create(plan: ChantierPlan, title = ARTICLE_CARDS_TITLE): Promise<
 const answered = (p: ChantierPlan): ChantierPlan => ({ ...p, unknowns: p.unknowns.map((u) => ({ ...u, answer: "12 au plus" })) });
 
 test("setup: owner A with three bots (Ada researches, Bea builds, Cid specifies and reviews); stranger B", async () => {
-  assert.equal((await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr" })).status, 200);
-  assert.equal((await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123" })).status, 200);
+  assert.equal((await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  assert.equal((await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test" })).status, 200);
   id.ada = (await call("a", "POST", "/bots", { name: "Ada" })).json.bot.id;
   id.bea = (await call("a", "POST", "/bots", { name: "Bea" })).json.bot.id;
   id.cid = (await call("a", "POST", "/bots", { name: "Cid" })).json.bot.id;

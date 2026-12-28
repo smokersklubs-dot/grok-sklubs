@@ -70,15 +70,15 @@ const linkIn = (text: string, param: string) => new RegExp(`https://sklubot\\.ex
 const auditOf = (userId: string) => q.all<{ text: string }>("SELECT text FROM audit WHERE user_id = ? ORDER BY id", userId).map((r) => r.text);
 
 // The owner is the first account (signed up); the others are made directly.
-const signup = await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "owner-password-1", locale: "fr" } });
+const signup = await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "soleil-levant-1", locale: "fr" } });
 assert.equal(signup.status, 200, signup.text);
 let ownerCookie = sessionOf(signup);
 const owner = users.byEmail("owner@example.test")!;
-const alice = users.create("alice@example.test", "Alice", hashPassword("alice-password-1"), "en");
+const alice = users.create("alice@example.test", "Alice", hashPassword("riviere-calme-1"), "en");
 let aliceCookie = `sklubot_session=${createSession(alice.id).token}`;
-const carol = users.create("carol@example.test", "Carol", hashPassword("carol-password-1"), "en");
-const dave = users.create("dave@example.test", "Dave", hashPassword("dave-password-1"), "en");
-const bob = users.create("bob@example.test", "Bob", hashPassword("bob-password-1"), "fr");
+const carol = users.create("carol@example.test", "Carol", hashPassword("prairie-verte-1"), "en");
+const dave = users.create("dave@example.test", "Dave", hashPassword("colline-douce-1"), "en");
+const bob = users.create("bob@example.test", "Bob", hashPassword("montagne-haute-1"), "fr");
 const bobCookie = `sklubot_session=${createSession(bob.id).token}`;
 // Created with Google: no password yet (googlelogin.ts NO_PASSWORD_PREFIX), linked by Google's account id.
 const gina = users.create("gina@example.test", "Gina", "google$not-a-password", "fr");
@@ -95,10 +95,10 @@ test("without an SMTP account: forgot password says so, and a change of address 
   assert.deepEqual(view.json, { email: "bob@example.test", pending: null, mail: false, hasPassword: true, twoFactor: false });
   assert.equal((await call("POST", "/account/email", { cookie: bobCookie, body: { password: "nope", email: "bobby@example.test" } })).status, 401);
   // Uniqueness ignores case.
-  const taken = await call("POST", "/account/email", { cookie: bobCookie, body: { password: "bob-password-1", email: "ALICE@example.test" } });
+  const taken = await call("POST", "/account/email", { cookie: bobCookie, body: { password: "montagne-haute-1", email: "ALICE@example.test" } });
   assert.equal(taken.status, 409);
   assert.match(taken.json.error, /déjà utilisée/);
-  const ok = await call("POST", "/account/email", { cookie: bobCookie, body: { password: "bob-password-1", email: "Bobby@Example.test" } });
+  const ok = await call("POST", "/account/email", { cookie: bobCookie, body: { password: "montagne-haute-1", email: "Bobby@Example.test" } });
   assert.equal(ok.status, 200, ok.text);
   assert.equal(ok.json.applied, true);
   assert.equal(ok.json.user.email, "bobby@example.test");
@@ -106,7 +106,7 @@ test("without an SMTP account: forgot password says so, and a change of address 
   assert.ok(auditOf(bob.id).some((t) => /changed from bob@example\.test to bobby@example\.test \(no e-mail server/.test(t)));
   assert.equal(inbox.length, 0, "nothing is sent");
   // Signing in uses the new address.
-  assert.equal((await call("POST", "/auth/login", { body: { email: "bobby@example.test", password: "bob-password-1" } })).status, 200);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "bobby@example.test", password: "montagne-haute-1" } })).status, 200);
 });
 
 test("the e-mail form can discover two-factor protection and supply its required code", async () => {
@@ -219,14 +219,14 @@ test("reset: link checked, single use, every session revoked, then signed in wit
   assert.deepEqual((await call("POST", "/auth/password/reset/check", { body: { token } })).json, { valid: true });
   assert.deepEqual((await call("POST", "/auth/password/reset/check", { body: { token: "made-up" } })).json, { valid: false });
   // Cross-site: refused.
-  assert.equal((await call("POST", "/auth/password/reset", { origin: "https://evil.example", body: { token, password: "evil-password-1" } })).status, 403);
+  assert.equal((await call("POST", "/auth/password/reset", { origin: "https://evil.example", body: { token, password: "ombre-froide-42" } })).status, 403);
   // Too short: refused, and the link is not used up.
   assert.equal((await call("POST", "/auth/password/reset", { body: { token, password: "short" } })).status, 400);
   assert.deepEqual((await call("POST", "/auth/password/reset/check", { body: { token } })).json, { valid: true });
 
   const other = `sklubot_session=${createSession(alice.id).token}`;
   assert.equal((await call("GET", "/account/email", { cookie: aliceCookie })).status, 200);
-  const done = await call("POST", "/auth/password/reset", { body: { token, password: "alice-new-password" } });
+  const done = await call("POST", "/auth/password/reset", { body: { token, password: "nouvelle-riviere-42" } });
   assert.equal(done.status, 200, done.text);
   assert.equal(done.json.user.email, "alice@example.test");
   const fresh = sessionOf(done);
@@ -240,8 +240,8 @@ test("reset: link checked, single use, every session revoked, then signed in wit
   const again = await call("POST", "/auth/password/reset", { body: { token, password: "another-password" } });
   assert.equal(again.status, 400);
   assert.match(again.json.error, /expired or was already used/);
-  assert.equal((await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } })).status, 401);
-  assert.equal((await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-new-password" } })).status, 200);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } })).status, 401);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "nouvelle-riviere-42" } })).status, 200);
   assert.ok(auditOf(alice.id).some((t) => /Password reset with an e-mail link/.test(t)));
 });
 
@@ -252,7 +252,7 @@ test("an expired link is refused", async () => {
   q.run("UPDATE password_resets SET expires_at = ? WHERE user_id = ?", Date.now() - 1, carol.id);
   assert.deepEqual((await call("POST", "/auth/password/reset/check", { body: { token } })).json, { valid: false });
   assert.equal((await call("POST", "/auth/password/reset", { body: { token, password: "carol-other-password" } })).status, 400);
-  assert.equal((await call("POST", "/auth/login", { body: { email: "carol@example.test", password: "carol-password-1" } })).status, 200);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "carol@example.test", password: "prairie-verte-1" } })).status, 200);
 });
 
 test("a changed password (Settings) withdraws the pending reset links", async () => {
@@ -260,7 +260,7 @@ test("a changed password (Settings) withdraws the pending reset links", async ()
   await call("POST", "/auth/password/forgot", { body: { email: "dave@example.test" } });
   const token = linkIn((await until(() => inbox.slice(before).find((m) => m.to.includes("dave@example.test")), "reset e-mail")).text, "reset");
   const cookie = `sklubot_session=${createSession(dave.id).token}`;
-  assert.equal((await call("PUT", "/account/password", { cookie, body: { current: "dave-password-1", next: "dave-second-password" } })).status, 200);
+  assert.equal((await call("PUT", "/account/password", { cookie, body: { current: "colline-douce-1", next: "second-soleil-42" } })).status, 200);
   assert.deepEqual((await call("POST", "/auth/password/reset/check", { body: { token } })).json, { valid: false });
 });
 
@@ -352,7 +352,7 @@ test("change of address with e-mail: confirmation to the new address, notice to 
 
 test("change to an address that has an account: the same answer, no e-mail to it, and the link could not apply anyway", async () => {
   const before = inbox.length;
-  const r = await call("POST", "/account/email", { cookie: aliceCookie, body: { password: "alice-new-password", email: "owner@example.test" } });
+  const r = await call("POST", "/account/email", { cookie: aliceCookie, body: { password: "nouvelle-riviere-42", email: "owner@example.test" } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.applied, false);
   await until(() => inbox.slice(before).find((m) => m.to.includes("alice@example.test")), "notice to the old address");
@@ -363,7 +363,7 @@ test("change to an address that has an account: the same answer, no e-mail to it
   const taken = await call("POST", "/auth/email/confirm", { cookie: aliceCookie, body: { token: "known-test-token", locale: "en" } });
   assert.equal(taken.status, 409);
   assert.equal(users.byId(alice.id)!.email, "alice@example.test");
-  await call("POST", "/account/email", { cookie: aliceCookie, body: { password: "alice-new-password", email: "alice2@example.test" } });
+  await call("POST", "/account/email", { cookie: aliceCookie, body: { password: "nouvelle-riviere-42", email: "alice2@example.test" } });
   // Cancel works.
   assert.deepEqual((await call("DELETE", "/account/email/pending", { cookie: aliceCookie })).json, { pending: null });
   assert.equal(q.all("SELECT * FROM email_changes WHERE user_id = ?", alice.id).length, 0);
@@ -384,6 +384,6 @@ test("nothing printed by the server holds a token or a password", async () => {
   await until(() => printed.some((l) => /password reset e-mail not sent/.test(l)), "failure logged");
   const all = printed.join("\n");
   assert.ok(!/reset=|email_change=/.test(all), all);
-  for (const secret of ["app-password-16ch", "alice-new-password", "gina-first-password", "dave-second-password"]) assert.ok(!all.includes(secret), secret);
+  for (const secret of ["app-password-16ch", "nouvelle-riviere-42", "gina-first-password", "second-soleil-42"]) assert.ok(!all.includes(secret), secret);
   for (const r of q.all<{ token_hash: string }>("SELECT token_hash FROM password_resets")) assert.match(r.token_hash, /^[0-9a-f]{64}$/);
 });

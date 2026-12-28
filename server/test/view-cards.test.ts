@@ -112,7 +112,7 @@ test("form answers are checked against the fields", () => {
 });
 
 test("in a turn: a view shows; HTML is refused to the bot; a form ends the turn and its answer comes back once; other accounts cannot answer", async () => {
-  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
   const botId = (await call("a", "GET", "/bots")).json.bots[0].id;
   await say(botId, "SHOWSALES");
   const shown = (await views(botId)).at(-1)!;
@@ -131,7 +131,7 @@ test("in a turn: a view shows; HTML is refused to the bot; a form ends the turn 
   assert.ok(form.body.kind === "card" && form.body.card.type === "view" && form.body.card.status === "pending");
   assert.equal(seen.length, before + 1, "the form ended the turn: no model call after the tool result");
   assert.equal((await call("a", "POST", `/bots/${botId}/cards/${form.seq}/view`, { values: { room: "Terrasse" } })).json.error, "« Personnes » est à remplir.");
-  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2" });
+  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234" });
   assert.equal((await call("b", "POST", `/bots/${botId}/cards/${form.seq}/view`, { values: { people: 2 } })).status, 404);
   const n = seen.length;
   const ok = await call("a", "POST", `/bots/${botId}/cards/${form.seq}/view`, { values: { people: 2, room: "Intérieur", vegan: false } });

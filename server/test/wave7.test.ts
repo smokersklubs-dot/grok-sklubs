@@ -150,7 +150,7 @@ let userId = "";
 let primary: Bot;
 
 test("setup: an account", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
   primary = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);

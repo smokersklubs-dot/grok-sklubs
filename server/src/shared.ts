@@ -160,7 +160,7 @@ import type { Locale } from "./clientshared/locales.js"; export type { Locale };
  * `emailUnverified` / `onboarding` (publicsignup.ts): only present, and true, on a new public account that has them pending.
  * `emailVerifyDeadline`: with `emailUnverified`, when the account is deleted if its address is still not confirmed (ms).
  */
-export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later"; /** the account's brand may be copied into its projects: asked once (brand-copy.ts) */ brandCopy?: true }
+export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later"; /** the account's brand may be copied into its projects: asked once (brand-copy.ts) */ brandCopy?: true; /** « Mode simple » chosen on the account (hard test 3: it was per-device and language changes seemed to reset it); absent = never chosen, the default applies */ simpleMode?: boolean }
 
 /** A file shown in the chat. `path` is relative to the bot's library; fetch it with GET /bots/:id/files/view?path=. */
 export interface Attachment { name: string; path: string; mime: string; size: number }
@@ -926,6 +926,12 @@ export interface VoiceSettings {
   bargeIn: { enabled: boolean; minSpeechMs: number };
   /** Fish Audio (voice/fish.ts) and ElevenLabs (voice/elevenlabs.ts): one key each (sealed, never returned). */
   fish?: { hasKey: boolean }; elevenlabs?: { hasKey: boolean };
+  /**
+   * Voix Ollobu (voice/ollobu.ts) : le moteur vocal natif et gratuit, parcours par défaut quand il est
+   * configuré et consenti. `url` : l'adresse du serveur vocal ; le jeton est scellé, jamais renvoyé
+   * (`hasToken` seulement) ; `consent` : l'accord révocable d'envoyer la voix au serveur vocal.
+   */
+  ollobu?: { url: string; hasToken: boolean; consent: boolean; configured: boolean; source: "compte" | "serveur" | "" };
 }
 /**
  * A bot's own voice (voice/botvoice.ts), chosen in its settings: from Fish Audio's library (`voiceId` = the voice's public
@@ -944,7 +950,7 @@ export interface PocketVoice { id: string; name: string; language: string; gende
 export interface FishVoice { id: string; title: string; description: string; languages: string[]; tags: string[]; likes: number; uses: number; author: string; licensed: boolean; visibility: string; state: string }
 /** What a call will use: "server" when speech-to-text and text-to-speech are both reachable, else "browser". */
 /** `dictation`: the server can transcribe a recorded clip (POST /voice/transcribe), whatever the call mode. */
-export interface VoiceStatus { mode: "server" | "browser"; stt: string | null; tts: string | null; reason: string; dictation?: boolean; /** with a bot: the voice's name */ voice?: string }
+export interface VoiceStatus { mode: "server" | "browser"; stt: string | null; tts: string | null; reason: string; dictation?: boolean; /** with a bot: the voice's name */ voice?: string; /** Voix Ollobu : configurée ? consentie ? (l'écran demande l'accord avant le premier envoi audio) */ ollobu?: { configured: boolean; consent: boolean } }
 
 /** Server → browser events on GET /api/events (one JSON object per SSE message). */
 export type ServerEvent =

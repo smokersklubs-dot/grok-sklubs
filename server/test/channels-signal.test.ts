@@ -133,7 +133,7 @@ const sends = (to: string) => calls.filter((c) => c.method === "POST" && c.path 
 const sent = (to: string, re: RegExp) => until(() => sends(to).find((c) => re.test(c.body.message ?? "")), `message to ${to} matching ${re}`);
 
 channels.start();
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 
 test("connect: the number and the service are checked; a private service only for the server's owner", async () => {
@@ -144,7 +144,7 @@ test("connect: the number and the service are checked; a private service only fo
   assert.equal(unknown.status, 400);
   assert.match(unknown.json.error, /n'est pas enregistré dans ce service Signal/);
   // Another account of the same server may not point Ollobu at a private address.
-  await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2", locale: "fr" }, "b");
+  await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234", locale: "fr" }, "b");
   const otherBot = (await call("GET", "/bots", undefined, "b")).json.bots[0].id;
   const before = calls.length;
   const refused = await call("PUT", `/bots/${otherBot}/channels/signal`, { service: SERVICE, number: BOT }, "b");

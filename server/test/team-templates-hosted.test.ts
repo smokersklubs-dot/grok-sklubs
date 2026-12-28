@@ -49,8 +49,8 @@ let freeId = "";
 const routinesFile = `---\nformat: sklubot-equipe\nversion: 1\ntitle: Quatre routines\n---\n\n## Bot: Un\n\n${[0, 1, 2, 3, 4].map((i) => `### Routine: R${i}\n\n- cron: ${i} 9 * * *\n- timezone: Europe/Paris\n\nTâche ${i}\n`).join("\n")}\n## Bot: Deux\n\n## Bot: Trois\n`;
 
 test("the plan's room is in the preview, and a template that does not fit creates nothing", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
-  const f = await free("POST", "/auth/signup", { email: "free@example.com", password: "password123", plan: "free", acceptTerms: true, locale: "fr" });
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  const f = await free("POST", "/auth/signup", { email: "free@example.com", password: "mot-de-passe-test", plan: "free", acceptTerms: true, locale: "fr" });
   assert.equal(f.status, 200, f.text);
   freeId = f.json.user.id;
   assert.equal(hosted.accountView(freeId).usage.maxBots, 2);

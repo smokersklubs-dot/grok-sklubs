@@ -15,8 +15,8 @@ const { hashPassword } = await import("../src/auth.js");
 const { createDesign, getDesign, saveDesign, listDesigns, removeDesign, GraphicDocError, MAX_DESIGNS_PER_USER, setDesignBots, botListDesigns, botReadDesign, botCreateDesign, botEditDesign, MAX_BOT_COMMANDS } = await import("../src/graphicdocs.js");
 const { createDoc, apply } = await import("../src/clientshared/graphicdoc.js");
 
-const alice = users.create("alice@example.test", "Alice", hashPassword("alice-password-1"), "fr");
-const bob = users.create("bob@example.test", "Bob", hashPassword("bob-password-1"), "fr");
+const alice = users.create("alice@example.test", "Alice", hashPassword("riviere-calme-1"), "fr");
+const bob = users.create("bob@example.test", "Bob", hashPassword("montagne-haute-1"), "fr");
 const layer = (id: string, o: Record<string, unknown> = {}) => ({ id, type: "rect", name: id, x: 0, y: 0, width: 100, height: 100, rotation: 0, opacity: 1, visible: true, locked: false, fill: "#1b2f5c", ...o });
 const refused = (fn: () => unknown, status: number, re?: RegExp) => assert.throws(fn, (e: unknown) => e instanceof GraphicDocError && e.status === status && (!re || re.test(e.message)));
 

@@ -37,8 +37,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(probe: () => boolean, label: string) { for (let i = 0; i < 120; i++) { if (probe()) return; await sleep(25); } throw new Error(`timed out waiting for ${label}`); }
 const session = (id: string) => `${auth.SESSION_COOKIE}=${auth.createSession(id).token}`;
 const revoke = (cookie: string) => auth.dropSession(cookie.split("=")[1]);
-const lea = users.create("lea@example.com", "Lea", auth.hashPassword("password123"), "en");
-const other = users.create("other@example.com", "Other", auth.hashPassword("password123"), "en");
+const lea = users.create("lea@example.com", "Lea", auth.hashPassword("mot-de-passe-test"), "en");
+const other = users.create("other@example.com", "Other", auth.hashPassword("mot-de-passe-test"), "en");
 const bot = bots.create(lea.id, { name: "Ada" });
 
 const server = createServer((_q, r) => r.end());

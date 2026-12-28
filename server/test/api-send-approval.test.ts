@@ -30,7 +30,7 @@ registerProvider({
   },
 });
 
-const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" }) });
+const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" }) });
 assert.equal(signup.status, 200);
 const user = users.byEmail("lea@example.com")!;
 const ENDPOINTS = [["POST", "/contacts"], ["PATCH", "/contacts/{id}"], ["DELETE", "/contacts/{id}"], ["POST", "/payments"], ["POST", "/customers/{id}/pay"], ["POST", "/transfers"], ["POST", "/tweets"], ["POST", "/messages/send"], ["POST", "/events"], ["POST", "/tasks"]] as const;

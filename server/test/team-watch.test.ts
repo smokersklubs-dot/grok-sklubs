@@ -53,7 +53,7 @@ const DAY = 86_400_000;
 
 const ids: Record<string, string> = {};
 for (const [who, name, locale] of [["alice", "Alice Martin", "fr"], ["bob", "Bob Durand", "fr"], ["cora", "Cora Lemoine", "en"], ["dan", "Dan Admin", "fr"], ["sam", "Sam Stranger", "fr"]]) {
-  const r = await call(who, "POST", "/auth/signup", { email: `${who}@example.com`, name, password: "password-1", locale });
+  const r = await call(who, "POST", "/auth/signup", { email: `${who}@example.com`, name, password: "password-123", locale });
   ids[who] = r.json.user.id;
 }
 const ws = (await call("alice", "POST", "/workspaces", { name: "Atelier" })).json.workspace;

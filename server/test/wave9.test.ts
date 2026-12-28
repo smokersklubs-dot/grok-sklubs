@@ -105,9 +105,9 @@ const idle = (botId: string) => until(async () => !(await call("GET", "/bots")).
 
 let bot: Bot;
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "w9@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "w9@example.com", password: "password-123", locale: "fr" })).status, 200);
   bot = (await call("POST", "/bots", { name: "Neuf" })).json.bot;
-  assert.equal((await other("POST", "/auth/signup", { email: "w9b@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await other("POST", "/auth/signup", { email: "w9b@example.com", password: "password-123", locale: "en" })).status, 200);
 });
 
 // ── 3. A secret pasted in a message ──────────────────────────────────────────

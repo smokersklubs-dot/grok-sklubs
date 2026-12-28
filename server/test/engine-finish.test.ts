@@ -62,7 +62,7 @@ const rowsOf = async (): Promise<Row[]> => (await call("GET", `/bots/${bot.id}/r
 const notices = (list: Row[]) => list.flatMap((r) => (r.body.kind === "notice" ? [r.body.text] : []));
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "ef@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "ef@example.com", password: "password-123", locale: "en" });
   bot = (await call("POST", "/bots", { name: "Ef" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "codex:default" })).status, 200);
 });

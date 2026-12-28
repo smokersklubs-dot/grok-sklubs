@@ -35,7 +35,7 @@ registerProvider({
     return { content: [{ type: "text", text: "{\"decision\":\"allow\",\"reason\":\"ok\"}" }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
-assert.equal((await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" }) })).status, 200);
+assert.equal((await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" }) })).status, 200);
 const user = users.byEmail("lea@example.com")!;
 const tool = (name: string) => builtinTools().find((t) => t.spec.name === name)!;
 const LEVELS = ["careful", "balanced", "trusted", "auto"] as const;

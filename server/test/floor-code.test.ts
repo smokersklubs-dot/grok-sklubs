@@ -31,7 +31,7 @@ async function call(method: string, url: string, body?: unknown) {
   if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" })).status, 200);
 const user = users.byEmail("lea@example.com")!;
 const botId = (await call("GET", "/bots")).json.bots[0].id as string;
 const { secret } = beginSetup(user);

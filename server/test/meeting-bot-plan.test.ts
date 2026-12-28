@@ -81,8 +81,8 @@ const fast = { chunkSeconds: 1, pollMs: 15, stepMs: 5, joinMs: 1500, lobbyMs: 30
 const quiet = { stt: () => "free" as const, transcribe: async () => "On valide le budget. Marie envoie le devis vendredi.", summarize: async () => "Résumé : budget validé.", extract: async () => LIST, sleep, timing: fast };
 
 test("setup: two accounts, a second bot of Léa's", async () => {
-  assert.equal((await call("a", "POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
-  assert.equal((await call("b", "POST", "/auth/signup", { email: "paul@example.com", name: "Paul", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("a", "POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  assert.equal((await call("b", "POST", "/auth/signup", { email: "paul@example.com", name: "Paul", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   const b = (await call("a", "GET", "/bots")).json.bots.find((x: any) => x.primary);
   botId = b.id; userId = bots.byId(botId)!.userId;
   writerId = (await call("a", "POST", "/bots", { name: "Rédacteur" })).json.bot.id;

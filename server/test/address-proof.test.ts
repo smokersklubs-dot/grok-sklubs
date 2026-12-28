@@ -77,7 +77,7 @@ async function takenOver(email: string, before: { id: string; cookie: string }, 
   for (const t of ["email_changes", "email_verifications", "two_factor", "passkeys"]) assert.equal(count(t, before.id), 0, t);
 }
 
-assert.equal((await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "owner-password-1", locale: "fr" } })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "soleil-levant-1", locale: "fr" } })).status, 200);
 
 test("a sign-in link opened from the address: the account keeps nothing of what was set before", async () => {
   const early = await signUp("lea@example.org");

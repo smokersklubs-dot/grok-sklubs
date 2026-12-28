@@ -144,8 +144,8 @@ test("L4: the desk test belongs to the server's owner (the earliest account)", a
     if (set) jar[who] = set.split(";")[0];
     return { status: res.status, json: await res.json().catch(() => null) };
   };
-  assert.equal((await call("owner", "POST", "/auth/signup", { email: "owner@example.com", password: "password-1" })).status, 200);
-  assert.equal((await call("guest", "POST", "/auth/signup", { email: "guest@example.com", password: "password-1" })).status, 200);
+  assert.equal((await call("owner", "POST", "/auth/signup", { email: "owner@example.com", password: "password-123" })).status, 200);
+  assert.equal((await call("guest", "POST", "/auth/signup", { email: "guest@example.com", password: "password-123" })).status, 200);
   assert.equal((await call("guest", "GET", "/computer/desk-test")).status, 403);
   assert.equal((await call("guest", "POST", "/computer/desk-test")).status, 403);
   assert.equal((await call("guest", "GET", "/computer/desk-test/shots/x.jpg")).status, 403);

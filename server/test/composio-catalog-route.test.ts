@@ -11,7 +11,7 @@ async function request(method:string,url:string,cookie="",body?:unknown,account?
 test("real authenticated catalogue disabled by default, operator opt-in, no connected account or custom connector mutation",async()=>{
  const endpoint="/connectors/composio/catalog";
  assert.equal((await request("GET",endpoint)).status,401);assert.equal(calls,0);
- const a=await request("POST","/auth/signup","",{email:"a@fixture.example",name:"Owner",password:"password-1"}),b=await request("POST","/auth/signup","",{email:"b@fixture.example",name:"Member",password:"password-1"});assert.ok(a.cookie&&b.cookie);
+ const a=await request("POST","/auth/signup","",{email:"a@fixture.example",name:"Owner",password:"password-123"}),b=await request("POST","/auth/signup","",{email:"b@fixture.example",name:"Member",password:"password-123"});assert.ok(a.cookie&&b.cookie);
  assert.equal((await request("GET",endpoint,a.cookie)).json.enabled,false);assert.equal((await request("GET",endpoint,b.cookie)).json.enabled,false);assert.equal(calls,0);
  assert.equal((await request("POST",endpoint,a.cookie,{key:placeholder})).status,404);assert.equal(calls,0);
  const before=(await request("GET","/connectors",a.cookie)).json;

@@ -47,7 +47,7 @@ function client(){let cookie="";return async(method:string,path:string,body?:unk
 }}
 test("real project route fails closed without consent or provider and never leaks another account's captions",async()=>{
  const owner=client(),other=client();
- const signup=(name:string)=>({email:`${name}@example.com`,name,password:"password123",locale:"fr",acceptTerms:true});
+ const signup=(name:string)=>({email:`${name}@example.com`,name,password:"password-123",locale:"fr",acceptTerms:true});
  const own=await owner("POST","/auth/signup",signup("caption-owner")); assert.equal(own.status,200);const uid=(await own.json() as any).user.id;
  assert.equal((await other("POST","/auth/signup",signup("caption-other"))).status,200);
  const bot=bots.list(uid).find(x=>x.kind==="agent")!;

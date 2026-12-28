@@ -29,7 +29,7 @@ async function call(as: string, method: string, url: string, body?: unknown) {
   let json: any = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
   return { status: res.status, json, text };
 }
-const person = (email: string, name: string) => { const u = users.create(email, name, hashPassword("password123"), "en"); return { id: u.id, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` }; };
+const person = (email: string, name: string) => { const u = users.create(email, name, hashPassword("mot-de-passe-test"), "en"); return { id: u.id, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` }; };
 const alice = person("alice@example.com", "Alice"), bob = person("bob@example.com", "Bob"), dave = person("dave@example.com", "Dave"), eve = person("eve@example.com", "Eve");
 const bot = bots.create(alice.id, { name: "Ada" });
 let wsId = "";

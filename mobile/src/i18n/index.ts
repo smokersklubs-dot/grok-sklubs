@@ -95,7 +95,7 @@ const SERVER_FR: Record<string, string> = {
   "New accounts are closed on this server.": "Les inscriptions sont fermées sur ce serveur.",
   "An account with this email already exists.": "Un compte existe déjà avec cet e-mail.",
   "Enter a valid email address.": "Saisis une adresse e-mail valide.",
-  "Choose a password of at least 8 characters.": "Choisis un mot de passe d’au moins 8 caractères.",
+  "Choose a password of at least 12 characters.": "Choisis un mot de passe d’au moins 12 caractères.",
   "Please sign in.": "Connecte-toi.",
   "That request no longer exists.": "Cette demande n’existe plus.",
   "Write a message first.": "Écris d’abord un message.",

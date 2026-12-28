@@ -70,7 +70,7 @@ let readSecret = "";
 
 test("setup: account, bot, write + read keys", async () => {
   resetLimits();
-  const su = await call("a", "POST", "/auth/signup", { email: "ext@attach.example", name: "Ext", password: "password123", acceptTerms: true });
+  const su = await call("a", "POST", "/auth/signup", { email: "ext@attach.example", name: "Ext", password: "mot-de-passe-test", acceptTerms: true });
   assert.ok(su.json?.user?.id, su.text);
   botId = (await call("a", "POST", "/bots", { name: "Attach Bot" })).json.bot.id;
   writeSecret = (await call("a", "POST", `/bots/${botId}/api-keys`, { name: "Extension", scopes: ["read", "write"] })).json.secret;

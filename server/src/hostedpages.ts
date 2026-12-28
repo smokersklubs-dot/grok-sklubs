@@ -1,4 +1,4 @@
-import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm, hostedMode } from "./hosted.js";
+import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm } from "./hosted.js";
 import { freeComputerMode } from "./freecomputers.js";
 import { isFreeOffer, planComputer, planOpen, trialPart, type OfferFacts } from "./clientshared/publicPlans.js";
 import { missingLegal } from "./clientshared/legalDetails.js";
@@ -32,13 +32,11 @@ footer{max-width:860px;margin:14px auto 0;text-align:center;font-size:.9rem}foot
 .notices{font:.85rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:18px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.plan{border-color:#2b2e32}.muted,.price small{color:#a7adb5}a{color:#79b0ee}.draft{background:#3a3214;border-color:#7a6620;color:#f3e2a6}.tag{background:#1f2a3a;color:#9cc1f2}.cta{background:#2f7cf6}.cta.is-off{background:#26292d;color:#a7adb5}}`;
 
-/** Outside hosted mode only the licences page uses this footer, and only these two addresses exist. */
-const ALWAYS_THERE = new Set(["/confidentialite", "/privacy", "/"]);
 function footer(loc: Loc): string {
   const l = loc === "fr"
     ? [["/tarifs", "Tarifs"], ["/cgu", "CGU / CGV"], ["/mentions-legales", "Mentions légales"], ["/confidentialite", "Confidentialité"], ["/", "Se connecter"]]
     : [["/pricing", "Pricing"], ["/terms", "Terms"], ["/legal-notice", "Legal notice"], ["/privacy", "Privacy"], ["/", "Sign in"]];
-  return `<footer>${l.filter(([h]) => hostedMode() || ALWAYS_THERE.has(h!)).map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
+  return `<footer>${l.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
   return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Ollobu</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;

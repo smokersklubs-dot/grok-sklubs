@@ -51,7 +51,7 @@ async function call(method: string, url: string, body?: unknown) {
   if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("POST", "/auth/signup", { email: "beh@example.com", name: "Zoé", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "beh@example.com", name: "Zoé", password: "password-123", locale: "fr" });
 const userId = (await call("GET", "/me")).json.user.id as string;
 async function fresh(name: string): Promise<Bot> {
   const b = (await call("POST", "/bots", { name })).json.bot as Bot;

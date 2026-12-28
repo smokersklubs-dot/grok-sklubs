@@ -156,12 +156,12 @@ export function ResetPasswordPage({ token, onDone }: { token: string; onDone: ()
       .finally(() => { if (!controller.signal.aborted) setChecking(false); });
     return () => controller.abort();
   }, [token, locale, retry]);
-  const tooShort = next.length > 0 && next.length < 8;
+  const tooShort = next.length > 0 && next.length < 12;
   const mismatch = confirm.length > 0 && confirm !== next;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !valid || next.length < 8 || next.length > 1024 || next !== confirm) return;
+    if (busy || !valid || next.length < 12 || next.length > 1024 || next !== confirm) return;
     setBusy(true);
     setError(null);
     try {
@@ -203,7 +203,7 @@ export function ResetPasswordPage({ token, onDone }: { token: string; onDone: ()
             <input id={`${uid}c`} className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" maxLength={1024} aria-invalid={mismatch || undefined} />
             {mismatch && <p className="field-hint is-error">{t("account.mismatch")}</p>}
           </div>
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy || next.length < 8 || next.length > 1024 || next !== confirm}>{t(busy ? "common.saving" : "recovery.save")}</button>
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy || next.length < 12 || next.length > 1024 || next !== confirm}>{t(busy ? "common.saving" : "recovery.save")}</button>
         </form>
       )}
     </Card>

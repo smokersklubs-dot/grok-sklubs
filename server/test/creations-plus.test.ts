@@ -28,8 +28,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   const set = res.headers.get("set-cookie"); if (set) jars[who] = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("a", "POST", "/auth/signup", { email: "crea@example.com", password: "password-1", locale: "fr" });
-await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" });
+await call("a", "POST", "/auth/signup", { email: "crea@example.com", password: "password-123", locale: "fr" });
+await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" });
 const botId = (await call("a", "GET", "/bots")).json.bots[0].id as string;
 const bot = () => bots.byId(botId)!;
 const spend = (usd: number) => q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd) VALUES (?, ?, ?, 'x', 1, 1, 0, ?)", bot().userId, botId, Date.now(), usd);

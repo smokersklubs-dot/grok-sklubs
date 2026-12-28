@@ -146,11 +146,11 @@ test("the YAML subset: refused constructs give a reason and a line, never a cras
 });
 
 test("setup: an operator, a stranger and a customer on the free plan", async () => {
-  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr" })).json.user.id;
-  const b = await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", plan: "free", acceptTerms: true, locale: "fr" });
+  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr" })).json.user.id;
+  const b = await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", plan: "free", acceptTerms: true, locale: "fr" });
   assert.equal(b.status, 200, b.text);
   ids.b = b.json.user.id;
-  const f = await Free("POST", "/auth/signup", { email: "free@example.com", password: "password123", plan: "free", acceptTerms: true, locale: "fr" });
+  const f = await Free("POST", "/auth/signup", { email: "free@example.com", password: "mot-de-passe-test", plan: "free", acceptTerms: true, locale: "fr" });
   assert.equal(f.status, 200, f.text);
   ids.free = f.json.user.id;
   ids.taken = (await A("POST", "/bots", { name: "Max" })).json.bot.id;

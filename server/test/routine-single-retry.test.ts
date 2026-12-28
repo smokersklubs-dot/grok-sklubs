@@ -73,7 +73,7 @@ const cardsOf = (botId: string) => q.all<{ body: string }>("SELECT body FROM row
 const daily = (botId: string, prompt: string) => (q.run("UPDATE routines SET enabled = 0"), routines).create(botId, { name: prompt, prompt, trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
 const ran = (prompt: string) => done.filter((d) => d.includes(prompt)).length;
 
-await call("POST", "/auth/signup", { email: "onetry@example.com", name: "Lou", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "onetry@example.com", name: "Lou", password: "password-123", locale: "fr" });
 const newBot = async (name: string) => { const b = (await call("POST", "/bots", { name })).json.bot; await call("PATCH", `/bots/${b.id}`, { model: "script:script-1" }); return bots.byId(b.id)!; };
 /** The scheduler's look, as if it were `ms` later. */
 async function later(ms: number) { mock.timers.enable({ apis: ["Date"], now: Date.now() + ms }); try { tickRoutines(); await sleep(150); } finally { mock.timers.reset(); } }

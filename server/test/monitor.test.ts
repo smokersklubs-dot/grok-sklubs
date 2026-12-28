@@ -56,8 +56,8 @@ test("an old or failed backup makes it degraded (still 200 and ok: true for the 
 });
 
 test("the detail is for the owner only", async () => {
-  await call("a", "POST", "/auth/signup", { email: "owner@example.com", password: "password123" });
-  await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password123" });
+  await call("a", "POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test" });
+  await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "mot-de-passe-test" });
   assert.equal((await call("none", "GET", "/health/deep")).status, 401);
   assert.equal((await call("b", "GET", "/health/deep")).status, 404);
   const r = await call("a", "GET", "/health/deep");

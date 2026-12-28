@@ -138,7 +138,7 @@ async function say(who: ReturnType<typeof client>, botId: string, text: string):
 const planNotice = (rows: Row[]) => rows.map((r) => r.body).find((b: any) => b.kind === "notice" && b.action?.kind === "plan") as any;
 
 test("sign-up: the owner needs no plan; customers must accept the terms and start on a plan (free = active, paid = trial)", async () => {
-  const o = await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" });
+  const o = await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(o.status, 200);
   ids.owner = o.json.user.id;
   assert.equal(hosted.isOperator(ids.owner), true);
@@ -147,19 +147,19 @@ test("sign-up: the owner needs no plan; customers must accept the terms and star
   // /me says hosted mode is on (and that the owner is an operator).
   assert.deepEqual((await owner("GET", "/me")).json.hosted.operator, true);
 
-  const noTerms = await free("POST", "/auth/signup", { email: "free@example.com", password: "password123", plan: "free", locale: "fr" });
+  const noTerms = await free("POST", "/auth/signup", { email: "free@example.com", password: "mot-de-passe-test", plan: "free", locale: "fr" });
   assert.equal(noTerms.status, 400);
   assert.equal(noTerms.json.code, "terms");
   assert.match(noTerms.json.error, /CGU/);
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE email = 'free@example.com'")!.n, 0, "nothing was created");
-  assert.equal((await free("POST", "/auth/signup", { email: "free@example.com", password: "password123", plan: "nope", acceptTerms: true })).status, 400);
-  const f = await free("POST", "/auth/signup", { email: "free@example.com", password: "password123", plan: "free", acceptTerms: true, locale: "fr" });
+  assert.equal((await free("POST", "/auth/signup", { email: "free@example.com", password: "mot-de-passe-test", plan: "nope", acceptTerms: true })).status, 400);
+  const f = await free("POST", "/auth/signup", { email: "free@example.com", password: "mot-de-passe-test", plan: "free", acceptTerms: true, locale: "fr" });
   assert.equal(f.status, 200);
   ids.free = f.json.user.id;
   assert.equal(hosted.subscriptions.get(ids.free)!.status, "active");
   assert.equal(hosted.subscriptions.get(ids.free)!.planId, "free");
 
-  const t = await withPayments(() => trial("POST", "/auth/signup", { email: "trial@example.com", password: "password123", plan: "included", acceptTerms: true }));
+  const t = await withPayments(() => trial("POST", "/auth/signup", { email: "trial@example.com", password: "mot-de-passe-test", plan: "included", acceptTerms: true }));
   ids.trial = t.json.user.id;
   const sub = hosted.subscriptions.get(ids.trial)!;
   assert.equal(sub.status, "trial");
@@ -194,9 +194,9 @@ test("a plan invitation: opens closed sign-ups, fixes the plan, is bound to its 
   assert.equal((await other("GET", `/plan-invites/${token}`)).json.invite.plan.id, "byok");
   (config as any).openSignup = false;
   try {
-    assert.equal((await other("POST", "/auth/signup", { email: "stranger@example.com", password: "password123", acceptTerms: true })).status, 403, "closed");
-    assert.equal((await other("POST", "/auth/signup", { email: "stranger@example.com", password: "password123", acceptTerms: true, planInvite: token })).status, 403, "another address");
-    const k = await byok("POST", "/auth/signup", { email: "byok@example.com", password: "password123", acceptTerms: true, planInvite: token, plan: "included" });
+    assert.equal((await other("POST", "/auth/signup", { email: "stranger@example.com", password: "mot-de-passe-test", acceptTerms: true })).status, 403, "closed");
+    assert.equal((await other("POST", "/auth/signup", { email: "stranger@example.com", password: "mot-de-passe-test", acceptTerms: true, planInvite: token })).status, 403, "another address");
+    const k = await byok("POST", "/auth/signup", { email: "byok@example.com", password: "mot-de-passe-test", acceptTerms: true, planInvite: token, plan: "included" });
     assert.equal(k.status, 200, k.text);
     ids.byok = k.json.user.id;
     assert.equal(hosted.subscriptions.get(ids.byok)!.planId, "byok", "the invitation's plan wins over the form");
@@ -265,7 +265,7 @@ test("bring your own key: never the operator's keys — a card without a key, th
 
 test("the hard stop also ends a turn in the middle: the next model call after the budget is spent does not happen", async () => {
   const mid = client();
-  assert.equal((await mid("POST", "/auth/signup", { email: "mid@example.com", password: "password123", plan: "free", acceptTerms: true })).status, 200);
+  assert.equal((await mid("POST", "/auth/signup", { email: "mid@example.com", password: "mot-de-passe-test", plan: "free", acceptTerms: true })).status, 200);
   const bot = await mainBot(mid);
   q.run("UPDATE bots SET model = 'stepper:step-1' WHERE id = ?", bot);
   const rows = await say(mid, bot, "search then answer");
@@ -379,7 +379,7 @@ test("suspended = read-only: sign in, look, export, change sign-in details, dele
   assert.equal((await trial("GET", "/bots")).status, 200);
   assert.equal((await trial("GET", "/export/data")).status, 200);
   assert.equal((await trial("PUT", "/prefs", { locale: "en" })).status, 200);
-  assert.equal((await trial("POST", "/auth/login", { email: "trial@example.com", password: "password123" })).status, 200, "can sign in");
+  assert.equal((await trial("POST", "/auth/login", { email: "trial@example.com", password: "mot-de-passe-test" })).status, 200, "can sign in");
   const view = (await trial("GET", "/billing")).json;
   assert.equal(view.status, "suspended");
   // Its routines are skipped, with a note, and no model call.
@@ -535,10 +535,10 @@ test("the operator's deep health check counts customer accounts by status (hoste
 });
 
 test("account deletion still works for a customer, and takes its subscription with it", async () => {
-  assert.equal((await other("POST", "/auth/signup", { email: "gone@example.com", password: "password123", acceptTerms: true })).status, 200);
+  assert.equal((await other("POST", "/auth/signup", { email: "gone@example.com", password: "mot-de-passe-test", acceptTerms: true })).status, 200);
   const id = q.get<{ id: string }>("SELECT id FROM users WHERE email = 'gone@example.com'")!.id;
   assert.ok(hosted.subscriptions.get(id));
   q.run("UPDATE subscriptions SET status = 'suspended' WHERE user_id = ?", id);
-  assert.equal((await other("DELETE", "/account", { password: "password123" })).status, 200);
+  assert.equal((await other("DELETE", "/account", { password: "mot-de-passe-test" })).status, 200);
   assert.equal(hosted.subscriptions.get(id), null);
 });

@@ -90,7 +90,7 @@ const say = async (id: string, text: string) => { await call("POST", `/bots/${id
 
 let bot: Bot & { userId: string };
 test("setup: a bot on the main model with one backup", async () => {
-  await call("POST", "/auth/signup", { email: "rest@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "rest@example.com", password: "password-123", locale: "fr" });
   const made: Bot = (await call("POST", "/bots", { name: "Lumi" })).json.bot;
   bot = { ...made, userId: store.bots.byId(made.id)!.userId };
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "mainp:m1", fallbackModels: ["backp:b1"] })).status, 200);

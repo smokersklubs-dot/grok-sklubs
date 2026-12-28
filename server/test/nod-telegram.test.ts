@@ -81,7 +81,7 @@ async function until<T>(fn: () => T | Promise<T>, what: string, ms = 8000): Prom
 }
 after(() => { telegram.stopAll(); local.closeAllConnections(); local.close(); });
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 const userId = bots.byId(botId)!.userId;
 const status = await telegram.connect(bots.byId(botId)!, "123:abc");

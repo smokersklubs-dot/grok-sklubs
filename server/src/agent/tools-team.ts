@@ -58,7 +58,7 @@ export function cleanProfile(raw: Record<string, unknown>): { fields: Partial<Re
     if (typeof v !== "string") return { error: `${key} must be text.` };
     fields[key] = v.trim().slice(0, PROFILE_LIMITS[key]);
   }
-  if (fields.timezone && !isValidTimezone(fields.timezone)) return { error: `Unknown timezone "${fields.timezone}". Use an IANA name such as Europe/Paris.` };
+  if (fields.timezone && !isValidTimezone(fields.timezone)) return { error: "Unknown timezone. Use a name like Europe/Paris." }; // exact wording errorsi18n translates (the dynamic one stayed English in a French UI — hard test 3)
   return { fields };
 }
 

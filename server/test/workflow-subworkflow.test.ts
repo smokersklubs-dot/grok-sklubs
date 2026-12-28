@@ -34,7 +34,7 @@ const { q, db } = await import("../src/db.js");
 const { createWorkflowDraftStore } = await import("../src/workflow-draft-store.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("sub-owner@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("sub-owner@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 let n = 0;
 const post = (id: string, label: string, url: string, extra: Record<string, unknown> = {}) => ({ id, kind: "action" as const, label, config: { operation: { kind: "http", method: "POST", url, retries: 0, body: { mode: "input" } }, ...extra } });
 const wf = (nodes: WorkflowDraft["nodes"], edges: [string, string][], id = "pn" + ++n): WorkflowDraft => ({ id, ownerId: owner.id, version: 1, status: "draft", nodes, edges: edges.map(([source, target], i) => ({ id: "e" + i, source, target })) });

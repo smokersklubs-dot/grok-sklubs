@@ -241,3 +241,13 @@
 .chat-head-state.is-error .chat-head-dot { background: var(--danger); }
 @media (max-width: 480px) { .chat-head-state { display: none; } }
 @media (forced-colors: active) { .chat-head-state { border: 1px solid CanvasText; } .chat-head-dot { background: CanvasText; } }
+
+/* Hard test 3 (mobile 390×844): almost every touch target was under 44 px (conversation 32/32, drawer 55/57,
+   switches 36×22, message actions 26×32). On a coarse pointer, interactive elements get a 44 px minimum;
+   dense desktop (fine pointer) is unchanged. */
+@media (pointer: coarse) {
+  button, [role="button"], a.btn, input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 44px; }
+  .icon-btn, .msg-actions > .msg-action, .settings-nav-item, .drawer-item { min-width: 44px; min-height: 44px; }
+  .check-row { min-height: 44px; } /* switches keep their look: base.css already gives them a 44px hit area */
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+}

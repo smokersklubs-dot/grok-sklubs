@@ -6,6 +6,7 @@ import type { Row } from "../types";
 import { Icon } from "./Icon";
 import { pageLinkIn } from "./PagePreview";
 import { sourcesFold } from "../lib/cleanchat"; import { useSimpleMode } from "../lib/simplemode";
+import { newUuid } from "../lib/uuid";
 
 /** The site's icon, from the server; a neutral globe when it has none (lib/sourcepills.ts, server favicon.ts). */
 function SiteIcon({ site }: { site: string }) {
@@ -31,7 +32,7 @@ export function SourcePills({ row, text, sources, readOnly }: { row: Row; text: 
     // In the owner's own agent chat, a source opens in the bot's web workspace beside the chat (modifier keys: a new tab).
     if (readOnly || store.selectedId !== row.botId || bot?.kind !== "agent" || bot.access || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    store.showArtifact({ kind: "web", token: crypto.randomUUID(), botId: row.botId, url: p.url, title: p.site });
+    store.showArtifact({ kind: "web", token: newUuid(), botId: row.botId, url: p.url, title: p.site });
   };
   // Conversation épurée : plusieurs sources = une ligne « Sources (n) » dépliante, pas un mur de pills.
   if (sourcesFold(pills.length + more, simple) && !expanded) {

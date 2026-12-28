@@ -38,7 +38,7 @@ async function until<T>(probe: () => Promise<T | undefined | false | null> | T |
 }
 
 test("must work: weekday routines and the test run", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "mwr@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "mwr@example.com", password: "password-123", locale: "fr" })).status, 200);
   const bot = (await call("POST", "/bots", { name: "Matin" })).json.bot;
   // Every weekday at 8:30, Paris: from a Friday noon the next run is Monday; from Saturday too; Monday → Tuesday.
   const expr = "30 8 * * 1-5";

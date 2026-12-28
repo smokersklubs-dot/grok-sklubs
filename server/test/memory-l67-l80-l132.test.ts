@@ -68,7 +68,7 @@ const fresh = async (name: string) => bots.byId((await call("POST", "/bots", { n
 let userId = "";
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "l67@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l67@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("l67@example.com")!.id;
 });
 

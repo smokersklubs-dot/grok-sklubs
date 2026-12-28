@@ -49,7 +49,7 @@ async function call(method: string, url: string, body?: unknown) {
   return { status: res.status, json, text };
 }
 
-const signup = await call("POST", "/auth/signup", { email: "paid@example.com", name: "Paid", password: "password123", locale: "fr", acceptTerms: true });
+const signup = await call("POST", "/auth/signup", { email: "paid@example.com", name: "Paid", password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
 assert.equal(signup.status, 200, signup.text);
 const owner = users.byId(signup.json.user.id)!;
 const bot = bots.list(owner.id).find(x => x.kind === "agent")!;

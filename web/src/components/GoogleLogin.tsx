@@ -45,7 +45,7 @@ const TEXT = {
     setPasswordIntro: "Ton compte a été créé avec Google et n'a pas encore de mot de passe. Tu peux en choisir un pour te connecter aussi avec ton e-mail.",
     newPassword: "Nouveau mot de passe",
     confirmPassword: "Confirme le mot de passe",
-    passwordRule: "Au moins 8 caractères.",
+    passwordRule: "Au moins 12 caractères.",
     mismatch: "Les deux mots de passe ne sont pas identiques.",
     setPassword: "Choisir ce mot de passe",
     passwordSet: "Mot de passe enregistré.",
@@ -87,7 +87,7 @@ const TEXT = {
     setPasswordIntro: "Your account was created with Google and has no password yet. You can choose one to also sign in with your email.",
     newPassword: "New password",
     confirmPassword: "Confirm the password",
-    passwordRule: "At least 8 characters.",
+    passwordRule: "At least 12 characters.",
     mismatch: "The two passwords are not the same.",
     setPassword: "Use this password",
     passwordSet: "Password saved.",
@@ -262,7 +262,7 @@ export function GoogleAccountBlock({ children }: { children: ReactNode }) {
   useEffect(() => { void load(); }, []);
   if (!info) return <>{children}</>;
 
-  const tooShort = next.length > 0 && next.length < 8;
+  const tooShort = next.length > 0 && next.length < 12;
   const mismatch = confirm.length > 0 && confirm !== next;
   const setPassword = async (e: FormEvent) => {
     e.preventDefault();
@@ -309,7 +309,7 @@ export function GoogleAccountBlock({ children }: { children: ReactNode }) {
             {mismatch && <p className="field-hint is-error">{g("mismatch")}</p>}
           </div>
           <div className="google-actions">
-            <button type="submit" className="btn btn-primary btn-small" disabled={busy || next.length < 8 || next !== confirm}>{g("setPassword")}</button>
+            <button type="submit" className="btn btn-primary btn-small" disabled={busy || next.length < 12 || next !== confirm}>{g("setPassword")}</button>
           </div>
         </form>
       )}
