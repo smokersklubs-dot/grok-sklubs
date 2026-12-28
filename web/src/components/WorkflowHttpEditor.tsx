@@ -2,6 +2,9 @@ import { useState } from "react";
 import type { UpstreamFields } from "./WorkflowDataEditor";
 import { mapHttpJson, mapHttpQuery, observedHttpFields, staticHttpsAddress, workflowHttpMappingText } from "../lib/workflowHttpMapping";
 import { useLocale, useT } from "../i18n";
+import { parseHttpPagination, type HttpPagination } from "../../../server/src/workflow-http-pagination.ts";
+import { parseRequiredFields, type RequiredField } from "../../../server/src/workflow-http-write-validation.ts";
+import { workflowHttpAdvancedText } from "../lib/workflowHttpAdvancedText";
 
 export type WorkflowKey = { location?: "header" | "query"; id: string; name: string; host: string; header: string; prefix: string; createdAt: number; lastUsedAt: number | null };
 type Props = { config?: Record<string, unknown>; keys: WorkflowKey[]; disabled: boolean; upstream?: UpstreamFields; mappingAvailable?:boolean; onApply: (config: Record<string, unknown>) => void };
@@ -18,7 +21,9 @@ export const NEW_HTTP_OPERATION = { kind: "http", method: "GET", url: "https://"
  */
 export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mappingAvailable = true, onApply }: Props) {
   const t = useT();
-  const mapping = workflowHttpMappingText(useLocale());
+  const locale=useLocale();
+  const mapping = workflowHttpMappingText(locale);
+  const advanced=workflowHttpAdvancedText(locale);
   const op = (config?.operation ?? NEW_HTTP_OPERATION) as Record<string, unknown>;
   const body = (op.body ?? { mode: "none" }) as Record<string, unknown>;
   const [method, setMethod] = useState(String(op.method ?? "GET"));
@@ -37,6 +42,18 @@ export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mapp
   const [mapDestination,setMapDestination] = useState<"query"|"json">("query");
   const [mapKey,setMapKey] = useState("");
   const [inserted,setInserted] = useState<string[]>([]);
+  const defaultPaging:HttpPagination={cursorParam:"cursor",nextCursorPath:"/next",itemsPath:"/items",maxPages:10};
+  const [paging,setPaging]=useState<{enabled:boolean;invalid:boolean;value:HttpPagination}>(()=>{
+    try{return {enabled:op.pagination!==undefined,invalid:false,value:op.pagination===undefined?defaultPaging:parseHttpPagination(op.pagination)};}
+    catch{return {enabled:true,invalid:true,value:defaultPaging};}
+  });
+  const [requirements,setRequirements]=useState<{invalid:boolean;rows:RequiredField[]}>(()=>{
+    try{return {invalid:false,rows:parseRequiredFields(op.requiredFields)};}catch{return {invalid:true,rows:[]};}
+  });
+  const [verifyMapped,setVerifyMapped]=useState(true);
+  const editPaging= (patch:Partial<HttpPagination>)=>setPaging(v=>({...v,value:{...v.value,...patch}}));
+  const editRequired=(index:number,patch:Partial<RequiredField>)=>setRequirements(v=>({...v,rows:v.rows.map((r,i)=>i===index?{...r,...patch}:r)}));
+  const requiredTypes:Record<string,RequiredField["type"]>={texte:"string",nombre:"number",liste:"array",objet:"object","oui/non":"boolean"};
   const mappedFields=mappingAvailable?observedHttpFields(upstream):[];
   const selectedField=mappedFields.find(f=>f.reference===mapReference);
   const duplicateSource=(label:string)=>new Set(mappedFields.filter(f=>f.label===label).map(f=>f.nodeId)).size>1;
@@ -49,7 +66,14 @@ export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mapp
       if(mapDestination==="query")setUrl(mapHttpQuery(url,mapKey,selectedField.reference));
       else {
         if(method==="GET"||mode==="input")throw Error("mapping");
-        setJson(mapHttpJson(mode==="none"?"{}":json,mapKey,selectedField.reference));
+        const next=mapHttpJson(mode==="none"?"{}":json,mapKey,selectedField.reference);
+        const path="/"+mapKey.trim().replace(/~/g,"~0").replace(/\//g,"~1");
+        if(verifyMapped){
+          if(requirements.invalid||(!requirements.rows.some(r=>r.path===path)&&requirements.rows.length>=40))throw Error(advanced.invalid);
+          const type=requiredTypes[selectedField.type];
+          setRequirements(v=>({...v,rows:v.rows.some(r=>r.path===path)?v.rows:[...v.rows,{path,...(type?{type}:{}),...(selectedField.type==="vide"?{nullable:true}:{})}]}));
+        }
+        setJson(next);
         setMode("json");
       }
       setInserted(list=>[...new Set([...list,selectedField.reference])]);
@@ -80,12 +104,20 @@ export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mapp
       let value: unknown;
       if (mode === "json") { if (json.length > 32000) throw Error(t("workflow.http.bodyTooBig")); value = JSON.parse(json); }
       if (key && host && key.host !== host) throw Error(t("workflow.http.keyHost", { name: key.name, keyHost: key.host, host }));
+      if(paging.invalid||requirements.invalid)throw Error(advanced.invalid);
+      if(paging.enabled&&(method!=="GET"||goOn||!!config?.each))throw Error(advanced.paginationRule);
+      if(requirements.rows.length&&(method==="GET"||mode==="none"))throw Error(advanced.requiredRule);
+      let pagination:HttpPagination|undefined,requiredFields:RequiredField[];
+      try{pagination=paging.enabled?parseHttpPagination(paging.value):undefined;requiredFields=parseRequiredFields(requirements.rows);}
+      catch{throw Error(advanced.invalid);}
       const operation: Record<string, unknown> = {
         kind: "http", method, url: url.trim(), retries, retryDelayMs: Math.round(delay * 1000), timeoutMs: Math.round(timeout * 1000),
         ...(Object.keys(h).length ? { headers: h } : {}),
         ...(mode === "none" ? {} : { body: mode === "json" ? { mode, value } : { mode } }),
         ...(keyId ? { credentialId: keyId } : {}),
         ...(goOn ? { continueOnFail: true } : {}),
+        ...(pagination?{pagination}:{}),
+        ...(requiredFields.length?{requiredFields}:{}),
       };
       onApply({ ...(config ?? {}), operation });
       setNotice(t("workflow.common.applied"));
@@ -123,6 +155,7 @@ export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mapp
             <option value="query">{mapping.query}</option><option value="json" disabled={method==="GET"||mode==="input"}>{mapping.json}</option>
           </select></label>
           <label>{mapping.name}<input className="input" value={mapKey} maxLength={120} onChange={e=>setMapKey(e.target.value)}/></label>
+          {mapDestination==="json"&&<label className="wf-check"><input type="checkbox" checked={verifyMapped} onChange={e=>setVerifyMapped(e.target.checked)}/> {advanced.verifyMapped}</label>}
           <button type="button" className="btn btn-small" disabled={disabled||!selectedField||!mapKey.trim()||(mapDestination==="json"&&(method==="GET"||mode==="input"))} onClick={insertMapping}>{mapping.add}</button>
         </div>
       </>}
@@ -133,6 +166,30 @@ export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mapp
       <label>{t("workflow.http.retries")}<input className="input" type="number" min={0} max={5} value={retries} onChange={(e) => setRetries(Math.min(5, Math.max(0, Math.round(Number(e.target.value) || 0))))}/></label>
       <label>{t("workflow.http.delay")}<input className="input" type="number" min={0.1} max={30} step={0.1} value={delay} onChange={(e) => setDelay(Math.min(30, Math.max(0.1, Number(e.target.value) || 1)))}/></label>
     </div>
+    <details className="wf-http-mapping" open={paging.enabled||requirements.rows.length>0||paging.invalid||requirements.invalid?true:undefined}>
+      <summary>{advanced.title}{paging.enabled?" · "+advanced.pagination:""}{requirements.rows.length?" · "+requirements.rows.length+" "+advanced.required:""}</summary>
+      {paging.invalid?<p role="alert">{advanced.invalid} <button type="button" className="btn btn-small" onClick={()=>setPaging({enabled:false,invalid:false,value:defaultPaging})}>{t("workflow.common.remove")}</button></p>:<>
+        <label className="wf-check"><input type="checkbox" checked={paging.enabled} disabled={!paging.enabled&&(method!=="GET"||goOn||!!config?.each)} onChange={e=>setPaging(v=>({...v,enabled:e.target.checked}))}/> {advanced.pagination}</label>
+        {paging.enabled&&<div className="wf-connection-controls">
+          <label>{advanced.cursor}<input className="input" value={paging.value.cursorParam} maxLength={60} onChange={e=>editPaging({cursorParam:e.target.value})}/></label>
+          <label>{advanced.next}<input className="input" value={paging.value.nextCursorPath} maxLength={500} onChange={e=>editPaging({nextCursorPath:e.target.value})}/></label>
+          <label>{advanced.items}<input className="input" value={paging.value.itemsPath} maxLength={500} onChange={e=>editPaging({itemsPath:e.target.value})}/></label>
+          <label>{advanced.pages}<input className="input" type="number" min={1} max={20} value={paging.value.maxPages} onChange={e=>editPaging({maxPages:Number(e.target.value)})}/></label>
+        </div>}
+        {paging.enabled&&(method!=="GET"||goOn||!!config?.each)&&<p role="alert">{advanced.paginationRule}</p>}
+      </>}
+      {requirements.invalid?<p role="alert">{advanced.invalid} <button type="button" className="btn btn-small" onClick={()=>setRequirements({rows:[],invalid:false})}>{t("workflow.common.remove")}</button></p>:<>
+        <h4>{advanced.required}</h4>
+        {requirements.rows.length>0&&(method==="GET"||mode==="none")&&<p role="alert">{advanced.requiredRule}</p>}
+        {requirements.rows.map((r,i)=><div key={i} className="wf-connection-controls">
+          <label>{advanced.path}<input className="input" value={r.path} maxLength={1000} placeholder="/quantity" onChange={e=>editRequired(i,{path:e.target.value})}/></label>
+          <label>{advanced.type}<select className="input" value={r.type??""} onChange={e=>editRequired(i,{type:(e.target.value||undefined) as RequiredField["type"]})}><option value="">{t("workflow.common.unassigned")}</option><option value="string">{t("workflow.type.text")}</option><option value="number">{t("workflow.type.number")}</option><option value="boolean">{t("workflow.type.boolean")}</option><option value="object">{t("workflow.type.object")}</option><option value="array">{t("workflow.type.list")}</option></select></label>
+          <label className="wf-check"><input type="checkbox" checked={r.nullable===true} onChange={e=>editRequired(i,{nullable:e.target.checked})}/> {advanced.nullable}</label>
+          <button type="button" className="btn btn-small" onClick={()=>setRequirements(v=>({...v,rows:v.rows.filter((_,n)=>n!==i)}))}>{t("workflow.common.remove")}</button>
+        </div>)}
+        <button type="button" className="btn btn-small" disabled={method==="GET"||mode==="none"||requirements.rows.length>=40} onClick={()=>setRequirements(v=>({...v,rows:[...v.rows,{path:""}]}))}>{advanced.add}</button>
+      </>}
+    </details>
     <p className="wf-http-note">{t("workflow.http.retryNote")}</p>
     <label className="wf-check"><input type="checkbox" checked={goOn} onChange={(e) => setGoOn(e.target.checked)}/> {t("workflow.http.continueOnFail")}</label>
     <button type="button" className="btn btn-small" onClick={apply}>{t("workflow.http.apply")}</button>

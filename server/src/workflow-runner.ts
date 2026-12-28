@@ -23,12 +23,13 @@ import { createWorkflowDraftStore } from "./workflow-draft-store.js";
 import { maskSecrets } from "./shared.js";
 import { newId, now } from "./store.js";
 import { assertWorkflowOwner, isChantierOnlyKind, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
-import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
-import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
+import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, parseJoinOperation, type FieldInfo, type Json } from "./workflow-data.js";
+import { fillJson, isWriteRequest, resolveRequest, sendRequest, sendPaginatedRead, parseHttpOperation, type HttpAttempt } from "./workflow-http.js";
 import { invalidStableWorkflowMappings, workflowActiveSources } from "./workflow-reference.js";
 import { GATE_METHOD, WRITE_APPROVAL, closeRun, writeApprovals } from "./workflow-write-approvals.js";
 import { WORKFLOW_RUN_PRUNE_SQL } from "./workflow-run-retention.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
+import { parseConnectorWriteOp,preflightConnectorWrite,prepareConnectorWrite } from "./workflow-connector-write.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -49,7 +50,7 @@ const fail = (m: string): never => { throw new Error(m); };
 class MissingTestSample extends Error {}
 class WriteHeld extends Error { constructor(public approvalIds: string[], public what: string, public gate = false) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
-export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format", "transform"];
+export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format", "transform", "join"];
 
 /** Throws, before any effect, when the graph has a block the runner does not run, or exceeds its limits. */
 type Switch = { targets: string[]; fallback: string };
@@ -104,9 +105,18 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
     if (n.kind === "action") {
       const op = n.config?.operation as Record<string, unknown> | undefined;
       if (!op || typeof op !== "object" || Array.isArray(op)) fail(`Le bloc « ${n.label} » n'a pas d'opération : choisis un traitement ou un appel à un service.`);
-      if (op!.kind === "http") http++;
+      if (op!.kind === "http") {
+        http++;
+        try { parseHttpOperation(op); if (op!.pagination !== undefined && n.config?.each) fail("Pagination et lecture par élément ne peuvent pas être combinées."); }
+        catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); }
+      }
       else if (op!.kind === "connector_read") { reads++; try { parseConnectorReadOp(op); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); } }
+      else if(op!.kind==="connector_write"){
+        reads++;if(n.config?.onError==="continue")fail("Ce bloc d'écriture ne peut pas ignorer une erreur.");
+        try{parseConnectorWriteOp(op);}catch(e){fail(`Le bloc « ${n.label} » : ${(e as Error).message}`);}
+      }
       else if (op!.kind === "subworkflow") { if (typeof op!.draftId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(op!.draftId) || Object.keys(op!).some((k) => k !== "kind" && k !== "draftId")) fail(`Le bloc « ${n.label} » : choisis le workflow à réutiliser.`); }
+      else if (op!.kind === "join") { try { parseJoinOperation(op, draft.edges.filter(e=>e.target===n.id).map(e=>e.source)); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); } }
       else if (!LOCAL_OPS.includes(String(op!.kind))) fail(`Le bloc « ${n.label} » a une opération inconnue.`);
     }
   }
@@ -133,6 +143,7 @@ export function checkRunnableFor(draft: WorkflowDraft, ownerId: string) {
   for (const n of draft.nodes) {
     const op = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
     if (op?.kind === "subworkflow") { subworkflowOf(draft, ownerId, op, n.label); continue; }
+    if(op?.kind==="connector_write"){if(has(n.config,"pinned"))fail("Supprime l’échantillon épinglé avant une vraie écriture de connecteur.");preflightConnectorWrite(ownerId,parseConnectorWriteOp(op));continue;}
     if (op?.kind !== "connector_read") continue;
     try { preflightConnectorRead(ownerId, parseConnectorReadOp(op)); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message.replace(/^Lecture de connecteur : /, "")}`); }
   }
@@ -268,9 +279,10 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
             throw new MissingTestSample("Épingle un échantillon de réponse dans les paramètres du bloc pour le tester sans envoi.");
           }
         }
+        const joinOp = node.kind === "action" && (node.config?.operation as Record<string,unknown> | undefined)?.kind === "join" ? node.config!.operation : undefined;
         const simulatedGate = testing && node.kind === "approval";
         if (simulatedGate) { step.simulated = true; step.output = "Validation simulée : aucune demande envoyée"; }
-        const value = simulatedGate ? (inputs.length === 1 ? inputs[0]! : inputs) : off ? (inputs.length === 1 ? inputs[0]! : inputs) : pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, byId: sourceOutputs, calls });
+        const value = simulatedGate ? (inputs.length === 1 ? inputs[0]! : inputs) : off ? (inputs.length === 1 ? inputs[0]! : inputs) : pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : joinOp ? evaluateWorkflowData(Object.fromEntries(active.filter(id=>Object.prototype.hasOwnProperty.call(sourceOutputs,id)).map(id=>[id,sourceOutputs[id]!])),joinOp) : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, byId: sourceOutputs, calls });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);
@@ -371,8 +383,12 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
         step.output = `${outs.length} appel(s)`;
         return outs;
       }
-      if (++ctx.calls.n > RUN_LIMITS.calls) fail(`Au plus ${RUN_LIMITS.calls} appels par exécution.`);
       const req = resolveRequest(op, single(), ctx.named, ctx.byId);
+      if (req.op.pagination) {
+        step.attempts = [];
+        return sendPaginatedRead(ownerId, req, out => { secrets.push(...out.secrets); step.attempts!.push(...out.attempts.map(a=>({...a,error:a.error?"Échec de lecture":null}))); }, () => { if (++ctx.calls.n > RUN_LIMITS.calls) fail(`Au plus ${RUN_LIMITS.calls} appels par exécution.`); }, signal, opts.fetcher);
+      }
+      if (++ctx.calls.n > RUN_LIMITS.calls) fail(`Au plus ${RUN_LIMITS.calls} appels par exécution.`);
       // Nobody is watching a scheduled / web-address / event run: a write waits for the owner's answer (workflow-write-approvals.ts).
       if (isWriteRequest(req) && opts.source !== "manual") {
         const a = writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, req);
@@ -392,6 +408,15 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
       if (sub.status !== "ok") fail(`Sous-workflow « ${child.nodes[0]?.label ?? child.id} » : ${sub.error || "échec"}`);
       step.output = "Workflow réutilisé exécuté";
       return capture.value ?? null;
+    }
+    if(op.kind==="connector_write"){
+      if(opts.source==="test")throw new MissingTestSample("Épingle un résultat d'écriture fictif pour tester sans envoi.");
+      const write=parseConnectorWriteOp(op);
+      if(++ctx.calls.n>RUN_LIMITS.calls)fail("Limite d'appels dépassée.");
+      const at={draftId:ctx.draft.id,revision:opts.revision,nodeId:node.id,nodeLabel:node.label,runId:ctx.runId,source:opts.source};
+      const pin=prepareConnectorWrite(ownerId,at,write,fillJson(write.input,single(),ctx.named,ctx.byId));
+      const approval=writeApprovals.holdConnectorWrite(ownerId,at,pin);
+      throw new WriteHeld([approval.id],"écriture native");
     }
     if (op.kind === "connector_read") {
       const read = parseConnectorReadOp(op);

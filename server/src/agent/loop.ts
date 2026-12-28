@@ -142,6 +142,8 @@ export interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  /** Internal single-use workflow connector approval, never supplied by a model or client. */
+  workflowNativeWrite?: import("../workflow-connector-write.js").NativeWorkflowGuard;
   workshop?: WorkshopScope;
   memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   cpuCommand?: ToolUseBlock;
@@ -1368,9 +1370,9 @@ async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
   const remote = turn.remote.get(call.name); if (remote) call.input = coerceForApp(turn.tools, call); // L93 types from the app's schema (appenvelope.ts)
   if (remote?.native) {
     activity(turn, "connector", remote.connectorName);
-    const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id, thread: turn.thread });
-    // A read also carries its text as a bounded value, for typed consumers such as pinned workflow reads.
-    const structured = remote.native.risk === "read" ? nativeTextResult(r.text, r.summary) : undefined;
+    const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id, thread: turn.thread, workflowNativeWrite:turn.workflowNativeWrite });
+    // Reads retain their existing envelope; a pinned write exposes only checked provider evidence.
+    const structured = r.structured ?? (remote.native.risk === "read" ? nativeTextResult(r.text, r.summary) : undefined);
     return { content: r.text, summary: r.summary, ...(structured ? { structured } : {}) };
   }
   if (remote?.command) {

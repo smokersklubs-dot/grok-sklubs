@@ -59,6 +59,7 @@ export const NATIVE_APPS: NativeApp[] = [
     description: "Search your Drive, read documents as text (Google Docs, Sheets and Slides exported), upload files from a bot's library (with your approval).",
     scopes: [`${G}drive.readonly`, `${G}drive.file`, "openid", "email"], capabilities: ["drive"], triggers: [],
   },
+  {id:"gsheets",vendor:"google",name:"Google Sheets",category:"Files",description:"Read spreadsheet cell ranges.",scopes:[G+"spreadsheets.readonly","openid","email"],capabilities:["sheets"],triggers:[]},
   {
     // L166 (native/searchconsole.ts): webmasters.readonly covers sites, search analytics, sitemaps and URL inspection
     // (https://developers.google.com/webmaster-tools/v1/how-tos/authorizing). PageSpeed needs no scope; IndexNow is not Google.
@@ -84,12 +85,15 @@ export const NATIVE_APPS: NativeApp[] = [
   },
 ];
 
-export const appOf = (id: string): NativeApp | undefined => NATIVE_APPS.find((a) => a.id === id);
+export const appOf = (id: string): NativeApp | undefined => {
+ const a=NATIVE_APPS.find(x=>x.id===id);
+ return a?.id==="gsheets"&&process.env.WORKFLOW_NATIVE_WRITE_ENABLED==="1"&&process.env.WORKFLOW_SHEETS_APPEND_ENABLED==="1"?{...a,scopes:[G+"spreadsheets","openid","email"],description:"Read spreadsheet ranges and append literal rows with exact workflow approval."}:a;
+};
 export const VENDORS: NativeVendor[] = ["google", "microsoft", "slack"];
 export const VENDOR_NAMES: Record<NativeVendor, string> = { google: "Google", microsoft: "Microsoft", slack: "Slack" };
 
 export const appsFor = (locale: Locale): NativeApp[] =>
-  NATIVE_APPS.map((a) => ({ ...a, category: localize(locale, a.category, VENDOR_FR), description: localize(locale, a.description, VENDOR_FR) }));
+  NATIVE_APPS.map((x) => appOf(x.id)!).map((a) => ({ ...a, category: localize(locale, a.category, VENDOR_FR), description: localize(locale, a.description, VENDOR_FR) }));
 
 /**
  * How to create each vendor's OAuth client, step by step. Wording follows the vendors' own pages (linked in `docs`).
@@ -175,6 +179,8 @@ const VENDOR_FR: Record<string, string> = {
   "Search and read mail, write drafts, send (with your approval), label and archive. Triggers: new email matching a search.": "Chercher et lire les e-mails, écrire des brouillons, envoyer (avec ton accord), étiqueter et archiver. Déclencheur : nouvel e-mail correspondant à une recherche.",
   "See your agenda and free/busy times; create, move or cancel events (with your approval). Triggers: an event starting soon.": "Voir ton agenda et tes disponibilités ; créer, déplacer ou annuler des événements (avec ton accord). Déclencheur : un événement qui commence bientôt.",
   "Files": "Fichiers",
+  "Read spreadsheet cell ranges.": "Lire les plages de cellules.",
+  "Read spreadsheet ranges and append literal rows with exact workflow approval.": "Lire les plages et ajouter des lignes de texte avec validation exacte du workflow.",
   "Search your Drive, read documents as text (Google Docs, Sheets and Slides exported), upload files from a bot's library (with your approval).": "Chercher dans ton Drive, lire les documents en texte (Docs, Sheets et Slides exportés), envoyer des fichiers depuis la bibliothèque d'un bot (avec ton accord).",
   "Analytics & SEO": "Analytique & SEO",
   "Your real Google Search data: clicks, impressions, positions by query and page, sitemaps, why a page is not indexed. Also PageSpeed for any page, and IndexNow to tell search engines a page changed (with your approval).": "Tes vraies données de recherche Google : clics, impressions, positions par requête et par page, plans de site, pourquoi une page n'est pas indexée. Aussi PageSpeed pour n'importe quelle page, et IndexNow pour signaler aux moteurs qu'une page a changé (avec ton accord).",

@@ -603,7 +603,7 @@ export interface LocalToolsState { available: boolean; reason: string | null; se
 // ── Built-in apps ("native" integrations through the vendors' own REST APIs) ──────────────────────────
 /** Who issues the OAuth client the user creates in their own console. */
 export type NativeVendor = "google" | "microsoft" | "slack";
-export type NativeAppId = "gmail" | "gcalendar" | "gdrive" | "outlook" | "slack" | "searchconsole";
+export type NativeAppId = "gmail" | "gcalendar" | "gdrive" | "gsheets" | "outlook" | "slack" | "searchconsole";
 /** What a built-in app offers, and how to create the OAuth client it needs (steps verified against the vendor's docs). */
 export interface NativeApp {
   id: NativeAppId; vendor: NativeVendor; name: string; category: string; description: string;

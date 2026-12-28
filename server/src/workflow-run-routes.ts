@@ -91,7 +91,8 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
         const text = JSON.stringify(value);
         if (Buffer.byteLength(text) > 100_000) return c.json({ ok: false, error: "Résultat trop long pour l'aperçu (il sera complet à l'exécution)." });
         return c.json({ ok: true, value });
-      } catch {
+      } catch (e) {
+        if ((op as Record<string,unknown>).kind === "join" && e instanceof Error && e.message.startsWith("Jointure :")) return c.json({ok:false,error:e.message});
         return c.json({ ok: false, error: "Cette opération ne s'applique pas à cet échantillon : champ absent, liste attendue ou paramètre incomplet." });
       }
     } catch (e) { return failure(c, e); }

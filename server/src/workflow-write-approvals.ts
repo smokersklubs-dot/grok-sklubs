@@ -23,6 +23,7 @@ import { maskSecrets } from "./shared.js";
 import { audit, newId, now } from "./store.js";
 import { workflowCredentials } from "./workflow-credentials.js";
 import { sendRequest, UNCERTAIN_WRITE, type ResolvedRequest } from "./workflow-http.js";
+import { connectorWriteHash,type ConnectorWritePin } from "./workflow-native-write-contract.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_write_approvals (
  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -99,6 +100,18 @@ function expireOld(): void {
 }
 type GroupRow = { id: string; seq: number; status: WriteStatus; outcome: string; result_enc: string | null; resume_enc: string | null; node_label: string; method: string };
 const group = (ownerId: string, runId: string, nodeId: string) => q.all<GroupRow>("SELECT id, seq, status, outcome, result_enc, resume_enc, node_label, method FROM workflow_write_approvals WHERE owner_id = ? AND run_id = ? AND node_id = ? ORDER BY seq, created_at", ownerId, runId, nodeId);
+/** A recorded null is legitimate data; a missing, unreadable or malformed answer is not. Never synthesize one. */
+function recordedOutput(row: GroupRow): { output: unknown; secrets: string[] } {
+  const message = "La réponse enregistrée d'une approbation est introuvable ou illisible. Rien n'est rejoué.";
+  try {
+    const raw = row.result_enc ? unseal(row.result_enc) : null;
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.hasOwn(value, "output")) throw Error(message);
+    const v = value as { output: unknown; secrets?: unknown };
+    if (!Array.isArray(v.secrets) || v.secrets.some(s => typeof s !== "string")) throw Error(message);
+    return { output: v.output, secrets: v.secrets as string[] };
+  } catch { throw Error(message); }
+}
 type WaitingStep = { nodeId: string; label: string; status: string; error?: string; uncertain?: boolean; output?: string };
 /** A previous terminal approval must never close a newer gate of the same run. */
 function currentWaiting(ownerId: string, runId: string, nodeId: string): { steps: WaitingStep[]; step: WaitingStep } | null {
@@ -162,9 +175,14 @@ function requireCurrentApproval(ownerId: string, cur: Row): void {
       Array.isArray(snapshot?.results) && Array.isArray(snapshot?.choices) &&
       Number.isFinite(snapshot?.total) && snapshot.total >= 0 && Number.isSafeInteger(snapshot?.calls) && snapshot.calls >= 0;
   } catch { /* Missing/unreadable snapshot means no external send. */ }
+  let priorAnswersValid = true;
+  try { for (const row of rows) if (row.status === "done") recordedOutput(row); }
+  catch { priorAnswersValid = false; }
   if (run?.status === "awaiting_approval" && run.draft_id === cur.draft_id &&
-      run.revision === cur.revision && run.source === cur.source && waiting && snapshotValid) return;
-  const reason = "Annulée : l'exécution ou son état de reprise est introuvable. Rien n'a été envoyé pour cette approbation.";
+      run.revision === cur.revision && run.source === cur.source && waiting && snapshotValid && priorAnswersValid) return;
+  const reason = !priorAnswersValid
+    ? "Annulée : une réponse déjà enregistrée est introuvable ou illisible. Rien n'a été envoyé pour cette approbation ; les précédentes ne sont pas rejouées."
+    : "Annulée : l'exécution ou son état de reprise est introuvable. Rien n'a été envoyé pour cette approbation.";
   q.run("UPDATE workflow_write_approvals SET status = 'expired', decided_at = ?, outcome = ? WHERE owner_id = ? AND run_id = ? AND node_id = ? AND status = 'pending'",
     now(), reason, ownerId, cur.run_id, cur.node_id);
   closeRun(ownerId, cur.run_id, cur.node_id, reason);
@@ -187,6 +205,7 @@ function replaceable(ownerId: string, older: Row[]): Row[] {
   return [...out.values()];
 }
 const hashOf = (r: ResolvedRequest) => createHash("sha256").update(JSON.stringify([r.op.method, r.url, r.bodyText ?? null, r.op.credentialId, r.op.headers])).digest("hex");
+const gateHash = (nodeId: string, value: unknown) => createHash("sha256").update(JSON.stringify([GATE_METHOD, nodeId, value ?? null])).digest("hex");
 /** Everything that goes out and is covered by the approval: method, address, headers (values masked), the saved key's name, body. */
 function previewOf(ownerId: string, r: ResolvedRequest): string {
   const heads = Object.entries(r.op.headers ?? {}).slice(0, 20).map(([k, v]) => `${k}: ${String(v).length > 80 ? String(v).slice(0, 80) + "…" : v}`);
@@ -241,9 +260,17 @@ export const writeApprovals = {
   hold(ownerId: string, at: HoldAt, req: ResolvedRequest): WriteApproval {
     return place(ownerId, at, hashOf(req), req.op.method, new URL(req.url).host, previewOf(ownerId, req), seal(JSON.stringify(req)), `Écriture en attente d'approbation : ${req.op.method} ${new URL(req.url).host}`);
   },
+  /** An independently bound native capability: every execution, including manual, requires this exact card. */
+  holdConnectorWrite(ownerId:string,at:HoldAt,pin:ConnectorWritePin):WriteApproval{
+    if(pin.ownerId!==ownerId||pin.draftId!==at.draftId||pin.revision!==at.revision||pin.nodeId!==at.nodeId||pin.runId!==at.runId)throw Error("Périmètre d'écriture invalide.");
+    const exact=(pin.operation==="sheet_append"?"Ajouter des lignes de texte Google Sheets (sans formules)":"Ajouter des libellés Gmail (aucun envoi)")+"\nCompte : "+pin.identity+"\nAgent : "+pin.botId+"\nRévision : "+pin.revision+"\nDonnées externes : vérifie les identifiants avant de valider.\nArguments exacts : "+JSON.stringify(pin.args);
+    const preview=maskSecrets(exact,"•••").text;
+    if(preview!==exact)throw Error("La demande contient des données qui ne peuvent pas être montrées intégralement.");
+    return place(ownerId,at,connectorWriteHash(pin),"CONNECTOR_WRITE",pin.operation==="sheet_append"?"Google Sheets":"Gmail",preview,seal(JSON.stringify(pin)),"Écriture native en attente d'approbation.");
+  },
   /** « Validation humaine » : holds the data that reached the block until the owner validates (the run continues with them) or refuses. */
   holdGate(ownerId: string, at: HoldAt, value: unknown, maskedPreview: string): WriteApproval {
-    const hash = createHash("sha256").update(JSON.stringify([GATE_METHOD, at.nodeId, value ?? null])).digest("hex");
+    const hash = gateHash(at.nodeId, value);
     const shown = maskedPreview.length > 1500 ? maskedPreview.slice(0, 1500) + "…" : maskedPreview;
     return place(ownerId, at, hash, GATE_METHOD, "", maskSecrets(`Validation : ${at.nodeLabel}\nDonnées reçues : ${shown}`, "•••").text, seal(JSON.stringify({ gate: true, value: value ?? null })), `Validation humaine en attente : ${at.nodeLabel.slice(0, 120)}`);
   },
@@ -285,18 +312,43 @@ export const writeApprovals = {
       throw new WriteApprovalError(409, "Cette approbation a déjà reçu une réponse ou a expiré.");
     if (gate) {
       // Nothing to send: the run continues with the data that reached the block.
-      const held = JSON.parse(unseal(cur.request_enc) ?? "null") as { gate?: boolean; value?: unknown } | null;
-      const ok = !!held?.gate;
+      let resultEnc: string | null = null;
+      try {
+        const held = JSON.parse(unseal(cur.request_enc) ?? "null") as { gate?: boolean; value?: unknown } | null;
+        if (held?.gate === true && Object.hasOwn(held, "value") && gateHash(cur.node_id, held.value) === cur.action_hash)
+          resultEnc = seal(JSON.stringify({ output: held.value, secrets: [] }));
+      } catch { /* An unreadable or changed request must settle as failed, never remain sending. */ }
+      const ok = resultEnc !== null;
       q.run("UPDATE workflow_write_approvals SET status = ?, outcome = ?, result_enc = ? WHERE id = ? AND owner_id = ?", ok ? "done" : "failed",
-        ok ? "Validée : la suite du workflow continue." : "Échec : données de la validation illisibles.", ok ? seal(JSON.stringify({ output: held!.value ?? null, secrets: [] })) : null, id, ownerId);
+        ok ? "Validée : la suite du workflow continue." : "Échec : données de la validation illisibles ou différentes de la demande approuvée.", resultEnc, id, ownerId);
       audit(ownerId, "approval", `Validation humaine ${ok ? "accordée" : "en échec"} : ${cur.node_label}`);
       if (cur.run_id) await settle(ownerId, cur.run_id, cur.node_id, fetcher);
       return writeApprovals.get(ownerId, id)!;
     }
+    if(cur.method==="CONNECTOR_WRITE"){
+      let status:WriteStatus="failed",resultEnc:string|null=null;
+      try{
+        const pin=JSON.parse(unseal(cur.request_enc)??"null") as ConnectorWritePin;
+        if(!pin||connectorWriteHash(pin)!==cur.action_hash)throw Error("Périmètre invalide.");
+        const {dispatchConnectorWrite}=await import("./workflow-connector-write.js");
+        const result=await dispatchConnectorWrite(ownerId,id,pin);
+        status=result.status;
+        if(status==="done"){
+          if(result.output===undefined){status="uncertain";}
+          else resultEnc=seal(JSON.stringify({output:result.output,secrets:[]}));
+        }
+      }catch{status="uncertain";}
+      const outcome=status==="done"?"Écriture confirmée par le service.":status==="uncertain"?"Résultat non vérifié : ne pas relancer.":"Refusée : contrat, compte ou autorisation indisponible.";
+      q.run("UPDATE workflow_write_approvals SET status=?,outcome=?,result_enc=? WHERE owner_id=? AND id=? AND status='sending'",status,outcome,resultEnc,ownerId,id);
+      audit(ownerId,"approval","Écriture native : "+status);
+      if(cur.run_id)await settle(ownerId,cur.run_id,cur.node_id,fetcher);
+      return writeApprovals.get(ownerId,id)!;
+    }
     let status: WriteStatus = "failed"; let outcome = ""; let resultEnc: string | null = null;
     try {
       const req = JSON.parse(unseal(cur.request_enc) ?? "null") as ResolvedRequest | null;
-      if (!req?.op || !req.url) throw new Error("requête illisible");
+      if (!req?.op || !req.url || req.op.method !== cur.method || hashOf(req) !== cur.action_hash)
+        throw new Error("requête illisible ou différente de la demande approuvée");
       const res = await sendRequest(ownerId, req, AbortSignal.timeout(60_000), fetcher);
       const code = (res.output as { status?: number | null })?.status;
       if (res.uncertain) { status = "uncertain"; outcome = res.failed ?? UNCERTAIN_WRITE; }
@@ -330,9 +382,9 @@ async function settle(ownerId: string, runId: string, nodeId: string, fetcher?: 
     }
     if (!rows.every((r) => r.status === "done")) { settleClosed(ownerId, runId, nodeId); return; }
     if (!snap) { closeRun(ownerId, runId, nodeId, "l'état de l'exécution est introuvable : écriture envoyée, la suite n'a pas été exécutée."); purge(ownerId, runId, nodeId); return; }
-    const parsed = rows.map((r) => JSON.parse(unseal(r.result_enc ?? "") ?? "null") as { output?: unknown; secrets?: string[] } | null);
-    const outputs = parsed.map((p) => (p?.output ?? null) as never);
-    const secrets = parsed.flatMap((p) => p?.secrets ?? []);
+    const parsed = rows.map(recordedOutput);
+    const outputs = parsed.map((p) => p.output as never);
+    const secrets = parsed.flatMap((p) => p.secrets);
     const { resumeAfterApproval } = await import("./workflow-runner.js");
     await resumeAfterApproval(ownerId, runId, nodeId, snap, outputs, secrets, fetcher);
   } catch (e) {

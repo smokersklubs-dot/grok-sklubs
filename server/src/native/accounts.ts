@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { boundedResponseText } from "../connector-structured-result.js";
 import { seal, unseal } from "../auth.js";
 import { emit } from "../bus.js";
 import { q } from "../db.js";
@@ -15,7 +16,7 @@ import { appOf, nativeRedirectUri, vendorUrl, VENDOR_NAMES } from "./vendors.js"
  * Tokens are sealed in native_accounts.tokens_enc, refreshed before they expire, and never returned by any API.
  */
 
-interface Tokens { access: string; refresh?: string; expiresAt?: number }
+interface Tokens { access: string; refresh?: string; expiresAt?: number; scopes?: string[] }
 export interface ClientRecord { clientId: string; secret: string | null; tenant: string; appToken: string | null }
 export interface AccountRecord extends NativeAccount { userId: string; vendor: NativeVendor; meta: { teamId?: string; botUserId?: string } }
 
@@ -76,7 +77,17 @@ const tokensOf = (id: string): Tokens | null => {
   const plain = r?.tokens_enc ? unseal(r.tokens_enc) : null;
   try { return plain ? (JSON.parse(plain) as Tokens) : null; } catch { return null; }
 };
+export const nativeGrantedScopes=(acc:AccountRecord):string[]=>accounts.owned(acc.userId,acc.id)?.status==="ready"?tokensOf(acc.id)?.scopes??[]:[];
 const saveTokens = (id: string, t: Tokens | null) => q.run("UPDATE native_accounts SET tokens_enc = ? WHERE id = ?", t ? seal(JSON.stringify(t)) : null, id);
+/** Opaque credential revision for this exact owner/account. A reconnect or token rotation requires a fresh workflow approval. */
+export function nativeWorkflowCredentialFingerprint(ownerId:string,accountId:string):string|null{
+ const a=q.get<{app:string;label:string;identity:string|null;meta:string;tokens_enc:string|null;status:string}>("SELECT app,label,identity,meta,tokens_enc,status FROM native_accounts WHERE id=? AND user_id=?",accountId,ownerId);
+ if(!a||a.status!=="ready"||!a.identity||!a.tokens_enc)return null;
+ const client=q.get<{client_id:string;secret_enc:string;tenant:string}>("SELECT client_id,secret_enc,tenant FROM native_clients WHERE user_id=? AND vendor=?",ownerId,vendorOfApp(a.app));
+ if(!client)return null;
+ return createHash("sha256").update(JSON.stringify([ownerId,accountId,a.app,a.label,a.identity,a.meta,a.tokens_enc,client.client_id,client.secret_enc,client.tenant,vendorUrl(vendorOfApp(a.app),"https://gmail.googleapis.com")])).digest("hex");
+}
+export type NativeWorkflowRequestGuard={fingerprint:string;signal:AbortSignal;current:()=>boolean};
 
 export const labelKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20);
 
@@ -181,7 +192,8 @@ async function tokenRequest(vendor: NativeVendor, client: ClientRecord, params: 
   return j;
 }
 
-const asTokens = (j: any, keepRefresh?: string): Tokens => ({
+const asTokens = (j: any, keepRefresh?: string, keepScopes?:string[]): Tokens => ({
+  scopes: typeof j.scope==="string"?j.scope.split(/\s+/).filter(Boolean):keepScopes,
   access: String(j.access_token), refresh: j.refresh_token ? String(j.refresh_token) : keepRefresh,
   expiresAt: Number(j.expires_in) > 0 ? now() + Number(j.expires_in) * 1000 : undefined,
 });
@@ -215,6 +227,7 @@ export async function finishSignIn(vendor: NativeVendor, params: { state: string
     });
   } catch (err) { throw fail(`The app did not accept the sign-in: ${fetchProblem(err) ?? (err as Error).message}`); }
   const tokens = asTokens(j);
+  if(acc.app==="gsheets"&&!tokens.scopes?.some(s=>s==="https://www.googleapis.com/auth/spreadsheets.readonly"||s==="https://www.googleapis.com/auth/spreadsheets")){markNeedsAuth(acc,"Google Sheets permissions not granted");throw fail("Google Sheets permissions not granted.");}
   const meta: AccountRecord["meta"] = {};
   let identity: string | null = null;
   if (vendor === "slack") {
@@ -223,7 +236,8 @@ export async function finishSignIn(vendor: NativeVendor, params: { state: string
     meta.botUserId = j.bot_user_id ? String(j.bot_user_id) : undefined;
     identity = j.team?.name ? String(j.team.name).slice(0, 120) : null;
   }
-  q.run("UPDATE native_accounts SET status = 'ready', error = NULL, meta = ?, identity = COALESCE(?, identity) WHERE id = ?", JSON.stringify(meta), identity, acc.id);
+  // A reauthorization must never keep the identity of the previous credentials when userinfo fails.
+  q.run("UPDATE native_accounts SET status = 'ready', error = NULL, meta = ?, identity = ? WHERE id = ?", JSON.stringify(meta), identity, acc.id);
   saveTokens(acc.id, tokens);
   if (vendor !== "slack") {
     const ready = accounts.byId(acc.id)!;
@@ -277,7 +291,7 @@ async function refreshNow(acc: AccountRecord, t: Tokens): Promise<string> {
   if (!t.refresh) { markNeedsAuth(acc, "the sign-in expired"); throw new NativeAuthError(signInAgain(acc)); }
   try {
     const j = await tokenRequest(acc.vendor, client, { grant_type: "refresh_token", refresh_token: t.refresh, ...(acc.vendor === "microsoft" ? { scope: appOf(acc.app)!.scopes.join(" ") } : {}) });
-    const next = asTokens(j, t.refresh);
+    const next = asTokens(j, t.refresh,t.scopes);
     saveTokens(acc.id, next);
     return next.access;
   } catch (err) {
@@ -310,22 +324,32 @@ export interface ApiAnswer { status: number; json: any; text: string; bytes?: Bu
  * One call to the vendor's API, as this account. A 401 (or Slack's invalid_auth) gets one refresh and one retry; after
  * that the account is marked as needing a new sign-in. Errors carry only the status and the vendor's error code.
  */
-export async function callApi(acc: AccountRecord, method: string, url: string, opts: { json?: unknown; form?: Record<string, string>; raw?: { body: Buffer; type: string }; headers?: Record<string, string>; binary?: boolean } = {}): Promise<ApiAnswer> {
+export async function callApi(acc: AccountRecord, method: string, url: string, opts: { json?: unknown; form?: Record<string, string>; raw?: { body: Buffer; type: string }; headers?: Record<string, string>; binary?: boolean; boundedRead?:boolean; workflowGuard?:NativeWorkflowRequestGuard } = {}): Promise<ApiAnswer> {
+  const guard=opts.workflowGuard;
+  const checkGuard=()=>{if(guard&&(guard.signal.aborted||guard.current()!==true||nativeWorkflowCredentialFingerprint(acc.userId,acc.id)!==guard.fingerprint))throw Error("Workflow connector consent or credential changed.");};
   const attempt = async (token: string) => {
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: "application/json", ...(opts.headers ?? {}) };
     let body: string | Uint8Array | undefined;
     if (opts.json !== undefined) { headers["content-type"] = "application/json; charset=utf-8"; body = JSON.stringify(opts.json); }
     else if (opts.form) { headers["content-type"] = "application/x-www-form-urlencoded"; body = new URLSearchParams(opts.form).toString(); }
     else if (opts.raw) { headers["content-type"] = opts.raw.type; body = new Uint8Array(opts.raw.body); }
-    const res = await guardedFetch(url, { method, headers, body: body as BodyInit | undefined, signal: AbortSignal.timeout(30_000), redirect: "follow" });
+    checkGuard();
+    const res = await guardedFetch(url, { method, headers, body: body as BodyInit | undefined, signal: guard?AbortSignal.any([guard.signal,AbortSignal.timeout(30_000)]):AbortSignal.timeout(30_000), redirect: guard||opts.boundedRead?"manual":"follow" });
     const contentType = res.headers.get("content-type") ?? "";
     if (opts.binary && res.ok) { const bytes = Buffer.from(await res.arrayBuffer()); return { status: res.status, json: null, text: "", bytes, contentType }; }
-    const text = await res.text();
+    const text = guard||opts.boundedRead ? await boundedResponseText(res).then(x=>{if(x.truncated)throw Error("Workflow response incomplete.");return x.text;}) : await res.text();
     let json: any = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     return { status: res.status, json, text, contentType };
   };
   const slackAuthFailed = (a: ApiAnswer) => acc.vendor === "slack" && a.json?.ok === false && /^(invalid_auth|token_revoked|token_expired|account_inactive|not_authed)$/.test(a.json.error);
+  if(guard){
+    checkGuard();
+    const t=tokensOf(acc.id);
+    // Do not refresh or retry this pinned action, even after 401. New consent follows reconnection.
+    if(!t?.access||(t.expiresAt&&t.expiresAt<=now()+60_000))throw new NativeAuthError(signInAgain(acc));
+    return attempt(t.access);
+  }
   let a = await attempt(await accessToken(acc));
   if (a.status === 401 || slackAuthFailed(a)) {
     const fresh = tokensOf(acc.id);

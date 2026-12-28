@@ -18,6 +18,8 @@
 import { fetchProblem, guardedFetch } from "./net.js";
 import { boundedJson, type Json } from "./workflow-data.js";
 import { workflowCredentials } from "./workflow-credentials.js";
+import { assertRequiredWriteFields, assertWriteReferences, parseRequiredFields, type RequiredField } from "./workflow-http-write-validation.js";
+import { collectHttpPages, parseHttpPagination, type HttpPagination } from "./workflow-http-pagination.js";
 import { stableReferencesIn, stableWorkflowPointer, staticWorkflowHttpsAddress, WORKFLOW_REF, WORKFLOW_WHOLE_REF } from "./workflow-reference.js";
 
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -26,6 +28,8 @@ export interface HttpOperation {
   kind: "http"; method: HttpMethod; url: string; headers: Record<string, string>;
   body: { mode: "none" } | { mode: "input" } | { mode: "json"; value: Json };
   credentialId: string | null; timeoutMs: number; retries: number; retryDelayMs: number; continueOnFail: boolean;
+  requiredFields?: RequiredField[];
+  pagination?: HttpPagination;
 }
 export interface HttpAttempt { attempt: number; status: number | null; ms: number; error: string | null }
 export interface HttpResult { output: Json; attempts: HttpAttempt[]; failed: string | null; secrets: string[]; /** A write whose outcome is unknown: it may have been applied, and it is never repeated. */ uncertain: boolean }
@@ -67,10 +71,16 @@ export function parseHttpOperation(raw: unknown): HttpOperation {
     else bad("type de corps invalide.");
   }
   if (body.mode !== "none" && method === "GET") bad("un appel GET n'a pas de corps.");
+  const requiredFields = parseRequiredFields(raw.requiredFields);
+  if (requiredFields.length && (method === "GET" || body.mode === "none")) bad("les champs obligatoires exigent un corps JSON d’écriture.");
   const credentialId = raw.credentialId === undefined || raw.credentialId === null || raw.credentialId === "" ? null : String(raw.credentialId);
   if (credentialId !== null && !/^[A-Za-z0-9_-]{1,80}$/.test(credentialId)) bad("référence de clé invalide.");
   if (raw.continueOnFail !== undefined && typeof raw.continueOnFail !== "boolean") bad("« continuer en cas d'échec » invalide.");
+  const pagination = raw.pagination === undefined ? undefined : parseHttpPagination(raw.pagination);
+  if (pagination && (method !== "GET" || raw.continueOnFail === true)) bad("la pagination exige une lecture GET sans continuation sur échec.");
   return {
+    ...(pagination ? { pagination } : {}),
+    ...(requiredFields.length ? { requiredFields } : {}),
     kind: "http", method: method as HttpMethod, url, headers, body, credentialId,
     timeoutMs: int(raw.timeoutMs, 1000, 30_000, 15_000), retries: int(raw.retries, 0, 5, 2), retryDelayMs: int(raw.retryDelayMs, 100, 30_000, 1000),
     continueOnFail: raw.continueOnFail === true,
@@ -176,11 +186,17 @@ export interface ResolvedRequest { op: HttpOperation; url: string; bodyText: str
 export function resolveRequest(rawOp: unknown, input: Json, named?: Named, byId?: Named): ResolvedRequest {
   const op = parseHttpOperation(rawOp);
   if(op.body.mode==="json"&&stableReferencesIn(op.body.value).length&&!staticWorkflowHttpsAddress(op.url))bad("une référence de bloc exige une adresse HTTPS fixe.");
+  if (op.method !== "GET") {
+    const read = (pointer: string) => lookupWorkflowReference(input, pointer, named, byId);
+    assertWriteReferences(op.url, WORKFLOW_REF, read, "/url", true);
+    if (op.body.mode === "json") assertWriteReferences(op.body.value, WORKFLOW_REF, read, "/body");
+  }
   const url = fillUrl(op.url, input, named, byId);
   let bodyText: string | undefined;
   if (op.body.mode === "input") bodyText = JSON.stringify(input);
   else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input, named, byId));
   if (bodyText !== undefined && Buffer.byteLength(bodyText) > 256_000) bad("le corps dépasse 256 Ko.");
+  if (op.method !== "GET") assertRequiredWriteFields(bodyText, op.requiredFields);
   return { op, url, bodyText };
 }
 /** A write changes something in the service; only GET is a read. */
@@ -193,6 +209,8 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
 /** Sends an already resolved request (the key is added here, only for its own host). */
 export async function sendRequest(ownerId: string, resolved: ResolvedRequest, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
   const { op, url, bodyText: body } = resolved;
+  if (op.pagination) bad("utilise le parcours de pagination du workflow.");
+  if (op.method !== "GET") assertRequiredWriteFields(body, parseRequiredFields(op.requiredFields));
   const headers = new Headers({ ...op.headers, "user-agent": "Sklubot-Workflow/1" });
   const secrets: string[] = [];
   let sendUrl = url;
@@ -253,4 +271,21 @@ export async function sendRequest(ownerId: string, resolved: ResolvedRequest, si
   const failed = ok ? null : (lastError ?? (last ? `le service a répondu ${last.status}` : "l'appel a échoué"));
   // « Continue on failure » never hides an uncertain write: the run stops and says so.
   return { output, attempts, failed: failed && op.continueOnFail && !uncertain ? null : failed, secrets: secrets.filter((s) => s.length >= 4), uncertain };
+}
+
+/** Only the direct runner supplies the shared per-page call budget. No credentials in cursors or receipts. */
+export async function sendPaginatedRead(ownerId: string, resolved: ResolvedRequest, record: (out: HttpResult) => void, beforePage: () => void, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<Json> {
+  const { pagination, ...op } = resolved.op;
+  if (!pagination || op.method !== "GET" || op.continueOnFail || resolved.bodyText !== undefined) return bad("pagination non autorisée.");
+  if (op.credentialId) {
+    const credential = workflowCredentials.secret(ownerId, op.credentialId);
+    if (!credential) return bad("la clé enregistrée a disparu ou ne peut pas être ouverte.");
+    if (credential.location === "query" && credential.header.toLowerCase() === pagination.cursorParam.toLowerCase()) return bad("le curseur ne peut pas remplacer la clé enregistrée.");
+  }
+  return collectHttpPages(resolved.url, pagination, async url => {
+    beforePage();
+    const out = await sendRequest(ownerId, { ...resolved, url, op }, signal, fetcher);
+    record(out);
+    return out;
+  }, signal);
 }

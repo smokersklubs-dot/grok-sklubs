@@ -60,7 +60,7 @@ test("a failed source continued with an error object cannot masquerade as a succ
   const before=seen.length;
   const d=draft([trigger,http("fail","Failed",{url:base+"/fail"},{onError:"continue"}),http("call","Call",{method:"POST",url:base,body:{mode:"json",value:{payload:"{{#fail}}"}}})],[edge("start","fail"),edge("fail","call")]);
   const run=await execute(d);
-  assert.equal(run.status,"error");assert.match(run.error,/absente des données actives/);
+  assert.equal(run.status,"error");assert.match(run.error,/absente des données (?:actives|reçues)/);
   assert.equal(seen.length,before+1);
   assert.ok(seen.at(-1)?.url.endsWith("/fail"));
 });
