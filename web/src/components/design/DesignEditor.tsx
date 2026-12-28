@@ -155,7 +155,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
     try {
       const original = source.pages.find(p => p.id === chosen);
       if (!original) throw Error("design.err.page");
-      const copy = duplicateVariant(doc, source, chosen, `${original.name} ${t("cvx.copySuffix")}`);
+      const copy = duplicateVariant(doc, source, chosen, `${original.name.slice(0, 58)} 2`);
       change(copy.doc); setPageId(copy.id); setSelection([]); setPreview(false); setComparing(false); setPanel(mode === "export" ? "export" : "props");
     } catch (e) { setMessage(errText(t, e)); }
   };

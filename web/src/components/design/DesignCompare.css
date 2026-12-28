@@ -2,6 +2,6 @@
 .ds-variant-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .ds-variant-head h2{flex:1 1 200px;margin:0;font-size:1.15rem}
 .ds-variant-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;align-items:start}
-.ds-variant-card{display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface-1);padding:12px;min-width:0}
+.ds-variant-card{display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px;min-width:0}
 .ds-variant-preview{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;background:var(--surface-2);border-radius:8px}
 .ds-variant-actions{display:flex;flex-wrap:wrap;gap:6px}

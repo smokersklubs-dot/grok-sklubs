@@ -85,7 +85,7 @@ function VariantCard({ design, doc, dirty, initial, slot, versions, onOpen, onCo
         {preview ? <img className="ds-variant-preview" src={preview} alt={label + " · " + page.name} /> : <p role="alert">{t("design.err.generic")}</p>}
         {!sameSize && <p className="ds-note" role="status">{t("design.err.size")}</p>}
         <div className="ds-variant-actions">
-          {source === "current" && <button type="button" className="ds-btn" onClick={() => onOpen(page.id, "edit")}>{t("cvx.openDesign")}</button>}
+          {source === "current" && <button type="button" className="ds-btn" onClick={() => onOpen(page.id, "edit")}>{t("trajectory.open")}</button>}
           <button type="button" className="ds-btn" disabled={!sameSize || !preview} onClick={() => onCopy(variant, page.id, "edit")}>{t("design.page.duplicate")}</button>
           {source === "current"
             ? <button type="button" className="ds-btn is-primary" onClick={() => onOpen(page.id, "export")}>{t("design.tab.export")}</button>
