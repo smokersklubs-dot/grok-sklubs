@@ -7,3 +7,9 @@ for the 50 ids listed in catalog.json.
 Modified by Ollobu (scripts/design/import-open-design.mjs): the files were gathered into one catalog.json; from each
 tokens.css only seven values were kept (bg, surface, fg, accent, muted, font-display, font-body), quotes removed from
 font names; the one-line description is the DESIGN.md summary line. Nothing else was changed.
+
+Selective extension from 84b2d940fc30b01360c2adf65c799c6c674f4d32: agentic, application, urdu.
+Modified by Ollobu: only seven scalar token values from their tokens.css, unquoted font-family names,
+new generic labels and original guidance (not copied DESIGN.md). No HTML, CSS runtime, binaries, brand assets,
+fonts, code or images imported. The project LICENSE equals the prior Apache-2.0 text byte-for-byte.
+Each new catalog row has its own commit; original 50 rows retain the earlier pin.

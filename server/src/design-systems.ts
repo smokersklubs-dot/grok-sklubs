@@ -13,7 +13,7 @@ import { brandKit } from "./brandkit.js";
 import type { SystemTokens } from "./design-ops.js";
 
 export interface DesignSystemView { id: string; name: string; category: string; description: string; tokens: SystemTokens; source: "brand" | "sklubot" | "open-design" | "private-import"; attribution: string | null }
-interface Catalog { source: string; commit: string; license: string; systems: { id: string; name: string; category: string; description: string; tokens: SystemTokens; design: string; source: string }[] }
+interface Catalog { source: string; commit: string; license: string; systems: { id: string; name: string; category: string; description: string; tokens: SystemTokens; design: string; source: string; commit?: string }[] }
 
 const dir = new URL("../templates/design-systems/open-design/", import.meta.url);
 let catalog: Catalog | null = null;
@@ -23,7 +23,7 @@ export const openDesignNotice = () => readFileSync(new URL("NOTICE", dir), "utf8
 
 export const SKLUBOT_TOKENS: SystemTokens = { bg: "#f7f6fc", surface: "#ffffff", fg: "#1b2f5c", accent: "#8f7ae6", muted: "#5d6687", fontDisplay: "Inter, system-ui, sans-serif", fontBody: "Inter, system-ui, sans-serif" };
 
-const attribution = (c: Catalog, path: string) => `Open Design (${c.source}), ${c.license}, commit ${c.commit.slice(0, 8)} — ${path}`;
+const attribution = (c: Catalog, s: Catalog["systems"][number]) => `Open Design (${c.source}), ${c.license}, commit ${s.commit ?? c.commit.slice(0, 8)} — ${s.source}`;
 
 export function designSystems(userId: string, sectionId: string | null = null): DesignSystemView[] {
   const c = load();
@@ -32,7 +32,7 @@ export function designSystems(userId: string, sectionId: string | null = null): 
   if (kit) out.push({ id: "brand", name: kit.name || "Brand kit", category: "brand", description: kit.tone, source: "brand", attribution: null, tokens: { bg: kit.colors.background, surface: kit.colors.background, fg: kit.colors.text, accent: kit.colors.accent, muted: kit.colors.primary, fontDisplay: kit.fonts.heading || "Inter, system-ui, sans-serif", fontBody: kit.fonts.body || "Inter, system-ui, sans-serif" } });
   out.push(...privateSystems.list(userId,sectionId));
   out.push({ id: "sklubot", name: "Ollobu Premium Light", category: "house", description: "Bleu nuit, lavender and the companions' pastels.", source: "sklubot", attribution: null, tokens: SKLUBOT_TOKENS });
-  for (const s of c.systems) out.push({ id: `od-${s.id}`, name: s.name, category: s.category, description: s.description, tokens: s.tokens, source: "open-design", attribution: attribution(c, s.source) });
+  for (const s of c.systems) out.push({ id: `od-${s.id}`, name: s.name, category: s.category, description: s.description, tokens: s.tokens, source: "open-design", attribution: attribution(c, s) });
   return out;
 }
 
