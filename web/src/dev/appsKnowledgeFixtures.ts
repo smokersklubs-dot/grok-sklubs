@@ -104,9 +104,7 @@ export function appsFixture(o: FixtureOptions): AppsView {
   ];
   const need = (id: string, name: string, category: string, description: string, kind: "native" | "catalog" = "catalog") =>
     ({ id, kind, name, category, description, capability: { id: `tool:${id}` as const, state: "needs_setup" as const, reason: "appNotConnected" as const, action: { kind: "connectors" as const, catalogId: id }, params: { name } } });
-  return {
-    apps,
-    catalog: [
+  const catalog: AppsView["catalog"] = [
       need("native-gcalendar", "Google Calendar", L("Agenda", "Calendar"), L("Lire et créer des événements, trouver des créneaux.", "Read and create events, find free slots."), "native"),
       need("native-gdrive", "Google Drive", L("Fichiers", "Files"), L("Chercher, lire et déposer des fichiers.", "Search, read and upload files."), "native"),
       need("native-outlook", "Outlook", L("E-mail", "Email"), L("Lire, chercher et envoyer des e-mails.", "Read, search and send email."), "native"),
@@ -115,8 +113,15 @@ export function appsFixture(o: FixtureOptions): AppsView {
       need("composio-connect", "Composio Connect", "Tools", L("Des actions dans tes applications via Composio.", "Actions across your apps through Composio.")),
       { id: "channel-discord", kind: "channel", name: "Discord", category: "channel", description: "", capability: { id: "channel:discord", state: "needs_setup", reason: "channelNoAgent", action: { kind: "agentSettings", tab: "channels" }, params: { name: "Discord" } } },
       { id: "channel-email", kind: "channel", name: "E-mail", category: "channel", description: "", capability: { id: "channel:email", state: "needs_setup", reason: "channelNoAgent", action: { kind: "agentSettings", tab: "channels" }, params: { name: "E-mail" } } },
-    ],
-  };
+    ];
+  const marketplace:NonNullable<AppsView["marketplace"]>=catalog.filter(c=>c.kind==="native"||c.kind==="catalog").map(c=>({...c,kind:c.kind as "native"|"catalog",method:c.kind==="native"?"native":c.id==="stripe"?"token":"oauth",connectionIds:[]}));
+  for(const a of apps.filter(a=>a.kind==="account"||a.kind==="tool")){
+    if(!a.app)continue;
+    const id=a.kind==="account"?`native-${a.app}`:a.app;
+    if(marketplace.some(m=>m.id===id))continue;
+    marketplace.push({...need(id,a.name.split(" — ")[0]??a.name,L("Connecteurs","Connectors"),"",a.kind==="account"?"native":"catalog"),kind:a.kind==="account"?"native":"catalog",method:a.kind==="account"?"native":"oauth",capability:a.capability,connectionIds:[a.id]});
+  }
+  return {apps,catalog,marketplace};
 }
 
 const ok = (id: string): Capability => ({ id: `app:${id}`, state: "available", reason: "ready", action: null });

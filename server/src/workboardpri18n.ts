@@ -37,6 +37,7 @@ export const DELIVERY_FR: Record<string, string> = {
   "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.": "Le dossier de projet emprunte son historique git à un autre dossier, qui n'est pas repris : demande au bot un clone complet, puis réessaie.",
   "The project folder has no commit yet.": "Le dossier de projet n'a encore aucun enregistrement.",
   "Git is not installed on this server: nothing was changed.": "Git n'est pas installé sur ce serveur : rien n'a été modifié.",
+  "The worktree review is unavailable. Check the repository or retry.": "La revue du worktree est indisponible. Vérifie le dépôt ou réessaie.",
   "Worktrees are not available on this server.": "Les worktrees ne sont pas disponibles sur ce serveur.", // worktree.ts
   "GitHub did not accept this account (HTTP {status}): reconnect it in the apps.": "GitHub n'a pas accepté ce compte (HTTP {status}) : reconnecte-le dans les applis.",
   "This GitHub account cannot push to {repo} (or the repository is archived).": "Ce compte GitHub ne peut pas pousser dans {repo} (ou le dépôt est archivé).",

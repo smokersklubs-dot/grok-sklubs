@@ -1,3 +1,4 @@
+import { pausedRoutineRun, approvalNotes, parkedRoutineWait, parkedRoutineResume, parkedApprovalSucceeded, retireUnverifiedParkedApproval } from "./routine-approval-state.js";
 import { parallelSafe } from "./parallel-safe.js";
 export { parallelSafe, PARALLEL_SAFE } from "./parallel-safe.js";
 import { permittedRemote, scopeWorkshopTurn, workshopAppsAllowed, workshopStopped, type WorkshopScope } from "../artifacts/actions.js";
@@ -116,6 +117,7 @@ export interface PausedTurn {
   stepSeq: Record<string, number>;
   generation: number;
   approvalId: string;
+  routineApprovalFailed?: boolean;
   depth: number;
   endTurn: boolean;
   tainted?: boolean;
@@ -200,6 +202,7 @@ export interface Turn {
   origin?: string;
   /** The spend scope this turn bills to (spend.ts). */
   spendKey?: string;
+  routineApprovalFailed?: boolean;
   /** The message that started it came from a phone channel (its reply goes back there, even after an approval). */
   channel?: "telegram";
   /** The routine (and its kind) that started the turn: rules tied to it apply (rules.ts). */
@@ -420,6 +423,7 @@ const extraText = (blocks: Block[]) => blocks.filter((b) => b.type === "text").m
 /** What the normal path does after a turn, for a turn a subscription tool handled. */
 function finishEngineTurn(bot: BotRecord, user: UserRecord, trigger: Trigger, turn: Turn | null) {
   if (!turn) return;
+  if(turn.spendKey?.startsWith("routine:")&&parkedRoutineWait(bot,turn.spendKey.slice(8),trigger.kind==="routine"))return;
   if (bot.parentId && turn.lastText && !bgTaskHooks.isTaskHelper(bot.id)) {
     const parent = bots.byId(bot.parentId);
     if (parent) deliverBotMessage(bot, parent, turn.lastText, turn.depth, turn.tainted);
@@ -607,7 +611,10 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
   const controller = new AbortController();
   controllers.set(botId, controller);
-  const workshop = trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.workshop : trigger.workshop;
+  const resumeState = trigger.kind === "resume" ? paused.get<PausedTurn>(botId) : undefined;
+  const parkedResumeRun=parkedRoutineResume(bot,trigger);
+  const resumedRoutine = pausedRoutineRun(bot,resumeState)??parkedResumeRun?.runId;
+  const workshop = trigger.kind === "resume" ? resumeState?.workshop : trigger.workshop;
   if (!workshop && (trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.origin : originOf(trigger)) === "user") ownTurns.add(botId); else ownTurns.delete(botId);
   setLive(user.id, botId, { running: true, activity: { kind: "thinking", since: Date.now() }, awaiting: null, startedAt: Date.now(), thread, steps: 0, caption: null });
   let turn: Turn | null = null;
@@ -626,6 +633,12 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const snapBase = await turnStarted(bot);
   try {
     const held = paused.get<PausedTurn>(botId);
+    // A parked approval can never revive a closed or foreign native run.
+    if(trigger.kind==="system"&&trigger.approvalResumeId&&!parkedResumeRun){
+      const a=approvals.byId(trigger.approvalResumeId);
+      if(a?.botId===bot.id&&a.userId===user.id)forgetCall(a.id);
+      return;
+    }
     // Hosted mode: the account's plan decides whether this turn may start at all (suspended account, a subscription bot
     // someone else started, a model only the operator's keys pay for when the budget is spent or the plan uses own keys
     // only). The bot says why, with the way forward; background work says it once a day.
@@ -650,7 +663,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
-      turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer;
+      turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer; turn.routineApprovalFailed = held.routineApprovalFailed;
       if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
@@ -837,20 +850,29 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     }
     if (!stopped && !isHostedStop(err) && !isPlanLimit(err)) console.error(`[turn ${bot.name}]`, err);
   } finally {
+    const routineRunId = trigger.kind === "routine" ? trigger.runId : resumedRoutine;
+    const held = paused.get<PausedTurn>(botId);
+    const waitingApproval = !!routineRunId&&((!!held && pausedRoutineRun(bot,held) === routineRunId)||parkedRoutineWait(bot,routineRunId,!parkedResumeRun));
+    if(parkedResumeRun&&!waitingApproval)retireUnverifiedParkedApproval(bot,parkedResumeRun.approvalId);
+    if(routineRunId&&!waitingApproval)failed ||= turn?.routineApprovalFailed || (parkedResumeRun&&!parkedApprovalSucceeded(bot,parkedResumeRun.approvalId)) ? approvalNotes[user.locale].failed : resumedRoutine && !turn?.lastText?.trim() ? tr(user.locale,missingReportText) : "";
     if (turn) forgetPages(turn); // the turn is over (done, failed or stopped): its navigation checkpoint is not for a later crash
     endWatch(watch); if (turnOk && turn) { noteTurnOk(bot, turn.modelRef, thread); if (!wasAtLimit(turn) && !paused.get(botId)) endAuto(botId, thread); } // L72: the work is over, the grant too
     try { captureTurn(bot,thread,turnSince,!!failed,trigger.kind==="system"?trigger.scheduledTask:undefined); } catch { console.warn("Task history unavailable"); }
-    turnEnded(bot, snapBase, thread); closeRoutineThread(bot, thread, { said: turn?.lastText ?? "", failed: failed || (turn ? "" : "not started"), waiting: !!paused.get(botId) });
+    turnEnded(bot, snapBase, thread); closeRoutineThread(bot, thread, { said: turn?.lastText ?? "", failed: failed || (turn ? "" : "not started"), waiting: !!held||waitingApproval });
     endScope(botId);
     const finishWork = () => {
       activeTurns.end(botId);
       const job = runningJob.get(botId);
       if (job !== undefined) botQueue.finish(job);
     };
-    if (trigger.kind === "routine" && trigger.runId && !capSkipped && !waitingForQuota) {
-      const held = !!paused.get(botId);
-      if (pausedStop(controller.signal)) runs.finish(trigger.runId, "skipped", "The bot was paused: stopped.", finishWork);
-      else runs.finish(trigger.runId, failed ? "error" : held || turn?.spoke ? "done" : "quiet", failed || (held ? "Waiting for your approval" : clip(turn?.lastText ?? "", 200)), finishWork);
+    if (routineRunId && !capSkipped && !waitingForQuota && q.get("SELECT 1 FROM routine_runs WHERE id=? AND status='running'",routineRunId)) {
+      if (pausedStop(controller.signal)) runs.finish(routineRunId, "skipped", "The bot was paused: stopped.", finishWork,{onlyRunning:true});
+      else if (waitingApproval) {
+        runs.waitingForApproval(routineRunId,approvalNotes[user.locale].waiting,finishWork);
+      } else {
+        runs.finish(routineRunId,failed ? "error" : turn?.spoke ? "done" : "quiet",failed || clip(turn?.lastText ?? "",200),finishWork,{onlyRunning:true,leftToOwner:!!failed&&(!!resumedRoutine||!!turn?.routineApprovalFailed)});
+      }
+      emit(user.id,{type:"routines",botId:bot.id});
     } else q.tx(finishWork);
     actors.delete(botId);
     clearTurn(botId);
@@ -1435,6 +1457,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     } else verdict = decided === "deny" ? { kind: "block" } : verdicts.get(call.id) ?? planGate(turn, call) ?? await authorize(turn, call); // L79 plan mode only adds refusals (planmode.ts)
     const memoryError = memoryBlock(turn, call, st.unseenRead);
     if (memoryError && verdict.kind !== "block") verdict = { kind: "block", reason: memoryError };
+    const wasAnswered = !!answered;
     decided = null;
     answered = "";
     if (verdict.kind === "ask") {
@@ -1450,6 +1473,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       st.thread = turn.thread;
       st.origin = turn.origin;
       st.spendKey = turn.spendKey;
+      st.routineApprovalFailed = turn.routineApprovalFailed;
       st.channel = turn.channel;
       st.ruleScope = turn.ruleScope;
       st.ask = turn.ask;
@@ -1474,6 +1498,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       const why = (turn.guard ??= new LoopGuard()).check(call, out);
       if (why) { turn.loopStop = why; st.endTurn = true; }
     }
+    if(wasAnswered && out.isError && turn.origin==="routine") turn.routineApprovalFailed=true;
     pushResult(turn, st, call, out);
     st.pending.shift();
     if (turn.loopStop) closeAfterLoopStop(turn, st);
@@ -1581,14 +1606,14 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     if (grant && (grant.quote || grant.reason)) audit(user.id, "approval", `${bot.name} : ${label} — ${grant.by === "words" ? tr(loc, "because you said “{quote}”", { quote: clip(grant.quote ?? "", 200) }) : grant.by === "reviewer" ? tr(loc, "reviewer allowed: {reason}", { reason: clip(grant.reason ?? "", 200) }) : grant.by === "conversation" ? clip(grant.reason ?? "", 200) : grant.by}`, bot.id);
     out = await shrinkImages(afterTool(turn, call, out)); // L90 big pictures reduced (turnbudget.ts)
     onStatus(out.isError ? "error" : "done", out.summary);
-    if (approvalId) noteOutcome(bot, approvalId, out.isError ? "failed" : "done"); rememberAction(turn, call, hash, out);
+    if (approvalId) { noteOutcome(bot, approvalId, out.isError ? "failed" : "done"); if(out.isError&&turn.origin==="routine")turn.routineApprovalFailed=true; } rememberAction(turn, call, hash, out);
     addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: out.summary ? `${label} — ${out.summary}` : label, decision, quote: grant?.quote, reason: grant?.reason, status: out.isError ? "failed" : "done", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });
   } catch (err) {
     const message = String((err as Error)?.message ?? err);
     const unknown = !!exec && outcomeUnknown(err, turn.signal.aborted);
     if (exec) { if (unknown) markUncertain(exec); else executions.finish(exec, "failed"); }
     finishWorkflowReceipt(turn,workflowReceipt,unknown||outcomeUnknown(err,turn.signal.aborted)?"uncertain":"failed");
-    if (approvalId) noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed");
+    if (approvalId) { noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed"); if(turn.origin==="routine")turn.routineApprovalFailed=true; }
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }
       : blockedToolOutput(turn, err) ?? { content: `Tool error: ${message}`, isError: true }; // load fix 7: no computer to be had → one card, translated, with Continue
@@ -1718,6 +1743,7 @@ function hideSecrets(userId: string, s: string): string {
 
 /** The bot is deleted or its task cancelled while an approval was open: the request lapses and its calls are closed. */
 function supersede(bot: BotRecord, st: PausedTurn) {
+  const stoppedRoutine=pausedRoutineRun(bot,st);
   const approval = approvals.byId(st.approvalId);
   if (approval?.status === "pending") {
     approvals.resolve(approval.id, "expired");
@@ -1731,6 +1757,7 @@ function supersede(bot: BotRecord, st: PausedTurn) {
   }
   if (st.generation === bot.generation) storeBatchHistory(bot, st, st.results);
   paused.clear(laneKey(bot.id, st.thread ?? 0));
+  if(stoppedRoutine){runs.finish(stoppedRoutine,"error","stopped",undefined,{onlyRunning:true});emit(bot.userId,{type:"routines",botId:bot.id});}
 }
 
 /** Tool calls from a subscription bot that are waiting, inside the call, for the user's decision. */
@@ -1800,10 +1827,12 @@ export async function waitForApproval(turn: Turn, call: ToolUseBlock, verdict: E
     waiters.set(approvalId, finish);
     waiterBot.set(approvalId, bot.id);
   });
+  if (status !== "parked" && status!=="allowed" && status!=="always" && turn.origin==="routine")turn.routineApprovalFailed=true;
   if (status !== "parked") forgetCall(approvalId); if (status === "expired") lapse(approvalId);
   // Single use, for this exact action (the call is in hand here, so it cannot have changed).
   let final = status;
   if ((status === "allowed" || status === "always") && !approvals.consume(approvalId, hash)) final = "expired";
+  if(final==="expired"&&turn.origin==="routine")turn.routineApprovalFailed=true;
   // Back to work only once nothing else of this bot waits for the user (B-5.5).
   if (!waitingFor(bot.id)) {
     const remote = turn.remote.get(call.name);

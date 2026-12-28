@@ -75,20 +75,34 @@ test("voice-over: a refused microphone says so and leaves the film alone", { ski
 test("SRT import: a real file replaces the subtitles; a broken one is refused with a message", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t);
   await page.locator('[data-action="captions"]').tap();
-  await page.getByRole("dialog", { name: "Textes" }).waitFor();
-  await page.locator(".studio-subtitle-editor summary").tap();
-  const input = page.locator('.studio-subtitle-editor input[type="file"]');
+  const dialog = page.getByRole("dialog", { name: "Textes" });
+  await dialog.waitFor();
+  // Translation shares the panel's visual class. Select the actual subtitles editor by its visible title,
+  // not the first matching details element or the separate model-backed translation panel.
+  const editor = dialog.locator("details.studio-subtitle-editor").filter({ has: page.locator("summary").filter({ hasText: /^Sous-titres (?:des plans|\(\d+\))$/ }) });
+  assert.equal(await editor.count(), 1);
+  await editor.locator("summary").tap();
+  const input = editor.locator('input[type="file"]');
+  const translationRequests=[];
+  await page.route("**/video-studio/translate-captions**", async route => { translationRequests.push(route.request().url()); await route.abort(); });
   const srt = "1\n00:00:00,500 --> 00:00:02,000\nBonjour\n\n2\n00:00:02,500 --> 00:00:04,000\n<i>Le</i> monde\n";
   await input.setInputFiles({ name: "film.srt", mimeType: "application/x-subrip", buffer: Buffer.from(srt) });
   await page.waitForFunction(() => document.querySelectorAll(".studio-subtitle-cue").length === 2);
-  assert.deepEqual(await page.locator(".studio-subtitle-cue textarea").evaluateAll(l => l.map(x => x.value)), ["Bonjour", "Le monde"]);
+  const text = () => editor.locator(".studio-subtitle-cue textarea").evaluateAll(l => l.map(x => x.value));
+  const originalCues = [{ start: 0.5, end: 2, text: "Bonjour" }, { start: 2.5, end: 4, text: "Le monde" }];
+  assert.deepEqual(await text(), ["Bonjour", "Le monde"]);
   await page.waitForFunction(() => window.__studioSaves.at(-1)?.story?.captions?.length === 2);
-  assert.deepEqual((await lastDraft(page)).captions, [{ start: 0.5, end: 2, text: "Bonjour" }, { start: 2.5, end: 4, text: "Le monde" }]);
+  assert.deepEqual((await lastDraft(page)).captions, originalCues);
   // Overlapping cues are refused with the panel's message, and the subtitles stay as they were.
   await input.setInputFiles({ name: "mauvais.srt", mimeType: "text/plain", buffer: Buffer.from("1\n00:00:01,000 --> 00:00:03,000\nA\n\n2\n00:00:02,000 --> 00:00:04,000\nB\n") });
-  await page.getByRole("alert").filter({ hasText: "chevauchent" }).waitFor();
-  assert.equal(await page.locator(".studio-subtitle-cue").count(), 2);
+  await editor.getByRole("alert").filter({ hasText: "chevauchent" }).waitFor();
+  assert.equal(await editor.locator(".studio-subtitle-cue").count(), 2);
+  assert.deepEqual(await text(), ["Bonjour", "Le monde"]);
+  assert.deepEqual((await lastDraft(page)).captions, originalCues);
   await input.setInputFiles({ name: "vide.srt", mimeType: "text/plain", buffer: Buffer.from("rien ici") });
-  await page.getByRole("alert").filter({ hasText: "illisible" }).waitFor();
+  await editor.getByRole("alert").filter({ hasText: "illisible" }).waitFor();
+  assert.deepEqual(await text(), ["Bonjour", "Le monde"]);
+  assert.deepEqual((await lastDraft(page)).captions, originalCues);
+  assert.deepEqual(translationRequests, []);
   assert.deepEqual(errors, []);
 });

@@ -8,9 +8,11 @@ import { slack } from "./native/tools.js";
 import { searchPublicRepositories } from "./githubsearch.js";
 import { isGithubConnector, repositoryName } from "./clientshared/chatmentions.js";
 import { refusalText } from "./apierrors.js";
+import { registerMcpDiscovery } from "./mcpdiscovery.js";
 
 export function registerConnectorCatalog(api: Hono<any>) {
   registerReader(api);
+  registerMcpDiscovery(api, undefined, refusalText);
   registerGithubApp(api, connectors, oauthRedirectUri());
   api.post("/native/accounts/:id/slack-check", async c => {
     const owner = c.get("user");

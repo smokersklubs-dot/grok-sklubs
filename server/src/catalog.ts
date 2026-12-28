@@ -177,6 +177,61 @@ export const CATALOG: CatalogApp[] = [
     description: "Slack's own tool server: search messages and files, read channels and threads, send messages and manage canvases, as you. No triggers: for routines on new messages, use the built-in Slack app.",
     tokenHelp: "Create an app at api.slack.com/apps (From scratch, in your workspace; it stays an internal app — Slack refuses unlisted distributed apps). Under OAuth & Permissions, add the redirect URL shown below and the User Token Scopes for what the bots may do (e.g. search:read.public, channels:history, chat:write, users:read). Then copy the Client ID and Client Secret from Basic Information → App Credentials into the fields below. Your workspace admin may need to approve the app.",
   },
+  // Official remote MCP services verified in vendor documentation on 2026-12-28. Live account authorization is not qualified.
+  {
+    // https://support.airtable.com/articles/9897799762-using-the-airtable-mcp-server
+    id: "airtable", name: "Airtable", category: "Productivity", url: "https://mcp.airtable.com/mcp", auth: "oauth", oauthClient: "dynamic",
+    description: "Read and organize records in your Airtable bases.",
+    tokenHelp: "Sign in and select only the bases you need. API rate limits and plan limits apply; review and approve changes before execution.",
+  },
+  {
+    // https://supabase.com/docs/guides/ai-tools/mcp
+    id: "supabase", name: "Supabase", category: "Development", url: "https://mcp.supabase.com/mcp?read_only=true&features=database,docs", auth: "oauth", oauthClient: "dynamic",
+    description: "Inspect development databases and documentation in read-only mode.",
+    tokenHelp: "Use your own development organization. For any production project use a separate project-scoped connection; do not share developer credentials with customers.",
+  },
+  {
+    // https://postiz.com/mcp
+    id: "postiz", name: "Postiz", category: "CRM & marketing", url: "https://mcp.postiz.com/mcp-oauth-dynamic", auth: "oauth", oauthClient: "dynamic",
+    description: "Read social channels and analytics, prepare and schedule posts.",
+    tokenHelp: "Choose your own Postiz account. Review and approve publishing, scheduling and paid media generation before execution; your Postiz plan and credits apply.",
+  },
+  {
+    // https://docs.gitlab.com/user/model_context_protocol/mcp_server/
+    id: "gitlab", name: "GitLab", category: "Development", url: "https://gitlab.com/api/v4/mcp", auth: "oauth", oauthClient: "dynamic",
+    description: "Read repositories, issues and merge requests in GitLab.",
+    tokenHelp: "Sign in to GitLab.com. Access depends on your namespace plan and administrator settings. Review and approve changes before execution.",
+  },
+  {
+    // https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/
+    id: "cloudflare-api", name: "Cloudflare API", category: "Development", url: "https://mcp.cloudflare.com/mcp", auth: "token",
+    description: "Inspect your Cloudflare resources through its official API tool server.",
+    tokenHelp: "Create a scoped Cloudflare API token limited to the required account and read permissions. Do not use a global API key. Review and approve resource changes and paid operations before execution.",
+  },
+  {
+    // https://docs.runpod.io/get-started/mcp-servers
+    id: "runpod", name: "RunPod", category: "Development", url: "https://mcp.runpod.io/", auth: "token",
+    description: "Inspect and manage your RunPod compute resources.",
+    tokenHelp: "Use a scoped RunPod API key. Starting or changing compute can incur charges; review and approve before execution. Prefer read-only permissions.",
+  },
+  {
+    // https://www.canva.dev/docs/apps/mcp/access/
+    id: "canva", name: "Canva", category: "Creation", url: "https://api.canva.com/connect/v1/mcp", auth: "oauth", oauthClient: "manual",
+    description: "Search, create and edit designs in your Canva account.",
+    tokenHelp: "Create your own app in the Canva Developer Portal, enable Canva MCP, register the redirect URL below and enter its client ID and secret. Feature availability depends on your Canva plan; approve changes before execution.",
+  },
+  {
+    // https://fal.ai/docs/documentation/setting-up/mcp
+    id: "fal-docs", name: "fal Docs", category: "AI", url: "https://fal.ai/docs/mcp", auth: "none",
+    description: "Search public fal model and API documentation. This connection does not generate media.",
+    tokenHelp: "",
+  },
+  {
+    // https://docs.runpod.io/get-started/mcp-servers
+    id: "runpod-docs", name: "RunPod Docs", category: "Development", url: "https://docs.runpod.io/mcp", auth: "none",
+    description: "Search public RunPod documentation without connecting a compute account.",
+    tokenHelp: "",
+  },
   {
     id: "context7", name: "Context7", category: "Development", url: "https://mcp.context7.com/mcp", auth: "none",
     description: "Up-to-date documentation and code examples for programming libraries.", tokenHelp: "",
@@ -193,6 +248,22 @@ export const CATALOG: CatalogApp[] = [
 
 /** French for the catalogue texts above, keyed by the English text (other languages: server/src/lang/<code>.ts, docs/LANGUES.md). */
 const CATALOG_FR: Record<string, string> = {
+  "Read and organize records in your Airtable bases.": "Lis et organise les enregistrements de tes bases Airtable.",
+  "Sign in and select only the bases you need. API rate limits and plan limits apply; review and approve changes before execution.": "Connecte-toi et sélectionne uniquement les bases nécessaires. Les limites de ton forfait et de l’API s’appliquent ; valide les modifications avant leur exécution.",
+  "Inspect development databases and documentation in read-only mode.": "Consulte les bases de développement et la documentation en lecture seule.",
+  "Use your own development organization. For any production project use a separate project-scoped connection; do not share developer credentials with customers.": "Utilise ta propre organisation de développement. Pour un projet de production, crée une connexion limitée à ce projet ; ne partage pas les accès développeur avec tes clients.",
+  "Read social channels and analytics, prepare and schedule posts.": "Consulte les canaux sociaux et les statistiques, prépare et planifie des publications.",
+  "Choose your own Postiz account. Review and approve publishing, scheduling and paid media generation before execution; your Postiz plan and credits apply.": "Choisis ton propre compte Postiz. Valide la publication, la planification et la génération payante de médias avant exécution ; ton forfait et tes crédits Postiz s’appliquent.",
+  "Read repositories, issues and merge requests in GitLab.": "Consulte les dépôts, tickets et demandes de fusion GitLab.",
+  "Sign in to GitLab.com. Access depends on your namespace plan and administrator settings. Review and approve changes before execution.": "Connecte-toi à GitLab.com. L’accès dépend de ton forfait et des réglages administrateur. Valide les modifications avant leur exécution.",
+  "Inspect your Cloudflare resources through its official API tool server.": "Consulte tes ressources Cloudflare via son serveur d’outils API officiel.",
+  "Create a scoped Cloudflare API token limited to the required account and read permissions. Do not use a global API key. Review and approve resource changes and paid operations before execution.": "Crée un jeton API Cloudflare restreint au compte et aux droits de lecture nécessaires. N’utilise pas de clé API globale. Valide les modifications et opérations payantes avant exécution.",
+  "Inspect and manage your RunPod compute resources.": "Consulte et gère tes ressources de calcul RunPod.",
+  "Use a scoped RunPod API key. Starting or changing compute can incur charges; review and approve before execution. Prefer read-only permissions.": "Utilise une clé API RunPod restreinte. Lancer ou modifier des ressources de calcul peut entraîner des frais ; valide avant exécution. Privilégie la lecture seule.",
+  "Search, create and edit designs in your Canva account.": "Recherche, crée et modifie des designs dans ton compte Canva.",
+  "Create your own app in the Canva Developer Portal, enable Canva MCP, register the redirect URL below and enter its client ID and secret. Feature availability depends on your Canva plan; approve changes before execution.": "Crée ta propre application dans le portail développeur Canva, active Canva MCP, enregistre l’URL de retour ci-dessous et saisis son identifiant et secret client. Les fonctions disponibles dépendent de ton forfait Canva ; valide les modifications avant leur exécution.",
+  "Search public fal model and API documentation. This connection does not generate media.": "Recherche dans la documentation publique des modèles et API fal. Cette connexion ne génère pas de médias.",
+  "Search public RunPod documentation without connecting a compute account.": "Recherche dans la documentation publique RunPod sans connecter de compte de calcul.",
   "Create and inspect editable design files, pages, layers, components and prototypes in Penpot.": "Crée et inspecte des fichiers de design éditables, des pages, des calques, des composants et des prototypes dans Penpot.",
   "Sign in to Penpot, then explicitly connect the selected design file in its MCP menu. Confirm the session, file and page before each change. Code execution can modify the selected file.": "Connecte-toi à Penpot, puis relie explicitement le fichier de design choisi dans son menu MCP. Confirme la session, le fichier et la page avant chaque modification. L’exécution de code peut modifier le fichier sélectionné.",
   "Choose a phone number, read incoming messages, send texts and place calls from your AgentPhone account.": "Choisis un numéro, consulte les messages reçus, envoie des SMS et passe des appels depuis ton compte AgentPhone.",

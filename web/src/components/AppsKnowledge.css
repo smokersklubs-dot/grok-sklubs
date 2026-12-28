@@ -109,3 +109,22 @@
 .app-template-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; overflow-wrap: anywhere; }
 .app-template-done { font-size: 13px; margin: 6px 0; }
 @media (max-width: 480px) { .app-template-grid { grid-template-columns: 1fr; } .app-template-card { flex-wrap: wrap; } }
+
+
+/* One Applications destination: storefront first, existing owned accounts and system overview in a secondary tab. */
+.apps-market-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-block:0 10px; }
+.apps-market-tabs button { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); padding:9px 14px; border-radius:12px; font:inherit; font-weight:650; cursor:pointer; }
+.apps-market-tabs button.is-active { background:var(--accent); color:white; border-color:var(--accent); }
+.apps-market-tabs button span { font-size:12px; font-weight:700; opacity:.85; }
+.apps-market { display:flex; flex-direction:column; gap:14px; }
+.apps-market-head h2 { margin:0 0 4px; font:700 21px/1.3 var(--font-display); color:var(--text); }
+.apps-market-search { padding:12px; background:var(--surface); border:1px solid var(--border); border-radius:14px; }
+.apps-market-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr)); gap:14px; }
+.apps-market-card { padding:16px; background:var(--surface); min-width:0; }
+.apps-market-card > .status-chip { align-self:flex-start; }
+.apps-market-card .app-card-icon { color:white; width:44px; height:44px; font:700 18px/1 var(--font-display); }
+.apps-market-card .app-card-why { flex:1; line-height:1.55; overflow-wrap:anywhere; }
+.apps-market-connections { display:flex; flex-direction:column; gap:5px; }
+.apps-market-account { display:flex; flex-direction:column; gap:4px; }
+.apps-market-account > .btn { flex-wrap:wrap; justify-content:space-between; text-align:start; overflow-wrap:anywhere; }
+@media(max-width:520px){.apps-market-grid{grid-template-columns:1fr}.apps-market-tabs button{flex:1;justify-content:center}.apps-market-card>.btn{align-self:stretch}}

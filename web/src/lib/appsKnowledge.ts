@@ -3,7 +3,7 @@
  * web/scripts/apps-knowledge.test.mjs runs them in Node: reading the server's answers (a wrong shape is a failed read,
  * never an empty page that looks fine), grouping the catalogue and the sources, the access log's words, who reads what.
  */
-import type { AppCatalogEntry, AppEntry, AppsView } from "../../../server/src/apptypes.ts";
+import type { AppCatalogEntry, AppEntry, AppsView, MarketplaceEntry } from "../../../server/src/apptypes.ts";
 import type { KnowledgeHit, KnowledgeKind, KnowledgeSource, KnowledgeSourcePage } from "../../../server/src/knowledgetypes.ts";
 import type { Capability } from "../../../server/src/clientshared/capabilities.ts";
 import { parseCapability } from "./capabilityClient.ts";
@@ -35,7 +35,24 @@ export function parseAppsView(raw: unknown): AppsView | null {
   if (!isObj(raw) || !Array.isArray(raw.apps) || !Array.isArray(raw.catalog)) return null;
   const catalog = raw.catalog.filter(isObj).filter((c) => typeof c.id === "string" && ID.test(c.id) && typeof c.name === "string")
     .map((c): AppCatalogEntry => ({ id: c.id as string, kind: (["native", "catalog", "channel", "telephony"].includes(str(c.kind)) ? c.kind : "catalog") as AppCatalogEntry["kind"], name: c.name as string, category: str(c.category), description: str(c.description), capability: capOf(c.capability, `app:${c.id}`) }));
-  return { apps: raw.apps.map(parseApp).filter((a): a is AppEntry => !!a), catalog };
+  const apps=raw.apps.map(parseApp).filter((a):a is AppEntry=>!!a);
+  // An absent/malformed catalogue is not an empty or connected marketplace. Keep existing account data available.
+  let marketplace:MarketplaceEntry[]|undefined;
+  if(Array.isArray(raw.marketplace)&&raw.marketplace.length>0){
+    const seen=new Set<string>(), methods=["native","oauth","manual_oauth","token","none","instance"];
+    const checked:MarketplaceEntry[]=[];
+    for(const c of raw.marketplace){
+      if(!isObj(c)||typeof c.id!=="string"||!ID.test(c.id)||seen.has(c.id)||typeof c.name!=="string"||!c.name.trim()||
+        !["native","catalog"].includes(str(c.kind))||!methods.includes(str(c.method))||typeof c.category!=="string"||typeof c.description!=="string"||
+        !Array.isArray(c.connectionIds)||c.connectionIds.some(id=>typeof id!=="string"||!apps.some(a=>a.id===id&&(c.kind==="native"?a.kind==="account"&&`native-${a.app}`===c.id:a.kind==="tool"&&a.app===c.id))))break;
+      const capability=capOf(c.capability,`app:${c.id}`);
+      if(capability.state==="available"&&!c.connectionIds.some(id=>apps.some(a=>a.id===id&&a.capability.state==="available")))break;
+      seen.add(c.id);
+      checked.push({id:c.id,name:c.name,category:c.category,description:c.description,kind:c.kind as MarketplaceEntry["kind"],method:c.method as MarketplaceEntry["method"],capability,connectionIds:[...new Set(c.connectionIds as string[])]});
+    }
+    if(checked.length===raw.marketplace.length)marketplace=checked;
+  }
+  return { apps, catalog, marketplace };
 }
 
 /** The catalogue by group: channels and telephony first (they belong to the team), then the built-in apps, then the tools by category. */

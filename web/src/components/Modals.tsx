@@ -549,15 +549,18 @@ function Catalog({ accountId, connectors, prefill, onClose, catalogId }: { accou
     connectorAccountRequest<{ apps: CatalogApp[]; oauthRedirectUri?: string }>(accountId, "GET", "/connectors/catalog").then(
       (r) => {
         if (dead) return;
-        setApps(Array.isArray(r?.apps) ? r.apps : []);
+        const rows=Array.isArray(r?.apps)?r.apps:[];
+        setApps(rows);
         setRedirectUri(r?.oauthRedirectUri ?? "");
+        const selected=rows.find(a=>a.id===catalogId);
+        if(selected)setQ(current=>current||selected.name); // direct card opens its existing form, not a long hidden list
       },
       () => !dead && setFailed(true),
     );
     return () => {
       dead = true;
     };
-  }, [accountId]);
+  }, [accountId,catalogId]);
 
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase();

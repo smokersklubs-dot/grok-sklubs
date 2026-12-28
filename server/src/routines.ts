@@ -36,8 +36,15 @@ function linkedWorkflow():string {
   return workflowTableKnown ? `EXISTS (SELECT 1 FROM workflow_runs w JOIN routines r ON r.id=routine_runs.routine_id
     JOIN bots b ON b.id=r.bot_id WHERE w.routine_run_id=routine_runs.id AND w.owner_id=b.user_id)` : "0";
 }
+const pausedRun = `(EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id
+ WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)
+ OR EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id
+ WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END))`;
+function parkedRun():string {
+ return q.all<{name:string}>("PRAGMA table_info(parked_approvals)").some(c=>c.name==="spend_key")?`EXISTS (SELECT 1 FROM parked_approvals p JOIN approvals a ON a.id=p.approval_id JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND p.spend_key='routine:'||routine_runs.id AND p.parked_at IS NOT NULL AND a.status IN ('pending','allowed','always') AND a.consumed_at IS NULL)`:"0";
+}
 function hasActiveRun(id: string): boolean {
-  return !!q.get(`SELECT 1 FROM routine_runs WHERE routine_id = ? AND status = 'running' AND (at > ? OR ${queuedRun} OR ${linkedWorkflow()})`, id, now() - STALE_RUN_MS);
+  return !!q.get(`SELECT 1 FROM routine_runs WHERE routine_id = ? AND status = 'running' AND (at > ? OR ${queuedRun} OR ${linkedWorkflow()} OR ${pausedRun} OR ${parkedRun()})`, id, now() - STALE_RUN_MS);
 }
 export const isNativeTrigger = (t: string): t is NativeTrigger => (NATIVE_TRIGGERS as readonly string[]).includes(t);
 const APP_NAMES: Record<string, string> = { gmail: "Gmail", gcalendar: "Google Calendar", gdrive: "Google Drive", outlook: "Outlook", slack: "Slack", searchconsole: "Search Console" };
@@ -249,9 +256,13 @@ export const runs = {
     const id = newId("run");
     q.run("INSERT INTO routine_runs (id, routine_id, at) VALUES (?, ?, ?)", id, routineId, now());
     // Keep the newest 30 per routine.
-    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT (status='running' AND ${linkedWorkflow()}) AND NOT EXISTS (SELECT 1 FROM routine_terminal_dispatches d WHERE d.run_id=routine_runs.id AND d.state IN ('pending','claimed')) AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
+    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT (status='running' AND (${linkedWorkflow()} OR ${parkedRun()})) AND NOT EXISTS (SELECT 1 FROM routine_terminal_dispatches d WHERE d.run_id=routine_runs.id AND d.state IN ('pending','claimed')) AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
     q.run("DELETE FROM routine_run_ends WHERE run_id NOT IN (SELECT id FROM routine_runs)");
     return id;
+  },
+  /** Waiting for an approval is non-terminal: no run-ended listener, no success trigger. */
+  waitingForApproval(id:string,note:string,finishWork:()=>void) {
+    q.tx(()=>{q.run("UPDATE routine_runs SET note=? WHERE id=? AND status='running'",note.slice(0,300),id);finishWork();});
   },
   /** `leftToOwner`: the run is over and only its owner decides what comes next (a restart cut it off in the middle of an action). */
   finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void, o: { leftToOwner?: boolean; onlyRunning?: boolean; durableAutomation?: {causedByTrigger:boolean} } = {}) {

@@ -75,6 +75,11 @@ function callerFor(user: UserRecord, grant: Grant, bot: BotRecord, scopes: BotAp
   return {
     user,
     bot,
+    team: true,
+    liveScopes: () => {
+      const live = current(user.id);
+      return live?.id === grant.id ? botScopes(view(live).scopes) : null;
+    },
     key: {
       userId: user.id,
       botId: bot.id,
