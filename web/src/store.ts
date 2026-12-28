@@ -1,4 +1,5 @@
 import { readPrefs, writePrefs } from "./lib/chatPrefs";
+import type { VideoMediaSeed } from "./lib/videoMediaHandoff";
 import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } from "./lib/accountIntegrations";
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
@@ -21,7 +22,7 @@ export type Theme = "system" | "light" | "dark";
 export { applyTheme, forceDarkTheme } from "./lib/theme";
 export type ModalState =
   | null
-  | { kind: "videoStudio" }
+  | { kind: "videoStudio"; seed?: VideoMediaSeed }
   | { kind: "designStudio" }
   | { kind: "createBot" }
   | { kind: "createRoom" }

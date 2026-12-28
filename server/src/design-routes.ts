@@ -133,7 +133,7 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
   });
 
   // Prepare the selected *saved* PNG in the owner's existing library. No draft or publication is made here.
-  api.post("/design/docs/:id/social-media", async (c) => {
+  const savedMedia = async (c:Context<E>, destination:"social"|"video") => {
     const owner=user(c).id, id=c.req.param("id"), b=await body(c), d=designs.get(owner,id);
     if(!d)return err(c,404,"design.err.missing");
     if(b.expected!==d.version)return err(c,409,"design.err.conflict");
@@ -148,14 +148,18 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
       const latest=bots.owned(owner,bot.id);if(!latest||latest.hidden||latest.kind!=="agent")return err(c,404,"design.err.bot");
       const hash=createHash("sha256").update(out.bytes).digest("hex");
       // A repeated handoff reuses precisely the same snapshot. Never overwrite another library item.
-      const rel=`designs/${slugOf(d.title).slice(0,30)||"design"}-v${d.version}-p${page+1}-${hash}.png`;
+      const folder=destination==="video"?"uploads":"designs";
+      const rel=`${folder}/${slugOf(d.title).slice(0,30)||"design"}-v${d.version}-p${page+1}-${hash}.png`;
       try {storeExactBytes(bot.id,rel,out.bytes);} catch(e) {
         if((e as NodeJS.ErrnoException).code!=="EEXIST"||!readLibraryFile(bot.id,rel).equals(out.bytes))throw e;
       }
+      if(destination==="video")return c.json({media:{botId:bot.id,path:rel,title:d.title,mime:out.mime,bytes:out.bytes.length,sha256:hash}});
       const m=addLibraryMedia(owner,bot.id,rel,true);
       return c.json({media:{id:m.id,name:m.name,mime:m.mime,kind:m.kind,bytes:m.bytes,source:m.source,url:social.mediaUrl(m)}});
     } catch {return err(c,500,"design.err.export");}
-  });
+  };
+  api.post("/design/docs/:id/social-media",c=>savedMedia(c,"social"));
+  api.post("/design/docs/:id/video-media",c=>savedMedia(c,"video"));
 
   api.get("/design/docs/:id/proposals", (c) => (designs.get(user(c).id, c.req.param("id")) ? c.json({ proposals: proposals.list(user(c).id, c.req.param("id")).map((p) => withPreview(user(c).id, p)) }) : err(c, 404, "design.err.missing")));
   api.post("/design/docs/:id/assist", (c) => guard(c, async () => {

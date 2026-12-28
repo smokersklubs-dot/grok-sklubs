@@ -27,10 +27,11 @@ export async function openSocialHandoff(project: ProjectHandoff) {
 export function pendingSocialMedia(){return mediaSeed?.ownerId===owner()?mediaSeed:null;}
 export function consumeSocialMedia(seed:MediaSeed){if(mediaSeed!==seed||seed.ownerId!==owner())return null;mediaSeed=null;return seed;}
 /** Resolve a real owner-scoped library media receipt before opening the unsaved composer. Saving remains explicit. */
-export async function openSocialMedia(path:string,body:unknown,title:string,account:string){
- if(owner()!==account)return "obsolete";
+export async function openSocialMedia(path:string,body:unknown,title:string,account:string,stillCurrent:()=>boolean=()=>true){
+ const launch=useStore.getState();
+ if(owner()!==account||!stillCurrent())return "obsolete";
  const {media}=await api<{media:MediaRow}>("POST",path,body,undefined,account);
- if(owner()!==account)return "obsolete";
+ const latest=useStore.getState();if(owner()!==account||latest.view!==launch.view||latest.modal!==launch.modal||latest.artifact?.token!==launch.artifact?.token||!stillCurrent())return "obsolete";
  if(!media||media.source!=="library"||!media.id||!media.url||!(media.kind==="image"||media.kind==="video")||!media.bytes||media.bytes<1)return "unavailable";
  inbox.clear();mediaSeed={ownerId:account,media:{...media,alt:""},title};
  useStore.getState().setView("social");

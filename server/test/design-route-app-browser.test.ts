@@ -1,6 +1,6 @@
 /** Actual App entry + real design HTTP/SQLite in a private local Vite browser, not a component gallery. */
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync} from 'node:fs';
+import {mkdtempSync,readFileSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -8,12 +8,13 @@ import {test} from 'node:test';
 import {chromiumMissing,mustRun} from './require-env.js';
 const dir=mkdtempSync(join(tmpdir(),'ollobu-design-route-app-'));
 process.env.DATA_DIR=dir;process.env.DB_PATH=join(dir,'test.sqlite');process.env.SESSION_SECRET='design-route-app-fixture-secret-only';process.env.NO_SCHEDULER='1';process.env.SHELL_ENABLED='0';process.env.EMAIL_VERIFICATION='0';
-const missing=chromiumMissing();
-test('Design canonical and legacy links: real App, native gallery/editor, save/reload/download, other account, legacy library', {skip:mustRun('browser',missing),timeout:120_000},async()=>{
+const executable=process.env.SKLUBOT_CHROMIUM_EXECUTABLE;
+const missing=executable?(existsSync(executable)?false:"Configured Chromium executable missing"):chromiumMissing();
+test('Design canonical and legacy links: real App, native gallery/editor, save/reload/download, other account, legacy library', {skip:mustRun('browser',missing),timeout:180_000},async()=>{
  const {createServer}=await import('vite');const {chromium}=await import('playwright');
- const {api}=await import('../src/routes.js');const {users}=await import('../src/store.js');const {createSession,SESSION_COOKIE}=await import('../src/auth.js');
+ const {api}=await import('../src/routes.js');const {users,bots}=await import('../src/store.js');const {createSession,SESSION_COOKIE}=await import('../src/auth.js');
  const a=users.create('design-route-a@example.invalid','Design A','unused-hash','fr');const b=users.create('design-route-b@example.invalid','Design B','unused-hash','fr');
- const ta=createSession(a.id).token,tb=createSession(b.id).token;
+ const ta=createSession(a.id).token,tb=createSession(b.id).token;const botA=bots.create(a.id,{name:'Studio fixture A'});
  const {createDesign,listDesigns}=await import('../src/graphicdocs.js');const {createDoc}=await import('../src/clientshared/graphicdoc.js');
  const old=createDesign(a.id,{title:'Graphic original exact',doc:createDoc(800,600,'#ffffff')});
  createDesign(a.id,{title:'Graphic other',doc:createDoc(1080,1080,'#eeeeee')});
@@ -21,34 +22,46 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
  const r=await api.request('/design/docs',{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${ta}`,'content-type':'application/json'},body:JSON.stringify({title:'Route fixture A',studio:'graphic',systemId:'sklubot',doc})});
  assert.equal(r.status,200);const id=(await r.json()).design.id as string;
  const vite=await createServer({root:fileURLToPath(new URL('../../web/',import.meta.url)),logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false}});await vite.listen();
- const base=vite.resolvedUrls!.local[0];const browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
+ const base=vite.resolvedUrls!.local[0];const browser=await chromium.launch({headless:true,...(executable?{executablePath:executable}:{}),args:['--disable-dev-shm-usage']});
  const setup=async(token:string)=>{
   const ctx=await browser.newContext({locale:'fr-FR',viewport:{width:1440,height:1000},acceptDownloads:true});
   await ctx.route('**/*',async rr=>{
    const u=new URL(rr.request().url());if(u.origin!==new URL(base).origin)return rr.abort();
    if(!u.pathname.startsWith('/api/'))return rr.continue();
    if(u.pathname==='/api/events')return rr.fulfill({contentType:'text/event-stream',body:''});
-   const q=rr.request(), headers={...await q.allHeaders(),cookie:`${SESSION_COOKIE}=${token}`};
-   const ans=await api.request(u.pathname.replace(/^\/api/,'')+u.search,{method:q.method(),headers,...(q.postDataBuffer()?{body:new Uint8Array(q.postDataBuffer()!)}:{})});
-   return rr.fulfill({status:ans.status,headers:Object.fromEntries(ans.headers),body:Buffer.from(await ans.arrayBuffer())});
+   const q=rr.request(), headers={...await q.allHeaders(),host:u.host,cookie:`${SESSION_COOKIE}=${token}`};
+   const ans=await api.request(u.origin+u.pathname.replace(/^\/api/,'')+u.search,{method:q.method(),headers,...(q.postDataBuffer()?{body:new Uint8Array(q.postDataBuffer()!)}:{})});
+   const bytes=Buffer.from(await ans.arrayBuffer());if(q.method()!=="GET" && u.pathname.includes("/design/"))console.log("fixture",q.method(),u.pathname,ans.status,bytes.toString("utf8").slice(0,200));return rr.fulfill({status:ans.status,headers:Object.fromEntries(ans.headers),body:bytes});
   });
   return ctx;
  };
  try {
-  const ctx=await setup(ta);const p=await ctx.newPage();
+  const ctx=await setup(ta);const p=await ctx.newPage();const pageErrors:string[]=[];p.on('pageerror',e=>pageErrors.push(e.message));
   await p.goto(base+'?studio=design'); await p.locator('.ds-native-shell .ds-studio').first().waitFor();
   assert.equal(await p.locator('.ds-native-shell .ds-studio').count(),8);assert.match(p.url(),/\?view=design$/);assert.equal(await p.locator('.ds-modal').count(),0);
   await p.locator('.ds-doc-open').filter({hasText:'Route fixture A'}).click();await p.locator('#ds-title').waitFor();
   assert.equal(new URL(p.url()).searchParams.get('design'),id);await p.locator('#ds-title').fill('Route persisted');
-  await p.locator('[data-dest="home"]').click({trial:true}); // real navigation affordance, without losing the draft
-  p.once('dialog',d=>void d.dismiss());await p.locator('[data-dest="home"]').click();
+  await p.locator('.ds-native-shell .ds-tool').filter({hasText:'Rectangle'}).click();await p.locator('.ds-native-shell .ds-tool').filter({hasText:'Texte'}).click();assert.equal(await p.locator('.ds-native-shell .ds-layers li').count(),2);
+  await p.locator('.fin-dest-row[data-dest="home"]').click({trial:true}); // real navigation affordance, without losing the draft
+  p.once('dialog',d=>void d.dismiss());await p.locator('.fin-dest-row[data-dest="home"]').click();
   assert.equal(await p.locator('#ds-title').inputValue(),'Route persisted');
   await p.locator('.ds-topbar-actions button').filter({hasText:/Enregistrer|Save/}).click();
-  await p.locator('.ds-topbar-meta').getByText("v2",{exact:true}).waitFor();
-  await p.reload();await p.locator('#ds-title').waitFor();assert.equal(await p.locator('#ds-title').inputValue(),'Route persisted');assert.equal(new URL(p.url()).searchParams.get('design'),id);
+  await p.locator('.ds-topbar-meta').getByText("v2",{exact:true}).waitFor({timeout:8000}).catch(async e=>{console.log('editor meta',await p.locator('.ds-topbar-meta').innerText(),'editor alert',await p.locator('[role=alert]').allTextContents());throw e;});
+  await p.reload();await p.locator('#ds-title').waitFor();assert.equal(await p.locator('#ds-title').inputValue(),'Route persisted');assert.equal(new URL(p.url()).searchParams.get('design'),id);assert.equal(await p.locator('.ds-native-shell .ds-layers li').count(),2);
   await p.locator('.ds-tab').filter({hasText:/Export/}).click();
   const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('.ds-exports button').filter({hasText:/^PNG$/}).click()]);
   assert.equal(readFileSync((await dl.path())!).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  await p.getByRole('button',{name:'Utiliser dans Studio Vidéo'}).click();await p.locator('[data-testid="design-video-seed"]').waitFor();
+  assert.match(await p.locator('[data-testid="design-video-seed"]').innerText(),/Route persisted/);
+  assert.equal(await p.locator('.xfield-video-modal select').first().isDisabled(),true);
+  assert.equal(await p.locator('.xfield-video-modal .studio-form input').first().inputValue(),'Route persisted');
+  // Closing before Create must leave the saved design and existing Video projects untouched.
+  await p.keyboard.press('Escape');await p.locator('.xfield-video-modal').waitFor({state:'detached'});
+  assert.equal(await p.locator('#ds-title').inputValue(),'Route persisted');
+  const socialLabel=p.locator('.ds-exports').locator('..').getByRole('button',{name:/PNG/}).last();await socialLabel.click();await p.locator('.sx-composer').waitFor();
+  await p.locator('.sx-composer img[src*="/api/social/"]').first().waitFor();
+  p.once('dialog',d=>void d.accept());await p.locator('.sx-composer button[aria-label]').first().click();await p.locator('.sx-composer').waitFor({state:'detached'});
+  await p.locator('.fin-dest-row[data-tool=design]').click();await p.locator('.ds-doc-open').filter({hasText:'Route persisted'}).click();await p.locator('#ds-title').waitFor();
   await p.locator('.ds-topbar > button').first().click();await p.locator('#ds-previous-h').waitFor();
   await p.locator('.ds-doc-open').filter({hasText:'Graphic original exact'}).click();await p.locator('.ds-modal canvas').first().waitFor();
   assert.equal(await p.locator('.ds-modal .ds-title').inputValue(),'Graphic original exact');assert.equal(new URL(p.url()).searchParams.get('design'),old.id);
@@ -59,7 +72,10 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
   await p.locator('.ds-dialog input[type=text],.ds-dialog input:not([type])').first().fill('Advanced from common chooser');
   await p.locator('.ds-dialog button').filter({hasText:'Créer avec calques avancés'}).click();await p.locator('.ds-modal canvas').first().waitFor();
   assert.equal(await p.locator('.ds-modal .ds-title').inputValue(),'Advanced from common chooser');assert.equal(listDesigns(a.id).length,3);
-  await ctx.close();
+  const advanced=listDesigns(a.id).find(x=>x.title==='Advanced from common chooser')!;await p.locator('.ds-modal .ds-tool[aria-label=Rectangle]').click();await p.locator('.ds-modal .ds-tool[aria-label=Texte]').click();
+  await p.waitForTimeout(2000);await p.locator('.ds-modal .ds-chip.ok').waitFor({timeout:15000});assert.equal(listDesigns(a.id).find(x=>x.id===advanced.id)?.layers,2);
+  await p.reload();await p.locator('.ds-modal canvas').first().waitFor();assert.equal(await p.locator('.ds-modal .ds-layers li').count(),2);
+  assert.deepEqual(pageErrors,[]);await ctx.close();
   const other=await setup(tb);const q=await other.newPage();await q.goto(base+'?view=design&design='+id);
   await q.locator('.ds-native-shell [role=alert]').waitFor();assert.equal(await q.locator('#ds-title').count(),0);
   await q.locator('.ds-loading button').click();await q.locator('.ds-native-shell .ds-studio').first().waitFor();assert.equal(await q.locator('.ds-doc-open').count(),0);

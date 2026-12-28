@@ -5,10 +5,11 @@ import { studioCollection } from "./studiocollection.js";
 import { ownerId } from "./googlelogin.js";
 import { composeSchema, scoreStory, videoScore } from "./studioscore.js";
 import { editSheet } from "./studioeditsheet.js";
-import { randomUUID } from "node:crypto";
+import { randomUUID,createHash } from "node:crypto";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { Hono } from "hono";
-import { attachmentAt } from "./computer.js";
+import { attachmentAt,readLibraryFile } from "./computer.js";
+import { SOCIAL_LOCAL_MEDIA_MAX } from "./social-local-policy.js";
 import { config } from "./config.js";
 import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
@@ -397,6 +398,12 @@ export function registerVideoStudio(api: Hono<any>) {
         { error: "Vérifie les médias et les repères. Le montage accepte 60 plans, 48 clips et 5 minutes." },
         400,
       );
+    // A Design snapshot is optional, but when supplied its verified bytes must still be the selected input.
+    if(b.designSeed!==undefined){
+      const seed=b.designSeed,hash=seed?.sha256,source=seed?.path;
+      if(typeof hash!=="string"||!/^[a-f0-9]{64}$/.test(hash)||typeof source!=="string"||!/^uploads\/[a-z0-9-]+-v[1-9][0-9]*-p[1-9][0-9]*-[a-f0-9]{64}\.png$/.test(source)||!source.endsWith(`-${hash}.png`)||!story.scenes.some(s=>s.media===source))return c.json({error:refusalText(c,"Invalid project.")},400);
+      try{const item=attachmentAt(bot.id,source);if(!item||item.size<1||item.size>SOCIAL_LOCAL_MEDIA_MAX||createHash("sha256").update(readLibraryFile(bot.id,source)).digest("hex")!==hash)return c.json({error:refusalText(c,"Another version was saved. Reopen the edit.")},409);}catch{return c.json({error:refusalText(c,"Another version was saved. Reopen the edit.")},409);}
+    }
     // The plan and its approval are changed by the plan route and the bot's plan tool only: a save keeps the stored one.
     const storedPlan = prior ? storedStory(bot.id, path)?.plan : undefined;
     if (storedPlan) story.plan = storedPlan; else delete story.plan;
