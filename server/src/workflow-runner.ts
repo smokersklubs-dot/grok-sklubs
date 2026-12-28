@@ -31,6 +31,7 @@ import { WORKFLOW_RUN_PRUNE_SQL } from "./workflow-run-retention.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 import { FILE_IMPORT_LIMITS,parseFileImportOp,readFileImport } from "./workflow-file-import.js";
 import { parseConnectorWriteOp,preflightConnectorWrite,prepareConnectorWrite } from "./workflow-connector-write.js";
+import { parseArtifactRecordOperation, preflightArtifactRecord, localRecordGate, runArtifactRecord } from "./workflow-artifact-record.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -122,6 +123,10 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
         reads++;if(n.config?.onError==="continue")fail("Ce bloc d'écriture ne peut pas ignorer une erreur.");
         try{parseConnectorWriteOp(op);}catch(e){fail(`Le bloc « ${n.label} » : ${(e as Error).message}`);}
       }
+      else if (op!.kind === "artifact_record") {
+        try { const record=parseArtifactRecordOperation(op); if(record.mode==="upsert"&&n.config?.onError==="continue")fail("Une écriture locale ne peut pas ignorer son erreur."); }
+        catch(e){fail(`Le bloc « ${n.label} » : ${(e as Error).message}`);}
+      }
       else if (op!.kind === "subworkflow") { if (typeof op!.draftId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(op!.draftId) || Object.keys(op!).some((k) => k !== "kind" && k !== "draftId")) fail(`Le bloc « ${n.label} » : choisis le workflow à réutiliser.`); }
       else if (op!.kind === "join") { try { parseJoinOperation(op, draft.edges.filter(e=>e.target===n.id).map(e=>e.source)); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); } }
       else if (!LOCAL_OPS.includes(String(op!.kind))) fail(`Le bloc « ${n.label} » a une opération inconnue.`);
@@ -149,6 +154,7 @@ export function checkRunnableFor(draft: WorkflowDraft, ownerId: string) {
   const plan = checkRunnable(draft);
   for (const n of draft.nodes) {
     const op = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
+    if(op?.kind==="artifact_record") { const record=parseArtifactRecordOperation(op); if(record.mode==="upsert"&&has(n.config,"pinned"))fail("Supprime l’échantillon avant une écriture locale réelle."); preflightArtifactRecord(ownerId,record);continue; }
     if (op?.kind === "subworkflow") { subworkflowOf(draft, ownerId, op, n.label); continue; }
     if(op?.kind==="file_import"){readFileImport(ownerId,op);continue;}
     if(op?.kind==="connector_write"){if(has(n.config,"pinned"))fail("Supprime l’échantillon épinglé avant une vraie écriture de connecteur.");preflightConnectorWrite(ownerId,parseConnectorWriteOp(op));continue;}
@@ -362,6 +368,15 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
     // Belt-and-braces at the dispatch boundary: no test-mode request can reach HTTP or connector execution.
     if (opts.source === "test" && ["http","connector_read"].includes(String(op.kind))) throw new MissingTestSample("Épingle un échantillon de réponse dans les paramètres du bloc pour le tester sans envoi.");
     if (op.kind === "file_import") { single(); const value=readFileImport(ownerId,op);step.read=true;return value; }
+    if(op.kind==="artifact_record") {
+      if(opts.source==="test")throw new MissingTestSample("Épingle un résultat fictif pour tester sans accès aux données locales.");
+      const record=parseArtifactRecordOperation(op);
+      if(record.mode==="upsert"&&opts.source!=="manual"&&!localRecordGate(ctx.draft,node.id,ctx.byId))fail("La routine doit faire valider cette écriture locale juste avant par le propriétaire.");
+      if(++ctx.calls.n>RUN_LIMITS.calls||signal.aborted)fail("Limite ou arrêt du workflow atteint.");
+      const out=runArtifactRecord(ownerId,record,single());
+      step.read=record.mode==="get";
+      return out;
+    }
     if (op.kind === "http") {
       const each = node.config!.each as { max?: number } | undefined;
       if (each) {

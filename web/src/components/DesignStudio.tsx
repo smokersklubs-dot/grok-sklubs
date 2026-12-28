@@ -73,7 +73,7 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
   const canLeave=()=>!sync.dirty || window.confirm(t("design.leave.confirm"));
   useEffect(()=>initialId&&account?registerDesignLeave(account,sync.currentId||initialId,()=>!sync.dirty||window.confirm(t("design.leave.confirm"))):undefined,[account,initialId,sync.currentId,sync.dirty,t]);
   useEffect(()=>{if(!initialId||!sync.dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};window.addEventListener("beforeunload",warn);return ()=>window.removeEventListener("beforeunload",warn);},[initialId,sync.dirty]);
-  useEffect(()=>{if(initialId&&sync.currentId&&sync.initialReady){ const url=new URL(location.href);url.search=designSearch(sync.currentId);history.replaceState(history.state,"",url);}},[initialId,sync.currentId,sync.initialReady]);
+  useEffect(()=>{if(initialId&&sync.currentId&&sync.initialReady){ const url=new URL(location.href);url.search=designSearch(sync.currentId);window.history.replaceState(window.history.state,"",url);}},[initialId,sync.currentId,sync.initialReady]);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
   const info = sync.list.find((d) => d.id === sync.currentId);

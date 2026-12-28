@@ -5,7 +5,7 @@ import { audit, bots, pages, randomToken, type BotRecord, type PageRecord, type 
 import { jsonTooDeep, RateWindow, readBodyWithinLimit } from "./hardening.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
-import { countExportSecretMatches } from "./shared-secrets.js";
+import { checkArtifactDataContent as checkContent, serializeArtifactData as serialize } from "./artifacts/data-validation.js";
 import { pageVersions } from "./pagefiles.js";
 import { publishPage, pathOf } from "./agent/pagetools.js";
 import { parseReactProject, REACT_PROJECT_FILE, ReactArtifactError } from "./reactartifact-compiler.js";
@@ -61,16 +61,6 @@ function dataAccess(c: Context) {
   }
   return a;
 }
-
-function checkContent(value: unknown) {
-  if (countExportSecretMatches(value)) fail(400, "Potential secret detected. Remove it before saving.");
-}
-
-const protectedFields = new Set([
-  "prototype", "proto", "constructor", "password", "passwd", "pwd", "passcode", "secret",
-  "clientsecret", "apikey", "accesskey", "secretkey", "token", "authtoken", "accesstoken",
-  "refreshtoken", "sessiontoken", "authorization", "cookie", "privatekey", "bearertoken",
-]);
 
 function snapshot(page: PageRecord) {
   const version = pageVersions.list(page.botId, page.path)[0]?.id;
@@ -136,31 +126,11 @@ function committed(change: (done: (c: ArtifactDataChange) => void) => Response):
   return res;
 }
 
-/** JSON for storage: no protected field name, no unsafe number, no secret-looking text (same rules as values). */
-function serialize(value: unknown): string {
-  checkContent(value);
-  try {
-    return JSON.stringify(value, (key, v) => {
-      if (protectedFields.has(key.replace(/[_ -]/g, "").toLowerCase()) ||
-        (typeof v === "number" && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))))) throw new Error();
-      return v;
-    });
-  } catch { return fail(400, "Invalid data or sensitive field."); }
-}
-
 async function changeValue(c: Context, scope: Scope) {
   const { value, revision } = await input(c, 96 * 1024);
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || value === undefined)
     return fail(400, "A value and revision are required.");
-  checkContent(value);
-  let payload: string;
-  try {
-    payload = JSON.stringify(value, (key, v) => {
-      if (protectedFields.has(key.replace(/[_ -]/g, "").toLowerCase()) ||
-        (typeof v === "number" && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))))) throw new Error();
-      return v;
-    });
-  } catch { return fail(400, "Invalid data or sensitive field."); }
+  const payload = serialize(value);
   return committed(done => {
     const a = dataAccess(c);
     if (scope === "shared" && !canContribute(a.role)) return fail(403, "Shared data is read-only.");
