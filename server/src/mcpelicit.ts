@@ -5,6 +5,7 @@ import type { ElicitCard, ElicitField } from "./elicittypes.js";
 import { tr } from "./i18n.js";
 import { pushLater } from "./push.js";
 import { audit, bots, newId, rows, users, type BotRecord, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Platform item 5 — MCP elicitation: a connected app (MCP server) asks the OWNER a question in the middle of one of its
@@ -160,7 +161,7 @@ export function registerElicitationRoutes(api: Hono<any>) {
     const b = await c.req.json().catch(() => ({})) as { action?: unknown; content?: unknown };
     if (b.action === "decline") { settle(id, { action: "decline" }, "declined"); return c.json({ ok: true }); }
     if (b.action === "cancel") { settle(id, { action: "cancel" }, "cancelled"); return c.json({ ok: true }); }
-    if (b.action !== "accept") return c.json({ error: "action must be accept, decline or cancel." }, 400);
+    if (b.action !== "accept") return c.json({ error: refusalText(c, "action must be accept, decline or cancel.") }, 400);
     if (p.sensitive) return c.json({ error: tr(user.locale, "This app asks for a password or a secret: Sklubot does not send that. Refuse, then sign in to the app in Settings → Apps.") }, 400);
     const checked = checkContent(p.fields, b.content);
     if (!checked.ok) return c.json({ error: tr(user.locale, "Check the field « {field} ».", { field: p.fields.find((f) => f.name === checked.field)?.title ?? checked.field }), field: checked.field }, 400);

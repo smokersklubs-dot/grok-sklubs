@@ -8,7 +8,8 @@ import { PRIVATE_COMPANION_WORKSPACE, HISTORY_TURNS, OrchestratorError, orchestr
 import { isOperator, ownerAccountId } from "./hosted.js";
 import { qwenBudgetContext } from "./qwen-models.js";
 import { localize } from "./lang/index.js";
-import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
+import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type Block, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
+import { parseToolCalls, toolBrief, ToolCallStreamFilter, TOOL_CLOSE, TOOL_OPEN } from "./qwen-tools.js";
 
 /**
  * « Qwen (serveur privé) »: the owner's self-hosted Qwen (service qwen4-pilote: llama.cpp + the "sklubot-qwen-gateway"
@@ -26,10 +27,11 @@ import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type 
  * - Cost: 0 per message (usage line "reported" at 0 $); the public price of the same model is kept as the equivalent
  *   cost (equivcost.ts).
  * - What the gateway accepts (gateway/server.py): only system/user/assistant messages with text content, `max_tokens`
- *   ≤ its MAX_TOKENS (32768), `stream`, and `chat_template_kwargs.enable_thinking`; no tools, no images, one request at a
- *   time (429 otherwise). The engine serves each model at its full trained context (compose.coolify.yaml global
- *   `--ctx-size 262144` + KV cache q8_0, preset 1048576 for the 35B in engine-models.ini). So a bot that thinks with
- *   Qwen answers in text only: its tools are not offered to the model, and the history is cut to the model's window.
+ *   ≤ its MAX_TOKENS (32768), `stream`, and `chat_template_kwargs.enable_thinking`; no native tools, no images, one
+ *   request at a time (429 otherwise). The engine serves each model at its full trained context (compose.coolify.yaml
+ *   global `--ctx-size 262144` + KV cache q8_0, preset 1048576 for the 35B in engine-models.ini). Tools therefore
+ *   travel as text (qwen-tools.ts): declared in the system prompt, called with `<tool_call>` blocks, answered with
+ *   `<tool_response>` messages, and judged/run by the usual agent loop. The history is cut to the model's window.
  * - Never a dead end: a gateway that does not answer fails the call at once (not retried on the same model), and the
  *   turn goes on with the usual backup models (agent/reliability.ts modelChain). A busy gateway is retried (429).
  * - Through the central intelligence (D02, SKLUBOT AI OS): when CONTABO_ORCHESTRATOR_HOST is set (with
@@ -222,15 +224,25 @@ export async function qwenModelChoices(userId: string, locale: string) {
 type Wire = { role: "system" | "user" | "assistant"; content: string };
 const clipText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max)}\n[…]`);
 
-/** A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user. */
-export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number, methodBrief = ""): Wire[] {
+/**
+ * A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user.
+ * Tool calls and results keep the text protocol the model was taught (qwen-tools.ts): an assistant `<tool_call>`
+ * block, then a user `<tool_response>` naming the tool. `tools` is the declaration block for this call; when the
+ * turn has tools but no declaration fits the budget, the model is told it has none rather than offered broken ones.
+ */
+export function toGatewayMessages(system: string, messages: ChatMessage[], hasTools: boolean, budgetChars: number, methodBrief = "", tools = ""): Wire[] {
+  const names = new Map<string, string>();
+  for (const m of messages) for (const b of m.content) if (b.type === "tool_use") names.set(b.id, b.name);
   const flat = messages.map((m) => ({
     role: m.role,
     content: m.content.map((b) => {
       if (b.type === "text") return b.text;
       if (b.type === "image") return "[image not sent: this model does not read images]";
-      if (b.type === "tool_use") return `[tool ${b.name} used]`;
-      if (b.type === "tool_result") return `[tool result]\n${clipText(b.content.map((c) => (c.type === "text" ? c.text : "[image]")).join("\n"), 2000)}`;
+      if (b.type === "tool_use") return `${TOOL_OPEN}\n${JSON.stringify({ name: b.name, arguments: b.input })}\n${TOOL_CLOSE}`;
+      if (b.type === "tool_result") {
+        const body = clipText(b.content.map((c) => (c.type === "text" ? c.text : "[image]")).join("\n"), 8000);
+        return `<tool_response>\n${names.get(b.toolUseId) ?? "tool"}${b.isError ? " (error)" : ""}: ${body}\n</tool_response>`;
+      }
       return "";
     }).filter(Boolean).join("\n\n").trim(),
   })).filter((m) => m.content);
@@ -242,13 +254,16 @@ export function toGatewayMessages(system: string, messages: ChatMessage[], hasTo
   }
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
-  const note = hasTools ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
-  const limit = Math.max(500, Math.floor(budgetChars / 3));
+  // The tool declaration is reserved whole or not at all: a clipped catalog would teach the model broken calls.
+  // It may take up to 70 % of the budget (the newest history, tool results first, keeps the rest).
+  const declared = hasTools && tools && tools.length <= budgetChars * 0.7 ? tools : "";
+  const note = hasTools && !declared ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
+  const limit = Math.max(500, Math.floor(budgetChars / 3), declared.length + 2000);
   // Work methods normally live at the end of the prompt. Reserve space before trimming it for the CPU gateway.
   const text = textMethodBrief(methodBrief);
   const brief = text && text.length <= limit / 2 ? "\n\n" + text : "";
   const prefix = brief ? system.replace(methodBrief, "") : system;
-  const sys = clipText(prefix, limit - brief.length) + brief + note;
+  const sys = clipText(prefix, Math.max(500, limit - brief.length - declared.length)) + brief + declared + note;
   // The newest turns first, within the budget (the model's full trained window, see qwen-models.ts).
   let room = Math.max(1000, budgetChars - sys.length);
   const kept: Wire[] = [];
@@ -276,6 +291,31 @@ function providerError(err: unknown, signal: AbortSignal): unknown {
   }
 }
 
+/**
+ * One answer's text path, shared by the direct gateway and the orchestrator: with tools on offer the stream is
+ * filtered so `<tool_call>` blocks never reach the chat row, and the finished answer is split into text +
+ * ToolUseBlocks for the agent loop (qwen-tools.ts). Without tools the text streams and returns exactly as before.
+ */
+function answerStream(req: TurnRequest) {
+  const filter = req.tools.length ? new ToolCallStreamFilter() : null;
+  return {
+    push(delta: string) {
+      const safe = filter ? filter.push(delta) : delta;
+      if (safe) req.onText?.(safe);
+    },
+    finish(answer: string, truncated: boolean): { content: Block[]; stopReason: TurnResult["stopReason"] } {
+      if (!filter) return { content: answer ? [{ type: "text", text: answer }] : [], stopReason: truncated ? "max_tokens" : "end" };
+      const { text, calls, sawBlock } = parseToolCalls(answer);
+      for (const c of calls) { req.onToolStart?.(c.id, c.name); req.onToolInput?.(JSON.stringify(c.input).length); }
+      // Withheld text that turned out not to be a call is shown after all; a cut-off block never is.
+      if (!calls.length && !truncated && filter.held) req.onText?.(filter.held);
+      const shown = !calls.length && truncated && sawBlock ? answer.slice(0, answer.indexOf(TOOL_OPEN)).replace(/\s+$/, "") : text;
+      const content: Block[] = [...(shown ? [{ type: "text", text: shown } as Block] : []), ...calls];
+      return { content, stopReason: truncated ? "max_tokens" : calls.length ? "tool_use" : "end" };
+    },
+  };
+}
+
 export class QwenPrivateProvider implements LlmProvider {
   readonly id = QWEN_PRIVATE_ID;
   readonly models = [...QWEN_MODEL_IDS];
@@ -299,7 +339,7 @@ export class QwenPrivateProvider implements LlmProvider {
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
     // The window is the chosen model's own trained maximum, never another model's.
     const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
-    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
+    const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief, toolBrief(req.tools, req.messages));
     // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
     if (req.probe) {
       try { await pilotModel(c.config, 8000); } catch (err) { throw providerError(err, new AbortController().signal); }
@@ -309,9 +349,10 @@ export class QwenPrivateProvider implements LlmProvider {
     const own = new AbortController();
     const signal = req.signal ? AbortSignal.any([req.signal, own.signal]) : own.signal;
     const started = performance.now();
+    const stream = answerStream(req);
     try {
       const sum = await streamCompletion(c.config, messages, { thinking, maxTokens, model }, (e) => {
-        if (e.type === "answer") req.onText?.(e.text);
+        if (e.type === "answer") stream.push(e.text);
         else if (e.type === "thinking") req.onReasoning?.(e.text);
       }, signal, () => req.onActivity?.());
       note("ready");
@@ -325,8 +366,7 @@ export class QwenPrivateProvider implements LlmProvider {
       const total = sum.answer.length + sum.reasoningChars;
       const reasoningTokens = total ? Math.round(outputTokens * (sum.reasoningChars / total)) : 0;
       return {
-        content: sum.answer ? [{ type: "text", text: sum.answer }] : [],
-        stopReason: sum.truncated ? "max_tokens" : "end",
+        ...stream.finish(sum.answer, sum.truncated),
         model,
         usage: { inputTokens, outputTokens, cachedTokens: cached, reasoningTokens, costUsd: 0, durationMs: Math.round(performance.now() - started) },
       };
@@ -364,15 +404,16 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
   }
   const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
   const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
-  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
+  const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief, toolBrief(req.tools, req.messages));
   // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
   while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);
   const thinking = req.effort === "high" || req.effort === "xhigh" || req.effort === "max";
   const started = performance.now();
   let reasoningChars = 0;
+  const stream = answerStream(req);
   try {
     const sum = await orchestratorTurn(config, turns as { role: "user" | "assistant"; content: string }[], thinking ? "think" : "fast", (e) => {
-      if (e.type === "answer") req.onText?.(e.text);
+      if (e.type === "answer") stream.push(e.text);
       else if (e.type === "thinking") { reasoningChars += e.text.length; req.onReasoning?.(e.text); }
     }, signal, { instructions: system.content, maxTokens, workspace: PRIVATE_COMPANION_WORKSPACE, model, priority: req.executionPriority, onActivity: () => req.onActivity?.(),
       // Only the instance owner's own turns may run on the owner's GPU (the orchestrator still keeps SKLUBS/MEKOpack data,
@@ -383,8 +424,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     const outputTokens = sum.completionTokens ?? Math.ceil((sum.answer.length + reasoningChars) / 4);
     const total = sum.answer.length + reasoningChars;
     return {
-      content: sum.answer ? [{ type: "text", text: sum.answer }] : [],
-      stopReason: sum.truncated ? "max_tokens" : "end",
+      ...stream.finish(sum.answer, sum.truncated),
       model,
       usage: { inputTokens: Math.ceil(sentChars / 4), outputTokens, cachedTokens: 0, reasoningTokens: total ? Math.round(outputTokens * (reasoningChars / total)) : 0,
         costUsd: 0, durationMs: Math.round(performance.now() - started) },

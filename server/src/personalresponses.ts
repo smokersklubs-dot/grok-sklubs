@@ -4,6 +4,7 @@ import { bots } from "./store.js";
 import { personalGrant, personalActive, personalModels, resource } from "./personalplan.js";
 import { noteAccountSubscription } from "./usage.js";
 import { MAX_VISION_INPUT, readVisionRequest, visionPayload } from "./visionpayload.js";
+import { refusalText } from "./apierrors.js";
 
 let preparing = 0;
 
@@ -24,9 +25,9 @@ function desktopInput(item: any): boolean {
 export async function personalResponses(c: Context) {
   const id = c.req.param("botId");
   const proof = c.req.header("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!id || !proof || !engineTokenValid(id, proof)) return c.json({ error: "Unauthorized" }, 401);
+  if (!id || !proof || !engineTokenValid(id, proof)) return c.json({ error: refusalText(c, "Unauthorized") }, 401);
   const bot = bots.byId(id);
-  if (!bot || !bot.model.startsWith("codex:") || !personalActive(bot.userId)) return c.json({ error: "Not found" }, 404);
+  if (!bot || !bot.model.startsWith("codex:") || !personalActive(bot.userId)) return c.json({ error: refusalText(c, "Not found") }, 404);
   const models = personalModels(bot.userId);
   const choice = bot.model.slice(6);
   const model = choice === "default" ? models[0] : choice;

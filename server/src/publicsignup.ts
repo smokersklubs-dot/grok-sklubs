@@ -58,6 +58,7 @@ import { audit, bots, now, randomToken, sha256, users, type BotRecord, type User
 import { noteBrowserTimezone } from "./agent/turnstamp.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { commitTeamFile, previewTeamFile, templateList } from "./teamfile.js";
+import { refusalText } from "./apierrors.js";
 
 /** How long an unverified account lives (UNVERIFIED_ACCOUNT_TTL_HOURS, default 5 h, between 1 h and 30 days). */
 export const unverifiedTtlMs = () => intEnv("UNVERIFIED_ACCOUNT_TTL_HOURS", 5, 1, 720) * 3_600_000;
@@ -492,7 +493,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
     const user = c.get("user") as UserRecord;
     const b = await bodyOf(c);
     const status = b.status === "later" || b.status === "enabled" || b.status === "dismissed" ? b.status : null;
-    if (!status) return c.json({ error: "status: later, enabled or dismissed." }, 400);
+    if (!status) return c.json({ error: refusalText(c, "status: later, enabled or dismissed.") }, 400);
     // "later" never brings back a prompt the person already answered for good.
     q.run(status === "later" ? "UPDATE users SET push_prompt = 'later' WHERE id = ? AND push_prompt = ''" : "UPDATE users SET push_prompt = ? WHERE id = ?", ...(status === "later" ? [user.id] : [status, user.id]));
     return c.json({ ok: true });

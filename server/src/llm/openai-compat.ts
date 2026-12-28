@@ -2,6 +2,7 @@ import { cacheLayout } from "./cachelayout.js";
 import { isXaiBaseUrl, xaiConvId, xaiEffort } from "./xai.js";
 import { toolsForCall } from "./toolsearch.js";
 import { ThinkSplitter } from "./thinktags.js";
+import { isOutputLimitTooLarge, outputTokensFor } from "./outputlimits.js";
 import { repairJson } from "./jsonrepair.js"; import { ANSWER_BYTES, firstJson, firstText, PAGE_BYTES } from "../textdecode.js";
 import { isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, requestIdOf, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
@@ -67,6 +68,11 @@ export interface OpenAiCompatOptions {
   sendsEffort?: boolean;
   /** Output limit field. Defaults to max_completion_tokens on api.openai.com, max_tokens elsewhere. */
   maxTokensField?: "max_tokens" | "max_completion_tokens";
+  /**
+   * The most this endpoint serves in one answer (freellmapi.ts: the free relay's 8 192). A larger request is held
+   * to it here, after extraBody, so no caller can lift it by asking for more (llm/outputlimits.ts).
+   */
+  maxOutputTokens?: number;
   /** The key, when it does not come from an environment variable (a provider the user set up; apimodels.ts). */
   apiKey?: () => string | null;
   /** How requests go out: a user-chosen address goes through the outbound guard (net.ts guardedFetch). */
@@ -156,6 +162,31 @@ export class OpenAiCompatProvider implements LlmProvider {
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     if (req.maxTokens !== undefined && (!Number.isSafeInteger(req.maxTokens) || req.maxTokens <= 0))
       throw new Error(`${this.label}: maxTokens must be a positive safe integer`);
+    // Every call carries an output limit (llm/outputlimits.ts): the caller's own, else the thinking level's,
+    // held to what this endpoint serves. A model whose own maximum is smaller refuses with a 400 naming the
+    // limit; that is mechanical, not a failure of the model, so the same call goes again with half the limit
+    // (down to 1 024) instead of failing the turn or wasting a backup model. Never once an answer has started,
+    // and never on a single-attempt call (evaluation), which must see the refusal as it is.
+    let cap = outputTokensFor(req, this.opts.maxOutputTokens);
+    for (let halving = 0; ; halving++) {
+      let started = false;
+      const mark = () => { started = true; };
+      try {
+        return await this.runTurnOnce({
+          ...req, maxTokens: cap,
+          onText: (d) => { mark(); req.onText?.(d); },
+          onReasoning: (d) => { mark(); req.onReasoning?.(d); },
+          onToolStart: (id, name) => { mark(); req.onToolStart?.(id, name); },
+        });
+      } catch (err) {
+        const tooLarge = err instanceof ProviderError && isOutputLimitTooLarge(err.status, err.message);
+        if (!tooLarge || started || req.singleAttempt || req.signal?.aborted || cap <= 1024 || halving >= 4) throw err;
+        cap = Math.max(1024, Math.floor(cap / 2));
+      }
+    }
+  }
+
+  private async runTurnOnce(req: TurnRequest): Promise<TurnResult> {
     // L57: fixed system prompt first, the turn's changing context with the turn's message — OpenAI caches the longest
     // unchanged prefix by itself (platform.openai.com/docs/guides/prompt-caching; no parameter is sent). Tool search:
     // the core tools plus those loaded this turn (llm/toolsearch.ts; no documented deferred loading on this API).
@@ -173,7 +204,7 @@ export class OpenAiCompatProvider implements LlmProvider {
       } }));
     }
     Object.assign(body, this.opts.extraBody?.(req, tools.length > 0) ?? {});
-    if (req.maxTokens !== undefined) {
+    if (req.maxTokens !== undefined) { // always set by runTurn above (llm/outputlimits.ts)
       // OpenAI's current Chat Completions limit includes output and reasoning tokens. Other compatible endpoints
       // commonly use max_tokens; an embedder can select the field explicitly. Apply last: extras must not lift a cap.
       // https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create
@@ -186,7 +217,15 @@ export class OpenAiCompatProvider implements LlmProvider {
       delete body.max_completion_tokens;
       body[field] = req.maxTokens;
     }
-    if (this.opts.sendsEffort) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
+    // The thinking level (« Niveau de réflexion ») must reach the model or the setting does nothing: Anthropic
+    // and xAI already receive it, OpenAI's reasoning models take `reasoning_effort` (low/medium/high on Chat
+    // Completions) — sent only to api.openai.com and only for those models, since a plain chat model or an
+    // unknown compatible endpoint may refuse the field. xhigh/max ride at "high", OpenAI's deepest documented
+    // level here. An embedder that knows its endpoint understands it sets sendsEffort instead.
+    const openAiReasoning = (() => {
+      try { return new URL(this.opts.baseUrl).hostname === "api.openai.com"; } catch { return false; }
+    })() && /^(?:gpt-5|o[1-9])(?:[.-]|$)/.test(req.model);
+    if (this.opts.sendsEffort || openAiReasoning) body.reasoning_effort = req.effort === "low" ? "low" : req.effort === "medium" ? "medium" : "high";
     // xAI (llm/xai.ts): its own effort levels per model, and one conversation id so its prompt cache hits reliably.
     const xai = isXaiBaseUrl(this.opts.baseUrl);
     const xaiLevel = xai ? xaiEffort(req.model, req.effort) : undefined;
