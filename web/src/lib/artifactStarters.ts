@@ -6,7 +6,7 @@ function DataActions({items, replace, valid}) {
  const [revision,setRevision] = useState(0);
  const [busy,wait] = useState(false);
  const [status,notify] = useState("");
- if(!api) return <small>Session only. Open the saved preview in SKLUBOT to load or save.</small>;
+ if(!api) return <small>Session only. Open the saved preview in Ollobu to load or save.</small>;
  async function submit(load:boolean){
   if(busy)return;
   wait(true);notify("Review the request above the preview.");
@@ -61,7 +61,7 @@ export default function App(){
  const [text,T]=useState(""),[app,A]=useState(""),[answer,S]=useState(""),[busy,B]=useState(false);
  async function send(){
   if(!api||busy||!text.trim())return;
-  B(true);S("Review the request in SKLUBOT and choose a reply.");
+  B(true);S("Review the request in Ollobu and choose a reply.");
   try{S(await (app.trim()?api.connect(app.trim(),text.trim()):api.ask(text.trim())))}
   catch{S("Request declined or unavailable. Check your chat before trying again.")}
   finally{B(false)}
@@ -70,6 +70,6 @@ export default function App(){
  <label>Question<textarea style={{width:"100%"}} rows={5} value={text} onChange={e=>T(e.target.value)} maxLength={4000}/></label>
  <label>Connected app, optional<input value={app} onChange={e=>A(e.target.value)} maxLength={80}/></label>
  <button disabled={!api||!text.trim()||busy} onClick={send}>Review request</button>
- <p role="status" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{api?answer:"Open your current signed preview in SKLUBOT to ask your bot."}</p>
+ <p role="status" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{api?answer:"Open your current signed preview in Ollobu to ask your bot."}</p>
  </main>
 }`;

@@ -26,19 +26,19 @@ export function nativeProvider(reg: Pick<NativePushRegistration, "platform" | "a
 }
 
 const TEXT: Record<Locale, [string,string]> = {
-  fr: ["Une activité t’attend dans SKLUBOT.", "Vérification des notifications SKLUBOT."],
-  en: ["An activity is waiting for you in SKLUBOT.", "SKLUBOT notification test."],
-  es: ["Una actividad te espera en SKLUBOT.", "Prueba de notificaciones SKLUBOT."],
-  de: ["Eine Aktivität wartet in SKLUBOT auf dich.", "SKLUBOT-Benachrichtigungstest."],
-  it: ["Un’attività ti aspetta in SKLUBOT.", "Test delle notifiche SKLUBOT."],
-  pt: ["Uma atividade espera por ti no SKLUBOT.", "Teste de notificações SKLUBOT."],
-  zh: ["SKLUBOT 中有一项活动等待你查看。", "SKLUBOT 通知测试。"],
-  ja: ["SKLUBOT であなたを待っているアクティビティがあります。", "SKLUBOT 通知のテスト。"],
-  ar: ["هناك نشاط بانتظارك في SKLUBOT.", "اختبار إشعارات SKLUBOT."],
-  hi: ["SKLUBOT में एक गतिविधि आपका इंतज़ार कर रही है।", "SKLUBOT सूचना टेस्ट।"],
+  fr: ["Une activité t’attend dans Ollobu.", "Vérification des notifications Ollobu."],
+  en: ["An activity is waiting for you in Ollobu.", "Ollobu notification test."],
+  es: ["Una actividad te espera en Ollobu.", "Prueba de notificaciones Ollobu."],
+  de: ["Eine Aktivität wartet in Ollobu auf dich.", "Ollobu-Benachrichtigungstest."],
+  it: ["Un’attività ti aspetta in Ollobu.", "Test delle notifiche Ollobu."],
+  pt: ["Uma atividade espera por ti no Ollobu.", "Teste de notificações Ollobu."],
+  zh: ["Ollobu 中有一项活动等待你查看。", "Ollobu 通知测试。"],
+  ja: ["Ollobu であなたを待っているアクティビティがあります。", "Ollobu 通知のテスト。"],
+  ar: ["هناك نشاط بانتظارك في Ollobu.", "اختبار إشعارات Ollobu."],
+  hi: ["Ollobu में एक गतिविधि आपका इंतज़ार कर रही है।", "Ollobu सूचना टेस्ट।"],
 };
 export function nativeAlert(locale: Locale, test = false) {
-  return { title: "SKLUBOT", body: (TEXT[locale] ?? TEXT.en)[test ? 1 : 0] };
+  return { title: "Ollobu", body: (TEXT[locale] ?? TEXT.en)[test ? 1 : 0] };
 }
 export function apnsAlertPayload(locale: Locale, test = false) {
   return { aps: { alert: nativeAlert(locale,test), sound: "default" }, ...nativeNotificationData() };

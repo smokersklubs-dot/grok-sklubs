@@ -131,7 +131,7 @@ class RelayCore(
             touch()
         }
         if ((spec.screen || op == "session.start" || op == "global.action") && !caps.ready()) {
-            return fail(id, Err.PERMISSION_MISSING, "the Sklubot accessibility service is off on this phone")
+            return fail(id, Err.PERMISSION_MISSING, "the Ollobu accessibility service is off on this phone")
         }
         screenGuard(op, args)?.let { why ->
             log(entry("refused", bot).put("op", op).put("why", why))

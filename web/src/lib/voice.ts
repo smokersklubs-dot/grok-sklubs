@@ -28,7 +28,8 @@ interface Conn {
   gain: GainNode;
   outputMeter: AnalyserNode;
   outputLevel: () => number;
-  sources: Map<number, AudioBufferSourceNode>;
+  sources: Map<number, { src: AudioBufferSourceNode; at: number; text: string; ticket: number }>;
+  captionTimer?: ReturnType<typeof setTimeout>;
   visemes: Map<number, { at: number; track: VisemeTrack }>;
   /** Stale replies (sent before an interruption was confirmed, or cut while decoding) are never played. */
   gate: ReplyGate;
@@ -123,8 +124,9 @@ export function currentCallViseme(botId: string): Viseme | null {
 
 function stopAll(c: Conn): void {
   c.audioQueue.clear();
-  for (const s of c.sources.values()) {
-    try { s.stop(); } catch { /* already ended */ }
+  clearTimeout(c.captionTimer);
+  for (const { src } of c.sources.values()) {
+    try { src.stop(); } catch { /* already ended */ }
   }
   c.sources.clear();
   c.visemes.clear();
@@ -237,10 +239,13 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   // again, resumes it.
   const wake = () => { if (!c.closed && c.ctx.state !== "running" && c.ctx.state !== "closed") void c.ctx.resume().catch(() => undefined); };
   const onVisible = () => { if (document.visibilityState === "visible") wake(); };
+  const onClockChange = () => syncCaption(c);
+  ctx.addEventListener?.("statechange", onClockChange);
   document.addEventListener("pointerdown", wake, true);
   document.addEventListener("touchend", wake, true);
   document.addEventListener("visibilitychange", onVisible);
   c.unwake = () => {
+    ctx.removeEventListener?.("statechange", onClockChange);
     document.removeEventListener("pointerdown", wake, true);
     document.removeEventListener("touchend", wake, true);
     document.removeEventListener("visibilitychange", onVisible);
@@ -334,6 +339,23 @@ function caption(text: string): void {
   });
 }
 
+// A timer is only a wake-up. The same playback clock as the visemes decides when
+// the first outstanding source can be captioned. A suspended clock waits for resume.
+function syncCaption(c: Conn): void {
+  clearTimeout(c.captionTimer);
+  if (c.closed || conn !== c || c.ctx.state !== "running") return;
+  const first = c.sources.values().next().value;
+  if (!first?.text || !c.gate.valid(first.ticket)) return;
+  const remaining = first.at - c.ctx.currentTime;
+  if (remaining > 0) {
+    c.captionTimer = setTimeout(() => syncCaption(c), Math.max(4, Math.ceil(remaining * 1000)));
+    return;
+  }
+  const text = first.text;
+  first.text = "";
+  caption(text);
+}
+
 /** Why the server ended the call, in words (close codes: server/src/voice/session.ts). */
 export function closeReason(code: number, ready: boolean): Key {
   if (code === 1006 && ready) return "call.connectionLost"; // the network dropped during the call: not a setting to change
@@ -359,7 +381,8 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text
   // A reply's first chunk starts 0.1 s ahead: a little margin so a slightly late next chunk follows without a gap.
   const at = Math.max(c.ctx.currentTime + 0.1, c.playAt);
   c.playAt = at + buf.duration;
-  c.sources.set(id, src);
+  const source = { src, at, text, ticket };
+  c.sources.set(id, source);
   const track = parseVisemeTrack(rawVisemes, buf.duration * 1000);
   if (track) c.visemes.set(id, { at, track });
   src.onended = () => {
@@ -369,6 +392,9 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text
     if (c.closed || conn !== c) return;
     voiceMark("chunk-ended", { audioId: id });
     if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
+    // A very short source may finish before the timer runs. An interrupted one lost its ticket.
+    if (source.text && c.gate.valid(ticket)) caption(source.text);
+    syncCaption(c);
     // Held 350 ms: the next chunk, a little late, keeps « Parle » and the Interrupt button instead of making them blink.
     if (!c.sources.size) {
       clearTimeout(c.idleTimer);
@@ -377,10 +403,9 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text
   };
   clearTimeout(c.idleTimer);
   src.start(at);
-  // The caption appears with its sound; dropped if the reply is cut before (words never heard are never shown).
-  setTimeout(() => { if (!c.closed && conn === c && c.gate.valid(ticket)) caption(text); }, Math.max(0, at - c.ctx.currentTime) * 1000);
+  if (c.sources.size === 1) syncCaption(c);
   voiceMark("chunk-scheduled", { audioId: id, startsInMs: Math.max(0, at - c.ctx.currentTime) * 1000 });
-  voiceAudioStarted(c.outputLevel);
+  voiceAudioStarted(() => c.ctx.state === "running" ? c.outputLevel() : 0);
   patch({ speaking: true });
 }
 

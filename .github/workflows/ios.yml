@@ -1,6 +1,10 @@
 name: ios
 
+# Also test the isolated #391 head. This cannot qualify a merge with main.
 on:
+  push:
+    branches: ['codex/ollobu-fin-01-13-20261227']
+    paths: ['mobile/**', '.github/workflows/ios.yml']
   pull_request:
     paths: ['mobile/**', '.github/workflows/ios.yml']
   workflow_dispatch:
@@ -25,13 +29,13 @@ jobs:
   simulator:
     # PR #391: ARM64 jobs were cancelled before acquisition; try the standard Intel pool.
     # Preserve the identical simulator gate and its check name for both architectures.
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner) || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227' && 'macos-26-intel') || 'macos-26' }}
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner) || (github.repository == 'smokersklubs-dot/grok-sklubs' && ((github.event_name == 'push' && github.ref == 'refs/heads/codex/ollobu-fin-01-13-20261227') || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227')) && 'macos-26-intel') || 'macos-26' }}
     permissions:
       contents: read
       actions: read
     # On #391 the Intel build and first simulator launch took 59m56s (job 161573468192).
     # Leave time for Maestro and the evidence upload without changing individual test limits.
-    timeout-minutes: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227') && 90 || 60 }}
+    timeout-minutes: ${{ (github.repository == 'smokersklubs-dot/grok-sklubs' && ((github.event_name == 'push' && github.ref == 'refs/heads/codex/ollobu-fin-01-13-20261227') || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227'))) && 90 || 60 }}
     env:
       SKLUBOT_VARIANT: store
       SKLUBOT_LIVE_ACTIVITY: '1'
@@ -65,25 +69,26 @@ jobs:
           python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/live01-native-originals" --apply-in-ci
           node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/live01-native-inventory.json"
           echo "SKLUBOT_REQUIRE_FULL_COMPANIONS=1" >> "$GITHUB_ENV"
-      - name: Build Sklubot for the iOS simulator
+      - name: Build Ollobu for the iOS simulator
         working-directory: mobile
         run: |
           xcodebuild -version
           npm ci
           npm run store:check
           node scripts/test-voice-ios-codec.mjs
-          # Dynamic app.config.ts already declares the plugin; do not ask Expo to rewrite it.
-          npm install --no-save --package-lock=false @bacons/apple-targets@5.0.0 sharp@0.35.5
+          # npm ci installed the same locked Apple toolchain as the mobile dependency audits.
+          node --test scripts/ios-build-dependencies.test.mjs
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
-          xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \
+          xcodebuild -workspace ios/Ollobu.xcworkspace -scheme Ollobu -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/sklubot-build" CODE_SIGNING_ALLOWED=NO >"$RUNNER_TEMP/xcode.log" 2>&1 || {
               tail -n 120 "$RUNNER_TEMP/xcode.log"
               exit 1
             }
-          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Sklubot.app"
+          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Ollobu.app"
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
+          test "$(plutil -extract CFBundleDisplayName raw "$APP/Info.plist")" = "Ollobu"
           test "$(plutil -extract NSSupportsLiveActivities raw "$APP/Info.plist")" = true
           EXT="$APP/PlugIns/SklubotLive.appex"
           test -d "$EXT"

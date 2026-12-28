@@ -83,9 +83,9 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Sklubot", body: event.data ? event.data.text() : "" };
+    data = { title: "Ollobu", body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Sklubot";
+  const title = data.title || "Ollobu";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",

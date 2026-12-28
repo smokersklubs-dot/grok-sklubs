@@ -233,7 +233,7 @@ pas pu être compilée ici. À essayer d'abord avec une version `preview` ou Tes
 
 Pour l'allumer :
 
-1. Dans `mobile/` : `npx expo install @bacons/apple-targets@5.0.0` (module de Evan Bacon, licence MIT,
+1. Dans `mobile/` : `npm ci` installe la version verrouillée de `@bacons/apple-targets` (module de Evan Bacon, licence MIT,
    <https://github.com/EvanBacon/expo-apple-targets> ; il ajoute le petit programme « widget » qui dessine la Live
    Activity, dans `mobile/targets/sklubot-live`).
 2. Ajouter `SKLUBOT_LIVE_ACTIVITY=1` et `SKLUBOT_APPLE_TEAM_ID` (ton Team ID, sur

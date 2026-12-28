@@ -9,7 +9,7 @@ import { isWorkPath } from "../../../server/src/clientshared/workpaths";
  */
 export function NotFound() {
   const t = useT();
-  useEffect(() => { document.title = `${t("notFound.title")} · Sklubot`; }, [t]);
+  useEffect(() => { document.title = `${t("notFound.title")} · Ollobu`; }, [t]);
   // Resolver paths (/missions/<id>…) are real app addresses opened by useRouteSync in the shell, never a 404.
   if (isWorkPath(window.location.pathname)) return null;
   return (

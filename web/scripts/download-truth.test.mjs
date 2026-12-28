@@ -48,7 +48,7 @@ test("the Android app closed: an alert can be late, and calls need the customer'
 
 test("« Connecter mon téléphone »: the phone's camera reads the code, the app has no scanner of its own", () => {
   assert.doesNotMatch(read("mobile/package.json"), /expo-camera|barcode/);
-  each((l, t) => assert.doesNotMatch(t("qr.hint"), /Sklubot/, l));
+  each((l, t) => assert.doesNotMatch(t("qr.hint"), /Sklubot|Ollobu/, l));
 });
 
 test("the Android app already published cannot create an account on a hosted server: the page says to do it here first", () => {

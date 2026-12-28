@@ -44,7 +44,7 @@ export const telegram: NetworkModule = {
   appFields: [],
   connectFields: [
     { key: "chatId", secret: false, required: true, placeholder: "@ma_chaine ou -100…" },
-    { key: "fromBot", secret: false, required: false, placeholder: "bot Sklubot déjà relié à Telegram" },
+    { key: "fromBot", secret: false, required: false, placeholder: "bot Ollobu déjà relié à Telegram" },
     { key: "botToken", secret: true, required: false, kind: "password", placeholder: "123456:ABC… (si aucun bot relié)" },
   ],
   async identify(http, creds) {

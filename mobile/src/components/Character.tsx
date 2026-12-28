@@ -1,5 +1,8 @@
 /** The existing bot identity on mobile: same silhouettes, families and accessory anchors as the web. */
-import { memo, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { currentNativeViseme, playbackMotion } from "../voice/playbackMotion";
+import { SPEECH_STALE_MS } from "../../../server/src/clientshared/companionSpeechMotion";
+import { isClosedViseme } from "../../../server/src/clientshared/companionVisemes";
 import { companionFor } from "../../../server/src/companions";
 import { ANIMATED_COMPANIONS, COMPANION_LOOP_VERSION, companionLoop, companionMood, type CompanionMood } from "../../../server/src/clientshared/companionAnimation";
 import { Animated, PixelRatio, View } from "react-native";
@@ -49,6 +52,14 @@ function Portrait({ still, loop, size, sleeping }: { still: string; loop: string
   );
 }
 
+/** Subscribe only while this portrait is speaking. A boolean snapshot avoids
+ * React work per audio sample and leaves the body and call state untouched. */
+function useMouthClosed(botId?: string) {
+  const subscribe = useCallback((change: () => void) =>
+    botId ? playbackMotion.subscribe(botId, change, SPEECH_STALE_MS) : () => {}, [botId]);
+  return useSyncExternalStore(subscribe, () => !!botId && isClosedViseme(currentNativeViseme(botId)), () => false);
+}
+
 function CharacterImpl({ bot, size = 40, state = "idle", chatHeader = false }: Props) {
   const { c } = useTheme();
   const id = companionFor(bot);
@@ -87,7 +98,8 @@ function CharacterImpl({ bot, size = 40, state = "idle", chatHeader = false }: P
     schedule();
     return () => clearTimeout(timer);
   }, [id, energy, mayPlay, look.idle, look.blink, compact]);
-  const desired = mayPlay && idleReaction?.id === id ? idleReaction.mood : companionMood(state);
+  const mouthClosed = useMouthClosed(allowed && largeEnough && state === "speaking" ? bot.id : undefined);
+  const desired = mouthClosed ? "idle" : mayPlay && idleReaction?.id === id ? idleReaction.mood : companionMood(state);
   const stillAtRest = desired === "idle" && (look.idle === "still" || look.blink === false);
   const mood = allowed && largeEnough && !stillAtRest ? companionLoop(id, desired) : null;
   const animatedUri = uri && mood ? uri.replace("/companions/", "/companions/anim/").replace(/\.webp$/, "-" + mood + ".webp?v=" + COMPANION_LOOP_VERSION) : null;
@@ -107,7 +119,7 @@ export const Character = memo(CharacterImpl);
 /** The brand mark: a bleu nuit → turquoise rounded square with the white "S" (web/public/icon.svg). */
 export function Logo({ size = 56 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Sklubot">
+    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Ollobu">
       <Defs><LinearGradient id="sk-logo-g" x1="0.08" y1="0" x2="0.92" y2="1"><Stop offset="0" stopColor="#1b2f5c" /><Stop offset="1" stopColor="#1cafa8" /></LinearGradient></Defs>
       <Rect x="24" y="24" width="464" height="464" rx="132" fill="url(#sk-logo-g)" />
       <Path fill="none" stroke="#fff" strokeWidth={46} strokeLinecap="round" strokeLinejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50" />

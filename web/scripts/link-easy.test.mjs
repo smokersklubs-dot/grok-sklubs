@@ -46,7 +46,7 @@ function fakeEnv() {
   return { on, target, doc, timers, tick: () => fire?.() };
 }
 
-test("after « Ouvrir l'appli Sklubot »: still focused means nothing opened", () => {
+test("after « Ouvrir l'appli Ollobu »: still focused means nothing opened", () => {
   const e = fakeEnv();
   const results = [];
   watchAppOpening(e.target, e.doc, (r) => results.push(r), 2500, e.timers);
@@ -109,7 +109,7 @@ test("each state of « Relier cet ordinateur » shows one obvious action", { ski
     // A browser on Windows: open the app first, download second; nothing opened → the download comes first.
     {
       const { page, box } = await open("os=windows");
-      const openLink = box.getByRole("link", { name: "Ouvrir l’appli Sklubot" });
+      const openLink = box.getByRole("link", { name: "Ouvrir l’appli Ollobu" });
       assert.equal(await openLink.getAttribute("href"), "sklubot://relier");
       assert.equal(await box.getByRole("link", { name: "Je ne l’ai pas encore : Télécharger pour Windows" }).count(), 1);
       assert.equal(await primaries(box), 1, "one big button");
@@ -124,12 +124,12 @@ test("each state of « Relier cet ordinateur » shows one obvious action", { ski
     // Inside the old 1.1.1 app: « ancienne version », the update first, the code with its steps right there.
     {
       const { page, box } = await open("os=windows&desk=old");
-      assert.match(await box.innerText(), /Ton appli Sklubot est une ancienne version\./);
+      assert.match(await box.innerText(), /Ton appli Ollobu est une ancienne version\./);
       assert.doesNotMatch(await box.innerText(), /Ouvrir l’appli|Je ne l’ai pas encore/);
       assert.equal(await box.getByRole("link", { name: "Installer la nouvelle version" }).count(), 1);
       await box.getByRole("button", { name: "Relier quand même avec un code" }).click();
       const steps = await box.locator(".relay-code-steps").innerText();
-      assert.match(steps, /clique « Sklubot », puis « Relais… »[\s\S]*Clique « Continuer »[\s\S]*Tape ce code ici/);
+      assert.match(steps, /clique « Ollobu », puis « Relais… »[\s\S]*Clique « Continuer »[\s\S]*Tape ce code ici/);
       assert.equal(await box.locator(".relay-code-steps input").count(), 1, "the code input is right there");
       await page.close();
     }
@@ -147,7 +147,7 @@ test("each state of « Relier cet ordinateur » shows one obvious action", { ski
       const { page, box } = await open("os=windows&desk=unlinked&deskanswer=unreachable");
       await box.getByRole("button", { name: "Relier cet ordinateur" }).click();
       await box.locator(".relay-outcome").waitFor();
-      assert.match(await box.locator(".relay-outcome").innerText(), /n’arrive pas à joindre Sklubot/);
+      assert.match(await box.locator(".relay-outcome").innerText(), /n’arrive pas à joindre Ollobu/);
       assert.equal(await box.getByRole("button", { name: "Réessayer" }).count(), 1);
       await box.getByRole("button", { name: "Relier avec un code" }).click();
       assert.equal(await box.getByRole("button", { name: "Afficher le code" }).count(), 1);

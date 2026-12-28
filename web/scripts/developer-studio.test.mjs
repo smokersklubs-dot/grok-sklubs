@@ -7,7 +7,7 @@ import { commandLines, COMMAND_TOOLS } from "../src/lib/devJournal.ts";
 // Developer Studio (docs/cleanroom/16-bolt-developer-studio.md): starters (DV05), command journal (DV03), the studio's
 // wiring to existing engines and honest reasons (DV10). Fictitious data only.
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
-const texts = { tagline: "Fait avec Sklubot.", strengths: "Qualité|Rapidité|Accompagnement", contact: "Contact", add: "Ajouter", cart: "Panier", total: "Total", metrics: "Visites|Commandes|Satisfaction", sample: "Chiffres d'exemple." };
+const texts = { tagline: "Fait avec Ollobu.", strengths: "Qualité|Rapidité|Accompagnement", contact: "Contact", add: "Ajouter", cart: "Panier", total: "Total", metrics: "Visites|Commandes|Satisfaction", sample: "Chiffres d'exemple." };
 
 test("starters: three one-file pages, escaped title, no external resource, deterministic", () => {
   assert.deepEqual([...DEV_STARTERS], ["showcase", "shop", "dashboard"]);
@@ -24,7 +24,7 @@ test("starters: three one-file pages, escaped title, no external resource, deter
   assert.match(starterHtml("shop", "Boutique", texts), /data-price="12"/);
   assert.match(starterHtml("dashboard", "Suivi", texts), /role="img" aria-label="Chiffres d&#39;exemple\."/);
   assert.match(starterHtml("showcase", "Vitrine", texts), /Accompagnement/);
-  assert.match(starterHtml("showcase", "  ", texts), /<title>Sklubot<\/title>/, "an empty title falls back");
+  assert.match(starterHtml("showcase", "  ", texts), /<title>Ollobu<\/title>/, "an empty title falls back");
 });
 
 test("starter file names: a slug at the library root, a suffix when taken, never a path", () => {

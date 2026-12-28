@@ -4,9 +4,10 @@
 # web-browser; not set on 2026-11-30, exact steps: docs/DEPLOIEMENT.md). What CI does not cover: docs/RECETTE.md.
 name: ci
 
+# Also test the isolated #391 head. This cannot qualify a merge with main.
 on:
   push:
-    branches: [main, 'claude/**', 'release/**', 'feature/cm07-distributed-compute', 'feature/c01-c04-competitor-integration']
+    branches: [main, 'claude/**', 'release/**', 'feature/cm07-distributed-compute', 'feature/c01-c04-competitor-integration', 'codex/ollobu-fin-01-13-20261227']
   pull_request:
   workflow_dispatch:
 

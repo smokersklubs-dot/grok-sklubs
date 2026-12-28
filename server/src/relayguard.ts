@@ -58,7 +58,7 @@ export const DENIED_APPS: ReadonlyArray<{ group: AppGroup; names: string[]; ids:
     names: ["Finder", "File Explorer", "Windows Explorer", "GNOME Files (Nautilus)", "Dolphin", "Thunar", "Nemo", "Caja", "PCManFM", "Total Commander", "Directory Opus", "Path Finder", "ForkLift", "Double Commander", "Commander One"],
     ids: ["com.apple.finder", "explorer", "nautilus", "org.gnome.Nautilus", "org.kde.dolphin", "thunar", "nemo", "caja", "pcmanfm", "pcmanfm-qt", "totalcmd", "totalcmd64", "dopus", "com.cocoatech.PathFinder", "com.binarynights.ForkLift-3", "doublecmd", "com.eltima.cmd1"],
   },
-  { group: "self", names: ["Sklubot"], ids: ["Sklubot Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
+  { group: "self", names: ["Sklubot", "Ollobu"], ids: ["Sklubot Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
 ];
 
 const DENIED_INDEX = new Map<string, AppGroup>();
@@ -76,7 +76,7 @@ export interface OwnerGuard { keepApps: string[]; keepFolders: string[]; project
 
 export function deniedGroup(a: Active): AppGroup | null {
   for (const v of [a.app, a.bundle]) { const g = DENIED_INDEX.get(normApp(v)); if (v && g) return g; }
-  if (/sklubot/i.test(String(a.title ?? ""))) return "self";
+  if (/sklubot|ollobu/i.test(String(a.title ?? ""))) return "self";
   return null;
 }
 
@@ -377,7 +377,7 @@ export function pushGuard(userId: string, deviceId: string): Promise<RelayResult
   const g = guards.get(userId, deviceId);
   return relayRequest(deviceId, SYSTEM_BOT, "guard.set", { keepApps: g.keepApps, keepFolders: g.keepFolders, projectFolders: g.projectFolders, writeApps: g.writeApps ?? [], terminal: g.allowTerminal }, { timeoutMs: 10_000 });
 }
-export const SYSTEM_BOT = { id: "sklubot", name: "Sklubot" };
+export const SYSTEM_BOT = { id: "sklubot", name: "Ollobu" };
 whenOnline((userId, deviceId, capabilities) => { if (capabilities.includes("guard.set")) void pushGuard(userId, deviceId); });
 
 // ── What the bot saw, what it opened, the scripts it showed ──────────────────

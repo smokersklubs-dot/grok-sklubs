@@ -19,7 +19,8 @@ export const loose = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").t
 /** The phrases that wake this bot: a greeting with its name, or « Ok Sklubot ». */
 export function wakePhrases(botName: string): string[] {
   const name = loose(botName);
-  const out = ["ok sklubot", "okay sklubot", "hey sklubot", "salut sklubot"];
+  // Keep the legacy phrases working for devices that already opted in.
+  const out = ["ok", "okay", "hey", "salut"].flatMap((g) => [`${g} ollobu`, `${g} sklubot`]);
   if (name.length >= 2) for (const g of ["salut", "hey", "he", "ok", "okay", "dis", "bonjour", "hello", "hi"]) out.push(`${g} ${name}`);
   return out;
 }

@@ -201,42 +201,42 @@
         }
       }
     },
-    "SKLUBOT shortcuts": {
+    "Ollobu shortcuts": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Raccourcis SKLUBOT"
+            "value": "Raccourcis Ollobu"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accesos directos de SKLUBOT"
+            "value": "Accesos directos de Ollobu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SKLUBOT-Kurzbefehle"
+            "value": "Ollobu-Kurzbefehle"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorciatoie SKLUBOT"
+            "value": "Scorciatoie Ollobu"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atalhos SKLUBOT"
+            "value": "Atalhos Ollobu"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "SKLUBOT 快捷操作"
+            "value": "Ollobu 快捷操作"
           }
         }
       }
@@ -521,82 +521,82 @@
         }
       }
     },
-    "Open SKLUBOT to refresh": {
+    "Open Ollobu to refresh": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre SKLUBOT pour actualiser"
+            "value": "Ouvre Ollobu pour actualiser"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre SKLUBOT para actualizar"
+            "value": "Abre Ollobu para actualizar"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne SKLUBOT zum Aktualisieren"
+            "value": "Öffne Ollobu zum Aktualisieren"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri SKLUBOT per aggiornare"
+            "value": "Apri Ollobu per aggiornare"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre o SKLUBOT para atualizar"
+            "value": "Abre o Ollobu para atualizar"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 SKLUBOT 以刷新"
+            "value": "打开 Ollobu 以刷新"
           }
         }
       }
     },
-    "SKLUBOT activity": {
+    "Ollobu activity": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activité SKLUBOT"
+            "value": "Activité Ollobu"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actividad de SKLUBOT"
+            "value": "Actividad de Ollobu"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SKLUBOT-Aktivität"
+            "value": "Ollobu-Aktivität"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attività SKLUBOT"
+            "value": "Attività Ollobu"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atividade SKLUBOT"
+            "value": "Atividade Ollobu"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "SKLUBOT 活动"
+            "value": "Ollobu 活动"
           }
         }
       }

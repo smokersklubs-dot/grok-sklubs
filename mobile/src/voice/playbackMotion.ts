@@ -1,3 +1,5 @@
+import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes";
+
 /** A transient visual channel. No audio, transcript, store mutation or cross-bot broadcast.
  * A new call supersedes even a previous call for the same bot.
  */
@@ -8,7 +10,11 @@ export class PlaybackMotionChannel {
   private listeners = new Map<string, Set<Listener>>();
 
   private now: () => number;
-  constructor(now: () => number = Date.now) { this.now = now; }
+  readonly visemes: VisemeChannel;
+  constructor(now: () => number = Date.now) {
+    this.now = now;
+    this.visemes = new VisemeChannel(now);
+  }
 
   begin(botId: string): (level: number) => void {
     this.clear();
@@ -23,6 +29,7 @@ export class PlaybackMotionChannel {
   }
 
   clear() {
+    this.visemes.clear();
     const current = this.scope;
     this.scope = null; // invalidate old publishers before notifying listeners
     if (current) this.emit(current.botId, 0);
@@ -46,3 +53,4 @@ export class PlaybackMotionChannel {
 }
 
 export const playbackMotion = new PlaybackMotionChannel();
+export const currentNativeViseme = (botId: string) => playbackMotion.visemes.read(botId);

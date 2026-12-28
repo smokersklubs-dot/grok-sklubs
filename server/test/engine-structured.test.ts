@@ -122,7 +122,7 @@ test("L24: Sklubot's tool server failed in init → the tool is stopped at once,
   assert.deepEqual(replies(fresh), []);
   const said = notices(fresh);
   assert.equal(said.length, 1);
-  assert.match(said[0], /Mes outils Sklubot \(mémoire, coffre, accords\) ne se sont pas joints à Claude Code \(état : failed\)/);
+  assert.match(said[0], /Mes outils Ollobu \(mémoire, coffre, accords\) ne se sont pas joints à Claude Code \(état : failed\)/);
   const c = cards(fresh);
   assert.equal(c.length, 1);
   assert.equal(c[0].cls, "server_fault");

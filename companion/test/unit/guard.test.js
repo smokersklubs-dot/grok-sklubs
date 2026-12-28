@@ -20,6 +20,8 @@ test('refused apps: terminals, settings, password managers, Sklubot itself; ordi
   assert.equal(G.deniedGroup({ app: '1Password' }), 'passwords');
   assert.equal(G.deniedGroup({ app: 'KeePassXC' }), 'passwords');
   assert.equal(G.deniedGroup({ app: 'regedit' }), 'scripts');
+  assert.equal(G.deniedGroup({ app: 'firefox', title: 'Ollobu — Léa' }), 'self');
+  assert.equal(G.deniedGroup({ app: 'Ollobu' }), 'self');
   assert.equal(G.deniedGroup({ app: 'firefox', title: 'Sklubot — Léa' }), 'self', 'the Sklubot web app in a browser');
   assert.equal(G.deniedGroup({ app: 'TextEdit', title: 'Notes' }), null);
   assert.equal(G.deniedName('Terminal — bash — 80×24'), 'terminal', 'a window title');

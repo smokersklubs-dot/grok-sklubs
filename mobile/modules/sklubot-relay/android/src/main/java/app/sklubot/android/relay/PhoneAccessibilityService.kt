@@ -203,7 +203,7 @@ class PhoneAccessibilityService : AccessibilityService(), PhoneCaps {
         // Fallback: through the clipboard, then "paste" in the field (the clipboard keeps this text afterwards).
         val cm = getSystemService(ClipboardManager::class.java)
         val pasted = CompletableFuture<Boolean>()
-        main.post { try { cm.setPrimaryClip(ClipData.newPlainText("Sklubot", text)); pasted.complete(node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) } catch (e: Exception) { pasted.complete(false) } }
+        main.post { try { cm.setPrimaryClip(ClipData.newPlainText("Ollobu", text)); pasted.complete(node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) } catch (e: Exception) { pasted.complete(false) } }
         if (try { pasted.get(5, TimeUnit.SECONDS) } catch (e: Exception) { false }) return JSONObject().put("typed", text.length).put("method", "paste")
         throw ProtocolError(Err.UNSUPPORTED, "that field does not accept text")
     }

@@ -26,7 +26,7 @@ while ([DateTime]::UtcNow -lt $deadline) {
   $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $owned)
   foreach ($window in $windows) {
     try {
-      if ($window.Current.Name -notin @('Sklubot Relais','Sklubot Relay')) { continue }
+      if ($window.Current.Name -notin @('Ollobu Relais','Ollobu Relay')) { continue }
       $nodes = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
       $markerFound = $false
       $buttons = @()

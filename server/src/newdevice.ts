@@ -81,7 +81,7 @@ class DeviceError extends Error { constructor(public status: 403 | 404 | 409 | 4
 // ── Device family (coarse, from the User-Agent) ─────────────────────────────────────────────────────────────────
 export function deviceFamily(ua: string | null | undefined): string {
   const s = String(ua ?? "").slice(0, 512);
-  const browser = /Sklubot|okhttp|Expo\b|ReactNative|Dalvik/i.test(s) ? "app"
+  const browser = /Ollobu|Sklubot|okhttp|Expo\b|ReactNative|Dalvik/i.test(s) ? "app"
     : /Edg(e|A|iOS)?\//.test(s) ? "Edge" : /OPR\/|Opera/.test(s) ? "Opera" : /SamsungBrowser/.test(s) ? "Samsung Internet"
     : /Firefox\/|FxiOS/.test(s) ? "Firefox" : /Chrome\/|CriOS|Chromium/.test(s) ? "Chrome" : /Safari\//.test(s) ? "Safari" : "";
   const os = /Windows/.test(s) ? "Windows" : /Android/.test(s) ? "Android" : /iPhone|iPad|iPod|iOS/.test(s) ? "iOS"
@@ -183,7 +183,7 @@ export function signInAlerts(userId: string, currentToken: string | undefined, l
 // ── Pages and routes ─────────────────────────────────────────────────────────────────────────────────────────────
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 function page(c: Context, locale: Locale, title: string, body: string, status: 200 | 400 | 410 = 200) {
-  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:440px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08)}h1{font-size:1.25rem;margin:0 0 12px}p{line-height:1.5}button,a.btn{display:inline-block;font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:#b3261e;color:#fff;cursor:pointer;text-decoration:none}a.btn{background:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
   // same-origin, not no-referrer: with that one a browser sends « Origin: null » with the form, which is then refused.
@@ -202,7 +202,7 @@ export function registerNewDevicePublic(api: Hono<any>, site: Hono<any>, deps: N
   site.get("/securite/pas-moi", (c) => {
     const a = byLink(c.req.query("t"));
     const locale = a ? users.localeOf(a.user_id) : pickLocale(undefined, c.req.header("accept-language"));
-    if (!a) return page(c, locale, "Sklubot", `<p>${esc(m(locale, "This link has expired or was already used. You can still sign out other devices in Settings → Security."))}</p><p><a class="btn" href="/">${esc(m(locale, "Open Sklubot"))}</a></p>`, 410);
+    if (!a) return page(c, locale, "Ollobu", `<p>${esc(m(locale, "This link has expired or was already used. You can still sign out other devices in Settings → Security."))}</p><p><a class="btn" href="/">${esc(m(locale, "Open Sklubot"))}</a></p>`, 410);
     const text = m(locale, "A sign-in from {family} ({via}) on {when}.", { family: familyText(locale, a.family), via: viaText(locale, a.via), when: whenText(a.user_id, locale, a.at) });
     return page(c, locale, m(locale, "Was this you?"), `<p>${esc(text)}</p><form method="post" action="/api/auth/not-me"><input type="hidden" name="t" value="${esc(c.req.query("t") ?? "")}"><button type="submit">${esc(m(locale, "Not me: end that sign-in"))}</button></form><p><a href="/">${esc(m(locale, "Open Sklubot"))}</a></p>`);
   });
@@ -214,7 +214,7 @@ export function registerNewDevicePublic(api: Hono<any>, site: Hono<any>, deps: N
     try { deps.throttle(`not-me:${deps.clientIp(c)}`, 20); } catch { return c.json({ error: m(locale, "Too many attempts. Wait a few minutes and try again.") }, 429); }
     const a = byLink(b.t);
     if (!a) return json ? c.json({ error: m(locale, "This link has expired or was already used. You can still sign out other devices in Settings → Security.") }, 410)
-      : page(c, locale, "Sklubot", `<p>${esc(m(locale, "This link has expired or was already used. You can still sign out other devices in Settings → Security."))}</p>`, 410);
+      : page(c, locale, "Ollobu", `<p>${esc(m(locale, "This link has expired or was already used. You can still sign out other devices in Settings → Security."))}</p>`, 410);
     denyAlert(a, "link");
     const own = users.localeOf(a.user_id);
     if (json) return c.json({ ok: true, changePassword: true });

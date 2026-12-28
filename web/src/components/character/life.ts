@@ -12,6 +12,7 @@ import { followPointer, pointerMovedAt, reducedMotion } from "../../lib/pointer"
 import { isAway } from "../../lib/onScreen";
 import { afterDrive } from "./drive";
 import { companionSpeechEnergy, SPEECH_BODY_X, SPEECH_BODY_Y } from "../../../../server/src/clientshared/companionSpeechMotion";
+import { isClosedViseme, type Viseme } from "../../../../server/src/clientshared/companionVisemes";
 
 type El = RefObject<HTMLSpanElement | null>;
 const lids = (root: HTMLElement) => root.querySelectorAll<HTMLElement>(".chr-lid");
@@ -201,7 +202,8 @@ const safeLevel = (value: number) => Number.isFinite(value) ? Math.max(0, Math.m
  * follower in one shared frame loop. The plush's mouth is part of the artwork, so report only changes between
  * audible speech and rest to React. Keep the speaking state itself for the whole turn, including pauses.
  */
-export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family; amp: number; vu: number; small: boolean; calm: boolean }, speaking: boolean, live: (() => number) | undefined, level: number | undefined): boolean {
+export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family; amp: number; vu: number; small: boolean; calm: boolean },
+  speaking: boolean, live: (() => number) | undefined, level: number | undefined, visemeSource?: () => Viseme | null): boolean {
   const { root, mouth, squash, family, amp, vu, small, calm } = o;
   const [audible, setAudible] = useState(false);
   const fixed = safeLevel(level ?? 0.55);
@@ -257,7 +259,10 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
     const stop = onFrame((time, dt) => {
       if (isAway(el)) return;
       const raw = safeLevel(live());
-      if (raw >= (talking ? TALK_HOLD : TALK_START)) lastVoice = time;
+      // Only the original idle/talk loops are approved. A timed closure cancels the
+      // energy hold immediately, but never changes body motion or invents speech.
+      if (isClosedViseme(visemeSource?.())) lastVoice = -Infinity;
+      else if (raw >= (talking ? TALK_HOLD : TALK_START)) lastVoice = time;
       const next = time - lastVoice < TALK_RELEASE_MS;
       if (next !== talking) {
         talking = next;
@@ -272,7 +277,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
       if (talking) setAudible(false);
       clear();
     };
-  }, [root, mouth, squash, family, amp, vu, small, calm, speaking, live, fixed]);
+  }, [root, mouth, squash, family, amp, vu, small, calm, speaking, live, fixed, visemeSource]);
   return speaking && !calm && (live ? audible : fixed >= TALK_START);
 }
 

@@ -17,8 +17,8 @@ import { DownloadButton } from "./RelayLinkBrowser";
 
 /** The app's own words, as the person sees them on screen: its French menus on a French system, else English. */
 const APP_LABELS = [
-  { menu: "Sklubot", relay: "Relais…", next: "Continuer", code: "K7QF-2M9X" },
-  { menu: "Sklubot", relay: "Relay…", next: "Continue", code: "K7QF-2M9X" },
+  { menu: "Ollobu", relay: "Relais…", next: "Continuer", code: "K7QF-2M9X" },
+  { menu: "Ollobu", relay: "Relay…", next: "Continue", code: "K7QF-2M9X" },
 ] as const;
 const appLabels = () => APP_LABELS[typeof navigator !== "undefined" && /^fr\b/i.test(navigator.language ?? "") ? 0 : 1];
 

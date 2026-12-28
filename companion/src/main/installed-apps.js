@@ -21,7 +21,7 @@ const fs = require('node:fs');
 /** A creation's public token (pages.token: url-safe, no dot, no slash). */
 const TOKEN_RE = /^[A-Za-z0-9_-]{12,64}$/;
 const MAX_APPS = 100;
-const DEFAULT_TITLE = 'Application Sklubot';
+const DEFAULT_TITLE = 'Application Ollobu';
 
 /** @param {unknown} t */
 const validToken = (t) => typeof t === 'string' && TOKEN_RE.test(t);
@@ -111,7 +111,7 @@ function desktopEntry(title, exe, token, icon) {
     '[Desktop Entry]',
     'Type=Application',
     `Name=${line(cleanTitle(title))}`,
-    'Comment=Sklubot',
+    'Comment=Ollobu',
     `Exec=${quoted} ${appLink(token)}`,
     ...(icon ? [`Icon=${line(icon)}`] : []),
     'Terminal=false',

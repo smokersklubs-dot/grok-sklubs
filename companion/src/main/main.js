@@ -314,7 +314,7 @@ async function confirmLink(o) {
     defaultId: o.auto ? 1 : 0,
     cancelId: 1,
     noLink: true,
-    title: 'Sklubot',
+    title: 'Ollobu',
     message: tr('link.title'),
     detail: tr(o.relink ? 'link.detailRelink' : 'link.detail', { host: o.host, hotkey: hotkeyLabel() }),
   };
@@ -613,7 +613,7 @@ function updateTray() {
   const paused = relayOn && (!conn || conn.status === 'paused');
   tray.setImage(trayIcon(active ? 'active' : paused ? 'paused' : unread > 0 ? 'unread' : 'idle'));
   const unreadText = unread > 0 ? ` — ${tr('tray.unread', { n: unread })}` : '';
-  tray.setToolTip(relayOn ? tr('tray.tooltip', { status: active ? (core.session ? tr('session.active', { bot: core.session.botName }) : tr('phone.active', { bot: core.android.state()[0]?.botName || '', phone: core.android.state()[0]?.model || '' })) : statusText() }) + unreadText : `Sklubot${unreadText}`);
+  tray.setToolTip(relayOn ? tr('tray.tooltip', { status: active ? (core.session ? tr('session.active', { bot: core.session.botName }) : tr('phone.active', { bot: core.android.state()[0]?.botName || '', phone: core.android.state()[0]?.model || '' })) : statusText() }) + unreadText : `Ollobu${unreadText}`);
   // macOS menu bar: the count next to the icon (Tray.setTitle is macOS only).
   if (process.platform === 'darwin') tray.setTitle(unread > 0 ? String(unread > 99 ? '99+' : unread) : '');
   /** @type {Electron.MenuItemConstructorOptions[]} */
@@ -651,7 +651,7 @@ function applyAutostart(on) {
       if (on) {
         const exec = process.env.APPIMAGE || process.execPath;
         fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Sklubot\nExec="${exec.replace(/"/g, '')}"\nX-GNOME-Autostart-enabled=true\n`);
+        fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Ollobu\nExec="${exec.replace(/"/g, '')}"\nX-GNOME-Autostart-enabled=true\n`);
       } else if (fs.existsSync(file)) {
         fs.unlinkSync(file);
       }

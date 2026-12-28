@@ -3,8 +3,8 @@
 (() => {
   const q = new URLSearchParams(location.search);
   const T = {
-    fr: { title: 'Sklubot est injoignable', text: "Impossible d'ouvrir {server} ({error}). Vérifie ta connexion à Internet.", retry: 'Réessayer', hint: "Pour changer d'adresse : menu Sklubot › Changer de serveur." },
-    en: { title: 'Sklubot cannot be reached', text: 'Could not open {server} ({error}). Check your Internet connection.', retry: 'Try again', hint: 'To use another address: Sklubot menu › Change server.' },
+    fr: { title: 'Ollobu est injoignable', text: "Impossible d'ouvrir {server} ({error}). Vérifie ta connexion à Internet.", retry: 'Réessayer', hint: "Pour changer d'adresse : menu Ollobu › Changer de serveur." },
+    en: { title: 'Ollobu cannot be reached', text: 'Could not open {server} ({error}). Check your Internet connection.', retry: 'Try again', hint: 'To use another address: Ollobu menu › Change server.' },
   };
   const lang = q.get('lang') === 'en' ? 'en' : 'fr';
   const d = T[lang];

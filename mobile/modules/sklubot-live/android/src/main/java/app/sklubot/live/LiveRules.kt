@@ -52,7 +52,7 @@ class LiveRules(private val waitingText: String) {
                     if (seq <= (lastSeq[botId] ?: 0)) continue
                     lastSeq[botId] = seq
                     if (!names.containsKey(botId)) needsRoster = true
-                    return listOf(Alert(botId, names[botId] ?: "Sklubot", firstWords(text, 180), false))
+                    return listOf(Alert(botId, names[botId] ?: "Ollobu", firstWords(text, 180), false))
                 }
             }
             "reset" -> lastSeq.remove(ev.optString("botId"))
@@ -64,7 +64,7 @@ class LiveRules(private val waitingText: String) {
                 waiting[botId] = now
                 if (!was && now) {
                     if (!names.containsKey(botId)) needsRoster = true
-                    return listOf(Alert(botId, names[botId] ?: "Sklubot", awaiting!!.optString("reason").ifBlank { waitingText }, true))
+                    return listOf(Alert(botId, names[botId] ?: "Ollobu", awaiting!!.optString("reason").ifBlank { waitingText }, true))
                 }
             }
             "bot" -> ev.optJSONObject("bot")?.let { names[it.optString("id")] = it.optString("name") }

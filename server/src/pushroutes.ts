@@ -54,7 +54,7 @@ export function registerPushRoutes<E extends { Variables: { user: UserRecord } }
   });
   api.post("/push/test", async (c) => {
     const user = c.get("user");
-    const sent = await sendPush(user.id, { kind: "test", title: "Sklubot", body: tr(user.locale, "Notifications work on this device.") });
+    const sent = await sendPush(user.id, { kind: "test", title: "Ollobu", body: tr(user.locale, "Notifications work on this device.") });
     return c.json({ sent });
   });
   /** Open app windows say whether they are visible, so a finished reply is pushed only when nobody is looking. */

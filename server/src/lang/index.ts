@@ -21,9 +21,16 @@ const DICTS: Partial<Record<Locale, Record<string, string>>> = { es, de, it, pt,
  * here, English otherwise. Placeholders are left as they are (the caller fills them).
  */
 export function localize(locale: Locale | string | undefined | null, english: string, fr?: Record<string, string>): string {
-  if (locale === "fr") return fr?.[english] ?? english;
-  if (!locale || locale === "en" || !isLocale(locale)) return english;
-  return DICTS[locale]?.[english] ?? english;
+  const template = locale === "fr" ? fr?.[english] ?? english
+    : locale && isLocale(locale) ? DICTS[locale]?.[english] ?? english : english;
+  // Keep the English lookup keys stable. Never rename free-form errors or interpolated values.
+  if (typeof template !== "string" || !template.includes("Sklubot")) return template;
+  const known = (fr && Object.hasOwn(fr, english)) || Object.values(DICTS).some(dict => Object.hasOwn(dict, english));
+  if (!known) return template;
+  const branded = template.replaceAll("Sklubot", "Ollobu");
+  if (template === english) return branded.replace(/\ba Ollobu/g, "an Ollobu");
+  if (locale === "fr") return branded.replace(/\bde Ollobu/g, "d’Ollobu").replace(/\bque Ollobu/g, "qu’Ollobu");
+  return branded;
 }
 
 /** Same as `localize`, then `{name}` placeholders filled from `vars` (missing ones become empty). */

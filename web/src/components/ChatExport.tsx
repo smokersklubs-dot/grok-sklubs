@@ -60,7 +60,7 @@ export function TurnDebugAction({ row }: { row: Row }) {
   return (
     <button type="button" className="msg-action adv-only" aria-label={t("export.debug")} title={t("export.debug")} onClick={() => {
       const rows = useStore.getState().threads[row.botId]?.rows ?? [];
-      const report = { app: "Sklubot", bot: bot.name, model: bot.model || "default", exportedAt: new Date().toISOString(), note: t("export.debugNote"), ...turnDebug(rows, row.seq, finder) };
+      const report = { app: "Ollobu", bot: bot.name, model: bot.model || "default", exportedAt: new Date().toISOString(), note: t("export.debugNote"), ...turnDebug(rows, row.seq, finder) };
       save(exportFileName(`${bot.name}-tour-${row.seq}`, Date.now(), "json"), JSON.stringify(report, null, 2), "application/json");
     }}>
       <Icon name="wrench" size={15} />

@@ -27,7 +27,7 @@ const ANDROID_PACKAGE = process.env.SKLUBOT_ANDROID_PACKAGE?.trim() || "fr.sklub
 const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env.EAS_BUILD_PROJECT_ID?.trim() || "91e11f6f-22c3-48e0-aa53-abfd1b4d13d6";
 /**
  * L177 iPhone Live Activity (a bot's running task on the Lock Screen / Dynamic Island): OFF by default. With
- * SKLUBOT_LIVE_ACTIVITY=1 (and `npx expo install @bacons/apple-targets@5.0.0`, MIT, https://github.com/EvanBacon/expo-apple-targets)
+ * SKLUBOT_LIVE_ACTIVITY=1 (and `npm ci`, MIT, https://github.com/EvanBacon/expo-apple-targets)
  * the build adds the widget target in targets/sklubot-live, `NSSupportsLiveActivities`
  * (https://developer.apple.com/documentation/bundleresources/information-property-list/nssupportsliveactivities) and the
  * Push Notifications entitlement ActivityKit push tokens need (`aps-environment`:
@@ -42,7 +42,7 @@ const GOOGLE_SERVICES_FILE = process.env.SKLUBOT_GOOGLE_SERVICES_FILE?.trim();
 if (NATIVE_FCM && !GOOGLE_SERVICES_FILE) throw new Error("SKLUBOT_NATIVE_FCM=1 requires SKLUBOT_GOOGLE_SERVICES_FILE.");
 if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
-  catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
+  catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npm ci » dans mobile/ (docs/BOUTIQUES.md)."); }
 }
 /**
  * Prices and buy buttons (Apple 3.1.1, Google Play Payments; src/lib/storeRules.ts, docs/STORES.md « Achats »): never in
@@ -71,7 +71,7 @@ const BADGE_PERMISSIONS = [
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   ...(process.env.SKLUBOT_EXPO_OWNER?.trim() ? { owner: process.env.SKLUBOT_EXPO_OWNER.trim() } : {}),
-  name: store ? "Sklubot" : "Sklubot Complet",
+  name: store ? "Ollobu" : "Ollobu Complet",
   slug: "sklubot",
   version: VERSION,
   orientation: "default",
@@ -131,7 +131,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-image",
     // Permission is requested when a voice call starts. iPhone calls remain disabled in store/default builds;
     // the native module is exercised only with SKLUBOT_IOS_VOICE_PREVIEW in a non-store build.
-    ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
+    ["expo-image-picker", { microphonePermission: "Ollobu utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Ollobu accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Ollobu utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",
     ["expo-build-properties", { android: { buildArchs: ["arm64-v8a", "armeabi-v7a", "x86_64"], // R8 removed WorkManager's Room constructor (crash at start): no minification, as in android/.

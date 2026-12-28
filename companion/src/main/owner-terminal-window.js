@@ -67,7 +67,7 @@ function openOwnerTerminal() {
   if(process.platform!=='win32')return false;
   if(entries.size>=MAX_WINDOWS){const previous=[...entries.values()].at(-1);previous?.win.focus();return false;}
   register();
-  const win=new BrowserWindow({title:'Sklubot | Ollobu - Terminal Windows (local)',width:1000,height:670,minWidth:580,minHeight:360,show:false,backgroundColor:'#111827',
+  const win=new BrowserWindow({title:'Ollobu - Terminal Windows (local)',width:1000,height:670,minWidth:580,minHeight:360,show:false,backgroundColor:'#111827',
     webPreferences:{preload:path.join(__dirname,'..','preload','owner-terminal-preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,devTools:false,partition:'ollobu-owner-terminal'}});
   const wc=win.webContents;
   const id=wc.id;

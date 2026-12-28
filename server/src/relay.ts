@@ -328,7 +328,7 @@ function onlineHooks(): OnlineHook[] { const f = whenOnline as unknown as { hook
 
 function serverName(userId: string): string {
   const u = users.byId(userId);
-  return clip(u ? tr(u.locale, "{name}'s Sklubot", { name: u.name }) : "Sklubot", 80);
+  return clip(u ? tr(u.locale, "{name}'s Sklubot", { name: u.name }) : "Ollobu", 80);
 }
 
 function startPairing(conn: Conn) {
@@ -720,7 +720,7 @@ function stopView(conn: Conn) {
   lastFrames.delete(conn.deviceId);
   clearFrameWaits(conn);
   const s = conn.session;
-  void relayRequest(conn.deviceId, s ? { id: s.botId, name: s.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", viewId ? { viewId } : {}, { timeoutMs: 10_000 });
+  void relayRequest(conn.deviceId, s ? { id: s.botId, name: s.botName } : { id: "sklubot", name: "Ollobu" }, "view.stop", viewId ? { viewId } : {}, { timeoutMs: 10_000 });
 }
 
 function clearFrameWaits(conn: Conn) {
@@ -735,7 +735,7 @@ function onFrame(conn: Conn, msg: Json) {
   if (!watching?.size) {
     // Nobody looks any more: stop the view instead of acknowledging frames for no one.
     if (conn.view) stopView(conn);
-    else void relayRequest(conn.deviceId, conn.session ? { id: conn.session.botId, name: conn.session.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", { viewId }, { timeoutMs: 10_000 });
+    else void relayRequest(conn.deviceId, conn.session ? { id: conn.session.botId, name: conn.session.botName } : { id: "sklubot", name: "Ollobu" }, "view.stop", { viewId }, { timeoutMs: 10_000 });
     return;
   }
   // Late or pre-admission frames must never be shown or cached. Return credit while a new view starts.

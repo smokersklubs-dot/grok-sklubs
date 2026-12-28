@@ -85,7 +85,7 @@ test("the new-device alert runs for a QR sign-in (via « code QR »), and the ph
   assert.ok(devices.length >= 2);
   const d = devices[0];
   assert.equal(d.active, true);
-  assert.match(d.family, /appli Sklubot/);
+  assert.match(d.family, /appli Ollobu/);
   assert.equal((await call("DELETE", `/account/qr-sign-ins/${d.id}`, undefined, marc)).status, 404, "another account cannot");
   assert.equal((await call("DELETE", `/account/qr-sign-ins/${d.id}`, undefined, phone.session!)).status, 409, "not the device in use");
   const off = await call("DELETE", `/account/qr-sign-ins/${d.id}`, undefined, lea);

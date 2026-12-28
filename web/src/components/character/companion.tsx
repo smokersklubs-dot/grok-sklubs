@@ -52,9 +52,9 @@ async function requestMoods(ids: string[]) {
     const moods = ANIMATED_COMPANIONS[id].filter(m => legacy || (Array.isArray(listed) && listed.includes(m)));
     const waiter = waiting.get(id)!;
     const now = Date.now();
-    // Archive discovery can outlive the server's first response. Only an empty
-    // index is eligible for one retry, shared across every view of this ID.
-    const retryAt = !moods.length && !waiter.retry ? now + 3_000 : 0;
+    // Archive discovery may still be running even when some local loops are ready.
+    // A missing requested mood can trigger one shared retry, never polling.
+    const retryAt = moods.length < ANIMATED_COMPANIONS[id].length && !waiter.retry ? now + 3_000 : 0;
     available.set(id, { moods, until: now + 60_000, retryAt });
     pending.delete(id);
     waiter.resolve(moods);
@@ -153,7 +153,7 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
       if (!moods.includes(desired)) {
         setPlaying(null);
         const entry = available.get(id);
-        if (interactive && entry?.retryAt && navigator.onLine) {
+        if ((interactive || desired === "talk") && entry?.retryAt && navigator.onLine) {
           retryTimer = window.setTimeout(() => {
             if (!alive || !navigator.onLine) return;
             // A second view may have already refreshed the same companion.

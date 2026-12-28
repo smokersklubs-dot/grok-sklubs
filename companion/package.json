@@ -2,7 +2,7 @@
   "name": "sklubot-desktop",
   "productName": "Sklubot",
   "version": "1.3.3",
-  "description": "Sklubot : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
+  "description": "Ollobu : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
   "license": "MIT",
   "private": true,
   "main": "src/main/main.js",
@@ -108,11 +108,11 @@
       ],
       "category": "Network",
       "icon": "build/icons",
-      "synopsis": "Ton équipe de bots Sklubot dans une fenêtre, Relais intégré",
-      "description": "L'application Sklubot pour ordinateur : ton serveur Sklubot dans une fenêtre, avec notifications, icône dans la barre et le Relais intégré.",
+      "synopsis": "Ton équipe de bots Ollobu dans une fenêtre, Relais intégré",
+      "description": "L'application Ollobu pour ordinateur : ton serveur Ollobu dans une fenêtre, avec notifications, icône dans la barre et le Relais intégré.",
       "desktop": {
         "entry": {
-          "Name": "Sklubot",
+          "Name": "Ollobu",
           "StartupWMClass": "Sklubot"
         }
       },
@@ -155,8 +155,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "runAfterFinish": true,
-      "shortcutName": "Sklubot",
-      "uninstallDisplayName": "Sklubot"
+      "shortcutName": "Ollobu",
+      "uninstallDisplayName": "Ollobu"
     },
     "mac": {
       "target": [
@@ -181,11 +181,12 @@
         "entitlementsInherit": "build/entitlements.mac.plist"
       },
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Sklubot utilise le micro pour parler à tes bots (mode vocal)."
+        "CFBundleDisplayName": "Ollobu",
+        "NSMicrophoneUsageDescription": "Ollobu utilise le micro pour parler à tes bots (mode vocal)."
       }
     },
     "dmg": {
-      "title": "Sklubot"
+      "title": "Ollobu"
     },
     "publish": null
   },

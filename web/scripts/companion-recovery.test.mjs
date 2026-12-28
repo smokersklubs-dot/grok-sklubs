@@ -53,9 +53,10 @@ test("an interactive companion retries an empty index once, sharing requests and
     import { CompanionImg } from "/src/components/character/companion.tsx";
     const root = createRoot(document.querySelector("#root"));
     const render = ids => root.render(ids.map((id, i) => createElement(CompanionImg, {
-      id, key: i, alt: id, size: 64, mood: "idle", interactive: id !== "poire-nuit",
+      id, key: i, alt: id, size: 64, mood: id === "boule-violet" ? "talk" : "idle",
+      interactive: id !== "poire-nuit" && id !== "boule-violet",
     })));
-    const ids = ["coeur-menthe", "coeur-menthe", "poire-charbon", "poire-nuit"];
+    const ids = ["coeur-menthe", "coeur-menthe", "poire-charbon", "poire-nuit", "boule-violet", "boule-violet"];
     render([...ids, "poire-perle"]);
     window.removeLast = () => render(ids);
   </script>`);
@@ -74,6 +75,8 @@ test("an interactive companion retries an empty index once, sharing requests and
     for (const id of ids) {
       counts[id] = (counts[id] ?? 0) + 1;
       json[id] = id === "coeur-menthe" && counts[id] === 2 ? ["idle"] : [];
+      // The local idle loop is ready before the archive discovery completes for a full-screen call.
+      if (id === "boule-violet") json[id] = counts[id] === 1 ? ["idle"] : ["idle", "talk"];
     }
     return route.fulfill({ json });
   });
@@ -85,8 +88,11 @@ test("an interactive companion retries an empty index once, sharing requests and
   ).length === 2, null, { timeout: 10_000 });
   // Wait beyond the next retry interval to detect accidental polling.
   await page.waitForTimeout(3_500);
-  assert.deepEqual(counts, { "coeur-menthe": 2, "poire-charbon": 2, "poire-nuit": 1, "poire-perle": 1 });
+  assert.deepEqual(counts, { "coeur-menthe": 2, "poire-charbon": 2, "poire-nuit": 1, "poire-perle": 1, "boule-violet": 2 });
+  assert.equal(await page.evaluate(() => [...document.images].filter(img =>
+    img.currentSrc && new URL(img.currentSrc).pathname.endsWith("/boule-violet-talk.webp") && img.complete && img.naturalWidth > 0
+  ).length), 2);
   assert.ok(versions.length && versions.every(v => v === "0c48ad57f4a6"));
-  assert.ok(loops.length && loops.every(url => url.pathname.endsWith("/coeur-menthe-idle.webp") && url.search === "?v=0c48ad57f4a6"));
+  assert.ok(loops.length && loops.every(url => /\/(coeur-menthe-idle|boule-violet-talk)\.webp$/.test(url.pathname) && url.search === "?v=0c48ad57f4a6"));
   assert.deepEqual(errors, []);
 });

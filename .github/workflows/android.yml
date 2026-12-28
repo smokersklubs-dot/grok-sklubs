@@ -14,9 +14,10 @@
 # missing secrets: it never falls back to the debug key and never skips silently.
 name: android
 
+# Also test the isolated #391 head. This cannot qualify a merge with main.
 on:
   push:
-    branches: [main, 'claude/**', 'release/**']
+    branches: [main, 'claude/**', 'release/**', 'codex/ollobu-fin-01-13-20261227']
     # Path filters are not evaluated for tag pushes, so a tag android-v* always runs:
     # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore
     tags: ['android-v*']

@@ -1,6 +1,12 @@
 /** Timed mouth shapes from a real acoustic analysis of each exact WAV, never from caption timing. */
 export const VISEMES = ["rest", "closed", "teeth", "mid", "wide", "round", "pucker", "bite", "tongue"] as const;
 export type Viseme = typeof VISEMES[number];
+
+/** Original raster loops only support talk or idle. No track leaves the audio gate unchanged. */
+export function isClosedViseme(shape: Viseme | null | undefined): boolean {
+  return shape === "rest" || shape === "closed";
+}
+
 export interface VisemeCue { startMs: number; endMs: number; shape: Viseme }
 export interface VisemeTrack { version: 1; durationMs: number; cues: VisemeCue[] }
 const MAX_CUES = 512;

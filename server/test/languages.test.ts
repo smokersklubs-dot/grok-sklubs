@@ -193,3 +193,21 @@ test("every hosted-mode text written as hm(locale, \"…\") has its text in ever
   }
   assert.deepEqual(left, []);
 });
+
+test("Ollobu is rendered before interpolation, without renaming identifiers or unknown messages", async () => {
+  const { DELETION_TEXT } = await import("../src/accountdeletion-text.js");
+  const { nativeAlert } = await import("../src/nativepush-provider.js");
+  for (const locale of locales.LOCALES) {
+    const label = tr(locale, "Your Sklubot code: {code}", { code: "Sklubot-123" });
+    assert.ok(label.includes("Ollobu"), locale);
+    assert.ok(label.includes("Sklubot-123"), locale);
+    assert.match(DELETION_TEXT[locale].title, /Ollobu/);
+    for (const isTest of [false, true]) {
+      const alert = nativeAlert(locale, isTest);
+      assert.equal(alert.title, "Ollobu");
+      assert.match(alert.body, /Ollobu/);
+    }
+    const raw = "Sklubot: https://example.test/Sklubot?item=Sklubot";
+    assert.equal(lang.localize(locale, raw), raw);
+  }
+});

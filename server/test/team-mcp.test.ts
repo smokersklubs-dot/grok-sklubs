@@ -91,7 +91,7 @@ test("one owner grant reaches future personal agents with required bot ids and e
   assert.ok(
     rows
       .list(agent.id, agent.generation, 100)
-      .some((r) => r.body.kind === "notice" && /Sklubot team token hidden/.test(r.body.text)),
+      .some((r) => r.body.kind === "notice" && /Ollobu team token hidden/.test(r.body.text)),
   );
   assert.ok(!JSON.stringify(q.get("SELECT * FROM team_mcp_keys")).includes(issued.secret));
   assert.ok(!(await (await manage("GET")).text()).includes(issued.secret));

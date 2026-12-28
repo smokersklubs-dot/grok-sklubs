@@ -33,10 +33,10 @@ test('ART-08: the window shows the server app-mode page for that token only', ()
 
 test('ART-08: titles are one clean line; file names carry no path or dot', () => {
   assert.equal(apps.cleanTitle('  Devis\npackaging\u202e  '), 'Devis packaging');
-  assert.equal(apps.cleanTitle(''), 'Application Sklubot');
+  assert.equal(apps.cleanTitle(''), 'Application Ollobu');
   assert.equal(apps.cleanTitle('x'.repeat(200)).length, 80);
   assert.equal(apps.fileTitle('../../Devis: v2/clients*?.exe'), 'Devis v2clientsexe');
-  assert.equal(apps.fileTitle('...'), 'Application Sklubot');
+  assert.equal(apps.fileTitle('...'), 'Application Ollobu');
   assert.equal(apps.fileTitle('Gestion des devis — été'), 'Gestion des devis  été'.replace(/\s+/g, ' '));
 });
 

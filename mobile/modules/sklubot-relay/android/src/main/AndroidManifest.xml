@@ -50,7 +50,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the user's own Sklubot server connected so that the bots they allowed can see and control this phone, with an always-visible Stop." />
+                android:value="Keeps the user's own Ollobu server connected so that the bots they allowed can see and control this phone, with an always-visible Stop." />
         </service>
 
         <!-- After an app update: the relay comes back on if the user had left it on (never the accessibility service). -->

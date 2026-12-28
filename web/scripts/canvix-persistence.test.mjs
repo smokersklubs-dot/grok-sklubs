@@ -152,7 +152,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   });
   assert.ok(pinkPixels > 0, "the visible editor actually has a selected layer");
   const save = async tab => {
-    await tab.getByRole("button", { name: "Enregistrer dans Sklubot" }).click();
+    await tab.getByRole("button", { name: "Enregistrer dans Ollobu" }).click();
     await tab.getByRole("status").filter({ hasText: "Nouvelle version enregistrée" }).waitFor();
   };
   await save(page);
@@ -195,7 +195,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   const fourth = await latest(); assert.equal(fourth.n, 4);
   await stale.getByLabel("Texte", { exact: true }).fill("Unsaved conflict");
   await stale.getByRole("button", { name: "Ajouter un texte" }).click();
-  await stale.getByRole("button", { name: "Enregistrer dans Sklubot" }).click();
+  await stale.getByRole("button", { name: "Enregistrer dans Ollobu" }).click();
   await stale.getByRole("alert").filter({ hasText: "Une version plus récente" }).waitFor();
   assert.equal(await stale.locator(".canvix-canvas-wrap canvas").count(), 1, "error does not destroy the editable canvas");
   assert.equal((await latest()).id, fourth.id, "conflict never overwrites the newer version");
@@ -214,7 +214,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
     await page.getByRole("button", { name: "Modifier dans Canvix" }).click();
     await page.getByRole("alert").filter({ hasText: "Impossible de charger" }).waitFor();
     assert.equal(await page.locator(".canvix-canvas-wrap canvas").count(), 0, "never silently fall back to flattened pixels on invalid project data");
-    assert.equal(await page.getByRole("button", { name: "Enregistrer dans Sklubot" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Enregistrer dans Ollobu" }).isDisabled(), true);
   };
   writeFileSync(projectPath, "{}"); await refused(); writeFileSync(projectPath, originalProject);
   writeFileSync(sourcePath, Buffer.from("replaced source")); await refused(); writeFileSync(sourcePath, originalSource);

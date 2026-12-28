@@ -59,7 +59,7 @@ const DENIED_APPS = Object.freeze([
     names: ['Finder', 'File Explorer', 'Windows Explorer', 'GNOME Files (Nautilus)', 'Dolphin', 'Thunar', 'Nemo', 'Caja', 'PCManFM', 'Total Commander', 'Directory Opus', 'Path Finder', 'ForkLift', 'Double Commander', 'Commander One'],
     ids: ['com.apple.finder', 'explorer', 'nautilus', 'org.gnome.Nautilus', 'org.kde.dolphin', 'thunar', 'nemo', 'caja', 'pcmanfm', 'pcmanfm-qt', 'totalcmd', 'totalcmd64', 'dopus', 'com.cocoatech.PathFinder', 'com.binarynights.ForkLift-3', 'doublecmd', 'com.eltima.cmd1'],
   },
-  { group: 'self', names: ['Sklubot'], ids: ['Sklubot Relais', 'fr.sklubot.desktop', 'sklubot-desktop'] },
+  { group: 'self', names: ['Sklubot', 'Ollobu'], ids: ['Sklubot Relais', 'fr.sklubot.desktop', 'sklubot-desktop'] },
 ]);
 
 /** normalized name → group */
@@ -87,7 +87,7 @@ function deniedGroup(a) {
     if (v && g) return g;
   }
   // The Sklubot web app or desktop app in front (a bot must never answer its own approval cards).
-  if (/sklubot/i.test(String(a.title ?? ''))) return 'self';
+  if (/sklubot|ollobu/i.test(String(a.title ?? ''))) return 'self';
   return null;
 }
 

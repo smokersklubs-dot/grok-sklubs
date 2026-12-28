@@ -493,7 +493,7 @@ export async function runDigests(t: number, send: DigestSender, base: string): P
     const d = buildDigest(userId, date, t, base);
     if (!d) continue;
     if (s.digest.push) await send.push(userId, d.title, d.body).catch(() => 0);
-    if (s.digest.email && send.mailReady()) await send.mail(user.email, `Sklubot · ${d.title} · ${d.report.date}`, d.text).catch((err) => console.error("[today] digest mail:", (err as Error).message));
+    if (s.digest.email && send.mailReady()) await send.mail(user.email, `Ollobu · ${d.title} · ${d.report.date}`, d.text).catch((err) => console.error("[today] digest mail:", (err as Error).message));
     sent.push(userId);
   }
   return sent;

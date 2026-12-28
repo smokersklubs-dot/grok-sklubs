@@ -4,6 +4,7 @@ import { fromBase64, toBase64 } from "../src/lib/screen";
 import type { Thread } from "../src/state/reducers";
 import { DeviceCall, type DeviceCallDeps } from "../src/voice/deviceCall";
 import { ServerCall, type CallPatch, type ServerCallDeps, type WsLike } from "../src/voice/serverCall";
+import { currentNativeViseme, playbackMotion } from "../src/voice/playbackMotion";
 import { voiceCallAvailable } from "../src/voice/availability";
 import { cutLast, handshakeStatus, reconnectDelay, recognitionLang, speakable, transcriptOf, withAssistantSentence, withFinal, withPartial, type CallLine } from "../src/voice/text";
 
@@ -238,6 +239,36 @@ describe("server voice call (same protocol as the web)", () => {
     s.audio.done!(b);
     expect(shapes.at(-1)).toBeNull();
     s.call.stop();
+  });
+
+  it("offers the same rendered position and energy in one portrait update without muting sound", () => {
+    const outputLevel = playbackMotion.begin("a");
+    const outputViseme = playbackMotion.visemes.begin("a");
+    const seen: unknown[] = [];
+    const off = playbackMotion.subscribe("a", (level) => seen.push([level, currentNativeViseme("a")]), 220);
+    const s = serverSetup({ outputLevel, outputViseme }, true);
+    try {
+      s.call.start();
+      const ws = s.sockets[0];
+      ws.open(); ws.msg({ type: "ready" });
+      ws.msg({ type: "audio", id: 8, ms: 500, visemes: { version: 1, durationMs: 500,
+        cues: [{ startMs: 0, endMs: 100, shape: "closed" }, { startMs: 100, endMs: 300, shape: "wide" }] } });
+      ws.msg(new Uint8Array([1]).buffer);
+      const id = s.audio.played[0][0];
+      s.audio.output!(id, 0.1, 25);
+      s.audio.output!(id, 0.2, 200);
+      s.audio.output!(id, 0.3, 350);
+      expect(seen.slice(-3)).toEqual([[0.1, "closed"], [0.2, "wide"], [0.3, "rest"]]);
+      expect(s.state).toMatchObject({ outputAudible: true, speaking: true });
+      expect(currentNativeViseme("other")).toBeNull();
+      s.call.bargeIn();
+      expect(seen.at(-1)).toEqual([0, null]);
+      expect(ws.json().some(m => m.type === "played")).toBe(false);
+    } finally {
+      off();
+      s.call.stop();
+      playbackMotion.clear();
+    }
   });
 
   it("selects visemes against native rendered PCM position, never against arrival time", () => {
@@ -541,6 +572,20 @@ describe("server voice call (same protocol as the web)", () => {
     expect(c.failures).toEqual(["session"]);
   });
 
+  it("still closes and releases capture if the socket drops while sending bye", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.send = () => { throw new Error("transport closed"); };
+    expect(() => s.call.stop()).not.toThrow();
+    expect(ws.closedWith).toBe(1000);
+    expect(s.audio.capturing).toBe(false);
+    expect(s.audio.pcm).toBeNull();
+    ws.drop();
+    expect(s.timers).toHaveLength(0);
+  });
+
   it("hangs up with bye and a normal close", () => {
     const s = serverSetup();
     s.call.start();
@@ -649,6 +694,28 @@ describe("device voice call (the phone's own speech, like the web's browser mode
     d.call.mute(false);
     d.push(row(d.nextSeq(), "assistant", "repris"));
     expect(d.said.map(([, text]) => text)).toEqual(["repris"]);
+  });
+
+  it.each(["done", "error"])("ignores a delayed Android TTS %s from the previous call", async (event) => {
+    const first = deviceSetup();
+    first.call.start();
+    first.speech("final", "Bonjour");
+    await flush();
+    first.push(row(first.nextSeq(), "assistant", "Premier appel"));
+    first.call.stop();
+    const next = deviceSetup();
+    next.call.start();
+    next.speech("final", "Bonjour");
+    await flush();
+    next.push(row(next.nextSeq(), "assistant", "Deuxième appel"));
+    const before = next.listens();
+    next.tts(event, first.said[0][0]);
+    expect(next.state.speaking).toBe(true);
+    expect(next.listens()).toBe(before);
+    next.tts("done", next.said[0][0]);
+    expect(next.state.speaking).toBe(false);
+    expect(next.listens()).toBe(before + 1);
+    next.call.stop();
   });
 
   it("snapshots captions at hang-up even when record creation is delayed", async () => {

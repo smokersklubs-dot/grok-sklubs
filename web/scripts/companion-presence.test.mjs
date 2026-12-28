@@ -153,7 +153,7 @@ test("native visual meter isolates bot identity and call generation, including e
 
 
 test("acoustically aligned mouth shapes use actual audio position, close on gaps and reject invalid tracks", async () => {
-  const { rhubarbTrack, visemeAt, parseVisemeTrack, VISEMES, validateVisemeRig, VisemeChannel } =
+  const { rhubarbTrack, visemeAt, parseVisemeTrack, VISEMES, validateVisemeRig, VisemeChannel, isClosedViseme } =
     await import("../../server/src/clientshared/companionVisemes.ts");
   const track = rhubarbTrack({ mouthCues: [
     { start: 0, end: 0.1, value: "A" },
@@ -163,6 +163,9 @@ test("acoustically aligned mouth shapes use actual audio position, close on gaps
   assert.ok(track);
   assert.deepEqual([0, 100, 250, 300, 500].map(ms => visemeAt(track, ms)), ["closed", "wide", "rest", "pucker", "rest"]);
   assert.equal(visemeAt(null, 120), null);
+  assert.deepEqual(VISEMES.filter(isClosedViseme), ["rest", "closed"]);
+  assert.equal(isClosedViseme(null), false, "no track leaves the measured output gate in charge");
+  assert.equal(isClosedViseme(undefined), false);
   assert.equal(parseVisemeTrack(track, 900), null);
   assert.equal(rhubarbTrack({ mouthCues: [{ start: 0, end: 1, value: "Z" }] }, 1000), null);
   assert.equal(rhubarbTrack({ mouthCues: [{ start: 0, end: 0.5, value: "A" }, { start: 0.3, end: 0.6, value: "B" }] }, 600), null);

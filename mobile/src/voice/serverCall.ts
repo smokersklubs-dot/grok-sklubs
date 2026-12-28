@@ -147,12 +147,14 @@ export class ServerCall {
     if (positionMs !== undefined) this.outputPosition = positionMs;
     this.outputQuiet = level < 0.018 ? this.outputQuiet + 1 : 0;
     const audible = this.audible ? this.outputQuiet < 2 : level > 0.035;
+    // A playback-level notification wakes the portrait. Publish its matching
+    // rendered cue first, independently of the audio and body energy.
+    this.d.outputViseme?.(positionMs === undefined ? null : visemeAt(this.visemes.get(id), positionMs));
     if (audible !== this.audible) {
       this.audible = audible;
       this.d.patch({ outputAudible: audible });
     }
     this.d.outputLevel?.(audible ? level : 0);
-    this.d.outputViseme?.(positionMs === undefined ? null : visemeAt(this.visemes.get(id), positionMs));
     clearTimeout(this.outputTimer);
     this.outputTimer = undefined;
     if (audible) this.outputTimer = setTimeout(() => {
@@ -160,8 +162,8 @@ export class ServerCall {
       if (this.closed || this.d.active?.() === false || !this.audible) return;
       this.audible = false;
       this.outputQuiet = 0;
-      this.d.outputLevel?.(0);
       this.d.outputViseme?.(null);
+      this.d.outputLevel?.(0);
       // Do not change the transport or acknowledge a chunk; just close the talking expression.
       this.d.patch({ outputAudible: false });
     }, SPEECH_STALE_MS);
@@ -174,8 +176,8 @@ export class ServerCall {
     this.outputQuiet = 0;
     this.outputId = null;
     this.outputPosition = -1;
-    this.d.outputLevel?.(0);
     this.d.outputViseme?.(null);
+    this.d.outputLevel?.(0);
     this.d.patch({ speaking: false, outputAudible: this.d.audio.onPlaybackLevel ? false : null });
   }
 
@@ -316,8 +318,8 @@ export class ServerCall {
     this.visemes.clear();
     clearTimeout(this.outputTimer);
     this.outputTimer = undefined;
-    this.d.outputLevel?.(0);
     this.d.outputViseme?.(null);
+    this.d.outputLevel?.(0);
     if (this.retryTimer !== null) (this.d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>)))(this.retryTimer);
     this.retryTimer = null;
     for (const off of this.offs) off();
@@ -332,7 +334,13 @@ export class ServerCall {
     const ws = this.ws;
     this.ws = null;
     this.finish();
-    if (ws && ws.readyState === OPEN) { ws.send(JSON.stringify({ type: "bye" })); ws.close(1000, "bye"); }
-    else ws?.close();
+    if (!ws) return;
+    // A native socket can disappear between readyState and send. Still attempt
+    // close and let endCall release audio focus and the Android service.
+    const open = ws.readyState === OPEN;
+    if (open) {
+      try { ws.send(JSON.stringify({ type: "bye" })); } catch { /* disconnected during hang-up */ }
+    }
+    try { if (open) ws.close(1000, "bye"); else ws.close(); } catch { /* already disconnected */ }
   }
 }

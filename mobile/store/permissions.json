@@ -3,8 +3,8 @@
   "android": [
     {
       "permission": "android.permission.INTERNET",
-      "why": "Parler au serveur Sklubot dont tu as tapé l'adresse (messages, fichiers, appels).",
-      "when": "Toujours ; serveur Sklubot, et service Firebase lorsque la version et les notifications distantes sont configurées."
+      "why": "Parler au serveur Ollobu dont tu as tapé l'adresse (messages, fichiers, appels).",
+      "when": "Toujours ; serveur Ollobu, et service Firebase lorsque la version et les notifications distantes sont configurées."
     },
     {
       "permission": "com.google.android.c2dm.permission.RECEIVE",

@@ -41,13 +41,13 @@ function footer(loc: Loc): string {
   return `<footer>${l.filter(([h]) => hostedMode() || ALWAYS_THERE.has(h!)).map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
-  return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
+  return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Ollobu</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
 }
 /** The third-party notices (licences.ts), word for word: escaped, never read as Markdown. They are in English. */
 export function licencesPage(loc: Loc, notices: string): string {
   const w = {
-    fr: { title: "Licences", intro: "Sklubot utilise des voix, des modèles et des logiciels faits par d'autres. Voici leurs licences et leurs crédits, mot pour mot, en anglais.", other: ["/licenses", "English version"] as [string, string] },
-    en: { title: "Licences", intro: "Sklubot uses voices, models and software made by others. Here are their licences and credits, word for word.", other: ["/licences", "Version française"] as [string, string] },
+    fr: { title: "Licences", intro: "Ollobu utilise des voix, des modèles et des logiciels faits par d'autres. Voici leurs licences et leurs crédits, mot pour mot, en anglais.", other: ["/licenses", "English version"] as [string, string] },
+    en: { title: "Licences", intro: "Ollobu uses voices, models and software made by others. Here are their licences and credits, word for word.", other: ["/licences", "Version française"] as [string, string] },
   }[loc];
   return page(loc, w.title, `<h1>${w.title}</h1><p>${w.intro}</p><pre class="notices" lang="en">\n${esc(notices)}</pre>`, w.other);
 }
@@ -197,7 +197,7 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings, o: { plan
   const who = w.who(esc(l.company.trim()));
   const body = { fr: `${draftBanner(loc)}<h1>Conditions générales d'utilisation et de vente (CGU / CGV)</h1>
 <p class="muted">Texte du ${TERMS_DATE.fr}. ${who}</p>
-<h2>1. Objet</h2><p>Les présentes conditions régissent l'accès au service hébergé Sklubot (le « Service ») et sa vente. Créer un compte vaut acceptation des présentes conditions, que tu acceptes en cochant la case prévue à l'inscription.</p>
+<h2>1. Objet</h2><p>Les présentes conditions régissent l'accès au service hébergé Ollobu (le « Service ») et sa vente. Créer un compte vaut acceptation des présentes conditions, que tu acceptes en cochant la case prévue à l'inscription.</p>
 <h2>2. Le Service</h2><p>Le Service met à ta disposition des assistants d'intelligence artificielle (« bots ») qui peuvent converser, garder des souvenirs, exécuter des routines, utiliser un ordinateur virtuel et des applications que tu connectes. Les capacités exactes dépendent de l'offre choisie (<a href="/tarifs">tarifs</a>).</p>
 <h2>3. Compte</h2><p>Tu dois être majeur·e (ou avoir l'accord de ton représentant légal) et fournir une adresse e-mail valide. Tu es responsable de la confidentialité de tes identifiants et de l'usage fait de ton compte.</p>
 <h2>4. Offres, prix et paiement</h2><p>Les offres, leurs prix et leurs limites sont décrits sur la page <a href="/tarifs">Tarifs</a>, au jour de la souscription.${money}</p>
@@ -214,7 +214,7 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings, o: { plan
 <h2>15. Droit applicable</h2><p>Droit français. Pour les consommateurs, les règles légales de compétence s'appliquent.</p>`,
     en: `${draftBanner(loc)}<h1>Terms of service and sale</h1>
 <p class="muted">Text of ${TERMS_DATE.en}. ${who}</p>
-<h2>1. Purpose</h2><p>These terms govern access to and the sale of the hosted Sklubot service (the "Service"). Creating an account means accepting them, which you do by ticking the box at sign-up.</p>
+<h2>1. Purpose</h2><p>These terms govern access to and the sale of the hosted Ollobu service (the "Service"). Creating an account means accepting them, which you do by ticking the box at sign-up.</p>
 <h2>2. The Service</h2><p>The Service gives you artificial intelligence assistants ("bots") that can chat, remember, run routines, use a virtual computer and the apps you connect. What exactly is included depends on your plan (<a href="/pricing">pricing</a>).</p>
 <h2>3. Account</h2><p>You must be an adult (or have your legal guardian's consent) and give a valid e-mail address. You are responsible for keeping your credentials secret and for what is done with your account.</p>
 <h2>4. Plans, prices and payment</h2><p>Plans, prices and limits are those of the <a href="/pricing">pricing</a> page on the day you subscribe.${money}</p>
@@ -251,7 +251,7 @@ export function payPage(loc: Loc, o: { env: "sandbox" | "production"; clientToke
   const body = `<h1>${fr ? "Paiement" : "Payment"}</h1>
 <p class="muted" id="msg">${fr ? "Ouverture du paiement sécurisé de Paddle, notre revendeur…" : "Opening Paddle's secure checkout, our reseller…"}</p>
 <p class="muted">${fr ? "Paddle est le revendeur officiel et gère la TVA. Vérifie le montant et les conditions affichées avant de confirmer." : "Paddle is the merchant of record and handles VAT. Review the amount and terms shown before confirming."}</p>
-<p><a href="${esc(o.publicUrl)}/?${returnKey}=cancel">${fr ? "Revenir à Sklubot" : "Back to Sklubot"}</a></p>
+<p><a href="${esc(o.publicUrl)}/?${returnKey}=cancel">${fr ? "Revenir à Ollobu" : "Back to Ollobu"}</a></p>
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js" nonce="${o.nonce}"></script>
 <script nonce="${o.nonce}">(function(){var c=${cfg};var done=false;var msg=document.getElementById("msg");
 if(typeof Paddle==="undefined"){msg.textContent=${JSON.stringify(fr ? "Le paiement n'a pas pu se charger. Vérifie ta connexion, puis réessaie depuis Réglages → Crédits." : "The payment could not load. Check your connection, then try again from Settings → Credits.")};return;}

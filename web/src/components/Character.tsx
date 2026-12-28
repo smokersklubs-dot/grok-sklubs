@@ -20,6 +20,7 @@ import { useDrive } from "./character/drive";
 import { ANIMATED_COMPANIONS, CompanionImg, companionIdOf, companionMood, isAnimatedCompanion } from "./character/companion";
 import { useCompanionPlay } from "./character/companionPlay";
 import { companionAttention } from "../../../server/src/clientshared/companionPlayProfile";
+import type { Viseme } from "../../../server/src/clientshared/companionVisemes";
 import "../styles/character.css";
 
 export type { CharacterState };
@@ -40,6 +41,8 @@ export interface CharacterProps {
   level?: number;
   /** Read every frame while speaking, for a live level (voice call, editor preview). */
   levelSource?: () => number;
+  /** Optional aligned cue for the same bot and the same playback clock as levelSource. */
+  visemeSource?: () => Viseme | null;
   /** Eyes may follow the pointer (when the character allows it). */
   interactive?: boolean;
   /** Primary star. */
@@ -57,7 +60,7 @@ const OVERLAY_MIN = 44;
 const FOCUSED_PORTRAIT_MIN = 36;
 const NO_MOODS: readonly never[] = [];
 
-function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
+function CharacterView({ bot, size = 36, state = "idle", level, levelSource, visemeSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
   const t = useT();
   const calmSystem = useReducedMotion();
   const inFront = usePageVisible(); // in the background: no blink, glance or speaking loop at all
@@ -100,12 +103,18 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useDrive(root, [cls, amp, size, calmSystem, bot.shape, companionId, look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
   const { tx, ty } = EYES[eyes];
   useHandOver(state, { root, face, carry, accent, motion, jelly, squash, amp, vu }, !small && alive, calmSystem);
-  const talking = useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking" && alive && onScreen, small ? undefined : levelSource, level);
+  const talking = useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem },
+    state === "speaking" && alive && onScreen, small ? undefined : levelSource, level, visemeSource);
   // Operational work, waiting and speech always take precedence over playful reactions.
   const compact = size < 80;
   const plays = interactive && alive && onScreen && size >= FOCUSED_PORTRAIT_MIN && attention !== "locked" && isAnimatedCompanion(companionId);
   const playMood = useCompanionPlay(root, plays, attention !== "play", ANIMATED_COMPANIONS[companionId] ?? NO_MOODS, look.intensity, look.followCursor, look.idle === "still", companionId, look.idle, look.blink, compact, size >= OVERLAY_MIN);
   const mood = state === "speaking" && !talking ? "idle" : (plays && playMood) || companionMood(state);
+  // The compact call bar is 34 px. Allow its live speech loop without enabling
+  // autonomous reactions on small portraits or changing their dimensions.
+  const liveSpeech = state === "speaking" && !small && !!visemeSource;
+  const showLoop = alive && onScreen && (size >= OVERLAY_MIN || (interactive && (size >= FOCUSED_PORTRAIT_MIN || liveSpeech))) &&
+    !(mood === "idle" && (look.idle === "still" || look.blink === false));
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
@@ -117,7 +126,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {/* Euphoria's warm light behind everything (it was an animated drop-shadow filter). */}
       {euphoric && <Layer className="chr-eu-glow" />}
       <Stack refs={stack}>
-        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && (size >= OVERLAY_MIN || (interactive && size >= FOCUSED_PORTRAIT_MIN)) && !(mood === "idle" && (look.idle === "still" || look.blink === false)) ? mood : undefined} /></Layer>
+        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={showLoop ? mood : undefined} /></Layer>
       </Stack>
       {size >= OVERLAY_MIN && <Overlay state={state} shape={shape} />}
       {badge && (

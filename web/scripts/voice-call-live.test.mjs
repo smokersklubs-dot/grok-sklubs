@@ -35,12 +35,16 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close(); });
 
 /** Loads the real modules, swaps the WebSocket for a scriptable one and counts the audio actually started. */
-async function openCall() {
+async function openCall(html) {
   const ctx = await browser.newContext({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1, locale: "fr-FR", permissions: ["microphone"] });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle" });
+  if (html) {
+    const body = await server.transformIndexHtml("/voice-companions.html", html);
+    await page.route("**/voice-companions.html", route => route.fulfill({ contentType: "text/html", body }));
+  }
+  await page.goto(base + (html ? "voice-companions.html" : "?dev=characters"), { waitUntil: "networkidle" });
   await page.evaluate(async () => {
     const w = window;
     const [{ useStore }, voice, level, callMod, bar, i18n] = await Promise.all([import("/src/store.ts"), import("/src/lib/voice.ts"), import("/src/lib/voiceLevel.ts"),
@@ -108,6 +112,63 @@ const reply = (page, socket, id, ms = 600) => page.evaluate(([s, id, ms]) => {
 const serverSays = (page, socket, m) => page.evaluate(([s, m]) => window.__t.sockets[s].msg(m), [socket, m]);
 const state = (page) => page.evaluate(() => { const t = window.__t; const c = t.useStore.getState().call; return { speaking: !!c?.speaking, status: c?.status ?? null, level: t.level.getVoiceLevel(), started: t.started() }; });
 const waitSpeaking = (page, on = true) => page.waitForFunction((on) => !!window.__t.useStore.getState().call?.speaking === on, on, { timeout: 4000 });
+
+test("aligned closures and gaps stop only the speaking bot's talk loop, even over sustained audio", { skip }, async () => {
+  const { page, ctx, errors } = await openCall(`<div id="root"></div><script type="module">
+    import { createElement } from "react";
+    import { createRoot } from "react-dom/client";
+    import { BotAvatar } from "/src/components/Avatar.tsx";
+    import { CallBar } from "/src/components/CallBar.tsx";
+    import "/src/styles/tokens.css"; import "/src/styles/base.css"; import "/src/styles/chat.css"; import "/src/styles/atelier.css";
+    import { useStore } from "/src/store.ts";
+    const speaker = { id: "speaker", name: "Test", shape: "pebble", color: "indigo", character: { companion: "boule-violet" } };
+    useStore.setState({ bots: { speaker } });
+    createRoot(document.querySelector("#root")).render(createElement("div", null,
+      createElement(CallBar, { botId: "speaker" }),
+      createElement(BotAvatar, { className: "speaker", size: 176, bot: speaker }),
+      createElement(BotAvatar, { className: "neighbour", size: 96, bot: { ...speaker, id: "neighbour" } })));
+  </script>`);
+  try {
+    const ws = await startCall(page, "speaker");
+    await page.locator(".call-stage [data-autofocus]").click();
+    await page.locator(".callbar .chr").waitFor();
+    // Both bots have the very same portrait. Its image must be chosen by call identity and playback time.
+    const expectLoop = (shape, mood) => page.waitForFunction(([shape, mood]) => {
+      const { voice, level } = window.__t;
+      const showing = (selector, loop) => {
+        const img = document.querySelector(selector + " img");
+        return img?.complete && img.naturalWidth && new URL(img.currentSrc).pathname.endsWith("/boule-violet-" + loop + ".webp");
+      };
+      return level.getVoiceLevel() > 0.1 && voice.currentCallViseme("speaker") === shape &&
+        voice.currentCallViseme("neighbour") === null && showing(".speaker.st-speaking", mood) &&
+        showing(".callbar .chr.st-speaking", mood) && showing(".neighbour", "idle");
+    }, [shape, mood], { timeout: 5_000 });
+    await page.evaluate(s => {
+      const t = window.__t, ms = 6000;
+      const cues = [
+        { startMs: 0, endMs: 1200, shape: "wide" },
+        { startMs: 1200, endMs: 2400, shape: "closed" },
+        { startMs: 2400, endMs: 3600, shape: "round" },
+        { startMs: 4800, endMs: ms, shape: "pucker" },
+      ];
+      t.sockets[s].msg({ type: "audio", id: 401, text: "Essai.", mime: "audio/wav", ms,
+        visemes: { version: 1, durationMs: ms, cues } });
+      t.sockets[s].msg(t.wav(ms));
+    }, ws);
+    await expectLoop("wide", "talk");
+    await expectLoop("closed", "idle");
+    await expectLoop("round", "talk");
+    await expectLoop("rest", "idle");
+    await expectLoop("pucker", "talk");
+    await page.evaluate(() => window.__t.voice.serverBargeIn());
+    await waitSpeaking(page, false);
+    assert.equal(await page.evaluate(() => window.__t.voice.currentCallViseme("speaker")), null);
+    await serverSays(page, ws, { type: "barge_in" });
+    await reply(page, ws, 402, 1500);
+    await expectLoop(null, "talk");
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
 
 test("streamed WAV chunks retain transport order even when the first decode is delayed", { skip }, async () => {
   const { page, ctx, errors } = await openCall();
@@ -430,6 +491,32 @@ test("a sentence's caption appears with its sound, not when it is received", { s
     assert.equal(await text(), "Phrase 1.", "the second sentence is not shown while the first one plays");
     await page.waitForFunction(() => /Phrase 2/.test(window.__t.useStore.getState().call.lines.map((l) => l.text).join(" ")), null, { timeout: 4000 });
     assert.equal(await played(page, ws), 1, "shown when the second sentence starts, before it ends");
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("a suspended playback clock holds captions until audio resumes and a cut discards unheard words", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "paused");
+    await page.evaluate(async () => {
+      const ac = window.__t.contexts.at(-1);
+      ac.onstatechange = null; // reproduce a browser withholding automatic resume
+      await ac.suspend();
+    });
+    await reply(page, ws, 501, 1200);
+    await reply(page, ws, 502, 800);
+    await page.waitForFunction(() => window.__t.started() === 2);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await lines(page), [], "no audio played while suspended");
+    await page.evaluate(() => window.__t.contexts.at(-1).resume());
+    await page.waitForFunction(() => window.__t.useStore.getState().call.lines.length > 0);
+    await page.waitForFunction(() => window.__t.level.getVoiceLevel() > 0.1);
+    await page.evaluate(() => window.__t.contexts.at(-1).suspend());
+    assert.equal((await state(page)).level, 0, "a suspended analyser must not keep the mouth talking");
+    await page.evaluate(() => window.__t.voice.serverBargeIn());
+    await page.waitForTimeout(1400);
+    assert.deepEqual((await lines(page)).map(l => l.text), ["Phrase 501."]);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

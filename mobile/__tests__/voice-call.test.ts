@@ -23,7 +23,7 @@ const mockStore = {
 jest.mock("react-native", () => ({
   AppState: { currentState: "active", addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   Platform: { OS: "ios" }, Linking: { openSettings: jest.fn() },
-  PermissionsAndroid: { check: jest.fn(), request: jest.fn(), PERMISSIONS: {}, RESULTS: {} },
+  PermissionsAndroid: { check: jest.fn(), request: jest.fn(), PERMISSIONS: { RECORD_AUDIO: "android.permission.RECORD_AUDIO" }, RESULTS: { GRANTED: "granted", NEVER_ASK_AGAIN: "never_ask_again" } },
 }));
 jest.mock("../src/voice/native", () => ({ voiceNative: mockNative }));
 jest.mock("../src/state/store", () => ({ useStore: {
@@ -247,5 +247,116 @@ it("stops a denied Android speech session before posting a transcript", async ()
   await device.endRecord("old", [{ role: "user", text: "private" }]);
   expect(mockStore.client.post).not.toHaveBeenCalled();
   expect(mockDevice.stop).toHaveBeenCalledTimes(1);
+  expect(controls.useCall.getState().call).toBeNull();
+});
+
+it.each(["ios", "android"])("does not start a microphone request from the background on %s", async (platform) => {
+  if (platform === "android") android();
+  const { AppState, PermissionsAndroid } = jest.requireMock("react-native");
+  AppState.currentState = "background";
+  await controls.startCall("bot");
+  expect(mockNative.requestMicrophonePermission).not.toHaveBeenCalled();
+  expect(PermissionsAndroid.check).not.toHaveBeenCalled();
+  expect(mockStore.call).not.toHaveBeenCalled();
+  expect(mockNative.begin).not.toHaveBeenCalled();
+  expect(controls.useCall.getState().call).toBeNull();
+});
+
+it.each(["ios", "android"])("discards a pending %s status response after leaving and returning to the app", async (platform) => {
+  if (platform === "android") android();
+  const { AppState } = jest.requireMock("react-native");
+  let requested!: () => void;
+  const waiting = new Promise<void>((resolve) => { requested = resolve; });
+  const reply = permission();
+  mockStore.call.mockImplementationOnce(async () => {
+    requested();
+    return { status: { mode: await reply.promise } };
+  });
+  const pending = controls.startCall("bot");
+  await waiting;
+  for (const [, onChange] of AppState.addEventListener.mock.calls) {
+    onChange("background");
+    onChange("active");
+  }
+  reply.resolve("server");
+  await pending;
+  expect(mockNative.begin).not.toHaveBeenCalled();
+  expect(mockServer.start).not.toHaveBeenCalled();
+  expect(mockWatchers.size).toBe(0);
+  expect(controls.useCall.getState().call).toBeNull();
+});
+
+it("allows a transient iOS permission interruption but ends a live call on background", async () => {
+  const { AppState } = jest.requireMock("react-native");
+  const mic = permission();
+  mockNative.requestMicrophonePermission.mockReturnValueOnce(mic.promise);
+  const pending = controls.startCall("bot");
+  const onChange = AppState.addEventListener.mock.calls[0][1];
+  onChange("inactive");
+  onChange("active");
+  mic.resolve("granted");
+  await pending;
+  expect(mockServer.start).toHaveBeenCalledTimes(1);
+  onChange("background");
+  expect(mockServer.stop).toHaveBeenCalledTimes(1);
+  expect(controls.useCall.getState().call).toBeNull();
+  expect(AppState.addEventListener.mock.results[0].value.remove).toHaveBeenCalledTimes(1);
+});
+
+it("preserves Android background calls with service and ignores an older listener after redial", async () => {
+  android();
+  const { AppState } = jest.requireMock("react-native");
+  await controls.startCall("bot");
+  const previous = AppState.addEventListener.mock.calls[0][1];
+  previous("background");
+  expect(mockServer.stop).not.toHaveBeenCalled();
+  mockListeners.get("onError")!({ where: "service" });
+  await controls.startCall("bot");
+  previous("background");
+  expect(mockServer.stop).toHaveBeenCalledTimes(1);
+  expect(controls.useCall.getState().call?.pipeline).toBe("server");
+});
+
+it("allows Android's own permission activity to pause and resume the app before the first call", async () => {
+  android();
+  const { AppState, PermissionsAndroid } = jest.requireMock("react-native");
+  PermissionsAndroid.check.mockResolvedValueOnce(false);
+  PermissionsAndroid.request.mockImplementationOnce(async () => {
+    const onChange = AppState.addEventListener.mock.calls[0][1];
+    AppState.currentState = "background";
+    onChange("background");
+    expect(mockNative.begin).not.toHaveBeenCalled();
+    AppState.currentState = "active";
+    onChange("active");
+    return "granted";
+  });
+  await controls.startCall("bot");
+  expect(PermissionsAndroid.request).toHaveBeenCalledTimes(1);
+  expect(mockNative.begin).toHaveBeenCalledTimes(1);
+  expect(mockServer.start).toHaveBeenCalledTimes(1);
+});
+
+it("does not show a late Android permission dialog after hang-up", async () => {
+  android();
+  const { PermissionsAndroid } = jest.requireMock("react-native");
+  PermissionsAndroid.check.mockResolvedValueOnce(false);
+  const pending = controls.startCall("bot");
+  controls.endCall();
+  await pending;
+  expect(PermissionsAndroid.request).not.toHaveBeenCalled();
+  expect(mockNative.begin).not.toHaveBeenCalled();
+});
+
+it("discards an Android microphone grant received in the background", async () => {
+  android();
+  const { AppState, PermissionsAndroid } = jest.requireMock("react-native");
+  PermissionsAndroid.check.mockResolvedValueOnce(false);
+  PermissionsAndroid.request.mockImplementationOnce(async () => {
+    AppState.currentState = "background";
+    return "granted";
+  });
+  await controls.startCall("bot");
+  expect(mockStore.call).not.toHaveBeenCalled();
+  expect(mockNative.begin).not.toHaveBeenCalled();
   expect(controls.useCall.getState().call).toBeNull();
 });

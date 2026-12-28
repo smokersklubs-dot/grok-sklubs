@@ -14,7 +14,7 @@ import { audit, bots, clip, rows, users } from "./store.js";
  */
 
 export const ANDROID_CAP = "android.devices";
-const SKLUBOT = { id: "sklubot", name: "Sklubot" };
+const SKLUBOT = { id: "sklubot", name: "Ollobu" };
 const HOLD_MS = 10 * 60_000;
 const LIST_TTL_MS = 15_000;
 
