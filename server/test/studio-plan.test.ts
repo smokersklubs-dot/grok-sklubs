@@ -124,7 +124,7 @@ test("tools: the plan builds a draft without spending, the owner reviews cards a
   assert.equal(stored().plan.status, "pending");
 
   // The owner, through the routes (a session for the same user).
-  const signup = await call("POST", "/auth/signup", { email: "planowner@example.com", name: "Plan", password: "password123", locale: "fr", acceptTerms: true });
+  const signup = await call("POST", "/auth/signup", { email: "planowner@example.com", name: "Plan", password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
   assert.equal(signup.status, 200, signup.text);
   const mine = bots.list(signup.json.user.id).find(x => x.kind === "agent")!;
   storeBytes(mine.id, "uploads", "jardin.jpg", Buffer.from("jpeg"));

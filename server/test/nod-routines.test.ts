@@ -44,8 +44,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
 const bot = (await call("GET", "/bots")).json.bots[0];
 const t0 = Date.now();
 q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, schedule, timezone, created_at) VALUES ('r1', ?, 'Veille', 'Résume les nouvelles du jour.', 'cron', '0 8 * * *', 'Europe/Paris', ?)", bot.id, t0);

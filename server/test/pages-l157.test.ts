@@ -53,9 +53,9 @@ const V2 = `<!doctype html><html lang="fr"><head><title>Boulangerie</title></hea
  35000 Rennes — téléphone 02 99 00 00 00.</div></footer></body></html>`;
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "l157@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l157@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("l157@example.com")!.id;
-  assert.equal((await call("POST", "/auth/signup", { email: "l157-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l157-other@example.com", password: "password-123", locale: "fr" }, other)).status, 200);
 });
 
 // ── 1. « Rien de perdu » ──

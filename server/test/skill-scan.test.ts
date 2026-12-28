@@ -326,8 +326,8 @@ const stateOf = async (who: typeof A, botId: string, skillId: string) => (await 
 const skillOf = (botId: string, name: string) => skills.list(botId).find((k) => k.name === name)!;
 
 test("typed by the owner: a flagged skill is a draft with its findings; only an explicit acceptance activates it", async () => {
-  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   ids.aBot = bots.list(ids.a).find((x) => x.kind === "agent")!.id;
   ids.bBot = bots.list(ids.b).find((x) => x.kind === "agent")!.id;
 

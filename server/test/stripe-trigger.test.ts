@@ -56,8 +56,8 @@ function stripeCall(token: string, event: Record<string, unknown>) {
 let n = 0;
 const payment = (amount: number, currency = "eur") => ({ id: `evt_${++n}`, type: "payment_intent.succeeded", data: { object: { id: `pi_${n}`, amount, amount_received: amount, currency } } });
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" }, "b");
 const bot = (await call("GET", "/bots")).json.bots[0];
 await call("PATCH", `/bots/${bot.id}`, { model: "script:script-1" });
 const tokenOf = (id: string) => routines.byId(id)!.hookToken!;

@@ -86,7 +86,7 @@ async function until<T>(fn: () => T | Promise<T>, what: string, ms = 30_000): Pr
   const end = Date.now() + ms;
   for (;;) { const v = await fn(); if (v) return v as NonNullable<T>; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await new Promise((r) => setTimeout(r, 25)); }
 }
-await call("POST", "/auth/signup", { email: "code@example.com", password: "password-1", locale: "en" });
+await call("POST", "/auth/signup", { email: "code@example.com", password: "password-123", locale: "en" });
 const botId = (await call("POST", "/bots", { name: "Coder" })).json.bot.id as string;
 memories.add(botId, "The owner drinks green tea every morning.", "chat");
 

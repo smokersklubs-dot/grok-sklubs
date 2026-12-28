@@ -56,8 +56,8 @@ test("the script convention: the last non-empty line `sklubot: rien` skips; anyt
 let botId = "", userId = "", routineId = "";
 
 test("the owner sets it: none by default; a script is refused without a computer per bot; another account cannot see it", async () => {
-  await call("POST", "/auth/signup", { email: "eco@example.com", password: "password-1", locale: "fr" });
-  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-2", locale: "fr" }, "b");
+  await call("POST", "/auth/signup", { email: "eco@example.com", password: "password-123", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-234", locale: "fr" }, "b");
   botId = (await call("POST", "/bots", { name: "Iris" })).json.bot.id;
   userId = bots.byId(botId)!.userId;
   routineId = routines.create(botId, { name: "Point du matin", prompt: "Fais le point", trigger: "cron", schedule: "0 9 * * *", timezone: "UTC" }).id;

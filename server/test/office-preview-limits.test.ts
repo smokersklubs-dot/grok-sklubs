@@ -42,7 +42,7 @@ async function preview(name: string, data: Buffer) {
 }
 
 test("setup", async () => {
-  const res = await api.request("/auth/signup", { method: "POST", headers: headers(), body: JSON.stringify({ email: "o@example.com", name: "O", password: "motdepasse1" }) });
+  const res = await api.request("/auth/signup", { method: "POST", headers: headers(), body: JSON.stringify({ email: "o@example.com", name: "O", password: "motdepasse-test" }) });
   jar = res.headers.get("set-cookie")!.split(";")[0];
   bot = (await (await api.request("/bots", { method: "POST", headers: headers(), body: JSON.stringify({ name: "Lea" }) })).json() as any).bot.id;
   root = path.join(config.workspaceDir, bot);

@@ -25,7 +25,7 @@ async function call(method: string, url: string, body?: unknown) {
   if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-assert.equal((await call("POST", "/auth/signup", { email: "ola@example.com", name: "Ola", password: "motdepasse1" })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { email: "ola@example.com", name: "Ola", password: "motdepasse-test" })).status, 200);
 
 /** xAI's documented list (https://docs.x.ai/developers/rest-api-reference/inference/models): USD cents per 100M tokens. */
 const xaiList = (input: number) => ({ data: [

@@ -68,8 +68,8 @@ const find = (list: Observation[], fp: string) => list.find((o) => o.fingerprint
 const runOne = async (name: string, now = Date.now()) => (await det.DETECTORS.find((d) => d.name === name)!.run({ now }));
 
 test("setup: A is the server's owner (oldest account), B another account", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password123" })).json.user.id;
-  userB = (await call("b", "POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "mot-de-passe-test" })).json.user.id;
+  userB = (await call("b", "POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "mot-de-passe-test" })).json.user.id;
   botA = bots.list(userA, true)[0].id;
   botB = bots.list(userB, true)[0].id;
   assert.ok(userA && userB && botA && botB);

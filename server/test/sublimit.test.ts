@@ -101,8 +101,8 @@ const limitRow = (userId: string, engine: string) => q.get<{ until: number; sour
 let userA = "";
 let withBackup: Bot, solo: Bot, cdx: Bot;
 test("setup: an account with a Claude bot that has a backup model, one that has none, and a Codex bot", async () => {
-  userA = (await A("POST", "/auth/signup", { email: "sl@example.com", password: "password-1", locale: "fr" })).json.user.id;
-  await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" });
+  userA = (await A("POST", "/auth/signup", { email: "sl@example.com", password: "password-123", locale: "fr" })).json.user.id;
+  await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" });
   withBackup = (await A("POST", "/bots", { name: "Ada" })).json.bot;
   assert.equal((await A("PATCH", `/bots/${withBackup.id}`, { model: "claude-code:sonnet", fallbackModels: ["back:b1"] })).status, 200);
   solo = (await A("POST", "/bots", { name: "Solo" })).json.bot;

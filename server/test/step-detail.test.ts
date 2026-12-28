@@ -33,8 +33,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
 }
 
 test("a background task's card: the spend of its own helper and its running time", async () => {
-  const a = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Ana", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bo", password: "password123", acceptTerms: true });
+  const a = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Ana", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bo", password: "mot-de-passe-test", acceptTerms: true });
   const bot = bots.list(a).find((x) => x.kind === "agent")!;
   const helper = bots.create(a, { name: "helper", label: "", description: "", hidden: true, parentId: bot.id } as never);
   const t0 = Date.now() - 120_000;

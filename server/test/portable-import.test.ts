@@ -35,8 +35,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   if (cookie) jars[who] = cookie.split(";")[0];
   return { status: response.status, headers: response.headers, json: await response.json() as any };
 }
-await call("owner", "POST", "/auth/signup", { email: "portable-owner@example.com", password: "password123", locale: "fr" });
-await call("other", "POST", "/auth/signup", { email: "portable-other@example.com", password: "password123", locale: "fr" });
+await call("owner", "POST", "/auth/signup", { email: "portable-owner@example.com", password: "mot-de-passe-test", locale: "fr" });
+await call("other", "POST", "/auth/signup", { email: "portable-other@example.com", password: "mot-de-passe-test", locale: "fr" });
 const owner = users.byEmail("portable-owner@example.com")!, other = users.byEmail("portable-other@example.com")!;
 const bot = bots.create(owner.id, { name: "Archive one", instructions: "Keep the current instructions." });
 const second = bots.create(owner.id, { name: "Archive two" });

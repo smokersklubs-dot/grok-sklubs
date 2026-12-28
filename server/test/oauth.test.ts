@@ -135,7 +135,7 @@ const signIn = async (id: string, extra: Record<string, unknown> = {}) => {
 let conId = "";
 
 test("an OAuth app: sign-in with discovery, dynamic registration and PKCE, then its tools work", async () => {
-  await call("POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password123", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "mot-de-passe-test", locale: "fr" });
   const added = await call("POST", "/connectors", { name: "Fake CRM", url: `${crm.s.base}/mcp`, auth: "oauth" });
   assert.equal(added.status, 200, added.text);
   conId = added.json.connector.id;

@@ -131,8 +131,8 @@ const audits = () => q.all<{ text: string }>("SELECT text FROM audit ORDER BY id
 
 let ada: Bot, bea: Bot, cy: Bot, sub: Bot;
 test("setup: an owner with four bots (one on a subscription), and a stranger", async () => {
-  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-1", locale: "en" });
-  await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-123", locale: "en" });
+  await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
   ada = (await call("POST", "/bots", { name: "Ada" })).json.bot;
   bea = (await call("POST", "/bots", { name: "Bea" })).json.bot;
   cy = (await call("POST", "/bots", { name: "Cy" })).json.bot;

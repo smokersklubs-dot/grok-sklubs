@@ -24,7 +24,7 @@ async function call(method: string, url: string, body?: unknown) {
   if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-assert.equal((await call("POST", "/auth/signup", { email: "pia@example.com", name: "Pia", password: "motdepasse1" })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { email: "pia@example.com", name: "Pia", password: "motdepasse-test" })).status, 200);
 
 // A fake provider: /models answers 404 (like providers without a list), or the xAI list with its documented price fields.
 let mode: "nolist" | "xai" = "nolist";

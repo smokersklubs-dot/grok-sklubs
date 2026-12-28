@@ -33,7 +33,7 @@ async function call(method: string, url: string, body?: unknown) {
 }
 
 test("autosaved drafts coalesce into one version; named versions stay; stale saves are refused", async () => {
-  const user = (await call("POST", "/auth/signup", { email: "monteur@example.com", name: "Monteur", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
+  const user = (await call("POST", "/auth/signup", { email: "monteur@example.com", name: "Monteur", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
   const bot = bots.list(user).find((x) => x.kind === "agent")!.id;
   owner = user; ownerBot = bot;
   const key = "0f1e2d3c-4b5a-4987-8765-43210fedcba9";

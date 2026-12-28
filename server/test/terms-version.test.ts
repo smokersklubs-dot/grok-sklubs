@@ -22,7 +22,7 @@ const { q } = await import("../src/db.js");
 const { hostedSettings } = await import("../src/hosted.js");
 
 const signUp = async (email: string, locale: string) => {
-  const res = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: "https://bots.example.test", host: "bots.example.test" }, body: JSON.stringify({ email, password: "password123", acceptTerms: true, locale }) });
+  const res = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: "https://bots.example.test", host: "bots.example.test" }, body: JSON.stringify({ email, password: "mot-de-passe-test", acceptTerms: true, locale }) });
   assert.equal(res.status, 200);
   return q.get<{ id: string }>("SELECT id FROM users WHERE email = ?", email)!.id;
 };

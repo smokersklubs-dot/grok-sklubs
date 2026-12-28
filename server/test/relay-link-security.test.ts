@@ -83,8 +83,8 @@ const max = browser();
 let leaId = "";
 
 test("setup: two accounts, each signed in in its own browser", async () => {
-  const a = await lea.call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
-  const b = await max.call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "password123", locale: "fr" });
+  const a = await lea.call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
+  const b = await max.call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(a.status, 200, a.text);
   assert.equal(b.status, 200, b.text);
   leaId = a.json.user.id;
