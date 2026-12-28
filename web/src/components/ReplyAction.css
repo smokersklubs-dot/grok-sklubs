@@ -12,6 +12,11 @@
 .md .md-copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .md pre.md-copyable { padding-inline-end: 40px; }
 @media (hover: none) { .md .md-copy { opacity: 1; position: static; display: block; margin-block: 6px 0; margin-inline: auto 0; } .md pre.md-copyable { padding-inline-end: 13px; } }
+/* Keep the copy control inside the visible part of scrollable or folded tables on touch screens. */
+@media (hover: none) {
+  .md .md-table.md-copyable { padding-block-start: 54px; }
+  .md .md-table.md-copyable > .md-copy { position: absolute; min-height: 44px; margin: 0; }
+}
 .md blockquote:not(.md-callout) { cursor: pointer; }
 .msg.is-quoted-target > .bubble { outline: 2px solid var(--focus); outline-offset: 2px; transition: outline-color 0.4s; }
 /* L136: a long code block or table folds; « Tout afficher » / « Replier » under it. */
