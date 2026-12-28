@@ -143,7 +143,7 @@ function AccountDesignStudio(){
         )}
       </section>
 
-      <DesignLibrary systems={systems} />
+      <DesignLibrary systems={systems} onChanged={refresh} />
       <section className="ds-section" aria-labelledby="ds-previous-h">
         <h2 className="ds-h2" id="ds-previous-h">{t("design.home.previous")}</h2>
         <p>{t("design.home.previousHelp")}</p>

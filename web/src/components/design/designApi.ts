@@ -8,7 +8,9 @@ import type { StudioId, SystemTokens } from "./designTemplates.ts";
 
 export interface DesignSummary { id: string; title: string; studio: StudioId; systemId: string; botId: string | null; version: number; createdAt: number; updatedAt: number; thumb?: string }
 export interface DesignFull extends DesignSummary { doc: DesignDocData }
-export interface DesignSystem { id: string; name: string; category: string; description: string; tokens: SystemTokens; source: "brand" | "sklubot" | "open-design"; attribution: string | null; design?: string | null }
+export interface DesignSystem { id: string; name: string; category: string; description: string; tokens: SystemTokens; source: "brand" | "sklubot" | "open-design" | "private-import"; attribution: string | null; design?: string | null }
+export interface DesignImportInput { design:string; tokensCss:string; provenance:string; confirmRights:true; sectionId?:string|null;previewFingerprint?:string }
+export interface DesignImportPreview {name:string;tokens:SystemTokens;provenance:string;ignored:number;fingerprint:string}
 export interface DesignVersion { n: number; note: string; author: string; creationId: string | null; at: number }
 export interface DiffLine { kind: "update" | "add" | "remove" | "reorder" | "background"; target: string; field?: string; before?: string; after?: string }
 export interface Proposal { id: string; docId: string; baseVersion: number; pageId: string; summary: string; author: string; authorBot: string | null; status: "pending" | "accepted" | "rejected" | "stale"; at: number; diff: DiffLine[]; preview: DesignDocData | null }
@@ -33,6 +35,9 @@ function makeDesignApi(account:string|null){
  return {
   systems: (sectionId?: string | null) => api<{ systems: DesignSystem[] }>("GET", "/design/systems" + (sectionId ? "?sectionId=" + encodeURIComponent(sectionId) : "")).then((r) => r.systems),
   system: (id: string) => api<{ system: DesignSystem }>("GET", `/design/systems/${encodeURIComponent(id)}`).then((r) => r.system),
+  previewImport:(b:DesignImportInput)=>api<{preview:DesignImportPreview}>("POST","/design/systems/preview-import",b).then(r=>r.preview),
+  importSystem:(b:DesignImportInput)=>api<{system:DesignSystem}>("POST","/design/systems/import",b).then(r=>r.system),
+  removeSystem:(id:string)=>api("DELETE",`/design/systems/${encodeURIComponent(id)}`),
   attribution: () => api<{ license: string; notice: string }>("GET", "/design/attribution"),
   list: () => api<{ docs: DesignSummary[] }>("GET", "/design/docs").then((r) => r.docs),
   get: (id: string) => api<{ design: DesignFull }>("GET", `/design/docs/${id}`).then((r) => r.design),

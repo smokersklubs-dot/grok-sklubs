@@ -21,6 +21,8 @@ import { DesignDocError } from "./design-doc.js";
 import { exportDesign, ExportCheckError, isExportFormat, renderPng } from "./design-export.js";
 import { applyOps, assist, ASSIST_KINDS, checkOps, diffOps, type AssistKind } from "./design-ops.js";
 import { designs, proposals, type DesignView, type ProposalView } from "./design-store.js";
+import { privateSystems } from "./design-private-systems.js";
+import { IMPORT_LIMITS } from "./design-private-import-contract.js";
 import { designSystem, designSystems, openDesignLicense, openDesignNotice } from "./design-systems.js";
 import { storeBytes, storeExactBytes, readLibraryFile } from "./computer.js";
 import { createHash } from "node:crypto";
@@ -81,6 +83,27 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
 
   api.get("/design/systems", (c) => c.json({ systems: designSystems(user(c).id, requestedSection(c)) }));
   api.get("/design/systems/:sid", (c) => { const s = designSystem(user(c).id, c.req.param("sid"), requestedSection(c)); return s ? c.json({ system: s }) : err(c, 404, "design.err.system"); });
+  const importBody=async(c:Context<E>)=>{
+    const stream=c.req.raw.body;if(!stream)throw new DesignDocError("design.err.import");
+    const reader=stream.getReader(), chunks:Uint8Array[]=[];let total=0;
+    try{for(;;){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>IMPORT_LIMITS.request){await reader.cancel();throw new DesignDocError("design.err.import");}chunks.push(part.value);}}
+    finally{reader.releaseLock();}
+    try{const b=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks)));if(!b||typeof b!=="object"||Array.isArray(b))throw Error();return b as Record<string,unknown>;}
+    catch{throw new DesignDocError("design.err.import");}
+  };
+  api.post("/design/systems/preview-import",(c)=>guard(c,async()=>{
+    const b=await importBody(c);requestedSection(c,b);
+    const {name,tokens,provenance,ignored,fingerprint}=privateSystems.preview(b);
+    return c.json({preview:{name,tokens,provenance,ignored,fingerprint}});
+  }));
+  api.post("/design/systems/import",(c)=>guard(c,async()=>{
+    const b=await importBody(c);
+    return c.json({system:privateSystems.add(user(c).id,requestedSection(c,b),b)},201);
+  }));
+  api.delete("/design/systems/:sid",(c)=>{
+    const r=privateSystems.remove(user(c).id,requestedSection(c),c.req.param("sid"));
+    return r==="missing"?err(c,404,"design.err.system"):r==="in-use"?err(c,409,"design.err.importInUse"):c.json({removed:true});
+  });
   api.get("/design/attribution", (c) => c.json({ license: openDesignLicense(), notice: openDesignNotice() }));
 
   api.get("/design/docs", (c) => c.json({ docs: designs.list(user(c).id) }));

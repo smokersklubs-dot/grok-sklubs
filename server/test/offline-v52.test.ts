@@ -68,7 +68,7 @@ test("detached V52 candidate converts to canonical native V45 without touching s
   unchanged(f);
   const db=new DatabaseSync(f.dst);
   try {
-    assert.equal(LATEST_VERSION,52);
+    assert.equal(LATEST_VERSION,53);
     assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,45);
     assert.equal(db.prepare("SELECT launch_binding FROM native_terminal_sessions").get()?.launch_binding,null);
     assert.equal(db.prepare("SELECT title FROM ma03_boards").get()?.title,"Fixture");
@@ -79,8 +79,8 @@ test("detached V52 candidate converts to canonical native V45 without touching s
       assert.deepEqual(current,prior,"preserve rows of "+name);
     }
     assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check,"ok");
-    assert.deepEqual(migrate(db,f.dst).applied,["46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage","52-telephony"]);
-    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,52);
+    assert.deepEqual(migrate(db,f.dst).applied,["46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage","52-telephony","53-private-design-systems"]);
+    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,53);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM native_push_devices").get()?.n,0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM paddle_subscriptions").get()?.n,0);
     assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check,"ok");
