@@ -1,4 +1,4 @@
-import { socialHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
+import { socialHandoffWords,videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 /**
  * Cards in the conversation, natively, with the same server calls as the web app (web/src/components/Cards.tsx,
  * Wave5.tsx, Wave5b.tsx): approvals, questions, app connections, screen takeovers, secrets, uncertain actions,
@@ -589,8 +589,8 @@ function TrajectoryText({ card }: { card: Of<"trajectory"> }) {
 }
 
 function SocialDraftPointer({card}:{card:Of<"project_handoff">}){
- const user=useStore(s=>s.user),word=socialHandoffWords(user?.locale??"en");
- if(card.project.studio!=="social"||card.project.ownerId!==user?.id)return null;
+ const user=useStore(s=>s.user),word=(card.project.studio==="video"?videoHandoffWords:socialHandoffWords)(user?.locale??"en");
+ if(!["social","video"].includes(card.project.studio)||card.project.ownerId!==user?.id)return null;
  return <Shell><Head icon="send" title={word.saved} sub={word.webOnly}/></Shell>;
 }
 export function CardView({ card, bot, seq }: { card: Card; bot: Bot; seq: number }) {

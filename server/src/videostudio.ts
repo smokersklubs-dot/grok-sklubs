@@ -1,3 +1,4 @@
+import { offerVideoHandoff } from "./video-handoff.js";
 import { join } from "node:path";
 import { registerStudioCaptionTranslation } from "./studiocaptiontranslateroutes.js";
 import { studioCollection } from "./studiocollection.js";
@@ -529,6 +530,7 @@ export const videoStudioTool: BuiltinTool = {
     }
     const name = "artifact-video-" + randomUUID();
     const out = saveProject(name, story, c);
+    if(!out.isError)offerVideoHandoff(c,name);
     return out.isError
       ? out
       : {
@@ -595,6 +597,8 @@ export const updateVideoStudio: BuiltinTool = {
       if (pageVersions.list(c.bot.id, path)[0]?.id !== head.id)
         return { isError: true, content: "Timeline changed during composition. Reload it before applying " + story.audio };
     }
-    return saveProject(a.name, story, c);
+    const saved=saveProject(a.name,story,c);
+    if(!saved.isError)offerVideoHandoff(c,a.name);
+    return saved;
   },
 };
