@@ -45,6 +45,7 @@ export function useInbox() {
 export function inboxTitle(card: Card): string {
   if (card.type === "approval" || card.type === "question") return card.type === "approval" ? card.title : card.question;
   if (card.type === "task") return card.approval?.title ?? card.question ?? card.title;
+  if (card.type === "goal") return card.objective;
   if ("title" in card && typeof card.title === "string") return card.title;
   if ("name" in card && typeof card.name === "string") return card.name;
   if ("detail" in card && typeof card.detail === "string") return card.detail;

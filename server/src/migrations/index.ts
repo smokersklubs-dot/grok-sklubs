@@ -53,6 +53,7 @@ import { nativePushSchema } from "./049-native-push.js";
 import { paddleSubscriptions } from "./050-paddle-subscriptions.js";
 import { subscriptionAccountUsage } from "./051-subscription-account-usage.js";
 import { telephony } from "./052-telephony.js";
+import { composioAuthSchema } from "./054-composio-auth.js";
 import { privateDesignSystemsSchema } from "./053-private-design-systems.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 import { rollback } from "../sqltx.js";
@@ -124,6 +125,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 51, name: "subscription-account-usage", up: subscriptionAccountUsage },
   { version: 52, name: "telephony", up: telephony },
   { version: 53, name: "private-design-systems", up: privateDesignSystemsSchema },
+  { version: 54, name: "composio-auth", up: composioAuthSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

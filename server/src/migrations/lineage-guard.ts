@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { assertMissionSchema } from "./045-unified-mission-schema.js";
 import { assertSocialSchema } from "./046-unified-social-schema.js";
 import { assertDesignSchema } from "./047-unified-design-schema.js";
+import { assertComposioAuthSchema } from "./054-composio-auth.js";
 import { assertPrivateDesignSystemsSchema } from "./053-private-design-systems.js";
 import { subscriptionAccountUsage } from "./051-subscription-account-usage.js";
 
@@ -24,6 +25,7 @@ function assertSubscriptionSchema(db: DatabaseSync, version: number): void {
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
   assertSubscriptionSchema(db, version);
   assertPrivateDesignSystemsSchema(db, version);
+  assertComposioAuthSchema(db, version);
   assertCommonLineage(db, version);
 }
 

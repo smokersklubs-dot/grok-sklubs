@@ -517,7 +517,7 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
+export interface ReliabilitySettings { /** An explicit choice for future human-created companions, never existing bots. */ newBotModel?: string; newBotDefault?: { selected: string; unavailable: boolean; options: ModelOption[] }; fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
   /** When the account agreed to each external free service, which may keep and reuse messages, by its name (freeservice.ts); absent: never, or taken back. */ freeServicesAccepted: Record<string, number>; /** The external free services this server offers to the account. */ freeServices?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 

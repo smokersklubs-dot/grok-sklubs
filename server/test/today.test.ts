@@ -124,7 +124,13 @@ test("finished work: every kind is counted, grouped by bot, with the minutes of 
   ins("INSERT INTO bot_goals (id, bot_id, user_id, generation, objective, status, max_rounds, created_at, updated_at) VALUES ('g2', ?, ?, 1, 'Still going', 'active', 5, ?, ?)", id.bea, userA, at, at);
   // Routines: a run done, a quiet one, a failed one (not counted as finished), one from yesterday.
   ins("INSERT INTO routines (id, bot_id, name, prompt, created_at) VALUES ('r1', ?, 'Morning inbox', 'p', ?)", id.bea, at);
-  for (const [rid, st, when] of [["run1", "done", at], ["run2", "quiet", at + 1], ["run3", "error", at + 2], ["run4", "done", before]] as const) ins("INSERT INTO routine_runs (id, routine_id, at, status, note) VALUES (?, 'r1', ?, ?, 'n')", rid, when, st);
+  for (const [rid, st, when] of [["run1", "done", at], ["run2", "quiet", at + 1], ["run3", "error", at + 2], ["run4", "done", before]] as const) {
+    ins("INSERT INTO routine_runs (id, routine_id, at, status, note) VALUES (?, 'r1', ?, ?, 'n')", rid, when, st);
+    ins("INSERT INTO routine_run_ends(run_id,ended_at) VALUES (?,?)",rid,when);
+  }
+  ins("INSERT INTO routine_runs (id,routine_id,at,status,note) VALUES ('late-run','r1',?,'done','finished after waiting')", before);
+  ins("INSERT INTO routine_run_ends(run_id,ended_at) VALUES ('late-run',?)",at);
+  ins("INSERT INTO routine_runs (id,routine_id,at,status,note) VALUES ('unproven-run','r1',?,'done','no end receipt')",at);
   // Long commands: one ended well, one failed.
   ins("INSERT INTO bot_jobs (id, bot_id, user_id, command, status, exit_code, started_at, ended_at) VALUES ('j1', ?, ?, 'npm run build', 'done', 0, ?, ?)", id.bea, userA, at, at);
   ins("INSERT INTO bot_jobs (id, bot_id, user_id, command, status, exit_code, started_at, ended_at) VALUES ('j2', ?, ?, 'npm test', 'failed', 1, ?, ?)", id.bea, userA, at, at);
@@ -155,7 +161,9 @@ test("finished work: every kind is counted, grouped by bot, with the minutes of 
   assert.equal(c.task, 1);
   assert.equal(c.bgTask, 1);
   assert.equal(c.goal, 1);
-  assert.equal(c.routine, 2, "done + quiet");
+  assert.equal(c.routine, 2, "done today + late completion, no quiet or unproven run");
+  assert.ok(r.done.flatMap(g=>g.items).some(i=>i.detail==="finished after waiting" && i.at===at));
+  assert.ok(!r.done.flatMap(g=>g.items).some(i=>i.detail==="no end receipt"));
   assert.equal(c.job, 1);
   assert.equal(c.fileEdit, FILES_PER_TURN + 2);
   assert.equal(c.emailSent, 2);
@@ -200,6 +208,7 @@ test("what waits for you: approvals, questions, notices, a paused bot with messa
   const cid = bots.byId(id.cid)!;
   const appr = approvals.create(bea.id, userA, bea.generation, 0, "gmail_perso__mail_send");
   const card = rows.append(bea, { kind: "card", card: { type: "approval", approvalId: appr.id, title: "Send the invoice to Marc", detail: "to marc@example.com", tool: "mail_send", source: "", status: "pending" } });
+  ins("UPDATE approvals SET seq=? WHERE id=?",card.seq,appr.id);
   // An approval already answered elsewhere (the table says so): not waiting.
   const gone = approvals.create(bea.id, userA, bea.generation, 0, "x");
   approvals.resolve(gone.id, "denied");
@@ -279,7 +288,8 @@ test("isolation: B sees nothing of A; V (viewer) sees only Ada's chat-visible re
   // A viewer cannot answer approvals: Ada's pending approval is not V's to fix.
   const ada = bots.byId(id.ada)!;
   const appr = approvals.create(ada.id, userA, ada.generation, 0, "x");
-  rows.append(ada, { kind: "card", card: { type: "approval", approvalId: appr.id, title: "Ada approval", detail: "", tool: "x", source: "", status: "pending" } });
+  const adaApprovalCard=rows.append(ada, { kind: "card", card: { type: "approval", approvalId: appr.id, title: "Ada approval", detail: "", tool: "x", source: "", status: "pending" } });
+  ins("UPDATE approvals SET seq=? WHERE id=?",adaApprovalCard.seq,appr.id);
   assert.ok(!(await call("v", "GET", "/today")).text.includes("Ada approval"));
   assert.ok((await call("a", "GET", "/today")).text.includes("Ada approval"));
   // Promoted to admin with "owner or admins" approvals, V may answer it: it shows, marked shared.

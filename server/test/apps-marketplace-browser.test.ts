@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { mustRun } from "./require-env.js";
 import { createRequire } from "node:module";
 const dir=mkdtempSync(tmpdir()+"/ollobu-market-");
+delete process.env.OLLOBU_COMPOSIO_CATALOG_ENABLED;delete process.env.OLLOBU_COMPOSIO_CATALOG_PROJECT_API_KEY;
 process.env.DATA_DIR=dir;process.env.SESSION_SECRET="fixture-market-secret-fixture-market1";process.env.NO_SCHEDULER="1";process.env.COMPUTER="browser";
 process.env.OPEN_SIGNUP="1";process.env.EMAIL_VERIFICATION="0";process.env.PUBLIC_URL="https://bots.example.test";
 for(const k of ["ALLOWED_EMAILS","SETUP_CODE","SKLUBOT_SETUP_CODE","HOSTED_MODE","MAX_BOTS"])delete process.env[k];
@@ -47,13 +48,22 @@ test("Applications storefront: all 45 real catalog entries, existing account det
  try{
   await vite.listen();browser=await chromium.launch({executablePath});const base=vite.resolvedUrls!.local[0]!;
   for(const width of [390,1280]){
-   const page=await browser.newPage({viewport:{width,height:900},locale:"en-US"});const writes:string[]=[];const registryRequests:string[]=[];let releaseSlow:()=>void=()=>{};let releaseSwitch:()=>void=()=>{};const waitSlow=new Promise<void>(r=>{releaseSlow=r});const waitSwitch=new Promise<void>(r=>{releaseSwitch=r});
+   const page=await browser.newPage({viewport:{width,height:900},locale:"en-US"});const writes:string[]=[];const registryRequests:string[]=[];const composioRequests:string[]=[];let releaseComposio:()=>void=()=>{};let releaseComposioSwitch:()=>void=()=>{};const waitComposio=new Promise<void>(r=>{releaseComposio=r});const waitComposioSwitch=new Promise<void>(r=>{releaseComposioSwitch=r});let releaseSlow:()=>void=()=>{};let releaseSwitch:()=>void=()=>{};const waitSlow=new Promise<void>(r=>{releaseSlow=r});const waitSwitch=new Promise<void>(r=>{releaseSwitch=r});
    await page.route("**/*",async (r:any)=>{
     const req=r.request(),url=new URL(req.url());
     if(url.origin!==new URL(base).origin)return r.abort();
     if(url.pathname==="/__market")return r.fulfill({contentType:"text/html",body:'<div id="root"></div><script>window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>t=>t;window.__vite_plugin_react_preamble_installed__=true;</script><script type="module" src="/market-fixture.js"></script>'});
     if(!url.pathname.startsWith("/api/"))return r.continue();
     if(req.method()!=="GET"){writes.push(req.method()+" "+url.pathname);return r.fulfill({status:403,body:"no writes in fixture"});}
+    if(url.pathname==="/api/connectors/composio/catalog"){
+      composioRequests.push(url.search);const q=url.searchParams.get("q"),cursor=url.searchParams.get("cursor");
+      if(q!==""){
+       if(q==="slow")await waitComposio;if(q==="switch")await waitComposioSwitch;
+       const item={slug:"notion",name:q==="switch"?"Account old toolkit":q==="slow"?"Cancelled toolkit":cursor?"Second toolkit":"Notion toolkit",description:"<img src=https://external.example/pixel> metadata only",version:"1.2.3",toolsCount:42,triggersCount:2,authSchemes:["OAUTH2"],managedAuthSchemes:null,noAuth:false,categories:[{id:"productivity",name:"Productivity"}],verification:"unverified",connectable:q==="invalid",connectionState:"not_connected_via_catalog"};
+       try{return await r.fulfill({contentType:"application/json",body:JSON.stringify({source:"composio_native_catalog",enabled:true,connectionState:"not_connected_via_catalog",results:[item],nextCursor:cursor?null:"12345678-1234-1234-1234-123456789abc",skipped:0,providerTotal:100,fetchedAt:123})});}catch{return;}
+      }
+      // Empty explicit query reaches the real OFF-by-default server route.
+    }
     if(url.pathname==="/api/connectors/mcp/discover"){
       registryRequests.push(url.search);const q=url.searchParams.get("q"),cursor=url.searchParams.get("cursor");
       if(q==="slow")await waitSlow;if(q==="switch")await waitSwitch;
@@ -70,6 +80,18 @@ test("Applications storefront: all 45 real catalog entries, existing account det
    await page.waitForFunction(()=>document.querySelectorAll("[data-catalog-id]").length===45);
    assert.equal(await cards.count(),45);
    assert.deepEqual(registryRequests,[],"opening marketplace must not contact registry");
+   assert.deepEqual(composioRequests,[],"opening marketplace must not contact Composio");
+   const cp=page.locator('[aria-labelledby="apps-composio-title"]'),csearch=cp.getByRole("searchbox",{name:"Search Composio apps"}),cbutton=cp.getByRole("button",{name:"Search Composio"}),cresults=cp.locator("[data-composio-slug]");
+   await cbutton.click();await cp.getByText(/Catalogue disabled:/).waitFor();assert.equal(await cresults.count(),0);
+   await csearch.fill("Notion");assert.equal(composioRequests.length,1);await cbutton.click();await cresults.first().waitFor();assert.equal(await cresults.count(),1);assert.match(await cresults.innerText(),/Connection not qualified/);
+   await cresults.locator("summary").click();assert.match(await cresults.innerText(),/Reported actions: 42/);assert.match(await cresults.innerText(),/Reported triggers: 2/);assert.equal(await cresults.locator("a,img,button").count(),0);
+   await cp.getByRole("combobox",{name:"Filter by"}).selectOption("productivity");assert.equal(await cresults.count(),0);await cbutton.click();await cresults.first().waitFor();assert.match(composioRequests.at(-1)!,/category=productivity/);
+   await cp.getByRole("button",{name:"Next page"}).click();await cp.getByText("Second toolkit",{exact:true}).waitFor();assert.match(composioRequests.at(-1)!,/category=productivity.*cursor=/);
+   await csearch.fill("invalid");await cbutton.click();await cp.getByText("Search unavailable. Try again.").waitFor();assert.equal(await cresults.count(),0);
+   await csearch.fill("slow");const cslow=page.waitForRequest((req:any)=>req.url().includes("/composio/catalog?")&&req.url().includes("q=slow"));await cbutton.click();await cslow;await cp.getByRole("button",{name:"Cancel",exact:true}).click();releaseComposio();assert.equal(await cresults.count(),0);
+   await csearch.fill("switch");const cswitch=page.waitForRequest((req:any)=>req.url().includes("/composio/catalog?")&&req.url().includes("q=switch"));await cbutton.click();await cswitch;await page.evaluate(()=> (window as any).switchFixtureAccount());releaseComposioSwitch();await page.waitForFunction(()=> (document.getElementById("apps-composio-query") as HTMLInputElement)?.value==="");assert.equal(await cresults.count(),0);
+   await page.evaluate(()=> (window as any).restoreFixtureAccount());await page.waitForFunction(()=>document.querySelector('[data-catalog-id="native-gmail"]')?.textContent?.includes("0 ready / 1 accounts"));
+   await cp.getByRole("button",{name:"Open Composio Connect setup"}).click();await page.locator("form.catalog-form").getByRole("button",{name:"Sign in with Composio Connect"}).waitFor();assert.deepEqual(writes,[]);await page.keyboard.press("Escape");await page.locator("form.catalog-form").waitFor({state:"detached"});
    const search=page.getByRole("searchbox",{name:"Search by server name"});
    await search.fill("ab");assert.equal(await page.getByRole("button",{name:"Search registry"}).isEnabled(),false);
    await search.fill("example");assert.deepEqual(registryRequests,[],"typing must not contact registry");

@@ -1,3 +1,4 @@
+import { newBotDefaultOf, newBotModelChoices, preferredNewBotModel } from "./newbotmodel.js";
 import { exportWork } from "./accountpurge.js"; import { removeAccountData } from "./account-removal.js";
 import { workshopScope, workshopRequest, workshopAppsAllowed } from "./artifacts/actions.js";
 import { isEngineRef } from "./agent/engine.js";
@@ -623,7 +624,7 @@ registerCapabilityRoutes(api, async userId => (await availableModels(userId)).fi
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
-  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot"), c.get("user").locale), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
+  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot"), c.get("user").locale), userId, c.get("user").locale), newBotDefault: newBotDefaultOf(userId), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
 });
 registerFreeLlmRoutes(api);
 
@@ -742,7 +743,7 @@ api.post("/bots", async (c) => {
   if (!String(b.name ?? "").trim()) fail(400, "Give the bot a name.");
   const userId = c.get("user").id;
   if (b.model !== undefined && (typeof b.model !== "string" || (b.model && !(await availableModels(userId)).some((m) => m.ref === b.model)))) fail(400, tr(c.get("user").locale, "Choose an available model."));
-  const bot = bots.create(userId, { model: b.model ?? undefined, name: b.name, label: b.label, description: b.description, instructions: b.instructions, shape: b.shape, color: b.color, mode: b.mode, primary: !!b.primary, character: b.character, autonomy: newBotAutonomy(b.autonomy) });
+  const bot = bots.create(userId, { model: b.model ?? preferredNewBotModel(userId), name: b.name, label: b.label, description: b.description, instructions: b.instructions, shape: b.shape, color: b.color, mode: b.mode, primary: !!b.primary, character: b.character, autonomy: newBotAutonomy(b.autonomy) });
   emit(bot.userId, { type: "roster" });
   return c.json({ bot: publicBot(bot) });
 });
@@ -1025,14 +1026,16 @@ api.post("/bots/:id/rows/:seq/undo", (c) => {
 });
 
 // ── Reliability (backup models, retries, continuations) and the shared profile ──
-const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId), freeServices: freeServicesFor(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
+const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), newBotDefault: newBotDefaultOf(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId), freeServices: freeServicesFor(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
 api.get("/reliability", (c) => c.json(reliabilityOf(c.get("user").id)));
 api.put("/reliability", async (c) => {
   const b = await body(c);
   const int = (v: unknown, max: number) => (v === undefined ? undefined : Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : fail(400, `Pick a number from 0 to ${max}.`));
   if (b.fallbackModels !== undefined && !Array.isArray(b.fallbackModels)) fail(400, "fallbackModels must be a list.");
   if (b.freeServiceAccepted !== undefined && !isFreeServiceChoice(b.freeServiceAccepted)) fail(400, "freeServiceAccepted must be true or false.");
+  if (b.newBotModel !== undefined && (typeof b.newBotModel !== "string" || b.newBotModel !== "" && !newBotModelChoices(c.get("user").id).some(m => m.ref === b.newBotModel))) fail(400, tr(c.get("user").locale, "Choose an available model."));
   settings.saveReliability(c.get("user").id, {
+    ...(b.newBotModel !== undefined ? { newBotModel: b.newBotModel } : {}),
     ...(b.fallbackModels !== undefined ? { fallbackModels: cleanModelList(b.fallbackModels) } : {}),
     ...(b.maxRetries !== undefined ? { maxRetries: int(b.maxRetries, RELIABILITY_LIMITS.maxRetries) } : {}),
     ...(b.maxContinuations !== undefined ? { maxContinuations: int(b.maxContinuations, RELIABILITY_LIMITS.maxContinuations) } : {}),

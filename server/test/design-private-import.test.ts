@@ -34,7 +34,7 @@ test("migration V53 preserves existing rows, fails closed for false stamp and ro
   const row=d.prepare("SELECT * FROM users WHERE id='fixture'").get();
   assert.throws(()=>migrate(d,":memory:",[{version:53,name:"fixture rollback",up(db){privateDesignSystemsSchema(db);throw Error("synthetic fail");}}]),/rolled back/);
   assert.equal(stamp(d),52);assert.equal(d.prepare("SELECT name FROM sqlite_master WHERE name='design_private_systems'").get(),undefined);
-  assert.deepEqual(migrate(d,":memory:").applied,["53-private-design-systems"]);assert.equal(stamp(d),53);
+  assert.deepEqual(migrate(d,":memory:").applied,["53-private-design-systems","54-composio-auth"]);assert.equal(stamp(d),54);
   assert.deepEqual(d.prepare("SELECT * FROM users WHERE id='fixture'").get(),row);
   assert.deepEqual(migrate(d,":memory:").applied,[]);
   d.exec("DROP TABLE design_private_systems; CREATE TABLE design_private_systems(id TEXT)");

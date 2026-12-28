@@ -59,8 +59,8 @@ const invalid=()=>new DiscoveryError(400,"invalid_query");
 const unavailable=()=>new DiscoveryError(503,"registry_unavailable");
 const throttled=()=>new DiscoveryError(429,"rate_limited");
 
-export async function readBoundedCatalogJson(response: Response, signal: AbortSignal, endpoint: string): Promise<unknown> {
-  if (response.status !== 200 || response.redirected || (response.url && new URL(response.url).origin + new URL(response.url).pathname !== endpoint) ||
+export async function readBoundedCatalogJson(response: Response, signal: AbortSignal, endpoint: string, expectedStatus = 200): Promise<unknown> {
+  if (response.status !== expectedStatus || response.redirected || (response.url && new URL(response.url).origin + new URL(response.url).pathname !== endpoint) ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") ?? "") || Number(response.headers.get("content-length")) > MAX_BYTES || !response.body) {
     void response.body?.cancel().catch(()=>{}); throw unavailable();
   }

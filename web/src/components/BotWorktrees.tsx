@@ -3,10 +3,12 @@ import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import type { Bot } from "../types";
 import { Icon } from "./Icon";
+import { readWorktreeReview, shortCommit, type WorktreeReview } from "../lib/worktreeReview";
+import "./BotWorktrees.css";
 
 /** Server worktree.ts: a linked worktree of a project clone in this bot's files, on its own branch. */
 interface WorktreeItem { name: string; branch: string; folder: string; path: string; main: boolean }
-interface WorktreeDiff { name: string; branch: string; stat: string; diff: string; truncated: boolean; dirty: boolean }
+interface WorktreeDiff { name: string; branch: string; stat: string; diff: string; truncated: boolean; dirty: boolean; review: WorktreeReview | null }
 /** Server annotations.ts: a pinned note — diff comments are annotations anchored on a line of a worktree file. */
 interface AnnotationItem { id: string; targetKind: string; targetRef: string; anchor: string; body: string; authorId: string; createdAt: number; resolvedAt: number | null }
 interface DiffRow { text: string; file: string | null; line: number | null }
@@ -34,12 +36,17 @@ function parseDiff(diff: string): DiffRow[] {
  * at that line (annotations.ts) — the bot rereads them through its annotations tool before pushing.
  */
 export function BotWorktrees({ bot }: { bot: Bot }) {
+  return <WorktreePanel key={bot.id} bot={bot} />;
+}
+function WorktreePanel({ bot }: { bot: Bot }) {
   const t = useT();
   const [folder, setFolder] = useState("");
   const [name, setName] = useState("");
   const [list, setList] = useState<WorktreeItem[] | null>(null);
   const [diff, setDiff] = useState<WorktreeDiff | null>(null);
   const [diffPath, setDiffPath] = useState("");
+  const [reviewMode, setReviewMode] = useState<"branch" | "local">("branch");
+  const clearDiff = () => { setDiff(null); setDiffPath(""); setComments([]); setCommentOn(null); setCommentBody(""); };
   const [comments, setComments] = useState<AnnotationItem[]>([]);
   const [commentOn, setCommentOn] = useState<{ file: string; line: number } | null>(null);
   const [commentBody, setCommentBody] = useState("");
@@ -58,12 +65,14 @@ export function BotWorktrees({ bot }: { bot: Bot }) {
     setComments(r.annotations.filter((a) => a.targetRef.startsWith(`${wtPath}/`)));
   };
   const showDiff = (n: string, wtPath: string) => run(async () => {
+    clearDiff();
     const r = await api<{ diff: WorktreeDiff }>("GET", `${base}/${enc(n)}/diff${q}`);
-    setDiff(r.diff); setDiffPath(wtPath); setCommentOn(null); setCommentBody("");
+    const review = readWorktreeReview(r.diff.review);
+    setDiff({ ...r.diff, review }); setReviewMode(review ? "branch" : "local"); setDiffPath(wtPath);
     await loadComments(wtPath);
   });
   const pinComment = () => run(async () => {
-    if (!commentOn) return;
+    if (!commentOn || reviewMode !== "local") return;
     const r = await api<{ annotations: AnnotationItem[] }>("POST", `/bots/${enc(bot.id)}/annotations`, {
       targetKind: "file", targetRef: `${diffPath}/${commentOn.file}`, anchor: `line ${commentOn.line}`, body: commentBody.trim(),
     });
@@ -78,14 +87,14 @@ export function BotWorktrees({ bot }: { bot: Bot }) {
     await api("DELETE", `/bots/${enc(bot.id)}/annotations/${enc(a.id)}`);
     setComments((prev) => prev.filter((x) => x.id !== a.id));
   });
-  const remove = (n: string) => run(async () => { await api("DELETE", `${base}/${enc(n)}${q}`); if (diff?.name === n) setDiff(null); await refresh(); });
+  const remove = (w: WorktreeItem) => run(async () => { await api("DELETE", `${base}/${enc(w.name)}${q}`); if (diffPath === w.path) clearDiff(); await refresh(); });
   return (
     <>
       <h3 className="pane-heading">{t("botwt.title")}</h3>
       <p className="muted small">{t("botwt.hint")}</p>
       <div className="conv-share">
         <label className="small conv-share-days">{t("botwt.folder")}
-          <input className="input input-small" value={folder} onChange={(e) => setFolder(e.target.value)} disabled={busy} placeholder="projet-test" />
+          <input className="input input-small" value={folder} onChange={(e) => { setFolder(e.target.value); setList(null); clearDiff(); }} disabled={busy} placeholder="projet-test" />
         </label>
         <label className="small conv-share-days">{t("botwt.name")}
           <input className="input input-small" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} placeholder="essai" />
@@ -98,7 +107,7 @@ export function BotWorktrees({ bot }: { bot: Bot }) {
           {list.map((w) => (
             <li key={w.path}><span className="muted small">{w.name} · {w.branch}{w.main ? " (clone)" : ""}</span>
               {!w.main && <><button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void showDiff(w.name, w.path)}>{t("botwt.diff")}</button>
-                <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void remove(w.name)}>{t("botwt.remove")}</button></>}
+                <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void remove(w)}>{t("botwt.remove")}</button></>}
             </li>
           ))}
         </ul>
@@ -106,6 +115,21 @@ export function BotWorktrees({ bot }: { bot: Bot }) {
       {diff && (
         <div className="card">
           <p className="small">{diff.name} · {diff.branch}{diff.dirty ? ` · ${t("botwt.dirty")}` : ""}</p>
+          {diff.review ? <div className="wt-review-tabs" role="group" aria-label={t("botwt.compare") }>
+            <button type="button" className={`btn btn-small ${reviewMode === "branch" ? "btn-primary" : ""}`} aria-pressed={reviewMode === "branch"} onClick={() => setReviewMode("branch")}>{t("botwt.branchDiff")}</button>
+            <button type="button" className={`btn btn-small ${reviewMode === "local" ? "btn-primary" : ""}`} aria-pressed={reviewMode === "local"} onClick={() => setReviewMode("local")}>{t("botwt.localDiff")}</button>
+          </div> : <p className="muted small" role="status">{t("botwt.reviewUnavailable")}</p>}
+          {diff.review && reviewMode === "branch" ? <div className="wt-review" role="region" aria-label={t("botwt.branchDiff")}>
+            <p className="muted small">{t("botwt.branchHint")}</p>
+            <dl className="wt-review-commits">
+              <dt>{t("botwt.baseCommit")}</dt><dd><code title={diff.review.baseSha}>{shortCommit(diff.review.baseSha)}</code></dd>
+              <dt>{t("botwt.headCommit")}</dt><dd><code title={diff.review.headSha}>{shortCommit(diff.review.headSha)}</code></dd>
+              <dt>{t("botwt.targetCommit")}</dt><dd><code title={diff.review.targetSha}>{shortCommit(diff.review.targetSha)}</code></dd>
+            </dl>
+            {diff.review.stat && <pre className="small wt-review-code">{diff.review.stat}</pre>}
+            {diff.review.diff ? <pre className="small wt-review-code" tabIndex={0} aria-label={t("botwt.branchDiff")}>{diff.review.diff}</pre> : <p className="muted small">{t("botwt.noBranchChanges")}</p>}
+            {diff.review.truncated && <p className="muted small" role="status">{t("botwt.truncated")}</p>}
+          </div> : <>
           {diff.stat && <pre className="small">{diff.stat}</pre>}
           <p className="muted small">{t("botwt.commentHint")}</p>
           <div className="small" style={{ overflowX: "auto", maxHeight: 320, overflowY: "auto" }}>
@@ -137,6 +161,13 @@ export function BotWorktrees({ bot }: { bot: Bot }) {
             </ul>
           )}
           {diff.truncated && <p className="muted small">{t("botwt.truncated")}</p>}
+          </>}
+          {diff.review && <section className="wt-review-untracked" aria-label={t("botwt.untracked")}>
+            <h4 className="small">{t("botwt.untracked")}</h4>
+            <p className="muted small">{t("botwt.untrackedHint")}</p>
+            {diff.review.untracked.length > 0 ? <ul>{diff.review.untracked.map((file, i) => <li key={i}><code>{file}</code></li>)}</ul> : <p className="muted small">{t("botwt.noUntracked")}</p>}
+            {diff.review.untrackedTruncated && <p className="muted small" role="status">{t("botwt.untrackedTruncated")}</p>}
+          </section>}
         </div>
       )}
       {error && <p className="card-error" role="alert">{error}</p>}

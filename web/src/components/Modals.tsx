@@ -1,3 +1,4 @@
+import { useNewCompanionModelWords } from "./NewCompanionModel";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ConnectedSites, ConnectorBots } from "./AccessPanels";
 import { api, enc, errText } from "../api";
@@ -44,11 +45,13 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelOption[]>([]);
+  const [newBotDefault, setNewBotDefault] = useState<{ selected: string; unavailable: boolean; options: ModelOption[] } | null>(null);
+  const [defaultTitle, , , defaultWarning] = useNewCompanionModelWords();
   const main = useStore((s) => Object.values(s.bots).find((b) => b.primary && !b.access));
   useEffect(() => {
     let active = true;
-    api<{ models: ModelOption[] }>("GET", "/models").then((r) => {
-      if (active) setModels(r.models);
+    api<{ models: ModelOption[]; newBotDefault?: { selected: string; unavailable: boolean; options: ModelOption[] } }>("GET", "/models").then((r) => {
+      if (active) { setModels(r.models); setNewBotDefault(r.newBotDefault ?? null); }
     }, (e) => { if (active) setError(errText(e)); });
     return () => { active = false; };
   }, []);
@@ -86,9 +89,10 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span className="field-label">{t("createBot.model")}</span>
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="">{t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
+            <option value="">{newBotDefault?.selected && !newBotDefault.unavailable ? `${defaultTitle} · ${newBotDefault.options.find(m => m.ref === newBotDefault.selected)?.model ?? newBotDefault.selected}` : t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
             <GroupedModelOptions models={models} label={(m) => `${m.provider} · ${m.model}`} />
           </select>
+          {newBotDefault?.unavailable && !model && <span className="muted small">{defaultWarning}</span>}
         </label>
         <div className="field">
           <span className="field-label">{t("look.type")}</span>

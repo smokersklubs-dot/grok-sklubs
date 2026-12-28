@@ -1,3 +1,4 @@
+import { NewCompanionModelField } from "./NewCompanionModel";
 import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
@@ -106,6 +107,7 @@ export function ModelsSection() {
   return (
     <>
       <h2>{t("settings.section.models")}</h2>
+      {state?.newBotDefault && <NewCompanionModelField view={state.newBotDefault} disabled={saving} onChange={newBotModel => void save({ newBotModel })} />}
       {state && <div className="action-row">
         <div>
           <p className="action-title">{t("models.freeRelay")}</p>
