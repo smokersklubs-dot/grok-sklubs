@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "boule-violet",
+  "lod": [
+    "violet0.glb",
+    "violet1.glb"
+  ],
+  "bones": [
+    "body",
+    "armL",
+    "armR",
+    "footL",
+    "footR"
+  ],
+  "mouth": [
+    "rest",
+    "closed_m",
+    "tight_u",
+    "small_o",
+    "mid_smile",
+    "open_smile",
+    "wide_ah",
+    "jawOpen",
+    "mouthClose",
+    "mouthFunnel",
+    "mouthPucker",
+    "smile"
+  ],
+  "eyes": [
+    "blinkL",
+    "blinkR",
+    "squint",
+    "lookLeft",
+    "lookRight",
+    "lookUp",
+    "lookDown"
+  ]
+}

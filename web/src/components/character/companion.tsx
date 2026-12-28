@@ -12,25 +12,50 @@ import { useEffect, useRef, useState } from "react";
 import { companionFor } from "../../types";
 import { usePageVisible } from "../../lib/usePageVisible";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { ANIMATED_COMPANIONS, COMPANION_LOOP_VERSION, companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
+import {
+  ANIMATED_COMPANIONS,
+  COMPANION_LOOP_VERSION,
+  companionLoop,
+  type CompanionMood,
+} from "../../../../server/src/clientshared/companionAnimation";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
 export const COMPANION_PX = [96, 256] as const;
 
-export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96) => `/companions/${px}/${id}.webp`;
+export const companionSrc = (
+  id: string,
+  px: (typeof COMPANION_PX)[number] = 96,
+) => `/companions/${px}/${id}.webp`;
 
 /** Every loop an animated companion can have: the states' moods, then the gaze, the emotions, the speaking mouth, and the fun gestures (street poses, little-ninja seals). */
-export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood, companionLoop } from "../../../../server/src/clientshared/companionAnimation";
+export {
+  COMPANION_MOODS,
+  KEY_MOODS,
+  ANIMATED_COMPANIONS,
+  isAnimatedCompanion,
+  companionMood,
+  companionLoop,
+} from "../../../../server/src/clientshared/companionAnimation";
 export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
-const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp?v=${COMPANION_LOOP_VERSION}`;
+const animSrc = (
+  id: string,
+  mood: CompanionMood,
+  px: (typeof COMPANION_PX)[number],
+) => `/companions/anim/${px}/${id}-${mood}.webp?v=${COMPANION_LOOP_VERSION}`;
 
 // Coalesce a whole picker into one request. The server lists local files and
 // archive entries, never access keys. A listed image still has to load successfully.
 type Moods = readonly CompanionMood[];
-const available = new Map<string, { moods: Moods; until: number; retryAt: number }>();
+const available = new Map<
+  string,
+  { moods: Moods; until: number; retryAt: number }
+>();
 const pending = new Map<string, Promise<Moods>>();
-const waiting = new Map<string, { resolve: (moods: Moods) => void; retry: boolean }>();
+const waiting = new Map<
+  string,
+  { resolve: (moods: Moods) => void; retry: boolean }
+>();
 
 async function requestMoods(ids: string[]) {
   let index: Record<string, unknown> | null = null;
@@ -39,17 +64,33 @@ async function requestMoods(ids: string[]) {
   const timeout = window.setTimeout(() => controller.abort(), 12_000);
   try {
     // On the first visit after an upgrade an older worker may still control this page.
-    const response = await fetch("/companions/animations.json?ids=" + ids.join(",") + "&v=" + COMPANION_LOOP_VERSION, {
-      signal: controller.signal, credentials: "omit", cache: "no-store",
-    });
+    const response = await fetch(
+      "/companions/animations.json?ids=" +
+        ids.join(",") +
+        "&v=" +
+        COMPANION_LOOP_VERSION,
+      {
+        signal: controller.signal,
+        credentials: "omit",
+        cache: "no-store",
+      },
+    );
     // Older static web builds and the standalone development server have no media route.
-    legacy = response.status === 404 || (response.ok && !!response.headers.get("content-type")?.includes("text/html"));
+    legacy =
+      response.status === 404 ||
+      (response.ok &&
+        !!response.headers.get("content-type")?.includes("text/html"));
     if (response.ok && !legacy) index = await response.json();
-  } catch { /* Offline: keep the original portrait until reconnection. */ }
-  finally { window.clearTimeout(timeout); }
+  } catch {
+    /* Offline: keep the original portrait until reconnection. */
+  } finally {
+    window.clearTimeout(timeout);
+  }
   for (const id of ids) {
     const listed = index?.[id];
-    const moods = ANIMATED_COMPANIONS[id].filter(m => legacy || (Array.isArray(listed) && listed.includes(m)));
+    const moods = ANIMATED_COMPANIONS[id].filter(
+      (m) => legacy || (Array.isArray(listed) && listed.includes(m)),
+    );
     const waiter = waiting.get(id)!;
     const now = Date.now();
     // Archive discovery can outlive the server's first response. Only an empty
@@ -73,13 +114,17 @@ export function availableMoods(id: string): Promise<Moods> {
 function queueMoods(id: string, retry: boolean): Promise<Moods> {
   const started = pending.get(id);
   if (started) return started;
-  const promise = new Promise<Moods>(resolve => waiting.set(id, { resolve, retry }));
+  const promise = new Promise<Moods>((resolve) =>
+    waiting.set(id, { resolve, retry }),
+  );
   pending.set(id, promise);
-  if (!queued.size) window.setTimeout(() => {
-    const ids = [...queued];
-    queued.clear();
-    for (let i = 0; i < ids.length; i += 18) void requestMoods(ids.slice(i, i + 18));
-  }, 0);
+  if (!queued.size)
+    window.setTimeout(() => {
+      const ids = [...queued];
+      queued.clear();
+      for (let i = 0; i < ids.length; i += 18)
+        void requestMoods(ids.slice(i, i + 18));
+    }, 0);
   queued.add(id);
   return promise;
 }
@@ -87,11 +132,17 @@ function queueMoods(id: string, retry: boolean): Promise<Moods> {
 /** One corrupt or missing mood must not disable every other reaction for this companion. */
 export function markCompanionLoopMissing(id: string, mood: CompanionMood) {
   const entry = available.get(id);
-  if (entry) entry.moods = entry.moods.filter(m => m !== mood);
+  if (entry) entry.moods = entry.moods.filter((m) => m !== mood);
 }
 
-export function companionLoopSrc(id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number] = 256): string {
-  return available.get(id)?.moods.includes(mood) ? animSrc(id, mood, px) : companionSrc(id, px);
+export function companionLoopSrc(
+  id: string,
+  mood: CompanionMood,
+  px: (typeof COMPANION_PX)[number] = 256,
+): string {
+  return available.get(id)?.moods.includes(mood)
+    ? animSrc(id, mood, px)
+    : companionSrc(id, px);
 }
 
 /** Warm reactions only for interactive companions, never for a grid of idle previews. */
@@ -115,11 +166,26 @@ export function warmCompanionLoops(id: string, size: number) {
 export const companionIdOf = companionFor;
 
 /** The same portrait remains visible until its exact loop has loaded. */
-export function CompanionImg({ id, size, className, mood, interactive = false, lazy = false, alt = "" }: {
-  id: string; size: number; className?: string; mood?: CompanionMood; interactive?: boolean; lazy?: boolean; alt?: string;
+export function CompanionImg({
+  id,
+  size,
+  className,
+  mood,
+  interactive = false,
+  lazy = false,
+  alt = "",
+}: {
+  id: string;
+  size: number;
+  className?: string;
+  mood?: CompanionMood;
+  interactive?: boolean;
+  lazy?: boolean;
+  alt?: string;
 }) {
   const ref = useRef<HTMLImageElement>(null);
-  const visible = usePageVisible(), reduced = useReducedMotion();
+  const visible = usePageVisible(),
+    reduced = useReducedMotion();
   const [inView, setInView] = useState(false);
   const desired = mood === undefined ? null : companionLoop(id, mood);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -128,8 +194,13 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
   useEffect(() => {
     const el = ref.current;
     if (!el || !desired) return;
-    if (typeof IntersectionObserver === "undefined") { setInView(true); return; }
-    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(([entry]) =>
+      setInView(entry.isIntersecting),
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [id, !!desired]);
@@ -139,7 +210,10 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
     let retryTimer: number | undefined;
     const px = size * (window.devicePixelRatio || 1) > 96 ? 256 : 96;
     const probe = new Image();
-    const reconnect = () => { available.delete(id); retry(n => n + 1); };
+    const reconnect = () => {
+      available.delete(id);
+      retry((n) => n + 1);
+    };
     window.addEventListener("online", reconnect);
     const play = (moods: Moods) => {
       if (!alive) return;
@@ -147,17 +221,34 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
         setPlaying(null);
         const entry = available.get(id);
         if (interactive && entry?.retryAt && navigator.onLine) {
-          retryTimer = window.setTimeout(() => {
-            if (!alive || !navigator.onLine) return;
-            // A second view may have already refreshed the same companion.
-            void (available.get(id) === entry ? queueMoods(id, true) : availableMoods(id)).then(play);
-          }, Math.max(0, entry.retryAt - Date.now()));
+          retryTimer = window.setTimeout(
+            () => {
+              if (!alive || !navigator.onLine) return;
+              // A second view may have already refreshed the same companion.
+              void (
+                available.get(id) === entry
+                  ? queueMoods(id, true)
+                  : availableMoods(id)
+              ).then(play);
+            },
+            Math.max(0, entry.retryAt - Date.now()),
+          );
         }
         return;
       }
       probe.decoding = "async";
-      probe.onload = () => { if (alive) { setPlaying(key); if (interactive) warmCompanionLoops(id, size); } };
-      probe.onerror = () => { if (alive) { markCompanionLoopMissing(id, desired); setPlaying(null); } };
+      probe.onload = () => {
+        if (alive) {
+          setPlaying(key);
+          if (interactive) warmCompanionLoops(id, size);
+        }
+      };
+      probe.onerror = () => {
+        if (alive) {
+          markCompanionLoopMissing(id, desired);
+          setPlaying(null);
+        }
+      };
       probe.src = animSrc(id, desired, px);
     };
     void availableMoods(id).then(play);
@@ -169,13 +260,58 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
       probe.onerror = null;
     };
   }, [desired, visible, reduced, inView, id, key, size, interactive, online]);
-  const loop = visible && !reduced && inView && playing === key ? desired : null;
-  const src = (px: (typeof COMPANION_PX)[number]) => loop ? animSrc(id, loop, px) : companionSrc(id, px);
-  return (
+  const loop =
+    visible && !reduced && inView && playing === key ? desired : null;
+  const src = (px: (typeof COMPANION_PX)[number]) =>
+    loop ? animSrc(id, loop, px) : companionSrc(id, px);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const mood = useRef(desired);
+  useEffect(() => {
+    mood.current = desired;
+  }, [desired]);
+  const [pilot, setPilot] = useState(false);
+  useEffect(() => {
+    setPilot(new URLSearchParams(location.search).has("plush"));
+  }, []);
+  const enabled =
+    pilot &&
+    id === "boule-violet" &&
+    visible &&
+    inView &&
+    !reduced &&
+    size >= 96;
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    let release: (() => void) | undefined;
+    void import("./plush")
+      .then(({ mount }) => {
+        if (!cancelled && canvas.current)
+          release = mount(
+            canvas.current,
+            size,
+            () => mood.current ?? "idle",
+            id,
+          );
+      })
+      .catch(() => {
+        /* Keep the original image on unsupported devices. */
+      });
+    return () => {
+      cancelled = true;
+      release?.();
+    };
+  }, [enabled, size, id]);
+  const picture = (
     <img
       ref={ref}
-      onError={() => { if (loop) { markCompanionLoopMissing(id, loop); setPlaying(null); } }}
-      className={className}
+      onError={() => {
+        if (loop) {
+          markCompanionLoopMissing(id, loop);
+          setPlaying(null);
+        }
+      }}
+      className={enabled ? undefined : className}
       src={src(96)}
       srcSet={`${src(96)} 96w, ${src(256)} 256w`}
       sizes={`${Math.round(size)}px`}
@@ -186,5 +322,25 @@ export function CompanionImg({ id, size, className, mood, interactive = false, l
       draggable={false}
       decoding="async"
     />
+  );
+  if (!enabled) return picture;
+  return (
+    <span
+      className={className}
+      style={{ display: "inline-grid", width: size, height: size }}
+    >
+      <span style={{ gridArea: "1/1" }}>{picture}</span>
+      <canvas
+        aria-hidden
+        ref={canvas}
+        hidden
+        style={{
+          gridArea: "1/1",
+          position: "relative",
+          width: "100%",
+          height: "100%",
+        }}
+      />
+    </span>
   );
 }
