@@ -70,3 +70,14 @@ test("legacy group prompt without a scope is not silently replayed; legitimate n
  await inQueue(bot.id,async()=>{});
  assert.equal(asked.filter(x=>x.includes(marker)).length,1);
 });
+
+// An internal wake without persisted room-message evidence must stay closed.
+test("an unpersisted group message cannot wake a member; a persisted one does",async()=>{
+ const {room,bot}=fixture(),marker="UNPERSISTED-GROUP-CONTENT";
+ wakeInRoom(room,owner,marker,null,0,false,0,[bot]);
+ await inQueue(bot.id,async()=>{});
+ assert.equal(asked.some(x=>x.includes(marker)),false);
+ send(room,bot,marker);
+ await inQueue(bot.id,async()=>{});
+ assert.equal(asked.filter(x=>x.includes(marker)).length,1);
+});

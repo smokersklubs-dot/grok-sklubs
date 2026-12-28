@@ -346,16 +346,22 @@ const ORDINARY: [label: string, ...messages: string[]][] = [
 test("ordinary use, no card: answering in a group chat", async () => {
   await reset();
   await say(READ);
-  const { createRoom, dispatchToRoom } = await import("../src/agent/team.js");
-  const { users } = await import("../src/store.js");
+  const { createRoom } = await import("../src/agent/team.js");
   const me = bots.byId(bot.id)!;
   const room = createRoom(me.userId, "Chantier", [me.id, q.get<{ id: string }>("SELECT id FROM bots WHERE name = 'Milo'")!.id]);
   planned = 'call room_post {"room":"Chantier","text":"Le parquet est choisi"}';
-  dispatchToRoom(room, users.byId(me.userId)!, `@${me.name} on en est où ?`, null, 0);
+  // The actual authenticated message route persists the source row before the scoped group wake.
+  const text = `@${me.name} on en est où ?`;
+  const posted = await call("POST", `/bots/${room.id}/messages`, { text });
+  assert.equal(posted.status, 200);
+  assert.equal(posted.json.row.body.text, text);
   let list: Row[] = [];
   for (let i = 0; i < 400 && !ran({ rows: list }, "room_post") && !pendingIn(list).length; i++) { await new Promise((x) => setTimeout(x, 25)); list = await rowsOf(); }
   assert.equal(pendingIn(list)[0]?.title, undefined);
   assert.ok(ran({ rows: list }, "room_post"));
+  const group = await call("GET", `/bots/${room.id}/rows`);
+  assert.equal(group.status, 200);
+  assert.ok(group.json.rows.some((r: Row) => r.body.kind === "message" && r.body.origin?.kind === "bot" && r.body.origin.id === me.id && r.body.text === "Le parquet est choisi"));
 });
 
 let cards = 0;
