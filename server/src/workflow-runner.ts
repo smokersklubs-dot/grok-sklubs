@@ -29,6 +29,7 @@ import { invalidStableWorkflowMappings, workflowActiveSources } from "./workflow
 import { GATE_METHOD, WRITE_APPROVAL, closeRun, writeApprovals } from "./workflow-write-approvals.js";
 import { WORKFLOW_RUN_PRUNE_SQL } from "./workflow-run-retention.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
+import { FILE_IMPORT_LIMITS,parseFileImportOp,readFileImport } from "./workflow-file-import.js";
 import { parseConnectorWriteOp,preflightConnectorWrite,prepareConnectorWrite } from "./workflow-connector-write.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
@@ -64,6 +65,7 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
   const switches = new Map<string, Switch>();
   let http = 0;
   let reads = 0;
+  let files = 0;
   for (const n of draft.nodes) {
     if (isChantierOnlyKind(n.kind)) fail(`Le bloc « ${n.label} » (${n.kind === "agent" ? "agent IA" : "validation humaine"}) passe par un chantier : utilise « Préparer un chantier ».`);
     if (n.kind === "condition") {
@@ -110,6 +112,11 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
         try { parseHttpOperation(op); if (op!.pagination !== undefined && n.config?.each) fail("Pagination et lecture par élément ne peuvent pas être combinées."); }
         catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); }
       }
+      else if (op!.kind === "file_import") {
+        if (++files>FILE_IMPORT_LIMITS.perRun)fail("Au plus 5 imports de fichiers par workflow.");
+        if(n.config?.disabled || n.config?.onError==="continue" || has(n.config,"pinned") || draft.edges.filter(e=>e.target===n.id).length!==1)fail("Un import de fichier exige une entrée, sans résultat épinglé, désactivation ou erreur ignorée.");
+        parseFileImportOp(op);
+      }
       else if (op!.kind === "connector_read") { reads++; try { parseConnectorReadOp(op); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); } }
       else if(op!.kind==="connector_write"){
         reads++;if(n.config?.onError==="continue")fail("Ce bloc d'écriture ne peut pas ignorer une erreur.");
@@ -143,6 +150,7 @@ export function checkRunnableFor(draft: WorkflowDraft, ownerId: string) {
   for (const n of draft.nodes) {
     const op = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
     if (op?.kind === "subworkflow") { subworkflowOf(draft, ownerId, op, n.label); continue; }
+    if(op?.kind==="file_import"){readFileImport(ownerId,op);continue;}
     if(op?.kind==="connector_write"){if(has(n.config,"pinned"))fail("Supprime l’échantillon épinglé avant une vraie écriture de connecteur.");preflightConnectorWrite(ownerId,parseConnectorWriteOp(op));continue;}
     if (op?.kind !== "connector_read") continue;
     try { preflightConnectorRead(ownerId, parseConnectorReadOp(op)); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message.replace(/^Lecture de connecteur : /, "")}`); }
@@ -275,7 +283,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
           const supplied = node.kind === "trigger" ? boundedJson(opts.input !== undefined ? opts.input : has(node.config,"input") ? node.config!.input : {}) : inputs.length === 1 ? inputs[0]! : inputs;
           step.input = preview(supplied,secrets);
           const op = node.kind === "action" ? node.config?.operation as Record<string,unknown> | undefined : undefined;
-          if (!off && !pinned && node.kind === "action" && op?.kind !== "subworkflow" && !LOCAL_OPS.includes(String(op?.kind))) {
+          if (!off && !pinned && node.kind === "action" && op?.kind !== "subworkflow" && op?.kind!=="file_import" && !LOCAL_OPS.includes(String(op?.kind))) {
             throw new MissingTestSample("Épingle un échantillon de réponse dans les paramètres du bloc pour le tester sans envoi.");
           }
         }
@@ -353,6 +361,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
     const op = node.config!.operation as Record<string, unknown>;
     // Belt-and-braces at the dispatch boundary: no test-mode request can reach HTTP or connector execution.
     if (opts.source === "test" && ["http","connector_read"].includes(String(op.kind))) throw new MissingTestSample("Épingle un échantillon de réponse dans les paramètres du bloc pour le tester sans envoi.");
+    if (op.kind === "file_import") { single(); const value=readFileImport(ownerId,op);step.read=true;return value; }
     if (op.kind === "http") {
       const each = node.config!.each as { max?: number } | undefined;
       if (each) {

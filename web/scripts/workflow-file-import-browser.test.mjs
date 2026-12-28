@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {test} from 'node:test';
+import {mustRun} from './require-env.mjs';
+let chromium;try{({chromium}=await import('playwright'));}catch{}
+test('browser: private file picker requests metadata and explicitly pins selected CSV version before assigning workflow operation',{skip:mustRun('SKLUBOT_REQUIRE_BROWSER',!chromium&&'Playwright is not installed'),timeout:180_000},async t=>{
+ const root=join(dirname(fileURLToPath(import.meta.url)),'..'),cacheDir=await mkdtemp(join(tmpdir(),'ollobu-workflow-file-'));
+ const {createServer}=await import('vite');const entry='/workflow-file-test.mjs';let vite,browser;
+ t.after(async()=>{await browser?.close();await vite?.close();await rm(cacheDir,{recursive:true,force:true,maxRetries:3});});
+ vite=await createServer({root,cacheDir,logLevel:'error',server:{port:0},plugins:[{name:'workflow-file-test',enforce:'pre',resolveId(id){if(id===entry)return '\0'+entry;},load(id){if(id!=='\0'+entry)return;return `
+ import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {WorkflowFileImportEditor} from '/src/components/WorkflowFileImportEditor.tsx';import {localeReady,setLocale} from '/src/i18n/index.ts';
+ function Demo(){const [op,setOp]=useState({kind:'file_import'});return React.createElement(React.Fragment,null,React.createElement(WorkflowFileImportEditor,{config:{operation:op},accountId:'owner',disabled:false,onApply:setOp,onReset:()=>setOp({kind:'select',path:''})}),React.createElement('pre',{id:'op'},JSON.stringify(op)));}
+ await localeReady;await setLocale("fr");createRoot(document.getElementById('root')).render(React.createElement(Demo));`;},configureServer(server){server.middlewares.use('/__test_file',async(_req,res)=>{res.setHeader('content-type','text/html');res.end(await server.transformIndexHtml('/__test_file',`<div id="root"></div><script type="module" src="${entry}"></script>`));});}}]});
+ await vite.listen();browser=await chromium.launch({executablePath:process.env.SKLUBOT_CHROMIUM_EXECUTABLE});const page=await browser.newPage({locale:'fr-FR',viewport:{width:390,height:844}}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(90_000);
+ await page.route('**/api/**',async route=>{const req=route.request(),url=new URL(req.url());if(url.pathname.endsWith('/workflow-files')&&!url.searchParams.has('botId'))return route.fulfill({json:{agents:[{id:'a',name:'Compagnon A'}]}});if(url.pathname.endsWith('/workflow-files')&&url.searchParams.get('botId')==='a')return route.fulfill({json:{files:[{name:'list.csv',path:'uploads/list.csv',format:'csv',bytes:77,modifiedAt:1}]}});if(url.pathname.endsWith('/workflow-files/reference')){requests.push(req.postDataJSON());return route.fulfill({json:{operation:{kind:'file_import',...req.postDataJSON(),sha256:'a'.repeat(64)}}});}return route.fulfill({status:404,json:{error:'Unexpected'}});});
+ await page.goto(vite.resolvedUrls.local[0]+'__test_file');try{await page.locator('fieldset legend').waitFor();}catch(e){throw Error('Editor failed to mount: '+JSON.stringify(errors)+' '+(await page.locator('body').innerText()).slice(0,600),{cause:e});}assert.equal(await page.locator('fieldset legend').innerText(),'Importer un fichier');const agent=page.getByRole('combobox').nth(0),file=page.getByRole('combobox').nth(1),pin=page.getByRole('button',{name:'Confirmer cette version'});await agent.selectOption('a');await file.selectOption('uploads/list.csv');await page.getByRole('combobox').nth(2).selectOption(';');assert.equal(requests.length,0);await pin.click();await page.getByText('Version confirmée. Enregistre le workflow avant de l’exécuter.').waitFor();assert.deepEqual(requests,[{botId:'a',path:'uploads/list.csv',format:'csv',delimiter:';'}]);assert.deepEqual(JSON.parse(await page.locator('#op').innerText()),{kind:'file_import',botId:'a',path:'uploads/list.csv',format:'csv',delimiter:';',sha256:'a'.repeat(64)});assert.deepEqual(errors,[]);
+});

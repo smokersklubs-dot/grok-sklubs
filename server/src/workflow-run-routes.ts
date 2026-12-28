@@ -19,6 +19,7 @@ import { evaluateWorkflowData } from "./workflow-data.js";
 import { checkRunnableFor, LOCAL_OPS, runWorkflow, workflowRuns } from "./workflow-runner.js";
 import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
 import { writeApprovals, WriteApprovalError, type WriteStatus } from "./workflow-write-approvals.js";
+import { listWorkflowFileAgents,listWorkflowFiles,pinFileImport,WorkflowFileError } from "./workflow-file-import.js";
 import { refusalText } from "./apierrors.js";
 
 type E = { Variables: { user: UserRecord } };
@@ -45,6 +46,9 @@ function failure(c: Context<E>, e: unknown) {
 
 const WRITE_STATUS = new Set(["pending", "sending", "done", "failed", "uncertain", "refused", "expired"]);
 export function registerWorkflowRunRoutes(api: Hono<E>) {
+  // Only metadata for this owner; the selected file is verified and pinned, never exposed by a URL.
+  api.get("/workflow-files",(c)=>{try {const ownerId=c.get("user").id;const botId=c.req.query("botId");return botId===undefined?c.json({agents:listWorkflowFileAgents(ownerId)}):c.json({files:listWorkflowFiles(ownerId,botId)});}catch(e){if(e instanceof WorkflowFileError)return c.json({error:refusalText(c,e.message)},e.status);throw e;}});
+  api.post("/workflow-files/reference",async c=>{try{return c.json({operation:pinFileImport(c.get("user").id,await json(c,2000))});}catch(e){if(e instanceof WorkflowFileError)return c.json({error:refusalText(c,e.message)},e.status);return failure(c,e);}});
   api.get("/workflow-approvals", (c) => {
     const status = c.req.query("status");
     if (status !== undefined && !WRITE_STATUS.has(status)) return c.json({ error: refusalText(c, "Unknown status.") }, 400);
