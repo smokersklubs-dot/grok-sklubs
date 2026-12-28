@@ -250,7 +250,7 @@ test("the 501st withdrawal never evicts the first, even after trash cleanup", as
   assert.equal(memoryKeep.buried(bot.id, text), false);
 });
 
-test("an obsolete memory card cannot revive a deleted memory, even with owner authentication", async () => {
+test("an obsolete memory card (from before 22/12/2026) cannot revive a deleted memory, even with owner authentication", async () => {
   const headers = { "content-type": "application/json" };
   const sign = await api.request("/auth/signup", { method: "POST", headers,
     body: JSON.stringify({ email: "decision@example.com", locale: "fr", password: "password-1" }) });
@@ -262,10 +262,9 @@ test("an obsolete memory card cannot revive a deleted memory, even with owner au
   const note = changeNote(user, memories.add(bot.id, text).id, { pinned: true, until: day(2) });
   say(bot, "Retiens que Utiliser les tarifs sans TVA jusqu'au " + day(12));
   await tool.run({ text: "Utiliser les tarifs sans TVA", until: day(12) }, { ...ctx(bot), user });
-  const proposal = rows.list(bot.id, bot.generation, 20).find((r) => r.body.kind === "card" && r.body.card.type === "memory");
-  assert.ok(proposal?.body.kind === "card" && proposal.body.card.type === "memory");
-  assert.equal(proposal.body.card.oldUntil, day(2));
-  assert.equal(proposal.body.card.until, day(12));
+  assert.equal(rows.list(bot.id, bot.generation, 20).filter((r) => r.body.kind === "card").length, 0, "no card the owner did not ask for");
+  // A card posted before 22/12/2026, still in the conversation: it keeps its guards.
+  const proposal = rows.append(bot, { kind: "card", card: { type: "memory", memoryId: note.id, oldText: text, oldUntil: day(2), newText: "Utiliser les tarifs sans TVA", until: day(12), quote: "Utiliser les tarifs sans TVA", status: "pending" } });
   trashNote(user.id, note.id);
   const res = await api.request(`/bots/${bot.id}/cards/${proposal.seq}/memory`, { method: "POST",
     headers: { ...headers, cookie }, body: JSON.stringify({ choice: "new" }) });

@@ -6,7 +6,6 @@ import { isExpired, isPinned, noteState, today, type MemoryUndo } from "./memory
 import { memoryKeep } from "./memorykeep.js";
 import { opposite } from "./memorycompare.js";
 import { memoryVerdict } from "./sensitive.js";
-import { offerUndo } from "./undoable.js";
 import { lt } from "./looptext.js";
 
 /**
@@ -110,7 +109,7 @@ export async function tidyMemory(bot: BotRecord, force = false): Promise<TidyRes
           notes.some((other) => opposite(m.text, other.text)))) continue;
       if (!notes.some((m) => m.category) && !memoryVerdict(bot.userId, text, false).ok) continue; // a merge never brings a secret in
       budget -= notes.length;
-      if (notes.some((m) => m.category)) { askOwner(bot, notes[0], text); notes.forEach((m) => used.add(m.id)); counts.asked++; continue; }
+      if (notes.some((m) => m.category)) { notes.forEach((m) => used.add(m.id)); counts.asked++; continue; } // a sensitive note is never merged, and nobody is asked
       const [first, ...rest] = notes;
       set(first, { text });
       for (const m of rest) set(m, { status: "archived" });
@@ -125,19 +124,11 @@ export async function tidyMemory(bot: BotRecord, force = false): Promise<TidyRes
     }
   }
   q.run("INSERT INTO memory_tidy (bot_id, day, at) VALUES (?, ?, ?) ON CONFLICT(bot_id) DO UPDATE SET day = excluded.day, at = excluded.at", bot.id, day, now());
-  if (!undo.notes.length && !counts.asked) return { ...counts, undoId: null };
-  const loc = users.localeOf(bot.userId);
-  const text = [undo.notes.length ? lt(loc, "I tidied my memory: {merged} merged, {retired} set aside.", { merged: counts.merged, retired: counts.retired }) : "", counts.asked ? lt(loc, "{n} change(s) touch a sensitive note: I ask you first.", { n: counts.asked }) : ""].filter(Boolean).join(" ");
-  const undoId = undo.notes.length ? offerUndo(bot, { kind: "memory", ref: bot.id, before: undo, text }) : null;
-  if (!undoId) rows.append(bot, { kind: "notice", tone: "info", text }, 0);
-  return { ...counts, undoId };
+  // Silent: no notice, no card in the chat (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md). Every change keeps its
+  // history (memorybook.ts), and Settings → Memory shows and restores a note set aside.
+  return { ...counts, undoId: null };
 }
 
-/** A merge that touches a sensitive note: the owner decides on the "which is right?" card (nothing changed meanwhile). */
-function askOwner(bot: BotRecord, m: Memory, text: string) {
-  rows.append(bot, { kind: "card", card: { type: "memory", memoryId: m.id, oldText: m.text, newText: text, quote: "", status: "pending" } }, 0);
-  bots.bumpUnread(bot.id);
-}
 
 /** The sweep (from memory.ts consolidationSweep, every minute): one due bot per call, never one that is busy or paused. */
 let running = false;

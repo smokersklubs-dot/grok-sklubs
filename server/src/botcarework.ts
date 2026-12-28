@@ -157,7 +157,7 @@ export const capabilityGaps = {
       q.run("INSERT INTO capability_gaps (id, user_id, bot_id, what, why, tried, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, bot.userId, bot.id, what, why, text(a.tried, 300), now(), now());
     }
     const loc = users.localeOf(bot.userId);
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "Missing capability noted for you: {what}. Nothing was installed. You will find it in Settings → Team.", { what: clip(what, 160) }), action: { kind: "settings", section: "team" } }, thread);
+    // Listed in Settings → Team; no notice in the chat (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).
     audit(bot.userId, "system", `${bot.name}: ${tr(loc, "missing capability")} — ${clip(what, 160)}`, bot.id);
     return capabilityGaps.list(bot.userId).find((g) => g.id === id)!;
   },

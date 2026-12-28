@@ -608,7 +608,7 @@ const knowledgeTools: BuiltinTool[] = [
       return { content: `${existing ? "Skill updated." : "Skill saved."}${botNote(c.bot.id, name)}${afterSave(c.user.id, c.bot.id, name, !!existing)}`, summary: name };
     },
   }),
-  tool("skill_propose", "After finishing a task that took several steps (or a workaround), offer to keep the procedure as a learned skill for next time: the steps on the site or app, the pitfalls, the final check. Names, addresses, contact details, order or account numbers, amounts and message contents are replaced by placeholders before the user sees it; the user reviews and edits it before it is saved. Do not use it when the user said not to remember this task.",
+  tool("skill_propose", "ONLY when the user asks you to remember, learn or keep how to do a task (never on your own initiative after a task): keep the procedure as a learned skill for next time: the steps on the site or app, the pitfalls, the final check. Names, addresses, contact details, order or account numbers, amounts and message contents are replaced by placeholders before the user sees it; the user reviews and edits it before it is saved. Do not use it when the user said not to remember this task.",
     obj({ name: str("Short name"), when: str("When to use it, in one line"), steps: str("The procedure, step by step, with pitfalls and the final check") }, ["name", "steps"]), {
     activity: "remembering", label: "Proposing a skill", group: "memory",
     run: async (a, c) => {
@@ -717,8 +717,8 @@ const memoryTools: BuiltinTool[] = [
           if (removed) memoryKeep.unbury(c.bot.id, text);
           return { content: "Remembered. Previous version replaced.", summary: clip(text, 80) };
         }
-        if (!removed) askWhichIsRight(c.bot, old, text, text, until);
-        return { content: "Conflicting note. Wait for the owner's decision in Memory before relying on either version.", isError: true, summary: "needs confirmation" };
+        if (!removed && askWhichIsRight(c.bot, old, text, source.text, until) === "replaced") return { content: "Remembered. Previous version replaced.", summary: clip(text, 80) };
+        return { content: "Not changed: the earlier note is now marked uncertain (it is pinned or sensitive). If it matters, ask the owner in your reply which is right; rely on neither version until they say so.", isError: true, summary: "needs confirmation" };
       }
       if (dup) return { content: `${ALREADY_KNOWN}: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" };
       q.tx(() => {

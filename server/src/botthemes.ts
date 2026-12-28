@@ -174,7 +174,7 @@ export function proposeTheme(bot: BotRecord, raw: Record<string, unknown>): { th
   const keep = appliedId(bot.userId);
   for (const old of q.all<{ id: string }>("SELECT id FROM bot_themes WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?", bot.userId, MAX_THEMES)) if (old.id !== keep) q.run("DELETE FROM bot_themes WHERE id = ?", old.id);
   const locale = users.localeOf(bot.userId);
-  rows.append(bot, { kind: "notice", tone: "info", text: tr(locale, "{bot} proposes a colour theme for the app: {name}", { bot: bot.name, name: r.theme.name }), action: { kind: "settings", section: "general" } });
+  rows.append(bot, { kind: "notice", tone: "info", text: tr(locale, "{bot} proposes a colour theme for the app: {name}", { bot: bot.name, name: r.theme.name }), action: { kind: "proposal", target: "theme", id, status: "pending" } }); // applied or ignored in the conversation
   return { theme: toView(q.get("SELECT * FROM bot_themes WHERE id = ?", id)) };
 }
 

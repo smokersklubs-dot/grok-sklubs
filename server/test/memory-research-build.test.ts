@@ -313,23 +313,23 @@ test("8: the check reads the server's own records, no model call; a scheduled ru
 });
 
 // ── 9. Learning failures ─────────────────────────────────────────────────────
-test("9: repeated learning failures leave one quiet notice; a working pass resets the count", async () => {
+test("9: repeated learning failures are counted (one log line a day), never a notice in the chat; a working pass resets the count", async () => {
   resetLearnFails();
   const b = await fresh("Panne");
   const bot = bots.byId(b.id)!;
   const notices = () => rows.list(b.id, bot.generation, 200).filter((r) => r.body.kind === "notice" && /apprendre de nos derniers messages/.test((r.body as any).text)).length;
   for (let i = 1; i < LEARN_FAIL_NOTICE; i++) assert.equal(learnFailed(bot, new Error("provider down")), false);
   assert.equal(learnFailed(bot, new Error("provider down key-sk-fake-for-tests-123456")), true);
-  assert.equal(notices(), 1);
-  assert.doesNotMatch(JSON.stringify(rows.list(b.id, bot.generation, 200)), /sk-fake-for-tests-123456/, "no key-looking text in the notice");
-  assert.equal(learnFailed(bot, new Error("again")), false, "at most one notice a day");
+  assert.equal(notices(), 0, "nothing in the chat");
+  assert.doesNotMatch(JSON.stringify(rows.list(b.id, bot.generation, 200)), /sk-fake-for-tests-123456/, "no key-looking text in the chat");
+  assert.equal(learnFailed(bot, new Error("again")), false, "at most one log line a day");
   // Unreadable answers LEARN_UNREADABLE_LIMIT times in a row (memory.ts): the notice too.
   resetLearnFails();
   const c = await fresh("Illisible");
   user(c.id, "Je travaille chez Acme depuis 2020");
   learnAnswer = "pas du JSON";
   for (let i = 0; i < LEARN_UNREADABLE_LIMIT; i++) await consolidate(bots.byId(c.id)!);
-  assert.ok(rows.list(c.id, bots.byId(c.id)!.generation, 200).some((r) => r.body.kind === "notice" && /apprendre/.test((r.body as any).text)));
+  assert.ok(!rows.list(c.id, bots.byId(c.id)!.generation, 200).some((r) => r.body.kind === "notice" && /apprendre/.test((r.body as any).text)), "unreadable answers: no notice either");
   learnAnswer = '{"facts": []}';
 });
 

@@ -1,7 +1,7 @@
 import { config } from "./config.js";
 import { computerKind, workspaceOf } from "./computer.js";
 import { q } from "./db.js";
-import { diskScript, onComputerWoken } from "./linux.js";
+import { diskScript } from "./linux.js";
 import { bots, newId, rows, type BotRecord } from "./store.js";
 import type { Card } from "./shared.js";
 
@@ -132,8 +132,5 @@ export async function deleteListed(bot: BotRecord, listed: DiskItem[], chosen: s
   return { deleted, skipped: paths.filter((p) => !deleted.includes(p)), freedBytes, freeBytes: share ? shareView(share).freeBytes : df ? Number(df[3]) * 1024 : null };
 }
 
-// A computer that just started is checked once (throttled): a disk filling up is caught before work fails on it.
-onComputerWoken((botId) => {
-  const b = bots.byId(botId);
-  if (b) void checkDisk(b).catch((err) => console.error(`[disk ${botId}]`, (err as Error)?.message ?? err));
-});
+// No check when a computer starts: the card shows only when work fails for lack of space (noteDiskTrouble), never as a
+// warning the owner did not ask for (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).

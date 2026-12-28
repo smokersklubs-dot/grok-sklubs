@@ -85,7 +85,9 @@ test("proof proposals stay with the author's project; stale cards cannot validat
   assert.equal((await call("a", "POST", `/facts/${pending.id}/validate` + scope(one), {})).json.fact.status, "validated");
   assert.equal((await call("a", "GET", "/facts" + scope(two))).json.facts.length, 0);
   flagClaimsInReply({ bot, user: owner, lastText: "Découvrez notre café. Plus de 14 000 clients satisfaits." });
-  const row = rows.all(bot.id, bot.generation).find((r) => r.body.kind === "card" && r.body.card.type === "claims")!;
+  assert.equal(rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card").length, 0, "no claims card any more");
+  // A card posted before 22/12/2026 for the first project: it cannot validate for the new one.
+  const row = rows.append(bot, { kind: "card", card: { type: "claims", sectionId: one, where: "cette réponse", total: 1, status: "pending", claims: [{ text: "Plus de 14 000 clients satisfaits.", kinds: ["figure"] }] } as any });
   bots.patch(bot.id, { sectionId: two });
   assert.equal((await proposal.run({ text: "Ancienne marque" }, context(bot))).isError, true);
   assert.throws(() => prompt(bot), /Project changed/);

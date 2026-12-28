@@ -230,7 +230,7 @@ export function ClaimsCardView({ card, botId, seq }: { card: ClaimsCard; botId: 
             <Icon name={c.validated ? "check" : "alert"} size={14} />
             <span className="facts-claim-text">{c.text}</span>
             <span className="chip">{t(catKey(c.kinds[0] ?? "other"))}</span>
-            {pending && own && !c.validated && open !== i && <button type="button" className="link small" onClick={() => { setOpen(i); setDraft({ text: c.text, source: "" }); }}>{t("claims.validate")}</button>}
+            {pending && own && !c.validated && open !== i && <button type="button" className="btn btn-small" onClick={() => { setOpen(i); setDraft({ text: c.text, source: "" }); }}><Icon name="check" size={13} /> {t("claims.validate")}</button>}
             {c.validated && <span className="small claims-validated">{t("claims.validated")}</span>}
             {open === i && (
               <form className="claims-validate" onSubmit={(e) => { e.preventDefault(); void post({ action: "validate", index: i, text: draft.text, source: draft.source }); }}>
@@ -253,7 +253,7 @@ export function ClaimsCardView({ card, botId, seq }: { card: ClaimsCard; botId: 
           <p className="card-reason">{t("claims.reason")}</p>
           {own && (
             <div className="card-actions">
-              <button type="button" className="btn" onClick={() => useStore.getState().openAppSettings("pages")}><Icon name="shield" size={15} /> {t("claims.open")}</button>
+              {/* Everything is answered here: validating is the claim's own button, no jump to Réglages. */}
               <span className="spacer" />
               <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void post({ action: "dismiss" })}>{t("claims.dismiss")}</button>
             </div>

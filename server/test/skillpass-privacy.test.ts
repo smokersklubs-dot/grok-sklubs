@@ -19,7 +19,7 @@ const { users, bots, rows, settings, skills } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { memoryKeep } = await import("../src/agent/memorykeep.js");
 const { memoryPrefs } = await import("../src/agent/memoryprefs.js");
-const { latestWork, maybeProposeSkill, proposeSkillFromWork, registerSkillPassRoutes } = await import("../src/agent/skillpass.js");
+const { latestWork, maybeProposeSkill, proposeSkillFromWork, registerSkillPassRoutes, skillPassSwitch } = await import("../src/agent/skillpass.js");
 
 const requests: TurnRequest[] = [];
 let hold: Promise<void> | undefined;
@@ -68,6 +68,18 @@ async function learnNow(bot: BotRecord, asOther = false) {
 const skillCards = (bot: BotRecord) => rows.all(bot.id, bot.generation)
   .filter(row => row.body.kind === "card" && row.body.card.type === "skill");
 const prompt = () => JSON.stringify(requests.at(-1)?.messages);
+
+test("by default no skill card appears after a turn, however big the work (only « Apprendre maintenant » runs the pass)", async () => {
+  const bot = fresh(), row = work(bot);
+  const before = requests.length;
+  await maybeProposeSkill(bot, userTrigger(row), turn(bot));
+  assert.equal(requests.length, before, "no side request to a model");
+  assert.equal(skillCards(bot).length, 0, "no card the owner did not ask for (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
+});
+
+// The tests below switch the automatic pass on: its privacy rules stay checked for « Apprendre maintenant » and for a
+// future decision to bring it back.
+test("switch the automatic pass on for the privacy tests", () => { skillPassSwitch.automatic = true; });
 
 test("account opt-out prevents automatic, direct and learn-now requests before calling a model", async () => {
   const bot = fresh(), row = work(bot), saved = latestWork(bot)!;

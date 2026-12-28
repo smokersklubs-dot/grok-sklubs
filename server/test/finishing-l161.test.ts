@@ -357,6 +357,15 @@ test("themes: a bot proposes, a faint theme is refused with the pairs to fix, th
   const th = list.json.themes[0];
   assert.equal(th.name, "Sable"); assert.equal(th.botName, "Décoratrice"); assert.equal(th.applied, false); assert.equal(th.check.ok, true);
   assert.equal(list.json.applied, null, "a bot never applies it");
+  // The owner answers in the conversation (AGENTS.md): the notice carries Apply / Ignore, never a jump to Réglages.
+  const card = rows.list(b.id, b.generation).filter((r) => r.body.kind === "notice").at(-1)!;
+  assert.deepEqual((card.body as any).action, { kind: "proposal", target: "theme", id: th.id, status: "pending" });
+  const inPlace = await call("POST", `/bots/${b.id}/rows/${card.seq}/proposal`, { choice: "accept" });
+  assert.equal(inPlace.status, 200, JSON.stringify(inPlace.json));
+  assert.equal(inPlace.json.row.action.status, "accepted");
+  assert.equal(inPlace.json.themes.applied.id, th.id, "applied from the conversation, the new colours come back with the answer");
+  assert.equal((await call("POST", `/bots/${b.id}/rows/${card.seq}/proposal`, { choice: "decline" })).status, 409);
+  await call("POST", "/themes/reset", {});
   assert.ok(rows.list(b.id, b.generation).some((r) => r.body.kind === "notice" && /Décoratrice propose un thème de couleurs pour l'appli : Sable/.test((r.body as any).text)));
   // Another account: nothing, and cannot apply or remove it.
   assert.equal((await call("GET", "/themes", undefined, other)).json.themes.length, 0);

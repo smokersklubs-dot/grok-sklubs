@@ -58,3 +58,14 @@ export function lastReplySeq(rows: { seq: number; thread?: number; body: { kind:
 
 /** The event that asks the model menu above the box to open (ComposerMeta.tsx listens). */
 export const OPEN_MODEL_MENU = "sklubot:open-model-menu";
+
+/**
+ * « Changer de modèle » from a card in the conversation: opens the model menu above the box, in place (AGENTS.md: a
+ * decision is taken in the conversation). False when this conversation has no menu (a shared or read-only bot): the
+ * caller then opens the bot's settings instead.
+ */
+export function openModelMenu(botId: string): boolean {
+  if (typeof document === "undefined" || !document.querySelector(".composer-model")) return false;
+  window.dispatchEvent(new CustomEvent(OPEN_MODEL_MENU, { detail: botId }));
+  return true;
+}

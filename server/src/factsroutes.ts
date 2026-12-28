@@ -7,6 +7,8 @@ import type { ClaimsCard } from "./facttypes.js";
 import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
 import { audit, clip, rows, type BotRecord, type UserRecord } from "./store.js";
+import { applyTheme, removeTheme, ThemeError } from "./botthemes.js";
+import type { RowBody } from "./shared.js";
 
 /**
  * « Faits validés » (facts.ts), owner side. Behind the session like every /api route: only the signed-in owner of the
@@ -18,6 +20,8 @@ import { audit, clip, rows, type BotRecord, type UserRecord } from "./store.js";
  *   POST   /facts/:id/retract              no longer true: it backs nothing any more
  *   DELETE /facts/:id
  *   PUT    /facts-settings                 { checkClaims: boolean }
+ *   POST   /bots/:id/rows/:seq/proposal    { choice: "accept" | "decline" }  a bot's proposal answered in the conversation:
+ *                                           a fact validated or deleted, a colour theme applied or deleted
  *   POST   /facts/check                    { text }  the claims of a pasted text, backed or not
  *   POST   /bots/:id/rows/:seq/claims      { action: "validate", index, text?, category?, source? } | { action: "dismiss" }
  */
@@ -75,6 +79,39 @@ export function registerFactsRoutes(api: Hono<E>, ownAgent: (c: Context<E>) => B
     const sectionId = requestedSection(c, b);
     const text = String(b.text ?? "").slice(0, 60_000);
     return c.json({ claims: checkForUser(user(c).id, text, sectionId), marketing: looksMarketing(text, brandName(user(c).id, sectionId)) });
+  });
+  api.post("/bots/:id/rows/:seq/proposal", async (c) => {
+    const bot = ownAgent(c);
+    const b = await body(c);
+    if (b.choice !== "accept" && b.choice !== "decline") return no(c, 400, "Choose accept or decline.");
+    const seq = Number(c.req.param("seq"));
+    const row = rows.get(bot.id, bot.generation, seq);
+    const notice = row?.body.kind === "notice" ? row.body : null;
+    const action = notice?.action?.kind === "proposal" ? notice.action : null;
+    if (!row || !notice || !action) return no(c, 404, "There is no such card here.");
+    if (action.status !== "pending") return no(c, 409, "This card was already answered.");
+    const u = user(c);
+    let themes: unknown;
+    try {
+      if (action.target === "fact") {
+        const section = action.sectionId ?? null;
+        const cur = facts.byId(u.id, action.id, section);
+        if (!cur) return no(c, 404, "That fact does not exist.");
+        // Ignoring deletes the proposal only: a fact the owner validated meanwhile (in Réglages) is never deleted from here.
+        if (b.choice === "decline" && cur.status !== "proposed") return no(c, 409, "This card was already answered.");
+        if (b.choice === "accept") {
+          const fact = facts.validate(u.id, action.id, {}, section);
+          audit(u.id, "account", tr(u.locale, "Fact validated: “{text}”", { text: clip(fact.text, 200) }));
+        } else facts.remove(u.id, action.id, section);
+        changed(u.id);
+      } else themes = b.choice === "accept" ? applyTheme(u.id, action.id) : removeTheme(u.id, action.id);
+    } catch (e) {
+      if (e instanceof FactError || e instanceof ThemeError) return no(c, e.status, e.message);
+      throw e;
+    }
+    const next: RowBody = { ...notice, action: { ...action, status: b.choice === "accept" ? "accepted" : "declined" } };
+    rows.rewrite(bot, row.generation, seq, next);
+    return c.json({ row: next, ...(themes ? { themes } : {}) });
   });
   api.post("/bots/:id/rows/:seq/claims", async (c) => {
     const bot = ownAgent(c);
