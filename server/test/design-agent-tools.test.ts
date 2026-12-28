@@ -18,8 +18,8 @@ const { designs, proposals } = await import("../src/design-store.js");
 const { builtinTools } = await import("../src/agent/tools.js");
 const { reachCard } = await import("../src/botreach.js");
 
-const alice = users.create("alice-design-agent@example.test", "Alice", hashPassword("alice-password-1"), "fr");
-const bob = users.create("bob-design-agent@example.test", "Bob", hashPassword("bob-password-11"), "en");
+const alice = users.create("alice-design-agent@example.test", "Alice", hashPassword("riviere-calme-1"), "fr");
+const bob = users.create("bob-design-agent@example.test", "Bob", hashPassword("montagne-haute-11"), "en");
 const aliceBot = bots.create(alice.id, { name: "Atlas" } as never);
 const bobBot = bots.create(bob.id, { name: "Borée" } as never);
 const doc = { v: 1, width: 400, height: 300, pages: [{ id: "p1", name: "Cover", background: "#ffffff", nodes: [

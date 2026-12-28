@@ -43,7 +43,7 @@ test("the screen's language wins: header, then account, then browser", () => {
 test("inscription/connexion refusals are French on a French screen", () => {
   const fr = ctx({ "x-sklubot-locale": "fr", "accept-language": "en-US" });
   assert.equal(refusalText(fr, "Enter a valid email address."), "Saisis une adresse e-mail valide.");
-  assert.equal(refusalText(fr, "Choose a password of at least 8 characters."), "Choisis un mot de passe d’au moins 8 caractères.");
+  assert.equal(refusalText(fr, "Choose a password of at least 12 characters."), "Choisis un mot de passe d’au moins 12 caractères.");
   assert.equal(refusalText(fr, "Wrong email or password."), "E-mail ou mot de passe incorrect.");
   assert.equal(refusalText(fr, "An account with this email already exists."), "Un compte existe déjà avec cet e-mail.");
   const en = ctx({ "x-sklubot-locale": "en", "accept-language": "fr" });
@@ -113,7 +113,7 @@ test("real parcours: inscription/connexion errors in French on a French screen, 
   assert.equal(badEmail.status, 400);
   assert.equal(badEmail.json?.error, "Saisis une adresse e-mail valide.");
   const shortPw = await call("POST", "/auth/signup", screen, { email: "bernard@example.test", password: "court" });
-  assert.equal(shortPw.json?.error, "Choisis un mot de passe d’au moins 8 caractères.");
+  assert.equal(shortPw.json?.error, "Choisis un mot de passe d’au moins 12 caractères.");
   const wrongLogin = await call("POST", "/auth/login", screen, { email: "bernard@example.test", password: "mauvais-mot-de-passe" });
   assert.equal(wrongLogin.status, 401);
   assert.equal(wrongLogin.json?.error, "E-mail ou mot de passe incorrect.");

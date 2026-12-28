@@ -65,9 +65,9 @@ const linkIn = (text: string) => /\/\?email_link=([A-Za-z0-9_%-]+)/.exec(text)?.
 const linksTo = (addr: string) => inbox.filter((m) => m.to.includes(addr) && linkIn(m.text));
 const mailTo = (addr: string, n: number) => until(() => linksTo(addr).length >= n && linksTo(addr)[n - 1], `mail ${n} to ${addr}`);
 
-const owner = await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "owner-password-1", locale: "fr" } });
+const owner = await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "soleil-levant-1", locale: "fr" } });
 assert.equal(owner.status, 200, owner.text);
-const member = await call("POST", "/auth/signup", { body: { email: "member@example.test", password: "member-password-1", locale: "fr", acceptTerms: true, turnstileToken: "t" } });
+const member = await call("POST", "/auth/signup", { body: { email: "member@example.test", password: "jardin-secret-1", locale: "fr", acceptTerms: true, turnstileToken: "t" } });
 assert.equal(member.status, 200, member.text);
 
 test("the answer is the same for an account and a new address; each gets its own link (only a hash kept)", async () => {

@@ -74,7 +74,7 @@ test("the tool list: WebFetch only while the browser is not ready; WebSearch alw
 });
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "wf@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "wf@example.com", password: "password-123", locale: "en" });
   bot = (await call("POST", "/bots", { name: "Wf" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "claude-code:default" })).status, 200);
 });

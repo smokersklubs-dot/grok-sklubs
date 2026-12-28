@@ -16,8 +16,8 @@ const g = await import("../src/graphicdocs.js");
 const { createDoc, apply, getPage, pageCount, MAX_PAGES } = await import("../src/clientshared/graphicdoc.js");
 const { designStudioBotTools } = await import("../src/agent/design-studio-bot-tools.js");
 
-const alice = users.create("alice2@example.test", "Alice", hashPassword("alice-password-1"), "fr");
-const bob = users.create("bob2@example.test", "Bob", hashPassword("bob-password-11"), "fr");
+const alice = users.create("alice2@example.test", "Alice", hashPassword("riviere-calme-1"), "fr");
+const bob = users.create("bob2@example.test", "Bob", hashPassword("montagne-haute-11"), "fr");
 const aBot = bots.create(alice.id, { name: "Atlas" } as never);
 const layer = (id: string, o: Record<string, unknown> = {}) => ({ id, type: "rect", name: id, x: 0, y: 0, width: 100, height: 100, rotation: 0, opacity: 1, visible: true, locked: false, fill: "#1b2f5c", ...o });
 const refused = (fn: () => unknown, status: number) => assert.throws(fn, (e: unknown) => e instanceof g.GraphicDocError && e.status === status);

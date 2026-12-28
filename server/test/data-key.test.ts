@@ -55,7 +55,7 @@ async function call(method: string, url: string, cookie: string, body?: unknown)
   return { status: res.status, json, text };
 }
 
-const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: "https://sklubot.example", host: "sklubot.example" }, body: JSON.stringify({ email: "owner@example.test", password: "owner-password-1", name: "Owner", locale: "fr" }) });
+const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: "https://sklubot.example", host: "sklubot.example" }, body: JSON.stringify({ email: "owner@example.test", password: "soleil-levant-1", name: "Owner", locale: "fr" }) });
 assert.equal(signup.status, 200, await signup.clone().text());
 const owner = users.byEmail("owner@example.test")!;
 const ownerCookie = `sklubot_session=${createSession(owner.id).token}`;

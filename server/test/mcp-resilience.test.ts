@@ -58,7 +58,7 @@ async function call(method: string, url: string, body?: unknown) {
   if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const me = (await call("GET", "/me")).json.user;
 const bot = (await call("GET", "/bots")).json.bots[0];
 const toolsOf = () => rowScope.run({ botId: bot.id, thread: 0 }, () => connectors.toolsFor(me.id)).then((l) => l.map((t) => t.remoteName));

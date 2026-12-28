@@ -106,11 +106,11 @@ delete process.env.GOOGLE_LOGIN_CLIENT_ID;
 delete process.env.GOOGLE_LOGIN_CLIENT_SECRET;
 
 // The owner (first account) and a second, ordinary account.
-const signup = await call("POST", "/auth/signup", { body: { email: "Owner@Example.com", password: "owner-password-1", name: "Owner" } });
+const signup = await call("POST", "/auth/signup", { body: { email: "Owner@Example.com", password: "soleil-levant-1", name: "Owner" } });
 assert.equal(signup.status, 200);
 const ownerCookie = sessionOf(signup);
 const ownerId = signup.json.user.id as string;
-const other = users.create("member@example.com", "Member", hashPassword("member-password-1"));
+const other = users.create("member@example.com", "Member", hashPassword("jardin-secret-1"));
 const otherCookie = `sklubot_session=${createSession(other.id).token}`;
 
 test("setup code: the first account through Google needs it (web), and the app is sent to the website", () => {
@@ -160,7 +160,7 @@ test("an existing account is found by its verified email (any case), then by Goo
   assert.equal(again.status, 302);
   assert.equal((await call("GET", "/me", { cookie: sessionOf(again) })).json.user.id, ownerId);
   // Password sign-in is unchanged.
-  assert.equal((await call("POST", "/auth/login", { body: { email: "owner@example.com", password: "owner-password-1" } })).status, 200);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "owner@example.com", password: "soleil-levant-1" } })).status, 200);
 });
 
 test("an unverified email, a wrong nonce, a wrong state or another browser are refused", async () => {
@@ -211,9 +211,9 @@ test("no account and sign-ups closed: refused with a clear page; an invitation f
   assert.equal((await call("DELETE", "/account/google", { cookie })).status, 409);
   assert.equal((await call("POST", "/auth/login", { body: { email: "guest@example.com", password: "" } })).status, 401);
   assert.equal((await call("POST", "/account/google/password", { cookie, body: { next: "short" } })).status, 400);
-  assert.equal((await call("POST", "/account/google/password", { cookie, body: { next: "guest-password-1" } })).status, 200);
-  assert.equal((await call("POST", "/account/google/password", { cookie, body: { next: "guest-password-2" } })).status, 409);
-  assert.equal((await call("POST", "/auth/login", { body: { email: "guest@example.com", password: "guest-password-1" } })).status, 200);
+  assert.equal((await call("POST", "/account/google/password", { cookie, body: { next: "invite-soleil-1" } })).status, 200);
+  assert.equal((await call("POST", "/account/google/password", { cookie, body: { next: "invite-soleil-2" } })).status, 409);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "guest@example.com", password: "invite-soleil-1" } })).status, 200);
   assert.equal((await call("DELETE", "/account/google", { cookie })).status, 200);
   assert.equal((await call("GET", "/account/google", { cookie })).json.linked, false);
 });
@@ -301,17 +301,17 @@ test("mandatory e-mail verification (publicsignup.ts), open server without SMTP:
     assert.equal(again.status, 302);
     assert.equal((await call("GET", "/bots", { cookie: sessionOf(linked) })).status, 200);
     // Without SMTP a change of address applies at once, unproven: the account goes to the person who proves that address.
-    const moved = users.create("moved@example.org", "Moved", hashPassword("moved-password-1"));
+    const moved = users.create("moved@example.org", "Moved", hashPassword("valise-legere-42"));
     const movedCookie = `sklubot_session=${createSession(moved.id).token}`;
-    const change = await call("POST", "/account/email", { cookie: movedCookie, body: { email: "later@example.org", password: "moved-password-1" } });
+    const change = await call("POST", "/account/email", { cookie: movedCookie, body: { email: "later@example.org", password: "valise-legere-42" } });
     assert.equal(change.json.applied, true, JSON.stringify(change.json));
     assert.equal((await call("GET", "/bots", { cookie: movedCookie })).status, 200, "the account is not held meanwhile");
-    assert.equal((await call("POST", "/auth/login", { body: { email: "later@example.org", password: "moved-password-1" } })).status, 200);
+    assert.equal((await call("POST", "/auth/login", { body: { email: "later@example.org", password: "valise-legere-42" } })).status, 200);
     const proven = await viaGoogle({ sub: "sub-later", email: "later@example.org" });
     assert.equal(proven.status, 302);
     assert.equal((await call("GET", "/me", { cookie: sessionOf(proven) })).json.user.id, moved.id);
     assert.equal((await call("GET", "/bots", { cookie: movedCookie })).status, 401);
-    assert.equal((await call("POST", "/auth/login", { body: { email: "later@example.org", password: "moved-password-1" } })).status, 401);
+    assert.equal((await call("POST", "/auth/login", { body: { email: "later@example.org", password: "valise-legere-42" } })).status, 401);
     // A brand-new account through Google: verified from the start, with its bot.
     const fresh = await viaGoogle({ sub: "sub-fresh", email: "fresh@example.org" });
     assert.equal(fresh.status, 302);

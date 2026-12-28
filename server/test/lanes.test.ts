@@ -96,7 +96,7 @@ const routine = (botId: string, name: string, text: string) => loop.enqueue(botI
 const routineThread = (botId: string, name: string) => allRows(botId).find((r) => r.body.kind === "message" && r.body.origin?.kind === "routine" && r.body.origin.name === name)?.seq;
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lanes@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lanes@example.com", password: "password-123", locale: "fr" })).status, 200);
 });
 
 test("a bot runs up to 3 tasks: 1 by default for a subscription bot or BOT_PARALLEL_TASKS=1", async () => {

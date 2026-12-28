@@ -58,8 +58,8 @@ async function turn(model: string, text: string): Promise<void> {
 }
 
 test("set up two accounts (the first is the server's owner)", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", password: "password123" })).json.user.id;
-  assert.equal((await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password123" })).status, 200);
+  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test" })).json.user.id;
+  assert.equal((await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "mot-de-passe-test" })).status, 200);
   bot = (await call("a", "GET", "/bots")).json.bots[0];
 });
 

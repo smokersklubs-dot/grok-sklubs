@@ -23,7 +23,7 @@ if(mode==="setup-read"){
  const {apiConnectors,approveConnector}=await import("../../src/apiconnectors.js");
  const {httpReadSchema}=await import("../../src/universal-read-binding.js");
  const {capabilityProjection}=await import("../../src/universal-capabilities.js");
- await call("POST","/auth/signup",{email:"read-"+slot+"@example.com",name:"R",password:"password-1",locale:"en"});
+ await call("POST","/auth/signup",{email:"read-"+slot+"@example.com",name:"R",password:"password-123",locale:"en"});
  const me=users.byEmail("read-"+slot+"@example.com")!;
  const bot=(await call("GET","/bots")).json.bots.find((b:any)=>b.kind==="agent");
  const origin=process.argv[4]!;
@@ -41,7 +41,7 @@ if(mode==="setup-read"){
  if(en.status!==200)throw Error("enable "+en.status+JSON.stringify(en.json));
  out.id=id;
 }else if(mode==="setup"){
- await call("POST","/auth/signup",{email:"restart-"+slot+"@example.com",name:"R",password:"password-1",locale:"en"});
+ await call("POST","/auth/signup",{email:"restart-"+slot+"@example.com",name:"R",password:"password-123",locale:"en"});
  const bot=(await call("GET","/bots")).json.bots.find((b:any)=>b.kind==="agent");
  const g:WorkflowDraft={id:"restart"+slot,ownerId:"x",version:1,status:"draft",nodes:[{id:"s",kind:"trigger",label:"I",config:{input:{n:7}}},{id:"r",kind:"report",label:"R"}],edges:[{id:"e",source:"s",target:"r"}]};
  await call("POST","/workflow-drafts",g);

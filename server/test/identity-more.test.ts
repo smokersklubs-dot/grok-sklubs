@@ -37,7 +37,7 @@ async function call(method: string, url: string, body?: unknown, cookie = "", he
   return { status: res.status, json, text, setCookie: res.headers.get("set-cookie") ?? "" };
 }
 async function signup(email: string): Promise<string> {
-  return (await call("POST", "/auth/signup", { email, name: "Probe", password: "password-1", locale: "en" })).setCookie.split(";")[0];
+  return (await call("POST", "/auth/signup", { email, name: "Probe", password: "password-123", locale: "en" })).setCookie.split(";")[0];
 }
 
 const cookieA = await signup("propa@identity.example");

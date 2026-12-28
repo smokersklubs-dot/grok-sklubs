@@ -48,7 +48,7 @@ let version1 = "";
 let approvalId = "";
 
 test("setup: A signs up and creates her bot", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "alice@mc.example", name: "Alice", password: "password123", acceptTerms: true })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "alice@mc.example", name: "Alice", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   assert.ok(userA);
   botId = (await A("POST", "/bots", { name: "MC Bot" })).json.bot.id;
   assert.ok(botId);
@@ -196,7 +196,7 @@ test("conversions: a board task reads as its mission until changed here; renders
 });
 
 test("isolation: a stranger sees none of it (404 everywhere, empty lists)", async () => {
-  const signupB = await call("b", "POST", "/auth/signup", { email: "bob@mc.example", name: "Bob", password: "password123", acceptTerms: true });
+  const signupB = await call("b", "POST", "/auth/signup", { email: "bob@mc.example", name: "Bob", password: "mot-de-passe-test", acceptTerms: true });
   assert.equal(signupB.status, 200, signupB.text);
   assert.equal((await B("GET", `/missions/${missionId}`)).status, 404);
   assert.equal((await B("PATCH", `/missions/${missionId}`, { status: "done" })).status, 404);

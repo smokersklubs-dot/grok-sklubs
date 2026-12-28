@@ -112,8 +112,8 @@ const fresh = async (name: string): Promise<Bot> => (await call("POST", "/bots",
 const askedOf = (text: string) => requests.filter((r) => r.texts.some((t) => t.includes(text))).length;
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "core@example.com", password: "password-1", locale: "fr" });
-  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-2", locale: "fr" }, "b");
+  await call("POST", "/auth/signup", { email: "core@example.com", password: "password-123", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-234", locale: "fr" }, "b");
 });
 
 // ── Point 2 : identifiant d'envoi ─────────────────────────────────────────────

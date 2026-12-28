@@ -85,9 +85,9 @@ const other = { cookie: "" };
 let userId = "";
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "memresearch@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "memresearch@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("memresearch@example.com")!.id;
-  assert.equal((await call("POST", "/auth/signup", { email: "memresearch-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "memresearch-other@example.com", password: "password-123", locale: "fr" }, other)).status, 200);
 });
 
 // ── 1 & 4. The bot's own past work ───────────────────────────────────────────

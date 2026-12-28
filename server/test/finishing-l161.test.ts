@@ -49,9 +49,9 @@ const until = async (ok: () => boolean | Promise<boolean>, what: string, ms = 80
 };
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "l161b@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l161b@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("l161b@example.com")!.id;
-  assert.equal((await call("POST", "/auth/signup", { email: "l161b-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l161b-other@example.com", password: "password-123", locale: "fr" }, other)).status, 200);
 });
 
 // ── 7. Team-folder write lock ──

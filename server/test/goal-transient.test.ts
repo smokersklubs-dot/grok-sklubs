@@ -100,7 +100,7 @@ const start = async (name: string) => {
 const outage = (bot: string) => until(() => incidents(bot).length > 0, "the outage to be seen");
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "objectif@example.invalid", name: "Alice", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "objectif@example.invalid", name: "Alice", password: "mot-de-passe-test", locale: "fr" })).status, 200);
 });
 
 test("an outage in the middle of a goal: the goal goes on with the automatic try and finishes, every round counted", async () => {

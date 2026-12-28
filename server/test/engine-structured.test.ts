@@ -84,7 +84,7 @@ const replies = (list: Row[]) => list.flatMap((r) => (r.body.kind === "message" 
 const cards = (list: Row[]) => list.flatMap((r) => (r.body.kind === "card" && r.body.card.type === "failure" ? [r.body.card] : []));
 
 test("setup: a French owner, a bot on Claude Code", async () => {
-  await call("POST", "/auth/signup", { email: "es@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "es@example.com", password: "password-123", locale: "fr" });
   bot = (await call("POST", "/bots", { name: "Es" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "claude-code:haiku" })).status, 200);
 });

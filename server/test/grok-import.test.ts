@@ -224,8 +224,8 @@ test("parser: secrets are taken out (and reported where, never what)", () => {
 
 // ── Through the API ──────────────────────────────────────────────────────────────────────────────────────────────
 test("setup: two accounts", async () => {
-  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   // A bot already called "Ava": the import must not take its name.
   ids.ava = (await A("POST", "/bots", { name: "Ava" })).json.bot.id;
 });

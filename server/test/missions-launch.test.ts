@@ -83,9 +83,9 @@ let botB = "";
 let missionId = "";
 
 test("setup: two accounts, each with its own bot", async () => {
-  userA = (await A("POST", "/auth/signup", { email: "alice@launch.example", name: "Alice", password: "password123", acceptTerms: true })).json.user.id;
+  userA = (await A("POST", "/auth/signup", { email: "alice@launch.example", name: "Alice", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   botA = (await A("POST", "/bots", { name: "Launch Bot" })).json.bot.id;
-  await B("POST", "/auth/signup", { email: "bob@launch.example", name: "Bob", password: "password123", acceptTerms: true });
+  await B("POST", "/auth/signup", { email: "bob@launch.example", name: "Bob", password: "mot-de-passe-test", acceptTerms: true });
   botB = (await B("POST", "/bots", { name: "Bob Bot" })).json.bot.id;
   assert.ok(userA && botA && botB);
 });

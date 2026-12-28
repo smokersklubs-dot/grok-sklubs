@@ -74,7 +74,7 @@ test("slug: accents folded, punctuation dropped", () => {
 });
 
 test("trajectory: stages, one card kept up to date, copies per render, no change / no progress, compare data, isolation", async () => {
-  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+  await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
   const botId = (await call("a", "GET", "/bots")).json.bots[0].id as string;
 
   put(botId, "renders/poster.png", PNG1);
@@ -162,7 +162,7 @@ test("trajectory: stages, one card kept up to date, copies per render, no change
   assert.match(pv.headers.get("location")!, new RegExp(`^/api/pages/${page.token}/versions/\\d+/view$`));
 
   // Another account sees nothing.
-  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2" });
+  await call("b", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234" });
   assert.equal((await call("b", "GET", `/bots/${botId}/creations`)).status, 404);
   assert.equal((await raw("b", "GET", `/bots/${botId}/creations/${card.creationId}/renders/${firstId}`)).status, 404);
 });

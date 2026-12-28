@@ -29,7 +29,7 @@ test("design studio renders in native sandbox and supports edits, responsive pre
  const {creativeDesignStudioTools}=await import("../src/agent/creative-design-studio-tools.js");
  const {looksReadOnly}=await import("../src/connectors.js");
  assert.equal(looksReadOnly("execute_code",true),false);
- const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"design@example.test",password:"password123",acceptTerms:true})});
+ const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"design@example.test",password:"mot-de-passe-test",acceptTerms:true})});
  assert.equal(signup.status,200);const user=users.byId((await signup.json() as any).user.id)!,bot=bots.list(user.id).find(b=>b.kind==="agent")!;
  const bytes=await sharp({create:{width:64,height:64,channels:3,background:"#ccddee"}}).png().toBuffer(),hash=createHash("sha256").update(bytes).digest("hex");
  const doc={version:1,revision:1,system,brief:{audience:"Reviewers",task:"Continue to details",direction:"Editorial",references:[{id:"hero",sha256:hash,note:"Synthetic"}]},components:["heading","button","image-slot"].map(k=>({id:k,kind:k,label:k,variants:["primary","secondary","quiet"]})),screens:[{id:"home",title:"Home",description:"Start here",layers:[layer("title","heading","Locked title",{locked:true}),layer("go","button","Continue",{target:"detail",span:[3,6,4]}),layer("hero","image-slot","Synthetic reference",{detail:"hero"})]},{id:"detail",title:"Detail",description:"Second screen",layers:[layer("back","button","Back",{target:"home"})]}],start:"home"};

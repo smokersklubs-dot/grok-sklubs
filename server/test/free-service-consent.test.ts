@@ -92,9 +92,9 @@ const planCard = (rows: Row[]) => rows.map((r) => r.body).find((b): b is Extract
 const accept = (who: Client, yes: boolean) => who("PUT", "/reliability", { freeServiceAccepted: { Kilo: yes } });
 
 test("setup: an owner, two « own key » customers and one on the free plan", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   for (const [name, who, plan] of [["payer", payer, "byok"], ["byok", byok, "byok"], ["free", free, "free"]] as const) {
-    const r = await who("POST", "/auth/signup", { email: `${name}@example.com`, password: "password123", locale: "fr", acceptTerms: true });
+    const r = await who("POST", "/auth/signup", { email: `${name}@example.com`, password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
     assert.equal(r.status, 200, r.text);
     ids[name] = r.json.user.id;
     assert.equal((await owner("PUT", `/admin/customers/${ids[name]}/plan`, { planId: plan })).status, 200);

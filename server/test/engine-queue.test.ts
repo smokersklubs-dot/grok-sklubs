@@ -127,7 +127,7 @@ after(() => { setEngineHost(null); setCatalogRunner(null); });
 let sub: Bot;
 let plain: Bot;
 test("setup: an account, a subscription bot and a bot of ours", async () => {
-  await call("POST", "/auth/signup", { email: "eq@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "eq@example.com", password: "password-123", locale: "en" });
   sub = (await call("POST", "/bots", { name: "Sub" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${sub.id}`, { model: "claude-code:sonnet" })).status, 200);
   plain = (await call("POST", "/bots", { name: "Plain" })).json.bot;
