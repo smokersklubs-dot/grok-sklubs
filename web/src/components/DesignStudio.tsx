@@ -8,6 +8,7 @@ import { openSocialMedia } from "../lib/socialProjectHandoff";
 import { openPreparedVideoMedia } from "../lib/videoMediaHandoff";
 import { registerDesignLeave, designSearch } from "../lib/designRoute";
 import { DesignLicences } from "./DesignLicences";
+import { DesignImageAnnotation } from "./DesignImageAnnotation";
 import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
 import { createDesignApi, emptyBrand, type AiStatus, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
@@ -510,6 +511,7 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
                     <label><span className="ds-lbl">{t("cvx.animDelay")} · {cur.anim.delay} ms</span><input type="range" min={0} max={3000} step={50} value={cur.anim.delay} onChange={(e) => run({ op: "update", id: cur.id, patch: { anim: { ...cur.anim!, delay: Number(e.target.value) } } })} /></label>
                   </>}
                 </div>
+                {cur.type === "image" && cur.src && <DesignImageAnnotation key={`${pg}:${cur.id}`} src={cur.src} />}
                 {cur.type === "image" && (
                   <div className="ds-magic" data-testid="design-magic">
                     <span className="ds-lbl">{t("cvx.magicTitle")}</span>

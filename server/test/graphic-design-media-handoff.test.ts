@@ -15,7 +15,8 @@ test('a browser graphic PNG is accepted only against exact owned saved input and
  const route=`/designs/${d.id}/media-snapshot`,data={expected:d.version,page:0,botId:bot.id,destination:'video',inputSha256,outputSha256,png};
  assert.equal((await call(route,{...data,botId:foreign.id},tb)).status,404);assert.equal((await call(route,{...data,botId:foreign.id})).status,404);assert.equal((await call(route,data,ta,b.id)).status,409);
  assert.equal((await call(route,{...data,inputSha256:'0'.repeat(64)})).status,409);assert.equal((await call(route,{...data,expected:2})).status,409);assert.equal((await call(route,{...data,page:4})).status,400);
- assert.equal((await call(route,{...data,outputSha256:'0'.repeat(64)})).status,400);const bad=await makePng(319,240);assert.equal((await call(route,{...data,png:'data:image/png;base64,'+bad.toString('base64'),outputSha256:sha256Of(bad)})).status,400);
+ assert.equal((await call(route,{...data,outputSha256:'0'.repeat(64)})).status,400);
+ const oversized=await api.request(route,{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${ta}`,'content-type':'application/json','content-length':'33554432'},body:'{}'});assert.equal(oversized.status,413);const bad=await makePng(319,240);assert.equal((await call(route,{...data,png:'data:image/png;base64,'+bad.toString('base64'),outputSha256:sha256Of(bad)})).status,400);
  const truncated=bytes.subarray(0,40);assert.equal((await call(route,{...data,png:'data:image/png;base64,'+truncated.toString('base64'),outputSha256:sha256Of(truncated)})).status,400);
  const good=await call(route,data);assert.equal(good.status,200,await good.clone().text());const result=await good.json();assert.equal(result.media.sha256,outputSha256);assert.deepEqual(readLibraryFile(bot.id,result.media.path),bytes);
  assert.deepEqual(result.receipt,{designId:d.id,version:1,page:0,inputSha256,outputSha256,width:320,height:240,renderSource:'browser-graphic-canvas'});

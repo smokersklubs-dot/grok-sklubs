@@ -9,7 +9,10 @@ import { ConfirmButton, ErrorNote, Field } from "./ui";
 import "./BrandKit.css";
 
 type Colors = { primary: string; accent: string; background: string; text: string };
-interface Brand { name: string; colors: Colors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string }
+type CreativeBrief = { audience: string; objective: string; identity: string; scene: string };
+const EMPTY_BRIEF: CreativeBrief = { audience: "", objective: "", identity: "", scene: "" };
+const BRIEF_KEYS = ["audience","objective","identity","scene"] as const;
+interface Brand { creativeBrief?: CreativeBrief; briefRevision?: string; briefApproved?: boolean; name: string; colors: Colors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string }
 
 const EMPTY: Brand = { name: "", colors: { primary: "#1f3a5f", accent: "#0f9d6b", background: "#f7f4f0", text: "#1b1b1b" }, fonts: { heading: "", body: "" }, logo: "", tone: "", avoid: "" };
 const KEYS = ["primary", "accent", "background", "text"] as const;
@@ -55,9 +58,19 @@ export function BrandSettings() {
   </>;
 }
 
-export function BrandKitSection({ scope = "" }: { scope?: string }) {
+export function BrandKitSection({ scope = "", onChanged }: { scope?: string; onChanged?: () => void }) {
+  const account=useStore(s=>s.user?.id);
+  return account ? <BrandKitForm key={account+scope} account={account} scope={scope} onChanged={onChanged}/> : null;
+}
+function BrandKitForm({scope,account,onChanged}:{scope:string;account:string;onChanged?:()=>void}) {
   const t = useT();
   const id = useId();
+  const ownApi = async <T,>(method:string, body?:unknown):Promise<T> => {
+    if(useStore.getState().user?.id!==account)throw Error("Account changed");
+    const result=await api<T>(method,"/brand"+scope,body,undefined,account);
+    if(useStore.getState().user?.id!==account)throw Error("Account changed");
+    return result;
+  };
   const [brand, setBrand] = useState<Brand>(EMPTY);
   const [saved, setSaved] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,11 +79,11 @@ export function BrandKitSection({ scope = "" }: { scope?: string }) {
 
   useEffect(() => {
     let dead = false;
-    api<{ brand: Brand | null }>("GET", "/brand" + scope).then((r) => { if (dead) return; if (r.brand) setBrand(r.brand); setSaved(!!r.brand); }, (e) => !dead && setError(errText(e)));
+    ownApi<{ brand: Brand | null }>("GET").then((r) => { if (dead) return; if (r.brand) setBrand(r.brand); setSaved(!!r.brand); }, (e) => !dead && setError(errText(e)));
     return () => { dead = true; };
   }, [scope]);
 
-  const set = <K extends keyof Brand>(k: K, v: Brand[K]) => { setBrand((b) => ({ ...b, [k]: v })); setNote(null); };
+  const set = <K extends keyof Brand>(k: K, v: Brand[K]) => { setBrand((b) => ({ ...b, [k]: v, briefRevision: undefined, briefApproved: false })); setNote(null); };
   const setColor = (k: keyof Colors, v: string) => set("colors", { ...brand.colors, [k]: v });
   const allHex = KEYS.every((k) => HEX.test(brand.colors[k]));
   const ratio = allHex ? contrast(brand.colors.text, brand.colors.background) : 0;
@@ -80,13 +93,21 @@ export function BrandKitSection({ scope = "" }: { scope?: string }) {
     e.preventDefault();
     setBusy(true); setError(null); setNote(null);
     try {
-      const r = await api<{ brand: Brand }>("PUT", "/brand" + scope, brand);
-      setBrand(r.brand); setSaved(true); setNote(t("brand.saved"));
+      const r = await ownApi<{ brand: Brand }>("PUT", brand);
+      setBrand(r.brand); setSaved(true); setNote(t("brand.saved")); onChanged?.();
     } catch (err) { setError(errText(err)); } finally { setBusy(false); }
+  };
+  const decideBrief = async (approve: boolean) => {
+    if (!brand.briefRevision) return;
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const r = await ownApi<{brand: Brand}>("PUT", { ...brand, ...(approve ? {approveBrief: brand.briefRevision} : {revokeBrief: brand.briefRevision}) });
+      setBrand(r.brand); setNote(t(approve ? "brand.brief.approved" : "brand.brief.draft"));
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
   const clear = async () => {
     setError(null);
-    try { await api("DELETE", "/brand" + scope); setBrand(EMPTY); setSaved(false); setNote(t("brand.cleared")); } catch (err) { setError(errText(err)); }
+    try { await ownApi("DELETE"); setBrand(EMPTY); setSaved(false); setNote(t("brand.cleared")); onChanged?.(); } catch (err) { setError(errText(err)); }
   };
 
   const fontStack = (f: string) => (f ? `"${f}", system-ui, sans-serif` : undefined);
@@ -96,36 +117,53 @@ export function BrandKitSection({ scope = "" }: { scope?: string }) {
       <p className="muted small">{t("brand.hint")}</p>
       <form className="editor" onSubmit={submit}>
         <Field label={t("brand.name")} htmlFor={`${id}n`}>
-          <input id={`${id}n`} className="input" value={brand.name} maxLength={60} onChange={(e) => set("name", e.target.value)} disabled={saved === null} />
+          <input id={`${id}n`} className="input" value={brand.name} maxLength={60} onChange={(e) => set("name", e.target.value)} disabled={saved === null || busy} />
         </Field>
         <fieldset className="brand-colors">
           <legend className="field-label">{t("brand.colors")}</legend>
           {KEYS.map((k) => (
             <div className="brand-color" key={k}>
-              <input type="color" aria-label={t(`brand.color.${k}`)} value={HEX.test(brand.colors[k]) ? brand.colors[k] : "#000000"} onChange={(e) => setColor(k, e.target.value)} disabled={saved === null} />
+              <input type="color" aria-label={t(`brand.color.${k}`)} value={HEX.test(brand.colors[k]) ? brand.colors[k] : "#000000"} onChange={(e) => setColor(k, e.target.value)} disabled={saved === null || busy} />
               <label className="small" htmlFor={`${id}c${k}`}>{t(`brand.color.${k}`)}</label>
-              <input id={`${id}c${k}`} className="input input-narrow num" value={brand.colors[k]} maxLength={7} spellCheck={false} onChange={(e) => setColor(k, e.target.value.trim())} aria-invalid={!HEX.test(brand.colors[k]) || undefined} disabled={saved === null} />
+              <input id={`${id}c${k}`} className="input input-narrow num" value={brand.colors[k]} maxLength={7} spellCheck={false} onChange={(e) => setColor(k, e.target.value.trim())} aria-invalid={!HEX.test(brand.colors[k]) || undefined} disabled={saved === null || busy} />
             </div>
           ))}
           {allHex && <p className={`field-hint ${readable ? "" : "is-error"}`}>{t(readable ? "brand.contrastOk" : "brand.contrastLow", { ratio: ratio.toFixed(1) })}</p>}
         </fieldset>
         <div className="form-cols is-even">
           <Field label={t("brand.fontHeading")} htmlFor={`${id}fh`} hint={t("brand.fontHint")}>
-            <input id={`${id}fh`} className="input" value={brand.fonts.heading} maxLength={60} onChange={(e) => set("fonts", { ...brand.fonts, heading: e.target.value })} disabled={saved === null} />
+            <input id={`${id}fh`} className="input" value={brand.fonts.heading} maxLength={60} onChange={(e) => set("fonts", { ...brand.fonts, heading: e.target.value })} disabled={saved === null || busy} />
           </Field>
           <Field label={t("brand.fontBody")} htmlFor={`${id}fb`}>
-            <input id={`${id}fb`} className="input" value={brand.fonts.body} maxLength={60} onChange={(e) => set("fonts", { ...brand.fonts, body: e.target.value })} disabled={saved === null} />
+            <input id={`${id}fb`} className="input" value={brand.fonts.body} maxLength={60} onChange={(e) => set("fonts", { ...brand.fonts, body: e.target.value })} disabled={saved === null || busy} />
           </Field>
         </div>
         <Field label={t("brand.logo")} htmlFor={`${id}l`} hint={t("brand.logoHint")}>
-          <input id={`${id}l`} className="input" value={brand.logo} maxLength={200} spellCheck={false} placeholder="brand/logo.svg" onChange={(e) => set("logo", e.target.value)} disabled={saved === null} />
+          <input id={`${id}l`} className="input" value={brand.logo} maxLength={200} spellCheck={false} placeholder="brand/logo.svg" onChange={(e) => set("logo", e.target.value)} disabled={saved === null || busy} />
         </Field>
         <Field label={t("brand.tone")} htmlFor={`${id}t`} hint={t("brand.toneHint")}>
-          <textarea id={`${id}t`} className="input" rows={2} maxLength={400} value={brand.tone} onChange={(e) => set("tone", e.target.value)} disabled={saved === null} />
+          <textarea id={`${id}t`} className="input" rows={2} maxLength={400} value={brand.tone} onChange={(e) => set("tone", e.target.value)} disabled={saved === null || busy} />
         </Field>
         <Field label={t("brand.avoid")} htmlFor={`${id}a`} hint={t("brand.avoidHint")}>
-          <textarea id={`${id}a`} className="input" rows={2} maxLength={300} value={brand.avoid} onChange={(e) => set("avoid", e.target.value)} disabled={saved === null} />
+          <textarea id={`${id}a`} className="input" rows={2} maxLength={300} value={brand.avoid} onChange={(e) => set("avoid", e.target.value)} disabled={saved === null || busy} />
         </Field>
+        <fieldset className="editor">
+          <legend className="field-label">{t("brand.brief.title")}</legend>
+          <p className="field-hint">{t("brand.brief.hint")}</p>
+          {BRIEF_KEYS.map((key) => <Field key={key} label={t(`brand.brief.${key}`)} htmlFor={`${id}-brief-${key}`}>
+            <textarea id={`${id}-brief-${key}`} className="input" rows={2} maxLength={500}
+              value={(brand.creativeBrief ?? EMPTY_BRIEF)[key]}
+              onChange={(e) => set("creativeBrief", {...(brand.creativeBrief ?? EMPTY_BRIEF), [key]:e.target.value})}
+              disabled={saved === null || busy} />
+          </Field>)}
+          <div className="action-row">
+            <span className="muted small" role="status">{t(brand.briefApproved ? "brand.brief.approved" : "brand.brief.draft")}</span>
+            {brand.briefRevision && (brand.briefApproved || (brand.creativeBrief?.audience && brand.creativeBrief.objective && brand.creativeBrief.identity)) &&
+             <button type="button" className="btn btn-small" onClick={()=>void decideBrief(!brand.briefApproved)} disabled={busy}>
+               {t(brand.briefApproved ? "brand.brief.revoke" : "brand.brief.approve")}
+             </button>}
+          </div>
+        </fieldset>
         {allHex && (
           <div className="brand-preview" aria-hidden="true" style={{ background: brand.colors.background, color: brand.colors.text, fontFamily: fontStack(brand.fonts.body) }}>
             <span className="brand-preview-title" style={{ fontFamily: fontStack(brand.fonts.heading) }}>{brand.name || t("brand.previewTitle")}</span>

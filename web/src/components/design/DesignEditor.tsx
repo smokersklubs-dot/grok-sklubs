@@ -11,6 +11,8 @@ import { registerDesignLeave } from "../../lib/designRoute";
 import type { ApiError } from "../../api";
 import { tn, useT, type Key } from "../../i18n";
 import { DesignCanvas } from "./DesignCanvas";
+import { DesignCompare } from "./DesignCompare";
+import { duplicateVariant } from "./designCompareModel.ts";
 import { DesignProps } from "./DesignProps";
 import { DesignSidebar } from "./DesignSidebar";
 import { DesignPanels, type PanelId } from "./DesignPanels";
@@ -31,6 +33,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
   const [selection, setSelection] = useState<string[]>([]);
   const [zoom, setZoom] = useState(0);
   const [preview, setPreview] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [panel, setPanel] = useState<PanelId>("props");
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -79,7 +82,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
     // Once the layout has settled (fonts, panels), fit again.
     const id = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(id);
-  }, [doc?.width, doc?.height, !!design]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc?.width, doc?.height, !!design, comparing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = useCallback((next: DesignDocData, done = true) => {
     if (!done) { setLive(next); return; }
@@ -106,7 +109,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!doc || !page || preview) return;
+      if (!doc || !page || preview || comparing) return;
       const el = e.target as HTMLElement;
       if (el.closest("input, textarea, select, [contenteditable=true]")) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -126,7 +129,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [doc, page, selection, preview, change, save]);
+  }, [doc, page, selection, preview, comparing, change, save]);
 
   // Leaving with unsaved work asks first (the browser's own prompt).
   useEffect(() => {
@@ -143,6 +146,19 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
   }
 
   const close = () => { if (!dirty || window.confirm(t("design.leave.confirm"))) onClose(); };
+  const selectVariant = (chosen: string, mode: "edit" | "export") => {
+    if (useStore.getState().user?.id !== account || !doc.pages.some(p => p.id === chosen)) return;
+    setPageId(chosen); setSelection([]); setPreview(false); setComparing(false); setPanel(mode === "export" ? "export" : "props");
+  };
+  const copyVariant = (source: DesignDocData, chosen: string, mode: "edit" | "export") => {
+    if (useStore.getState().user?.id !== account) return;
+    try {
+      const original = source.pages.find(p => p.id === chosen);
+      if (!original) throw Error("design.err.page");
+      const copy = duplicateVariant(doc, source, chosen, `${original.name} ${t("cvx.copySuffix")}`);
+      change(copy.doc); setPageId(copy.id); setSelection([]); setPreview(false); setComparing(false); setPanel(mode === "export" ? "export" : "props");
+    } catch (e) { setMessage(errText(t, e)); }
+  };
 
   return (
     <div className="ds-editor">
@@ -160,12 +176,13 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
         <div className="ds-topbar-actions">
           <button type="button" className="ds-btn" onClick={() => { setLive(null); setHist(undo(hist)); }} disabled={!hist.past.length} aria-keyshortcuts="Control+Z">{t("design.undo")}</button>
           <button type="button" className="ds-btn" onClick={() => { setLive(null); setHist(redo(hist)); }} disabled={!hist.future.length} aria-keyshortcuts="Control+Shift+Z">{t("design.redo")}</button>
-          <button type="button" className={`ds-btn${preview ? " is-on" : ""}`} aria-pressed={preview} onClick={() => setPreview(!preview)}>{t("design.preview")}</button>
+          <button type="button" className={`ds-btn${comparing ? " is-on" : ""}`} aria-pressed={comparing} onClick={() => {setComparing(!comparing); setPreview(false);}}>{t("trajectory.compare")}</button>
+          <button type="button" className={`ds-btn${preview ? " is-on" : ""}`} aria-pressed={preview} disabled={comparing} onClick={() => setPreview(!preview)}>{t("design.preview")}</button>
           <button type="button" className="ds-btn is-primary" onClick={() => void save()} disabled={!dirty || saving === "saving"} aria-keyshortcuts="Control+S">{t("design.save")}</button>
         </div>
       </header>
       {message && <p className="ds-message" role="status">{message}</p>}
-      <div className="ds-workspace">
+      {comparing ? <DesignCompare key={design.id} design={design} doc={doc} pageId={page.id} dirty={dirty} onOpen={selectVariant} onCopy={copyVariant} /> : <div className="ds-workspace">
         <DesignSidebar doc={doc} pageId={page.id} selection={selection} tokens={tokens} studio={studio.id} onPage={(p) => { setPageId(p); setSelection([]); }} onSelect={setSelection} onChange={change} onAdd={add} />
         <section className="ds-stage" aria-label={t("design.stage")}>
           <div className="ds-stage-bar">
@@ -194,7 +211,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
               : <DesignPanels panel={panel} design={design} doc={doc} pageId={page.id} dirty={dirty} studio={studio} tokens={tokens} onSave={save} onAdd={add} onReplaced={(d) => { setDesign(d); setHist(historyOf(d.doc)); setSavedDoc(d.doc); setLive(null); }} onBot={(botId) => setDesign({ ...design, botId })} />}
           </div>
         </aside>
-      </div>
+      </div>}
     </div>
   );
 }

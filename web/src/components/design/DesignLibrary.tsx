@@ -5,12 +5,14 @@
  */
 import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
+import { BrandKitSection } from "../BrandKit";
 import { DesignSystemImport } from "./DesignSystemImport";
 import { useDesignApi, errText, type DesignSystem } from "./designApi";
 
 export function DesignLibrary({ systems,onChanged }: { systems: DesignSystem[];onChanged?:()=>void }) {
   const t = useT();
   const designApi=useDesignApi();
+  const [brandOpen,setBrandOpen]=useState(false);
   const [q, setQ] = useState("");
   const [local,setLocal]=useState<DesignSystem[]>([]);
   const [removed,setRemoved]=useState<string[]>([]);
@@ -31,7 +33,9 @@ export function DesignLibrary({ systems,onChanged }: { systems: DesignSystem[];o
       </div>
       <DesignSystemImport onImported={system=>{setLocal(old=>[system,...old.filter(s=>s.id!==system.id)]);setRemoved(old=>old.filter(id=>id!==system.id));setReading(system);onChanged?.();}}/>
       {error&&<p role="alert" className="ds-note is-error">{error}</p>}
-      {!brand && <p className="ds-note is-warn">{t("design.lib.brandMissing")}</p>}
+      <button type="button" className="ds-btn" aria-expanded={brandOpen} onClick={()=>setBrandOpen(v=>!v)}>{t("brand.title")}</button>
+      {brandOpen && <BrandKitSection onChanged={onChanged}/>}
+      {!brand && !brandOpen && <p className="ds-note is-warn">{t("design.lib.brandMissing")}</p>}
       <ul className="ds-systems">
         {list.slice(0, shownCount).map((s) => (
           <li key={s.id} className="ds-system">

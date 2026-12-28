@@ -6,6 +6,15 @@ import {getPage,pageCount,serializeDoc,MAX_PIXELS} from "./clientshared/graphicd
 import {sha256Of,storeDesignMedia,type GraphicSnapshotReceipt} from "./design-media-snapshot.js";
 import sharp from "sharp";
 const MAX_GRAPHIC_SNAPSHOT=8*1024*1024;
+const MAX_SNAPSHOT_REQUEST=Math.ceil(MAX_GRAPHIC_SNAPSHOT*4/3)+4096;
+async function snapshotBody(c:Context<E>):Promise<Record<string,unknown>>{
+ const length=Number(c.req.header("content-length"));if(Number.isFinite(length)&&length>MAX_SNAPSHOT_REQUEST)return fail(413,"PNG snapshot is too large");
+ const stream=c.req.raw.body;if(!stream)return fail(400,"Invalid snapshot");
+ const reader=stream.getReader();const chunks:Buffer[]=[];let total=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX_SNAPSHOT_REQUEST){await reader.cancel();return fail(413,"PNG snapshot is too large");}chunks.push(Buffer.from(value));}}
+ finally{reader.releaseLock();}
+ try{const parsed=JSON.parse(Buffer.concat(chunks,total).toString("utf8"));if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return fail(400,"Invalid snapshot");return parsed;}catch(e){if(e instanceof HttpError)throw e;return fail(400,"Invalid snapshot");}
+}
 
 type E = { Variables: { user: UserRecord } };
 
@@ -31,7 +40,7 @@ export function registerGraphicDocRoutes(api: Hono<E>) {
   api.post("/designs/:id/media-snapshot",async c=>{
     const owner=uid(c),id=c.req.param("id");
     try{
-      const d=getDesign(owner,id),b=await body(c);
+      const d=getDesign(owner,id),b=await snapshotBody(c);
       if(b.expected!==d.version||b.inputSha256!==sha256Of(serializeDoc(d.doc)))return fail(409,"Design changed. Reopen the saved version.");
       const page=b.page,bot=typeof b.botId==='string'?bots.owned(owner,b.botId):null,destination=b.destination;
       if(!bot||bot.hidden||bot.kind!=="agent")return fail(404,"Design bot not found");
