@@ -19,13 +19,15 @@ test('native annotation panel exports unchanged source and exact transparent mas
  </script></body></html>`);
  await page.route(`${base}annotation-fixture.html`,r=>r.fulfill({contentType:'text/html',body}));await page.goto(`${base}annotation-fixture.html`);await page.getByText('Annoter une zone',{exact:true}).click();
  const img=page.getByTestId('design-annotation-image');await page.getByRole('button',{name:'Choisir une zone'}).waitFor();
- const b=await img.boundingBox();assert.ok(b.width>100&&b.height>30);await page.mouse.move(b.x+b.width*.25,b.y+b.height*.25);await page.mouse.down();await page.mouse.move(b.x+b.width*.75,b.y+b.height*.75,{steps:5});await page.mouse.up();await page.getByTestId('design-annotation-selection').waitFor();
- assert.equal(await page.getByRole('button',{name:'Exporter la demande'}).isEnabled(),false);await page.getByText('Instruction',{exact:true}).locator('textarea').fill('Remplacer rouge par vert');
- const download=page.waitForEvent('download');await page.getByRole('button',{name:'Exporter la demande'}).click();const file=await download;const doc=JSON.parse(await readFile(await file.path(),'utf8'));
- assert.equal(doc.status,'prepared-not-executed');assert.equal(doc.source.dataUrl,await page.evaluate(()=>window.source));assert.equal(doc.instruction,'Remplacer rouge par vert');assert.ok(doc.selection.width>30&&doc.selection.height>15);
+ assert.ok(await page.getByText('Il n’est ni anonymisé ni un PNG prêt à partager.',{exact:false}).isVisible());
+ const b=await img.boundingBox();assert.ok(b.width>100&&b.height>30);await page.mouse.move(b.x+b.width*.125,b.y+b.height*.25);await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.75,{steps:5});await page.mouse.up();await page.getByTestId('design-annotation-selection').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Préparer une retouche (image originale incluse)'}).isEnabled(),false);await page.getByText('Instruction',{exact:true}).locator('textarea').fill('Remplacer rouge par vert');
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'Préparer une retouche (image originale incluse)'}).click();const file=await download;const doc=JSON.parse(await readFile(await file.path(),'utf8'));
+ assert.equal(doc.status,'prepared-not-executed');assert.equal(doc.source.dataUrl,await page.evaluate(()=>window.source));assert.equal(doc.instruction,'Remplacer rouge par vert');assert.ok(doc.selection.x>=9&&doc.selection.x<=11&&doc.selection.width>30&&doc.selection.height>15);
+ const sourceOutside=await page.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);return {w:c.width,h:c.height,out:[...g.getImageData(79,39,1,1).data]};},doc.source.dataUrl);assert.deepEqual(sourceOutside,{w:80,h:40,out:[0,0,255,255]});
  const pixels=await page.evaluate(async ({mask,selection})=>{const i=new Image();i.src=mask.dataUrl;await i.decode();const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);const rgba=(x,y)=>Array.from(g.getImageData(x,y,1,1).data);return {w:c.width,h:c.height,in:rgba(selection.x,selection.y),out:rgba(selection.x-1,selection.y)};},doc);
  assert.deepEqual(pixels,{w:80,h:40,in:[0,0,0,0],out:[255,255,255,255]});
- await page.evaluate(()=>window.replaceSource());await page.waitForFunction(()=>document.querySelector('textarea').value==='');assert.equal(await page.getByRole('button',{name:'Exporter la demande'}).isEnabled(),false);
+ await page.evaluate(()=>window.replaceSource());await page.waitForFunction(()=>document.querySelector('textarea').value==='');assert.equal(await page.getByRole('button',{name:'Préparer une retouche (image originale incluse)'}).isEnabled(),false);
  assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);
  }finally{await context.close();await server.close();await browser.close();}
 });
