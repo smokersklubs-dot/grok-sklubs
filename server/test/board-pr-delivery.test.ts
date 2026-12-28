@@ -323,8 +323,16 @@ test("the git objects sent are the clone's own: a link or a pointer to another f
   for (const [how, title] of [["link", "Entete"], ["pack link", "Menu"], ["pointer", "Pied"], ["object link", "Colonne"]] as const) {
     const other = someoneElses(`other-${title}`), folder = `projets/prete-${title}`, dir = cloneFor(folder), dotGit = path.join(dir, ".git");
     const theirs = path.join(other.dir, ".git", "objects");
-    if (how === "link") { rmSync(path.join(dotGit, "objects"), { recursive: true }); symlinkSync(theirs, path.join(dotGit, "objects")); }
-    if (how === "pack link") { g(other.dir, "gc", "-q"); rmSync(path.join(dotGit, "objects", "pack"), { recursive: true, force: true }); symlinkSync(path.join(theirs, "pack"), path.join(dotGit, "objects", "pack")); }
+    // Move the fixture's original directory out of the clone atomically before
+    // substituting a link. Recursive removal can leave a partially removed
+    // directory on some test filesystems, preventing creation of the fixture.
+    if (how === "link") { renameSync(path.join(dotGit, "objects"), path.join(WORK, "detached-objects-" + title)); symlinkSync(theirs, path.join(dotGit, "objects")); }
+    if (how === "pack link") {
+      g(other.dir, "gc", "-q");
+      const pack = path.join(dotGit, "objects", "pack");
+      if (existsSync(pack)) renameSync(pack, path.join(WORK, "detached-pack-" + title));
+      symlinkSync(path.join(theirs, "pack"), pack);
+    }
     if (how === "pointer") writeFileSync(path.join(dotGit, "objects", "info", "alternates"), `${theirs}\n`);
     if (how === "object link") for (const d of readdirSync(theirs).filter((x) => /^[0-9a-f]{2}$/.test(x))) for (const f of readdirSync(path.join(theirs, d))) {
       mkdirSync(path.join(dotGit, "objects", d), { recursive: true });
@@ -517,8 +525,20 @@ test("authenticated board review returns a real local Git comparison through the
     assert.equal(r.json.review.baseCommit,base);assert.equal(r.json.review.tests,"not_run");
     assert.match(r.json.review.diff,/Review proof/);assert.equal(g(dir,"status","--porcelain"),before);
     assert.equal((await call("b","POST",`/board/tasks/${t}/delivery/workspace/review`)).status,404);
-    // A changed identity while Git is running invalidates the response.
+    // Resetting the companion's generation while Git is running invalidates only this response.
     const real=old.exec;
+    const { bots }=await import("../src/store.js");
+    const generation=bots.byId(own.bot_id)!.generation;
+    old.exec=async(...args)=>{const result=await real(...args);assert.equal(bots.resetConversation(own.bot_id),generation+1);return result;};
+    const stale=await call("a","POST",`/board/tasks/${t}/delivery/workspace/review`);
+    assert.equal(stale.status,409);
+    assert.equal(stale.json.review,undefined);
+    // The existing clone is still usable in the new generation when explicitly reviewed again.
+    old.exec=real;
+    const retried=await call("a","POST",`/board/tasks/${t}/delivery/workspace/review`);
+    assert.equal(retried.status,200);
+    assert.equal(retried.json.review.headCommit,head);
+    // A changed identity while Git is running invalidates the response.
     old.exec=async(...args)=>{const result=await real(...args);q.run("UPDATE board_tasks SET bot_id=NULL WHERE id=?",t);return result;};
     assert.equal((await call("a","POST",`/board/tasks/${t}/delivery/workspace/review`)).status,409);
   }finally{old.offered=originalOffered;old.exec=originalExec;}

@@ -239,11 +239,11 @@ export async function reviewDeliveryWorkspace(userId: string, taskId: string): P
     const r=await workspaceReviewRuntime.exec(bot.id,userId,workspaceOf(bot.id),
       ["sh","-c",WORKSPACE_REVIEW_SCRIPT,"sh","/root/files/"+d.folder,receipt.baseCommit,d.branch],45,{maxBytes:REVIEW_LIMIT+4096});
     const result=r.code===0 && !r.timedOut ? parseWorkspaceReview(r.stdout,{baseCommit:receipt.baseCommit,branch:d.branch},now()) : null;
-    const fresh=ownedTask(userId,taskId), current=prRow(taskId);
-    // Never return a result for a switched task or changed delivery.
+    const fresh=ownedTask(userId,taskId), current=prRow(taskId), currentBot=bots.byId(bot.id);
+    // Never return a result for a switched task, reset companion or changed delivery.
     if (!current || current.user_id!==userId || current.updated_at!==d.updated_at || fresh.bot_id!==bot.id ||
         current.repo!==d.repo || current.folder!==d.folder || current.branch!==d.branch ||
-        bots.byId(bot.id)?.userId!==userId || suspended(userId) ||
+        currentBot?.userId!==userId || currentBot.generation!==bot.generation || suspended(userId) ||
         preparedWorkspace(current)?.baseCommit!==receipt.baseCommit || !canReviewWorkspace(fresh) || !result)
       throw new DeliveryError(409, "The workspace changed or could not be compared. No review was recorded.");
     return result;
