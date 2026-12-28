@@ -16,6 +16,7 @@ interface IdentityView {
   soul: string;
   memory: string;
   heartbeat: string;
+  heartbeatRevision: string;
   memories: { id: string; text: string; date: string; pinned: boolean; status: string }[];
   routines: { id: string; name: string; enabled: boolean; describe: string }[];
   counts: { memories: number; routinesEnabled: number; routinesTotal: number };
@@ -52,9 +53,13 @@ function IdentityFiles({ bot, bundle }: Props) {
   // revision. An intervening restore must still block a stale save.
   const apply = (v: IdentityView, reset?: "soul" | "heartbeat") => {
     const keepSoul = view && reset !== "soul" && soulDraft !== view.soul;
-    setView(keepSoul ? { ...v, soul: view.soul, revision: view.revision } : v);
+    const keepHeart = view && reset !== "heartbeat" && heartDraft !== view.heartbeat;
+    setView({ ...v,
+      ...(keepSoul ? { soul: view.soul, revision: view.revision } : {}),
+      ...(keepHeart ? { heartbeat: view.heartbeat, heartbeatRevision: view.heartbeatRevision } : {}),
+    });
     if (!keepSoul) setSoulDraft(v.soul);
-    if (!view || reset === "heartbeat" || heartDraft === view.heartbeat) setHeartDraft(v.heartbeat);
+    if (!keepHeart) setHeartDraft(v.heartbeat);
   };
   useEffect(() => {
     let live = true;
@@ -72,7 +77,7 @@ function IdentityFiles({ bot, bundle }: Props) {
   const run = async (fn: () => Promise<void>, save = true) => {
     setBusy(true); setError(""); setSaved("");
     try { await fn(); if (save) setSaved(t("identity.saved")); }
-    catch (e) { setError(e instanceof ApiError && e.status === 409 && tab === "soul" ? t("identityhistory.conflict") : errText(e)); }
+    catch (e) { setError(e instanceof ApiError && e.status === 409 && (tab === "soul" || tab === "heartbeat") ? t("identityhistory.conflict") : errText(e)); }
     finally { setBusy(false); }
   };
   const saveSoul = () => run(async () => {
@@ -84,11 +89,15 @@ function IdentityFiles({ bot, bundle }: Props) {
     apply(await api<IdentityView>("GET", `/bots/${enc(bot.id)}/identity-files`), "soul");
   }, false);
   const saveHeartbeat = () => run(async () => {
-    const r = await api<{ heartbeat: string; changed: number }>("PUT", `/bots/${enc(bot.id)}/identity-files/heartbeat`, { content: heartDraft });
+    const r = await api<{ heartbeat: string; heartbeatRevision: string; changed: number }>("PUT", `/bots/${enc(bot.id)}/identity-files/heartbeat`, { content: heartDraft, revision: view?.heartbeatRevision });
     setHeartDraft(r.heartbeat);
+    if (view) setView({ ...view, heartbeat: r.heartbeat, heartbeatRevision: r.heartbeatRevision });
     const fresh = await api<IdentityView>("GET", `/bots/${enc(bot.id)}/identity-files`);
     apply(fresh, "heartbeat");
   });
+  const reloadHeartbeat = () => run(async () => {
+    apply(await api<IdentityView>("GET", `/bots/${enc(bot.id)}/identity-files`), "heartbeat");
+  }, false);
   const addMemory = () => run(async () => {
     const r = await api<IdentityView & { entry: unknown }>("POST", `/bots/${enc(bot.id)}/identity-files/memory`, { text: fact });
     setFact("");
@@ -205,6 +214,9 @@ function IdentityFiles({ bot, bundle }: Props) {
           <textarea className="input identity-file-area" rows={12} value={heartDraft} disabled={busy} onChange={(e) => setHeartDraft(e.target.value)} aria-label="HEARTBEAT.md" />
           <div className="identity-actions">
             <button type="button" className="btn" disabled={busy || !heartDirty} onClick={() => void saveHeartbeat()}>{t("identity.save")}</button>
+            {heartDirty
+              ? <ConfirmButton disabled={busy} label={t("bot.discard")} confirmLabel={t("common.confirmAgain")} onConfirm={reloadHeartbeat} />
+              : <button type="button" className="btn" disabled={busy} onClick={() => void reloadHeartbeat()}>{t("library.refresh")}</button>}
           </div>
           <h4 className="identity-h">{t("identity.phone.title")}</h4>
           <p className="field-hint">{view.phone.number ? t("identity.phone.configured", { number: view.phone.number }) : t("identity.phone.notConfigured")}</p>
