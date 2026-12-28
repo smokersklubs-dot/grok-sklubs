@@ -93,17 +93,30 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
   const [error, setError] = useState("");
   const [zoneCount, setZoneCount] = useState(5), [magicBusy, setMagicBusy] = useState(false);
-  const [box, setBox] = useState({ w: 600, h: 600 });
+  const [box, setBox] = useState({ w: 552, h: 552 });
   const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team" | "history">("layers");
   const [versions, setVersions] = useState<VersionInfo[]>([]), [peek, setPeek] = useState<{ version: number; doc: GraphicDoc } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => {
-    if (!(el.clientWidth > 0 && el.clientHeight > 0)) return;
-    const bar = el.querySelector<HTMLElement>(".ds-zoom"); // on a phone the zoom bar has its own place under the drawing (DesignStudio.css)
-    setBox({ w: el.clientWidth, h: el.clientHeight - (bar && getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0) });
-  }); ro.observe(el); return () => ro.disconnect(); }, []);
-  const fit = Math.max(0.05, Math.min((box.w - 48) / P.width, (box.h - 48) / P.height));
+  useEffect(() => {
+    const el = wrap.current; if (!el) return;
+    const canvas = el.querySelector<HTMLElement>(".ds-canvas");
+    const bar = el.querySelector<HTMLElement>(".ds-zoom");
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const measure = () => {
+      if (!canvas || !(el.clientWidth > 0 && el.clientHeight > 0)) return;
+      // Respect the actual responsive margins (24 px desktop, 12 px phone) instead of reserving desktop padding twice.
+      const paper = getComputedStyle(canvas), controls = bar && getComputedStyle(bar);
+      // The sticky phone controls own a band below the paper; desktop controls remain an overlay.
+      const reserved = bar && controls?.position === "sticky" ? bar.offsetHeight + px(controls.marginTop) + px(controls.marginBottom) : 0;
+      const w = el.clientWidth - px(paper.marginLeft) - px(paper.marginRight);
+      const h = el.clientHeight - px(paper.marginTop) - px(paper.marginBottom) - reserved;
+      setBox(old => old.w === w && old.h === h ? old : { w, h });
+    };
+    const ro = new ResizeObserver(measure); ro.observe(el); if (bar) ro.observe(bar); measure();
+    return () => ro.disconnect();
+  }, []);
+  const fit = Math.max(0.05, Math.min(box.w / P.width, box.h / P.height));
   const scale = fit * zoom;
 
   // Validate BEFORE touching state: an invalid command must show a message, never throw during render.

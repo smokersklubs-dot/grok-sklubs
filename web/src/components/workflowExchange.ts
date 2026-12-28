@@ -1,8 +1,8 @@
 import { text as tx } from "../i18n/lookup.ts";
 import type { WorkflowDraft } from "../../../server/src/workflow-draft.js";
+import { newUuid } from "../lib/uuid.ts";
 
 export const EXPORT_FORMAT = "sklubot-workflow";
-import { newUuid } from "../lib/uuid";
 const uuid = () => newUuid().replace(/-/g, "");
 
 /** The file written by « Exporter »: the graph only. Saved keys stay on the server (references removed), pinned test data and bot assignments belong to this account and are left out. */

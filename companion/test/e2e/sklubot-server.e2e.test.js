@@ -79,7 +79,7 @@ test('real relay ↔ real Ollobu server: pairing, approvals, screenshot, command
   const pending = (botId) => until(async () => (await rows(botId)).map((r) => r.body).find((b) => b.kind === 'card' && b.card.type === 'approval' && b.card.status === 'pending'), 20000, 'approval card');
   const said = (botId, re) => until(async () => (await rows(botId)).map((r) => r.body).find((b) => (b.kind === 'message' && b.role === 'assistant' && !b.streaming && re.test(b.text)) || (b.kind === 'event' && re.test(b.text))), 40000, `chat ${re}`);
 
-  const signup = await call('POST', '/auth/signup', { email: 'lea@example.com', name: 'Léa', password: 'password1234', locale: 'fr' });
+  const signup = await call('POST', '/auth/signup', { email: 'lea@example.com', name: 'Léa', password: 'Relay-fixture!7xQ2#', locale: 'fr' });
   assert.equal(signup.status, 200, signup.text);
   const bot = (await call('GET', '/bots')).json.bots.find((b) => b.primary);
 

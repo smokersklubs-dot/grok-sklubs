@@ -1,3 +1,3 @@
 // A CDN can still serve the old worker at /sw.js after a release. Keep the
 // same root scope and key the script URL to the first 12 hex digits of its SHA-256.
-export const SERVICE_WORKER_URL = "/sw.js?v=7263c3c3bad1";
+export const SERVICE_WORKER_URL = "/sw.js?v=72f4d13234d6";
