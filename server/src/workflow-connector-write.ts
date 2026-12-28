@@ -1,3 +1,4 @@
+import { appsAllowed } from "./agent/permission-presets.js";
 import { sheetsWriteGranted } from "./native/sheets.js";
 import { q } from "./db.js";
 import { bots, users } from "./store.js";
@@ -18,6 +19,7 @@ function identity(ownerId:string,accountId:string){
 }
 export function preflightConnectorWrite(ownerId:string,op:ConnectorWriteOp):void{
  if(process.env.WORKFLOW_NATIVE_WRITE_ENABLED!=="1")return fail();
+ const bot=bots.owned(ownerId,op.botId);if(!bot||!appsAllowed(bot)||pauses.of(bot))return fail();
  const {capability}=writeCapability(universalCapabilitySources(ownerId,op.botId),op);
  identity(ownerId,capability.connectionId);
 }
@@ -31,7 +33,7 @@ function stored(scope:WriteScope):ConnectorWriteOp{
 }
 export function prepareConnectorWrite(ownerId:string,at:{draftId:string;revision:number;runId:string;nodeId:string},op:ConnectorWriteOp,input:unknown):ConnectorWritePin{
  if(process.env.WORKFLOW_NATIVE_WRITE_ENABLED!=="1")return fail();
- const bot=bots.owned(ownerId,op.botId);if(!bot||bot.disabledTools.includes("apps")||pauses.of(bot))return fail();
+ const bot=bots.owned(ownerId,op.botId);if(!bot||!appsAllowed(bot)||pauses.of(bot))return fail();
  const scope:WriteScope={ownerId,draftId:at.draftId,revision:at.revision,runId:at.runId,nodeId:at.nodeId,botId:bot.id,generation:bot.generation};
  if(schemaFingerprint(stored(scope))!==schemaFingerprint(op))return fail();
  const sources=universalCapabilitySources(ownerId,bot.id), {capability}=writeCapability(sources,op);
@@ -42,7 +44,7 @@ function valid(ownerId:string,approvalId:string,pin:ConnectorWritePin):boolean{
   if(process.env.WORKFLOW_NATIVE_WRITE_ENABLED!=="1"||pin.ownerId!==ownerId)return false;
   const row=q.get<{status:string;action_hash:string;run_id:string;node_id:string;revision:number;draft_id:string;method:string}>("SELECT status,action_hash,run_id,node_id,revision,draft_id,method FROM workflow_write_approvals WHERE owner_id=? AND id=?",ownerId,approvalId);
   if(!row||row.status!=="sending"||row.method!=="CONNECTOR_WRITE"||row.action_hash!==connectorWriteHash(pin)||row.run_id!==pin.runId||row.node_id!==pin.nodeId||row.revision!==pin.revision||row.draft_id!==pin.draftId)return false;
-  const bot=bots.owned(ownerId,pin.botId);if(!bot||bot.generation!==pin.generation||bot.disabledTools.includes("apps")||pauses.of(bot))return false;
+  const bot=bots.owned(ownerId,pin.botId);if(!bot||bot.generation!==pin.generation||!appsAllowed(bot)||pauses.of(bot))return false;
   const op=stored(pin),fresh=pinnedConnectorWrite(universalCapabilitySources(ownerId,pin.botId),{ownerId,draftId:pin.draftId,revision:pin.revision,runId:pin.runId,nodeId:pin.nodeId,botId:pin.botId,generation:pin.generation},op,identity(ownerId,pin.accountId),pin.args);
   return connectorWriteHash(fresh)===connectorWriteHash(pin);
  }catch{return false;}

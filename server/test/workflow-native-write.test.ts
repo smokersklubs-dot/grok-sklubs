@@ -27,12 +27,12 @@ clients.set(owner.id,"google",{clientId:"fixture-client",clientSecret:"fixture-s
 q.run("UPDATE native_accounts SET status='ready',identity=?,tokens_enc=? WHERE id=?","fixture@example.test",seal(JSON.stringify({access:"fixture-access"})),acc.id);
 const cap=capabilityProjection(universalCapabilitySources(owner.id,bot.id).filter(s=>s.adapter==="native"&&s.operation==="mail_label"))[0]!;
 policies.set(owner.id,acc.name+": mail_label","needs_approval");
-let writes=0,mode:"ok"|"unknown"="ok";
+let writes=0,labelReads=0,mode:"ok"|"unknown"|"revoke-lecture"|"revoke-discret"="ok";
 const server=createServer(async(req,res)=>{
  if(req.headers.authorization!=="Bearer fixture-access"){res.writeHead(401).end();return;}
  res.setHeader("content-type","application/json");
  const u=new URL(req.url!,"http://fixture");
- if(req.method==="GET"&&u.pathname.endsWith("/labels")){res.end(JSON.stringify({labels:[{id:"Label_42",type:"user"}]}));return;}
+ if(req.method==="GET"&&u.pathname.endsWith("/labels")){labelReads++;if(mode==="revoke-lecture"||mode==="revoke-discret")bots.patch(bot.id,{character:{permissionPreset:mode.slice(7)}});res.end(JSON.stringify({labels:[{id:"Label_42",type:"user"}]}));return;}
  if(req.method==="POST"&&u.pathname.endsWith("/messages/m1/modify")){
   writes++;let data="";for await(const c of req)data+=c.toString();assert.deepEqual(JSON.parse(data),{addLabelIds:["Label_42"]});
   if(mode==="unknown"){res.writeHead(500).end("{}");return;}
@@ -74,4 +74,13 @@ test("native uncertain provider result never replays or continues",async()=>{
  finally{mode="ok";}
  assert.equal(writes,before+1);assert.equal(workflowRuns.get(owner.id,r.id)?.status,"error");
  await assert.rejects(()=>writeApprovals.decide(owner.id,a.id,"approve"));assert.equal(writes,before+1);
+});
+
+test("native label never writes if the owner disables apps via a preset during the provider label lookup",async()=>{
+ for(const preset of ["lecture","discret"] as const){
+  const d=draft(),r=await runWorkflow(d,owner.id,{source:"manual",revision:1}),before=writes,reads=labelReads;assert.equal(r.status,"awaiting_approval",r.error);
+  mode=`revoke-${preset}`;
+  try {await writeApprovals.decide(owner.id,card(d).id,"approve");assert.equal(labelReads,reads+1,"preliminary read actually happened");assert.equal(writes,before,"no POST after the permission was withdrawn");assert.equal(workflowRuns.get(owner.id,r.id)?.status,"error");}
+  finally{mode="ok";bots.patch(bot.id,{character:{permissionPreset:"standard"}});}
+ }
 });
