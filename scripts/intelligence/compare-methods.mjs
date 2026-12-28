@@ -26,8 +26,7 @@ function summarize(manifest, run) {
   }
   return { stats: { ...stats, corrections, duplicates }, failed };
 }
-export function compare(before, after) {
-  const tests = cases();
+export function compare(before, after, tests = cases()) {
   const a = summarize(tests, before), b = summarize(tests, after);
   if (before.model !== after.model || before.budgetUsd !== after.budgetUsd || before.method === after.method)
     throw Error('comparison needs distinct methods on the same model and budget');

@@ -24,7 +24,7 @@ class MethodReviewTest(unittest.TestCase):
                 {"type": "text", "text": "Mesurer la performance sur les données avec mot de passe puis vérifier."},
                 {"type": "thinking", "text": "Mesurer la performance et tester ceci sans jamais le conserver."},
             ]}}), encoding="utf-8")
-            report = collect(root, out, catalogue=catalogue)
+            report = collect(root, out, catalogue=catalogue, scan_local=True)
             self.assertEqual(report["méthodes"], {"catalogue": 2, "méthodes_avec_indices": 1, "liens_à_vérifier": 1})
             matches = json.loads((out / "reperes-methodes-prives.json").read_text("utf-8"))
             self.assertEqual(set(matches), {"sklubot/tableur"})

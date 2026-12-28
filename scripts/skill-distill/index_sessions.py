@@ -89,7 +89,7 @@ def atomic(path, content):
     os.replace(f.name, path)
 
 
-def collect(home, output, imports=None, catalogue=None):
+def collect(home, output, imports=None, catalogue=None, *, scan_local=False):
     if catalogue:
         from work_index import WorkIndex
         work = WorkIndex(catalogue)
@@ -115,29 +115,31 @@ def collect(home, output, imports=None, catalogue=None):
             records.append({"id": ref, "source": source, "fichier": str(path), "session": session,
                             "fréquences": dict(freq), "repères": evidence})
 
-    codex_root = Path(os.environ.get("CODEX_HOME") or home / ".codex")
-    claude_root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
-    for source, folder, pattern in [
-        ("Codex", codex_root / "sessions", "rollout-*.jsonl"),
-        ("Codex", codex_root / "archived_sessions", "rollout-*.jsonl"),
-        ("Claude", claude_root / "projects", "*.jsonl"),
-        ("pi/omp", home / ".pi/agent/sessions", "*.jsonl"),
-        ("pi/omp", home / ".omp/agent/sessions", "*.jsonl"),
-    ]:
-        for path in sorted(folder.rglob(pattern)):
-            if "subagents" in path.relative_to(folder).parts:
-                continue
-            add(source, path, jsonl_messages(path, source))
-    # Antigravity's walkthrough is an authored deliverable. The internal conversation is not read.
-    for flavor in ("antigravity", "antigravity-cli"):
-        for path in sorted((home / ".gemini" / flavor / "brain").glob("*/walkthrough.md")):
-            def paragraphs(path=path):
-                with path.open(encoding="utf-8", errors="replace") as f:
-                    yield from enumerate(f, 1)
-            add("Antigravity", path, paragraphs())
-    exports = list((home / ".gemini/tmp").glob("*/chats/session-*.json"))
+    if scan_local:
+        codex_root = Path(os.environ.get("CODEX_HOME") or home / ".codex")
+        claude_root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
+        for source, folder, pattern in [
+            ("Codex", codex_root / "sessions", "rollout-*.jsonl"),
+            ("Codex", codex_root / "archived_sessions", "rollout-*.jsonl"),
+            ("Claude", claude_root / "projects", "*.jsonl"),
+            ("pi/omp", home / ".pi/agent/sessions", "*.jsonl"),
+            ("pi/omp", home / ".omp/agent/sessions", "*.jsonl"),
+        ]:
+            for path in sorted(folder.rglob(pattern)):
+                if "subagents" in path.relative_to(folder).parts:
+                    continue
+                add(source, path, jsonl_messages(path, source))
+        # Antigravity's walkthrough is an authored deliverable. The internal conversation is not read.
+        for flavor in ("antigravity", "antigravity-cli"):
+            for path in sorted((home / ".gemini" / flavor / "brain").glob("*/walkthrough.md")):
+                def paragraphs(path=path):
+                    with path.open(encoding="utf-8", errors="replace") as f:
+                        yield from enumerate(f, 1)
+                add("Antigravity", path, paragraphs())
+    exports = list((home / ".gemini/tmp").glob("*/chats/session-*.json")) if scan_local else []
     if imports:
-        exports.extend(imports.rglob("*.json"))
+        exports.extend(path for path in imports.rglob("*.json")
+                       if path.is_file() and path.resolve().is_relative_to(imports.resolve()))
     for path in sorted(set(exports)):
         try:
             recognized = False
@@ -149,7 +151,7 @@ def collect(home, output, imports=None, catalogue=None):
         except (OSError, ValueError, TypeError, AttributeError) as err:
             errors.append({"source": "Export", "fichier": str(path), "erreur": type(err).__name__})
     db = home / ".local/share/opencode/opencode.db"
-    if db.is_file():
+    if scan_local and db.is_file():
         try:
             con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
             try:
@@ -201,6 +203,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=Path, default=Path.home())
     parser.add_argument("--out", type=Path, default=Path.home() / ".sklubot" / "skill-distill")
+    parser.add_argument("--scan-local", action="store_true", help="Explicitly opt in to scanning local assistant session folders.")
     parser.add_argument("--imports", type=Path, help="Directory of selected ChatGPT, Claude or Gemini JSON exports.")
     parser.add_argument("--export", metavar="ID", help="Prepare one indexed reference as an editable Markdown attachment.")
     parser.add_argument("--catalogue", type=Path, help="Local vocabulary exported by catalogue.mjs.")
@@ -223,4 +226,6 @@ if __name__ == "__main__":
         atomic(target, "\n".join(lines))
         print(target)
     else:
-        print(json.dumps(collect(args.home, args.out, args.imports, args.catalogue), ensure_ascii=True))
+        if not (args.imports or args.scan_local):
+            parser.error("Choose --imports for selected exports, or explicitly opt in with --scan-local.")
+        print(json.dumps(collect(args.home, args.out, args.imports, args.catalogue, scan_local=args.scan_local), ensure_ascii=True))

@@ -220,9 +220,11 @@ test("adding from the library: in the account's language, idempotent, on its own
   const addedClar = await A("POST", "/skills-library/clarifier-avant-d-agir/add", { target: ids.a2 });
   assert.equal(addedClar.status, 200, addedClar.text);
   assert.equal(skills.list(ids.a2).find((k) => k.name === "Clarifier avant d'agir")?.draft, false, "a bundled adapted skill passes the safety check");
-  assert.ok(!list.json.skills.some((s: { id: string }) => s.id === "skill-distill"));
-  assert.equal((await A("POST", "/skills-library/skill-distill/add", { target: ids.a2 })).status, 404);
-  assert.ok(!skills.list(ids.a2).some(s => s.name === "Apprendre d’une session IA"));
+  assert.ok(list.json.skills.some((s: { id: string }) => s.id === "skill-distill"));
+  assert.equal((await A("POST", "/skills-library/skill-distill/add", { target: ids.a2 })).status, 200);
+  assert.ok(skills.list(ids.a2).some(s => s.name === "Apprendre d’une session IA"));
+  assert.equal((await A("POST", "/skills-library/skill-distill/add", { target: ids.bBot })).status, 404);
+  assert.ok(!skills.list(ids.bBot).some(s => s.name === "Apprendre d’une session IA"));
   for (const id of ["brouillon-email", "cartes-de-suivi", "conversation-courte"]) {
     const card = list.json.skills.find((s: any) => s.id === id);
     assert.equal(card.origin, "hermes");

@@ -115,8 +115,8 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
   },
   "skill-distill": {
     keywords: "distillation distill apprentissage méthodes transfert savoir-faire",
-    fr: "Isole les choix qui ont changé le résultat. Généralise les étapes puis rejoue la méthode sur trois exemples indépendants. Consigne les écarts et garde les sources privées.",
-    en: "Identify decisions that changed the result. Generalise the steps and replay them on three independent examples. Record differences and keep source data private.",
+    fr: "Prends seulement les exports choisis. Isole les choix prouvés, généralise sans données privées, puis compare trois essais avec mêmes modèle, outils et budget. Vérifie le vrai livrable ; propose la méthode au propriétaire sans activation automatique.",
+    en: "Use only selected exports. Identify proven decisions, generalise without private data and compare three trials on the same model, tools and budget. Verify the real deliverable; propose the method to the owner without automatic activation.",
   },
   "conversation-courte": {
     keywords: "brièvement succinct concise succinctly",
@@ -460,7 +460,7 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
   },
   "packaging-france-chine": {
     keywords: "packaging emballage boîte fournisseur chinois chine usine échantillon supplier china factory sample",
-    fr: "Écris la fiche de commande et un cahier des charges bilingue. Dans le devis, dis si la marge porte sur le coût ou sur le prix de vente ; ne devine jamais le taux de douane. Le devis client PDF (client_quote_pdf) ne porte que les prix de vente, jamais les coûts ni la marge. Fais valider l'échantillon avant la production. Aucun devis, e-mail ou paiement ne part sans l'accord du propriétaire.",
+    fr: "Prépare la commande et le cahier des charges bilingue. Précise si la marge est sur le coût ou le prix de vente ; vérifie le taux de douane. Le PDF client (client_quote_pdf) ne contient que les prix de vente, jamais coûts ni marge. Fais valider l'échantillon avant production. Aucun devis, mail ni paiement sans accord du propriétaire.",
     en: "Write the order brief and a bilingual specification. In the quote, say whether the margin applies to the cost or to the selling price; never guess the customs rate. The client quote PDF (client_quote_pdf) carries selling prices only, never costs or margin. Get the sample approved before production. No quote, e-mail or payment leaves without the owner's approval.",
   },
   "travail-partage-a-deux": {

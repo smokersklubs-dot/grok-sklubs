@@ -41,7 +41,7 @@ class LocalReferenceTest(unittest.TestCase):
             con.commit()
             con.close()
             with patch.dict("os.environ", {"CODEX_HOME": str(root/".codex"), "CLAUDE_CONFIG_DIR": str(root/".claude")}):
-                self.assertEqual(collect(root,out), collect(root,out))
+                self.assertEqual(collect(root,out,scan_local=True), collect(root,out,scan_local=True))
             contents = (out / "extraits-video-prives.jsonl").read_text("utf-8")
             for hidden in ["INTERNAL","INJECTED","PRIVATE","SUPERSECRET","reasoning"]:
                 self.assertNotIn(hidden,contents)
