@@ -4,7 +4,7 @@
  */
 import { api, ApiError } from "../api";
 import { createOutbox, resultOf, type OutboxItem } from "./calloutbox";
-import { t } from "../i18n";
+import { intlLocale, t } from "../i18n";
 import { useStore, type CallLine, type CallState, type Thread } from "../store";
 import type { Row } from "../types";
 import { voiceStarted, voiceStopped, voiceWord } from "./voiceLevel";
@@ -13,6 +13,7 @@ import { canCall, canSpeak, createRecognition, makeUtterance, micErrorText, reco
 import { fallbackError } from "./dictationPlan";
 import { dropPrimedAudio, endServerCall, primeCallAudio, serverBargeIn, serverCallActive, serverMute, startServerCall } from "./voice";
 import type { RelayDevice, VoiceStatus } from "../types";
+import { newUuid } from "./uuid";
 
 let rec: Recognition | null = null;
 let recRunning = false;
@@ -100,7 +101,7 @@ if (typeof window !== "undefined") {
     }
   });
 }
-const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
+const newKey = () => (newUuid());
 
 function sendEnd(tr: Trace, beacon: boolean): void {
   if (!tr.callId) return;
@@ -172,7 +173,7 @@ function stopListening(): void {
 }
 
 /** `voiceSettings`: the browser's speech cannot work here; the call bar offers Settings → Voice (server voice). */
-function fail(message: string, voiceSettings: boolean | "models" = false): void {
+function fail(message: string, voiceSettings: boolean | "models" | "ollobu-consent" = false): void {
   queue = [];
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   endTrace();
@@ -316,6 +317,14 @@ export function startCall(botId: string): void {
       if (!current()) return;
       // Audit 7: no AI model to answer — say so at once instead of « Connexion… » until the call gives up.
       if (r.noModel) { dropPrimedAudio(); fail(t("call.noModel"), "models"); return; }
+      // Voix Ollobu configurée mais pas encore consentie : demande claire avant tout envoi audio.
+      if (r.status.ollobu?.configured && !r.status.ollobu.consent) {
+        dropPrimedAudio();
+        fail(intlLocale().startsWith("fr")
+          ? "Ton accord est nécessaire avant d'envoyer ta voix à ton serveur Ollobu (voix native gratuite). Tu pourras le retirer à tout moment dans Réglages → Voix."
+          : "Your agreement is needed before your voice is sent to your Ollobu server (native, free voice). You can withdraw it any time in Settings → Voice.", "ollobu-consent");
+        return;
+      }
       if (r.status.mode === "server" && typeof AudioWorkletNode !== "undefined" && (await startServerCall(botId, recognitionLang(bot.voice), fallBack))) return;
       if (!current()) return;
       dropPrimedAudio();

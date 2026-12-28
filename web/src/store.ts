@@ -3,7 +3,7 @@ import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactT
 import { create } from "zustand";
 import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
 import { api, apiUpload, errText, SEND_TIMEOUT_MS, setUnauthorizedHandler, type Upload } from "./api";
-import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
+import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n"; import { useSimpleMode } from "./lib/simplemode";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
 import { applyTheme } from "./lib/theme";
@@ -66,7 +66,7 @@ export interface CallState {
   /** When the user last cut the bot off (barge-in), for the indicator. */
   bargedAt?: number | null;
   /** The error means the browser's own speech cannot work here: the call bar offers Settings → Voice. */
-  voiceSettings?: boolean | "models"; // "models": no AI model to answer (audit 7), the button opens Réglages → Modèles
+  voiceSettings?: boolean | "models" | "ollobu-consent"; // "models": no AI model to answer (audit 7); "ollobu-consent": first Ollobu call, the bar asks the agreement
   /** Which speech services the server uses ("whisper-cpp · piper"). */
   providers?: string;
 }
@@ -395,6 +395,7 @@ export const useStore = create<Store>((set, get) => ({
 
   async signedIn(user) {
     set({ user });
+    useSimpleMode.getState().syncFromAccount(user.simpleMode); // the account's « Mode simple » wins over this device's
     // Once signed in, the account's language wins over the device's.
     if (isLocale(user.locale)) {
       applyLocale(user.locale);
@@ -892,6 +893,7 @@ export const useStore = create<Store>((set, get) => ({
     try {
       const r = await api<{ user: User }>("PUT", "/prefs", { locale });
       set({ user: r.user });
+      useSimpleMode.getState().syncFromAccount(r.user.simpleMode); // changing language never resets « Mode simple »
     } catch (e) {
       if (get().locale === locale) {
         applyLocale(before);
