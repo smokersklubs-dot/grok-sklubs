@@ -4,6 +4,7 @@ export const MODELVOICE_FR: Record<string, string> = {
   "Choose a reasoning level: light, normal, deep or maximum.": "Choisis un niveau de réflexion : légère, normale, poussée ou maximale.",
   "This key has no credit left: top it up on the provider's site, then paste it again.": "Cette clé n'a plus de crédit : recharge-la sur le site du fournisseur, puis colle-la de nouveau.",
   "Your OpenRouter credit is low: {left} $ left (alert below {threshold} $). Top up on {url} so your bots do not stop.": "Ton crédit OpenRouter baisse : il reste {left} $ (alerte sous {threshold} $). Recharge sur {url} pour que tes bots ne s'arrêtent pas.",
+  "Your OpenRouter credit is back above the alert level: {left} $ left.": "Ton crédit OpenRouter est repassé au-dessus du niveau d'alerte : il reste {left} $.",
   "The provider refused this key.": "Le fournisseur a refusé cette clé.",
   "Too many tries. Wait a little and try again.": "Trop d'essais. Attends un peu et réessaie.",
   "Choose an amount between 0.5 and 1000 $, or 0 to turn the alert off.": "Choisis un montant entre 0,5 et 1000 $, ou 0 pour couper l'alerte.",
