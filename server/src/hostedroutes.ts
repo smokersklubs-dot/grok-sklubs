@@ -77,7 +77,7 @@ export function registerHostedPublic(api: Hono<any>) {
   }));
 }
 
-/** The public pages (no session, no script). With the mode off they fall through to the web app, like any other path. */
+/** The public pages (no session, no script). Served in every mode (hard test 3: /tarifs, /cgu and /mentions-legales answered 404 outside hosted mode while production served them; the legal pages say plainly when their details are not filled in yet). */
 export function registerHostedPages(site: Hono<any>) {
   const headers = { "cache-control": "public, max-age=300, no-transform", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
   const terms = (l: "fr" | "en") => { const s = hostedSettings.get(); return termsPage(l, s.legal, s, { plans: plans.offered(), payable: subscriptionsOn(), payments: paymentsOn() }); };
@@ -90,7 +90,7 @@ export function registerHostedPages(site: Hono<any>) {
     ["/mentions-legales", (l) => legalNoticePage(l, hostedSettings.get().legal, hostedSettings.get().contactUrl), "fr"],
     ["/legal-notice", (l) => legalNoticePage(l, hostedSettings.get().legal, hostedSettings.get().contactUrl), "en"],
   ];
-  for (const [p, render, loc] of pages) site.get(p, async (c, next) => (hostedMode() ? c.html(render(loc), 200, headers) : next()));
+  for (const [p, render, loc] of pages) site.get(p, async (c) => c.html(render(loc), 200, headers));
   registerSitemap(site, pages.map(([p]) => p));
   // Paddle's checkout links land here (credits.ts PAY_PATH): Paddle.js opens the checkout. Only once Paddle is configured.
   site.get(PAY_PATH, async (c, next) => {

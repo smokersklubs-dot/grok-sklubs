@@ -131,7 +131,7 @@ export function SignInScreen() {
     const mail = email.trim();
     if (!/^[^@\s]+@[^@\s]+$/.test(mail)) return setError(t("signin.errEmail"));
     if (!password) return setError(t("signin.errPassword"));
-    if (creating && password.length < 8) return setError(t("signin.errShort"));
+    if (creating && password.length < 12) return setError(t("signin.errShort"));
     if (creating && setupCodeRequired && !setupCode.trim()) return setError(t("signin.errSetupCode"));
     if (terms && !accepted) return setError(t("signin.errTerms"));
     setBusy(true);

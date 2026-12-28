@@ -31,7 +31,7 @@
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify as verifySignature, type KeyObject } from "node:crypto"; import { localize, pickLocale } from "./lang/index.js"; import { tr } from "./i18n.js";
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, unseal } from "./auth.js";
+import { hashPasswordAsync, originAllowed, passwordProblem, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, unseal } from "./auth.js";
 import { invalidateAudience } from "./bus.js";
 import { config } from "./config.js";
 import { db, q } from "./db.js";
@@ -116,7 +116,9 @@ const FR: Record<string, string> = {
   "These keys are set in the server's environment (GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET): change them there.": "Ces clés sont réglées dans l'environnement du serveur (GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET) : change-les là-bas.",
   "Choose a password first: without it, you could no longer sign in.": "Choisis d'abord un mot de passe : sans lui, tu ne pourrais plus te connecter.",
   "Your account already has a password. Change it with your current password.": "Ton compte a déjà un mot de passe. Change-le avec ton mot de passe actuel.",
-  "Choose a password of at least 8 characters.": "Choisis un mot de passe d'au moins 8 caractères.",
+  "Choose a password of at least 12 characters.": "Choisis un mot de passe d'au moins 12 caractères.",
+  "That password is too common. Choose a less predictable one.": "Ce mot de passe est trop courant. Choisis-en un moins prévisible.",
+  "Your password must not contain your email address or the product name.": "Ton mot de passe ne doit contenir ni ton adresse e-mail ni le nom du produit.",
   "This code is wrong, used or expired. Sign in again.": "Ce code est faux, déjà utilisé ou expiré. Reconnecte-toi.",
   "The app did not send a valid code_challenge (S256).": "L'application n'a pas envoyé de code_challenge valide (S256).",
 };
@@ -576,7 +578,7 @@ export function registerGooglePrivate(api: Hono<any>, deps: GoogleDeps) {
     }
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const next = String(b.next ?? "");
-    if (next.length < 8) throw new GoogleError(400, "Choose a password of at least 8 characters.");
+    const pwProblem = passwordProblem(next, user.email); if (pwProblem) throw new GoogleError(400, pwProblem);
     q.run("UPDATE users SET pass_hash = ? WHERE id = ?", await hashPasswordAsync(next), user.id); // load fix 5: off the main thread
     // Like a password change: every other device is signed out, this one stays in.
     q.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", user.id, sha256(getCookie(c, SESSION_COOKIE) ?? ""));
