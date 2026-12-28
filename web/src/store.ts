@@ -1,3 +1,4 @@
+import { readPrefs, writePrefs } from "./lib/chatPrefs";
 import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } from "./lib/accountIntegrations";
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
@@ -80,35 +81,6 @@ export { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS };
 export const IDLE_LIVE: Live = { running: false, activity: null, awaiting: null, startedAt: null, queued: 0 };
 const PAGE = 200;
 const ME_TIMEOUT_MS = 15_000; // the first request: past this, the server is said not to answer and is asked again
-const PREF_KEY = "sklubot.prefs";
-
-interface Prefs { selectedId: string | null; detailsOpen: boolean; sidebarCollapsed: boolean; theme: Theme }
-
-function readPrefs(): Prefs {
-  const base: Prefs = { selectedId: null, detailsOpen: true, sidebarCollapsed: false, theme: "system" };
-  try {
-    const raw = localStorage.getItem(PREF_KEY);
-    if (!raw) return base;
-    const p = JSON.parse(raw) as Partial<Prefs>;
-    return {
-      selectedId: typeof p.selectedId === "string" ? p.selectedId : null,
-      detailsOpen: typeof p.detailsOpen === "boolean" ? p.detailsOpen : true,
-      sidebarCollapsed: typeof p.sidebarCollapsed === "boolean" ? p.sidebarCollapsed : false,
-      theme: p.theme === "light" || p.theme === "dark" ? p.theme : "system",
-    };
-  } catch {
-    return base;
-  }
-}
-
-function writePrefs(patch: Partial<Prefs>): void {
-  try {
-    localStorage.setItem(PREF_KEY, JSON.stringify({ ...readPrefs(), ...patch }));
-  } catch {
-    /* storage unavailable: preferences just won't persist */
-  }
-}
-
 /** Merge rows by seq; an incoming row replaces a stored one when its rev is higher or equal. */
 export function mergeRows(existing: Row[], incoming: Row[]): Row[] {
   if (incoming.length === 0) return existing;

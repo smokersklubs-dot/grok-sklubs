@@ -1,5 +1,8 @@
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: Record<string, string> = {
+  "Read spreadsheet cell ranges.": "スプレッドシートのセル範囲を読み取ります。",
+  "Read spreadsheet ranges and append literal rows with exact workflow approval.": "スプレッドシートの範囲を読み取り、ワークフローで明示的に承認された値の行を追加します。",
+
   "Too many attempts. Wait a few minutes and try again.": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
   "This account has no payment request waiting for a check.": "このアカウントには確認が必要な支払いリクエストはありません。",
   "This payment request is too recent to conclude. Check again in ten minutes.": "この支払いリクエストは新しすぎて結論を出せません。10分後にもう一度確認してください。",
