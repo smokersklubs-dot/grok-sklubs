@@ -443,6 +443,7 @@ export const it: Record<string, string> = {
   "🔒 Only the owner can send files to {bot}. Write your message as text.": "🔒 Solo il proprietario può inviare file a {bot}. Scrivi il tuo messaggio come testo.",
   "Slow down a little: too many messages in a minute.": "Rallenta un po': troppi messaggi in un minuto.",
   "That message is too long.": "Questo messaggio è troppo lungo.",
+  "That message is too long (32,000 characters at most). Shorten it, or attach the text as a file.": "Questo messaggio è troppo lungo (32.000 caratteri al massimo). Accorcialo, o allega il testo come file.",
   "⏸ {bot} is paused: your message is kept and will be handled when it is resumed.": "⏸ {bot} è in pausa: il tuo messaggio viene conservato e sarà gestito quando riprende.",
   "Write to me in a direct message.": "Scrivimi in un messaggio diretto.",
   "This file is over 20 MB: send it from the app instead.": "Questo file supera i 20 MB: invialo invece dall'app.",
