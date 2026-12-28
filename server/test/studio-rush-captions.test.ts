@@ -23,3 +23,31 @@ test("video and original audio can share the same source trim without accepting 
   assert.equal(validClips([{ ...source, id: "son", kind: "audio", path: "https://example.test/rush.mp4" }]), false);
   assert.equal(validClips([{ ...source, id: "son", kind: "audio", fit: "cover" }]), false);
 });
+
+test("timed cues preserve one recognizer segment without fabricating word boundaries", async () => {
+  const { wordsFromSpeech } = await import("../src/studiowords.js");
+  const result = { segments: [{ start: .5, end: 2, text: "Bien le bonjour" }] };
+  assert.deepEqual(wordsFromSpeech(result, 5), []);
+  assert.deepEqual(captionsFromSpeech(result, 5), [{ start: .5, end: 2, text: "Bien le bonjour" }]);
+});
+
+test("Chinese segment text is never truncated or converted into invented word times", async () => {
+  const { wordsFromSpeech } = await import("../src/studiowords.js");
+  const chinese = "你好世界我们今天要讨论如何完整地保留所有字幕内容并且精确地尊重语音转录服务返回的每一个时间区间。";
+  const result = { segments: [{ start: 1, end: 5, text: chinese }] };
+  assert.ok(chinese.length > 40);
+  assert.deepEqual(wordsFromSpeech(result, 5), []);
+  assert.deepEqual(captionsFromSpeech(result, 5), [{ start: 1, end: 5, text: chinese }]);
+});
+
+test("overlong speech cue is rejected, never silently truncated or given invented subcue timings", () => {
+  const text = "long ".repeat(45).trim();
+  assert.throws(() => captionsFromSpeech({ segments: [{ start: 0, end: 5, text }] }, 5), /timestamps/);
+});
+
+test("explicitly estimated animated words never silently truncate a cue", async () => {
+  const { wordsFromCaptions } = await import("../src/studiowords.js");
+  const original = "长".repeat(41);
+  assert.deepEqual(wordsFromCaptions([{ start: 0, end: 2, text: original }]), []);
+  assert.deepEqual(wordsFromCaptions([{ start: 0, end: 2, text: "une phrase" }]).map(word=>word.text), ["une", "phrase"]);
+});

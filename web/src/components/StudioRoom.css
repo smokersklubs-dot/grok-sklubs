@@ -436,3 +436,4 @@ button.studio-player-chip[aria-pressed="true"] { background: #1c2742; color: var
 /* Sheets and library: settings as flat sections, like the maquette (no boxes in boxes). */
 .studio-sheet-body .studio-panel-group, .studio-library-body .studio-panel-group { margin: 0; padding: 14px 0 12px; border: 0; border-bottom: 1px solid var(--studio-line); border-radius: 0; background: transparent; }
 .studio-sheet-body .studio-panel-group > legend { padding: 0; color: #9e98a4; font-size: 11.5px; font-weight: 500; }
+.studio-lib-word-preview { display: block; width: 100%; height: auto; border-radius: 5px; background: #24232a; }

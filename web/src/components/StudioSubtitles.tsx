@@ -20,7 +20,7 @@ export function StudioSubtitles({ story, onSeek, onEdit, onStyle }: {
     setLinks(urls);
     return () => { URL.revokeObjectURL(urls.srt); URL.revokeObjectURL(urls.vtt); };
   }, [story, open]);
-  if (!story.captions && !story.scenes.some(s => s.text.trim())) return null;
+  if (!onEdit && !story.captions && !story.scenes.some(s => s.text.trim())) return null;
   const name = story.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim() || "studio";
   const total = duration(story);
   const captions = story.captions;
@@ -50,8 +50,8 @@ export function StudioSubtitles({ story, onSeek, onEdit, onStyle }: {
         <button type="button" className="btn btn-small" onClick={() => onEdit(captions.filter((_, i) => i !== index))}>{tr("studio.subtitleRemove")}</button>
       </> : <p>{cue.text}</p>}
     </div>)}
-    {open && captions && onEdit && captions.length < MAX_STUDIO_CAPTIONS && lastEnd < total &&
-      <button type="button" className="btn btn-small" onClick={() => onEdit([...captions, { start: lastEnd, end: Math.min(total, lastEnd + 2), text: "" }])}>{tr("studio.subtitleAdd")}</button>}
+    {open && onEdit && (captions?.length ?? 0) < MAX_STUDIO_CAPTIONS && lastEnd < total &&
+      <button type="button" className="btn btn-small" onClick={() => onEdit([...(captions ?? []), { start: lastEnd, end: Math.min(total, lastEnd + 2), text: "" }])}>{tr("studio.subtitleAdd")}</button>}
     {open && onEdit && <div className="studio-actions">
       <label className="btn btn-small">{tr("studio.subtitleImport")}
         <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden onChange={async event => {

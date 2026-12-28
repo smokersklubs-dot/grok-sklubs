@@ -4,6 +4,10 @@
 
 const fr = {
   'app.name': 'Ollobu Relais',
+  'panel.loading': 'Chargement du Relais…',
+  'panel.failed': 'Le Relais n’a pas pu démarrer.',
+  'panel.failedHint': 'Réessaie ou relance l’application. Si le problème persiste, contacte l’assistance.',
+  'panel.retry': 'Réessayer',
   'setup.title': 'Relier cet ordinateur à Ollobu',
   'setup.intro': "Avec le Relais, tes bots Ollobu peuvent voir ton écran et utiliser ta souris et ton clavier — seulement quand tu l'acceptes ici, sur cet ordinateur.",
   'setup.label': 'Adresse de ton serveur Ollobu',
@@ -195,6 +199,10 @@ const fr = {
 /** @type {Record<keyof typeof fr, string>} */
 const en = {
   'app.name': 'Ollobu Relay',
+  'panel.loading': 'Loading Relay…',
+  'panel.failed': 'Relay could not start.',
+  'panel.failedHint': 'Try again or reopen the application. If the problem persists, contact support.',
+  'panel.retry': 'Retry',
   'setup.title': 'Connect this computer to Ollobu',
   'setup.intro': 'With the Relay, your Ollobu bots can see your screen and use your mouse and keyboard — only when you accept it here, on this computer.',
   'setup.label': 'Your Ollobu server address',

@@ -9,7 +9,16 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><div class="dot"></div><b data-i18n="app.name"></b><span class="spacer"></span><span id="testmode" class="testmode hidden" data-i18n="banner.test"></span></div>
+  <div class="brand"><div class="dot"></div><b data-i18n="app.name">Sklubot Relais</b><span class="spacer"></span><span id="testmode" class="testmode hidden" data-i18n="banner.test"></span></div>
+
+  <section id="v-loading" aria-live="polite" class="card">
+    <h1 data-i18n="panel.loading">Chargement du Relais… / Loading Relay…</h1>
+  </section>
+  <section id="v-error" class="card hidden" role="alert">
+    <h1 data-i18n="panel.failed">Le Relais n’a pas pu démarrer. / Relay could not start.</h1>
+    <p class="muted" data-i18n="panel.failedHint">Relance le Relais depuis le menu de Sklubot. / Reopen Relay from the Sklubot menu.</p>
+    <button id="btn-reload" type="button" data-i18n="panel.retry">Réessayer / Retry</button>
+  </section>
 
   <!-- 1. setup -->
   <section id="v-setup" class="hidden">

@@ -325,7 +325,7 @@
 .studio-home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .studio-home-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; }
 .studio-home-head > span { color: #9e98a4; }
-.studio-home-starts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .9rem; }
+.studio-home-starts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .9rem; }
 .studio-home-start { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: .75rem; min-height: 9.4rem; padding: .6rem .6rem .9rem; border: 1px solid #2e2c33; border-radius: .65rem; background: #1a191d; color: #f5f1ec; font: inherit; text-align: start; cursor: pointer; }
 .studio-home-start:hover { background: #232127; }
 .studio-home-start:focus-visible, .studio-home-card:focus-visible, .studio-home-tabs button:focus-visible { outline: 2px solid #9cc4f0; outline-offset: 2px; }
@@ -343,7 +343,9 @@
 .studio-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 1rem; margin: 0; padding: 0; list-style: none; }
 .studio-home-card { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: #f5f1ec; font: inherit; text-align: start; cursor: pointer; }
 .studio-home-thumb { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid #2e2c33; border-radius: .5rem; background: #232127; }
-.studio-home-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-home-picture { display: block; position: absolute; inset: 0; }
+.studio-home-thumb img, .studio-home-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-home-thumb video { position: absolute; inset: 0; }
 .studio-home-card:hover .studio-home-thumb { border-color: #9e98a4; }
 .studio-home-none { position: absolute; inset: 0; display: grid; place-items: center; color: #9e98a4; font-size: .75rem; }
 .studio-home-ratio, .studio-home-length { position: absolute; padding: .1rem .4rem; border-radius: 4px; background: rgba(18, 17, 21, .82); font-size: .68rem; }

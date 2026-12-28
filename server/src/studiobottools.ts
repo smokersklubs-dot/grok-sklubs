@@ -159,7 +159,7 @@ export const studioStillTool: BuiltinTool = {
     const time = Math.max(0, Math.min(total - 1 / 30, Number(a.time) || 0));
     const spec = story.platform ? platformSpecs[story.platform] : null;
     // A still at a reduced size: enough to judge the frame, and quick to send.
-    const [width, height] = spec ? [spec.width / 2, spec.height / 2] : story.aspect === "wide" ? [960, 540] : story.aspect === "square" ? [720, 720] : [540, 960];
+    const [width, height] = spec ? [spec.width / 2, spec.height / 2] : story.aspect === "wide" ? [960, 540] : story.aspect === "square" ? [720, 720] : story.aspect === "portrait" ? [540, 675] : [540, 960];
     const input = JSON.stringify({ bot: c.bot.id, story, time, width, height, javascript: studioCanvasSource(), "frames.py": template("frames.py"), "render.py": template("render.py") });
     const out = await linuxExec(c.bot.id, c.bot.userId, workspaceOf(c.bot.id), ["python3", "-I", "-B", "-c", template("still.py")], 120,
       { input, binary: true, maxBytes: 8_000_000, signal: c.signal });

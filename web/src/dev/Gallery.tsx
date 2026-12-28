@@ -128,7 +128,9 @@ if (new URLSearchParams(location.search).get("install") === "1") {
   offerInstall(Object.assign(new Event("beforeinstallprompt"), { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: "dismissed" as const }) }));
 }
 
-export function mountGallery(root: HTMLElement): void {
+export async function mountGallery(root: HTMLElement): Promise<void> {
+  // The dev gallery must use the requested language from its first frame, even when the dictionary is lazy.
+  await setLocale(UI_LANG ?? current.lang);
   document.title = "Ollobu — galerie des états (dev)";
   // The cards read their bot's name from the store.
   useStore.setState({ bots: { [GALLERY_BOT_ID]: fakeBot({ lang: current.lang, long: false }) } });

@@ -42,7 +42,7 @@ setStudioExecForTests((async (_bot: string, _user: string, _ws: string, _argv: s
   opts.signal?.throwIfAborted();
   if (job.story) {
     await opts.output?.(mp4);
-    return { code: 0, stdout: "", raw: Buffer.alloc(0), stderr: "", timedOut: false };
+    return { code: 0, stdout: "", raw: Buffer.alloc(0), stderr: job.story.title === "Overlay missing" ? "HYPERFRAMES_UNAVAILABLE: legacy renderer omitted overlay" : "", timedOut: false };
   }
   if (job.filename) {
     const seconds = 4, pcm = Buffer.alloc(16000 * 2 * seconds);
@@ -150,6 +150,24 @@ const story = (aspect: string) => ({
   clips: [{ id: "rush-video", kind: "visual", name: "rush.mp4", path: "uploads/rush.mp4", start: 0, inPoint: 0, outPoint: 4, scale: 1, fit: "contain" }],
 });
 
+
+test("a legacy renderer cannot publish a valid-looking MP4 that omitted requested HyperFrames", async () => {
+  storeBytes(aBot.id, "uploads", "rush.mp4", mp4);
+  const key = "00000000-0000-4000-8000-0000000000f1", name = "artifact-video-" + key;
+  const film = { ...story("vertical"), title: "Overlay missing", motion: { type: "timeline", start: 0.5, end: 2, title: "Steps", steps: ["One", "Two"] } };
+  assert.equal(saveProject(name, film as never, { bot: aBot, user: alice }).isError, undefined);
+  const version = (await call(alice, "POST", `/bots/${aBot.id}/video-studio`, { key })).json.version;
+  const started = await call(alice, "POST", `/bots/${aBot.id}/studio-mp4`, { name, version });
+  assert.equal(started.status, 202);
+  const poll = () => call(alice, "GET", `/bots/${aBot.id}/studio-mp4?name=${name}&version=${version}`);
+  await until(async () => ["failed", "ready"].includes((await poll()).json.job?.state), "the omitted-overlay export");
+  const job = (await poll()).json.job;
+  assert.equal(job.state, "failed");
+  assert.ok(job.error);
+  assert.equal(job.file, undefined);
+  assert.equal(attachmentAt(aBot.id, "exports/Overlay missing.mp4"), null);
+});
+
 test("export to every platform: one MP4 per platform, named after it, reframed when the format differs", async () => {
   storeBytes(aBot.id, "uploads", "rush.mp4", mp4);
   const key = "00000000-0000-4000-8000-00000000000a", name = "artifact-video-" + key;
@@ -213,16 +231,16 @@ test("an export can be cancelled while it waits or renders, and the queue limit 
   q.run("DELETE FROM studio_exports WHERE id LIKE 'filler-%' OR id IN (?,?)", square.id, reels.id);
 });
 
-test("all five platforms fit in the last five slots and a retry at capacity is idempotent", async () => {
+test("all six formats fit in the last six slots and a retry at capacity is idempotent", async () => {
   const key = "00000000-0000-4000-8000-00000000000c", name = "artifact-video-" + key;
   storeBytes(aBot.id, "uploads", "rush.mp4", mp4);
   saveProject(name, story("vertical") as never, { bot: aBot, user: alice });
   const version = (await call(alice, "POST", `/bots/${aBot.id}/video-studio`, { key })).json.version;
-  const platforms = ["tiktok", "reels", "shorts", "youtube", "square"];
+  const platforms = ["tiktok", "reels", "shorts", "youtube", "square", "portrait"];
   const post = () => call(alice, "POST", `/bots/${aBot.id}/studio-mp4-batch`, { name, version, platforms });
   const count = () => q.get<{ n: number }>("SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')", aBot.id)!.n;
   // A non-expired lease keeps these requests queued without starting the fake renderer.
-  for (let i = 0; i < 3; i++) q.run(`INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,state,expires)
+  for (let i = 0; i < 2; i++) q.run(`INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,state,expires)
     VALUES(?,?,?,?,1,0,0,'fr','fr','{}',?,?,?)`, "reserved-" + i, aBot.id, aBot.generation, "r" + i, Date.now(), i ? "queued" : "working", Date.now() + 60_000);
   try {
     const first = await post();

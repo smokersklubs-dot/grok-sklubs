@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { registerStudioCaptionTranslation } from "./studiocaptiontranslateroutes.js";
 import { studioCollection } from "./studiocollection.js";
 import { ownerId } from "./googlelogin.js";
 import { composeSchema, scoreStory, videoScore } from "./studioscore.js";
@@ -25,7 +26,7 @@ import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./stud
 import { validTrack } from "./studioreframe.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
-import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
+import { platformSpecs, validPlatform, validStudioAspect, studioAspects, type StudioPlatform } from "./studioplatforms.js";
 import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "./studiowords.js";
 import { validDucking, type StudioDucking } from "./studioducking.js";
 import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
@@ -142,7 +143,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
   const plan = legacyPlan(input.plan);
   if (
     !title ||
-    !["wide", "vertical", "square"].includes(input.aspect) ||
+    !validStudioAspect(input.aspect) ||
     scenes.reduce((v, s) => v + s.seconds, 0) > MAX_PROJECT_SECONDS ||
     (input.audio !== "" && !asset(input.audio, sound, /^(?:uploads|audio)\/[^/\\]+$/)) ||
     !Number.isFinite(input.offset) ||
@@ -287,6 +288,7 @@ export function storedStory(botId: string, path: string): StudioStory | null {
 }
 
 export function registerVideoStudio(api: Hono<any>) {
+  registerStudioCaptionTranslation(api, storedStory);
   api.route("/studio-collection", studioCollection(join(config.dataDir, "studio-collection"), (userId) => !!userId && userId === ownerId()));
   // Generate a preview only. Applying it is an ordinary undoable edit with versioned autosave.
   api.post("/bots/:id/video-studio/score", async c => {
@@ -423,7 +425,7 @@ export const videoRushTool: BuiltinTool = {
         title: { type: "string" },
         start_seconds: { type: "number", minimum: 0 },
         duration_seconds: { type: "number", minimum: 0.5, maximum: 300, description: "Defaults to up to 30 seconds from the selected start." },
-        aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
+        aspect: { type: "string", enum: [...studioAspects], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
         rough_cut: { type: "boolean", description: "Analyze this rush and offer individually selectable cuts and highlights in the Studio." },
         motion: studioMotionSchema,
@@ -449,7 +451,7 @@ export const videoStudioTool: BuiltinTool = {
       type: "object",
       properties: {
         title: { type: "string" },
-        aspect: { type: "string", enum: ["wide", "vertical", "square"] },
+        aspect: { type: "string", enum: [...studioAspects] },
         compose_music: composeSchema,
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,

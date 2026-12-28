@@ -99,6 +99,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   }
   async function create() {
     if (!title.trim() || !bot || pending.current) return;
+    if (subtitleRush && !singleRush) { setError(tr("studio.home.rushChoose")); return; }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -134,7 +135,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   if (stage === "home") return (
     <Modal title={tr("studio.videoStudio")} className="xfield-video-modal is-home" onClose={onClose} size="xl">
       <StudioHome
-        onStart={start => { if (start.aspect) setAspect(start.aspect); setStage("form"); }}
+        onStart={start => { if (start.aspect) setAspect(start.aspect); setSubtitleRush(!!start.rush); setError(""); setStage("form"); }}
         onOpen={project => open(project.botId, { token: project.token, title: project.title, botId: project.botId })} />
     </Modal>
   );
@@ -185,11 +186,12 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             <select className="input" value={aspect} onChange={(e) => setAspect(e.target.value as Story["aspect"])}>
               <option value="wide">{tr("studio.format.wide")}</option>
               <option value="vertical">{tr("studio.format.vertical")}</option>
+              <option value="portrait">{tr("studio.home.portrait")} (4:5)</option>
               <option value="square">{tr("studio.format.square")}</option>
             </select>
           </label>
         </div>
-        {!usingRush && <label>
+        {!subtitleRush && <label>
           {tr("studio.shotCaptions")}
           <textarea
             className="input"
@@ -207,12 +209,13 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             {tr("studio.imagesClips")}
             <input
               type="file"
-              multiple
-              accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov"
+              multiple={!subtitleRush}
+              accept={subtitleRush ? ".mp4,.webm,.mov" : ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov"}
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             />
+            {!!files.length && <small>{files.map(f => f.name).join(", ")}</small>}
           </label>
-          {!usingRush && <label>
+          {!subtitleRush && <label>
             {tr("studio.soundtrack")}
             <input
               type="file"
@@ -222,9 +225,10 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             />
           </label>}
         </div>
-        {singleRush && <label className="studio-rush-option"><input type="checkbox" checked={subtitleRush}
+        {(singleRush || subtitleRush) && <label className="studio-rush-option"><input type="checkbox" checked={subtitleRush}
           onChange={event => setSubtitleRush(event.target.checked)} /> {tr("studio.rushSubtitle")}</label>}
-        {!usingRush && <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
+        {subtitleRush && !singleRush && <p role="status">{tr("studio.home.rushChoose")}</p>}
+        {!subtitleRush && <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
           setLibraryAudio(path); setSong(null); if (songInput.current) songInput.current.value = "";
         }} />}
         <ErrorNote>{error}</ErrorNote>
@@ -242,7 +246,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             <button type="button" className="btn btn-small" onClick={rush.forget}>{tr("studio.job.close")}</button>
           </div>
         </div>}
-        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !bot} aria-disabled={!title.trim() ? true : undefined}
+        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !bot || (subtitleRush && !singleRush)} aria-disabled={!title.trim() ? true : undefined}
           onClick={event => { if (!title.trim()) { event.preventDefault(); setError(tr("studio.needTitle")); } }}>
           {busy ? progress || (tr("studio.preparing")) : tr("studio.openTimeline")}
         </button>

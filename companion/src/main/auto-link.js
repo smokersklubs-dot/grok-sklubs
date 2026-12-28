@@ -112,28 +112,38 @@ function createAutoLink(d) {
     if (pending && consentFor === origin && now() < consentUntil && originOf(d.relay.server()) === origin) return { ok: true, code: pending };
     asking = true;
     if (auto) autoAskedThisRun = true;
-    let yes = false;
     try {
-      yes = await d.confirm({ auto, relink: relink || st.elsewhere || d.relay.hasAuth(), host: new URL(origin).host });
-    } catch {
-      yes = false;
+      let yes = false;
+      try {
+        yes = await d.confirm({ auto, relink: relink || st.elsewhere || d.relay.hasAuth(), host: new URL(origin).host });
+      } catch {
+        yes = false;
+      }
+      if (!yes) {
+        noAt = now();
+        if (auto) d.prefs.setLaterAt(now());
+        d.log({ kind: 'autolink.later', auto });
+        return { ok: false, reason: 'later' };
+      }
+      // The window or local control state may have changed while native consent was pending.
+      // Never use consent for a different server, or widen access while another bot holds the computer.
+      consentUntil = 0;
+      if (d.appOrigin() !== origin) return { ok: false, reason: 'no_server' };
+      if (d.controlled()) return { ok: false, reason: 'busy' };
+      consentFor = origin;
+      consentUntil = now() + CONSENT_MS;
+      d.log({ kind: 'autolink.yes', auto });
+      d.relay.pairWith(origin);
+      const r = await d.relay.waitForCode(CODE_WAIT_MS);
+      if (d.appOrigin() !== origin || originOf(d.relay.server()) !== origin) { consentUntil = 0; return { ok: false, reason: 'no_server' }; }
+      if (d.controlled()) { consentUntil = 0; return { ok: false, reason: 'busy' }; }
+      if ('error' in r) { consentUntil = 0; return { ok: false, reason: r.error }; }
+      if (!PAIR_CODE_RE.test(r.code)) { consentUntil = 0; return { ok: false, reason: 'unreachable' }; }
+      return { ok: true, code: r.code };
     } finally {
+      // Serialize the entire pairing handshake, not merely the native dialog.
       asking = false;
     }
-    if (!yes) {
-      noAt = now();
-      if (auto) d.prefs.setLaterAt(now());
-      d.log({ kind: 'autolink.later', auto });
-      return { ok: false, reason: 'later' };
-    }
-    consentFor = origin;
-    consentUntil = now() + CONSENT_MS;
-    d.log({ kind: 'autolink.yes', auto });
-    d.relay.pairWith(origin);
-    const r = await d.relay.waitForCode(CODE_WAIT_MS);
-    if ('error' in r) { consentUntil = 0; return { ok: false, reason: r.error }; }
-    if (!PAIR_CODE_RE.test(r.code)) { consentUntil = 0; return { ok: false, reason: 'unreachable' }; }
-    return { ok: true, code: r.code };
   }
 
   return { status, link };

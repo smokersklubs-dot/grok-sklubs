@@ -11,7 +11,7 @@ let playwright;
 try { playwright = await import("playwright"); } catch { /* optional outside CI */ }
 const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
-async function open(t, query, device) {
+async function open(t, query, device, beforeNavigate) {
   const { createServer } = await import("vite");
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const server = await createServer({ root, logLevel: "error", server: { port: 0, strictPort: false } });
@@ -23,6 +23,7 @@ async function open(t, query, device) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  if (beforeNavigate) await beforeNavigate(page);
   await page.goto(`${base}?dev=gallery&embed=1&section=studio&lang=fr&${query}`);
   await page.locator(".studio-home").waitFor({ timeout: 30_000 });
   return { page, errors };
@@ -33,7 +34,7 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
   const names = () => page.locator(".studio-home-card .studio-home-name").allInnerTexts();
   await page.locator(".studio-home-card").first().waitFor();
   assert.deepEqual(await names(), ["Escapade d’été", "Balade sur la falaise", "La ville la nuit", "Lancement de l’appli", "Essai sans titre"]);
-  assert.equal(await page.locator(".studio-home-start").count(), 5);
+  assert.equal(await page.locator(".studio-home-start").count(), 6);
   // Styled with a mouse too, not only on a touch screen: the dark modal and the start cards laid out in a grid.
   assert.equal(await page.locator(".xfield-video-modal.is-home").evaluate(e => getComputedStyle(e).backgroundColor), "rgb(18, 17, 21)");
   assert.notEqual(await page.locator(".studio-home-start").first().evaluate(e => getComputedStyle(e).display), "inline");
@@ -54,7 +55,9 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
   const format = page.locator(".studio-form select").nth(1);
   await format.waitFor();
   assert.equal(await format.inputValue(), "square", "the chosen format is preselected");
-  assert.doesNotMatch(await page.locator(".studio-form").innerText(), /Indisponible|4:5/, "no notice for a format the studio does not make");
+  assert.doesNotMatch(await page.locator(".studio-form").innerText(), /Indisponible/);
+  await format.selectOption("portrait");
+  assert.equal(await format.inputValue(), "portrait");
   await page.getByRole("button", { name: "Tous les montages" }).click();
   await page.locator(".studio-home").waitFor();
   assert.deepEqual(errors, []);
@@ -67,7 +70,7 @@ test("home without any edit, on a phone: a clear empty state, nothing wider than
   await page.waitForTimeout(500);
   // The pictures are there: the empty state's and one per « Commencer » card, each loaded (not a broken image).
   const pictures = await page.locator(".studio-home-empty img, .studio-home-art").evaluateAll(imgs => imgs.map(i => i.complete && i.naturalWidth > 0));
-  assert.deepEqual(pictures, [true, true, true, true, true, true]);
+  assert.deepEqual(pictures, [true, true, true, true, true, true, true]);
   const report = await page.evaluate(() => ({
     over: document.documentElement.scrollWidth - innerWidth,
     small: [...document.querySelectorAll(".studio-home button, .studio-home-search")]
@@ -75,5 +78,66 @@ test("home without any edit, on a phone: a clear empty state, nothing wider than
   }));
   assert.ok(report.over <= 1, "the page is wider than the screen by " + report.over + " px");
   assert.equal(report.small, 0, "every button of the home is at least 44 px high");
+  assert.deepEqual(errors, []);
+});
+
+// The dedicated entries must preserve intent, not merely open the generic form.
+test("portrait starts directly in 4:5", { skip, timeout: 120_000 }, async t => {
+  const { page, errors } = await open(t, "home=1");
+  const tile = page.locator(".studio-home-start", { hasText: "4:5" });
+  assert.equal(await tile.count(), 1, "portrait must be discoverable from the start screen");
+  await tile.click();
+  const format = page.locator(".studio-form select").nth(1); await format.waitFor();
+  assert.equal(await format.inputValue(), "portrait");
+  assert.deepEqual(errors, []);
+});
+
+test("from a video opts into the actual subtitle flow without another click", { skip, timeout: 120_000 }, async t => {
+  const { page, errors } = await open(t, "home=1");
+  await page.locator(".studio-home-start", { hasText: "Depuis une vidéo" }).click();
+  const input = page.locator('.studio-form input[type="file"]').first();
+  await input.setInputFiles({ name: "fixture.mp4", mimeType: "video/mp4", buffer: Buffer.from("fixture only, never uploaded") });
+  const checkbox = page.getByRole("checkbox", { name: /Sous-titrer et dérusher/ });
+  assert.equal(await checkbox.isChecked(), true, "choosing subtitles must not silently disable the requested workflow");
+  await page.getByRole("button", { name: "Tous les montages" }).click(); await page.locator(".studio-home").waitFor();
+  await page.locator(".studio-home-start", { hasText: "Vidéo vide" }).click();
+  assert.equal(await checkbox.isChecked(), false, "a different creation path must not retain an old automatic-transcription intent");
+  assert.deepEqual(errors, []);
+});
+
+
+test("video cards show a paused source frame and recover cleanly from missing media", { skip, timeout: 120_000 }, async t => {
+  const { page, errors } = await open(t, "home=video");
+  const good = page.locator(".studio-home-card", { hasText: "Video fixture" });
+  await good.scrollIntoViewIfNeeded();
+  const video = good.locator("video");
+  await video.waitFor();
+  await video.evaluate(v => new Promise((resolve, reject) => {
+    if (v.readyState >= 2) return resolve();
+    v.addEventListener("loadeddata", resolve, { once: true });
+    setTimeout(() => reject(new Error("No video frame decoded")), 15000);
+  }));
+  assert.equal(await video.evaluate(v => v.paused && v.videoWidth > 0), true);
+  const bad = page.locator(".studio-home-card", { hasText: "Broken fixture" });
+  await bad.scrollIntoViewIfNeeded();
+  await bad.locator("video").waitFor({ state: "detached" });
+  assert.equal(await bad.locator(".studio-home-none").isVisible(), true);
+  assert.deepEqual(errors, []);
+});
+
+// A cold English browser previously rendered the French fixture before its dictionary loaded.
+test("home language is French from the first visible frame, even when its dictionary is slow", { skip, timeout: 120_000 }, async t => {
+  const { page, errors } = await open(t, "home=1", { viewport: { width: 1440, height: 900 }, locale: "en-US" }, async p => {
+    await p.addInitScript(() => {
+      const capture = () => {
+        const heading = document.querySelector("#studio-home-start");
+        if (heading && !window.__firstStudioHeading) window.__firstStudioHeading = heading.textContent;
+      };
+      new MutationObserver(capture).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await p.route("**/src/i18n/fr.ts*", async route => { await new Promise(resolve => setTimeout(resolve, 1800)); await route.continue(); });
+  });
+  assert.equal(await page.evaluate(() => window.__firstStudioHeading), "Commencer");
+  assert.equal(await page.locator("html").getAttribute("lang"), "fr");
   assert.deepEqual(errors, []);
 });

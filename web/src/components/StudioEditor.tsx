@@ -25,6 +25,7 @@ import { sourceSeconds, StudioClips } from "./StudioClips";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "../../../server/src/studioclips";
 import { validCaptions } from "../../../server/src/studiocaptions";
 import { StudioSubtitles } from "./StudioSubtitles";
+import { StudioCaptionTranslation } from "./StudioCaptionTranslation";
 import { StudioMotionEditor } from "./StudioMotionEditor";
 import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
@@ -428,7 +429,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const textPane = <div className="studio-panel">
       <StudioSubtitles story={model} onSeek={previewAt}
         onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
-        onEdit={editable && !busy ? captions => update({ ...model, captions }, "captions") : undefined} />
+        onEdit={editable && !busy ? captions => { const {words: _words, wordStyle: _wordStyle, ...rest} = model; update({...rest, captions}, "captions"); } : undefined} />
+      {editable && mp4 && !!model.captions?.length && <StudioCaptionTranslation bot={bot} project={name.slice("artifact-video-".length)} version={savedVersion} dirty={dirty || busy} captions={model.captions} duration={total} onApply={captions => { const {words: _words, wordStyle: _wordStyle, ...rest} = model; update({...rest, captions}, "caption-translation"); }} />}
       <StudioWordCaptions story={model} time={time} editable={editable && !busy} onSeek={previewAt} onChange={(next, tag) => update(next, tag)} />
       {mp4 && <StudioMotionEditor motion={model.motion} length={total} time={time} onSeek={previewAt}
         onEdit={editable && !busy ? motion => update(motion ? { ...model, motion } : (({ motion: _m, ...rest }) => rest)(model), "motion") : undefined} />}

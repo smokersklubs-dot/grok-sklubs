@@ -1,5 +1,5 @@
 import { clipLength, sourceAt, type StudioClip, type StudioMarker } from "../../../server/src/studioclips.ts";
-import { platformSpecs, validPlatform, type StudioPlatform } from "../../../server/src/studioplatforms.ts";
+import { platformSpecs, validPlatform, validStudioAspect, type StudioAspect, type StudioPlatform } from "../../../server/src/studioplatforms.ts";
 import { validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "../../../server/src/studiowords.ts";
 import { validDucking, type StudioDucking } from "../../../server/src/studioducking.ts";
 import { validBrand, validLayers, type StudioBrand, type StudioLayer } from "../../../server/src/studiolayers.ts";
@@ -70,7 +70,7 @@ export interface Story {
   pace?: StudioPace;
   title: string;
   scenes: Scene[];
-  aspect: "wide" | "vertical" | "square";
+  aspect: StudioAspect;
   audio: string;
   offset: number;
   muted: boolean;
@@ -111,7 +111,7 @@ export function validStory(s: Story): boolean {
   return (
     !!s &&
     typeof s.title === "string" &&
-    ["wide", "vertical", "square"].includes(s.aspect) &&
+    validStudioAspect(s.aspect) &&
     Array.isArray(s.scenes) &&
     s.scenes.length > 0 &&
     s.scenes.length <= 60 &&

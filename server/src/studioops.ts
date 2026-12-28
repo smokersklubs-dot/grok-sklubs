@@ -55,7 +55,7 @@ const shotStart = (s: StudioStory, index: number) => s.scenes.slice(0, index).re
 const layerSettable = new Set(["name", "start", "length", "off", "x", "y", "w", "h", "ax", "ay", "scale", "rotation", "opacity", "blend", "mask", "maskInvert",
   "text", "font", "weight", "size", "color", "align", "upper", "reveal", "progress", "count", "shape", "sides", "radius", "fill", "stroke", "strokeWidth",
   "trim", "points", "bg", "speed", "seed", "pulse"]);
-const clipSettable = new Set(["name", "start", "inPoint", "outPoint", "x", "y", "scale", "opacity", "volume", "levels", "fit", "crop", "shape", "blend", "flipX", "flipY", "rotation", "chroma", "off", "speed", "pitch"]);
+const clipSettable = new Set(["name", "start", "inPoint", "outPoint", "x", "y", "scale", "opacity", "volume", "balance", "levels", "fit", "crop", "shape", "blend", "flipX", "flipY", "rotation", "chroma", "off", "speed", "pitch"]);
 const shotSettable = new Set(["text", "seconds", "style", "media", "transition", "camera", "textStyle", "focus", "mediaIn"]);
 
 function setFields(target: Record<string, unknown>, set: unknown, allowed: Set<string>, what: string) {
@@ -513,7 +513,7 @@ export function describeStory(s: StudioStory, version: number) {
     shots,
     clips: (s.clips ?? []).map(c => ({ id: c.id, kind: c.kind, path: c.path, start: r3(c.start), end: r3(c.start + clipLength(c)), ...(c.speed ? { speed: c.speed } : {}),
       ...(c.kind === "visual" ? { x: c.x, y: c.y, scale: c.scale, opacity: c.opacity, shape: c.shape, blend: c.blend, flipX: c.flipX, flipY: c.flipY,
-        rotation: c.rotation, crop: c.crop, chroma: c.chroma, keys: c.keys?.length, effects: c.effects?.map(e => e.id) } : { volume: c.volume, levels: c.levels }) })),
+        rotation: c.rotation, crop: c.crop, chroma: c.chroma, keys: c.keys?.length, effects: c.effects?.map(e => e.id) } : { volume: c.volume, balance: c.balance, levels: c.levels }) })),
     layers: (s.layers ?? []).map(l => ({ id: l.id, kind: l.kind, parent: l.parent, start: r3(absoluteStart(s, l)), end: r3(absoluteStart(s, l) + l.length),
       ...(l.text ? { text: l.text } : {}), ...(l.preset ? { preset: l.preset.id } : {}), ...(l.shape ? { shape: l.shape } : {}), ...(l.bg ? { bg: l.bg } : {}),
       ...(l.keys ? { keys: l.keys.length } : {}), ...(l.effects ? { effects: l.effects.map(e => e.id) } : {}), ...(l.off ? { off: true } : {}) })),
