@@ -134,7 +134,8 @@ export function mountGallery(root: HTMLElement): void {
   useStore.setState({ bots: { [GALLERY_BOT_ID]: fakeBot({ lang: current.lang, long: false }) } });
   // « Annonces »: what a reader sees on Today and in the band, from the fixtures.
   useAnnouncements.setState({ state: announcementsState(current, current.empty) });
-  createRoot(root).render(<Gallery />);
+  // Dictionaries are lazy-loaded, including French and English. Mount after the requested locale is ready.
+  void setLocale(UI_LANG ?? current.lang).then(() => createRoot(root).render(<Gallery />));
 }
 
 function Gallery() {

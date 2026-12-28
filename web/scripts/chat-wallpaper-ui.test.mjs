@@ -10,6 +10,16 @@ import { browserWhy, mustRun } from "./require-env.mjs";
 const playwright = await import("playwright").catch(() => null);
 const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
+// Simple mode intentionally moves Appearance into the accessible conversation menu.
+async function openWallpaper(page) {
+  const direct = page.locator(".main.chat .chat-wallpaper-btn");
+  if (await direct.isVisible()) await direct.click();
+  else {
+    await page.locator(".main.chat .bot-pill").click();
+    await page.getByRole("menuitem", { name: "Apparence du chat" }).click();
+  }
+}
+
 async function open(t, device) {
   const { createServer } = await import("vite");
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,15 +29,15 @@ async function open(t, device) {
   t.after(async () => { await browser.close(); await server.close(); });
   const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
   const page = await (await browser.newContext({ ...(device ?? { viewport: { width: 1440, height: 900 } }), locale: "fr-FR" })).newPage();
+  // Keep the desktop full-mode scenario; the phone exercises the default Simple mode menu.
+  if (!device) await page.addInitScript(() => localStorage.setItem("sklubot.simpleMode", "0"));
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(`${base}?dev=gallery&embed=1&section=chat&test=1&lang=fr`, { waitUntil: "networkidle" });
   await page.locator(".main.chat .chat-head").waitFor({ timeout: 30_000 });
   const button = page.locator(".main.chat .chat-wallpaper-btn");
-  await button.waitFor({ timeout: 15_000 }).catch(async () => {
-    const seen = await page.evaluate(() => ({ head: document.querySelector(".main.chat .chat-head")?.innerHTML.slice(0, 600) }));
-    throw new Error(`no backdrop button in the conversation header: ${JSON.stringify({ errors, ...seen })}`);
-  });
+  await button.waitFor({ state: device ? "attached" : "visible", timeout: 15_000 });
+  if (device) assert.equal(await button.isVisible(), false, "simple mode moves the action to the conversation menu");
   return { page, errors };
 }
 // Waits for the conversation to be (or stop being) immersive, then returns 1 or 0.
@@ -39,14 +49,14 @@ const immersive = async (page, want) => {
 test("desktop: live preview, cancel, then apply makes the conversation immersive", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t);
   assert.equal(await immersive(page), 0, "no backdrop at first");
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-tile").nth(3).click();
   assert.equal(await immersive(page, 1), 1, "the picked backdrop shows live behind the dialog");
   assert.equal(await page.locator(".wallpaper-tile").nth(3).getAttribute("aria-checked"), "true");
   await page.locator(".wallpaper-actions .btn").first().click(); // Cancel
   assert.equal(await immersive(page, 0), 0, "Cancel puts the conversation back as it was");
 
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-tile").nth(3).click();
   await page.locator(".wallpaper-segment button").nth(1).click(); // animated
   await page.locator(".wallpaper-actions .btn-primary").click();
@@ -62,7 +72,7 @@ test("desktop: live preview, cancel, then apply makes the conversation immersive
   assert.equal(await page.locator(".main.chat .chat-wallpaper-btn").getAttribute("class").then(c => /is-active/.test(c)), true, "the header button shows the backdrop is on");
 
   // « Aucun » turns it off again.
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-tile").nth(0).click();
   await page.locator(".wallpaper-actions .btn-primary").click();
   assert.equal(await immersive(page, 0), 0);
@@ -71,7 +81,7 @@ test("desktop: live preview, cancel, then apply makes the conversation immersive
 
 test("phone: the picker is a bottom sheet with 44 px controls", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t, playwright.devices["iPhone 13"]);
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-tile").nth(1).click();
   const sheet = await page.locator(".xfield-wallpaper-modal").boundingBox();
   const viewport = page.viewportSize();
