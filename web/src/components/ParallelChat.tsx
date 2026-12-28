@@ -9,6 +9,7 @@ import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { ActivityLine, buildItems, RowItems } from "./Transcript";
+import { useSimpleMode } from "../lib/simplemode"; import { groupBotStatus } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré
 import { IconButton } from "./ui";
 import { MAX_MESSAGE_CHARS, messageLength } from "../../../server/src/clientshared/messagelimit"; // the one message limit, same as the server's
 
@@ -40,7 +41,9 @@ export function ParallelChat({ id, botId, seq }: { id: string; botId: string; se
   const head = useMemo(() => (parent ? buildItems([parent], false) : []), [parent, t]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const items = useMemo(() => (seq === null ? [] : buildItems(rows, running, seq)), [rows, running, seq, t]);
-  const showActivity = live.thread === seq && (live.running || !!live.awaiting);
+  const simple = useSimpleMode((s) => s.simple);
+  const liveStatus = useMemo(() => (simple ? groupBotStatus(replies).liveSeq : null), [simple, replies]); // statut épuré : pas de doublon avec la ligne ouverte
+  const showActivity = live.thread === seq && liveStatus === null && (live.running || !!live.awaiting);
   useLayoutEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, [items.length, showActivity, replies.length]);
   if (!bot) return null;
   const side = useSideChat.getState();

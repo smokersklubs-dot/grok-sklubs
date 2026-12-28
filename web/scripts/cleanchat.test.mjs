@@ -93,9 +93,9 @@ test("câblage : le CSS épuré est chargé toujours et gagne sur le tactile per
   assert.match(css, /\.is-actions-open \.msg-actions/, "appui long révèle les actions");
   assert.match(css, /\.work-context:not\(\[data-attention\]\)/, "WorkContext seulement en cas de problème");
   assert.match(css, /\.composer-gauge:not\(\[data-level="high"\]\)/, "jauge seulement ≥ 80 %");
-  const transcript = readFileSync(new URL("../src/components/Transcript.tsx", import.meta.url), "utf8");
-  assert.match(transcript, /noticeFolds\(body\.tone, action\)/);
-  assert.match(transcript, /eventFolds\(body\.event\)/);
+  const alertRows = readFileSync(new URL("../src/components/AlertRows.tsx", import.meta.url), "utf8");
+  assert.match(alertRows, /noticeFolds\(body\.tone, action\)/);
+  assert.match(alertRows, /eventFolds\(body\.event\)/);
   const cards = readFileSync(new URL("../src/components/Cards.tsx", import.meta.url), "utf8");
   assert.match(cards, /cardFolds\(card\)/);
 });
