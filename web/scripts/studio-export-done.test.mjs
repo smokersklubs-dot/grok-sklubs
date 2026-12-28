@@ -27,6 +27,7 @@ test("finished export: play it in the app, download stays offered", { skip, time
   await page.locator(".studio-timeline-content [data-seg]").first().waitFor({ timeout: 30_000 });
   const play = page.locator('[data-action="play-export"]');
   await play.waitFor({ timeout: 15_000 });
+  await page.getByRole("button",{name:/Lire l'export/}).waitFor({timeout:15_000}); // wait for the real French dictionary, not the initial fallback
   assert.match(await play.innerText(), /Lire l'export/);
   const box = await play.boundingBox();
   assert.ok(box.height >= 43.5, "the play button is a 44 px target: " + box.height);

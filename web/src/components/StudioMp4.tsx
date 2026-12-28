@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { t as tr } from "../i18n";
+import { useT } from "../i18n";
 import { api, errText } from "../api";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
@@ -55,6 +55,7 @@ export function StudioMp4({
   dialogOpen?: boolean;
   onDialog?: (open: boolean) => void;
 }) {
+  const tr=useT();
   const [ownDialog, setOwnDialog] = useState(false);
   const dialog = dialogOpen ?? ownDialog, setDialog = onDialog ?? setOwnDialog;
   const [pending, setPending] = useState(0);
