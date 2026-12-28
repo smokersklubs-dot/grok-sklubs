@@ -2,6 +2,7 @@
  * original SHA-256-verified ZIP. No R2 write, public access, or request-driven full verification. */
 import { createHash } from 'node:crypto';
 import { constants, openSync, fstatSync, closeSync, readFileSync } from 'node:fs';
+import { boundedArchiveBody,fetchArchiveRange,type R2ReadScope } from './companions-r2-transport.js';
 import type { RangeRead } from './companions-r2.js';
 import { COMPANION_ARCHIVE_SIZES } from './companion-archive-sizes.js';
 
@@ -9,7 +10,7 @@ export const FLAT_BLOCK_BYTES=4*1024*1024;
 const MAX_PROOF_BYTES=512*1024;
 const HEX=/^[a-f0-9]{64}$/;
 const KEY=/^originals\/fin03\/sha256\/([a-f0-9]{64})\/(\d+-fin03-original-[a-z0-9-]+\.zip)$/;
-type Scope={account:string;bucket:string;token:string};
+type Scope=R2ReadScope;
 export type FlatArchiveProof={canonicalKey:string;flatKey:string;sha256:string;bytes:number;blocks:string[]};
 const digest=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex');
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -31,11 +32,6 @@ export function loadFlatProof(file:string,scope:Pick<Scope,'account'|'bucket'>):
  let fd:number|undefined;
  try{fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW);const info=fstatSync(fd);if(!info.isFile()||info.size>MAX_PROOF_BYTES||(info.mode&0o077)!==0)return new Map();return parseFlatProof(JSON.parse(readFileSync(fd,'utf8')),scope);}catch{return new Map();}finally{if(fd!==undefined)closeSync(fd);}
 }
-async function boundedBody(res:Response,length:number):Promise<Buffer|null>{
- const reader=res.body?.getReader();if(!reader)return null;
- const chunks:Buffer[]=[];let total=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length){await reader.cancel();return null;}chunks.push(Buffer.from(value));}return total===length?Buffer.concat(chunks,total):null;}catch{return null;}finally{reader.releaseLock();}
-}
 /** Verified flat ranges are served only from exact authenticated block bytes. A remotely
  * changed object, incorrect Range, or missing proof cannot produce a WebP. No ETag trust. */
 export function verifiedFlatRangeFetcher(scope:Scope,proofs:ReadonlyMap<string,FlatArchiveProof>,fetchImpl:typeof fetch=fetch){
@@ -47,10 +43,10 @@ export function verifiedFlatRangeFetcher(scope:Scope,proofs:ReadonlyMap<string,F
   const task=lane.then(async()=>{
    const start=i*FLAT_BLOCK_BYTES,end=Math.min(p.bytes,start+FLAT_BLOCK_BYTES)-1;
    try{
-    const res=await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${scope.account}/r2/buckets/${scope.bucket}/objects/${p.flatKey}`,{headers:{Authorization:`Bearer ${scope.token}`,Range:`bytes=${start}-${end}`},signal:AbortSignal.timeout(20_000),redirect:'error'});
+    const res=await fetchArchiveRange(scope,p.flatKey,`bytes=${start}-${end}`,fetchImpl,20_000,true);if(!res)return null;
     // Refuse the full-object response: do not download 200 MB per animation request.
     if(res.status!==206||res.headers.get('content-range')!==`bytes ${start}-${end}/${p.bytes}`){await res.body?.cancel();return null;}
-    const bytes=await boundedBody(res,end-start+1);if(!bytes||digest(bytes)!==p.blocks[i])return null;
+    const bytes=await boundedArchiveBody(res,end-start+1,end-start+1);if(!bytes||digest(bytes)!==p.blocks[i])return null;
     cache.set(id,bytes);while(cache.size>8)cache.delete(cache.keys().next().value!);return bytes;
    }catch{return null;}
   });

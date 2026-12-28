@@ -9,7 +9,7 @@
  * archives and are cached for one day then revalidated by ETag. Errors and 404 are never cacheable.
  * Anything unavailable answers 404 and the clients fall back to the still portrait
  * (`companion.tsx` / mobile `Character.tsx` onError). The R2 fallback is off unless
- * CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN are set (config.ts).
+ * dedicated S3 read-only credentials or authorized legacy REST credentials are set.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -17,6 +17,7 @@ import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { config, ROOT } from "./config.js";
+import { boundedArchiveBody, companionReadScope, fetchArchiveRange, r2ReadsEnabled, type R2ReadScope } from "./companions-r2-transport.js";
 import { loadFlatProof, verifiedFlatRangeFetcher, type FlatArchiveProof } from "./companions-r2-flat-proof.js";
 import { COMPANION_ARCHIVE_KEYS } from "./companionArchives.js";
 import { isCompanionId } from "./companions.js";
@@ -29,10 +30,7 @@ export interface RangeRead {
   total: number;
 }
 
-export interface CompanionAnimDeps {
-  bucket: string;
-  account: string;
-  token: string;
+export interface CompanionAnimDeps extends R2ReadScope {
   /** Roots holding `companions/anim/<px>/<file>` (the web build first, then web/public in dev). */
   localRoots: readonly string[];
   /** Overrides the ranged R2 read (tests); `range` is an HTTP Range value (`bytes=a-b` or `bytes=-n`). */
@@ -140,26 +138,30 @@ const isWebp = (b: Buffer): boolean => b.length >= 12 && b.toString("ascii", 0, 
  * ignores Range (200, whole object), the last such archive is kept so the next reads do not download it again.
  */
 export function r2RangeFetcher(
-  deps: Pick<CompanionAnimDeps, "account" | "bucket" | "token">,
+  deps: R2ReadScope,
   fetchImpl: typeof fetch = fetch,
 ): (key: string, range: string) => Promise<RangeRead | null> {
   let whole: { key: string; bytes: Buffer } | null = null;
   return async (key, range) => {
+    if (!r2ReadsEnabled(deps)) return null;
     if (whole?.key === key) return { bytes: whole.bytes, start: 0, total: whole.bytes.length };
     try {
-      const res = await fetchImpl(
-        `https://api.cloudflare.com/client/v4/accounts/${deps.account}/r2/buckets/${deps.bucket}/objects/${key}`,
-        { headers: { Authorization: `Bearer ${deps.token}`, Range: range }, signal: AbortSignal.timeout(12_000), redirect: "error" },
-      );
+      const res = await fetchArchiveRange(deps,key,range,fetchImpl,12_000);
+      if (!res) return null;
       if (res.status === 206) {
         const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("content-range") ?? "");
-        if (!m) return null;
-        const bytes = Buffer.from(await res.arrayBuffer());
-        return bytes.length === Number(m[2]) - Number(m[1]) + 1 ? { bytes, start: Number(m[1]), total: Number(m[3]) } : null;
+        const start=Number(m?.[1]),end=Number(m?.[2]),total=Number(m?.[3]);
+        const span=/^bytes=(\d+)-(\d+)$/.exec(range),suffix=/^bytes=-(\d+)$/.exec(range);
+        if (!m || ![start,end,total].every(Number.isSafeInteger) || start<0 || end<start || end>=total ||
+            end-start+1>MAX_ENTRY_BYTES || (span&&(start!==Number(span[1])||end!==Math.min(total-1,Number(span[2])))) ||
+            (suffix&&(start!==Math.max(0,total-Number(suffix[1]))||end!==total-1))) { await res.body?.cancel(); return null; }
+        const bytes=await boundedArchiveBody(res,end-start+1,end-start+1);
+        return bytes ? {bytes,start,total}:null;
       }
-      if (!res.ok) return null;
-      const bytes = Buffer.from(await res.arrayBuffer());
-      if (bytes.length === 0 || bytes.length > 1024 * 1024 * 1024) return null;
+      // S3 supports ranges; never buffer an ignored-range full archive in new mode.
+      if (res.status!==200 || deps.s3) { await res.body?.cancel(); return null; }
+      const bytes=await boundedArchiveBody(res,1024*1024*1024);
+      if(!bytes)return null;
       whole = { key, bytes };
       return { bytes, start: 0, total: bytes.length };
     } catch {
@@ -194,7 +196,7 @@ function companionMedia(deps: CompanionAnimDeps) {
   const flatRange = verifiedFlatRangeFetcher(deps,flatProofs,deps.fetchImpl);
   const fetchRange = (key:string,range:string)=>flatProofs.has(key) ? flatRange(key,range) : canonicalRange(key,range);
   const archiveKeys = deps.archiveKeys ?? COMPANION_ARCHIVE_KEYS;
-  const enabled = Boolean(deps.account && deps.token);
+  const enabled = r2ReadsEnabled(deps);
   const maxDirectories = Math.max(1, deps.maxDirectories ?? 48);
   const maxEntryBytes = Math.max(0, deps.maxEntryCacheBytes ?? 64 * 1024 * 1024);
   const directories = new Map<string, Promise<Map<string, ZipEntry> | null>>();
@@ -396,11 +398,10 @@ export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
 }
 
 function defaultDeps(): CompanionAnimDeps {
+  const scope=companionReadScope(process.env,{bucket:config.companionsR2Bucket,account:config.cloudflareAccountId,token:config.cloudflareApiToken});
   return {
-    bucket: config.companionsR2Bucket,
-    account: config.cloudflareAccountId,
-    token: config.cloudflareApiToken,
-    flatProofs: loadFlatProof(config.companionsR2FlatProofFile,{account:config.cloudflareAccountId,bucket:config.companionsR2Bucket}),
+    ...scope,
+    flatProofs: loadFlatProof(config.companionsR2FlatProofFile,scope),
     localRoots: [config.webDist, path.join(ROOT, "web", "public")],
   };
 }
