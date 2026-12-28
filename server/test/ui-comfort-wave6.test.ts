@@ -25,8 +25,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
-const a = await call("a", "POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password-1", locale: "fr" });
-await call("b", "POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password-1", locale: "fr" });
+const a = await call("a", "POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password-123", locale: "fr" });
+await call("b", "POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password-123", locale: "fr" });
 assert.equal(a.status, 200, JSON.stringify(a.json));
 
 test("stop causes: one chip per bot that stopped, gone once it answers; never another account's bots", async () => {

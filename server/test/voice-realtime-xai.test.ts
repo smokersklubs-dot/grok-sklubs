@@ -75,8 +75,8 @@ test("xAI events: response.audio.delta plays, function call delegated once acros
 });
 
 test("internal engine: operator XAI key enables Grok Voice for the server owner only", () => {
-  const owner = users.create("owner@local.test", "Owner", hashPassword("password123"), "fr");
-  const other = users.create("other@local.test", "Other", hashPassword("password123"), "fr");
+  const owner = users.create("owner@local.test", "Owner", hashPassword("mot-de-passe-test"), "fr");
+  const other = users.create("other@local.test", "Other", hashPassword("mot-de-passe-test"), "fr");
   assert.equal(realtimeStatus(owner.id).available, false, "off before the operator switches it on");
   process.env.XAI_API_KEY = "xai-fake-operator-key";
   process.env.SKLUBOT_REALTIME_INTERNAL = "1";

@@ -86,7 +86,7 @@ const say = (id: string, text: string) => call("POST", `/bots/${id}/messages`, {
 const fresh = async (name: string, extra: Record<string, unknown> = {}): Promise<Bot> => (await call("POST", "/bots", { name, ...extra })).json.bot;
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "guards@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "guards@example.com", password: "password-123", locale: "fr" });
 });
 
 // ── L21 : une promesse n'est pas un travail fait ──────────────────────────────

@@ -152,7 +152,7 @@ await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
 const PORT = (http.address() as { port: number }).port;
 after(() => { http.closeAllConnections(); http.close(); fake.close(); });
 
-const u = users.create("rt@example.com", "Rita", hashPassword("password123"), "fr");
+const u = users.create("rt@example.com", "Rita", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(u.id).token}`;
 async function call(method: string, url: string, body?: unknown) {
   const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie }, body: body === undefined ? undefined : JSON.stringify(body) });

@@ -53,7 +53,7 @@ const { sttFor, ttsFor, voiceSettings, sttCost } = await import("../src/voice/pr
 const { elevenTtsBody, clearElevenVoiceCache } = await import("../src/voice/elevenlabs.js");
 const { wavDurationMs } = await import("../src/voice/vad.js");
 
-const u = users.create("ana@example.com", "Ana", hashPassword("password123"), "fr");
+const u = users.create("ana@example.com", "Ana", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(u.id).token}`;
 async function call(method: string, url: string, body?: unknown) {
   const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie }, body: body === undefined ? undefined : JSON.stringify(body) });

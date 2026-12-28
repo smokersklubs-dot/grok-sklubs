@@ -44,7 +44,7 @@ const { wavOf } = await import("../src/voice/vad.js");
 const { MAX_CALLS } = await import("../src/voice/callslots.js");
 
 const wav = (tenths: number) => wavOf(new Int16Array(1600 * tenths));
-const account = (n: number) => users.create(`v${n}@example.invalid`, `V${n}`, hashPassword("password123"), "fr").id;
+const account = (n: number) => users.create(`v${n}@example.invalid`, `V${n}`, hashPassword("mot-de-passe-test"), "fr").id;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const reset = (ms: number) => { received = []; most = 0; decodeMs = ms; };
 const a = account(1), b = account(2);

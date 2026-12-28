@@ -4,6 +4,9 @@
 .app-settings-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 20px var(--gutter) 4px; }
 .app-settings .app-settings-content > h2:first-of-type { font-size: 24px; line-height: 30px; }
 .app-settings-title { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.app-settings-title h1 { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* The « Préférences » badge (its OwnerOverview.css style is not loaded on this page: it stuck to the title, « RéglagesPréférences » — hard tests 2/3). */
+.app-settings-title .owner-badge { display: inline-flex; align-items: center; padding: 3px 11px; border-radius: var(--r-pill, 999px); background: var(--highlight-soft); color: var(--highlight); font: 650 12px var(--font); letter-spacing: 0; }
 .app-settings-title h1 { margin: 0; font-family: var(--font-display); font-size: 32px; line-height: 36px; font-weight: 750; letter-spacing: var(--tracking-tight); }
 .app-settings-head .settings-filter { width: min(280px, 100%); min-height: 44px; border-radius: var(--r-pill); padding-inline: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
 .app-settings-head .back { align-self: center; }

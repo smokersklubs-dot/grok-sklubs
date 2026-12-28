@@ -84,7 +84,7 @@ let userId = "";
 after(() => { setEngineHost(null); });
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "w10@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "w10@example.com", password: "password-123", locale: "fr" })).status, 200);
   bot = (await call("POST", "/bots", { name: "Dix" })).json.bot;
   userId = bots.byId(bot.id)!.userId;
 });

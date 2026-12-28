@@ -138,9 +138,9 @@ await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
 const PORT = (http.address() as { port: number }).port;
 after(() => { for (const c of clients) c.terminate(); for (const s of upgraded) s.destroy(); for (const s of [http, fish, kokoro]) { s.closeAllConnections(); s.close(); } });
 
-const u = users.create("lea@example.com", "Léa", hashPassword("password123"), "fr");
+const u = users.create("lea@example.com", "Léa", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(u.id).token}`;
-const other = users.create("max@example.com", "Max", hashPassword("password123"), "en");
+const other = users.create("max@example.com", "Max", hashPassword("mot-de-passe-test"), "en");
 const otherCookie = `${SESSION_COOKIE}=${createSession(other.id).token}`;
 async function call(method: string, url: string, body?: unknown, as = cookie) {
   const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: as }, body: body === undefined || method === "GET" ? undefined : JSON.stringify(body) });

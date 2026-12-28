@@ -7,6 +7,7 @@ import { Icon, type IconName } from "./Icon";
 import { GithubIssues } from "./GithubIssues";
 import { Modal } from "./ui";
 import { RepositoryPicker } from "./RepositoryPicker"; import { fileMention, useBotFiles } from "./ComposerSlash";
+import { newUuid } from "../lib/uuid";
 
 interface Choice { id: string; label: string; detail: string; icon: IconName; pick: () => void }
 type Range = { start: number; end: number };
@@ -54,7 +55,7 @@ export function useComposerMentions(bot: Bot, draft: string, area: RefObject<HTM
       else { dismiss(true); openModal({ kind: "connectors", catalogId: "voicestudio" }); }
     } });
     choices.push({ id: "browser", label: t("workspace.web"), detail: t("mention.plugin"), icon: "globe", pick: () => {
-      replace(range, ""); showArtifact({ kind: "web", token: crypto.randomUUID(), botId: bot.id, title: t("workspace.web") });
+      replace(range, ""); showArtifact({ kind: "web", token: newUuid(), botId: bot.id, title: t("workspace.web") });
     } });
     choices.push({ id: "studio", label: t("studio.create"), detail: t("mention.plugin"), icon: "play", pick: () => {
       setDraft(bot.id, replaceMention(draft, range, "").text); dismiss(true); openModal({ kind: "videoStudio" });

@@ -44,9 +44,9 @@ Ils nous font confiance : Maison Albert, Brûlerie Dupont. Fabriqué en France d
 Emballage 100 % recyclable. Ce produit est certifié ISO 9001. Livré en 48 h. #cafe`;
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "facts@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "facts@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("facts@example.com")!.id;
-  assert.equal((await call("POST", "/auth/signup", { email: "facts-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "facts-other@example.com", password: "password-123", locale: "fr" }, other)).status, 200);
   otherId = users.byEmail("facts-other@example.com")!.id;
 });
 

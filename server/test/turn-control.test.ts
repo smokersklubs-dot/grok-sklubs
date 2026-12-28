@@ -97,7 +97,7 @@ const notices = async (id: string) => (await rowsOf(id)).filter((r) => r.body.ki
 
 let bot: Bot;
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "turnctl@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "turnctl@example.com", password: "password-123", locale: "en" });
   bot = (await call("POST", "/bots", { name: "Worker" })).json.bot;
 });
 

@@ -31,7 +31,7 @@ const { users } = await import("../src/store.js");
 const { hashPassword } = await import("../src/auth.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("wf-flow@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("wf-flow@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 let n = 0;
 const wf = (nodes: WorkflowDraft["nodes"], edges: [string, string][]): WorkflowDraft => ({ id: "wf-flow-" + ++n, ownerId: owner.id, version: 1, status: "draft", nodes, edges: edges.map(([source, target], i) => ({ id: "e" + i, source, target })) });
 const trig = (input: unknown) => ({ id: "t", kind: "trigger" as const, label: "Départ", config: { input } });

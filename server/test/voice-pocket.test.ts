@@ -66,8 +66,8 @@ const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/aut
 const { validPocketVoice, pocketDefaultVoice } = await import("../src/voice/pocket.js");
 const { omniOwnerTag } = await import("../src/voice/omnivoice.js");
 
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
-const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("mot-de-passe-test"), "fr");
 ownerTag = omniOwnerTag(owner.id);
 const cookieOf = (u: typeof owner) => `${SESSION_COOKIE}=${createSession(u.id).token}`;
 const bot = bots.create(owner.id, { name: "Plume" });
@@ -233,7 +233,7 @@ test("guards: strangers see no owner clone, anonymous 401, bad ids refused", asy
 // Last: it deletes the owner's account. App Store / Google Play: the account's voice clones go with it, nobody else's.
 test("account deletion removes the account's own clones from the engine, and only those", async () => {
   seen.length = 0;
-  const gone = await call("DELETE", "/account", owner, { password: "password123" });
+  const gone = await call("DELETE", "/account", owner, { password: "mot-de-passe-test" });
   assert.equal(gone.status, 200, gone.text);
   const deletes = seen.filter((s) => s.method === "DELETE");
   assert.ok(deletes.some((s) => s.url.startsWith("/v1/voices/clone/aaaaaaaaaaaaaaaa?") && s.url.includes(`owner=${encodeURIComponent(ownerTag)}`)), "the owner's clone is deleted");
