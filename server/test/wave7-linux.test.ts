@@ -28,7 +28,7 @@ const upstream = createServer((req: IncomingMessage, res: ServerResponse) => {
 await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
 const UP = (upstream.address() as { port: number }).port;
 
-// Sklubot's own routes on a real port the computer reaches through the Docker bridge (host.docker.internal).
+// Ollobu's own routes on a real port the computer reaches through the Docker bridge (host.docker.internal).
 const { site } = await import("../src/routes.js");
 const server = serve({ fetch: site.fetch, port: 0, hostname: "0.0.0.0" });
 await new Promise<void>((r) => server.once("listening", () => r()));

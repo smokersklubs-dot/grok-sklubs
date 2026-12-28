@@ -1,11 +1,12 @@
 /**
- * Real push notifications on this device (Web Push), even with Sklubot closed.
+ * Real push notifications on this device (Web Push), even with Ollobu closed.
  * Uses the standard Push API (https://developer.mozilla.org/docs/Web/API/PushManager/subscribe):
  * the service worker (sw.js) subscribes with the server's VAPID public key, and the server sends encrypted messages
  * to the push service of this browser. iPhone and iPad only allow it for the app added to the Home Screen
  * (iOS / iPadOS 16.4 or later: https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
  */
 import { api } from "../api";
+import { SERVICE_WORKER_URL } from "./serviceWorker";
 import type { PushDevice, PushState } from "../types";
 
 const FLAG = "sklubot.push";
@@ -18,7 +19,7 @@ const standalone = () => window.matchMedia?.("(display-mode: standalone)").match
 export function pushSupport(): PushSupport {
   if (typeof window === "undefined") return "unsupported";
   if (isIos() && !standalone()) return "ios-home-screen";
-  // The Sklubot desktop app has no Web Push service (Chromium's Push API needs the browser vendor's push servers);
+  // The Ollobu desktop app has no Web Push service (Chromium's Push API needs the browser vendor's push servers);
   // it shows this page's notifications itself while it runs, even with its window closed to the tray.
   if (window.sklubotDesktop) return "unsupported";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
@@ -53,7 +54,7 @@ function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
 async function registration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration();
   if (existing) return existing;
-  await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.register(SERVICE_WORKER_URL);
   return navigator.serviceWorker.ready;
 }
 

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 /**
  * ART-14: the exported copy of a creation (one-file standalone HTML, index.html of the tar/zip export) keeps working
  * offline. `window.sklubot` gets the same shape as the workshop SDK (sdk.ts) but is backed by the localStorage of the
- * browser that opens the file: nothing goes back to Sklubot, no approval window, no model.
+ * browser that opens the file: nothing goes back to Ollobu, no approval window, no model.
  *
  * Only code goes into the export: no saved value, page token, session, account or server address. The app id is a
  * one-way hash of the bot and the creation's path, so two exported apps opened from the same folder (file:// shares one
@@ -104,7 +104,7 @@ function exportData(){return run(function(){
  return out;
 })}
 /* Adds what does not exist yet (a value only where none is saved, an entry only for a new id), all or nothing.
-   Reads this format or a Sklubot records backup ({format:"sklubot-records-1",scope,collections}). */
+   Reads this format or an Ollobu records backup ({format:"sklubot-records-1",scope,collections}). */
 function importData(data){return run(function(){
  if(!data||typeof data!=="object")throw new Error("invalid");
  var cols=data.format==="sklubot-records-1"?{}:data.collections||{},writes=[],added=0,skipped=0;

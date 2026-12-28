@@ -131,7 +131,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-image",
     // Permission is requested when a voice call starts. iPhone calls remain disabled in store/default builds;
     // the native module is exercised only with SKLUBOT_IOS_VOICE_PREVIEW in a non-store build.
-    ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
+    ["expo-image-picker", { microphonePermission: "Ollobu utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Ollobu accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Ollobu utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",
     ["expo-build-properties", { android: { buildArchs: ["arm64-v8a", "armeabi-v7a", "x86_64"], // R8 removed WorkManager's Room constructor (crash at start): no minification, as in android/.

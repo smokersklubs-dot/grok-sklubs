@@ -95,7 +95,7 @@ test("a database newer than the code is refused and left untouched", () => {
   const db = open(file);
   migrate(db, file);
   db.exec(`PRAGMA user_version = ${LATEST_VERSION + 1}`);
-  assert.throws(() => migrate(db, file), (err) => err instanceof NewerDatabaseError && /newer than this Sklubot/.test(err.message));
+  assert.throws(() => migrate(db, file), (err) => err instanceof NewerDatabaseError && /newer than this Ollobu/.test(err.message));
   assert.equal(userVersion(db), LATEST_VERSION + 1);
   db.close();
 });

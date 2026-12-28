@@ -4,10 +4,10 @@
  * electron/lib/wan2gpMcp.js (MCP client: initialize, Streamable HTTP RPC, SSE answer parsing, phase → progress, gallery
  * upload/download, submit-and-poll), electron/lib/wan2gpCatalog.js (model catalogue, resolutions, settings builder) and
  * electron/lib/wan2gpModelAvailability.js (availability wording).
- * Modified for Sklubot: TypeScript; the transport is injected (a Wan2GP server address the owner typed, or the owner's
- * own PC through the Sklubot Relais, wan2gprelay.ts); polling split from submission so a run is resumed by its job id
+ * Modified for Ollobu: TypeScript; the transport is injected (a Wan2GP server address the owner typed, or the owner's
+ * own PC through the Ollobu Relais, wan2gprelay.ts); polling split from submission so a run is resumed by its job id
  * after a restart (mediajobs.ts); an AbortSignal cancels the wait; same-origin check on the transfer addresses; the
- * client name is Sklubot's; image models kept, the catalogue only lists open-weight models Wan2GP serves itself.
+ * client name is Ollobu's; image models kept, the catalogue only lists open-weight models Wan2GP serves itself.
  *
  * Wan2GP (https://github.com/deepbeepmeep/Wan2GP) is NOT bundled: the owner installs it on a machine with a GPU they
  * control and starts its MCP server (Wan2GP docs/API.md, "MCP Server"):

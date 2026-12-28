@@ -1,5 +1,5 @@
 /**
- * The languages of Sklubot — the single source of truth for the server, the web app and the mobile app
+ * The languages of Ollobu — the single source of truth for the server, the web app and the mobile app
  * (web/src/i18n/index.ts, mobile/src/i18n/index.ts, server/src/lang/index.ts). How to add one: docs/LANGUES.md.
  *
  * English is the fallback everywhere: a text missing in a language is shown in English, never as a raw key.

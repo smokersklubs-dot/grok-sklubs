@@ -10,7 +10,7 @@
  *   (chantier: « Chantier », the article → cards example: running page, plan to approve, list — GalleryChantier.tsx)
  *   section=all|basics|cards|notices|banners|empty|today|command|incidents|recruit|salons|surveillance|announcements|landing|download
  *   (confiance: webhooks signés ou non, réponses signalées ; view=report ouvre « Signaler cette réponse » — GalleryTrust.tsx)
- *   (equipe: « Équipe Sklubot (.md) », its windows alone, one per page with view=review|update|choose|share — GalleryTeamMd.tsx)
+ *   (equipe: « Équipe Ollobu (.md) », its windows alone, one per page with view=review|update|choose|share — GalleryTeamMd.tsx)
  *   (studio: the video editor on a sample film with every preset; t=<seconds>, tab=shot|text|layers|film — GalleryStudio.tsx)
  *   (chat: the real chat view on a long conversation, see GalleryChat.tsx;
  *   landing, download: the public landing page or /telecharger alone, as a signed-out visitor sees it; empty=1 = no
@@ -129,7 +129,7 @@ if (new URLSearchParams(location.search).get("install") === "1") {
 }
 
 export function mountGallery(root: HTMLElement): void {
-  document.title = "Sklubot — galerie des états (dev)";
+  document.title = "Ollobu — galerie des états (dev)";
   // The cards read their bot's name from the store.
   useStore.setState({ bots: { [GALLERY_BOT_ID]: fakeBot({ lang: current.lang, long: false }) } });
   // « Annonces »: what a reader sees on Today and in the band, from the fixtures.

@@ -1,15 +1,15 @@
 /**
- * Signal as a channel to talk to a bot. Signal has no bot API: Sklubot talks over HTTP to a separate signal-cli REST
- * service that the owner runs himself (the bbernhard/signal-cli-rest-api container, next to Sklubot). signal-cli is
- * GPL: it stays a separate process reached over HTTP, none of its code is in Sklubot. The owner types the service's
+ * Signal as a channel to talk to a bot. Signal has no bot API: Ollobu talks over HTTP to a separate signal-cli REST
+ * service that the owner runs himself (the bbernhard/signal-cli-rest-api container, next to Ollobu). signal-cli is
+ * GPL: it stays a separate process reached over HTTP, none of its code is in Ollobu. The owner types the service's
  * address (e.g. http://signal-api:8080) and the bot's own phone number (E.164), registered or linked in that service by
  * the owner himself; the service handles Signal's encryption. Modelled on matrix.ts: the owner links his Signal account
- * by sending the code from the Sklubot screen to the bot's number; Signal has no buttons, so approval questions ask the
+ * by sending the code from the Ollobu screen to the bot's number; Signal has no buttons, so approval questions ask the
  * owner to answer « oui » / « non » (owner only, never a payment, a vault value or the owner's computer: telegram.ts
  * privateApproval, channelrelay.ts answerApproval); files the owner sends reach the bot's library and files the bot
  * attaches go back; long replies are split; "typing…" while the bot works. Anyone else who writes to the bot's number
  * gets an access code (channelaccess.ts) and, once approved, talks to it as a member (channelrelay.ts). A Signal group
- * is a group (channelgroups.ts): the bot joins it and answers there only once the owner turned it on in Sklubot, when
+ * is a group (channelgroups.ts): the bot joins it and answers there only once the owner turned it on in Ollobu, when
  * mentioned or replied to (or every message, if set).
  *
  * The service's address is usually on the private Docker network (http://signal-api:8080), which guardedFetch refuses.
@@ -212,7 +212,7 @@ const COMMANDS: Record<string, "tasks" | "status" | "stop" | "usage" | "memory" 
   taches: "tasks", "tâches": "tasks", tasks: "tasks", etat: "status", "état": "status", status: "status", stop: "stop", usage: "usage",
   memoire: "memory", "mémoire": "memory", memory: "memory", aide: "help", help: "help",
 };
-/** The words that answer an approval question (Signal has no buttons): yes / no in the languages Sklubot speaks. */
+/** The words that answer an approval question (Signal has no buttons): yes / no in the languages Ollobu speaks. */
 const YES = new Set(["oui", "o", "yes", "y", "si", "sí", "ja", "sim", "是", "好"]);
 const NO = new Set(["non", "n", "no", "nein", "não", "nao", "否", "不"]);
 const answerWord = (text: string): boolean | null => {
@@ -294,7 +294,7 @@ export async function handleReceived(botId: string, msg: Received) {
       patch(botId, (i) => ({ ...i, ownerNumber: number, ownerUuid: uuid, ownerDm: address, linkCode: null }));
       audit(bot.userId, "channel", `${bot.name}: Signal linked`, bot.id);
       await reply(chText(loc, "✅ {bot} is linked to you here.", { bot: bot.name }));
-    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Sklubot."));
+    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Ollobu."));
     return;
   }
   if (!isOwner) { await strangerMessage(bot, "signal", { id, name: who, replyTo: address }, text, files.length > 0, reply); return; }
@@ -330,7 +330,7 @@ export async function handleReceived(botId: string, msg: Received) {
 interface Poll { stopped: boolean; ctrl: AbortController | null; ws: WebSocket | null; online: boolean; tries: number }
 const polls = new Map<string, Poll>();
 
-/** Groups the bot was invited to while Sklubot was away: shown in « Groupes », or joined when already turned on. */
+/** Groups the bot was invited to while Ollobu was away: shown in « Groupes », or joined when already turned on. */
 async function scanInvites(botId: string, s: Loaded) {
   const bot = bots.byId(botId);
   if (!bot) return;

@@ -1,7 +1,7 @@
 import type { Locale } from "./clientshared/locales.js";
 
 /**
- * The texts of the public account-deletion page (accountdeletion.ts), in every language of Sklubot. `{email}` and
+ * The texts of the public account-deletion page (accountdeletion.ts), in every language of Ollobu. `{email}` and
  * `{link}` are filled by the page. French and English first; the others follow the same keys.
  */
 export interface DeletionText {
@@ -14,7 +14,7 @@ export interface DeletionText {
 
 export const DELETION_TEXT: Record<Locale, DeletionText> = {
   fr: {
-    title: "Supprimer ton compte Sklubot", lead: "Tu peux supprimer ton compte Sklubot et toutes ses données (bots, conversations, souvenirs, fichiers, routines, applis connectées, coffre) à tout moment. La suppression est définitive.",
+    title: "Supprimer ton compte Ollobu", lead: "Tu peux supprimer ton compte Ollobu et toutes ses données (bots, conversations, souvenirs, fichiers, routines, applis connectées, coffre) à tout moment. La suppression est définitive.",
     app: "Dans l'appli : Réglages → Supprimer mon compte, puis confirme (avec ton mot de passe, ou ton adresse e-mail si tu te connectes avec Google ou un lien).",
     web: "Sur le site de ton serveur : connecte-toi, puis Réglages → Compte → Supprimer mon compte.",
     mailHead: "Tu n'as plus accès à l'appli ni au site ?", mailLead: "Saisis l'adresse de ton compte : si un compte l'utilise, il reçoit un lien de suppression valable une heure.",
@@ -24,11 +24,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "Ce qui est gardé : seulement le journal d'administration du service (les dates, l'offre, les montants et les numéros de paiement), sans ton nom ni ton adresse e-mail. Si le service avait suspendu le compte, une empreinte de son adresse est aussi gardée, pendant 12 mois. Tout le reste est effacé du serveur ; les sauvegardes s'effacent à leur rotation.",
     confirmHead: "Confirmer la suppression", confirmLead: "Le compte {email} et toutes ses données vont être effacés. Ça ne peut pas être annulé.",
     confirm: "Supprimer définitivement", done: "Ton compte et ses données ont été supprimés.", bad: "Ce lien n'est plus valable. Demande-en un nouveau.",
-    subject: "Suppression de ton compte Sklubot", mail: "Quelqu'un (sans doute toi) a demandé la suppression du compte Sklubot {email}.\n\nPour le supprimer avec toutes ses données, ouvre ce lien dans l'heure puis confirme :\n{link}\n\nSi tu n'as rien demandé, ignore ce message : rien ne sera supprimé.",
+    subject: "Suppression de ton compte Ollobu", mail: "Quelqu'un (sans doute toi) a demandé la suppression du compte Ollobu {email}.\n\nPour le supprimer avec toutes ses données, ouvre ce lien dans l'heure puis confirme :\n{link}\n\nSi tu n'as rien demandé, ignore ce message : rien ne sera supprimé.",
     privacy: "Politique de confidentialité", languages: "Autres langues", privacyPath: "/confidentialite",
   },
   en: {
-    title: "Delete your Sklubot account", lead: "You can delete your Sklubot account and all its data (bots, conversations, memories, files, routines, connected apps, vault) at any time. Deletion is permanent.",
+    title: "Delete your Ollobu account", lead: "You can delete your Ollobu account and all its data (bots, conversations, memories, files, routines, connected apps, vault) at any time. Deletion is permanent.",
     app: "In the app: Settings → Delete my account, then confirm (with your password, or your e-mail address if you sign in with Google or a link).",
     web: "On your server's website: sign in, then Settings → Account → Delete my account.",
     mailHead: "No access to the app or the website any more?", mailLead: "Type your account's address: if an account uses it, it gets a deletion link valid for one hour.",
@@ -38,11 +38,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "What is kept: only the service's administration log (dates, plan, amounts and payment numbers), without your name or e-mail address. If the service had suspended the account, a fingerprint of its address is kept too, for 12 months. Everything else is erased from the server; backups are erased as they rotate.",
     confirmHead: "Confirm the deletion", confirmLead: "The account {email} and all its data will be erased. This cannot be undone.",
     confirm: "Delete for good", done: "Your account and its data were deleted.", bad: "This link is no longer valid. Ask for a new one.",
-    subject: "Deleting your Sklubot account", mail: "Someone (probably you) asked to delete the Sklubot account {email}.\n\nTo delete it with all its data, open this link within the hour and confirm:\n{link}\n\nIf you did not ask, ignore this message: nothing will be deleted.",
+    subject: "Deleting your Ollobu account", mail: "Someone (probably you) asked to delete the Ollobu account {email}.\n\nTo delete it with all its data, open this link within the hour and confirm:\n{link}\n\nIf you did not ask, ignore this message: nothing will be deleted.",
     privacy: "Privacy policy", languages: "Other languages", privacyPath: "/privacy",
   },
   es: {
-    title: "Eliminar tu cuenta de Sklubot", lead: "Puedes eliminar tu cuenta de Sklubot y todos sus datos (bots, conversaciones, recuerdos, archivos, rutinas, apps conectadas, caja fuerte) en cualquier momento. La eliminación es definitiva.",
+    title: "Eliminar tu cuenta de Ollobu", lead: "Puedes eliminar tu cuenta de Ollobu y todos sus datos (bots, conversaciones, recuerdos, archivos, rutinas, apps conectadas, caja fuerte) en cualquier momento. La eliminación es definitiva.",
     app: "En la app: Ajustes → Eliminar mi cuenta y confirma (con tu contraseña, o con tu dirección de correo si entras con Google o con un enlace).",
     web: "En el sitio web de tu servidor: inicia sesión y ve a Ajustes → Cuenta → Eliminar mi cuenta.",
     mailHead: "¿Ya no tienes acceso a la app ni al sitio?", mailLead: "Escribe la dirección de tu cuenta: si una cuenta la usa, recibirá un enlace de eliminación válido durante una hora.",
@@ -52,7 +52,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "Qué se conserva: solo el registro de administración del servicio (las fechas, el plan, los importes y los números de pago), sin tu nombre ni tu dirección de correo. Si el servicio había suspendido la cuenta, también se conserva una huella de su dirección, durante 12 meses. Todo lo demás se borra del servidor; las copias de seguridad se borran al rotar.",
     confirmHead: "Confirmar la eliminación", confirmLead: "La cuenta {email} y todos sus datos se borrarán. No se puede deshacer.",
     confirm: "Eliminar definitivamente", done: "Tu cuenta y sus datos se han eliminado.", bad: "Este enlace ya no es válido. Pide uno nuevo.",
-    subject: "Eliminación de tu cuenta de Sklubot", mail: "Alguien (seguramente tú) pidió eliminar la cuenta de Sklubot {email}.\n\nPara eliminarla con todos sus datos, abre este enlace antes de una hora y confirma:\n{link}\n\nSi no lo pediste, ignora este mensaje: no se eliminará nada.",
+    subject: "Eliminación de tu cuenta de Ollobu", mail: "Alguien (seguramente tú) pidió eliminar la cuenta de Ollobu {email}.\n\nPara eliminarla con todos sus datos, abre este enlace antes de una hora y confirma:\n{link}\n\nSi no lo pediste, ignora este mensaje: no se eliminará nada.",
     privacy: "Política de privacidad", languages: "Otros idiomas", privacyPath: "/privacy",
   },
   de: {
@@ -70,7 +70,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     privacy: "Datenschutzerklärung", languages: "Andere Sprachen", privacyPath: "/privacy",
   },
   it: {
-    title: "Eliminare il tuo account Sklubot", lead: "Puoi eliminare il tuo account Sklubot e tutti i suoi dati (bot, conversazioni, ricordi, file, routine, app collegate, cassaforte) in qualsiasi momento. L'eliminazione è definitiva.",
+    title: "Eliminare il tuo account Ollobu", lead: "Puoi eliminare il tuo account Ollobu e tutti i suoi dati (bot, conversazioni, ricordi, file, routine, app collegate, cassaforte) in qualsiasi momento. L'eliminazione è definitiva.",
     app: "Nell'app: Impostazioni → Elimina il mio account, poi conferma (con la tua password, o con il tuo indirizzo e-mail se accedi con Google o con un link).",
     web: "Sul sito del tuo server: accedi, poi Impostazioni → Account → Elimina il mio account.",
     mailHead: "Non hai più accesso all'app né al sito?", mailLead: "Scrivi l'indirizzo del tuo account: se un account lo usa, riceve un link di eliminazione valido un'ora.",
@@ -80,11 +80,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "Cosa viene conservato: solo il registro di amministrazione del servizio (le date, il piano, gli importi e i numeri di pagamento), senza il tuo nome né il tuo indirizzo e-mail. Se il servizio aveva sospeso l'account, viene conservata anche un'impronta del suo indirizzo, per 12 mesi. Tutto il resto viene cancellato dal server; i backup vengono cancellati alla loro rotazione.",
     confirmHead: "Conferma l'eliminazione", confirmLead: "L'account {email} e tutti i suoi dati verranno cancellati. Non si può annullare.",
     confirm: "Elimina definitivamente", done: "Il tuo account e i suoi dati sono stati eliminati.", bad: "Questo link non è più valido. Chiedine uno nuovo.",
-    subject: "Eliminazione del tuo account Sklubot", mail: "Qualcuno (probabilmente tu) ha chiesto di eliminare l'account Sklubot {email}.\n\nPer eliminarlo con tutti i suoi dati, apri questo link entro un'ora e conferma:\n{link}\n\nSe non hai chiesto nulla, ignora questo messaggio: non verrà eliminato nulla.",
+    subject: "Eliminazione del tuo account Ollobu", mail: "Qualcuno (probabilmente tu) ha chiesto di eliminare l'account Ollobu {email}.\n\nPer eliminarlo con tutti i suoi dati, apri questo link entro un'ora e conferma:\n{link}\n\nSe non hai chiesto nulla, ignora questo messaggio: non verrà eliminato nulla.",
     privacy: "Informativa sulla privacy", languages: "Altre lingue", privacyPath: "/privacy",
   },
   pt: {
-    title: "Excluir sua conta Sklubot", lead: "Você pode excluir sua conta Sklubot e todos os seus dados (bots, conversas, memórias, arquivos, rotinas, apps conectados, cofre) a qualquer momento. A exclusão é definitiva.",
+    title: "Excluir sua conta Ollobu", lead: "Você pode excluir sua conta Ollobu e todos os seus dados (bots, conversas, memórias, arquivos, rotinas, apps conectados, cofre) a qualquer momento. A exclusão é definitiva.",
     app: "No app: Ajustes → Excluir minha conta e confirme (com sua senha, ou com seu endereço de e-mail se você entra com o Google ou com um link).",
     web: "No site do seu servidor: entre e vá em Ajustes → Conta → Excluir minha conta.",
     mailHead: "Não tem mais acesso ao app nem ao site?", mailLead: "Digite o endereço da sua conta: se uma conta o usa, ela recebe um link de exclusão válido por uma hora.",
@@ -94,11 +94,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "O que é guardado: só o registro de administração do serviço (as datas, o plano, os valores e os números de pagamento), sem o seu nome nem o seu endereço de e-mail. Se o serviço tinha suspendido a conta, também fica guardada uma impressão digital do endereço, por 12 meses. Todo o resto é apagado do servidor; os backups são apagados na rotação.",
     confirmHead: "Confirmar a exclusão", confirmLead: "A conta {email} e todos os seus dados serão apagados. Isso não pode ser desfeito.",
     confirm: "Excluir definitivamente", done: "Sua conta e seus dados foram excluídos.", bad: "Este link não é mais válido. Peça um novo.",
-    subject: "Exclusão da sua conta Sklubot", mail: "Alguém (provavelmente você) pediu a exclusão da conta Sklubot {email}.\n\nPara excluí-la com todos os seus dados, abra este link dentro de uma hora e confirme:\n{link}\n\nSe você não pediu nada, ignore esta mensagem: nada será excluído.",
+    subject: "Exclusão da sua conta Ollobu", mail: "Alguém (provavelmente você) pediu a exclusão da conta Ollobu {email}.\n\nPara excluí-la com todos os seus dados, abra este link dentro de uma hora e confirme:\n{link}\n\nSe você não pediu nada, ignore esta mensagem: nada será excluído.",
     privacy: "Política de privacidade", languages: "Outros idiomas", privacyPath: "/privacy",
   },
   zh: {
-    title: "删除你的 Sklubot 账户", lead: "你可以随时删除你的 Sklubot 账户及其所有数据（机器人、对话、记忆、文件、例程、已连接的应用、保险箱）。删除后无法恢复。",
+    title: "删除你的 Ollobu 账户", lead: "你可以随时删除你的 Ollobu 账户及其所有数据（机器人、对话、记忆、文件、例程、已连接的应用、保险箱）。删除后无法恢复。",
     app: "在应用中：设置 → 删除我的账户，然后确认（使用你的密码；如果你通过 Google 或登录链接登录，则输入你的电子邮件地址）。",
     web: "在你的服务器网站上：登录，然后进入 设置 → 账户 → 删除我的账户。",
     mailHead: "无法再访问应用或网站？", mailLead: "输入你账户的地址：如果有账户使用该地址，它会收到一个一小时内有效的删除链接。",
@@ -108,11 +108,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "保留的内容：仅有服务的管理日志（日期、套餐、金额和付款编号），不含你的姓名和邮箱地址。如果服务曾暂停该账号，还会保留其地址的指纹 12 个月。其余内容都会从服务器上删除；备份会在轮换时删除。",
     confirmHead: "确认删除", confirmLead: "账户 {email} 及其所有数据将被删除，且无法撤销。",
     confirm: "永久删除", done: "你的账户及其数据已被删除。", bad: "此链接已失效，请重新申请。",
-    subject: "删除你的 Sklubot 账户", mail: "有人（可能是你）申请删除 Sklubot 账户 {email}。\n\n如需删除该账户及其所有数据，请在一小时内打开以下链接并确认：\n{link}\n\n如果不是你本人申请，请忽略此邮件：不会删除任何内容。",
+    subject: "删除你的 Ollobu 账户", mail: "有人（可能是你）申请删除 Ollobu 账户 {email}。\n\n如需删除该账户及其所有数据，请在一小时内打开以下链接并确认：\n{link}\n\n如果不是你本人申请，请忽略此邮件：不会删除任何内容。",
     privacy: "隐私政策", languages: "其他语言", privacyPath: "/privacy",
   },
   ja: {
-    title: "Sklubot アカウントを削除する", lead: "Sklubot アカウントとそのすべてのデータ（ボット、会話、記憶、ファイル、ルーティン、接続したアプリ、金庫）はいつでも削除できます。削除は元に戻せません。",
+    title: "Ollobu アカウントを削除する", lead: "Ollobu アカウントとそのすべてのデータ（ボット、会話、記憶、ファイル、ルーティン、接続したアプリ、金庫）はいつでも削除できます。削除は元に戻せません。",
     app: "アプリで：設定 → アカウントを削除 を開き、確認します（パスワード、または Google やリンクでログインしている場合はメールアドレスを入力）。",
     web: "サーバーのウェブサイトで：ログインし、設定 → アカウント → アカウントを削除 を開きます。",
     mailHead: "アプリにもサイトにもアクセスできませんか？", mailLead: "アカウントのアドレスを入力してください。そのアドレスを使うアカウントがあれば、1 時間有効な削除リンクが届きます。",
@@ -122,11 +122,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "保持されるもの：サービスの管理ログ（日付、プラン、金額、支払い番号）だけです。名前とメールアドレスは残りません。サービスがアカウントを停止していた場合は、そのアドレスのフィンガープリントも 12 か月間保持されます。それ以外はすべてサーバーから消去され、バックアップはローテーション時に消去されます。",
     confirmHead: "削除の確認", confirmLead: "アカウント {email} とそのすべてのデータが消去されます。元に戻すことはできません。",
     confirm: "完全に削除する", done: "アカウントとそのデータを削除しました。", bad: "このリンクは無効になりました。新しいリンクを申請してください。",
-    subject: "Sklubot アカウントの削除", mail: "どなたか（おそらくあなた）が Sklubot アカウント {email} の削除を申請しました。\n\nすべてのデータとともに削除するには、1 時間以内にこのリンクを開いて確認してください：\n{link}\n\n心当たりがない場合は、このメールを無視してください。何も削除されません。",
+    subject: "Ollobu アカウントの削除", mail: "どなたか（おそらくあなた）が Ollobu アカウント {email} の削除を申請しました。\n\nすべてのデータとともに削除するには、1 時間以内にこのリンクを開いて確認してください：\n{link}\n\n心当たりがない場合は、このメールを無視してください。何も削除されません。",
     privacy: "プライバシーポリシー", languages: "ほかの言語", privacyPath: "/privacy",
   },
   ar: {
-    title: "حذف حسابك في Sklubot", lead: "يمكنك حذف حسابك في Sklubot وكل بياناته (البوتات، المحادثات، الذكريات، الملفات، الروتينات، التطبيقات المتصلة، الخزنة) في أي وقت. الحذف نهائي.",
+    title: "حذف حسابك في Ollobu", lead: "يمكنك حذف حسابك في Ollobu وكل بياناته (البوتات، المحادثات، الذكريات، الملفات، الروتينات، التطبيقات المتصلة، الخزنة) في أي وقت. الحذف نهائي.",
     app: "في التطبيق: الإعدادات ← حذف حسابي، ثم أكّد (بكلمة المرور، أو بعنوان بريدك الإلكتروني إن كنت تسجّل الدخول عبر Google أو برابط).",
     web: "على موقع خادمك: سجّل الدخول، ثم الإعدادات ← الحساب ← حذف حسابي.",
     mailHead: "لم يعد بإمكانك الوصول إلى التطبيق ولا إلى الموقع؟", mailLead: "اكتب عنوان حسابك: إن كان حساب يستخدمه، فسيصله رابط حذف صالح لمدة ساعة.",
@@ -136,11 +136,11 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "ما يُحتفظ به: سجل إدارة الخدمة فقط (التواريخ والخطة والمبالغ وأرقام الدفع)، دون اسمك ولا عنوان بريدك الإلكتروني. وإذا كانت الخدمة قد أوقفت الحساب، تُحفظ أيضًا بصمة لعنوانه لمدة 12 شهرًا. يُمحى كل ما عدا ذلك من الخادم؛ وتُمحى النسخ الاحتياطية عند تدويرها.",
     confirmHead: "تأكيد الحذف", confirmLead: "سيُمحى الحساب {email} وكل بياناته. لا يمكن التراجع عن ذلك.",
     confirm: "حذف نهائي", done: "حُذف حسابك وبياناته.", bad: "هذا الرابط لم يعد صالحًا. اطلب رابطًا جديدًا.",
-    subject: "حذف حسابك في Sklubot", mail: "طلب أحدهم (أنت على الأرجح) حذف حساب Sklubot ‏{email}.\n\nلحذفه مع كل بياناته، افتح هذا الرابط خلال ساعة ثم أكّد:\n{link}\n\nإن لم تطلب شيئًا، فتجاهل هذه الرسالة: لن يُحذف أي شيء.",
+    subject: "حذف حسابك في Ollobu", mail: "طلب أحدهم (أنت على الأرجح) حذف حساب Ollobu ‏{email}.\n\nلحذفه مع كل بياناته، افتح هذا الرابط خلال ساعة ثم أكّد:\n{link}\n\nإن لم تطلب شيئًا، فتجاهل هذه الرسالة: لن يُحذف أي شيء.",
     privacy: "سياسة الخصوصية", languages: "لغات أخرى", privacyPath: "/privacy",
   },
   hi: {
-    title: "अपना Sklubot खाता हटाएँ", lead: "आप अपना Sklubot खाता और उसका सारा डेटा (बॉट, बातचीत, यादें, फ़ाइलें, रूटीन, जुड़े ऐप, तिजोरी) कभी भी हटा सकते हैं। हटाना स्थायी है।",
+    title: "अपना Ollobu खाता हटाएँ", lead: "आप अपना Ollobu खाता और उसका सारा डेटा (बॉट, बातचीत, यादें, फ़ाइलें, रूटीन, जुड़े ऐप, तिजोरी) कभी भी हटा सकते हैं। हटाना स्थायी है।",
     app: "ऐप में: सेटिंग्स → मेरा खाता हटाएँ, फिर पुष्टि करें (अपने पासवर्ड से, या अगर आप Google या लिंक से साइन इन करते हैं तो अपने ईमेल पते से)।",
     web: "अपने सर्वर की वेबसाइट पर: साइन इन करें, फिर सेटिंग्स → खाता → मेरा खाता हटाएँ।",
     mailHead: "ऐप या वेबसाइट तक पहुँच नहीं है?", mailLead: "अपने खाते का पता लिखें: अगर कोई खाता इसका उपयोग करता है, तो उसे एक घंटे के लिए मान्य हटाने का लिंक मिलेगा।",
@@ -150,7 +150,7 @@ export const DELETION_TEXT: Record<Locale, DeletionText> = {
     keptHosted: "क्या रखा जाता है: सिर्फ़ सेवा का प्रशासन लॉग (तारीख़ें, प्लान, रकम और भुगतान नंबर), आपके नाम और ई-मेल पते के बिना। अगर सेवा ने खाता निलंबित किया था, तो उसके पते का फ़िंगरप्रिंट भी 12 महीने तक रखा जाता है। बाकी सब कुछ सर्वर से मिटा दिया जाता है; बैकअप अपने रोटेशन पर मिटते हैं।",
     confirmHead: "हटाने की पुष्टि करें", confirmLead: "खाता {email} और उसका सारा डेटा मिटा दिया जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
     confirm: "हमेशा के लिए हटाएँ", done: "आपका खाता और उसका डेटा हटा दिया गया।", bad: "यह लिंक अब मान्य नहीं है। नया लिंक माँगें।",
-    subject: "आपका Sklubot खाता हटाना", mail: "किसी ने (शायद आपने) Sklubot खाता {email} हटाने का अनुरोध किया है।\n\nइसे इसके सारे डेटा के साथ हटाने के लिए, एक घंटे के भीतर यह लिंक खोलें और पुष्टि करें:\n{link}\n\nअगर आपने अनुरोध नहीं किया, तो इस संदेश को अनदेखा करें: कुछ भी नहीं हटाया जाएगा।",
+    subject: "आपका Ollobu खाता हटाना", mail: "किसी ने (शायद आपने) Ollobu खाता {email} हटाने का अनुरोध किया है।\n\nइसे इसके सारे डेटा के साथ हटाने के लिए, एक घंटे के भीतर यह लिंक खोलें और पुष्टि करें:\n{link}\n\nअगर आपने अनुरोध नहीं किया, तो इस संदेश को अनदेखा करें: कुछ भी नहीं हटाया जाएगा।",
     privacy: "गोपनीयता नीति", languages: "अन्य भाषाएँ", privacyPath: "/privacy",
   },
 };

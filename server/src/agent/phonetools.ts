@@ -5,7 +5,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
 /**
  * L177 — a photo from the owner's phone camera, or the phone's position (phonerequests.ts). The owner approves each
- * request ON THE PHONE when it arrives (the Sklubot app shows it); nothing is ever taken in the background. No card
+ * request ON THE PHONE when it arrives (the Ollobu app shows it); nothing is ever taken in the background. No card
  * here: the phone's own « Prendre la photo » / « Partager ma position » tap is the approval, every time.
  */
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
@@ -25,12 +25,12 @@ async function ask(c: ToolContext, kind: PhoneKind, reason: string): Promise<Too
 
 export const phoneTools: BuiltinTool[] = [
   {
-    spec: { name: "phone_photo", description: "Ask the user for a photo taken now with their phone's camera (the Sklubot app on the phone shows your request; they take it or refuse). Waits up to 3 minutes. Only when the task needs it.", inputSchema: obj({ reason: REASON }, ["reason"]) },
+    spec: { name: "phone_photo", description: "Ask the user for a photo taken now with their phone's camera (the Ollobu app on the phone shows your request; they take it or refuse). Waits up to 3 minutes. Only when the task needs it.", inputSchema: obj({ reason: REASON }, ["reason"]) },
     group: "mycomputer", activity: "waiting", label: "Waiting for a photo from your phone", audited: true,
     run: (a, c) => ask(c, "photo", clip(String(a.reason ?? ""), 300)),
   },
   {
-    spec: { name: "phone_location", description: "Ask the user to share their phone's current position (the Sklubot app on the phone shows your request; they share it or refuse). Waits up to 3 minutes. Only when the task needs it (directions, a nearby place…).", inputSchema: obj({ reason: REASON }, ["reason"]) },
+    spec: { name: "phone_location", description: "Ask the user to share their phone's current position (the Ollobu app on the phone shows your request; they share it or refuse). Waits up to 3 minutes. Only when the task needs it (directions, a nearby place…).", inputSchema: obj({ reason: REASON }, ["reason"]) },
     group: "mycomputer", activity: "waiting", label: "Waiting for your position", audited: true,
     run: (a, c) => ask(c, "location", clip(String(a.reason ?? ""), 300)),
   },

@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Settings of the Sklubot window (separate from the relay's relais.json, which this file never touches):
+ * Settings of the Ollobu window (separate from the relay's relais.json, which this file never touches):
  * the server address shown in the window, the window's size and position, and the last update check.
  * Stored next to relais.json (Electron `app.getPath('userData')`) as sklubot.json, written atomically, mode 0600.
  */

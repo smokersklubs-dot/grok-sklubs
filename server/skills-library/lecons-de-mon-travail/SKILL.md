@@ -3,7 +3,7 @@ name: Lessons from my work
 description: After a piece of work (especially after mistakes or corrections), list what was learned and propose where to keep each lesson - a memory sentence, a skill, a rule the owner approves - and, now and then, tidy the memory: find duplicates, contradictions and outdated notes and propose a clean-up to the owner.
 ---
 
-> Adapted from Noodle "reflect" and "meditate" (© 2026 Lauren Tan, MIT). Modified for Sklubot (2026-11-22): the notes folder, sub-agents, scripts and automatic commits replaced by Sklubot's memory, skills and rules, every change proposed on a card or in a list the owner validates; translated into French.
+> Adapted from Noodle "reflect" and "meditate" (© 2026 Lauren Tan, MIT). Modified for Ollobu (2026-11-22): the notes folder, sub-agents, scripts and automatic commits replaced by Ollobu's memory, skills and rules, every change proposed on a card or in a list the owner validates; translated into French.
 
 # Lessons from my work
 

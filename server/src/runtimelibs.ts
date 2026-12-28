@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Hono } from "hono";
 
 /**
- * S3 — JavaScript libraries served by Sklubot itself, for pages and artifacts, instead of a CDN.
+ * S3 — JavaScript libraries served by Ollobu itself, for pages and artifacts, instead of a CDN.
  *
  * The files live in server/runtime/<name>@<version>/ (copied once, unchanged, from the package published on the npm
  * registry; server/runtime/manifest.json gives each one's source tarball and its fingerprint, THIRD_PARTY_NOTICES.md its

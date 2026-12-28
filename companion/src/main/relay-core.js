@@ -112,7 +112,7 @@ class RelayCore {
     /** @type {string|null} */
     this.pendingPromptId = null;
     this.platform = deps.platform || process.platform;
-    /** The owner's rules sent by Sklubot (guard.set): until then, no keep-out entries and terminals off. */
+    /** The owner's rules sent by Ollobu (guard.set): until then, no keep-out entries and terminals off. */
     this.owner = G.parseOwnerGuard({});
     /** Apps the bot opened itself in this session (normalized names): it may close those. */
     this.opened = new Set();
@@ -518,15 +518,15 @@ class RelayCore {
 
   /**
    * A shell command (or one started in the background with `background`). On by default; off when the owner turned
-   * commands off in Sklubot. It runs in the command's folder, else the owner's first project folder, never in a
+   * commands off in Ollobu. It runs in the command's folder, else the owner's first project folder, never in a
    * keep-out folder. The first command of a control session is asked here (that yes lasts for the session); a command
    * on the floor (guard.js commandFloor: deletions, admin rights, installs, disks, downloads into a shell, listeners,
    * startup files, writing outside the folder) and a command that launches a script (L32: first 40 lines + SHA-256,
-   * refused if it changes before the click or differs from Sklubot's card) are asked every time.
+   * refused if it changes before the click or differs from Ollobu's card) are asked every time.
    * @param {string} id @param {Bot} bot @param {Record<string, any>} args @param {boolean} [background]
    */
   async runShell(id, bot, args, background = false) {
-    if (!this.owner.terminal) return this.fail(id, ERR.TERMINAL_OFF, 'commands are off on this computer (the owner turned them off in Sklubot)');
+    if (!this.owner.terminal) return this.fail(id, ERR.TERMINAL_OFF, 'commands are off on this computer (the owner turned them off in Ollobu)');
     const sessionId = this.sessionIdValue;
     const cwd = args.cwd || this.owner.projectFolders?.[0] || null;
     if (cwd && (G.inKeepOutFolder(cwd, this.owner.keepFolders) || G.keepOutHit({ title: `${args.command} ${cwd}` }, { keepApps: [], keepFolders: this.owner.keepFolders, terminal: true }))) return this.fail(id, ERR.KEEP_OUT, 'the owner keeps this folder out of reach');
@@ -597,7 +597,7 @@ class RelayCore {
   }
 
   /**
-   * Output sent to Sklubot as it comes (`shell.output` events, grouped every 400 ms, 64 KiB per command at most), so
+   * Output sent to Ollobu as it comes (`shell.output` events, grouped every 400 ms, 64 KiB per command at most), so
    * the owner sees it in the chat while the command runs.
    * @param {string|null} ref
    */
@@ -629,8 +629,8 @@ class RelayCore {
   }
 
   /**
-   * Vault fill: a saved login or one-time code that Sklubot sends ONLY here. Checked again right before typing: the
-   * same window as Sklubot saw, a browser on a page of the item's site (or the app the item names), a password only
+   * Vault fill: a saved login or one-time code that Ollobu sends ONLY here. Checked again right before typing: the
+   * same window as Ollobu saw, a browser on a page of the item's site (or the app the item names), a password only
    * into a password field. Never written to the action log; the text is dropped after typing.
    * @param {string} id @param {Record<string, any>} args
    */

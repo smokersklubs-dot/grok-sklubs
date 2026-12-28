@@ -1,5 +1,5 @@
 /**
- * Design Studio (DS02) — the studios of the gallery and their starting templates. Templates are Sklubot's own (no code
+ * Design Studio (DS02) — the studios of the gallery and their starting templates. Templates are Ollobu's own (no code
  * or artwork taken from anywhere), drawn with the chosen design system's tokens, so the same « Affiche » follows the
  * brand kit, the house look or an Open Design system. The colours below are DESIGN CONTENT (what the owner's design
  * looks like), not interface colours: the interface itself uses web/src/styles/tokens.css only.

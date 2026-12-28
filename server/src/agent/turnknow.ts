@@ -3,7 +3,7 @@ import { db, q } from "../db.js";
 import { bots, clip, redactSecrets } from "../store.js";
 
 /**
- * L137, the rest (Sklubot's own code, idea from the Timon clean-room notes T49, docs/cleanroom/10-timon.md):
+ * L137, the rest (Ollobu's own code, idea from the Timon clean-room notes T49, docs/cleanroom/10-timon.md):
  *  - « Ce que le bot savait quand il a décidé »: each time a turn's instructions are built (prompt.ts buildSystemPrompt,
  *    never for the read-only preview), a light snapshot is kept: the parts of the instructions in order with their size,
  *    and the notes it was shown (« What you remember »). A snapshot identical to the previous one of the bot is not

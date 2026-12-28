@@ -9,7 +9,7 @@ import { studioCaptionStyles } from "../../../server/src/studioproductionsetting
 import { TRANSITION_TYPE } from "./StudioTimeline";
 import { Icon } from "./Icon";
 
-/** The eight tools of the rail, in the order of the maquette « Studio vidéo Sklubot — refonte premium ». */
+/** The eight tools of the rail, in the order of the maquette « Studio vidéo Ollobu — refonte premium ». */
 export const railTools = ["media", "audio", "text", "elements", "effects", "transitions", "color", "captions"] as const;
 export type RailTool = (typeof railTools)[number];
 

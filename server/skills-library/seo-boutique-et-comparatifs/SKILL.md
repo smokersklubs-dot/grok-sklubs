@@ -3,7 +3,7 @@ name: SEO for shops and comparison pages
 description: Search for online shops and decision pages - product pages that rank (title, description, images, specs, unique text, Product structured data), category pages, the gap between what searchers expect and what the page is, and careful "X vs Y" or "alternatives" pages that never state anything unverified about a competitor.
 ---
 
-> Adapted from claude-seo "seo-ecommerce", "seo-sxo" and "seo-competitor-pages" (© 2026 agricidaniel, MIT). Modified for Sklubot (2026-11-22): paid marketplace and shopping data services removed; a legal safeguard on competitor claims made mandatory; checks with curl and the bot's browser; condensed; translated into French.
+> Adapted from claude-seo "seo-ecommerce", "seo-sxo" and "seo-competitor-pages" (© 2026 agricidaniel, MIT). Modified for Ollobu (2026-11-22): paid marketplace and shopping data services removed; a legal safeguard on competitor claims made mandatory; checks with curl and the bot's browser; condensed; translated into French.
 
 # SEO for shops and comparison pages
 

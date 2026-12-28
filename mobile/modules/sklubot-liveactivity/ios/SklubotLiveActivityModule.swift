@@ -108,7 +108,7 @@ public class SklubotLiveActivityModule: Module {
       return true
     }
 
-    /// The person allowed Live Activities for the app (Settings → Sklubot → Live Activities).
+    /// The person allowed Live Activities for the app (Settings → Ollobu → Live Activities).
     Function("areEnabled") { () -> Bool in
       ActivityAuthorizationInfo().areActivitiesEnabled
     }

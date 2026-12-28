@@ -3,7 +3,7 @@ name: Modèles de pages
 description: Des structures éprouvées pour les pages les plus demandées - tableau de bord, rapport financier ou d'activité, cahier des charges produit, compte rendu de réunion, suivi d'objectifs (OKR), procédure d'exploitation, tableau de tâches, page de documentation, page de tarifs, page d'accueil, facture, page tenue à jour - chacune avec ses parties, ses graphiques et sa vérification, à construire avec page_publish.
 ---
 
-> modeles-de-pages — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Sklubot (modifié pour Sklubot) : les structures de treize modèles de design d'OpenDesign ont été condensées en une liste de recettes pour les pages Sklubot ; les « chiffres inventés crédibles » ont été remplacés par de vraies données ou « à compléter » ; les balises d'artefact, identifiants de commentaires et la visionneuse d'OpenDesign ont été retirés ; traduit en français.
+> modeles-de-pages — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Ollobu (modifié pour Ollobu) : les structures de treize modèles de design d'OpenDesign ont été condensées en une liste de recettes pour les pages Ollobu ; les « chiffres inventés crédibles » ont été remplacés par de vraies données ou « à compléter » ; les balises d'artefact, identifiants de commentaires et la visionneuse d'OpenDesign ont été retirés ; traduit en français.
 
 # Modèles de pages
 

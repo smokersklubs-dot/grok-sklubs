@@ -20,4 +20,4 @@ import { tr } from "./i18n.js";
 export function crossSiteNavigation(c: Context): boolean {
   return c.req.header("sec-fetch-site") === "cross-site" && c.req.header("sec-fetch-mode") === "navigate";
 }
-export const crossSiteRefused = (c: Context, locale?: string) => c.json({ error: tr(locale, "Open this from Sklubot itself.") }, 403, { "cache-control": "no-store" });
+export const crossSiteRefused = (c: Context, locale?: string) => c.json({ error: tr(locale, "Open this from Ollobu itself.") }, 403, { "cache-control": "no-store" });

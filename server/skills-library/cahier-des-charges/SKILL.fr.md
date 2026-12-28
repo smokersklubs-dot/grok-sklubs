@@ -3,7 +3,7 @@ name: Cahier des charges
 description: Pour un projet que le patron confie (un site, une boutique, une campagne, un gros document), écrire un cahier des charges court - quoi, pour qui, scénarios par priorité, critères de réussite, hors périmètre, questions ouvertes -, le faire valider, relire le plan contre lui avant de commencer, et à la fin cocher chaque critère avec sa preuve.
 ---
 
-> Adaptée de Spec Kit « specify », « analyze » et « converge » avec son modèle de spécification (© GitHub, Inc., MIT). Modifiée pour Sklubot (22/11/2026) : réécrite pour des projets non techniques menés par un bot Sklubot, étapes de fichiers et de git remplacées par un fichier Sklubot et le mode objectif, traduite en français.
+> Adaptée de Spec Kit « specify », « analyze » et « converge » avec son modèle de spécification (© GitHub, Inc., MIT). Modifiée pour Ollobu (22/11/2026) : réécrite pour des projets non techniques menés par un bot Ollobu, étapes de fichiers et de git remplacées par un fichier Ollobu et le mode objectif, traduite en français.
 
 # Cahier des charges
 

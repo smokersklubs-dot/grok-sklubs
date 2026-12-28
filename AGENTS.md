@@ -97,3 +97,7 @@ Ces leçons viennent d'une correction réelle : dictée et appel sur iPhone en p
 7. **Comparer aux maquettes avant de changer un look.** Fournir des captures avant/après aux mêmes données, sur PC et sur téléphone (exemple : PR #366 face aux maquettes Higgsfield). Le propriétaire choisit ; un changement de style n'entre pas sans son accord.
 8. **Dire ce qui n'est pas prouvé.** Un essai simulé n'est pas un essai sur un vrai iPhone. Annoncer séparément ce qui est codé, ce qui est testé hors ligne et ce qui est vérifié sur l'appareil ou en préprod.
 9. **Interaction claire pour un non-développeur.** Un appui commence, un appui finit. Tout enregistrement montre un retour visible (vagues, chrono, ce qui va se passer). Ne jamais imposer de garder le doigt appuyé.
+
+## Compagnons · recette isolée du 21 décembre 2026
+
+Codex intervient sur `codex/compagnons-preprod-177`, issue de `claude/candidat-livraison` au commit `91e737c5cf8a2ec9d58846e0e17ed08d9e314fd7`. Voir [la vérification du volume de recette](docs/COMPAGNONS.md#volume-des-animations-en-préproduction). Conserver le montage en lecture seule et les quatre compagnons embarqués. La branche de transfert temporaire ne fait partie ni de cette branche ni du produit. Ne pas fusionner la branche de recette dans main.

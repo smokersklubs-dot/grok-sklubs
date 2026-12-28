@@ -10,7 +10,7 @@ import { audit, bots, now, users, type BotRecord } from "./store.js";
  * « rien » (none); plus sites the OWNER blocks for all their bots (« Sites interdits »). A site is a host name: it covers
  * its subdomains (« example.com » covers « www.example.com » and « api.example.com »).
  *
- * Enforced where outbound traffic of a bot goes through Sklubot itself, BEFORE anything is sent (the refusal is the tool's
+ * Enforced where outbound traffic of a bot goes through Ollobu itself, BEFORE anything is sent (the refusal is the tool's
  * answer and a "denied" line in the bot's journal):
  *   - browser_open, web_fetch, media_save, page_check sheet (contactsheet.ts), secret_use (agent/tools.ts);
  *   - api_get / api_send of an API connector (apiconnectors.ts);

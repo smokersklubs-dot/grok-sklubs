@@ -12,7 +12,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
 /**
  * L177 « Android par USB » — the owner's bots use an Android phone plugged by USB into one of the owner's computers,
- * through Sklubot Relais 1.9 (docs/RELAIS-PROTOCOLE.md §20; companion/src/main/capabilities/adb.js runs Google's own
+ * through Ollobu Relais 1.9 (docs/RELAIS-PROTOCOLE.md §20; companion/src/main/capabilities/adb.js runs Google's own
  * adb, companion/src/main/phone-usb.js imposes the rules). Tool names follow the my_* computer tools:
  * phone_devices (≈ my_computers), phone_screen (≈ my_screen), phone_ui_tree (≈ my_ui_tree), phone_tap (≈ my_click),
  * phone_swipe (≈ my_drag / my_scroll), phone_type (≈ my_type), phone_key (≈ my_key), phone_open (≈ my_open).
@@ -119,14 +119,14 @@ function cardWhere(userId: string, a: Record<string, any>): Where | null {
   return { deviceId: comps[0].id, deviceLabel: labelOf(comps[0]), phone: p };
 }
 
-const GUIDE = "adb (Google's Android SDK Platform-Tools) is not installed on that computer, so Sklubot cannot reach the phone. Tell the user, in simple words: 1. download « SDK Platform-Tools » from https://developer.android.com/tools/releases/platform-tools and unzip it (or install it with Android Studio); 2. on the phone, turn on Developer options and USB debugging; 3. plug the phone in by USB and tap « Allow » on the phone. Sklubot never downloads it by itself. Do not retry before they say it is done.";
+const GUIDE = "adb (Google's Android SDK Platform-Tools) is not installed on that computer, so Ollobu cannot reach the phone. Tell the user, in simple words: 1. download « SDK Platform-Tools » from https://developer.android.com/tools/releases/platform-tools and unzip it (or install it with Android Studio); 2. on the phone, turn on Developer options and USB debugging; 3. plug the phone in by USB and tap « Allow » on the phone. Ollobu never downloads it by itself. Do not retry before they say it is done.";
 
 async function where(c: ToolContext, a: Record<string, any>): Promise<Where | ToolOutput> {
   const loc = c.user.locale;
   const comps = phoneComputers(c.user.id, a.device);
   if (!comps.length) {
     const any = devices.list(c.user.id).filter((d) => liveDevice(c.user.id, d.id));
-    return { content: any.length ? "None of the user's connected computers offers Android phones by USB: it needs Sklubot Relais 1.9 or later on the computer the phone is plugged into. Tell the user to update the Sklubot app there." : "No computer of the user is connected. An Android phone plugged by USB is used through the Sklubot app (Relais) on that computer: ask the user to open it.", isError: true, summary: tr(loc, "no computer") };
+    return { content: any.length ? "None of the user's connected computers offers Android phones by USB: it needs Ollobu Relais 1.9 or later on the computer the phone is plugged into. Tell the user to update the Ollobu app there." : "No computer of the user is connected. An Android phone plugged by USB is used through the Ollobu app (Relais) on that computer: ask the user to open it.", isError: true, summary: tr(loc, "no computer") };
   }
   if (comps.length > 1) return { content: `Several computers offer Android phones (${comps.map((d) => d.name).join(", ")}). Say which one with "device".`, isError: true, summary: tr(loc, "which computer?") };
   const d = comps[0];
@@ -139,7 +139,7 @@ async function where(c: ToolContext, a: Record<string, any>): Promise<Where | To
   if (typeof p === "string") return { content: p, isError: true, summary: tr(loc, "no phone") };
   if (p.state === "unauthorized") return { content: `The phone ${p.serial} is plugged into ${labelOf(d)} but has not allowed this computer yet. Ask the user to unlock the phone and tap « Allow » in its « Allow USB debugging? » message (tick « Always allow from this computer »), then try again.`, isError: true, summary: tr(loc, "phone not allowed yet") };
   if (p.state !== "device") return { content: `The phone ${p.serial} is ${p.state}. Ask the user to unplug it and plug it in again.`, isError: true, summary: tr(loc, "phone not ready") };
-  if (phoneHeld(c.bot.id, d.id, p.serial)) return { content: "The user stopped your use of this phone from Sklubot. Do not use it again unless they ask you to.", isError: true, summary: tr(loc, "stopped by you") };
+  if (phoneHeld(c.bot.id, d.id, p.serial)) return { content: "The user stopped your use of this phone from Ollobu. Do not use it again unless they ask you to.", isError: true, summary: tr(loc, "stopped by you") };
   return { deviceId: d.id, deviceLabel: labelOf(d), phone: p };
 }
 
@@ -150,7 +150,7 @@ const REFUSALS: Record<string, { model: string; summary: string }> = {
   consent_pending: { model: "A question is open on the computer: wait for the user's answer.", summary: "question open" },
   locked: { model: "The user pressed Stop on the computer: nothing can be done on it or its phones until they allow control again there. Do not retry.", summary: "stopped" },
   busy: { model: "{holder} is using this phone right now. Wait and try again in {wait}, or tell the user.", summary: "phone in use" },
-  blocked_app: { model: "That app is always refused on the phone (Sklubot itself, the app installer, the settings): you cannot see or touch it. Ask the user to do that part themselves.", summary: "app refused" },
+  blocked_app: { model: "That app is always refused on the phone (Ollobu itself, the app installer, the settings): you cannot see or touch it. Ask the user to do that part themselves.", summary: "app refused" },
   keep_out: { model: "The user keeps that app out of reach of the bots. Ask them to do that part themselves.", summary: "kept out" },
   password_field: { model: "A password field has the focus on the phone: you never type in it without the user's approval of that exact typing. Read the screen again with phone_ui_tree, then call phone_type again: the user will be asked. Or ask them to type it themselves.", summary: "password field" },
   foreground_unknown: { model: "The phone's screen cannot be read (it may be locked or off). Ask the user to unlock it, then try again.", summary: "screen unreadable" },
@@ -160,7 +160,7 @@ const REFUSALS: Record<string, { model: string; summary: string }> = {
   not_found: { model: "Not found on the phone (no such phone, or no such app). Check with phone_devices, or the package name of the app.", summary: "not found" },
   unsupported: { model: "The phone cannot do that over USB: {message}", summary: "not possible" },
   rate_limited: { model: "Too many requests: slow down and try again in a few seconds.", summary: "too fast" },
-  offline: { model: "The computer is not connected any more. Ask the user to open the Sklubot app on it.", summary: "offline" },
+  offline: { model: "The computer is not connected any more. Ask the user to open the Ollobu app on it.", summary: "offline" },
   timeout: { model: "The computer did not answer in time. Try once more later.", summary: "no answer" },
 };
 function failedText(c: ToolContext, r: Extract<RelayResult, { ok: false }>, deviceLabel: string, phone: string): ToolOutput {
@@ -200,7 +200,7 @@ export const phoneGate: Gate = (a, ctx) => {
     vars: { phone: w.phone.serial ? phoneName(w.phone) : "Android", device: w.deviceLabel },
     title: ctx.tainted ? "{bot} has read outside content. Allow it to use your Android phone {phone} plugged into {device}?" : "Allow {bot} to use your Android phone {phone} plugged into {device} (see its screen, tap, swipe and type)?",
     reason: "use your phone {phone}",
-    note: "The computer will also ask on its own screen. Press Stop there (or « Arrêter » in Settings → My linked devices) at any time. Never in Sklubot, the app installer or the settings.",
+    note: "The computer will also ask on its own screen. Press Stop there (or « Arrêter » in Settings → My linked devices) at any time. Never in Ollobu, the app installer or the settings.",
   };
 };
 
@@ -403,7 +403,7 @@ export const phoneUsbTools: BuiltinTool[] = guardVault([ // phone_vault_fill: th
     }),
   },
   {
-    spec: { name: "phone_open", description: "Open an app on the phone by its Android package name (e.g. com.whatsapp, com.google.android.apps.maps). Installs nothing: an app that is not there must be installed by the user. Sklubot, the app installer and the settings are refused.", inputSchema: obj({ package: str("The app's package name"), phone: PHONE, device: DEVICE }, ["package"]) },
+    spec: { name: "phone_open", description: "Open an app on the phone by its Android package name (e.g. com.whatsapp, com.google.android.apps.maps). Installs nothing: an app that is not there must be installed by the user. Ollobu, the app installer and the settings are refused.", inputSchema: obj({ package: str("The app's package name"), phone: PHONE, device: DEVICE }, ["package"]) },
     ...base, label: "Opening an app on your phone", gate: phoneGate, detail: (a) => (typeof a.package === "string" ? clip(a.package, 60) : undefined),
     run: (a, c) => onPhone(c, a, async (w) => {
       const pkg = String(a.package ?? "").trim();

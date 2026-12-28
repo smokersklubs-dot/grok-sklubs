@@ -147,7 +147,7 @@ test("Open Design systems carry their licence and attribution; no brand-named sy
   for (const brand of ["apple", "airbnb", "stripe", "nike", "spotify", "tesla", "figma", "clay", "material", "shadcn"]) assert.ok(!od.some((s) => s.id === `od-${brand}`), brand);
   assert.match(openDesignLicense(), /Apache License\s+Version 2\.0/);
   assert.match(openDesignNotice(), /7a50edc86d8bfc64dd702b3ebf33b438c4c22ac5/);
-  assert.match(openDesignNotice(), /Modified by Sklubot/);
+  assert.match(openDesignNotice(), /Modified by Ollobu/);
   assert.ok(list.some((s) => s.id === "sklubot"));
 });
 

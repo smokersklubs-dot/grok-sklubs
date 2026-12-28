@@ -49,7 +49,7 @@ const notes = {
 /** `language`: a routine's report language (routineframe.ts reportLanguageFor), put at the end of its opening. */
 export function triggerMessage(trigger: Exclude<Trigger, { kind: "resume" }>, language?: string): string {
   const result = trigger.kind === "user" ? checkedCalculation(trigger.text) : undefined;
-  const request = originalRequest(trigger, language) + (result ? `\n[Sklubot calculator · exact result = ${result}]` : "");
+  const request = originalRequest(trigger, language) + (result ? `\n[Ollobu calculator · exact result = ${result}]` : "");
   if (!trigger.continuation) return request;
   return `[Continuation: ${notes[trigger.continuation]} ${restartAdvice}]\n[Original request for context]\n${request}`;
 }

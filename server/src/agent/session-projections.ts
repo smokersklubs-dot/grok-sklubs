@@ -4,7 +4,7 @@ import { clip } from "../store.js";
 /**
  * Read-only projections over a stored conversation (first step toward a durable event log,
  * DeepSeek Harness style: the log is the source, every view is a projection). Pure functions
- * over the messages Sklubot already stores — no storage change: transcript lines for a fresh
+ * over the messages Ollobu already stores — no storage change: transcript lines for a fresh
  * session (session-rebuild.ts), turn boundaries and fork points, and the tool-call timeline.
  * Nothing here writes or rewrites history.
  */

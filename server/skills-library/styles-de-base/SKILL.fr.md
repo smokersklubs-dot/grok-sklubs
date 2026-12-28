@@ -3,7 +3,7 @@ name: Styles de base
 description: Deux styles prêts et sans marque (Neutre moderne pour les outils et tableaux de bord, Éditorial chaleureux pour les longues lectures et les pages de marque) en variables CSS pour le clair et le sombre, et comment écrire une fiche de style d'une page pour que toutes les pages et présentations d'un projet aient l'air de la même famille.
 ---
 
-> styles-de-base — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Sklubot (modifié pour Sklubot) : les deux styles de départ (design-systems/default et design-systems/warm-editorial) ont été condensés, les polices commerciales remplacées par des polices libres, des variantes sombres ajoutées, et la structure DESIGN.md transformée en fiche de style pour Sklubot ; traduit en français.
+> styles-de-base — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Ollobu (modifié pour Ollobu) : les deux styles de départ (design-systems/default et design-systems/warm-editorial) ont été condensés, les polices commerciales remplacées par des polices libres, des variantes sombres ajoutées, et la structure DESIGN.md transformée en fiche de style pour Ollobu ; traduit en français.
 
 # Styles de base
 

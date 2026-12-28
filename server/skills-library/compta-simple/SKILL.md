@@ -5,7 +5,7 @@ description: Sort income and expenses in a clear sheet, spot missing receipts, s
 
 # Simple bookkeeping
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

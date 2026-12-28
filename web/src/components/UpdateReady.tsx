@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import "../styles/update-ready.css";
 
 /**
- * « Une nouvelle version de Sklubot est prête » — a page left open (an installed app on a phone stays in memory for days)
+ * « Une nouvelle version de Ollobu est prête » — a page left open (an installed app on a phone stays in memory for days)
  * keeps running the scripts it loaded, so a deploy reaches it only once it is reloaded. The build that answers is in
  * GET /api/health (`commit`, server buildinfo.ts): the one seen when the page opened is compared with the current one
  * when the page comes back to the front and every 5 minutes while it is shown. A different build → one tap reloads.

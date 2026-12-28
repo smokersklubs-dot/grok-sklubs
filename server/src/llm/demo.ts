@@ -27,7 +27,7 @@ function plan(text: string, has: (name: string) => boolean): Block[] | null {
     }
     return call("video_studio_create",{title,scenes:[{text:title,seconds:4,style:"editorial",technique:demoVideoTechnique(video[1])}]});
   }
-  // The user's own computer (Sklubot Relais): "look at my screen", "run "ls" on my computer", "click 200 120 on my computer".
+  // The user's own computer (Ollobu Relais): "look at my screen", "run "ls" on my computer", "click 200 120 on my computer".
   if (/\b(my computer|my screen|my pc|mon ordinateur|mon ordi|mon écran|mon pc)\b/.test(lower)) {
     if (/\b(run|lance|exécute|execute)\b/.test(lower) && quoted) return call("my_command", { command: quoted });
     const at = /\b(\d{1,4})\D{1,3}(\d{1,4})\b/.exec(text);

@@ -50,7 +50,7 @@ export function topBoxes(bytes: Buffer): { type: string; start: number; size: nu
 
 /** The XMP `uuid` box to append (box header + UUID + packet). */
 export function xmpBox(sourceType = AI_SOURCE_TYPE): Buffer {
-  const xmp = Buffer.from(aiXmp("Sklubot", sourceType), "utf8");
+  const xmp = Buffer.from(aiXmp("Ollobu", sourceType), "utf8");
   const head = Buffer.alloc(8);
   head.writeUInt32BE(8 + 16 + xmp.length, 0);
   head.write("uuid", 4, "latin1");

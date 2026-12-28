@@ -16,7 +16,7 @@ import { pickFile } from "./LandingApps";
 import { RelayGuardPanel } from "./RelayGuardPanel"; import { AndroidUsbPanel } from "./AndroidUsbPanel";
 
 /**
- * The user's own computers, linked with the Sklubot Relais app (docs/RELAIS-PROTOCOLE.md): their state, the live
+ * The user's own computers, linked with the Ollobu Relais app (docs/RELAIS-PROTOCOLE.md): their state, the live
  * view while a bot controls one, a Stop button, and the pairing screen in Settings → My linked devices.
  */
 
@@ -84,7 +84,7 @@ export function useRelayFrames(deviceId: string, enabled: boolean, botId = "", s
 
 const PLATFORM: Record<string, string> = { darwin: "macOS", win32: "Windows", linux: "Linux", android: "Android" };
 export const platformName = (p: string) => PLATFORM[p] ?? p;
-/** A phone (the Sklubot Android app, relay protocol 1.2) or a computer (Sklubot Relais). */
+/** A phone (the Ollobu Android app, relay protocol 1.2) or a computer (Ollobu Relais). */
 export const deviceIcon = (d: Pick<RelayDevice, "kind">) => (d.kind === "phone" ? "smartphone" : "monitor");
 
 function useStatusText(): (d: RelayDevice) => string {

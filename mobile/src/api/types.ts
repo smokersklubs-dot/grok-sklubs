@@ -1,5 +1,5 @@
 /**
- * Wire types shared with the Sklubot server. Type-only: Babel strips these imports, so nothing from the server
+ * Wire types shared with the Ollobu server. Type-only: Babel strips these imports, so nothing from the server
  * code ends up in the app bundle. The server's server/src/shared.ts stays the single source of truth.
  */
 export type {

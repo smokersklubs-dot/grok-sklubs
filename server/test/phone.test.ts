@@ -163,7 +163,7 @@ class TestRelay {
   close() { try { this.ws.terminate(); } catch { /* gone */ } }
 }
 
-/** The hello of the Sklubot Android app (RelayHub.hello in the app). */
+/** The hello of the Ollobu Android app (RelayHub.hello in the app). */
 const PHONE_HELLO = {
   protocol: "1.2",
   app: { name: "sklubot-android", version: "1.1.0" },
@@ -372,7 +372,7 @@ test("refusals decided on the phone: blocked app, lock screen, accessibility off
   assert.equal(phone.reqs.slice(from).filter((r) => r.op === "screen.capture").length, 1);
   await idle(bot);
 
-  phone.handlers["touch.tap"] = () => ({ error: { code: "permission_missing", message: "the Sklubot accessibility service is off on this phone" } });
+  phone.handlers["touch.tap"] = () => ({ error: { code: "permission_missing", message: "the Ollobu accessibility service is off on this phone" } });
   from = phone.reqs.length;
   await say(bot, 'call my_click {"x":1,"y":1}');
   await replied(bot, /accessibility service is off on the phone/);

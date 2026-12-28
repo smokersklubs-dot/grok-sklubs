@@ -6,7 +6,7 @@ import { now } from "./store.js";
 
 /**
  * L169 — Web Bot Auth: the bots' web requests carry a signature that tells a site « this request really comes from the
- * Sklubot of bots.example.com », so a site can let identified bots through instead of guessing from the address.
+ * Ollobu of bots.example.com », so a site can let identified bots through instead of guessing from the address.
  *
  * Specifications read on 25/11/2026 (IETF Web Bot Auth working group):
  *  - draft-ietf-webbotauth-httpsig-protocol-01 (29/10/2026), https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/

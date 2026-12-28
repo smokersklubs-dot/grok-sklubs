@@ -3,7 +3,7 @@ name: Web component guides
 description: How to build the common parts of a page so they are light, accessible and work on Safari too - dialog, menu, tabs, accordion, tooltip, toast, carousel, navigation drawer, switch, forms and validation, autofill, tables on phones, dark mode and its toggle, image priority - native HTML first, then the fallback when a recent feature is not supported everywhere.
 ---
 
-> Adapted from the guides of GoogleChrome/modern-web-guidance-src (© 2026 Google LLC; guide texts under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; code under Apache License 2.0). Modified for Sklubot (2026-11-22): about twenty guides condensed into short rules for Sklubot pages, a support-check step added, examples shortened, translated into French. Changes were made; this is not an official text of the guides' authors.
+> Adapted from the guides of GoogleChrome/modern-web-guidance-src (© 2026 Google LLC; guide texts under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; code under Apache License 2.0). Modified for Ollobu (2026-11-22): about twenty guides condensed into short rules for Ollobu pages, a support-check step added, examples shortened, translated into French. Changes were made; this is not an official text of the guides' authors.
 
 # Web component guides
 
@@ -40,7 +40,7 @@ description: How to build the common parts of a page so they are light, accessib
 ## Theme and performance
 
 - **Dark mode**: `<meta name="color-scheme" content="light dark">` in the head, `:root{color-scheme:light dark}`, colours as variables (or `light-dark()` *(recent; fallback: a `prefers-color-scheme` block)*). Check contrast in both.
-- **Dark-mode toggle**: three choices (light, dark, like the system) is clearest; when the system is followed, keep `color-scheme: light dark`; apply the saved choice before the page is painted to avoid a flash. Sklubot pages cannot store anything: follow the system there.
+- **Dark-mode toggle**: three choices (light, dark, like the system) is clearest; when the system is followed, keep `color-scheme: light dark`; apply the saved choice before the page is painted to avoid a flash. Ollobu pages cannot store anything: follow the system there.
 - **Images**: `fetchpriority="high"` on the one main image of the first screen (one or two at most), never together with `loading="lazy"`; `loading="lazy"` on images further down; always `width` and `height` so the page does not jump; modern formats (WebP, AVIF) with a text alternative.
 - **Fonts**: a fallback font with similar metrics so text does not jump when the web font arrives.
 

@@ -11,7 +11,7 @@ const colors = (mode: string) => ({ type: "object", description: `Colours for ${
 export const themeTools: BuiltinTool[] = [{
   spec: {
     name: "theme_propose",
-    description: "Propose a colour theme for the Sklubot app itself (its backgrounds, text, buttons, accent), in light and dark mode. It is checked at once: every text must stay readable (WCAG contrast 4.5:1, 3:1 for large text and controls) in both modes, otherwise you get the faint pairs to fix and nothing is saved. A saved theme is only a proposal: the user applies it in Settings → General. Status colours (red, orange, green, blue) cannot be changed.",
+    description: "Propose a colour theme for the Ollobu app itself (its backgrounds, text, buttons, accent), in light and dark mode. It is checked at once: every text must stay readable (WCAG contrast 4.5:1, 3:1 for large text and controls) in both modes, otherwise you get the faint pairs to fix and nothing is saved. A saved theme is only a proposal: the user applies it in Settings → General. Status colours (red, orange, green, blue) cannot be changed.",
     inputSchema: { type: "object", properties: { name: { type: "string", description: "Short name, e.g. \"Sable\"" }, note: { type: "string", description: "One line on the idea behind it" }, light: colors("light"), dark: colors("dark") }, required: ["name"] },
   },
   activity: "writing", label: "Proposing a theme", detail: (a) => String(a.name ?? ""),

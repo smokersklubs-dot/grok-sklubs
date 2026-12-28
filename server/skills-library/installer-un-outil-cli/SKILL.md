@@ -5,7 +5,7 @@ description: When a task needs a tool the bot's computer does not have - check f
 
 # Find and install a command-line tool
 
-Original Sklubot skill. Installing a program changes the bot's computer: it is done carefully and with the owner's approval.
+Original Ollobu skill. Installing a program changes the bot's computer: it is done carefully and with the owner's approval.
 
 ## 1. Maybe it is already there
 

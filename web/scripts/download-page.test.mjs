@@ -42,7 +42,7 @@ test("nothing is made up: no iPhone file, no file while loading or on failure", 
 
 test("other ways to install are only the ones the server lists, for their system", () => {
   assert.deepEqual(installFor(DATA, "windows"), []);
-  const data = { ...DATA, install: [{ os: "windows", method: "winget", command: "winget install Sklubot" }, { os: "mac", method: "Homebrew", command: "brew install --cask sklubot" }, { os: "linux", method: "", command: "x" }, { os: "linux", method: "apt", command: "  " }] };
+  const data = { ...DATA, install: [{ os: "windows", method: "winget", command: "winget install Ollobu" }, { os: "mac", method: "Homebrew", command: "brew install --cask sklubot" }, { os: "linux", method: "", command: "x" }, { os: "linux", method: "apt", command: "  " }] };
   assert.deepEqual(installFor(data, "windows").map((m) => m.method), ["winget"]);
   assert.deepEqual(installFor(data, "mac").map((m) => m.method), ["Homebrew"]);
   assert.deepEqual(installFor(data, "linux"), [], "an empty method or command is not shown");

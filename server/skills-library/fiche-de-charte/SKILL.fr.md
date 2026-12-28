@@ -3,7 +3,7 @@ name: Fiche de charte (design)
 description: Décrire une allure existante avec des mots et des valeurs exactes - à partir d'une page ou d'une capture montrée par le patron, ou des fichiers sources de son site - ambiance, couleurs avec un nom parlant, un code hexadécimal et un rôle, typographie, formes, profondeur, mise en page - et l'enregistrer comme partie « Allure » de la charte pour que chaque page suivante la respecte.
 ---
 
-> Adaptée de google-labs-code/stitch-skills « design-md » et « extract-design-md » (© 2026 Google LLC, Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : le serveur de l'outil de design d'origine, les recherches de projets et les notes de génération retirés ; l'analyse part d'une page ouverte dans le navigateur du bot, d'une capture ou des fichiers sources d'un site (lus, jamais lancés) ; le résultat va dans la charte Sklubot ; traduite en français. 07/12/2026 : lit un DESIGN.md comme source et peut écrire la fiche sous cette forme.
+> Adaptée de google-labs-code/stitch-skills « design-md » et « extract-design-md » (© 2026 Google LLC, Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : le serveur de l'outil de design d'origine, les recherches de projets et les notes de génération retirés ; l'analyse part d'une page ouverte dans le navigateur du bot, d'une capture ou des fichiers sources d'un site (lus, jamais lancés) ; le résultat va dans la charte Ollobu ; traduite en français. 07/12/2026 : lit un DESIGN.md comme source et peut écrire la fiche sous cette forme.
 
 # Fiche de charte (design)
 

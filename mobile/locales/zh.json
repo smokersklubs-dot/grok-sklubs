@@ -1,7 +1,7 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "仅当你为机器人拍照时，Sklubot 才会使用相机。",
-    "NSPhotoLibraryUsageDescription": "仅当你在消息中附加照片时，Sklubot 才会访问你的照片。",
-    "NSMicrophoneUsageDescription": "仅当你主动与机器人开始语音功能时，Sklubot 才会使用麦克风。"
+    "NSCameraUsageDescription": "仅当你为机器人拍照时，Ollobu 才会使用相机。",
+    "NSPhotoLibraryUsageDescription": "仅当你在消息中附加照片时，Ollobu 才会访问你的照片。",
+    "NSMicrophoneUsageDescription": "仅当你主动与机器人开始语音功能时，Ollobu 才会使用麦克风。"
   }
 }

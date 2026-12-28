@@ -3,7 +3,7 @@ name: Chasser les signes d'IA
 description: Relire un texte déjà écrit (post, e-mail, page de site, script de vidéo, fiche produit) et retirer tout ce qui trahit une machine - formules mises en scène, rythme par trois, mots gonflés, gras décoratif, restes de chat - puis noter le résultat sur 50 avant de le rendre.
 ---
 
-> Adaptée de « humanizer » (© 2025 Siqi Chen, MIT) et « stop-slop » (© 2025 Hardik Pandya, MIT). Modifiée pour Sklubot (07/12/2026) : réunies en une seule passe de relecture, liste condensée en six familles, équivalents français ajoutés, traduite en français.
+> Adaptée de « humanizer » (© 2025 Siqi Chen, MIT) et « stop-slop » (© 2025 Hardik Pandya, MIT). Modifiée pour Ollobu (07/12/2026) : réunies en une seule passe de relecture, liste condensée en six familles, équivalents français ajoutés, traduite en français.
 
 # Chasser les signes d'IA
 

@@ -3,7 +3,7 @@ name: Handover note and weekly review
 description: Keep a team of bots working smoothly - write a handover note when passing work to another bot or before a reset (goal, state, what failed and why, next steps), write the team's weekly review from what really happened, and, when the owner asks, propose their goals and rules quoting their own words.
 ---
 
-> Adapted from claude-mem "handoff", "weekly-digests" and "owner-goals" (© 2026 Alex Newman, Apache License 2.0). Modified for Sklubot (2026-11-22): rewritten for Sklubot bots (bot_message, room_handoff, conversation_search, rule_propose, goal_propose) instead of the original memory server, transcripts and scripts; the three methods condensed into one skill; translated into French.
+> Adapted from claude-mem "handoff", "weekly-digests" and "owner-goals" (© 2026 Alex Newman, Apache License 2.0). Modified for Ollobu (2026-11-22): rewritten for Ollobu bots (bot_message, room_handoff, conversation_search, rule_propose, goal_propose) instead of the original memory server, transcripts and scripts; the three methods condensed into one skill; translated into French.
 
 # Handover note and weekly review
 

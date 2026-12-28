@@ -1,5 +1,5 @@
 /**
- * Internal events (L173, docs/cleanroom/10-timon.md T79): things that happen inside Sklubot and that an owner's trigger
+ * Internal events (L173, docs/cleanroom/10-timon.md T79): things that happen inside Ollobu and that an owner's trigger
  * (automations.ts) may react to — a board task done or blocked, an idea resolved, a routine run ended, a recorded flow
  * that saw a page change. Server-side only; nothing here goes to the web app or to a model.
  *

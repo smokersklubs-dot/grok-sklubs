@@ -5,7 +5,7 @@ description: When the owner gives a messy CSV or Excel file (customers, products
 
 # Clean a data table (pandas)
 
-Original Sklubot skill. pandas and openpyxl are installed on the bot's computer. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
+Original Ollobu skill. pandas and openpyxl are installed on the bot's computer. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
 
 ## 1. Read and describe (change nothing)
 

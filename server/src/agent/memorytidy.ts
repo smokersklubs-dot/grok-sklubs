@@ -20,8 +20,8 @@ import { lt } from "./looptext.js";
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/memory-tidy.js (installTidy: ENTRIES_MIN, SHARE_MAX, the budget, the merge / retire application, the
  * undo batch) and the tidySystem / tidyRequest prompts of ds-bot/src/host/memory-copy.js, Copyright 2026 Fei2411 and the
- * DS Bot contributors, Apache License 2.0; modified for Sklubot: TypeScript, Sklubot's notes in SQLite instead of
- * MEMORY.md files (no "move" / "about" topics), only the bot's own notes, a card for sensitive ones, Sklubot's undo line.
+ * DS Bot contributors, Apache License 2.0; modified for Ollobu: TypeScript, Ollobu's notes in SQLite instead of
+ * MEMORY.md files (no "move" / "about" topics), only the bot's own notes, a card for sensitive ones, Ollobu's undo line.
  */
 q.run("CREATE TABLE IF NOT EXISTS memory_tidy (bot_id TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, day TEXT NOT NULL, at INTEGER NOT NULL)");
 

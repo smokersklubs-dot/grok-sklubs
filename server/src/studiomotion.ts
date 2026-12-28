@@ -80,7 +80,7 @@ export function timelineComposition(motion: StudioMotion, aspect: string): strin
   const width = aspect === "vertical" ? 720 : 1280;
   const height = aspect === "wide" ? 720 : 1280;
   const length = Math.round((motion.end - motion.start) * 1000000) / 1000000;
-  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Frise Sklubot</title>' +
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Frise Ollobu</title>' +
     '<style>html,body{margin:0;background:transparent}#sklubot-timeline{position:relative;width:' + width +
     'px;height:' + height + 'px;background:transparent}' + timelineStyle + '</style></head><body>' +
     '<main id="sklubot-timeline" class="hf-stage" data-composition-id="sklubot-timeline" data-no-timeline data-start="0" data-duration="' + length +

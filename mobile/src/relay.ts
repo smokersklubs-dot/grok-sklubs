@@ -45,7 +45,7 @@ export function relayNeedsAccessibility(s: RelayStatus | null): boolean {
 /** At each start of the app: the relay's connection comes back if it was left on (Android stops it at an update). */
 export function relayResume() { try { native?.resume(); } catch { /* the relay screen shows the state */ } }
 
-/** Sklubot's page in the accessibility settings (the user turns it on there). */
+/** Ollobu's page in the accessibility settings (the user turns it on there). */
 export function openRelayAccessibility() { try { native?.openAccessibility(); } catch { /* ignore */ } }
 
 /** The app's info screen ("Allow restricted settings" on Android 13+ for an app installed from a file). */

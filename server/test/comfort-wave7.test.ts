@@ -134,7 +134,7 @@ test("L144: export a bot (no secrets, no conversation), import it as a new bot w
   assert.equal(sk.draft, 1);
   const bad = await call("POST", "/bots/import", { format: "autre" });
   assert.equal(bad.status, 400);
-  assert.equal(bad.json.error, "Ce n'est pas un fichier de bot Sklubot.");
+  assert.equal(bad.json.error, "Ce n'est pas un fichier de bot Ollobu.");
 });
 
 // ── L146 / L150 ──

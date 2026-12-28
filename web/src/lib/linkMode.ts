@@ -1,7 +1,7 @@
 /**
  * « Relier cet ordinateur »: which situation the page is in, so it shows ONE obvious next action (RelayLink.tsx).
  *
- *  - "app":      inside the Sklubot desktop app, with its « Relier » bridge (1.2.0 and newer: window.sklubotDesktop.relay);
+ *  - "app":      inside the Ollobu desktop app, with its « Relier » bridge (1.2.0 and newer: window.sklubotDesktop.relay);
  *  - "old_app":  inside an older desktop app (1.0.x, 1.1.x). Those add window.sklubotDesktop ({ isDesktop, setBadge,
  *                focus }: companion/src/preload/web-preload.js at the desktop-v1.1.1 tag) but no `relay`. If even that
  *                bridge is missing, Electron's default user agent still says "Electron/…" next to the app's name;
@@ -25,7 +25,7 @@ export interface LinkEnv {
   os: "windows" | "mac" | "linux" | "android" | "ios" | null;
 }
 
-/** An Electron window of the Sklubot app (its default user agent names the app and Electron). */
+/** An Electron window of the Ollobu app (its default user agent names the app and Electron). */
 export const isSklubotElectronUa = (ua: string): boolean => /\bElectron\/\d/.test(ua) && /sklubot/i.test(ua);
 
 export function linkMode(e: LinkEnv): LinkMode {
@@ -38,7 +38,7 @@ export function linkMode(e: LinkEnv): LinkMode {
 }
 
 /**
- * After « Ouvrir l'appli Sklubot »: did the browser hand over to another program? When it does, the page loses the
+ * After « Ouvrir l'appli Ollobu »: did the browser hand over to another program? When it does, the page loses the
  * focus (blur) or is hidden (visibilitychange). Still focused after OPEN_APP_WAIT_MS: the app is probably not
  * installed (or too old to know the link), so the page offers the download. Returns a function that stops watching.
  */

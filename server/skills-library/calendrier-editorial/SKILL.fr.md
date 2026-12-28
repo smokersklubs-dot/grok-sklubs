@@ -5,7 +5,7 @@ description: Un mois de publications prévu à l'avance : thèmes, réseaux, dat
 
 # Calendrier éditorial
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

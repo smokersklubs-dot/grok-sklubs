@@ -18,7 +18,7 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "MAX_BOTS"]) 
 
 const { api } = await import("../src/routes.js");
 const { initComputer, closeAllDesktops } = await import("../src/computer.js");
-await initComputer(); // Sklubot's browser tools exist on this server (browserAvailable)
+await initComputer(); // Ollobu's browser tools exist on this server (browserAvailable)
 const { setEngineHost } = await import("../src/agent/engine.js");
 const { claudeToolList, browserReadyFor, NO_WEBFETCH_NOTE } = await import("../src/agent/enginetools.js");
 import type { Bot } from "../src/shared.js";

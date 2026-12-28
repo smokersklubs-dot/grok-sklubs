@@ -5,7 +5,7 @@
  *
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * the TEAM_RULES lines of ds-bot/src/host/prompt.js and ds-bot/src/host/skills/ds-bot-manual/references/tasks.md,
- * Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0; modified for Sklubot: Sklubot's tool names
+ * Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0; modified for Ollobu: Ollobu's tool names
  * (bot_message, search_web, routine_create…), shortened, one fixed block (the prompt cache stays warm).
  */
 export const DSBOT_RULES = [

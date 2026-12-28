@@ -5,7 +5,7 @@
  * Portions adapted from Operational-Transformation/ot.js (https://github.com/Operational-Transformation/ot.js, commit
  * e9a3a0e214dd6c001e25515274bae0842a8415f2), Copyright © 2012-2014 Tim Baumann, MIT licence: lib/text-operation.js
  * (TextOperation: retain / insert / delete, apply, invert, compose, transform) and lib/client.js (the three client
- * states: synchronized, awaiting confirm, awaiting with buffer). Modified for Sklubot: rewritten in TypeScript as a
+ * states: synchronized, awaiting confirm, awaiting with buffer). Modified for Ollobu: rewritten in TypeScript as a
  * class plus pure client-state functions; no shouldBeComposedWith / undo-manager / socket adapters (the server keeps the
  * history and undo); `fromJSON` validates its input (an operation comes from the network); `diffOp` added (one edit
  * from two texts, by common prefix and suffix).

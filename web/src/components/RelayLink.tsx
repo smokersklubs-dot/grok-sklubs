@@ -1,11 +1,11 @@
 /**
  * « Relier cet ordinateur » in Settings → Mes appareils reliés, made for people who are not technical. The page finds
  * where it is (lib/linkMode.ts) and shows ONE obvious next action:
- *  - inside the Sklubot desktop app: one button, « Relier cet ordinateur ». The app asks on the computer itself
+ *  - inside the Ollobu desktop app: one button, « Relier cet ordinateur ». The app asks on the computer itself
  *    (native dialog) and the page confirms the code it gets, for this account (lib/desktopRelay.ts). No address, no
  *    code. The app's menu, its tray and a sklubot://relier link press the same button (lib/linkRequest.ts);
  *  - inside an older desktop app (no « Relier » bridge): update it, or the code by hand (RelayLinkCode.tsx);
- *  - in a browser on a computer: « Ouvrir l'appli Sklubot » (sklubot://relier), « Je ne l'ai pas encore » downloads it
+ *  - in a browser on a computer: « Ouvrir l'appli Ollobu » (sklubot://relier), « Je ne l'ai pas encore » downloads it
  *    for this system, and « Rien ne s'est ouvert ? » when nothing opened (RelayLinkBrowser.tsx);
  *  - on a phone: where to do it, and the Android phone steps, folded.
  * The 8-character code stays as the fallback, folded: « Le code ne s'est pas relié tout seul ? Tape-le ici ».

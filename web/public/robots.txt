@@ -1,4 +1,4 @@
-# Sklubot : les pages publiques (accueil, téléchargement, confidentialité) peuvent être indexées ;
+# Ollobu : les pages publiques (accueil, téléchargement, confidentialité) peuvent être indexées ;
 # l API et les liens de partage ne le sont pas (ces derniers envoient aussi « noindex »).
 User-agent: *
 Disallow: /api/

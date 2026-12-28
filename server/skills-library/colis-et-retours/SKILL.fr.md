@@ -3,7 +3,7 @@ name: Colis et retours
 description: Gérer les problèmes de livraison et les retours de produits d'une petite boutique en ligne - classer l'incident (retard, casse, perte, mauvaise adresse), rassembler les preuves et réclamer au transporteur à temps, décider quand absorber le coût, trier les produits retournés et choisir leur sort, repérer les abus sans punir les clients honnêtes, et répondre clairement aux clients.
 ---
 
-> Adaptée de ECC « logistics-exception-management » et « returns-reverse-logistics » (© 2026 Affaan Mustafa et contributeurs d'ECC ; ces compétences sont sous Apache License 2.0 selon leur en-tête, et le dépôt est sous licence MIT). Modifiée pour Sklubot (22/11/2026) : condensée pour les petites boutiques et les colis au lieu du fret, délais juridiques américains remplacés par « vérifier la règle en vigueur » avec des repères français et européens, traduite en français.
+> Adaptée de ECC « logistics-exception-management » et « returns-reverse-logistics » (© 2026 Affaan Mustafa et contributeurs d'ECC ; ces compétences sont sous Apache License 2.0 selon leur en-tête, et le dépôt est sous licence MIT). Modifiée pour Ollobu (22/11/2026) : condensée pour les petites boutiques et les colis au lieu du fret, délais juridiques américains remplacés par « vérifier la règle en vigueur » avec des repères français et européens, traduite en français.
 
 # Colis et retours
 

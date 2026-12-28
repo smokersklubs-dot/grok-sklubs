@@ -17,7 +17,7 @@ import type { ImageService } from "./images.js";
  *    https://docs.x.ai/developers/model-capabilities/images/editing
  *    https://docs.x.ai/developers/rest-api-reference/inference/images (read 29/11/2026)
  *  - Any other address (a gateway the operator or the account typed): no edit, unless IMAGE_EDIT_API=openai|xai says
- *    which of the two it speaks. The docs give no maximum for xAI's `images`: Sklubot caps it at XAI_EDIT_REFS_MAX.
+ *    which of the two it speaks. The docs give no maximum for xAI's `images`: Ollobu caps it at XAI_EDIT_REFS_MAX.
  */
 export class EditRefused extends Error {}
 export const OPENAI_EDIT_IMAGES_MAX = 16;

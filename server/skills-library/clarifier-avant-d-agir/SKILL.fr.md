@@ -3,7 +3,7 @@ name: Clarifier avant d'agir
 description: Avant un travail long ou payant sur une demande floue, trouver ce que la personne veut vraiment - une hypothèse en une phrase avec un niveau de confiance, une question à la fois avec la réponse conseillée, les réponses gardées dans une note - et s'arrêter quand on peut prévoir ses réponses. Jamais dans une routine ni quand personne n'est là pour répondre.
 ---
 
-> Adaptée de agent-skills « interview-me » (© 2025 Addy Osmani, MIT), mattpocock/skills « grilling » (© 2026 Matt Pocock, MIT) et Spec Kit « clarify » (© GitHub, Inc., MIT). Modifiée pour Sklubot (22/11/2026) : réunies en une méthode courte, réécrites pour les cartes ask_user et les notes de Sklubot, traduites en français.
+> Adaptée de agent-skills « interview-me » (© 2025 Addy Osmani, MIT), mattpocock/skills « grilling » (© 2026 Matt Pocock, MIT) et Spec Kit « clarify » (© GitHub, Inc., MIT). Modifiée pour Ollobu (22/11/2026) : réunies en une méthode courte, réécrites pour les cartes ask_user et les notes de Ollobu, traduites en français.
 
 # Clarifier avant d'agir
 

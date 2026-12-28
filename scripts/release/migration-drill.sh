@@ -94,8 +94,8 @@ MIGRATED_SHA="$(dbsha "$W/a/sklubot.db")"
 # ── A3. Retour arrière naïf : ancien code sur la base migrée ─────────────────────────────────────────────────────
 set +e; start "$W/old" "$W/a" "$W/a-rollback.log"; rc=$?; set -e
 stop
-if [ "$rc" = 1 ] && grep -q "newer than this Sklubot understands" "$W/a-rollback.log"; then
-  say "A3. Ancien code sur la base migrée : REFUSÉ au démarrage (« $(grep -o 'The database is at version [0-9]*, newer than this Sklubot understands ([0-9]*)' "$W/a-rollback.log" | head -n1) »)"
+if [ "$rc" = 1 ] && grep -qE "newer than this (Sklubot|Ollobu) understands" "$W/a-rollback.log"; then
+  say "A3. Ancien code sur la base migrée : REFUSÉ au démarrage (« $(grep -oE "The database is at version [0-9]*, newer than this (Sklubot|Ollobu) understands \([0-9]*\)" "$W/a-rollback.log" | head -n1) »)"
   if [ "$(dbsha "$W/a/sklubot.db")" = "$MIGRATED_SHA" ]; then say "    base inchangée (même empreinte)"
   else drill_fail "A3. La base a changé pendant le refus du retour arrière"; fi
 else drill_fail "A3. Le refus attendu de l'ancien code sur la base migrée n'a pas été constaté (code $rc)"; fi

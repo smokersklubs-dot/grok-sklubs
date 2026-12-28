@@ -19,7 +19,7 @@ export function relayGuardFixture(empty: boolean, patch: { keepApps?: string[]; 
         { group: "scripts", names: ["Script Editor", "Automator", "Registry Editor"] },
         { group: "settings", names: ["System Settings", "Control Panel", "Task Manager", "Activity Monitor"] },
         { group: "passwords", names: ["1Password", "Bitwarden", "KeePassXC", "Keychain Access", "Ledger Live"] },
-        { group: "self", names: ["Sklubot"] },
+        { group: "self", names: ["Ollobu"] },
       ],
       shortcuts: [
         { combo: "alt+f4", why: "close", platforms: ["win32", "linux"], ownApp: true },

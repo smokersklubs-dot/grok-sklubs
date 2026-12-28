@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Which build of the Sklubot server this Relais talks to: GET /api/health (public) carries `version`, `commit` and
+ * Which build of the Ollobu server this Relais talks to: GET /api/health (public) carries `version`, `commit` and
  * `builtAt` (server/src/buildinfo.ts). Shown next to the Relais's own version, so a report says both (docs/RECETTE.md).
  */
 

@@ -128,7 +128,7 @@ test('a password field is never typed without force (an approved card) AND a yes
   assert.equal(JSON.stringify(ok.logs).includes('hunter22'), false);
 });
 
-test('never in Sklubot, the installer, the settings or a kept-out app; an unreadable front app refuses', async () => {
+test('never in Ollobu, the installer, the settings or a kept-out app; an unreadable front app refuses', async () => {
   const f = fakeAdb({ devices: PHONES });
   const h = makeCore({ autoConfirm: true, extraCaps: f.caps });
   const S = 'R58M12ABC';
@@ -138,7 +138,7 @@ test('never in Sklubot, the installer, the settings or a kept-out app; an unread
   }
   f.set({ focus: 'com.example.notes', ui: UI() });
   assert.equal((await h.req('android.open', { serial: S, package: 'com.android.settings' })).error.code, 'blocked_app');
-  await h.req('guard.set', { keepApps: ['fr.creditagricole'], keepFolders: [], terminal: true }, { id: 'sklubot', name: 'Sklubot' });
+  await h.req('guard.set', { keepApps: ['fr.creditagricole'], keepFolders: [], terminal: true }, { id: 'sklubot', name: 'Ollobu' });
   f.set({ focus: 'fr.creditagricole.androidapp', ui: UI({ pkg: 'fr.creditagricole.androidapp' }) });
   assert.equal((await h.req('android.tap', { serial: S, x: 1, y: 1 })).error.code, 'keep_out');
   assert.equal((await h.req('android.open', { serial: S, package: 'fr.creditagricole.androidapp' })).error.code, 'keep_out');
@@ -186,15 +186,15 @@ test('one bot at a time per phone: busy with the holder, taken over after 20 s i
   for (const op of ['android.tap', 'android.devices', 'android.screenshot']) assert.equal((await h.req(op, { serial: S, x: 1, y: 1 })).error.code, 'locked', op);
 });
 
-test('android.release: a bot releases its phone; Sklubot (web Stop) releases it and forgets the yes', async () => {
+test('android.release: a bot releases its phone; Ollobu (web Stop) releases it and forgets the yes', async () => {
   const f = fakeAdb({ devices: PHONES });
   const h = makeCore({ answers: { guard: 'allow' }, extraCaps: f.caps });
   await h.req('android.tap', { serial: 'R58M12ABC', x: 1, y: 1 });
   assert.equal((await h.req('android.release', { serial: 'R58M12ABC' }, { id: 'bot_b', name: 'Bob' })).result.released, 0, 'not Bob\'s');
-  assert.equal((await h.req('android.release', { serial: 'R58M12ABC' }, { id: 'sklubot', name: 'Sklubot' })).result.released, 1);
+  assert.equal((await h.req('android.release', { serial: 'R58M12ABC' }, { id: 'sklubot', name: 'Ollobu' })).result.released, 1);
   assert.equal(h.core.android.allowed.size, 0);
   await h.req('android.tap', { serial: 'R58M12ABC', x: 1, y: 1 });
-  assert.equal(h.prompts.length, 2, 'asked again after Sklubot\'s Stop');
+  assert.equal(h.prompts.length, 2, 'asked again after Ollobu\'s Stop');
 });
 
 test('arguments and where adb is looked for (never downloaded)', () => {

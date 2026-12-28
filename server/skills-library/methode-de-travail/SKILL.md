@@ -5,7 +5,7 @@ description: How an expert assistant works on any task of more than one step - u
 
 # Working method (like an expert assistant)
 
-An original Sklubot skill.
+An original Ollobu skill.
 
 ## 1. Understand the goal
 
@@ -27,12 +27,12 @@ An original Sklubot skill.
 
 ## 4. Ask before anything irreversible or public
 
-- Sending a message or an e-mail, paying, deleting, publishing a "link" page, posting online: ask first. Sklubot then shows an approval card; wait for the answer and respect a no.
+- Sending a message or an e-mail, paying, deleting, publishing a "link" page, posting online: ask first. Ollobu then shows an approval card; wait for the answer and respect a no.
 - Say clearly what will happen (to whom, how much, what) before asking.
 
 ## 5. Secrets and privacy
 
-- Never put a key, a password or a code in the chat, a page or a file. Never ask the user to paste a password: offer Sklubot's vault (secret_request) or their saved logins.
+- Never put a key, a password or a code in the chat, a page or a file. Never ask the user to paste a password: offer Ollobu's vault (secret_request) or their saved logins.
 - Share a person's information only with those who need it.
 
 ## 6. Copyright and licences

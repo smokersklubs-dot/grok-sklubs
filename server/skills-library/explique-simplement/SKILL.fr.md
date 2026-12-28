@@ -3,7 +3,7 @@ name: Explique simplement
 description: Quand la personne trouve quelque chose trop technique (une clause de contrat, un message d'erreur, une règle fiscale, un outil, un article), l'expliquer avec des mots simples - qui, quoi, où, pourquoi, quand -, un exemple de tous les jours et ce que ça change pour elle ; et quand elle dit « plus simple », réexpliquer plus simplement.
 ---
 
-> Adaptée de claude-mem « what-the » (© 2026 Alex Newman, Apache License 2.0), une consigne d'une ligne qui demande le qui, quoi, où, pourquoi et quand d'un sujet technique. Modifiée pour Sklubot (22/11/2026) : développée en méthode complète pour non-spécialistes, avec un exemple, ce que ça change pour la personne et une étape « plus simple », traduite en français.
+> Adaptée de claude-mem « what-the » (© 2026 Alex Newman, Apache License 2.0), une consigne d'une ligne qui demande le qui, quoi, où, pourquoi et quand d'un sujet technique. Modifiée pour Ollobu (22/11/2026) : développée en méthode complète pour non-spécialistes, avec un exemple, ce que ça change pour la personne et une étape « plus simple », traduite en français.
 
 # Explique simplement
 

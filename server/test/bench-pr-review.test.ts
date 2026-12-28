@@ -9,7 +9,7 @@ import type { ReviewFinding } from "../src/peerreviewtypes.js";
 /**
  * L180 — banc de relecture de PR (idea: open-code-review's AACR-Bench of annotated PRs; the fixtures are ours).
  * Each case is a hand-annotated diff (where the real problem is, and its grid category) plus a recorded reviewer
- * answer. CI replays the answer through the whole Sklubot chain — file selection, lots, line anchoring, the
+ * answer. CI replays the answer through the whole Ollobu chain — file selection, lots, line anchoring, the
  * fact-checking pass, the verdict — and scores it: precision (findings that hit an annotation), recall (annotations
  * found) and anchoring (findings placed on a line). To score a real model, replace the recorded `answer` of a case with
  * what that model returned. Runs with the server tests, hence in CI. No model, no database file.

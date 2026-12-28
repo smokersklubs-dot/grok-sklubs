@@ -3,7 +3,7 @@
 /**
  * Windows and the clipboard of the user's computer, beyond what desktop.js does (sweep of agent-desktop, 1.10):
  * bring a window to the front by its id (the id window.list gives), move or resize a window, ask an app to close, and
- * read or write the clipboard. Sklubot's own code. Never through a shell: every value goes as an argument of a fixed
+ * read or write the clipboard. Ollobu's own code. Never through a shell: every value goes as an argument of a fixed
  * program, or on standard input (the clipboard text never appears in a process list).
  *
  * Documented APIs used:

@@ -1,6 +1,6 @@
 <resources>
-  <string name="sk_widget_title">Attività SKLUBOT</string>
-  <string name="sk_widget_refresh">Apri SKLUBOT per aggiornare</string>
+  <string name="sk_widget_title">Attività OLLOBU</string>
+  <string name="sk_widget_refresh">Apri OLLOBU per aggiornare</string>
   <string name="sk_widget_metrics">%1$d in corso · %2$d in attesa</string>
   <string name="sk_widget_sync">Ultima sincronizzazione: %1$s</string>
   <string name="sk_widget_tasks">Attività</string>

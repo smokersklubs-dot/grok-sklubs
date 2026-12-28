@@ -145,13 +145,13 @@ class RelayCoreTest {
         // A blocked app in split screen behind another app counts too.
         caps.front = listOf("com.example.notes", "com.bank.app")
         assertEquals(Err.BLOCKED_APP, code(req("screen.capture")))
-        // A bot cannot open a blocked app, nor Sklubot itself.
+        // A bot cannot open a blocked app, nor Ollobu itself.
         caps.front = listOf("com.example.notes")
         assertEquals(Err.BLOCKED_APP, code(req("app.open", JSONObject().put("name", "Ma Banque"))))
         assertEquals(Err.BLOCKED_APP, code(req("app.open", JSONObject().put("name", "app.sklubot.android"))))
         assertEquals(Err.UNSUPPORTED, code(req("app.open", JSONObject().put("name", "Nope"))))
         assertTrue(req("app.open", JSONObject().put("name", "notes")).getBoolean("ok"))
-        // Sklubot in front: it may be looked at, never tapped (its approval cards are there).
+        // Ollobu in front: it may be looked at, never tapped (its approval cards are there).
         caps.front = listOf("app.sklubot.android")
         assertTrue(req("screen.capture").getBoolean("ok"))
         assertEquals(Err.BLOCKED_APP, code(req("touch.tap", JSONObject().put("x", 5).put("y", 5))))
@@ -161,7 +161,7 @@ class RelayCoreTest {
         assertEquals(Err.SCREEN_LOCKED, code(req("screen.capture")))
         assertEquals(Err.SCREEN_LOCKED, code(req("touch.swipe", JSONObject().put("fromX", 1).put("fromY", 1).put("toX", 2).put("toY", 2))))
         assertEquals(listOf("global home", "launch com.example.notes", "capture 1280"), caps.calls)
-        // The toggle off: nothing blocked any more (Sklubot itself still is).
+        // The toggle off: nothing blocked any more (Ollobu itself still is).
         caps.locked = false
         store.blocked = emptySet()
         caps.front = listOf("com.bank.app")

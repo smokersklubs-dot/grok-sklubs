@@ -65,13 +65,13 @@ export async function callOwnerForApproval(userId: string, approvalId: string, t
   const token = randomBytes(24).toString("base64url");
   const id = newId("ac");
   q.run("INSERT INTO approval_calls (id, token_hash, approval_id, user_id, status, created_at, expires_at) VALUES (?, ?, ?, ?, 'calling', ?, ?)", id, hash(token), approvalId, userId, t, t + TOKEN_MS);
-  const text = tr(loc, "Hello, this is {bot} from Sklubot. I need your approval: {title}. Say yes or press 1. Say no or press 2.", { bot: bot?.name ?? "Sklubot", title: clip(found.card.title.replace(/[*_`#]/g, ""), 200) });
+  const text = tr(loc, "Hello, this is {bot} from Ollobu. I need your approval: {title}. Say yes or press 1. Say no or press 2.", { bot: bot?.name ?? "Ollobu", title: clip(found.card.title.replace(/[*_`#]/g, ""), 200) });
   const logId = phoneLog.add(userId, { botId: bot?.id ?? null, channel: "call", direction: "out", kind: "approval", peer: to, line: from, purpose: clip(found.card.title, 200), status: "dialing" });
   try {
     const sid = await createTwilioCall(creds, { to, from, twiml: gather(loc, token, text), timeLimitS: 120, status: true });
     q.run("UPDATE approval_calls SET call_sid = ? WHERE id = ?", sid, id);
     phoneLog.update(logId, { sid });
-    audit(userId, "channel", `${bot?.name ?? "Sklubot"}: your phone is called about an approval`, bot?.id ?? null);
+    audit(userId, "channel", `${bot?.name ?? "Ollobu"}: your phone is called about an approval`, bot?.id ?? null);
     return { sid };
   } catch (err) {
     q.run("UPDATE approval_calls SET status = 'failed' WHERE id = ?", id);

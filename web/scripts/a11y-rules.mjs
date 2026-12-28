@@ -21,7 +21,7 @@ export function pwaProblems(f) {
   if (!has("192x192", "any")) out.push("manifest: no 192x192 icon");
   if (!has("512x512", "any")) out.push("manifest: no 512x512 icon");
   if (!has("512x512", "maskable")) out.push("manifest: no 512x512 maskable icon (Android cuts the icon into a circle)");
-  for (const i of icons) if (typeof i.src === "string" && i.src.startsWith("/") && !f.exists(i.src)) out.push(`manifest: icon ${i.src} is missing on disk`);
+  for (const i of icons) if (typeof i.src === "string" && i.src.startsWith("/") && !f.exists(i.src.split("?")[0])) out.push(`manifest: icon ${i.src} is missing on disk`);
   const html = f.html;
   if (!/<html[^>]*\blang=/.test(html) && !/documentElement\.lang\s*=/.test(html)) out.push("index.html: no language on <html>");
   const viewport = html.match(/<meta\s+name="viewport"\s+content="([^"]*)"/)?.[1] ?? "";

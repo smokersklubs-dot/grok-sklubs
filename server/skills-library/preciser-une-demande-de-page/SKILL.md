@@ -3,7 +3,7 @@ name: Sharpen a page request
 description: Turn a vague request for a page, a screen or a visual ("a nice page for my restaurant") into a precise brief - purpose and mood in one line, the device, numbered sections, mood words that mean something, colours by role from the brand sheet - before building it with page_publish, artifact_create or image_generate.
 ---
 
-> Adapted from google-labs-code/stitch-skills "enhance-prompt" (© 2026 Google LLC, Apache License 2.0). Modified for Sklubot (2026-11-22): rewritten as a brief for Sklubot pages, artifacts and images instead of prompts for the original design tool; the brand sheet replaces the original design file; translated into French.
+> Adapted from google-labs-code/stitch-skills "enhance-prompt" (© 2026 Google LLC, Apache License 2.0). Modified for Ollobu (2026-11-22): rewritten as a brief for Ollobu pages, artifacts and images instead of prompts for the original design tool; the brand sheet replaces the original design file; translated into French.
 
 # Sharpen a page request
 

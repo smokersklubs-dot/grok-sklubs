@@ -26,7 +26,7 @@ export function claudeToolList(browserReady: boolean): string {
 }
 
 /**
- * Whether the bot's browser is ready for this turn: Sklubot's browser tools exist on this server AND the browser answers
+ * Whether the bot's browser is ready for this turn: Ollobu's browser tools exist on this server AND the browser answers
  * right now. A host that cannot tell (no `browserAnswers`, an error) counts as not ready, so WebFetch is kept.
  */
 export async function browserReadyFor(available: boolean, answers: (() => Promise<boolean>) | undefined): Promise<boolean> {

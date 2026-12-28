@@ -13,7 +13,7 @@ import sharp from "sharp";
  */
 export const AI_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
 
-export function aiXmp(tool = "Sklubot", sourceType = AI_SOURCE_TYPE): string {
+export function aiXmp(tool = "Ollobu", sourceType = AI_SOURCE_TYPE): string {
   const esc = (s: string) => s.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
   return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">

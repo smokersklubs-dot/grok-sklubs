@@ -62,7 +62,7 @@ export function meetingLink(raw: unknown): MeetingLink {
 
 /** The name shown in the meeting: « <Bot> (assistant de <owner>) — prend des notes ». */
 export function guestName(bot: string, owner: string, locale: string): string {
-  const b = bot.replace(/[\r\n<>]/g, " ").trim().slice(0, 40) || "Sklubot";
+  const b = bot.replace(/[\r\n<>]/g, " ").trim().slice(0, 40) || "Ollobu";
   const o = owner.replace(/[\r\n<>]/g, " ").trim().slice(0, 40);
   if (locale === "fr") return o ? `${b} (assistant de ${o}) — prend des notes` : `${b} (assistant) — prend des notes`;
   return o ? `${b} (${o}'s assistant) — taking notes` : `${b} (assistant) — taking notes`;

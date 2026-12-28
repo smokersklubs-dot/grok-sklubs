@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Character } from "../components/Character";
+import { useCompanionChoice } from "../components/CompanionPicker";
 import { CharacterEditor } from "../components/CharacterEditor";
 import { DEFAULT_CHARACTER, type AvatarColor, type AvatarShape } from "../types";
 import { CHARACTER_STATES, resolveCharacterState, type CharacterState } from "../lib/characterState";
@@ -21,6 +22,7 @@ function CharacterReview() {
   const [look, setLook] = useState<typeof DEFAULT_CHARACTER>({ ...DEFAULT_CHARACTER, type: "mascot" });
   const [shape, setShape] = useState<AvatarShape>("pebble");
   const [color, setColor] = useState<AvatarColor>("indigo");
+  const choice = useCompanionChoice({ shape, color, character: look });
   const [base, setBase] = useState<CharacterState>("idle");
   const [celebration, setCelebration] = useState(false);
   const [dark, setDark] = useState(false);
@@ -132,13 +134,13 @@ function CharacterReview() {
     </section>
     {!ONLY && <section className="character-review-editor" aria-label="Éditeur existant">
       <h2>Réglages du personnage</h2>
-      <CharacterEditor name="Aperçu" shape={shape} color={color} character={look} onShape={setShape} onColor={setColor} onCharacter={setLook} />
+      <CharacterEditor choice={choice} name="Aperçu" shape={shape} color={color} character={look} onShape={setShape} onColor={setColor} onCharacter={setLook} />
     </section>}</>}
   </main>;
 }
 
 export function mountCharacterReview(root: HTMLElement): void {
-  document.title = "Vérification du personnage — Sklubot";
+  document.title = "Vérification du personnage — Ollobu";
   setLocale("fr");
   if (new URLSearchParams(location.search).get("frame") === "390") {
     createRoot(root).render(<main className="character-review-phone"><a href="?dev=characters">Revenir à la vue bureau</a><iframe title="Personnage à 390 pixels" src="?dev=characters" width={390} height={844} /></main>);

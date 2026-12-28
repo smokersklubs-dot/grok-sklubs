@@ -1,6 +1,6 @@
 ---
 name: studio-animation
-description: Create or revise an animated film in Sklubot’s video Studio by choosing a technique for individual shots.
+description: Create or revise an animated film in Ollobu’s video Studio by choosing a technique for individual shots.
 ---
 
 For a creation request use `video_studio_create`. Answer questions about an existing video in the chat. When editing a project, read `studio.json` with `page_source` and pass its name and version to `video_studio_update`. When changing scenes, submit the complete ordered list. Preserve existing media, voice takes and timings for the shots the user wants to keep.

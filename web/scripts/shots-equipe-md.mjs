@@ -1,4 +1,4 @@
-// Screenshots of « Équipe Sklubot (.md) »: the review screen of a team file, the same file imported again (« Mettre à
+// Screenshots of « Équipe Ollobu (.md) »: the review screen of a team file, the same file imported again (« Mettre à
 // jour » / « Créer une copie »), the first step (file, text or link) and « Partager en fichier .md », from the dev
 // gallery (section=equipe, fake data), at 390 and 1440 px, light and dark → docs/screenshots/equipe-md/.
 //

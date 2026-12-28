@@ -1,7 +1,7 @@
 /**
  * The small round mark of the model a bot thinks with (lib/modelbrand.ts), on the constellation's canvas and in the
  * tooltip and list (ModelMark.tsx). The marks are the providers' own logos, unaltered, in one colour, shown small and
- * only to say which model a bot uses (nominative use: they are not Sklubot's branding; trademarks of their owners).
+ * only to say which model a bot uses (nominative use: they are not Ollobu's branding; trademarks of their owners).
  *
  * Source: Simple Icons 16.38.0 (CC0 1.0 collection), https://cdn.jsdelivr.net/npm/simple-icons@16.38.0/icons/<slug>.svg
  * (24 × 24 viewBox; colours from https://cdn.jsdelivr.net/npm/simple-icons@16.38.0/data/simple-icons.json).

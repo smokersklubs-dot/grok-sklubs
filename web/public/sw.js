@@ -1,10 +1,10 @@
 /*
- * Sklubot service worker: lets the installed app open without a network.
+ * Ollobu service worker: lets the installed app open without a network.
  * It caches the app shell only (the page, its scripts and styles, the icons).
  * Requests under /api/ are never handled here, so they always go straight to the network.
  */
 const CACHE = "sklubot-shell-v5";
-const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const SHELL = ["/", "/manifest.webmanifest", "/icon.svg?v=ollobu", "/icon-192.png?v=ollobu", "/icon-512.png?v=ollobu", "/apple-touch-icon.png?v=ollobu"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -40,6 +40,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // Network only: the API (data, files, the event stream) is never cached or answered from here.
   if (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname.startsWith("/p/") || url.pathname.startsWith("/download/")) return;
+  // An empty index can be temporary while the server opens the archive. Respect
+  // its no-store policy and let the HTTP cache revalidate the animated WebPs.
+  if (url.pathname === "/companions/animations.json" || url.pathname.startsWith("/companions/anim/")) return;
 
   // Opening the app: try the network for a fresh page, fall back to the cached shell when offline. Only the app's own
   // address is kept as the shell: the server's other pages (privacy, terms, prices) would open in its place offline.
@@ -80,16 +83,16 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Sklubot", body: event.data ? event.data.text() : "" };
+    data = { title: "Ollobu", body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Sklubot";
+  const title = data.title || "Ollobu";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
       tag: data.tag || undefined,
       renotify: !!data.tag,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192.png?v=ollobu",
+      badge: "/icon-192.png?v=ollobu",
       requireInteraction: data.kind === "needs",
       data: { botId: data.botId || null, url: data.url || "/" },
     }),

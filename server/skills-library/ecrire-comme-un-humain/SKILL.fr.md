@@ -3,7 +3,7 @@ name: Écrire comme un humain
 description: Écrire ou nettoyer des e-mails, posts, articles, lettres d'info et textes de site pour qu'ils ne sentent pas la machine - commencer par le concret, des preuves plutôt que des adjectifs, retirer les tics habituels des IA en français et en anglais, donner une vraie voix, et ne jamais inventer un fait.
 ---
 
-> Adaptée de Noodle « unslop » (© 2026 Lauren Tan, MIT) et ECC « article-writing » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Sklubot (22/11/2026) : réunies, tics du français ajoutés, règles pour les textes d'un patron (e-mails, posts, pages de site), traduites en français.
+> Adaptée de Noodle « unslop » (© 2026 Lauren Tan, MIT) et ECC « article-writing » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Ollobu (22/11/2026) : réunies, tics du français ajoutés, règles pour les textes d'un patron (e-mails, posts, pages de site), traduites en français.
 
 # Écrire comme un humain
 

@@ -3,7 +3,7 @@ name: Données structurées et sitemap
 description: Les couches techniques que lisent les moteurs sur le site d'une petite entreprise - des données structurées JSON-LD du bon type (commerce, produit, article, événement, recette…), vérifiées et n'affirmant jamais ce que la page ne montre pas ; un sitemap XML et le robots.txt ; les versions linguistiques avec hreflang ; et des images optimisées (texte de remplacement, poids, format, chargement différé).
 ---
 
-> Adaptée de claude-seo « seo-schema », « seo-sitemap », « seo-hreflang » et « seo-images » avec leurs fiches sur les types de données (© 2026 agricidaniel, MIT). Modifiée pour Sklubot (22/11/2026) : les scripts de l'extension remplacés par curl et Pillow sur l'ordinateur du bot et par les validateurs officiels ouverts dans le navigateur ; condensée ; traduite en français.
+> Adaptée de claude-seo « seo-schema », « seo-sitemap », « seo-hreflang » et « seo-images » avec leurs fiches sur les types de données (© 2026 agricidaniel, MIT). Modifiée pour Ollobu (22/11/2026) : les scripts de l'extension remplacés par curl et Pillow sur l'ordinateur du bot et par les validateurs officiels ouverts dans le navigateur ; condensée ; traduite en français.
 
 # Données structurées et sitemap
 
@@ -16,7 +16,7 @@ Les règles des moteurs sur ces points changent : avant de compter sur un type o
 - **Règles** : un bloc JSON-LD par entité, reliés par `@id` ; des valeurs identiques à ce qu'affiche la page (nom, prix, horaires, adresse) ; de vraies adresses absolues pour les images ; des dates au format ISO. Ne balise jamais des avis ou des notes qui ne sont pas affichés sur la page ou qui ont été copiés d'ailleurs.
 - **Résultats enrichis retirés ou limités** (vérifie la liste actuelle avant de conseiller) : les résultats enrichis FAQ ne s'affichent plus dans les résultats Google (le balisage FAQPage peut rester mais n'apporte plus rien de visible) ; plusieurs anciens types ont été retirés (par exemple SpecialAnnouncement, CourseInfo, EstimatedSalary, VehicleListing). Ne recommande jamais un type retiré comme s'il allait s'afficher.
 - **Vérifier** : ouvre dans ton navigateur le test des résultats enrichis de Google et le validateur de schema.org avec l'adresse ou le code ; corrige chaque erreur ; les avertissements sont listés pour le patron.
-- Sur les pages Sklubot, ajoute ou corrige le bloc toi-même (page_edit) ; sur le site du patron, donne le code prêt à coller et l'endroit où le mettre.
+- Sur les pages Ollobu, ajoute ou corrige le bloc toi-même (page_edit) ; sur le site du patron, donne le code prêt à coller et l'endroit où le mettre.
 
 ## 2. Sitemap et robots.txt
 

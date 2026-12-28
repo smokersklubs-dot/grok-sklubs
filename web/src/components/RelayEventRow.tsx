@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import "./RelayEventRow.css";
 
 /**
- * A line about the user's own computer (Sklubot Relais) in a bot's chat. A command's line ("$ command — folder ·
+ * A line about the user's own computer (Ollobu Relais) in a bot's chat. A command's line ("$ command — folder ·
  * computer · status") carries its output below the first line (server agent/mycomputer.ts chatOutput, secrets masked,
  * last 8 KiB): shown folded, opened on demand. While a command runs, its own « Arrêter » button stops that command only
  * (server commandstop.ts): the control session and the bot's turn go on.

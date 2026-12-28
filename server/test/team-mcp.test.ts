@@ -30,9 +30,9 @@ registerProvider({
   models: ["local"],
   available: () => true,
   async runTurn(request) {
-    request.onText?.("Sklubot local fixture reply.");
+    request.onText?.("Ollobu local fixture reply.");
     return {
-      content: [{ type: "text", text: "Sklubot local fixture reply." }],
+      content: [{ type: "text", text: "Ollobu local fixture reply." }],
       stopReason: "end",
       model: "local",
       usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
@@ -91,7 +91,7 @@ test("one owner grant reaches future personal agents with required bot ids and e
   assert.ok(
     rows
       .list(agent.id, agent.generation, 100)
-      .some((r) => r.body.kind === "notice" && /Sklubot team token hidden/.test(r.body.text)),
+      .some((r) => r.body.kind === "notice" && /Ollobu team token hidden/.test(r.body.text)),
   );
   assert.ok(!JSON.stringify(q.get("SELECT * FROM team_mcp_keys")).includes(issued.secret));
   assert.ok(!(await (await manage("GET")).text()).includes(issued.secret));
@@ -163,7 +163,7 @@ test("an outside writer starts work through the bot API, respects an unattended 
           (r) =>
             r.body.kind === "message" &&
             r.body.role === "assistant" &&
-            r.body.text === "Sklubot local fixture reply.",
+            r.body.text === "Ollobu local fixture reply.",
         );
     const deadline = Date.now() + 8000;
     while (!replied() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 30));
@@ -229,7 +229,7 @@ test("teach: skills arrive as drafts, notes as 'to check', secrets and sensitive
     await manage("DELETE", { id: plain.grant.id });
   }
 });
-test("installation templates keep Sklubot tokens out of command history and reject external cleartext endpoints", () => {
+test("installation templates keep Ollobu tokens out of command history and reject external cleartext endpoints", () => {
   assert.throws(() => teamClaudeSetup("http://insecure.example", "windows"));
   assert.match(teamClaudeSetup("https://bots.example", "windows"), /Read-Host .* -AsSecureString/);
   assert.match(teamClaudeSetup("https://bots.example", "bash"), /read -rsp/);

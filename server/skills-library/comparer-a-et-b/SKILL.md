@@ -5,7 +5,7 @@ description: When the owner hesitates between two (or three) options - suppliers
 
 # Compare A and B
 
-Original Sklubot skill. Use it when the owner must choose between two or three options. For a whole market or many competitors, use « Étude de marché et de concurrence ».
+Original Ollobu skill. Use it when the owner must choose between two or three options. For a whole market or many competitors, use « Étude de marché et de concurrence ».
 
 ## 1. Agree the criteria first
 

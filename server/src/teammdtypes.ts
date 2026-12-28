@@ -1,7 +1,7 @@
 import type { GrokImportStripped, RoomRule, TeamFileLook } from "./shared.js";
 
 /**
- * « Équipe Sklubot (.md) » (teammd.ts, teammdimport.ts, docs/FORMAT-EQUIPE.md): a whole team in one Markdown file whose
+ * « Équipe Ollobu (.md) » (teammd.ts, teammdimport.ts, docs/FORMAT-EQUIPE.md): a whole team in one Markdown file whose
  * YAML header describes the bots, their skills, routines, groups and the apps to connect, followed by a playbook anyone
  * can read. Wire types, shared with the web app (web/src/types.ts).
  */
@@ -21,7 +21,7 @@ export interface TeamMdSkill {
   /** "library": a skill of the Bibliothèque, by id (added active); "inline": a SKILL.md carried by the file (a draft). */
   kind: "library" | "inline";
   libraryId: string; name: string; when: string; body: string;
-  /** "library" only: false when this Sklubot has no skill with that id (it cannot be added). */
+  /** "library" only: false when this Ollobu has no skill with that id (it cannot be added). */
   known: boolean;
   /** The text looks like it holds a key (projectimport.ts mentionsKey): read it before keeping it. */
   mentionsKey: boolean;
@@ -49,7 +49,7 @@ export interface TeamMdGroup {
   existingId: string | null;
 }
 export interface TeamMdConnector {
-  /** A name only (never an address, a key or a sign-in). `inCatalog`: the app is in Sklubot's catalog. */
+  /** A name only (never an address, a key or a sign-in). `inCatalog`: the app is in Ollobu's catalog. */
   name: string; inCatalog: boolean; for: string[]; why: string;
 }
 export interface TeamMdRemoved { where: string; field: string; reason: "forbidden" | "unknown" | "secret" }

@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 /**
- * The public download page (/telecharger): GET /api/downloads needs no session, and lists the newest Sklubot desktop
+ * The public download page (/telecharger): GET /api/downloads needs no session, and lists the newest Ollobu desktop
  * build of each kind (Sklubot-<version>-<os>.<ext>, companion/package.json), the Android app when the server has it,
  * and the GitHub releases page. The desktop app has the relay built in, so it is also offered as a relay download.
  */

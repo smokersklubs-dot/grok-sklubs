@@ -3,7 +3,7 @@ name: SEO des boutiques et pages comparatives
 description: Le référencement des boutiques en ligne et des pages de décision - des fiches produits qui se positionnent (titre, description, images, caractéristiques, texte unique, données structurées Product), des pages de catégorie, l'écart entre ce qu'attendent les chercheurs et ce qu'est la page, et des pages « X ou Y » ou « alternatives » prudentes qui n'affirment jamais rien d'invérifié sur un concurrent.
 ---
 
-> Adaptée de claude-seo « seo-ecommerce », « seo-sxo » et « seo-competitor-pages » (© 2026 agricidaniel, MIT). Modifiée pour Sklubot (22/11/2026) : services payants de données des places de marché et des comparateurs retirés ; garde-fou juridique sur les affirmations concernant les concurrents rendu obligatoire ; contrôles avec curl et le navigateur du bot ; condensée ; traduite en français.
+> Adaptée de claude-seo « seo-ecommerce », « seo-sxo » et « seo-competitor-pages » (© 2026 agricidaniel, MIT). Modifiée pour Ollobu (22/11/2026) : services payants de données des places de marché et des comparateurs retirés ; garde-fou juridique sur les affirmations concernant les concurrents rendu obligatoire ; contrôles avec curl et le navigateur du bot ; condensée ; traduite en français.
 
 # SEO des boutiques et pages comparatives
 
