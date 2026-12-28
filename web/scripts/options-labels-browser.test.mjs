@@ -26,6 +26,15 @@ test("Applications: compact defaults, readable labels and the complete filtered 
       return url.origin === new URL(base).origin || url.protocol === "data:" ? route.continue() : route.abort();
     });
     await page.goto(base + "?dev=gallery&embed=1&section=app&mock=xfield&view=apps&lang=fr&ui=" + locale);
+    const tabs = page.locator(".apps-market-tabs");
+    const shop = tabs.getByRole("button", { name: locale === "fr" ? /Boutique d’applications/ : /متجر التطبيقات/ });
+    const mine = tabs.getByRole("button", { name: locale === "fr" ? /Mes applications/ : /تطبيقاتي/ });
+    await shop.waitFor({ timeout: 60000 });
+    await page.waitForFunction(lang => document.documentElement.lang === lang, locale);
+    assert.equal(await shop.getAttribute("aria-pressed"), "true", "shop is the initial tab");
+    assert.equal(await mine.getAttribute("aria-pressed"), "false");
+    await mine.click();
+    assert.equal(await mine.getAttribute("aria-pressed"), "true", "the existing full catalogue is still reachable from My applications");
     const section = page.locator('[data-xf-section="apps-options"]');
     const rows = section.locator(".option-row");
     await rows.first().waitFor({ timeout: 60000 });

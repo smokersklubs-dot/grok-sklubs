@@ -10,6 +10,13 @@ import { addTextLayer, createDoc, parseDoc, serializeDoc } from "../src/lib/crea
 import { parseProject, projectFileFor, projectSource, serializeProject } from "../src/lib/creative-graphics/project.ts";
 import { browserWhy, mustRun } from "./require-env.mjs";
 
+// Register all tests only after the optional browser import settles. Under Node 22's
+// --test-force-exit, registering a late test after already-started tests can cancel it.
+let chromium;
+try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+
 const source = { kind: "library", path: "uploads/one-source.png", name: "one-source.png", bytes: 42, digest: "1".repeat(64) };
 const preview = { ...source, path: "uploads/one-canvix.png", name: "one-canvix.png", digest: "2".repeat(64) };
 const sidecar = { ...source, path: "uploads/one.canvix.json", name: "one.canvix.json", digest: "3".repeat(64) };
@@ -47,11 +54,6 @@ test("imported Canvix documents reject ambiguous ids, malformed values and overs
   ]) assert.throws(() => parseDoc(JSON.stringify({ ...doc, ...patch })));
   assert.deepEqual(parseDoc(serializeDoc(doc)), doc);
 });
-
-let chromium;
-try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second save, conflict and isolation", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
