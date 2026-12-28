@@ -4,6 +4,8 @@ import Konva from "konva";
 import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
+import { openSocialMedia } from "../lib/socialProjectHandoff";
+import { openPreparedVideoMedia } from "../lib/videoMediaHandoff";
 import { registerDesignLeave, designSearch } from "../lib/designRoute";
 import { DesignLicences } from "./DesignLicences";
 import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
@@ -69,6 +71,9 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
     try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
   }, []);
   const sync = useDesignSync(doc, load, api, getThumb, initialId);
+  const syncRef=useRef(sync);syncRef.current=sync;
+  const transferLock=useRef(false), transferMounted=useRef(true);
+  useEffect(()=>{transferMounted.current=true;return()=>{transferMounted.current=false;};},[]);
   // The explicitly opened saved project must never overwrite the account-level offline draft.
   const canLeave=()=>!sync.dirty || window.confirm(t("design.leave.confirm"));
   useEffect(()=>initialId&&account?registerDesignLeave(account,sync.currentId||initialId,()=>!sync.dirty||window.confirm(t("design.leave.confirm"))):undefined,[account,initialId,sync.currentId,sync.dirty,t]);
@@ -76,6 +81,8 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
   useEffect(()=>{if(initialId&&sync.currentId&&sync.initialReady){ const url=new URL(location.href);url.search=designSearch(sync.currentId);window.history.replaceState(window.history.state,"",url);}},[initialId,sync.currentId,sync.initialReady]);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
+  const selectedBot=useStore(s=>s.selectedId);
+  const mediaBot=myBots.find(b=>b.id===selectedBot&&b.kind==="agent"&&!b.access)??myBots.find(b=>b.kind==="agent"&&!b.access);
   const info = sync.list.find((d) => d.id === sync.currentId);
   const granted = info?.bots ?? [];
   const botName = (id: string) => botMap[id]?.name ?? t("cvx.aCompanion");
@@ -209,6 +216,32 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
     finally { setPg(keep); await settle(); setBusy(false); }
   };
   const exportPng = () => void doExport("png", "page");
+  // The actual Konva raster stays a browser-rendered PNG; the server verifies saved input and output checksums and
+  // dimensions before persisting a private copy. Refuse an incomplete canvas instead of delivering a false preview.
+  const transferReady=!!account&&!!mediaBot&&!!sync.currentId&&sync.status==="saved"&&!sync.dirty&&!playing&&!busy;
+  const transfer=async(destination:"social"|"video")=>{
+    if(!transferReady||!account||!mediaBot||transferLock.current)return;
+    transferLock.current=true;setBusy(true);setError("");setSel(null);
+    const source=hr.current.present,id=sync.currentId,version=sync.version,page=pgR.current,botId=mediaBot.id;
+    const launch=useStore.getState(),current=()=>transferMounted.current&&useStore.getState().user?.id===account&&useStore.getState().view===launch.view&&useStore.getState().modal===launch.modal&&syncRef.current.currentId===id&&syncRef.current.version===version&&!syncRef.current.dirty&&hr.current.present===source&&pgR.current===page;
+    const digest=async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes).buffer))).map(n=>n.toString(16).padStart(2,"0")).join("");
+    try{
+      setScreen("editor");await settle();await Promise.race([document.fonts.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("font timeout")),3000))]);
+      const p=getPage(source,page);
+      const imagesReady=()=>p.layers.filter(l=>l.type==="image"&&l.visible).every(l=>{const node=stageRef.current?.findOne("#"+l.id);const im=node instanceof Konva.Image?node.image():null;return im instanceof HTMLImageElement&&im.complete&&im.naturalWidth>0;});
+      for(let attempt=0;attempt<15&&!imagesReady();attempt++)await new Promise(r=>setTimeout(r,100));
+      if(!current()||!stageRef.current||!imagesReady())throw Error("incomplete canvas");
+      const png=shot("image/png"),bytes=dataUrlBytes(png);
+      if(bytes.length>8*1024*1024)throw Error("snapshot too large");
+      const [inputSha256,outputSha256]=await Promise.all([digest(new TextEncoder().encode(serializeDoc(source))),digest(bytes)]);
+      if(!current())return;
+      const path=`/designs/${encodeURIComponent(id)}/media-snapshot`,payload={expected:version,page,botId,destination,png,inputSha256,outputSha256};
+      const ok=destination==="social"?await openSocialMedia(path,payload,sync.title,account,current)==="ready":await openPreparedVideoMedia(path,payload,botId,account,current,onClose);
+      if(!ok&&transferMounted.current&&current())throw Error("snapshot unavailable");
+    }catch{if(transferMounted.current){setError(t("design.err.export"));setScreen("export");}}
+    finally{transferLock.current=false;if(transferMounted.current)setBusy(false);}
+  };
+
   const importJson = async (f: File) => { try { const d = parseDoc(await f.text()); assertDoc(d); setH((p) => commit(p, d)); setSel(null); setError(""); } catch (e) { setError((e as Error).message); } };
 
   const layers = useMemo(() => [...P.layers].reverse(), [P.layers]);
@@ -328,7 +361,12 @@ function AccountDesignStudio({ account, onClose, initialId }: { account: string 
           onUser={(id) => void sync.copy(id, "design").then(async (n) => { if (n) { await sync.open(n); setScreen("editor"); } })} onRemoveTemplate={(id) => void sync.removeById(id)} />}
         {screen === "generate" && <DesignGenerate status={ai} bots={myBots.map((b) => ({ id: b.id, name: b.name }))} onBack={() => setScreen("editor")} onGenerate={addAi} />}
         {screen === "brand" && <DesignBrand brand={brand} onError={setError} onSave={async (b) => { setBrand(await saveBrand(b)); }} />}
-        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
+        {screen === "export" && <><DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />
+          <section className="ds-screen" data-testid="graphic-media-handoff"><h3>{t("cvx.currentPage",{n:pgI+1})} · PNG</h3>
+            {sync.status!=="saved"||sync.dirty?<p className="ds-hint">{t("design.saveFirst")}</p>:!mediaBot?<p className="ds-hint">{t("social.handoff.noLibrary")}</p>:null}
+            <div className="ds-row"><button type="button" className="btn" disabled={!transferReady} onClick={()=>void transfer("social")}>{t("social.handoff.prepare")} · PNG</button>
+            <button type="button" className="btn" disabled={!transferReady} onClick={()=>void transfer("video")}>{t("design.video.use")}</button></div>
+          </section></>}
         <div className="ds-body" hidden={screen !== "editor"}>
           <nav className="ds-rail" role="toolbar" aria-label={t("cvx.tools")}>
             {tool("text", t("cvx.text"), addText)}
