@@ -66,7 +66,8 @@ export function addCopyButtons(root: HTMLElement): void {
         () => { button.textContent = label("fail"); },
       );
     });
-    block.appendChild(button);
+    // On touch this is a normal-flow button; keep it above content even when the block is folded.
+    block.prepend(button);
   }
 }
 
