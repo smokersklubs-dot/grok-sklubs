@@ -2,7 +2,7 @@
 // A separate acceptance lane for the real unsigned Windows PR executable.
 // Playwright's local Electron harness invokes the shipped menu handler and
 // interacts with the shipped renderer. No fake bridge, production flags,
-// remote session, provider, external server or published release.
+// remote session, provider or published release. Only the push guard reads public PR metadata.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,13 +25,8 @@ function pidGone(pid) {
 }
 
 test('Windows packaged owner terminal | CMD, PowerShell, output, exit and Stop', { timeout: 240_000 }, async t => {
-  assert.equal(process.platform, 'win32');
   assert.equal(process.env.SKLUBOT_WINDOWS_PACKAGED_TERMINAL_TEST, '1');
-  assert.equal(process.env.GITHUB_ACTIONS, 'true');
-  assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
-  assert.equal(process.env.GITHUB_EVENT_NAME, 'pull_request');
-  const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  assert.equal(event.pull_request.head.repo.full_name, process.env.GITHUB_REPOSITORY);
+  await require('./packaged-event').assertPackagedEvent();
   const { _electron } = require('playwright');
   const { FakeServer } = require('./fake-server');
   const server = new FakeServer();

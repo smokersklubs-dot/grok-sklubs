@@ -1,4 +1,5 @@
-import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes";
+// This module is also loaded directly by Node's native TypeScript test runner.
+import { VisemeChannel } from "../../../server/src/clientshared/companionVisemes.ts";
 
 /** A transient visual channel. No audio, transcript, store mutation or cross-bot broadcast.
  * A new call supersedes even a previous call for the same bot.

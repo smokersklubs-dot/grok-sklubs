@@ -152,6 +152,29 @@ test("native visual meter isolates bot identity and call generation, including e
 });
 
 
+test("native playback drops mouth cues across calls, even if an old publisher runs late", async () => {
+  const { PlaybackMotionChannel } = await import("../../mobile/src/voice/playbackMotion.ts");
+  let now = 0;
+  const channel = new PlaybackMotionChannel(() => now);
+  channel.begin("a");
+  const previous = channel.visemes.begin("a");
+  previous("closed");
+  assert.equal(channel.visemes.read("a"), "closed");
+  assert.equal(channel.visemes.read("b"), null);
+  channel.begin("a");
+  assert.equal(channel.visemes.read("a"), null);
+  const current = channel.visemes.begin("a");
+  current("round");
+  previous("closed");
+  assert.equal(channel.visemes.read("a"), "round");
+  now += 300;
+  assert.equal(channel.visemes.read("a"), null);
+  current("wide");
+  channel.clear();
+  current("mid");
+  assert.equal(channel.visemes.read("a"), null);
+});
+
 test("acoustically aligned mouth shapes use actual audio position, close on gaps and reject invalid tracks", async () => {
   const { rhubarbTrack, visemeAt, parseVisemeTrack, VISEMES, validateVisemeRig, VisemeChannel, isClosedViseme } =
     await import("../../server/src/clientshared/companionVisemes.ts");
