@@ -84,6 +84,8 @@ test("proof proposals stay with the author's project; stale cards cannot validat
   assert.equal((await call("a", "DELETE", `/facts/${pending.id}`)).status, 404);
   assert.equal((await call("a", "POST", `/facts/${pending.id}/validate` + scope(one), {})).json.fact.status, "validated");
   assert.equal((await call("a", "GET", "/facts" + scope(two))).json.facts.length, 0);
+  // The visible claims check is off for a new account (facts.ts factSettings): the owner turns it on.
+  assert.equal((await call("a", "PUT", "/facts-settings", { checkClaims: true })).json.checkClaims, true);
   flagClaimsInReply({ bot, user: owner, lastText: "Découvrez notre café. Plus de 14 000 clients satisfaits." });
   const row = rows.all(bot.id, bot.generation).find((r) => r.body.kind === "card" && r.body.card.type === "claims")!;
   bots.patch(bot.id, { sectionId: two });

@@ -16,6 +16,21 @@ import "./ValidatedFacts.css";
  *  - ClaimsCardView: the card under a bot's marketing content whose claims no validated fact backs. The owner validates
  *    one as a fact (with its source) or dismisses the card. The claims are flagged, never removed.
  */
+/**
+ * Réglages → Pages, scrolled to « Faits validés » (focus on its heading). The section sits under the long brand charter:
+ * opened at the top, a phone showed only the charter and the owner could not find the facts the card sends them to.
+ */
+export function openValidatedFacts(): void {
+  useStore.getState().openAppSettings("pages");
+  const until = performance.now() + 3000;
+  const find = () => {
+    const heading = document.querySelector<HTMLElement>(".app-settings-content section.facts .pane-heading");
+    if (heading) { heading.scrollIntoView({ block: "start" }); heading.focus({ preventScroll: true }); return; }
+    if (performance.now() < until) requestAnimationFrame(find);
+  };
+  requestAnimationFrame(find);
+}
+
 const CATEGORIES: readonly FactCategory[] = ["certification", "figure", "reference", "award", "guarantee", "superlative", "origin", "environment", "history", "other"];
 const catKey = (c: FactCategory) => `facts.cat.${c}` as Key;
 
@@ -165,7 +180,7 @@ export function ValidatedFactsSection({ scope = "" }: { scope?: string }) {
   const rowsOf = (fs: Fact[]) => <ul className="facts-list">{fs.map((f) => <FactRow key={f.id} fact={f} scope={scope} onSaved={saved} onRemoved={removed} />)}</ul>;
   return (
     <section className="facts" aria-labelledby={`${id}h`}>
-      <h3 className="pane-heading" id={`${id}h`}>{t("facts.title")}</h3>
+      <h3 className="pane-heading" id={`${id}h`} tabIndex={-1}>{t("facts.title")}</h3>
       <p className="muted small">{t("facts.hint")}</p>
       <div className="facts-toggle">
         <div><p className="facts-toggle-label">{t("facts.checkClaims")}</p><p className="field-hint">{t("facts.checkClaimsHint")}</p></div>
@@ -253,7 +268,7 @@ export function ClaimsCardView({ card, botId, seq }: { card: ClaimsCard; botId: 
           <p className="card-reason">{t("claims.reason")}</p>
           {own && (
             <div className="card-actions">
-              <button type="button" className="btn" onClick={() => useStore.getState().openAppSettings("pages")}><Icon name="shield" size={15} /> {t("claims.open")}</button>
+              <button type="button" className="btn" onClick={openValidatedFacts}><Icon name="shield" size={15} /> {t("claims.open")}</button>
               <span className="spacer" />
               <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void post({ action: "dismiss" })}>{t("claims.dismiss")}</button>
             </div>
