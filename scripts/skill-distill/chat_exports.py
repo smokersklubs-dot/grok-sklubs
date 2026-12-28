@@ -2,10 +2,22 @@
 import json
 
 
-def conversations(path):
+class ConversationSelectionRequired(ValueError):
+    """Selected imports may not implicitly include unrelated conversations."""
+
+
+def conversations(path, *, selected_only=False, conversation_index=None):
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     entries = data if isinstance(data, list) else [data]
-    for i, chat in enumerate(entries):
+    if conversation_index is not None:
+        if type(conversation_index) is not int or not 0 <= conversation_index < len(entries):
+            raise ConversationSelectionRequired("Choose a valid zero-based conversation index.")
+        selected = [(conversation_index, entries[conversation_index])]
+    elif selected_only and len(entries) != 1:
+        raise ConversationSelectionRequired("Choose one conversation from this export.")
+    else:
+        selected = enumerate(entries)
+    for i, chat in selected:
         if not isinstance(chat, dict):
             continue
         if isinstance(chat.get("mapping"), dict):

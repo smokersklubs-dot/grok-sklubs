@@ -89,7 +89,7 @@ def atomic(path, content):
     os.replace(f.name, path)
 
 
-def collect(home, output, imports=None, catalogue=None, *, scan_local=False):
+def collect(home, output, imports=None, catalogue=None, *, scan_local=False, conversation_index=None):
     if catalogue:
         from work_index import WorkIndex
         work = WorkIndex(catalogue)
@@ -115,6 +115,10 @@ def collect(home, output, imports=None, catalogue=None, *, scan_local=False):
             records.append({"id": ref, "source": source, "fichier": str(path), "session": session,
                             "fréquences": dict(freq), "repères": evidence})
 
+    selected_exports = {path for path in imports.rglob("*.json")
+                        if path.is_file() and path.resolve().is_relative_to(imports.resolve())} if imports else set()
+    if conversation_index is not None and (scan_local or len(selected_exports) != 1):
+        raise ValueError("A conversation index requires exactly one selected JSON file and no local scan.")
     if scan_local:
         codex_root = Path(os.environ.get("CODEX_HOME") or home / ".codex")
         claude_root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
@@ -137,13 +141,12 @@ def collect(home, output, imports=None, catalogue=None, *, scan_local=False):
                         yield from enumerate(f, 1)
                 add("Antigravity", path, paragraphs())
     exports = list((home / ".gemini/tmp").glob("*/chats/session-*.json")) if scan_local else []
-    if imports:
-        exports.extend(path for path in imports.rglob("*.json")
-                       if path.is_file() and path.resolve().is_relative_to(imports.resolve()))
+    exports.extend(selected_exports)
     for path in sorted(set(exports)):
         try:
             recognized = False
-            for source, session, messages in conversations(path):
+            for source, session, messages in conversations(path, selected_only=path in selected_exports,
+                                                               conversation_index=conversation_index if path in selected_exports else None):
                 recognized = True
                 add(source, path, messages, session)
             if not recognized:
@@ -205,6 +208,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=Path.home() / ".sklubot" / "skill-distill")
     parser.add_argument("--scan-local", action="store_true", help="Explicitly opt in to scanning local assistant session folders.")
     parser.add_argument("--imports", type=Path, help="Directory of selected ChatGPT, Claude or Gemini JSON exports.")
+    parser.add_argument("--conversation-index", type=int, help="Zero-based conversation index within exactly one chosen JSON file; no local scan.")
     parser.add_argument("--export", metavar="ID", help="Prepare one indexed reference as an editable Markdown attachment.")
     parser.add_argument("--catalogue", type=Path, help="Local vocabulary exported by catalogue.mjs.")
     args = parser.parse_args()
@@ -228,4 +232,4 @@ if __name__ == "__main__":
     else:
         if not (args.imports or args.scan_local):
             parser.error("Choose --imports for selected exports, or explicitly opt in with --scan-local.")
-        print(json.dumps(collect(args.home, args.out, args.imports, args.catalogue, scan_local=args.scan_local), ensure_ascii=True))
+        print(json.dumps(collect(args.home, args.out, args.imports, args.catalogue, scan_local=args.scan_local, conversation_index=args.conversation_index), ensure_ascii=True))
