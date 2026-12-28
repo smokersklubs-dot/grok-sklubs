@@ -12,6 +12,7 @@ export const SIDE_TABLES = {
   aiAccounts: "web/src/components/AiAccounts.tsx",
   turnstile: "web/src/components/Turnstile.tsx",
   voice: "web/src/components/VoicePicker.tsx",
+  ollobu: "web/src/components/OllobuVoice.tsx",
   gloss: "web/src/lib/glossary.ts",
   work: "web/src/components/WorkContext.tsx",
   mission: "web/src/components/MissionWorkspace.tsx",
