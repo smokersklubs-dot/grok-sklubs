@@ -45,6 +45,7 @@ import { mailConfigured, mailedTo, sendNoticeMail, sendPasswordLink } from "./ac
 import { accountOpened, claimAddress, publicSignupChecks } from "./publicsignup.js";
 import { accountCreated, HostedError, hm, hostedMode, planInviteOpens, signupChoice, type SignupChoice } from "./hosted.js";
 import { textDir } from "./clientshared/locales.js";
+import { refusalText } from "./apierrors.js";
 
 // ── Storage (additive) ──────────────────────────────────────────────────────
 db.exec(`
@@ -344,7 +345,7 @@ export function registerGooglePublic(api: Hono<any>, deps: GoogleDeps) {
 
   // Web: POST (so the setup code never sits in an address). Body: { invite?, setupCode?, locale? }.
   api.post("/auth/google/start", async (c) => {
-    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403);
+    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: refusalText(c, "Cross-site request refused.") }, 403);
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const locale = pickLoc(b.locale, c.req.header("accept-language"));
     try {
@@ -446,7 +447,7 @@ export function registerGooglePublic(api: Hono<any>, deps: GoogleDeps) {
   api.post("/auth/google/pending", async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const locale = pickLoc(b.locale, c.req.header("accept-language"));
-    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403);
+    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: refusalText(c, "Cross-site request refused.") }, 403);
     deps.throttle(`ip:${deps.clientIp(c)}`, 30);
     const found = pendingOf(b.token);
     if (!found) return c.json({ error: m(locale, "This Google sign-in has expired or was started in another browser. Try again.") }, 400);

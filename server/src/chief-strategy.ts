@@ -6,6 +6,7 @@ import { findSecrets } from "./shared.js";
 import { isPrivateBot } from "./agent/privatebots.js";
 import { chantiers, summaryOf } from "./chantiers.js";
 import { blankPlan } from "./chantierplanner.js";
+import { refusalText } from "./apierrors.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS chief_objectives (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -72,22 +73,22 @@ export function registerChiefStrategyRoutes(api:Hono<Env>){
  });
  api.post("/command/objectives",async c=>{
   const u=c.get("user").id,v:unknown=await c.req.json().catch(()=>null);
-  if(!object(v)||!keys(v,["title","brief","priority","deadline","sectionId"]))return c.json({error:"Invalid objective."},400);
-  const m=metadata(u,v);if(!m)return c.json({error:"Invalid objective."},400);
+  if(!object(v)||!keys(v,["title","brief","priority","deadline","sectionId"]))return c.json({ error: refusalText(c, "Invalid objective.")},400);
+  const m=metadata(u,v);if(!m)return c.json({ error: refusalText(c, "Invalid objective.")},400);
   const id=newId("co"),at=now();
   const out=q.tx(()=>{
    if(Number(q.get<{n:number}>("SELECT COUNT(*) AS n FROM chief_objectives WHERE user_id=?",u)?.n??0)>=100)return null;
    q.run("INSERT INTO chief_objectives(id,user_id,title,brief,priority,deadline,section_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",id,u,m.title,m.brief,m.priority,m.deadline,m.sectionId,at,at);
    const o=row(u,id)!;event(o,"created");return view(o);
   });
-  return out?c.json(out,201):c.json({error:"Objective limit reached."},409);
+  return out?c.json(out,201):c.json({ error: refusalText(c, "Objective limit reached.")},409);
  });
  api.patch("/command/objectives/:id",async c=>{
   const u=c.get("user").id,id=c.req.param("id"),v:unknown=await c.req.json().catch(()=>null);
-  const old=row(u,id);if(!old)return c.json({error:"Objective not found."},404);
-  if(!object(v)||!keys(v,["title","brief","priority","deadline","sectionId"]))return c.json({error:"Invalid objective."},400);
-  if((old.chantier_id||wasDelegated(old))&&(v.title!==undefined||v.brief!==undefined||v.sectionId!==undefined))return c.json({error:"Linked objective scope is fixed; edit the native plan."},409);
-  const m=metadata(u,v,old);if(!m)return c.json({error:"Invalid objective."},400);
+  const old=row(u,id);if(!old)return c.json({ error: refusalText(c, "Objective not found.")},404);
+  if(!object(v)||!keys(v,["title","brief","priority","deadline","sectionId"]))return c.json({ error: refusalText(c, "Invalid objective.")},400);
+  if((old.chantier_id||wasDelegated(old))&&(v.title!==undefined||v.brief!==undefined||v.sectionId!==undefined))return c.json({ error: refusalText(c, "Linked objective scope is fixed; edit the native plan.")},409);
+  const m=metadata(u,v,old);if(!m)return c.json({ error: refusalText(c, "Invalid objective.")},400);
   return c.json(q.tx(()=>{
    q.run("UPDATE chief_objectives SET title=?,brief=?,priority=?,deadline=?,section_id=?,updated_at=? WHERE user_id=? AND id=?",m.title,m.brief,m.priority,m.deadline,m.sectionId,now(),u,id);
    const o=row(u,id)!;event(o,"updated");return view(o);
@@ -95,15 +96,15 @@ export function registerChiefStrategyRoutes(api:Hono<Env>){
  });
  api.post("/command/objectives/:id/draft",async c=>{
   const u=c.get("user").id,id=c.req.param("id"),v:unknown=await c.req.json().catch(()=>null);
-  if(!object(v)||!keys(v,["plannerBotId"])||typeof v.plannerBotId!=="string")return c.json({error:"Choose a planner."},400);
-  const old=row(u,id);if(!old)return c.json({error:"Objective not found."},404);
+  if(!object(v)||!keys(v,["plannerBotId"])||typeof v.plannerBotId!=="string")return c.json({ error: refusalText(c, "Choose a planner.")},400);
+  const old=row(u,id);if(!old)return c.json({ error: refusalText(c, "Objective not found.")},404);
   if(old.chantier_id)return c.json(view(old));
-  if(wasDelegated(old))return c.json({error:"Previously linked project unavailable; create a new objective explicitly."},409);
+  if(wasDelegated(old))return c.json({ error: refusalText(c, "Previously linked project unavailable; create a new objective explicitly.")},409);
   const planner=eligible(u,v.plannerBotId);
-  if(!planner||(old.section_id&&planner.sectionId!==old.section_id))return c.json({error:"Planner not eligible for this department."},404);
+  if(!planner||(old.section_id&&planner.sectionId!==old.section_id))return c.json({ error: refusalText(c, "Planner not eligible for this department.")},404);
   if(old.section_id){
    const lead=q.get<{bot_id:string}>("SELECT bot_id FROM chief_department_leads WHERE user_id=? AND section_id=?",u,old.section_id);
-   if(!lead||lead.bot_id!==planner.id)return c.json({error:"Choose the current department lead."},409);
+   if(!lead||lead.bot_id!==planner.id)return c.json({ error: refusalText(c, "Choose the current department lead.")},409);
   }
   // No model call: create a native proposal, editable/replannable through existing Chantier routes.
   const out=q.tx(()=>{
@@ -114,6 +115,6 @@ export function registerChiefStrategyRoutes(api:Hono<Env>){
    q.run("UPDATE chief_objectives SET chantier_id=?,updated_at=? WHERE user_id=? AND id=?",ch.id,now(),u,id);
    const o=row(u,id)!;event(o,"native-draft-created");return view(o);
   });
-  return out?c.json(out):c.json({error:"Previously linked project unavailable; create a new objective explicitly."},409);
+  return out?c.json(out):c.json({ error: refusalText(c, "Previously linked project unavailable; create a new objective explicitly.")},409);
  });
 }

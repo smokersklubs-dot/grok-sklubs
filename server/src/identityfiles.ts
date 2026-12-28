@@ -8,6 +8,7 @@ import { addOwnerMemory } from "./agent/manualmemory.js";
 import { decideProposal, IDENTITY_LIMITS, pendingProposals } from "./agent/identity-propose.js";
 import { phoneRouteFor } from "./phoneinbound.js";
 import { audit, bots, memories, revisions, rows, type BotRecord, type RevisionRecord, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Identity files (SOUL.md / MEMORY.md / HEARTBEAT.md), SKLUBOT-native:
@@ -131,7 +132,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const b = bots.owned(user(c).id, c.req.param("id") ?? "");
     return b && b.kind === "agent" ? b : null;
   };
-  const missing = (c: Context) => c.json({ error: "That bot does not exist." }, 404);
+  const missing = (c: Context) => c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
   const view = (c: Context, b: BotRecord) => ({
     soul: renderSoul(b),
     revision: identityRevision(b),
@@ -167,7 +168,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const b = ownAgent(c);
     if (!b) return missing(c);
     if (!Number.isSafeInteger(id) || id < 1 || typeof revision !== "string" || !revision)
-      return c.json({ error: "Choose an identity version and confirm the current revision." }, 400);
+      return c.json({ error: refusalText(c, "Choose an identity version and confirm the current revision.") }, 400);
     const restored = restoreIdentity(user(c).id, b.id, id, revision);
     bots.announce(restored);
     audit(user(c).id, "account", `Identity version ${id} restored for ${b.name}`, b.id);
@@ -175,18 +176,18 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     return c.json(identityHistory(restored));
   });
 
-  const conflict = (c: Context) => c.json({ error: "The identity changed. Reload before saving." }, 409);
+  const conflict = (c: Context) => c.json({ error: refusalText(c, "The identity changed. Reload before saving.") }, 409);
 
   api.put("/bots/:id/identity-files/soul", async (c) => {
     const { content, revision, base } = await body(c);
     const b = ownAgent(c);
     if (!b) return missing(c);
     if (revision !== undefined && revision !== identityRevision(b)) return conflict(c);
-    if (typeof content !== "string" || content.length > 20_000) return c.json({ error: "SOUL.md must be text of at most 20,000 characters." }, 400);
+    if (typeof content !== "string" || content.length > 20_000) return c.json({ error: refusalText(c, "SOUL.md must be text of at most 20,000 characters.") }, 400);
     const patch = soulFields(content);
-    if (!patch) return c.json({ error: "SOUL.md must keep its Description, Character and Instructions headings." }, 400);
+    if (!patch) return c.json({ error: refusalText(c, "SOUL.md must keep its Description, Character and Instructions headings.") }, 400);
     if (identityTooLong(patch))
-      return c.json({ error: "Keep the description within 500 characters and instructions within 8,000 characters." }, 400);
+      return c.json({ error: refusalText(c, "Keep the description within 500 characters and instructions within 8,000 characters.") }, 400);
     // Older editors send the previously rendered document. Check every section
     // they read and require a baseline for each write, even on a partial edit.
     const fields = ["description", "instructions"] as const;
@@ -222,7 +223,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const b = ownAgent(c);
     if (!b) return missing(c);
     const entry = memories.owned(user(c).id, c.req.param("entryId") ?? "");
-    if (!entry || entry.botId !== b.id) return c.json({ error: "That memory does not exist." }, 404);
+    if (!entry || entry.botId !== b.id) return c.json({ error: refusalText(c, "That memory does not exist.") }, 404);
     trashNote(user(c).id, entry.id);
     audit(user(c).id, "account", `Memory removed from MEMORY.md for ${b.name}`, b.id);
     return c.json({ ok: true, ...view(c, bots.byId(b.id)!) });
@@ -235,9 +236,9 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const b = ownAgent(c);
     if (!b) return missing(c);
     if (revision !== undefined && revision !== identityRevision(b)) return conflict(c);
-    if (decision !== "allow" && decision !== "deny") return c.json({ error: "decision must be allow or deny." }, 400);
+    if (decision !== "allow" && decision !== "deny") return c.json({ error: refusalText(c, "decision must be allow or deny.") }, 400);
     const seq = Number(c.req.param("seq"));
-    if (!Number.isInteger(seq)) return c.json({ error: "Unknown proposal." }, 404);
+    if (!Number.isInteger(seq)) return c.json({ error: refusalText(c, "Unknown proposal.") }, 404);
     const r = decideProposal(b, seq, decision);
     if (!r.ok) return c.json({ error: r.error ?? "That proposal does not exist." }, (r.status ?? 400) as 400 | 404 | 409);
     audit(user(c).id, "account", `Identity proposal ${decision === "allow" ? "approved" : "declined"} for ${b.name}`, b.id);
@@ -259,11 +260,11 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const text = rid.startsWith("identity:");
     if (text && !rid.endsWith(`:${identityRevision(b)}`)) return conflict(c);
     const rev = text ? textVersions(b).find((v) => v.id === rid) : revisions.byId(rid);
-    if (!rev || rev.botId !== b.id) return c.json({ error: "That version does not exist." }, 404);
+    if (!rev || rev.botId !== b.id) return c.json({ error: refusalText(c, "That version does not exist.") }, 404);
     const side = requested === "after" ? rev.after : rev.before;
     const patch = Object.fromEntries(Object.entries(side).filter(([k]) => (RESTORABLE as readonly string[]).includes(k)));
-    if (!Object.keys(patch).length) return c.json({ error: "Nothing to restore in that version." }, 400);
-    if (identityTooLong(patch)) return c.json({ error: "That value is too long." }, 400);
+    if (!Object.keys(patch).length) return c.json({ error: refusalText(c, "Nothing to restore in that version.") }, 400);
+    if (identityTooLong(patch)) return c.json({ error: refusalText(c, "That value is too long.") }, 400);
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (b as unknown as Record<string, unknown>)[k] ?? ""]));
     if (Object.keys(patch).every((k) => before[k] === patch[k])) return c.json({ ok: true, unchanged: true });
     bots.patch(b.id, patch);
@@ -279,7 +280,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const b = ownAgent(c);
     if (!b) return missing(c);
     const content = String((await body(c)).content ?? "");
-    if (content.length > 20_000) return c.json({ error: "HEARTBEAT.md is too large (20,000 characters at most)." }, 400);
+    if (content.length > 20_000) return c.json({ error: refusalText(c, "HEARTBEAT.md is too large (20,000 characters at most).") }, 400);
     const mine = new Map(routines.forBot(b.id).map((r) => [r.id, r]));
     let changed = 0;
     for (const line of content.split("\n")) {

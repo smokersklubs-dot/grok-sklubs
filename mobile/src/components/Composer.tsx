@@ -19,6 +19,7 @@ import { tap } from "./ui";
 import { ChatSources } from "./ChatSources";
 import { QueuedNotes } from "./QueuedNotes";
 import { mentionAt, replaceMention } from "../../../server/src/clientshared/chatmentions";
+import { MAX_MESSAGE_CHARS, messageLength } from "../../../server/src/clientshared/messagelimit"; // the one message limit, same as the server's
 import { sendKeysFor } from "../../shared/sendKey";
 import { isOfflineError } from "../lib/offlineDrafts";
 import { offline } from "../lib/offlineStorage";
@@ -116,10 +117,14 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
 
   const busyUploads = uploads.some((u) => u.status === "uploading");
   const ready = uploads.filter((u) => u.status === "ready" && u.attachment).map((u) => u.attachment!);
-  const canSend = !sending && !busyUploads && (text.trim().length > 0 || ready.length > 0);
+  // The message limit (clientshared/messagelimit.ts): counted trimmed, like the server; attachments never count.
+  const length = messageLength(text);
+  const fmtCount = (n: number) => n.toLocaleString();
+  const tooLongText = t("composer.tooLong", { n: fmtCount(length.chars), max: fmtCount(MAX_MESSAGE_CHARS) });
+  const canSend = !sending && !busyUploads && !length.over && (text.trim().length > 0 || ready.length > 0);
 
   const send = async () => {
-    if (!canSend) { if (busyUploads) Alert.alert("", t("composer.waitUploads")); return; }
+    if (!canSend) { if (length.over) Alert.alert("", tooLongText); else if (busyUploads) Alert.alert("", t("composer.waitUploads")); return; }
     tap();
     const body = text.trim();
     setSending(true);
@@ -194,7 +199,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
         setText(next.text); setCaret(next.caret);
         requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelection(next.caret, next.caret); });
       }} />}
-      <View style={[styles.box, { backgroundColor: c.surface, borderColor: c.border }]}>
+      {length.showCounter ? <Text accessibilityRole="text" style={{ color: length.over ? c.danger : c.text3, fontSize: 12, textAlign: "right", paddingHorizontal: 14, paddingBottom: 4, fontWeight: length.over ? "600" : "400" }}>{length.over ? tooLongText : t("composer.charCount", { n: fmtCount(length.chars), max: fmtCount(MAX_MESSAGE_CHARS) })}</Text> : null}
+      <View style={[styles.box, { backgroundColor: c.surface, borderColor: length.over ? c.danger : c.border }]}>
         {canAttach ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("composer.attach")} onPress={attach} style={styles.iconBtn} hitSlop={6}>
             <Icon name="plus" size={22} color={c.text2} />
@@ -210,7 +216,6 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
           multiline
           accessibilityLabel={t("composer.placeholder", { name: bot.name })}
           style={[styles.input, { color: c.text, maxHeight: Math.max(44, Math.min(140, height * 0.21)) }]}
-          maxLength={100_000}
         />
         {showStop ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("composer.stop")} onPress={stop} disabled={stopping} style={[styles.send, { backgroundColor: c.danger }]}>

@@ -32,6 +32,7 @@ import { handleSubscriptionAdjustment, keepRenewalPayment } from "./billing/subs
 import { pickLocale } from "./i18n.js";
 import type { CreditEntry, CreditPack, CreditsView, Locale } from "./shared.js";
 import { bots, now, users, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 const FR: Record<string, string> = {
   "Credits are not sold on this service.": "Ce service ne vend pas de crédits.",
@@ -257,9 +258,9 @@ async function paddleWebhook(c: Context): Promise<Response> {
   const why = verifyPaddleSignature(raw, c.req.header("paddle-signature"), keys.webhookSecret);
   if (why) { console.warn(`[credits] Paddle webhook refused: ${why}`); return c.json({ error: m(loc, "Invalid signature.") }, 400); }
   let event: any;
-  try { event = JSON.parse(raw); } catch { return c.json({ error: "Invalid JSON." }, 400); }
+  try { event = JSON.parse(raw); } catch { return c.json({ error: refusalText(c, "Invalid JSON.") }, 400); }
   const eventId = typeof event?.event_id === "string" ? event.event_id.slice(0, 200) : "";
-  if (!eventId) return c.json({ error: "Invalid event." }, 400);
+  if (!eventId) return c.json({ error: refusalText(c, "Invalid event.") }, 400);
   if (q.get("SELECT 1 AS x FROM billing_events WHERE provider = 'paddle' AND event_id = ?", eventId)) return c.json({ received: true, duplicate: true });
   const subscriptionResult = handleSubscriptionEvent(event);
   if (subscriptionResult === "retry") return c.json({ received: false, code: "subscription_reconciliation_required" }, 503);

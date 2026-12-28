@@ -1,6 +1,7 @@
 import { q } from "../db.js";
 import type { Row } from "../shared.js";
 import { clip, rows, type BotRecord } from "../store.js";
+import { MAX_MESSAGE_CHARS, MESSAGE_TOO_LONG } from "../clientshared/messagelimit.js";
 
 /**
  * L136 (rest) — edit a sent message, regenerate a reply, branch the conversation from a message (backlog A-FAIRE L136;
@@ -18,7 +19,7 @@ import { clip, rows, type BotRecord } from "../store.js";
  */
 q.run("CREATE TABLE IF NOT EXISTS branch_contexts (bot_id TEXT NOT NULL, generation INTEGER NOT NULL, thread INTEGER NOT NULL, context TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (bot_id, generation, thread))");
 
-export class EditError extends Error { constructor(public status: 400 | 404 | 409, message: string) { super(message); } }
+export class EditError extends Error { constructor(public status: 400 | 404 | 409 | 413, message: string) { super(message); } }
 
 const ownMessage = (r: Row | null) => !!r && r.body.kind === "message" && r.body.role === "user" && !r.body.origin && !r.body.streaming && r.body.text.trim().length > 0;
 
@@ -32,7 +33,7 @@ export function editMessage(bot: BotRecord, seq: number, text: string, busy: (th
   if (old.body.editedTo) throw new EditError(409, "This message was already edited: edit its newest version.");
   const next = text.trim();
   if (!next) throw new EditError(400, "Write the new text.");
-  if (next.length > 100_000) throw new EditError(400, "That message is too long.");
+  if (next.length > MAX_MESSAGE_CHARS) throw new EditError(413, MESSAGE_TOO_LONG); // an edited message is a message: same limit
   if (next === old.body.text.trim()) throw new EditError(400, "The text did not change.");
   const thread = old.thread ?? 0;
   if (busy(thread)) throw new EditError(409, "The bot is working in this conversation: wait for it to finish, or stop it, then edit.");

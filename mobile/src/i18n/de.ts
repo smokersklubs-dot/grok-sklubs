@@ -241,6 +241,8 @@ export const de: Partial<Record<Key, string>> = {
   "composer.removeFile": "{name} entfernen",
   "composer.tooBig": "„{name}“ ist größer als 1 GB und kann nicht angehängt werden.",
   "composer.tooMany": "Du kannst bis zu 10 Dateien pro Nachricht anhängen.",
+  "composer.charCount": "{n} / {max} Zeichen",
+  "composer.tooLong": "Nachricht zu lang: {n} Zeichen, höchstens {max}. Kürze sie, oder hänge den Text als Datei an — Senden ist bis dahin blockiert.",
   "composer.waitUploads": "Warte, bis die Uploads fertig sind",
   "notes.hint": "Der Bot liest sie bei seinem nächsten Schritt und beantwortet sie zusätzlich zu seiner Arbeit.",
   "poll.multi": "Mehrere Antworten",

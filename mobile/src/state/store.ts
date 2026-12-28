@@ -86,6 +86,7 @@ function makeClient(origin: string, token: string | null): ApiClient {
   return new ApiClient({
     origin,
     token,
+    locale: getLocale,
     onToken: (tok) => { void saveToken(origin, tok); liveSession(origin, tok); },
     onUnauthorized: () => { void sessionLost(); },
   });

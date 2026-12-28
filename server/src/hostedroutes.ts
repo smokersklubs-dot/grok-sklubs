@@ -18,6 +18,7 @@ import type { Locale } from "./shared.js";
 import { users, type UserRecord } from "./store.js";
 import { amountText, caps as usageCaps, cleanCapInput, operatorCapsOf } from "./usagecaps.js";
 import { registerPageModeration } from "./pagemoderation.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * The hosted mode's routes (hosted.ts). They are always registered — so the route table, and the isolation suite that
@@ -124,7 +125,7 @@ export function registerHostedPrivate(api: Hono<any>) {
   api.get("/admin/provider-catalog", admin((c) => c.json(commercialProviderCatalog(), 200, { "cache-control": "no-store" })));
   api.post("/admin/provider-catalog/price-preview", admin(async (c) => {
     try { return c.json(commercialPricePreview(await c.req.json()), 200, { "cache-control": "no-store" }); }
-    catch { return c.json({ error: "Invalid price preview." }, 400); }
+    catch { return c.json({ error: refusalText(c, "Invalid price preview.") }, 400); }
   }));
   api.get("/admin/customers", admin((c) => c.json({ customers: customerList() })));
   api.get("/admin/customers/:uid/audit", admin((c) => c.json({ audit: adminLogList(200, c.req.param("uid")) })));

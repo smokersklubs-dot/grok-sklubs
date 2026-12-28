@@ -6,6 +6,7 @@ import { privateViewOf } from "./memberchats.js";
 import { body, fail } from "./routeinput.js";
 import { bots, clip, rows, users, type BotRecord, type UserRecord } from "./store.js";
 import type { Locale } from "./shared.js";
+import { refusalText } from "./apierrors.js";
 
 type CallEnv = { Variables: { user: UserRecord } };
 
@@ -25,7 +26,7 @@ export function registerBrowserCallRoutes(api: Hono<CallEnv>, access: (c: Contex
     const user = c.get("user");
     const payload = await body(c);
     if (payload.expectedAccount !== undefined && payload.expectedAccount !== user.id) {
-      return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
+      return c.json({ error: refusalText(c, "The active account changed."), code: "account_changed" }, 409);
     }
     const done = callEnded(bot, c.req.param("callId"), payload.transcript, user.locale);
     return c.json(done ? { ok: true } : { ok: true, duplicate: true });

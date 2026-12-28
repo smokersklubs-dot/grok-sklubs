@@ -26,6 +26,9 @@ vraiment, pas d'une liste théorique.
 3. Un trou important n'est pas dans l'évaluation : **le coût IA n'est compté que pour 4 modèles Claude**. Les modèles
    Grok et GPT branchés sur les clés du serveur comptent 0 $ — budget mensuel et points d'arrêt ne s'appliquent donc
    pas à eux. C'est bloquant pour un plan gratuit sur les clés de l'opérateur.
+   **Corrigé depuis (voir SK-P0-06, statut 2026-11-16 puis 2026-12-28)** : prix officiels intégrés pour les modèles
+   Claude, Grok et GPT des clés du serveur, modèle sans prix compté à l'estimation prudente avec alerte — ce point
+   ne décrit plus l'état du code.
 4. Le passage à 4 VPS se heurte à un point de conception : les ordinateurs des bots montent la bibliothèque et le
    dossier d'équipe **depuis le disque du serveur central**. Il faut trancher ce point avant d'écrire le code.
 
@@ -229,6 +232,12 @@ Les phases suivent l'ordre voulu par le propriétaire : 1 fiabilité/sécurité 
   persister l'usage des abonnements (`subscription_usage`) ; budget mensuel en tokens en plus des dollars.
 - **Tests** : un tour avec `grok-4.7` facturé > 0 ; budget à 0,01 $ → le tour suivant s'arrête avec la carte
   habituelle ; redémarrage → l'usage des abonnements est toujours affiché.
+- **Statut (2026-12-28)** : prix relus sur les pages officielles des trois fournisseurs (inchangés) et table intégrée
+  étendue de 8 à 20 modèles — Claude Opus/Sonnet 5.6, grok-4.6/4.5/4.3 et les variantes grok-4.20-0309, la gamme
+  gpt-6 (astra/sol/terra/luna, palier long contexte > 272 000 tokens) ; la famille gpt-5, retirée le 2026-12-11,
+  garde son dernier prix publié pour les anciennes lignes. La projection mensuelle d'une routine sur un modèle sans
+  prix compte désormais l'estimation prudente au lieu de 0 $ (`routines.ts`). Reste : budget en tokens, et le choix
+  du modèle OpenAI par défaut (`gpt-5` retiré) à trancher par le propriétaire.
 - **Statut (2026-11-16)** : fait autrement sur un point — un modèle sans prix n'est pas refusé : ses tokens sont comptés et le budget / les points d'arrêt le comptent au prix connu le plus élevé (« coût inconnu » à l'écran) ; prix officiels intégrés (Anthropic, xAI, OpenAI, sources dans `usage.ts`), prix fixés par le propriétaire (`model_prices`), `subscription_usage` persistant ; `costs.test.ts`. Reste : budget en tokens.
 - **Effort** : M. **Dépendances** : aucune. **Prérequis du mode hébergé.**
 
@@ -393,6 +402,12 @@ Prérequis : SK-P0-01, -03, -04, -06, -09, -10, SK-P1-01, SK-P1-05.
   (existant) ne comptent pas dans le budget opérateur mais restent mesurées ; plafond dur par jour sur les clés
   opérateur ; anti-abus : vérification d'e-mail obligatoire (M5) avant le premier tour.
 - **Tests** : compte gratuit au budget atteint → refus ; même compte avec sa propre clé → passe.
+- **Statut (2026-12-28)** : prix relus sur les pages officielles des trois fournisseurs (inchangés) et table intégrée
+  étendue de 8 à 20 modèles — Claude Opus/Sonnet 5.6, grok-4.6/4.5/4.3 et les variantes grok-4.20-0309, la gamme
+  gpt-6 (astra/sol/terra/luna, palier long contexte > 272 000 tokens) ; la famille gpt-5, retirée le 2026-12-11,
+  garde son dernier prix publié pour les anciennes lignes. La projection mensuelle d'une routine sur un modèle sans
+  prix compte désormais l'estimation prudente au lieu de 0 $ (`routines.ts`). Reste : budget en tokens, et le choix
+  du modèle OpenAI par défaut (`gpt-5` retiré) à trancher par le propriétaire.
 - **Statut (2026-11-16)** : fait autrement sur un point — un budget mensuel en € par offre (plus recharges) au lieu d'un plafond par jour ; coupure nette au budget atteint, y compris au milieu d'un tour ; « J'apporte ma clé » ne retombe jamais sur les clés du service ; fournisseurs de l'opérateur prêtables aux comptes hébergés.
 - **Effort** : M. **Dépendances** : SK-P0-06, SK-P0-12.
 

@@ -83,7 +83,8 @@ export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages
       const client = new OpenAiCompatProvider({
         id: NATIVE_FREE_LLM_ID, label: anonymous ? "Kilo" : route!.name, baseUrl: anonymous ? KILO_BASE_URL : route!.origin,
         apiKey: () => apiKey, apiKeyEnv: "", models: [model], images: route?.images ?? false, fetch: directFetch,
-        extraBody: () => ({ max_tokens: Math.min(req.maxTokens ?? 8192, 8192) }),
+        // One free answer stays short (speed and quota): held here, so a caller asking for more cannot lift it.
+        maxOutputTokens: 8192,
       });
       const result = await client.runTurn(req);
       return { ...result, model, usage: { ...result.usage, ...(anonymous || route === FREE_LLM_PROVIDERS.openrouter ? { costUsd: 0 } : {}) } };

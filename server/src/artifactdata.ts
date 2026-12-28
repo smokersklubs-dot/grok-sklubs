@@ -16,6 +16,7 @@ import {
   type ArtifactRole, type GuestRole, type Scope, collections, deleteRecord, exportRecords, getRecord, listRecords, NAME, putRecord, RECORD_ID,
 } from "./artifacts/data-store.js";
 import { notifyArtifactData, type ArtifactDataChange } from "./artifacts/live-sync.js";
+import { refusalText } from "./apierrors.js";
 
 interface Access { page: PageRecord; user: UserRecord; role: ArtifactRole; nonce?: string }
 const writes = new RateWindow(120, 60_000);
@@ -270,7 +271,7 @@ async function review(c: Context) {
         await saveReactArtifact({ name, expectedVersionId: change.version, project: reactInput(change.text) },
           { bot, user, signal: c.req.raw.signal, beforePublish: () => { if (!find()) stale(); } });
       } catch (e) {
-        if (e instanceof ReactArtifactError) return c.json({ error: e.message }, e.status);
+        if (e instanceof ReactArtifactError) return c.json({ error: refusalText(c, e.message) }, e.status);
         throw e;
       }
     } else {

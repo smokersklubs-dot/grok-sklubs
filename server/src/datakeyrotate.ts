@@ -18,6 +18,7 @@ import { isCurrent, keyIdOf, keyring, openValue, sealWith, type Keyring } from "
 import { ownerAccountId } from "./hosted.js";
 import type { UserRecord } from "./store.js";
 import { rollback } from "./sqltx.js";
+import { refusalText } from "./apierrors.js";
 
 /** The sealed columns known when this was written (documentation and report; the scan below finds every *_enc). */
 export const KNOWN_SEALED: Record<string, string> = {
@@ -141,11 +142,11 @@ export function reportText(r: RotationReport): string {
 export function registerDataKeyRoutes(api: Hono<any>) {
   const owner = (c: Context) => (c.get("user") as UserRecord | undefined)?.id === ownerAccountId();
   api.get("/admin/data-key", (c) => {
-    if (!owner(c)) return c.json({ error: "No such endpoint." }, 404);
+    if (!owner(c)) return c.json({ error: refusalText(c, "No such endpoint.") }, 404);
     return c.json({ report: rotateDataKeys(db, { dryRun: true }) });
   });
   api.post("/admin/data-key/rotate", async (c) => {
-    if (!owner(c)) return c.json({ error: "No such endpoint." }, 404);
+    if (!owner(c)) return c.json({ error: refusalText(c, "No such endpoint.") }, 404);
     const b = (await c.req.json().catch(() => ({}))) as { dryRun?: unknown };
     return c.json({ report: rotateDataKeys(db, { dryRun: b?.dryRun !== false }) });
   });

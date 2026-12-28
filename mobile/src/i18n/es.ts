@@ -241,6 +241,8 @@ export const es: Partial<Record<Key, string>> = {
   "composer.removeFile": "Quitar {name}",
   "composer.tooBig": "«{name}» pesa más de 1 GB y no se puede adjuntar.",
   "composer.tooMany": "Puedes adjuntar hasta 10 archivos por mensaje.",
+  "composer.charCount": "{n} / {max} caracteres",
+  "composer.tooLong": "Mensaje demasiado largo: {n} caracteres, {max} como máximo. Acórtalo o adjunta el texto como archivo: el envío está bloqueado mientras tanto.",
   "composer.waitUploads": "Espera a que terminen las subidas",
   "notes.hint": "El bot los lee en su próximo paso y los responde además de su trabajo.",
   "poll.multi": "Varias respuestas",
