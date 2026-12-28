@@ -96,6 +96,25 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
       }
     } catch (e) { return failure(c, e); }
   });
+  /** Test the saved graph with samples, never external calls or production history. Revision is mandatory. */
+  api.post("/workflow-drafts/:id/test", async (c) => {
+    const ownerId = c.get("user").id;
+    try {
+      const body = await json(c);
+      const item = store.get(ownerId,c.req.param("id"));
+      if (!item) throw new WorkflowStorageError(404,"Workflow introuvable.");
+      if (body.expectedRevision !== item.revision) throw new WorkflowStorageError(409,"Le workflow a changé : recharge-le avant de le tester.");
+      if (running.has(ownerId)) return c.json({ error:"Une exécution est déjà en cours : attends qu'elle se termine." },409);
+      const until = body.until;
+      if (until !== undefined && (typeof until !== "string" || !item.draft.nodes.some(n => n.id === until))) return c.json({error:"Bloc introuvable dans ce workflow."},400);
+      running.add(ownerId);
+      try {
+        const run = await runWorkflow(item.draft,ownerId,{source:"test",revision:item.revision,...(typeof until === "string" ? {until} : {}),...(body.input !== undefined ? {input:body.input} : {})});
+        return c.json({run});
+      } catch (e) { return c.json({error:(e as Error).message},400); }
+      finally { running.delete(ownerId); }
+    } catch (e) { return failure(c,e); }
+  });
   api.get("/workflow-drafts/:id/runs", (c) => {
     const ownerId = c.get("user").id;
     if (!store.get(ownerId, c.req.param("id"))) return c.json({ error: refusalText(c, "Workflow not found.") }, 404);

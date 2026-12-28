@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { useT } from "../i18n";
+import type { UpstreamFields } from "./WorkflowDataEditor";
+import { mapHttpJson, mapHttpQuery, observedHttpFields, staticHttpsAddress, workflowHttpMappingText } from "../lib/workflowHttpMapping";
+import { useLocale, useT } from "../i18n";
 
 export type WorkflowKey = { location?: "header" | "query"; id: string; name: string; host: string; header: string; prefix: string; createdAt: number; lastUsedAt: number | null };
-type Props = { config?: Record<string, unknown>; keys: WorkflowKey[]; disabled: boolean; onApply: (config: Record<string, unknown>) => void };
+type Props = { config?: Record<string, unknown>; keys: WorkflowKey[]; disabled: boolean; upstream?: UpstreamFields; mappingAvailable?:boolean; onApply: (config: Record<string, unknown>) => void };
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 const num = (v: unknown, d: number) => typeof v === "number" && Number.isFinite(v) ? v : d;
 
@@ -14,8 +16,9 @@ export const NEW_HTTP_OPERATION = { kind: "http", method: "GET", url: "https://"
  * The address and the JSON body may use {{/champ}} to insert a value of the data the block receives.
  * A key is never typed here: it is chosen among the keys saved on the server, each bound to one site.
  */
-export function WorkflowHttpEditor({ config, keys, disabled, onApply }: Props) {
+export function WorkflowHttpEditor({ config, keys, disabled, upstream = [], mappingAvailable = true, onApply }: Props) {
   const t = useT();
+  const mapping = workflowHttpMappingText(useLocale());
   const op = (config?.operation ?? NEW_HTTP_OPERATION) as Record<string, unknown>;
   const body = (op.body ?? { mode: "none" }) as Record<string, unknown>;
   const [method, setMethod] = useState(String(op.method ?? "GET"));
@@ -30,12 +33,40 @@ export function WorkflowHttpEditor({ config, keys, disabled, onApply }: Props) {
   const [goOn, setGoOn] = useState(op.continueOnFail === true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [mapReference,setMapReference] = useState("");
+  const [mapDestination,setMapDestination] = useState<"query"|"json">("query");
+  const [mapKey,setMapKey] = useState("");
+  const [inserted,setInserted] = useState<string[]>([]);
+  const mappedFields=mappingAvailable?observedHttpFields(upstream):[];
+  const selectedField=mappedFields.find(f=>f.reference===mapReference);
+  const duplicateSource=(label:string)=>new Set(mappedFields.filter(f=>f.label===label).map(f=>f.nodeId)).size>1;
+  const typeNames:Record<string,string>={texte:t("workflow.type.text"),nombre:t("workflow.type.number"),liste:t("workflow.type.list"),objet:t("workflow.type.object"),"oui/non":t("workflow.type.boolean"),vide:t("workflow.type.empty")};
+  function insertMapping() {
+    if(disabled||!selectedField)return;
+    setError("");setNotice("");
+    try {
+      if(!staticHttpsAddress(url))throw Error("mapping");
+      if(mapDestination==="query")setUrl(mapHttpQuery(url,mapKey,selectedField.reference));
+      else {
+        if(method==="GET"||mode==="input")throw Error("mapping");
+        setJson(mapHttpJson(mode==="none"?"{}":json,mapKey,selectedField.reference));
+        setMode("json");
+      }
+      setInserted(list=>[...new Set([...list,selectedField.reference])]);
+      setMapKey("");
+    } catch {setError(mapping.error);}
+  }
   const host = (() => { try { return new URL(url.replace(/\{\{[^}]*\}\}/g, "x")).hostname.toLowerCase(); } catch { return ""; } })();
   const key = keys.find((k) => k.id === keyId);
 
   function apply() {
     setError(""); setNotice("");
     try {
+      // Only references inserted by this picker must still have a current observed producer.
+      // Advanced pre-existing templates retain the original server validation path.
+      const currentInserted=inserted.filter(ref=>url.includes(ref)||(mode==="json"&&json.includes(JSON.stringify(ref))));
+      if(currentInserted.some(ref=>!mappedFields.some(f=>f.reference===ref))||
+         currentInserted.length>0&&!staticHttpsAddress(url))throw Error(mapping.error);
       if (!/^(https:\/\/.|\{\{)/i.test(url.trim())) throw Error(t("workflow.http.urlHttps"));
       const h: Record<string, string> = {};
       for (const line of headers.split("\n").map((l) => l.trim()).filter(Boolean)) {
@@ -79,6 +110,23 @@ export function WorkflowHttpEditor({ config, keys, disabled, onApply }: Props) {
       </select></label>
     </div>
     {mode === "json" && <label className="wf-connection-controls">{t("workflow.http.jsonBody")}<textarea className="input" rows={4} maxLength={32000} spellCheck={false} value={json} onChange={(e) => { setJson(e.target.value); setNotice(""); }}/></label>}
+    <section className="wf-http-mapping" aria-label={mapping.title}>
+      <h4>{mapping.title}</h4>
+      {!mappingAvailable ? <p className="wf-http-note">{mapping.unavailable}</p> : !mappedFields.length ? <p className="wf-http-note">{mapping.empty}</p> : <>
+        <label>{mapping.source}<select className="input" value={selectedField?.reference??""} onChange={e=>setMapReference(e.target.value)}>
+          <option value="">{t("workflow.common.unassigned")}</option>
+          {mappedFields.map(f=><option key={f.reference} value={f.reference}>{f.label}{duplicateSource(f.label)?" · "+f.nodeId:""} · {f.path||t("workflow.data.all")} · {typeNames[f.type]??f.type}</option>)}
+        </select></label>
+        {selectedField&&<><p className="wf-http-note">{mapping.sample}: <code>{selectedField.sample}</code></p><p className="wf-http-note">{mapping.hint}</p></>}
+        <div className="wf-connection-controls">
+          <label>{mapping.target}<select className="input" value={mapDestination} onChange={e=>setMapDestination(e.target.value==="json"?"json":"query")}>
+            <option value="query">{mapping.query}</option><option value="json" disabled={method==="GET"||mode==="input"}>{mapping.json}</option>
+          </select></label>
+          <label>{mapping.name}<input className="input" value={mapKey} maxLength={120} onChange={e=>setMapKey(e.target.value)}/></label>
+          <button type="button" className="btn btn-small" disabled={disabled||!selectedField||!mapKey.trim()||(mapDestination==="json"&&(method==="GET"||mode==="input"))} onClick={insertMapping}>{mapping.add}</button>
+        </div>
+      </>}
+    </section>
     <label className="wf-connection-controls">{t("workflow.http.headers")}<textarea className="input" rows={2} maxLength={4000} spellCheck={false} placeholder="Accept: application/json" value={headers} onChange={(e) => { setHeaders(e.target.value); setNotice(""); }}/></label>
     <div className="wf-connection-controls">
       <label>{t("workflow.http.timeout")}<input className="input" type="number" min={1} max={30} value={timeout} onChange={(e) => setTimeoutS(Math.min(30, Math.max(1, Number(e.target.value) || 15)))}/></label>

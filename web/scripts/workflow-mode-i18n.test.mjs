@@ -37,7 +37,7 @@ test("the server runner and the routines use the same rule (no second copy of it
   const studio = await readFile(join(components, "WorkflowStudio.tsx"), "utf8");
   assert.match(studio, /workflowExecutionMode\(edited\)/);
   assert.match(studio, /chantierOnly=\{chantierMode \? chantierOnly : null\}/, "the run panel gets the blocking blocks");
-  assert.match(studio, /disabled=\{dirty\|\|busy\|\|chantierMode\}/, "the routine binding is disabled in chantier mode");
+  assert.match(studio, /disabled=\{dirty\|\|busy\|\|chantierMode\|\|!!limitReason\}/, "the routine binding is disabled in chantier mode");
 });
 
 /** "key" → text, per language, read from the dictionary files without running them. */
@@ -118,6 +118,7 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   const drafts = [
     stored("wf_agent", "Veille agent", [node("ag", "agent", "Rédiger la synthèse"), node("ok", "approval", "Relire")]),
     stored("wf_data", "Tri des commandes", [node("f", "action", "Filtrer", { config: { operation: { kind: "select", path: "" } } })]),
+    stored("wf_large", "Large workflow", Array.from({length:50},(_,i)=>node("n"+i,"action","Block "+i,{config:{operation:{kind:"select",path:""}}}))),
   ];
 
   async function open(locale) {
@@ -145,6 +146,8 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   const fr = await open("fr-FR");
   try { await fr.page.getByRole("button", { name: /Veille agent/ }).click(); }
   catch (error) { throw new Error(`Studio did not load. Browser errors: ${fr.errors.join(" | ") || "none"}`, { cause: error }); }
+  assert.equal(await fr.page.locator(".wf-run").isVisible(),false,"the editor opens without test and activation panels");
+  await fr.page.getByRole("button",{name:"Test et exécution",exact:true}).click();
   const runNow = fr.page.getByRole("button", { name: "Exécuter maintenant", exact: true });
   await runNow.waitFor();
   assert.equal(await runNow.isDisabled(), true, "run now is disabled for an agent workflow");
@@ -155,21 +158,76 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   assert.equal(await runNow.getAttribute("aria-describedby"), "wf-run-blocked");
   assert.equal(await fr.page.getByText("Mode : chantier (agents IA et validations humaines)", { exact: true }).count(), 1);
   assert.ok(await fr.page.getByRole("button", { name: "Préparer un chantier", exact: true }).first().evaluate((b) => b.classList.contains("btn-primary")), "« Préparer un chantier » is put forward");
+  await runNow.click({ force: true }).catch(() => {});
+  await fr.page.getByRole("button",{name:"Activation et suivi",exact:true}).click();
   assert.equal(await fr.page.getByLabel("Agent qui porte la routine").isDisabled(), true, "the routine binding is disabled");
   assert.match(await fr.page.getByText(/^Programmation indisponible/).innerText(), /Préparer un chantier/);
-  await runNow.click({ force: true }).catch(() => {});
+  assert.equal(await fr.page.locator(".wf-run").isVisible(),false);
   assert.deepEqual(fr.runs, [], "nothing is sent to /run");
 
   await fr.page.getByRole("button", { name: /Tri des commandes/ }).click();
   await fr.page.getByText("Mode : exécution directe (données et appels à un service)", { exact: true }).waitFor();
+  await fr.page.getByRole("button",{name:"Test et exécution",exact:true}).click();
   assert.equal(await runNow.isDisabled(), false, "run now stays available for a data workflow");
   assert.equal(await fr.page.locator("#wf-run-blocked").count(), 0);
   assert.equal(await fr.page.getByText(/^Programmation indisponible/).count(), 0);
   assert.deepEqual(fr.errors, []);
 
+  await fr.page.getByRole("button",{name:/Large workflow/}).click();
+  await fr.page.getByRole("button",{name:"Test et exécution",exact:true}).click();
+  assert.equal(await runNow.isDisabled(),true,"oversized direct workflow cannot run");
+  assert.match(await fr.page.locator("#wf-run-blocked").innerText(),/50 blocs et 20 appels HTTP maximum/);
+  await fr.page.getByRole("button",{name:"Activation et suivi",exact:true}).click();
+  assert.equal(await fr.page.getByLabel("Agent qui porte la routine").isDisabled(),true,"oversized direct workflow cannot schedule");
+  await fr.page.getByRole("button",{name:/Tri des commandes/}).click();
+  // Real mounted studio with simulated API: the selected graph block, not a row buried below the run history.
+  const inspector = fr.page.getByTestId("wf-node-inspector");
+  const picker = inspector.locator("select.wf-node-picker");
+  await inspector.waitFor();
+  assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
+  assert.equal(await picker.inputValue(), "start");
+  await fr.page.locator('.react-flow__node[data-id="f"]').click();
+  await fr.page.waitForFunction(() => document.querySelector(".wf-node-picker")?.value === "f");
+  assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
+  assert.equal(await inspector.getByRole("textbox", { name: "Nom de l’étape 2" }).inputValue(), "Filtrer");
+  const connectorOpen=inspector.locator('.wf-step:visible button[aria-controls="wf-connector-action"]');
+  await connectorOpen.click();
+  await fr.page.locator("#wf-connector-action").waitFor();
+  await picker.selectOption("start");
+  assert.equal(await fr.page.locator("#wf-connector-action").isVisible(),false);
+  await picker.selectOption("f");
+  assert.equal(await fr.page.locator("#wf-connector-action").isVisible(),true);
+  await connectorOpen.click();
+  assert.equal(await fr.page.locator("#wf-connector-action").count(),0);
+  assert.ok(await inspector.evaluate(el => !!(el.compareDocumentPosition(document.querySelector(".wf-run")) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    "editing the selected block comes before the run log");
+  // Add after selected block, keep pending local HTTP input when navigating and editing a different node.
+  await fr.page.locator(".wf-add").getByRole("button", { name: "Appel à un service", exact: true }).click();
+  const httpId = await picker.inputValue();
+  assert.notEqual(httpId, "f");
+  const address = inspector.getByLabel("Adresse du service");
+  await address.fill("https://example.test/keep-pending");
+  await fr.page.getByRole("button",{name:"Test et exécution",exact:true}).click();
+  assert.equal(await inspector.isVisible(),false);
+  await fr.page.getByRole("button",{name:"Éditeur",exact:true}).click();
+  assert.equal(await address.inputValue(),"https://example.test/keep-pending","changing stage keeps unapplied HTTP text");
+  await picker.selectOption("start");
+  await inspector.getByRole("textbox", { name: "Nom de l’étape 1" }).fill("Commandes du jour");
+  await picker.selectOption(httpId);
+  assert.equal(await address.inputValue(), "https://example.test/keep-pending", "unapplied HTTP text survives unrelated graph edits");
+  await fr.page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
+  assert.equal(await address.isVisible(), true);
+  await picker.selectOption("f");
+  assert.equal(await inspector.getByRole("textbox", { name: "Nom de l’étape 2" }).isVisible(), true);
+  assert.equal(await address.isVisible(), false, "hidden forms do not clutter the narrow inspector");
+  assert.deepEqual(fr.errors, []);
+  assert.deepEqual(fr.runs, [], "editing and switching never launches a workflow");
+
   // English: same state, translated texts, dates follow the language (no hard-coded fr-FR).
   const en = await open("en-US");
   await en.page.getByRole("button", { name: /Veille agent/ }).click();
+  await en.page.getByRole("button",{name:"Test and run",exact:true}).click();
   const runEn = en.page.getByRole("button", { name: "Run now", exact: true });
   await runEn.waitFor();
   assert.equal(await runEn.isDisabled(), true);

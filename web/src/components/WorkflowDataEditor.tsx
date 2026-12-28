@@ -4,8 +4,8 @@ import { useT } from "../i18n";
 import { WorkflowReadableResult } from "./WorkflowReadableResult";
 import { fromTransformLines, toTransformLines } from "./workflowTransformLines";
 export type FieldRow = { path: string; type: string; sample: string };
-export type UpstreamFields = { label: string; fields: FieldRow[]; value?: unknown; partial?: boolean }[];
-type Props = { kind: "trigger" | "action"; config?: Record<string, unknown>; disabled: boolean; onApply: (config: Record<string, unknown>) => void; upstream?: UpstreamFields; accountId?: string };
+export type UpstreamFields = { nodeId?:string; label: string; fields: FieldRow[]; value?: unknown; joinSample?:unknown; partial?: boolean }[];
+type Props = { kind: "trigger" | "action"; config?: Record<string, unknown>; disabled: boolean; onApply: (config: Record<string, unknown>) => void; upstream?: UpstreamFields; accountId?: string; active?: boolean };
 type Op = Record<string, unknown>;
 type Mode = "path" | "lines" | "template";
 const KINDS = [["select", "workflow.data.op.select", "→"], ["filter", "workflow.data.op.filter", "⏷"], ["map", "workflow.data.op.map", "▤"], ["set", "workflow.data.op.set", "✎"], ["split", "workflow.data.op.split", "⑂"], ["sort", "workflow.data.op.sort", "⇅"], ["limit", "workflow.data.op.limit", "⋯"], ["unique", "workflow.data.op.unique", "◇"], ["summarize", "workflow.data.op.summarize", "Σ"], ["format", "workflow.data.op.format", "☰"], ["merge", "workflow.data.op.merge", "⊕"], ["condition", "workflow.data.op.condition", "?"], ["transform", "workflow.data.op.transform", "ƒ"]] as const;
@@ -24,7 +24,7 @@ const lastName = (path: string) => (path.split("/").filter((x) => x && !/^\d+$/.
 const canonical = (t: string): string | number | boolean => t === "true" ? true : t === "false" ? false : t.trim() !== "" && String(Number(t)) === t ? Number(t) : t;
 const firstItem = (v: unknown) => Array.isArray(v) ? v[0] : v;
 
-export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream = [], accountId }: Props) {
+export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream = [], accountId, active = true }: Props) {
   const t = useT();
   const [raw, setRaw] = useState(initial(kind, config));
   const [error, setError] = useState("");
@@ -34,13 +34,14 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
   const [focus, setFocus] = useState<{ key: string; mode: Mode } | null>(null);
   const [inTab, setInTab] = useState<"schema" | "json">("schema");
   const [outTab, setOutTab] = useState<"view" | "json">("view");
-  const [preview, setPreview] = useState<{ state: "idle" | "wait" | "ok" | "err"; value?: unknown; message?: string }>({ state: "idle" });
+  type Preview = { state: "idle" | "wait" | "ok" | "err"; value?: unknown; message?: string };
+  const [previewState, setPreview] = useState<Preview & { signature?: string }>({ state: "idle" });
   const id = "wf-fields-" + useId().replace(/:/g, "");
   let op: Op | null = null; try { const p = JSON.parse(raw) as unknown; if (p && typeof p === "object" && !Array.isArray(p)) op = p as Op; } catch { /* edited as text */ }
   const k = String(op?.kind ?? "");
   const rawFields = upstream.flatMap((u) => u.fields.map((f) => ({ ...f, from: u.label })));
   // A list coming in: every block but « Prendre un champ » works item by item, so paths are shown relative to one item (/client, not /0/client).
-  const itemMode = k !== "select" && rawFields.some((f) => f.path === "" && f.type === "liste");
+  const itemMode = upstream.length === 1 && k !== "select" && rawFields.some((f) => f.path === "" && f.type === "liste");
   const fields = itemMode ? rawFields.filter((f) => f.path.startsWith("/0/")).map((f) => ({ ...f, path: f.path.slice(2) })) : rawFields;
   const sample = upstream.find((u) => u.value !== undefined)?.value;
   const hasSample = upstream.some((u) => u.value !== undefined);
@@ -48,20 +49,27 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
   const set = (patch: Op, keepDraft?: string) => { if (!op) return; setDrafts((d) => { const n = { ...d }; for (const key of Object.keys(patch)) if (key !== keepDraft) delete n[key]; return n; }); const next = { ...op, ...patch }; for (const key of Object.keys(next)) if (next[key] === undefined || (next[key] === "" && key !== "path")) delete next[key]; setRaw(JSON.stringify(next, null, 2)); setNotice(""); };
   const setTest = (patch: Op) => set({ test: { ...((op?.test as Op) ?? {}), ...patch } });
 
-  // Live preview: the server computes the block on the previous step's last output (pure, nothing is sent or stored).
+  // Live preview is scoped to the current operation and sample. Reject every older
+  // response, including when there is no replacement request (cleared/stale sample).
   const seq = useRef(0);
+  const sampleKey = hasSample ? JSON.stringify(sample) : undefined;
+  const signature = JSON.stringify([accountId,kind,raw,sampleKey,active]);
+  const canPreview = active && kind === "action" && !!op && sampleKey !== undefined && kinds.includes(k);
+  const preview: Preview = previewState.signature === signature ? previewState : { state: canPreview ? "wait" : "idle" };
   useEffect(() => {
-    if (kind !== "action" || !op || !hasSample || !kinds.includes(k)) { setPreview({ state: "idle" }); return; }
     const mine = ++seq.current;
-    setPreview((p) => ({ ...p, state: "wait" }));
+    if (!active || kind !== "action" || !op || sampleKey === undefined || !kinds.includes(k)) { setPreview({ signature, state: "idle" }); return; }
+    const controller = new AbortController();
+    setPreview({ signature, state: "wait" });
     const timer = setTimeout(() => {
-      api<{ ok: boolean; value?: unknown; error?: string }>("POST", "/workflow-ops/preview", { sample, operation: op }, undefined, accountId)
-        .then((r) => { if (mine === seq.current) setPreview(r.ok ? { state: "ok", value: r.value } : { state: "err", message: r.error }); })
-        .catch(() => { if (mine === seq.current) setPreview({ state: "err", message: t("workflow.data.previewUnavailable") }); });
+      api<{ ok: boolean; value?: unknown; error?: string }>("POST", "/workflow-ops/preview", { sample: JSON.parse(sampleKey), operation: op }, controller.signal, accountId)
+        .then((r) => { if (!controller.signal.aborted && mine === seq.current) setPreview(r.ok ? { signature, state: "ok", value: r.value } : { signature, state: "err", message: r.error }); })
+        .catch(() => { if (!controller.signal.aborted && mine === seq.current) setPreview({ signature, state: "err", message: t("workflow.data.previewUnavailable") }); });
     }, 350);
-    return () => clearTimeout(timer);
+    return () => { controller.abort(); clearTimeout(timer); };
+    // raw and sampleKey are serialized inputs, so identity changes alone do not trigger requests.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, hasSample]);
+  }, [raw, sampleKey, kind, accountId, active]);
 
   function insert(path: string) {
     if (!op || !focus) { void navigator.clipboard?.writeText(path).catch(() => {}); setNotice(t("workflow.data.pathCopied", { path: path || t("workflow.data.all") })); return; }
@@ -115,7 +123,7 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
         {fields.length ? <>
           <div className="wf-ndv-tabs" role="tablist"><button type="button" role="tab" aria-selected={inTab === "schema"} onClick={() => setInTab("schema")}>{t("workflow.data.fields")}</button><button type="button" role="tab" aria-selected={inTab === "json"} onClick={() => setInTab("json")} disabled={!hasSample}>JSON</button></div>
           {inTab === "schema" || !hasSample
-            ? <ul className="wf-ndv-fields">{fields.map((f, i) => <li key={i}><button type="button" className="wf-field" title={focus ? t("workflow.data.insert") : t("workflow.data.copyPath")} onClick={() => insert(f.path)}><span className="wf-type" data-type={f.type} aria-label={typeKey(f.type) ? t(typeKey(f.type)!) : f.type}>{GLYPH[f.type] ?? "·"}</span><code>{f.path || t("workflow.data.all")}</code><small>{f.sample}</small></button></li>)}</ul>
+            ? <ul className="wf-ndv-fields">{fields.map((f, i) => <li key={i}><button type="button" className="wf-field" title={focus ? t("workflow.data.insert") : t("workflow.data.copyPath")} onClick={() => insert(f.path)}><span className="wf-type" data-type={f.type} aria-label={typeKey(f.type) ? t(typeKey(f.type)!) : f.type}>{GLYPH[f.type] ?? "·"}</span><code>{f.path || t("workflow.data.all")}</code><small>{upstream.length>1 ? f.from + " · " : ""}{f.sample}</small></button></li>)}</ul>
             : <pre className="wf-ndv-json" tabIndex={0}>{JSON.stringify(firstItem(sample) !== undefined && Array.isArray(sample) ? sample.slice(0, 3) : sample, null, 2)}</pre>}
           <p className="wf-ndv-hint">{t("workflow.data.clickField")}</p>
         </> : <p className="wf-ndv-empty">{t("workflow.data.runOnce")}</p>}

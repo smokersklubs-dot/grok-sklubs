@@ -1,8 +1,11 @@
 import { DestinationHeader } from "./DestinationNav";
 import { OwnerKpis } from "./OwnerOverview";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useStore } from "../store";
+import { workflowEntryGate, workflowSelection, selectedWorkflow } from "../lib/workflowEntry";
+import { directWorkflowLimit, workflowStageText, type WorkflowStage } from "../lib/workflowStage";
+import { invalidStableWorkflowMappings, workflowHasStableMappings } from "../../../server/src/workflow-reference.ts";
 import { Icon } from "./Icon";
 import { WorkflowFlowCanvas, type RunMark } from "./WorkflowFlowCanvas";
 import { WorkflowHttpEditor, NEW_HTTP_OPERATION, type WorkflowKey } from "./WorkflowHttpEditor";
@@ -13,13 +16,14 @@ import { WorkflowTemplates } from "./WorkflowTemplates";
 import { FlowPreview, RecentRuns } from "./WorkflowOverview";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowDataEditor } from "./WorkflowDataEditor";
+import { workflowUpstream, workflowRunStep } from "./workflowUpstream";
 import { WorkflowBlockSettings } from "./WorkflowBlockSettings";
 import { WorkflowConnectorInspector } from "./WorkflowConnectorInspector";
 import { WorkflowRoutineBinding } from "./WorkflowRoutineBinding";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
 import { openBoard } from "../lib/workboard";
-import { intlLocale, useT } from "../i18n";
+import { intlLocale, useLocale, useT } from "../i18n";
 import { runtimeFor, preparedChantierId } from "../lib/workflowObservation";
 import { kindLabels } from "./workflowLabels";
 import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, isChantierOnlyKind, workflowExecutionMode, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
@@ -56,7 +60,29 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [drafts, setDrafts] = useState<Stored[] | null>(null);
   const [current, setCurrent] = useState<Stored | null>(null);
   const [edited, setEdited] = useState<WorkflowDraft | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [studioStage, setStudioStage] = useState<WorkflowStage>("editor");
+  const [connectorTarget,setConnectorTarget] = useState("");
+  const stages = workflowStageText(useLocale());
+  const setDirty = (value: boolean) => {
+    setDirtyState(value);
+    if (useStore.getState().user?.id === accountId) useStore.getState().setWorkflowDirty(value);
+  };
+  const entryGate = useRef(workflowEntryGate()).current;
+  const mounted = useRef(false);
+  const listEpoch = useRef(0);
+  const isLive = () => mounted.current && useStore.getState().user?.id === accountId;
+  useLayoutEffect(() => {
+    mounted.current = true; entryGate.mount();
+    return () => { mounted.current = false; entryGate.unmount(); listEpoch.current++; };
+  }, [entryGate]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [preview, setPreview] = useState<WorkflowPreview | null>(null);
   const [observation,setRuntime]=useState<WorkflowRuntimeStatus|null>(null);
   const [runtimeError,setRuntimeError]=useState(false);
@@ -107,24 +133,37 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",poll);};
   },[monitorId,monitorRevision,dirty,accountId,monitorEpoch]);
   const source = edited?.nodes.find(n => n.id === sourceId) ?? edited?.nodes[0];
+  const connectorNode=edited?.nodes.find(n=>n.id===connectorTarget&&n.kind==="action"&&!isHttp(n)&&!isSub(n));
   const target = edited?.nodes.find(n => n.id === targetId && n.kind !== "trigger" && n.id !== source?.id)
     ?? edited?.nodes.find(n => n.kind !== "trigger" && n.id !== source?.id);
 
   const refresh = useCallback(async () => {
+    const epoch = ++listEpoch.current;
     const data = await request<{ drafts: Stored[] }>("GET", "/workflow-drafts");
-    setDrafts(data.drafts);
-    return data.drafts;
-  }, [request]);
+    const scoped = data.drafts.filter(item => workflowSelection(accountId, item));
+    if (!mounted.current || useStore.getState().user?.id !== accountId || epoch !== listEpoch.current) return null;
+    setDrafts(scoped);
+    return scoped;
+  }, [request, accountId]);
   useEffect(() => {
     let active = true;
-    request<{ drafts: Stored[] }>("GET", "/workflow-drafts").then(d => {
-      if (!active) return;
-      setDrafts(d.drafts);
-    }).catch(e => { if (active) setError(errText(e)); });
+    void refresh().then(items => {
+      if (!active || !items || !isLive()) return;
+      const selection = useStore.getState().workflowSelection;
+      const item = selectedWorkflow(selection, accountId, items);
+      if (item) select(item);
+      else if (selection?.accountId === accountId) {
+        useStore.getState().setWorkflowSelection(null);
+        setError(t("api.generic"));
+      }
+    }).catch(e => { if (active && isLive()) setError(errText(e)); });
     return () => { active = false; };
-  }, [request]);
+  }, [refresh]); // The initial load only; navigating within the editor must not overwrite edits.
   const select = (item: Stored) => {
-    setSourceId(""); setTargetId("");
+    const selection = workflowSelection(accountId, item);
+    if (!selection || !isLive()) return;
+    useStore.getState().setWorkflowSelection(selection);
+    setSourceId(""); setTargetId(""); setStudioStage("editor"); setConnectorTarget("");
     setCurrent(item);
     setEdited(structuredClone(item.draft));
     setDirty(false); setPreview(null); setVersions([]); setError(""); setNotice("");
@@ -163,22 +202,29 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  function beginEntry() {
+    if (!isLive() || busy || dirty || !drafts) return null;
+    const token = entryGate.begin();
+    if (token) { setBusy(true); setError(""); }
+    return token;
+  }
+  function entryCurrent(token: symbol) { return isLive() && entryGate.current(token); }
+  function endEntry(token: symbol) { if (entryGate.finish(token) && isLive()) setBusy(false); }
   async function create() {
-    if (!accountId || busy || (dirty && !window.confirm(t("workflow.studio.discardConfirm")))) return;
-    setBusy(true); setError("");
+    const token = beginEntry();
+    if (!token) return;
     try {
       const result = await request<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId, t("workflow.studio.manualStart")));
-      select(result.item);
-      setDrafts(prev => [...(prev ?? []).filter(x => x.draft.id !== result.item.draft.id), result.item]);
-      setNotice(t("workflow.studio.created"));
-      try { await refresh(); } catch (e) { setError(errText(e)); }
-    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+      if (entryCurrent(token)) adopt(result.item, t("workflow.studio.created"));
+    } catch (e) { if (entryCurrent(token)) setError(errText(e)); } finally { endEntry(token); }
   }
   function adopt(item: Stored, message: string) {
+    if (!isLive() || !workflowSelection(accountId, item)) throw Error(t("api.generic"));
+    // The creation response is authoritative: do not overwrite it with an older list request.
+    listEpoch.current++;
     select(item);
     setDrafts(prev => [...(prev ?? []).filter(x => x.draft.id !== item.draft.id), item]);
-    setNotice(message);
-    void refresh().catch(e => setError(errText(e)));
+    setNotice(message); setCreateOpen(false);
   }
   function assignAgent(id:string,agentId:string){
     if(!edited||busy|| (agentId&&!eligibleBots.some(b=>b.id===agentId)))return;
@@ -267,6 +313,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       const result = await request<{ item: Stored }>("PUT", "/workflow-drafts/" + encodeURIComponent(current.draft.id), {
         draft: edited, expectedRevision: current.revision,
       });
+      if (!isLive()) return;
       setCurrent(result.item); setEdited(structuredClone(result.item.draft)); setDirty(false); setPast([]); setFuture([]);
       setVersions([]); setNotice(t("workflow.studio.saved", { n: result.item.revision }));
       setDrafts(prev => (prev ?? []).map(x => x.draft.id === result.item.draft.id ? result.item : x));
@@ -274,7 +321,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function prepareChantier(){
-    if(!current||dirty||busy)return;
+    if(!current||dirty||busy||hasStableMappings)return;
     setBusy(true);setError("");setNotice("");
     try{
       const result=await request<{chantierId:string;executionAuthorized:false}>("POST","/workflow-drafts/"+encodeURIComponent(current.draft.id)+"/chantier-proposal",{expectedRevision:current.revision});
@@ -306,6 +353,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     setBusy(true); setError("");
     try {
       await request("DELETE", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "?revision=" + current.revision);
+      if (!isLive()) return;
+      useStore.getState().setWorkflowSelection(null);
       setCurrent(null); setEdited(null); setDirty(false); setPreview(null); setVersions([]);
       setDrafts(prev => (prev ?? []).filter(x => x.draft.id !== current.draft.id));
       setNotice(t("workflow.studio.deleted"));
@@ -317,10 +366,14 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const exec = edited ? workflowExecutionMode(edited) : null;
   const chantierMode = exec?.mode === "chantier";
   const chantierOnly = exec?.chantierOnly.map(n => n.label || LABELS[n.kind]) ?? [];
+  const limit = edited && exec?.mode === "direct" ? directWorkflowLimit(edited.nodes) : null;
+  const invalidMapping=edited?invalidStableWorkflowMappings(edited).length>0:false;
+  const hasStableMappings=!!edited&&workflowHasStableMappings(edited.nodes);
+  const limitReason=[limit? `${stages.limit} (${limit.nodes}/50 · ${limit.http}/20)` : "",invalidMapping?stages.invalidMapping:""].filter(Boolean).join(" ")||undefined;
   return <section className="main dest-page wf-studio" aria-labelledby="wf-title">
     <div className="wf-xfield" aria-hidden="true" />
     <DestinationHeader titleId="wf-title" title={t("workflow.studio.title")} badge={t("workflow.studio.badge")} lead={t("workflow.studio.lead")} actions={
-      <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
+      <button className="btn btn-primary" type="button" onClick={() => setCreateOpen(v => !v)} aria-expanded={createOpen} disabled={busy || dirty || !drafts}>
         <Icon name="plus" size={16}/> {t("workflow.studio.new")}
       </button>} />
     <OwnerKpis page="workflows" items={[
@@ -329,12 +382,12 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       { icon: "clock", label: t("workflow.studio.kpiWeek"), value: drafts ? drafts.filter((d) => Date.now() - d.updatedAt < 7 * 86_400_000).length : null, tone: "ok" },
     ]} />
     <div className="wf-actions wf-runtime-links">
-      <WorkflowTemplates accountId={accountId} disabled={busy || dirty} current={!dirty && current ? current.draft : null} onCreated={adopt} onError={setError}/>
+      <WorkflowTemplates accountId={accountId} disabled={busy || dirty || !drafts} createOpen={createOpen} onBlank={() => void create()} current={!dirty && current ? current.draft : null} begin={beginEntry} isCurrent={entryCurrent} end={endEntry} onCreated={adopt} onError={setError}/>
       <button type="button" className="btn" onClick={()=>openBoard("automations")}><Icon name="bolt" size={16}/>{t("board.tab.automations")}</button>
       <button type="button" className="btn" onClick={()=>openBoard("flows")}><Icon name="hook" size={16}/>{t("board.tab.flows")}</button>
     </div>
     {error && <div className="wf-alert" role="alert">{error}</div>}
-    {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("localTools.retry")}</button>}
+    {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().then(items=>{if(items){const item=selectedWorkflow(useStore.getState().workflowSelection,accountId,items);if(item)select(item);}}).catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("localTools.retry")}</button>}
     {notice && <div className="wf-success" role="status">{notice}</div>}
     <div className="wf-layout">
       <div className="wf-side">
@@ -359,19 +412,22 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             <div><h2>{t("workflow.studio.editorTitle")}</h2><p>{t("workflow.studio.versionState", { n: current.revision, state: t(dirty ? "workflow.studio.unsaved" : "workflow.studio.savedState") })}</p>
               <p className="wf-mode" data-mode={exec?.mode}><span className="wf-rf-badge" data-state={chantierMode ? "awaiting_approval" : "ok"}>{t(chantierMode ? "workflow.mode.chantier" : "workflow.mode.direct")}</span></p></div>
             <div className="wf-actions">
-              <button className="btn" type="button" onClick={undo} disabled={busy || !past.length} title="Ctrl+Z" aria-keyshortcuts="Control+Z">{t("workflow.studio.undo")}</button>
+              {studioStage === "editor" && <><button className="btn" type="button" onClick={undo} disabled={busy || !past.length} title="Ctrl+Z" aria-keyshortcuts="Control+Z">{t("workflow.studio.undo")}</button>
               <button className="btn" type="button" onClick={redo} disabled={busy || !future.length} title={t("workflow.studio.redoShortcut")} aria-keyshortcuts="Control+Shift+Z">{t("workflow.studio.redo")}</button>
-              <button className="btn" type="button" onClick={() => void history()} disabled={busy}>{t("workflow.studio.versions")}</button>
-              <button className="btn" type="button" onClick={() => void simulate()} disabled={dirty || busy}><Icon name="eye" size={16}/> {t("workflow.studio.simulate")}</button>
-              <button className={"btn"+(chantierMode?" btn-primary":"")} type="button" onClick={()=>void prepareChantier()} disabled={dirty||busy}>{t("workflow.studio.prepare")}</button>
+              <button className="btn" type="button" onClick={() => void history()} disabled={busy}>{t("workflow.studio.versions")}</button></>}
               <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={!dirty || busy}>{t("workflow.studio.save")}</button>
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>{t("workflow.studio.revertAll")}</button>}
             </div>
           </div>
+          <nav className="wf-stage-nav" aria-label={stages.navigation}>
+            {(["editor","test","activation"] as const).map(stage=><button key={stage} type="button" className={"btn"+(studioStage===stage?" btn-primary":"")} aria-pressed={studioStage===stage} aria-controls={"wf-stage-"+stage} onClick={()=>setStudioStage(stage)}>{stages[stage]}</button>)}
+          </nav>
+          {limitReason && <p className="wf-ndv-warn" role="note">{limitReason}</p>}
+          <div className="wf-stage-panel" id="wf-stage-editor" hidden={studioStage!=="editor"}>
           {chantierMode && <div className="wf-ndv-warn wf-mode-note" role="note">
             <p>{t("workflow.mode.explain")}</p>
             <p>{t("workflow.mode.blocks", { list: chantierOnly.join(", ") })}</p>
-            <button type="button" className="btn btn-primary btn-small" disabled={dirty||busy} onClick={()=>void prepareChantier()}>{t("workflow.studio.prepare")}</button>
+            <button type="button" className="btn btn-small" onClick={()=>setStudioStage("activation")}>{stages.activation}</button>
             {dirty && <small>{t("workflow.mode.saveFirst")}</small>}
           </div>}
           <FlowPreview draft={edited} labels={LABELS} />
@@ -385,36 +441,22 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={busy || edited.nodes.length >= 100 || edited.edges.length >= 300}>{kind === "action" ? t("workflow.block.data") : LABELS[kind]}{isChantierOnlyKind(kind) ? " · " + t("workflow.mode.chantierTag") : ""}</button>)}
             <button type="button" className="btn btn-small" onClick={removeLast} disabled={busy || edited.nodes.length <= 1}>{t("workflow.studio.removeLast")}</button>
           </div>
-          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} blocks={current.draft.nodes.map(n=>({id:n.id,label:n.label}))} chantierOnly={chantierMode ? chantierOnly : null} onPrepareChantier={()=>void prepareChantier()} onRun={setLastRun}/>
-          <WorkflowWriteApprovals key={accountId+":"+current.draft.id+":approvals"} accountId={accountId} draftId={current.draft.id} disabled={busy} onDecided={()=>setRunTick(t=>t+1)}/>
-          <WorkflowKeys accountId={accountId} keys={keys} disabled={busy} onChange={setKeys}/>
-          <section className="wf-runtime" aria-label={t("workflow.studio.routineAria")}>
-            <h3>{t("workflow.studio.routineTitle")}</h3>
-            <p>{t("workflow.studio.routineText")}</p>
-            {chantierMode && <p className="wf-ndv-warn" role="note">{t("workflow.mode.routineBlocked")}</p>}
-            <label>{t("workflow.studio.routineRef")}<input className="input" readOnly value={current.draft.id+"@"+current.revision} onFocus={e=>e.currentTarget.select()}/></label>
-            <WorkflowRoutineBinding key={accountId+":"+current.draft.id+":"+current.revision} accountId={accountId} agentIds={eligibleBots.map(b=>b.id)} agentNames={Object.fromEntries(eligibleBots.map(b=>[b.id,b.name]))} reference={current.draft.id+"@"+current.revision} disabled={dirty||busy||chantierMode}/>
-            <button type="button" className="btn btn-small" disabled={dirty||busy} onClick={()=>openBoard("automations")}>{t("workflow.studio.routineConfigure")}</button>
-            {dirty&&<p role="status">{t("workflow.studio.routineSaveFirst")}</p>}
-          </section>
-          <WorkflowConnectorInspector key={"read:"+accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy} actions={edited.nodes.filter(n=>n.kind==="action"&&!isHttp(n)).map(n=>({id:n.id,label:n.label}))} onBind={changeConfig}/>
-          <p>{t("workflow.studio.prepareText")}</p>
-          {!dirty&&<section className="wf-runtime" aria-label={t("workflow.studio.monitorAria")}>
-            <h3>{t("workflow.studio.monitorTitle")}</h3>
-            <p>{runtimeError?t("workflow.studio.monitorError"):!runtime?t("workflow.studio.monitorReading"):runtime.state==="unlinked"?t("workflow.studio.monitorUnlinked"):runtime.state==="plan-changed"?t("workflow.studio.monitorPlanChanged"):runtime.state==="unavailable"?t("workflow.studio.monitorUnavailable"):t("workflow.studio.monitorState",{status:String(runtime.chantierStatus),time:new Date(runtime.observedAt).toLocaleTimeString(intlLocale())})}</p>
-            {runtime?.chantierId&&<button type="button" className="btn btn-small" onClick={()=>openChantiers({kind:"page",id:runtime.chantierId!})}>{t("workflow.studio.monitorOpen")}</button>}
-            <button type="button" className="btn btn-small" onClick={()=>setMonitorEpoch(n=>n+1)}>{t("workflow.common.refresh")}</button>
-          </section>}
-          {!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"&&runtime.chantierId&&<WorkflowResultHistory key={accountId+":"+edited.id+":"+current.revision+":"+runtime.chantierId} accountId={accountId} workflowId={edited.id} revision={current.revision} canEnable={runtime.chantierStatus==="proposed"}/>}
-          <ol className="wf-steps" aria-label={t("workflow.studio.stepsAria")}>
-            {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
+          <section className="wf-node-inspector" data-testid="wf-node-inspector" aria-label={t("workflow.studio.stepsAria")}>
+            <div className="wf-panel-head">
+              <h3>{t("workflow.studio.stepsAria")}</h3>
+              <select className="input wf-node-picker" aria-label={t("workflow.studio.stepsAria")} value={source?.id ?? ""} disabled={busy} onChange={e => setSourceId(e.target.value)}>
+                {edited.nodes.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}
+              </select>
+            </div>
+            <ol className="wf-steps">
+            {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step" hidden={node.id !== source?.id}>
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
                 <span>{isHttp(node) ? t("workflow.block.http") : isRead(node) ? t("workflow.block.readNoWrite") : isSub(node) ? t("workflow.block.sub") : node.kind === "action" ? t("workflow.block.data") : LABELS[node.kind]}</span>
                 <input className="input" aria-label={t("workflow.studio.stepName", { n: idx + 1 })} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
-              <span className="wf-step-kind">{node.kind}</span>
-              {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} keys={keys??[]} disabled={busy} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
+
+              {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+JSON.stringify(node.config?.operation ?? {})} config={node.config} keys={keys??[]} disabled={busy} upstream={workflowUpstream(edited,current.draft,current.revision,node.id,lastRun)} mappingAvailable={!chantierMode} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
               {isRead(node)&&<fieldset className="wf-agent-picker wf-connections" disabled={busy}><legend>{t("workflow.block.read")}</legend><p>{t("workflow.studio.readText", { id: String((node.config?.operation as Record<string,unknown>).capability_id).slice(0,12) })}</p><button type="button" className="btn btn-small" onClick={()=>changeConfig(node.id,{operation:{kind:"select",path:""}})}>{t("workflow.studio.readRemove")}</button></fieldset>}
               {isSub(node)&&<fieldset className="wf-agent-picker wf-connections" disabled={busy}><legend>{t("workflow.block.sub")}</legend>
                 <label className="wf-ndv-field">{t("workflow.sub.pick")}
@@ -427,12 +469,17 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
                 <button type="button" className="btn btn-small" onClick={()=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"select",path:""}})}>{t("workflow.sub.remove")}</button>
               </fieldset>}
               {node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&<button type="button" className="btn btn-small" disabled={busy} onClick={()=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"subworkflow",draftId:""}})}>{t("workflow.sub.add")}</button>}
-              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} upstream={edited.edges.filter(e=>e.target===node.id).flatMap(e=>{const st=lastRun?.steps.find(x=>x.nodeId===e.source);if(!st?.fields?.length)return [];let value:unknown;try{if(st.output)value=JSON.parse(st.output);}catch{/* truncated or prefixed preview: no live sample */}return [{label:st.label,fields:st.fields,value,partial:st.partial}];})} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
-              {node.kind==="condition"&&<WorkflowConditionEditor fields={edited.edges.filter(e=>e.target===node.id).flatMap(e=>lastRun?.steps.find(x=>x.nodeId===e.source)?.fields??[])} key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
-              {node.kind==="action"&&<WorkflowBlockSettings key={"set:"+edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} isHttp={isHttp(node)} disabled={busy} lastOutput={(()=>{const st=lastRun?.steps.find(x=>x.nodeId===node.id);if(!st?.output||st.partial||st.status!=="ok"||st.pinned)return undefined;try{JSON.parse(st.output);return st.output;}catch{return undefined;}})()} onChange={config=>changeConfig(node.id,config)}/>}
+              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} active={node.id===source?.id} upstream={workflowUpstream(edited,current.draft,current.revision,node.id,lastRun)} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
+              {node.kind==="action"&&!isHttp(node)&&!isSub(node)&&<button type="button" className="btn btn-small" disabled={busy} aria-expanded={connectorTarget===node.id} aria-controls="wf-connector-action" onClick={()=>setConnectorTarget(id=>id===node.id?"":node.id)}>{t("workflow.connectors.title")}</button>}
+              {node.kind==="condition"&&<WorkflowConditionEditor fields={workflowUpstream(edited,current.draft,current.revision,node.id,lastRun).flatMap(u=>u.fields)} key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {node.kind==="action"&&<WorkflowBlockSettings key={"set:"+edited.id+":"+node.id+":"+current.revision+":"+JSON.stringify(settingsOf(node.config))} config={node.config} isHttp={isHttp(node)} disabled={busy} lastOutput={(()=>{const st=workflowRunStep(edited,current.draft,current.revision,node.id,lastRun);if(!st?.output||st.partial||st.status!=="ok"||st.pinned)return undefined;try{JSON.parse(st.output);return st.output;}catch{return undefined;}})()} onChange={config=>changeConfig(node.id,config)}/>}
               {(node.kind==="agent"||node.kind==="action"||node.kind==="report")&&<label className="wf-agent-picker">{t("workflow.studio.agent")}<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">{t("workflow.common.unassigned")}</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>{t("workflow.studio.agentUnavailable")}</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
             </li>)}
-          </ol>
+            </ol>
+          </section>
+          {connectorNode&&<div id="wf-connector-action" hidden={source?.id!==connectorNode.id} style={source?.id!==connectorNode.id?{display:"none"}:undefined}>
+            <WorkflowConnectorInspector key={accountId+":"+current.draft.id+":"+connectorNode.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy} actions={[{id:connectorNode.id,label:connectorNode.label}]} preferredTarget={connectorNode.id} onBind={(id,config)=>changeConfig(id,{...settingsOf(connectorNode.config),...config})}/>
+          </div>}
           <section className="wf-connections" aria-label={t("workflow.studio.connAria")}>
             <h3>{t("workflow.studio.connTitle")}</h3>
             <p>{t("workflow.studio.connText")}</p>
@@ -443,17 +490,45 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             </div>
             <ul>{edited.edges.map(e => <li key={e.id}><span>{edited.nodes.find(n => n.id === e.source)?.label} → {edited.nodes.find(n => n.id === e.target)?.label}</span><button className="btn btn-small" type="button" disabled={busy} onClick={() => changeConnection(e.id)} aria-label={t("workflow.studio.connRemoveAria", { id: e.id })}>{t("workflow.common.remove")}</button></li>)}</ul>
           </section>
+          {versions.length > 0 && <section className="wf-history">
+            <h3>{t("workflow.studio.historyTitle")}</h3>
+            <ul>{versions.map(v => <li key={v.revision}>{t("workflow.studio.historyRow", { v: v.revision, date: new Date(v.savedAt).toLocaleString(intlLocale()), n: v.draft.nodes.length })}</li>)}</ul>
+          </section>}
+          <button type="button" className="btn wf-danger" onClick={() => void remove()} disabled={busy}>{t("workflow.studio.delete")}</button>
+          </div>
+          <div className="wf-stage-panel" id="wf-stage-test" hidden={studioStage!=="test"}>
+          <button className="btn" type="button" onClick={() => void simulate()} disabled={dirty || busy}><Icon name="eye" size={16}/> {t("workflow.studio.simulate")}</button>
+          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} blocks={current.draft.nodes.map(n=>({id:n.id,label:n.label}))} chantierOnly={chantierMode ? chantierOnly : null} limitReason={limitReason} onPrepareChantier={hasStableMappings?undefined:()=>void prepareChantier()} onRun={setLastRun}/>
           {preview && <section className="wf-preview" aria-live="polite">
             <h3>{t("workflow.studio.previewTitle", { n: preview.steps.length })}</h3>
             <p>{t("workflow.studio.previewNone")}</p>
             <p>{t("workflow.studio.previewWaves")}</p>
             <ol>{preview.waves.map((wave, index) => <li key={index}><strong>{t("workflow.studio.previewGroup", { i: index + 1, n: wave.length })}</strong><ul>{wave.map(id => { const s = preview.steps.find(step => step.nodeId === id)!; return <li key={id}><strong>{s.label}</strong> — {s.requiresOwnerApproval ? t("workflow.studio.previewApproval") : t("workflow.studio.previewPlanned")} <small>{s.advisory}</small></li>; })}</ul></li>)}</ol>
           </section>}
-          {versions.length > 0 && <section className="wf-history">
-            <h3>{t("workflow.studio.historyTitle")}</h3>
-            <ul>{versions.map(v => <li key={v.revision}>{t("workflow.studio.historyRow", { v: v.revision, date: new Date(v.savedAt).toLocaleString(intlLocale()), n: v.draft.nodes.length })}</li>)}</ul>
+          </div>
+          <div className="wf-stage-panel" id="wf-stage-activation" hidden={studioStage!=="activation"}>
+          <button className={"btn"+(chantierMode?" btn-primary":"")} type="button" onClick={()=>void prepareChantier()} disabled={dirty||busy||hasStableMappings}>{t("workflow.studio.prepare")}</button>
+          {hasStableMappings&&<p className="wf-ndv-warn" role="note">{stages.chantierMapping}</p>}
+          <WorkflowWriteApprovals key={accountId+":"+current.draft.id+":approvals"} accountId={accountId} draftId={current.draft.id} disabled={busy} onDecided={()=>setRunTick(t=>t+1)}/>
+          <WorkflowKeys accountId={accountId} keys={keys} disabled={busy} onChange={setKeys}/>
+          <section className="wf-runtime" aria-label={t("workflow.studio.routineAria")}>
+            <h3>{t("workflow.studio.routineTitle")}</h3>
+            <p>{t("workflow.studio.routineText")}</p>
+            {chantierMode && <p className="wf-ndv-warn" role="note">{t("workflow.mode.routineBlocked")}</p>}
+            <label>{t("workflow.studio.routineRef")}<input className="input" readOnly value={current.draft.id+"@"+current.revision} onFocus={e=>e.currentTarget.select()}/></label>
+            <WorkflowRoutineBinding key={accountId+":"+current.draft.id+":"+current.revision} accountId={accountId} agentIds={eligibleBots.map(b=>b.id)} agentNames={Object.fromEntries(eligibleBots.map(b=>[b.id,b.name]))} reference={current.draft.id+"@"+current.revision} disabled={dirty||busy||chantierMode||!!limitReason}/>
+            <button type="button" className="btn btn-small" disabled={dirty||busy||!!limitReason} onClick={()=>openBoard("automations")}>{t("workflow.studio.routineConfigure")}</button>
+            {dirty&&<p role="status">{t("workflow.studio.routineSaveFirst")}</p>}
+          </section>
+          <p>{t("workflow.studio.prepareText")}</p>
+          {!dirty&&<section className="wf-runtime" aria-label={t("workflow.studio.monitorAria")}>
+            <h3>{t("workflow.studio.monitorTitle")}</h3>
+            <p>{runtimeError?t("workflow.studio.monitorError"):!runtime?t("workflow.studio.monitorReading"):runtime.state==="unlinked"?t("workflow.studio.monitorUnlinked"):runtime.state==="plan-changed"?t("workflow.studio.monitorPlanChanged"):runtime.state==="unavailable"?t("workflow.studio.monitorUnavailable"):t("workflow.studio.monitorState",{status:String(runtime.chantierStatus),time:new Date(runtime.observedAt).toLocaleTimeString(intlLocale())})}</p>
+            {runtime?.chantierId&&<button type="button" className="btn btn-small" onClick={()=>openChantiers({kind:"page",id:runtime.chantierId!})}>{t("workflow.studio.monitorOpen")}</button>}
+            <button type="button" className="btn btn-small" onClick={()=>setMonitorEpoch(n=>n+1)}>{t("workflow.common.refresh")}</button>
           </section>}
-          <button type="button" className="btn wf-danger" onClick={() => void remove()} disabled={busy}>{t("workflow.studio.delete")}</button>
+          {!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"&&runtime.chantierId&&<WorkflowResultHistory key={accountId+":"+edited.id+":"+current.revision+":"+runtime.chantierId} accountId={accountId} workflowId={edited.id} revision={current.revision} canEnable={runtime.chantierStatus==="proposed"}/>}
+          </div>
         </>}
       </div>
     </div>

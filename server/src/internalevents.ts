@@ -23,6 +23,7 @@ export interface InternalEvent {
   label: string;
   /** "trigger": an automation caused it, so no automation reacts to it. */
   cause?: "trigger";
+  durableTerminalRunId?: string;
   data?: Record<string, unknown>;
 }
 
