@@ -63,6 +63,44 @@ export interface LiveScenario extends LiveStep {
 
 export interface LiveResult { id: string; area: string; ok: boolean; status: string; latencyMs: number | null; detail: string }
 
+/** A repeated verdict requires one unambiguous observation for the same case in EVERY requested round.
+ * An absent/duplicate/malformed observation cannot become a pass, including in an older saved report. */
+export function recordedAttempts<T extends { id: string; ok: boolean }>(id: string, rounds: readonly (readonly T[])[] | undefined, repeat: number): T[] | undefined {
+  if (!Number.isSafeInteger(repeat) || repeat < 1 || !Array.isArray(rounds) || rounds.length !== repeat) return undefined;
+  const attempts: T[] = [];
+  for (const round of rounds) {
+    if (!Array.isArray(round)) return undefined;
+    const matches = round.filter((r: T) => r?.id === id);
+    if (matches.length !== 1 || typeof matches[0].ok !== "boolean") return undefined;
+    attempts.push(matches[0]);
+  }
+  return attempts;
+}
+
+function percentile(observed: readonly (number | null)[], p: number): number | null {
+  const values = observed.filter((x): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0).sort((a, b) => a - b);
+  return values.length ? values[Math.min(values.length - 1, Math.floor(p * values.length))] : null;
+}
+
+/** One scenario result per requested id. Preserve raw rounds separately for inspection. */
+export function summarizeLiveRounds(list: readonly Pick<LiveScenario, "id" | "area">[], rounds: LiveResult[][], repeat: number) {
+  const results: LiveResult[] = list.map(s => {
+    const attempts = recordedAttempts(s.id, rounds, repeat);
+    if (!attempts) return { id: s.id, area: s.area, ok: false, status: "unmeasured", latencyMs: null, detail: "missing or ambiguous repeat evidence" };
+    if (repeat === 1) return attempts[0];
+    const failure = attempts.findIndex(r => !r.ok), stable = failure === -1;
+    return {
+      id: s.id, area: s.area, ok: stable,
+      status: stable ? attempts.every(r => r.status === attempts[0].status) ? attempts[0].status : "mixed" : attempts.some(r => r.ok) ? "unstable" : attempts[failure].status,
+      latencyMs: percentile(attempts.map(r => r.latencyMs), 0.5),
+      detail: stable ? "" : `repeat ${failure + 1}/${repeat}: ${attempts[failure].detail || attempts[failure].status}`,
+    };
+  });
+  const latency = rounds.flatMap(round => round.map(r => r.latencyMs));
+  const passed = results.filter(r => r.ok).length;
+  return { total: results.length, passed, stable: passed, results, latencyP50Ms: percentile(latency, 0.5), latencyP95Ms: percentile(latency, 0.95) };
+}
+
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replaceAll("’", "'").toLowerCase();
 const lower = (s: string) => s.trim().normalize("NFC").toLowerCase();
 const shortAnswer = (s: string) => lower(s).replace(/[.!。！]$/u, "").trimEnd();

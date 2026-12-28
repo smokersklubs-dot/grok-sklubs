@@ -86,6 +86,7 @@ async function main() {
   }
 
   const all = loadScenarios<import("./live.js").LiveScenario>("live");
+  if (new Set(all.map(s => s.id)).size !== all.length) throw new Error("duplicate live scenario id");
   const selection = flag("--cases")?.split(",").map(id => id.trim());
   if (selection?.some(id => !all.some(s => s.id === id))) throw new Error("Unknown live scenario in --cases");
   const liveList = selection ? all.filter(s => selection.includes(s.id)) : all;
@@ -112,17 +113,14 @@ async function main() {
 
   const base = process.env.SKLUBOT_EVAL_URL?.replace(/\/+$/, ""), key = process.env.SKLUBOT_EVAL_KEY;
   if (live && base && key) {
-    const { runLive } = await import("./live.js");
+    const { runLive, summarizeLiveRounds } = await import("./live.js");
     const repeat = Math.max(1, Math.min(10, Math.floor(Number(flag("--repeat")) || 1)));
     const rounds = [];
     for (let i = 0; i < repeat; i++) rounds.push(await runLive(liveList, base, key, (s) => console.log(repeat > 1 ? `[${i + 1}/${repeat}] ${s}` : s), args.includes("--wait-owner")));
-    const res = rounds[0];
-    const stable = liveList.filter((s) => rounds.every((r) => r.find((x) => x.id === s.id)?.ok)).length;
-    const lat = res.map((r) => r.latencyMs).filter((x): x is number => x !== null).sort((a, b) => a - b);
-    const q = (p: number) => (lat.length ? lat[Math.min(lat.length - 1, Math.floor(p * lat.length))] : null);
-    out.live = { measured: true, total: res.length, passed: res.filter((r) => r.ok).length, repeat, stable, rounds: repeat > 1 ? rounds : undefined, latencyP50Ms: q(0.5), latencyP95Ms: q(0.95), cost: "non mesuré (absent de l'API du bot)", results: res };
-    if (repeat > 1) console.log(`\nStable sur ${repeat} essais : ${stable}/${res.length}`);
-    console.log(`\nSuite réelle : ${res.filter((r) => r.ok).length}/${res.length}, latence p50 ${q(0.5)} ms, p95 ${q(0.95)} ms`);
+    const summary = summarizeLiveRounds(liveList, rounds, repeat);
+    out.live = { measured: true, ...summary, repeat, rounds: repeat > 1 ? rounds : undefined, cost: "non mesuré (absent de l'API du bot)" };
+    if (repeat > 1) console.log(`\nStable sur ${repeat} essais : ${summary.stable}/${summary.total}`);
+    console.log(`\nSuite réelle : ${summary.passed}/${summary.total}, latence p50 ${summary.latencyP50Ms} ms, p95 ${summary.latencyP95Ms} ms`);
   } else {
     out.live = { measured: false, total: liveList.length, reason: live ? "SKLUBOT_EVAL_URL ou SKLUBOT_EVAL_KEY manquant" : "non demandé (--live)" };
     console.log(`\nSuite réelle : ${liveList.length} scénarios définis, non mesurés ici (${(out.live as { reason: string }).reason}).`);
