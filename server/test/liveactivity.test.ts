@@ -110,7 +110,7 @@ test("pace: first state and waiting changes at once (10), ordinary updates at mo
 let botId = "", userId = "";
 test("routes: refused while off, then a token follows the bot's live state to the end", async () => {
   setOn(false);
-  assert.equal((await call("POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   botId = (await call("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
   userId = bots.byId(botId)!.userId;
   assert.deepEqual((await call("GET", "/live-activity")).json, { enabled: false });
@@ -148,7 +148,7 @@ test("routes: refused while off, then a token follows the bot's live state to th
 test("isolation: another account can neither use a bot nor remove a token that is not its own", async () => {
   assert.equal((await call("POST", `/bots/${botId}/live-activity`, { token: TOKEN2 })).status, 200);
   const mine = cookie; cookie = "";
-  assert.equal((await call("POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   assert.equal((await call("POST", `/bots/${botId}/live-activity`, { token: "c3".repeat(32) })).status, 404);
   const benBot = (await call("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
   assert.equal((await call("POST", `/bots/${benBot}/live-activity`, { token: TOKEN2 })).status, 409);

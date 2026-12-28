@@ -86,7 +86,7 @@ const msRefs = async (who: ReturnType<typeof client>) => (await who("GET", "/mod
 let mainBot = "";
 
 test("the server's « Mon service »: listed for every account, used by a bot turn, its key never sent back", async () => {
-  assert.equal((await me("POST", "/auth/signup", { email: "mse@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await me("POST", "/auth/signup", { email: "mse@example.com", password: "password-123", locale: "fr" })).status, 200);
   mainBot = (await me("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
   const st = await me("GET", "/monservice");
   assert.equal(st.json.slot, null);

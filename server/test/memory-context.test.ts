@@ -94,9 +94,9 @@ const other = { cookie: "" };
 let userId = "";
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "memctx@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "memctx@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("memctx@example.com")!.id;
-  assert.equal((await call("POST", "/auth/signup", { email: "memctx-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "memctx-other@example.com", password: "password-123", locale: "fr" }, other)).status, 200);
 });
 
 // ── L67 ──────────────────────────────────────────────────────────────────────

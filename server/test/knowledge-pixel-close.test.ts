@@ -31,8 +31,8 @@ after(() => { db.close(); rmSync(dir, { recursive: true, force: true, maxRetries
 
 test("knowledge uses real account sources, refuses strangers and preserves provenance", async () => {
   assert.equal((await call("anon", "GET", "/knowledge")).status, 401);
-  const a = await call("a", "POST", "/auth/signup", { email: "knowledge-a@example.com", name: "Owner A", password: "password-1" });
-  const b = await call("b", "POST", "/auth/signup", { email: "knowledge-b@example.com", name: "Owner B", password: "password-2" });
+  const a = await call("a", "POST", "/auth/signup", { email: "knowledge-a@example.com", name: "Owner A", password: "password-123" });
+  const b = await call("b", "POST", "/auth/signup", { email: "knowledge-b@example.com", name: "Owner B", password: "password-234" });
   assert.equal(a.status >= 200 && a.status < 300, true);
   assert.equal(b.status >= 200 && b.status < 300, true);
   const ownerId = a.json.user.id as string;
@@ -84,4 +84,24 @@ test("knowledge uses real account sources, refuses strangers and preserves prove
   rows.append(ownerBot, { kind: "message", role: "user", text: duplicate });
   const duplicateNote = memories.add(ownerBot.id, "ambiguous note", "chat", { quote: duplicate });
   assert.equal(provenanceOf(duplicateNote).ref, null);
+});
+
+test("knowledge: another account's team-notes workspace is invisible and unopenable (hard test 3)", async () => {
+  // Accounts a/b already exist from the test above; a creates a workspace with a team note.
+  const ws = await call("a", "POST", "/workspaces", { name: "Notes privees A" });
+  assert.equal(ws.status, 200, JSON.stringify(ws.json));
+  const wsId = ws.json.workspace?.id ?? ws.json.id;
+  assert.ok(wsId, JSON.stringify(ws.json));
+  const added = await call("a", "POST", `/team-memory/workspace/${wsId}`, { text: "orchid team secret of A" });
+  assert.equal(added.status, 200, JSON.stringify(added.json));
+  const sourceId = `team-workspace-${wsId}`;
+  const mine = await call("a", "GET", "/knowledge");
+  assert.ok(mine.json.sources.some((s: any) => s.id === sourceId), "the owner sees their team notes");
+  const theirs = await call("b", "GET", "/knowledge");
+  assert.ok(!theirs.json.sources.some((s: any) => s.id === sourceId), "another account must not list it");
+  assert.ok(!JSON.stringify(theirs.json).includes("Notes privees A"), "not even its name");
+  assert.equal((await call("b", "GET", "/knowledge/sources/" + sourceId)).status, 404, "nor open it");
+  assert.equal((await call("b", "GET", `/team-memory/workspace/${wsId}`)).status, 404, "nor read its notes directly");
+  const hits = await call("b", "GET", "/knowledge/search?q=orchid");
+  assert.ok(!JSON.stringify(hits.json).includes("team secret of A"), "nor find its notes by search");
 });

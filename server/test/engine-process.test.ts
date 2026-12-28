@@ -130,7 +130,7 @@ async function mcp(botId: string, token: string, name: string, args: Record<stri
   return { text: (msg.result?.content ?? []).map((c: { text?: string }) => c.text ?? "").join(" ") as string, isError: !!msg.result?.isError };
 }
 async function engineBot(name: string): Promise<Bot> {
-  if (!cookie) await call("POST", "/auth/signup", { email: "process@example.com", password: "password-1", locale: "fr" });
+  if (!cookie) await call("POST", "/auth/signup", { email: "process@example.com", password: "password-123", locale: "fr" });
   const made: Bot = (await call("POST", "/bots", { name })).json.bot;
   assert.equal((await call("PATCH", `/bots/${made.id}`, { model: "claude-code:sonnet", fallbackModels: [] })).status, 200);
   return made;

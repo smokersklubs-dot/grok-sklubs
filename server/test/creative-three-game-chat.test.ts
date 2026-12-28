@@ -17,7 +17,7 @@ test("stored private 3D project plays to victory in the signed artifact sandbox"
  const {buildThreeGameView}=await import("../src/creative-three-game-view.js"),{gameProjectStore}=await import("../src/creative-game-project-store.js");
  const {api,site}=await import("../src/routes.js"),{users,bots,pages}=await import("../src/store.js");
  const {signPage,pageVersions}=await import("../src/pagefiles.js"),{publishPage,pathOf}=await import("../src/agent/pagetools.js");
- const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"game-chat@example.test",password:"password123",acceptTerms:true})});assert.equal(signup.status,200);
+ const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"game-chat@example.test",password:"mot-de-passe-test",acceptTerms:true})});assert.equal(signup.status,200);
  const user=users.byId((await signup.json() as any).user.id)!,bot=bots.list(user.id).find(b=>b.kind==="agent")!;
  const scope={userId:user.id,botId:bot.id,generation:bot.generation,thread:0};
  const stored=gameProjectStore.create(scope,{version:2,revision:1,spec,game});assert.throws(()=>gameProjectStore.read({...scope,thread:1},stored.id));

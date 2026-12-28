@@ -24,7 +24,7 @@ const dict = async (l: string) => (await import(`../../web/src/i18n/${l}.ts`)) a
 const fr = (await dict("fr")).fr;
 const t = (key: string, vars?: Record<string, string | number>) => { assert.ok(fr[key], `no French text for ${key}`); return fill(fr[key], vars, "fr"); };
 
-const owner = users.create("titres@example.test", "Léa", hashPassword("motdepasse1"), "fr");
+const owner = users.create("titres@example.test", "Léa", hashPassword("motdepasse-test"), "fr");
 const bot = bots.create(owner.id, { name: "Juno", primary: true, model: "", instructions: "Réponds en français.", autonomy: "auto" });
 
 /** Every "## " heading written in the files whose blocks go in the instructions (prompt.ts); « X » stands for a name. The three put together from pieces are given as the bot receives them. */

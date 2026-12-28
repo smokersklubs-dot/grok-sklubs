@@ -50,8 +50,8 @@ import type { TurnRequest } from "../src/llm/types.js";
 await initComputer();
 startTelephony();
 
-const lea = users.create("lea-wa@example.com", "Léa", hashPassword("password123"), "fr");
-const max = users.create("max-wa@example.com", "Max", hashPassword("password123"), "en");
+const lea = users.create("lea-wa@example.com", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const max = users.create("max-wa@example.com", "Max", hashPassword("mot-de-passe-test"), "en");
 const cookieOf = (id: string) => `${SESSION_COOKIE}=${createSession(id).token}`;
 const leaCookie = cookieOf(lea.id), maxCookie = cookieOf(max.id);
 async function call(method: string, url: string, body?: unknown, as = leaCookie) {

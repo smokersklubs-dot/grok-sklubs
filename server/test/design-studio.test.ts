@@ -27,8 +27,8 @@ const { registerDesignRoutes } = await import("../src/design-routes.js");
 const { designTools } = await import("../src/design-agent.js");
 const sharp = (await import("sharp")).default;
 
-const alice = users.create("alice-design@example.test", "Alice", hashPassword("alice-password-1"), "fr");
-const bob = users.create("bob-design@example.test", "Bob", hashPassword("bob-password-11"), "en");
+const alice = users.create("alice-design@example.test", "Alice", hashPassword("riviere-calme-1"), "fr");
+const bob = users.create("bob-design@example.test", "Bob", hashPassword("montagne-haute-11"), "en");
 const aliceBot = bots.create(alice.id, { name: "Atlas" } as never);
 
 const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

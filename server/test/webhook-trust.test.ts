@@ -44,8 +44,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
 const runsOf = (id: string) => q.all<{ status: string }>("SELECT status FROM routine_runs WHERE routine_id = ?", id);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
 const bot = (await call("GET", "/bots")).json.bots[0];
 const t0 = Date.now();
 q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, hook_token, created_at) VALUES ('r_legacy', ?, 'Legacy', 'legacy hook prompt', 'webhook', 'tok_legacy', ?)", bot.id, t0);

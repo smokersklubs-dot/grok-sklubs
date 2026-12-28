@@ -90,7 +90,7 @@ test("named references read any earlier step by its label, in URLs and JSON bodi
 });
 
 test("a run chains the new blocks, shows readable text and stores the field catalogue per step", async () => {
-  const owner = users.create("wf-data@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+  const owner = users.create("wf-data@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
   const d: WorkflowDraft = { id: "wf-data", ownerId: owner.id, version: 1, status: "draft", nodes: [
     { id: "t", kind: "trigger", label: "Départ", config: { input: orders } },
     { id: "s", kind: "action", label: "Lignes", config: { operation: { kind: "split", path: "/lignes", keep: { client: "/client" } } } },
@@ -108,7 +108,7 @@ test("a run chains the new blocks, shows readable text and stores the field cata
 });
 
 test("a failing data block is an error with the block's name, never a silent empty result", async () => {
-  const owner = users.create("wf-data2@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+  const owner = users.create("wf-data2@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
   const d: WorkflowDraft = { id: "wf-data2", ownerId: owner.id, version: 1, status: "draft", nodes: [
     { id: "t", kind: "trigger", label: "Départ", config: { input: { a: 1 } } },
     { id: "s", kind: "action", label: "Tri", config: { operation: { kind: "sort", path: "/a" } } },
@@ -123,7 +123,7 @@ test("a failing data block is an error with the block's name, never a silent emp
 test("live preview route: pure, owner-session only, bounded, refuses non-local operations", async () => {
   const { api } = await import("../src/routes.js");
   const { createSession } = await import("../src/auth.js");
-  const u = users.create("wf-prev@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+  const u = users.create("wf-prev@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
   const cookie = `sklubot_session=${createSession(u.id).token}`;
   const post = async (body: unknown, c: string | null = cookie) => {
     const res = await api.request("/workflow-ops/preview", { method: "POST", headers: { "content-type": "application/json", ...(c ? { cookie: c } : {}), "x-forwarded-for": "198.51.100.77" }, body: JSON.stringify(body) });
@@ -160,7 +160,7 @@ test("review fixes: field catalogue is redacted before cutting and bounded in si
 });
 
 test("review fixes: a long table result stays valid JSON; a named reference to a missing or duplicated step is refused before running", async () => {
-  const owner = users.create("wf-data3@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+  const owner = users.create("wf-data3@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
   const rows = Array.from({ length: 300 }, (_, i) => ({ id: i, nom: "client numéro " + i }));
   const d: WorkflowDraft = { id: "wf-data3", ownerId: owner.id, version: 1, status: "draft", nodes: [
     { id: "t", kind: "trigger", label: "Départ", config: { input: rows } },

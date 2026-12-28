@@ -77,11 +77,11 @@ async function say(who: ReturnType<typeof client>, botId: string, text: string):
 const planNotice = (rows: Row[]) => rows.map((r) => r.body).find((b: any) => b.kind === "notice" && b.action?.kind === "plan") as any;
 
 test("setup: everyone signs up on the free plan (0 € budget of its own)", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
-  const a = await alice("POST", "/auth/signup", { email: "alice@example.com", password: "password123", locale: "fr", acceptTerms: true });
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  const a = await alice("POST", "/auth/signup", { email: "alice@example.com", password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
   assert.equal(a.status, 200, a.text);
   ids.alice = a.json.user.id;
-  const b = await bob("POST", "/auth/signup", { email: "bob@example.com", password: "password123", locale: "en", acceptTerms: true });
+  const b = await bob("POST", "/auth/signup", { email: "bob@example.com", password: "mot-de-passe-test", locale: "en", acceptTerms: true });
   ids.bob = b.json.user.id;
   assert.equal(hosted.subscriptions.get(ids.alice)?.planId, "free");
   assert.equal(hosted.plans.get("free")?.aiBudgetEur, 0, "migration 19: the free plan has no budget of its own");

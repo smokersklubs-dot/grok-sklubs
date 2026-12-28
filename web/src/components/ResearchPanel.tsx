@@ -6,6 +6,7 @@ import { FindingMeta, ResearchOptions, SourceStates } from "./ResearchExtras";
 import { ReportWatch, ResearchArchive } from "./ResearchWatch";
 import { ReportExport } from "./ReportExport";
 import type { ResearchExtra, ResearchWindow, SourceState } from "../types";
+import { newUuid } from "../lib/uuid";
 
 interface Report {
   updated: number;
@@ -43,7 +44,7 @@ export function ResearchPanel({ bot, fr, active }: { bot: string; fr: boolean; a
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [refresh, setRefresh] = useState(0);
-  const requestId = useRef(crypto.randomUUID()),
+  const requestId = useRef(newUuid()),
     pending = useRef(false);
   const base = "/bots/" + encodeURIComponent(bot) + "/research";
   const open = reports.find((r) => r.id === selected) ?? reports[0];
@@ -106,7 +107,7 @@ export function ResearchPanel({ bot, fr, active }: { bot: string; fr: boolean; a
     setIncludeX(false);
     setError("");
     setEditing(true);
-    requestId.current = crypto.randomUUID();
+    requestId.current = newUuid();
   };
   const covered = open?.sections.filter((s) => s.findings.length).length ?? 0;
   return (

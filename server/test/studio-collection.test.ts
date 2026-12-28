@@ -24,7 +24,7 @@ test("only the server owner can stream the curated collection, with byte ranges"
   for (const path of [base, base + "/film.mp4"]) assert.equal((await api.request(path)).status, 401);
   const auth = await api.request("/auth/signup", { method: "POST",
     headers: { "content-type": "application/json", origin: process.env.PUBLIC_URL!, host: "bots.example.test" },
-    body: JSON.stringify({ email: "studio@example.com", name: "Studio", password: "password123", locale: "fr", acceptTerms: true }) });
+    body: JSON.stringify({ email: "studio@example.com", name: "Studio", password: "mot-de-passe-test", locale: "fr", acceptTerms: true }) });
   const cookie = auth.headers.get("set-cookie")!.split(";")[0];
   const read = (suffix: string, range = "") => api.request(base + suffix, { headers: { cookie, range } });
   assert.equal((await read("")).status, 200);
@@ -38,7 +38,7 @@ test("only the server owner can stream the curated collection, with byte ranges"
   // The collection is the server owner's (the first account): another account of the same server sees none of it.
   const other = await api.request("/auth/signup", { method: "POST",
     headers: { "content-type": "application/json", origin: process.env.PUBLIC_URL!, host: "bots.example.test" },
-    body: JSON.stringify({ email: "client@example.com", name: "Client", password: "password123", locale: "fr", acceptTerms: true }) });
+    body: JSON.stringify({ email: "client@example.com", name: "Client", password: "mot-de-passe-test", locale: "fr", acceptTerms: true }) });
   const otherCookie = other.headers.get("set-cookie")!.split(";")[0];
   const list = await api.request(base, { headers: { cookie: otherCookie } });
   assert.equal(list.status, 200);

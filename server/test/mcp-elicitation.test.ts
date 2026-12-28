@@ -29,9 +29,9 @@ let botId = "", other = "";
 const schema = { type: "object", properties: { city: { type: "string", title: "Ville", minLength: 2 }, guests: { type: "integer", minimum: 1, maximum: 10 }, terrace: { type: "boolean" }, slot: { type: "string", enum: ["midi", "soir"], enumNames: ["Midi", "Soir"] } }, required: ["city", "slot"] };
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse1" });
+  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse-test" });
   botId = (await call("POST", "/bots", { name: "Lea" })).json.bot.id;
-  other = ((await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse1" }, "")).set ?? "").split(";")[0];
+  other = ((await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse-test" }, "")).set ?? "").split(";")[0];
 });
 
 test("the schema: flat primitive fields only; a nested or unknown type is refused", () => {

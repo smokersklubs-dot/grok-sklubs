@@ -77,8 +77,8 @@ const fresh = async (name: string, model?: string, who = "a"): Promise<Bot> => {
 const userId = (email: string) => q.get<{ id: string }>("SELECT id FROM users WHERE email = ?", email)!.id;
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "health@example.com", password: "password-1", locale: "fr" });
-  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-2", locale: "en" }, "b");
+  await call("POST", "/auth/signup", { email: "health@example.com", password: "password-123", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-234", locale: "en" }, "b");
 });
 
 test("nod 4: a working model reads ok, with the time it took; the result is kept a few minutes", async () => {

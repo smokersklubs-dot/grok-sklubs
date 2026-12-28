@@ -91,7 +91,7 @@ async function call(method: string, url: string, body?: unknown) {
 }
 after(() => { channels.stopAll(); fake.close(); });
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 const settings = { host: "127.0.0.1", port, username: "moi@example.org", mailbox: "INBOX", allowedSenders: "camille@example.org, @partenaire.fr", autoReply: true, everyMinutes: 3 };
 

@@ -35,7 +35,7 @@ function namesIn(res: Response) {
 const get = (url: string) => api.request(url, { headers: { cookie: jar } });
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse1" });
+  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse-test" });
   bot = (await call("POST", "/bots", { name: "Lea" })).json.bot.id;
   root = path.join(config.workspaceDir, bot);
   mkdirSync(root, { recursive: true });

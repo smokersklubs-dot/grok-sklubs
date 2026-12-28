@@ -42,7 +42,7 @@ import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; import { skillPlus } from "./skillplus.js";
 import { retireBot } from "./agent/tools.js";
-import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, streamGuard, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
+import { dropSession, hashPasswordAsync, originAllowed, maybeRotateSessionCookie, passwordProblem, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, streamGuard, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
@@ -164,8 +164,8 @@ import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } f
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval, checkFloorLink, type FloorPass } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
-import { textDir } from "./clientshared/locales.js";
-export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
+import { textDir } from "./clientshared/locales.js"; import { currentRequestId, logError, registerClientErrors, requestIdMiddleware } from "./log.js";
+export const api = new Hono<Env>(); api.use("*", requestIdMiddleware); api.use("*", limitJsonDepth); // request id + structured log (log.ts); JSON depth (hardening.ts) // mission § 7: JSON nested too deeply is a 400 (hardening.ts)
 
 // Host allowlist (hardening, 2026-12-19): when a public URL is configured (or SKLUBOT_HOST_ALLOWLIST is set),
 // only loopback, private-IP literals, single-label internal names, the public host itself and the listed extras
@@ -218,12 +218,12 @@ api.onError((err, c) => {
     const loc = callerLocale(c);
     return c.json({ error: tr(loc, "The team is full: this installation holds at most {n} bots. Remove one to create another.", { n: err.max }) }, 409);
   }
-  console.error("[api]", err);
-  return c.json({ error: serverErrorText(c), code: "server_error" }, 500); // mission § 7: never confused with a refusal (which has its own code)
+  logError("api_error", { method: c.req.method, path: c.req.path, error: err });
+  return c.json({ error: serverErrorText(c), code: "server_error", requestId: currentRequestId() }, 500); // mission § 7: never confused with a refusal (which has its own code)
 });
 
 // accountFlags (publicsignup.ts): `emailUnverified` / `onboarding`, only present when true.
-const publicUser = (u: UserRecord) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, ...accountFlags(u.id), ...(askBrandCopy(u.id) ? { brandCopy: true as const } : {}) });
+const publicUser = (u: UserRecord) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, ...accountFlags(u.id), ...(askBrandCopy(u.id) ? { brandCopy: true as const } : {}), ...(settings.simpleMode(u.id) !== null ? { simpleMode: settings.simpleMode(u.id)! } : {}) });
 const ownBot = (c: Context<Env>, id = c.req.param("id")): BotRecord => bots.owned(c.get("user").id, id ?? "") ?? fail(404, "That bot does not exist.");
 const ownAgent = (c: Context<Env>): BotRecord => { const b = ownBot(c); return b.kind === "agent" ? b : fail(400, "A group chat cannot do that."); };
 /**
@@ -370,6 +370,7 @@ export function firstBotIdentity(locale: Locale, name?: unknown, label?: unknown
 /** Signing in or up opens a session in this browser: only from our own pages (an app sends no Origin). */
 const ownPage = (c: Context) => { if (!originAllowed(c.req.header("origin"), c.req.header("host"))) fail(403, "Cross-site request refused."); };
 
+registerClientErrors(api, { ownPage, throttle, clientIp, body }); // display errors -> structured log (log.ts)
 api.post("/auth/signup", async (c) => {
   ownPage(c); const b = await body(c);
   // Wave 6: a workspace invitation lets its addressee create an account even when new accounts are closed.
@@ -383,7 +384,7 @@ api.post("/auth/signup", async (c) => {
   const email = String(b.email ?? "").trim();
   const password = String(b.password ?? "");
   if (!/^[^@\s]+@[^@\s]+$/.test(email)) fail(400, "Enter a valid email address.");
-  if (password.length < 8) fail(400, "Choose a password of at least 8 characters.");
+  const pwProblem = passwordProblem(password, email); if (pwProblem) fail(400, pwProblem);
   if (config.allowedEmails.length && !config.allowedEmails.includes(email.toLowerCase()) && !invited) fail(403, "This address is not allowed to create an account on this server.");
   const locale = pickLocale(b.locale, c.req.header("accept-language"));
   const firstAccount = users.count() === 0;
@@ -561,7 +562,7 @@ api.use("*", async (c, next) => {
   // change it, sign out, export or delete itself — every other route answers 403 { code: "email_unverified" }.
   if (emailGateBlocks(user.id) && !emailGateAllows(c.req.method, c.req.path)) return c.json(emailGateBody(user), 403);
   c.set("user", user);
-  await next();
+  await next(); maybeRotateSessionCookie(c); // a day-old session token is replaced, short grace for the old (auth.ts)
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
 registerPartnerRoutes(api); registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
@@ -600,7 +601,7 @@ api.get("/events", (c) =>
 
 api.put("/prefs", async (c) => {
   const b = await body(c);
-  users.setPrefs(c.get("user").id, { locale: isLocale(b.locale) ? b.locale : undefined, name: typeof b.name === "string" ? b.name : undefined });
+  users.setPrefs(c.get("user").id, { locale: isLocale(b.locale) ? b.locale : undefined, name: typeof b.name === "string" ? b.name : undefined }); if (typeof b.simpleMode === "boolean") settings.saveSimpleMode(c.get("user").id, b.simpleMode); // « Mode simple » follows the account, not the device
   return c.json({ user: publicUser(users.byId(c.get("user").id)!) });
 });
 
@@ -1414,7 +1415,7 @@ api.put("/account/password", async (c) => {
   const b = await body(c);
   throttle(`pw:${user.id}`);
   if (!(await verifyPasswordAsync(String(b.current ?? ""), user.passHash))) fail(401, "The current password is wrong.");
-  if (String(b.next ?? "").length < 8) fail(400, "Choose a password of at least 8 characters.");
+  const pwProblem = passwordProblem(String(b.next ?? ""), user.email); if (pwProblem) fail(400, pwProblem);
   account.setPassword(user.id, await hashPasswordAsync(String(b.next)));
   // Every other device is signed out; this one stays in.
   account.dropOtherSessions(user.id, sha256(getCookie(c, SESSION_COOKIE) ?? ""));

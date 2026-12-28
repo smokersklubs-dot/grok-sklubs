@@ -21,7 +21,7 @@ test("3D preview renders and responds inside signed private artifact sandbox",{s
  const {users,bots,pages}=await import("../src/store.js");
  const {signPage,pageVersions}=await import("../src/pagefiles.js");
  const {publishPage,pathOf}=await import("../src/agent/pagetools.js");
- const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"scene@example.test",password:"password123",acceptTerms:true})});
+ const signup=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"scene@example.test",password:"mot-de-passe-test",acceptTerms:true})});
  assert.equal(signup.status,200);const user=users.byId((await signup.json() as any).user.id)!,bot=bots.list(user.id).find(b=>b.kind==="agent")!;
  const name="artifact-3d-synthetic-browser",target=pathOf(bot.id,name,true),generated=buildSceneViewer(scene);
  const saved=publishPage({name,title:scene.title,html:generated.html,visibility:"private",files:[]},{user,bot},true);assert.equal(!!saved.isError,false);

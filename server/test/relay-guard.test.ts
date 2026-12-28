@@ -220,7 +220,7 @@ test("the lists: refused apps, keep-out, password fields, the window identity, p
 
 // ── Through the real server ──
 test("setup: account, bot, a linked computer that receives the owner's rules when it connects", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
   relay = await new TestRelay().open(null);
   await until(() => relay.code, "pair code");
@@ -473,7 +473,7 @@ test("vault fill: first use on a site asks (site, app, item — never the secret
 test("isolation: another account cannot see this computer's rules nor fill this vault item", async () => {
   const keep = cookie;
   cookie = "";
-  assert.equal((await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "password123" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "mot-de-passe-test" })).status, 200);
   assert.equal((await call("GET", `/relay/devices/${deviceId}/guard`)).status, 404);
   assert.equal((await call("PUT", `/relay/devices/${deviceId}/guard`, { allowTerminal: false })).status, 404);
   const other = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);

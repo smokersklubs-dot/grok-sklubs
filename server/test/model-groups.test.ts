@@ -128,8 +128,8 @@ const text = (r: TurnResult) => r.content.map((b) => (b.type === "text" ? b.text
 const ask = (ref: string, userId = ids.owner) => { const { provider, model } = resolveModel(ref, userId); return provider.runTurn({ model, system: "s", tools: [], effort: "low", messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }] }); };
 
 test("setup: the operator and a customer on the free plan", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
-  const a = await alice("POST", "/auth/signup", { email: "alice@example.com", password: "password123", locale: "fr", acceptTerms: true });
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  const a = await alice("POST", "/auth/signup", { email: "alice@example.com", password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
   assert.equal(a.status, 200, a.text);
   ids.owner = (await owner("GET", "/me")).json?.user?.id ?? q.get<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.com'")!.id;
   ids.alice = a.json.user.id;

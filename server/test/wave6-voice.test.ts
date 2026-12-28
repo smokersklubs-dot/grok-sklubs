@@ -209,7 +209,7 @@ await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
 const PORT = (http.address() as { port: number }).port;
 after(() => { http.closeAllConnections(); http.close(); speech.closeAllConnections(); speech.close(); });
 
-const u = users.create("vic@example.com", "Vic", hashPassword("password123"), "fr");
+const u = users.create("vic@example.com", "Vic", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(u.id).token}`;
 async function call(method: string, url: string, body?: unknown, as = cookie) {
   const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: as }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -283,7 +283,7 @@ test("WebSocket guards: another site, no session, someone else's bot, wrong form
   const bot = (await call("POST", "/bots", { name: "Garde" })).json.bot as Bot;
   assert.equal((await open(bot.id, { cookie, origin: "https://evil.example" })).status, 403);
   assert.equal((await open(bot.id, { origin: `http://127.0.0.1:${PORT}` })).status, 401);
-  const other = users.create("eve@example.com", "Eve", hashPassword("password123"), "en");
+  const other = users.create("eve@example.com", "Eve", hashPassword("mot-de-passe-test"), "en");
   assert.equal((await open(bot.id, { cookie: `${SESSION_COOKIE}=${createSession(other.id).token}`, origin: `http://127.0.0.1:${PORT}` })).status, 404);
   const { ws } = await open(bot.id);
   const closed = new Promise<number>((r) => ws.on("close", (code) => r(code)));

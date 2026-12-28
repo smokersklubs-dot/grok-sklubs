@@ -31,8 +31,8 @@ async function call(method: string, url: string, body?: unknown, who = "owner") 
 }
 const form = (data: Record<string, string>) => ({ method: "POST", body: new URLSearchParams(data), headers: { "content-type": "application/x-www-form-urlencoded" } });
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-1", locale: "en" }, "other");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-123", locale: "en" }, "other");
 const ownerId = (await call("GET", "/me")).json.user.id as string;
 const otherId = (await call("GET", "/me", undefined, "other")).json.user.id as string;
 const bot = bots.byId((await call("GET", "/bots")).json.bots[0].id)!;
@@ -80,7 +80,7 @@ test("the public deletion page: no session, no script, every language, the same 
 });
 
 test("the deletion link: forged or expired refused, opening it deletes nothing, confirming deletes the account", async () => {
-  await call("POST", "/auth/signup", { email: "gone@example.com", name: "Gone", password: "password-1", locale: "de" }, "gone");
+  await call("POST", "/auth/signup", { email: "gone@example.com", name: "Gone", password: "password-123", locale: "de" }, "gone");
   const id = users.byEmail("gone@example.com")!.id;
   const token = deletionToken(id)!;
   assert.equal(deletionTarget(`${token}x`), null);
@@ -97,7 +97,7 @@ test("the deletion link: forged or expired refused, opening it deletes nothing, 
 });
 
 test("in-app deletion: the password for a password account, the e-mail address for one without", async () => {
-  await call("POST", "/auth/signup", { email: "nopass@example.com", name: "No pass", password: "password-1", locale: "fr" }, "nopass");
+  await call("POST", "/auth/signup", { email: "nopass@example.com", name: "No pass", password: "password-123", locale: "fr" }, "nopass");
   const id = (await call("GET", "/me", undefined, "nopass")).json.user.id as string;
   q.run("UPDATE users SET pass_hash = 'google$none' WHERE id = ?", id);
   assert.equal((await call("GET", "/account/deletion", undefined, "nopass")).json.needsPassword, false);
@@ -105,7 +105,7 @@ test("in-app deletion: the password for a password account, the e-mail address f
   const wrong = await call("DELETE", "/account", { confirm: "wrong@example.com" }, "nopass");
   assert.equal(wrong.status, 401);
   assert.match(JSON.stringify(wrong.json), /adresse e-mail de ton compte/, "the refusal is in the account's language");
-  assert.equal((await call("DELETE", "/account", { password: "password-1" }, "nopass")).status, 401, "no password to check: the address is asked");
+  assert.equal((await call("DELETE", "/account", { password: "password-123" }, "nopass")).status, 401, "no password to check: the address is asked");
   assert.equal((await call("DELETE", "/account", { confirm: "NoPass@example.com" }, "nopass")).status, 200);
   assert.equal(users.byId(id), null);
   assert.equal((await call("DELETE", "/account", { password: "nope" })).status, 401);
@@ -115,6 +115,6 @@ test("in-app deletion: the password for a password account, the e-mail address f
 test("deleting an account also takes its name off other people's « Bloquer » lists", async () => {
   await call("POST", "/blocks", { userId: otherId, name: "Other" });
   assert.equal((await call("GET", "/blocks")).json.blocks.length, 1);
-  assert.equal((await call("DELETE", "/account", { password: "password-1" }, "other")).status, 200);
+  assert.equal((await call("DELETE", "/account", { password: "password-123" }, "other")).status, 200);
   assert.equal((await call("GET", "/blocks")).json.blocks.length, 0);
 });

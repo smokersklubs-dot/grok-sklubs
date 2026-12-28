@@ -158,7 +158,7 @@ async function acpBot(name: string): Promise<Bot> {
 const say = (id: string, text: string) => call("POST", `/bots/${id}/messages`, { text });
 
 test("setup: a French owner account", async () => {
-  const r = await call("POST", "/auth/signup", { email: "acp@example.com", password: "password-1", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "acp@example.com", password: "password-123", locale: "fr" });
   assert.ok(r.json?.user?.id, r.text);
 });
 

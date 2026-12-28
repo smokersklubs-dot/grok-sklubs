@@ -59,9 +59,9 @@ let at = 0;
 let dayStart = 0;
 
 test("setup: A (Paris) with three bots, a stranger B, and V a viewer of A's workspace where bot Ada is shared", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr" })).json.user.id;
-  userB = (await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123" })).json.user.id;
-  userV = (await call("v", "POST", "/auth/signup", { email: "v@example.com", name: "Vera", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr" })).json.user.id;
+  userB = (await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test" })).json.user.id;
+  userV = (await call("v", "POST", "/auth/signup", { email: "v@example.com", name: "Vera", password: "mot-de-passe-test" })).json.user.id;
   settings.saveProfile(userA, { timezone: "Europe/Paris" });
   // This isolation check compares the same reporting day for owner and viewer.
   settings.saveProfile(userV, { timezone: "Europe/Paris" });

@@ -1126,7 +1126,7 @@ function PasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const uid = useId();
-  const tooShort = next.length > 0 && next.length < 8;
+  const tooShort = next.length > 0 && next.length < 12;
   const mismatch = confirm.length > 0 && confirm !== next;
   const ready = current.length > 0 && next.length >= 8 && confirm === next;
 
@@ -1158,7 +1158,7 @@ function PasswordForm() {
       <div className="form-cols is-even">
         <div className="field">
           <label className="field-label" htmlFor={`${uid}n`}>{t("account.newPassword")}</label>
-          <input id={`${uid}n`} className="input" type="password" value={next} minLength={8} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" aria-invalid={tooShort || undefined} />
+          <input id={`${uid}n`} className="input" type="password" value={next} minLength={12} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" aria-invalid={tooShort || undefined} />
           <p className={`field-hint ${tooShort ? "is-error" : ""}`}>{t("account.passwordRule")}</p>
         </div>
         <div className="field">

@@ -7,6 +7,7 @@ import { appendChunk, deleteRecording, listRecordings, recordingBlob, saveRecord
 import { useStore } from "../store";
 import { Modal } from "./ui";
 import "./meeting.css";
+import { newUuid } from "../lib/uuid";
 
 export function MeetingRecorder({ botId, close }: { botId: string; close: () => void }) {
   const owner = useStore(s => s.user?.id);
@@ -51,7 +52,7 @@ export function MeetingRecorder({ botId, close }: { botId: string; close: () => 
       const release = () => rec.stream.getTracks().forEach(track => track.stop());
       if (!mounted.current) { release(); return; }
       const now = Date.now();
-      const record: SavedRecording = { id: scope + "/" + crypto.randomUUID(), title: tr("meetingRec.titleAt", { date: new Date(now).toLocaleString(intlLocale()) }), mime: rec.mimeType, startedAt: now, savedAt: now, state: "recording", chunks: 0, bytes: 0 };
+      const record: SavedRecording = { id: scope + "/" + newUuid(), title: tr("meetingRec.titleAt", { date: new Date(now).toLocaleString(intlLocale()) }), mime: rec.mimeType, startedAt: now, savedAt: now, state: "recording", chunks: 0, bytes: 0 };
       await saveRecording(record);
       if (!mounted.current) { release(); return; }
       let writes = Promise.resolve(), seq = 0, bytes = 0;

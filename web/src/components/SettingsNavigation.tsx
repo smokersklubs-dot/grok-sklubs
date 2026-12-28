@@ -37,10 +37,13 @@ export function SettingsNavigation({ section, query = "" }: { section: AppSectio
   const { simple, set: setSimple } = useSimpleMode(); // L145 « mode Simple »: advanced sections step aside (a search still finds them)
   const terms = fold(query).trim().split(/\s+/);
   const available = groups.map((group) => ({ ...group, entries: group.entries.filter(([id]) => visible(id) && listedInSimple(id, simple, !!query.trim(), section)) }));
+  // Hard test 3: 14 of 27 sections vanished with no hint. Count what Simple mode hides and offer to show it all.
+  const hiddenCount = simple ? groups.flatMap((g) => g.entries).filter(([id]) => visible(id) && !listedInSimple(id, true, false, section)).length : 0;
   const matches = available.map((group) => ({ ...group, entries: group.entries.filter(([id, , aliases]) =>
     terms.every((term) => fold(`${label(id)} ${aliases ?? ""} ${t(group.title)}`).includes(term))) }));
   return <nav className="app-settings-nav" aria-label={t("settings.sections")}>
     <label className="check-row settings-simple" title={t("simple.hint")}><input type="checkbox" checked={simple} onChange={(e) => setSimple(e.target.checked)} /> <span>{t("simple.label")}</span></label>
+    {hiddenCount > 0 && <p className="muted small settings-simple-hidden" role="status">{t("simple.hidden", { n: hiddenCount })} <button type="button" className="btn btn-small btn-ghost" onClick={() => setSimple(false)}>{t("simple.showAll")}</button></p>}
     <select className="input settings-mobile-select" value={section} aria-label={t("settings.sections")} onChange={(e) => openAppSettings(e.target.value as AppSection)}>
       {available.map((g) => <optgroup key={g.title} label={t(g.title)}>{g.entries.map(([id]) => <option key={id} value={id}>{label(id)}</option>)}</optgroup>)}
     </select>

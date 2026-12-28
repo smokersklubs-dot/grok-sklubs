@@ -60,7 +60,7 @@ const die = () => { process.kill(process.pid, "SIGKILL"); return new Promise<nev
 const cardIn = (list: Row[]) => list.flatMap((r) => (r.body.kind === "card" && r.body.card.type === "approval" ? [r.body.card] : [])).at(-1);
 
 if (phase === "setup") {
-  await call("POST", "/auth/signup", { email: "coupure@example.invalid", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "coupure@example.invalid", password: "password-123", locale: "fr" });
   await call("POST", "/connectors", { name: "Carnet", url: `${origin}/mcp` });
   const bot = (await call("POST", "/bots", { name: "Coupé" })).json.bot;
   let thread = 0;

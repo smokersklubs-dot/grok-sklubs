@@ -54,11 +54,11 @@ async function call(method: string, url: string, body?: unknown, cookie?: string
 let lea: Bot, marc: Bot, zoe: Bot, other = "";
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse1" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse-test" })).status, 200);
   lea = (await call("POST", "/bots", { name: "Lea", label: "Compta" })).json.bot;
   marc = (await call("POST", "/bots", { name: "Marc", label: "Marketing" })).json.bot;
   zoe = (await call("POST", "/bots", { name: "Zoe", label: "Juriste" })).json.bot;
-  const b = await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse1" }, "");
+  const b = await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse-test" }, "");
   other = (b.set ?? "").split(";")[0];
 });
 

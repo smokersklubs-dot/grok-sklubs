@@ -156,10 +156,10 @@ const freeCard = (rows: Row[]) => rows.find((r) => r.body.kind === "notice" && r
 const ids: Record<string, string> = {};
 
 test("setup: the owner (operator) and two customers on the free plan", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
-  const a = await alice("POST", "/auth/signup", { email: "alice@example.com", password: "password123", locale: "fr", acceptTerms: true });
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
+  const a = await alice("POST", "/auth/signup", { email: "alice@example.com", password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
   assert.equal(a.status, 200, a.text);
-  const b = await bob("POST", "/auth/signup", { email: "bob@example.com", password: "password123", locale: "en", acceptTerms: true });
+  const b = await bob("POST", "/auth/signup", { email: "bob@example.com", password: "mot-de-passe-test", locale: "en", acceptTerms: true });
   assert.equal(b.status, 200, b.text);
   ids.alice = a.json.user.id; ids.bob = b.json.user.id;
   ids.aliceBot = (await alice("GET", "/bots")).json.bots.find((x: any) => x.primary).id;

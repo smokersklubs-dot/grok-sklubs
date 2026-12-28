@@ -27,7 +27,7 @@ test("compiled React is interactive inside the real native artifact sandbox", { 
   const { users, bots, pages } = await import("../src/store.js");
   const { pageVersions, signPage } = await import("../src/pagefiles.js");
   const { saveReactArtifact } = await import("../src/reactartifacts.js");
-  const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "browser@example.test", password: "password123", acceptTerms: true }) });
+  const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "browser@example.test", password: "mot-de-passe-test", acceptTerms: true }) });
   assert.equal(signup.status, 200);
   const user = users.byId((await signup.json() as any).user.id)!;
   const bot = bots.list(user.id).find(b => b.kind === "agent")!;

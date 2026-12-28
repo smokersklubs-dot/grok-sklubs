@@ -200,7 +200,7 @@ let bot: Bot;
 let record: ReturnType<typeof bots.byId> & {};
 
 test("setup: an owner (French) and a bot on the scripted model", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
   bot = (await call("PATCH", `/bots/${bot.id}`, { model: "l169:l169-1", autonomy: "trusted" })).json.bot;
   record = bots.byId(bot.id)!;
@@ -406,7 +406,7 @@ test("the bot's browser: Chromium policy points at the computer's socket; the tu
 test("another account's bot answers 404 on every exit route", async () => {
   const mine = cookie;
   cookie = "";
-  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "password123", locale: "en" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "mot-de-passe-test", locale: "en" })).status, 200);
   for (const [m, u] of [["GET", "egress"], ["PUT", "egress"], ["DELETE", "egress/proxy"], ["POST", "egress/test"]] as const) {
     assert.equal((await call(m, `/bots/${bot.id}/${u}`, m === "PUT" ? { route: "direct" } : undefined)).status, 404, `${m} ${u}`);
   }

@@ -33,8 +33,8 @@ function client() {
 
 test("the home lists the owner's montages, newest first, and nobody else's", async () => {
   const owner = client(), other = client();
-  const user = (await owner("POST", "/auth/signup", { email: "accueil@example.com", name: "Accueil", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  await other("POST", "/auth/signup", { email: "autre@example.com", name: "Autre", password: "password123", locale: "fr", acceptTerms: true });
+  const user = (await owner("POST", "/auth/signup", { email: "accueil@example.com", name: "Accueil", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  await other("POST", "/auth/signup", { email: "autre@example.com", name: "Autre", password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
   const bot = bots.list(user).find(x => x.kind === "agent")!.id;
   const story = (title: string, aspect: string, seconds: number[]) => ({ title, aspect, audio: "", offset: 0, muted: false,
     scenes: seconds.map((s, i) => ({ style: "draw", text: "Plan " + (i + 1), seconds: s, media: "" })) });

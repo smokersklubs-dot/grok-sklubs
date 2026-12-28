@@ -34,7 +34,7 @@ async function call(who: string, method: string, url: string, body?: unknown) {
 after(() => { db.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 test("GET /apps and /apps/:id return the account's real apps, the catalogue of the rest, and forget a disconnected one", async () => {
-  const a = await call("a", "POST", "/auth/signup", { email: "apps-a@example.com", name: "Owner A", password: "password-1" });
+  const a = await call("a", "POST", "/auth/signup", { email: "apps-a@example.com", name: "Owner A", password: "password-123" });
   assert.ok(a.status >= 200 && a.status < 300);
   const userId = a.json.user.id as string;
   const bot = bots.list(userId).find((x) => x.kind === "agent") ?? bots.create(userId, { name: "Juno" });

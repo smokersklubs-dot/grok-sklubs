@@ -66,7 +66,7 @@ const until = async <T>(probe: () => T | undefined | null | false, label: string
 };
 
 // The owner: the first account (no Turnstile, no verification, no first run).
-const owner = await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "owner-password-1", locale: "fr" } });
+const owner = await call("POST", "/auth/signup", { body: { email: "owner@example.test", password: "soleil-levant-1", locale: "fr" } });
 assert.equal(owner.status, 200, owner.text);
 
 test("the owner (first account) needs no anti-robot check, no verification and no first run; existing accounts are grandfathered", () => {

@@ -43,8 +43,8 @@ test("the kinds: pending cards, and a background task only while it waits on an 
 });
 
 test("GET /inbox gathers every bot's waiting cards, newest first, and never another account's", async () => {
-  await call("POST", "/auth/signup", { email: "inbox@example.com", password: "password-1", locale: "fr" });
-  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-2", locale: "fr" }, "b");
+  await call("POST", "/auth/signup", { email: "inbox@example.com", password: "password-123", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "other@example.com", password: "password-234", locale: "fr" }, "b");
   const one = (await call("POST", "/bots", { name: "Juno" })).json.bot;
   const two = (await call("POST", "/bots", { name: "Max" })).json.bot;
   const theirs = (await call("POST", "/bots", { name: "Autre" }, "b")).json.bot;

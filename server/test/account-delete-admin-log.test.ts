@@ -46,14 +46,14 @@ const owner = client(), carla = client(), bruno = client();
 const inviteOf = async (email: string) => new URL((await owner("POST", "/admin/invites", { planId: "included", email })).json.invite.link).searchParams.get("plan_invite")!;
 
 test("a deleted customer's address is nowhere in the database; the log keeps its lines and stays closed to edits", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.invalid", password: "password123" })).status, 200);
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.invalid", password: "mot-de-passe-test" })).status, 200);
   const planInvite = await inviteOf("Carla.Fictive@Example.invalid");
   await inviteOf(EMAIL); // a second one, never used
   await inviteOf(LOOKALIKE);
-  const signedUp = await carla("POST", "/auth/signup", { email: EMAIL, password: "password123", acceptTerms: true, planInvite });
+  const signedUp = await carla("POST", "/auth/signup", { email: EMAIL, password: "mot-de-passe-test", acceptTerms: true, planInvite });
   assert.equal(signedUp.status, 200, signedUp.text);
   const id = signedUp.json.user.id as string;
-  assert.equal((await bruno("POST", "/auth/signup", { email: OTHER, password: "password123", acceptTerms: true })).status, 200);
+  assert.equal((await bruno("POST", "/auth/signup", { email: OTHER, password: "mot-de-passe-test", acceptTerms: true })).status, 200);
   const brunoId = q.get<{ id: string }>("SELECT id FROM users WHERE email = ?", OTHER)!.id;
 
   // Written with the id, shown with the address.
@@ -66,7 +66,7 @@ test("a deleted customer's address is nowhere in the database; the log keeps its
   const lines = q.get<{ n: number }>("SELECT count(*) AS n FROM admin_audit")!.n;
   assert.ok(holding(EMAIL).length > 0);
 
-  assert.equal((await carla("DELETE", "/account", { password: "password123" })).status, 200);
+  assert.equal((await carla("DELETE", "/account", { password: "mot-de-passe-test" })).status, 200);
   assert.deepEqual(holding(EMAIL), []);
 
   assert.equal(q.get<{ n: number }>("SELECT count(*) AS n FROM admin_audit")!.n, lines, "no line is removed");
@@ -83,17 +83,17 @@ test("an address the account had before leaves too, unless another account has t
   const FORMER = "dora.avant@example.invalid", REUSED = "elie.avant@example.invalid";
   const joined = async (email: string) => {
     const who = client();
-    const r = await who("POST", "/auth/signup", { email, password: "password123", acceptTerms: true, planInvite: await inviteOf(email) });
+    const r = await who("POST", "/auth/signup", { email, password: "mot-de-passe-test", acceptTerms: true, planInvite: await inviteOf(email) });
     assert.equal(r.status, 200, r.text);
     return { who, id: r.json.user.id as string };
   };
   const dora = await joined(FORMER), elie = await joined(REUSED);
   for (const [a, now] of [[dora, "dora.apres@example.invalid"], [elie, "elie.apres@example.invalid"]] as const) {
-    assert.equal((await a.who("POST", "/account/email", { email: now, password: "password123" })).json.applied, true);
+    assert.equal((await a.who("POST", "/account/email", { email: now, password: "mot-de-passe-test" })).json.applied, true);
   }
   await joined(REUSED); // someone else's now
   const others = holding(REUSED).filter((l) => !l.startsWith("audit."));
-  for (const a of [dora, elie]) assert.equal((await a.who("DELETE", "/account", { password: "password123" })).status, 200);
+  for (const a of [dora, elie]) assert.equal((await a.who("DELETE", "/account", { password: "mot-de-passe-test" })).status, 200);
   assert.deepEqual(holding(FORMER), []);
   assert.equal(q.get<{ e: string }>("SELECT email AS e FROM plan_invites WHERE used_by = ?", elie.id)!.e, "", "the deleted account's own invitation loses it");
   assert.equal(holding(REUSED).filter((l) => l.startsWith("admin_audit.")).length, others.filter((l) => l.startsWith("admin_audit.")).length, "the lines about the other account stay readable");

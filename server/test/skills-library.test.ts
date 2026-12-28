@@ -205,8 +205,8 @@ test("community skills: licence check refuses other licences, unpinned sources a
 });
 
 test("adding from the library: in the account's language, idempotent, on its own bots only", async () => {
-  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   ids.a2 = (await A("POST", "/bots", { name: "Capucine" })).json.bot.id;
   ids.bBot = bots.list(ids.b).find((x) => x.kind === "agent")!.id;
   const list = await A("GET", "/skills-library");

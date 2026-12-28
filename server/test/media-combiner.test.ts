@@ -165,7 +165,7 @@ async function until<T>(probe: () => Promise<T | undefined | false | null>, labe
 
 test("image_generate: kie.ai fails, OpenRouter takes over, the account is charged OpenRouter's real cost only", async () => {
   setKie(); setOr(); kie.fail = true; const orBefore = or.images.length;
-  const r = await call("POST", "/auth/signup", { email: "noa@example.com", name: "Noa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "noa@example.com", name: "Noa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   const bot: Bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
   await call("PATCH", `/bots/${bot.id}`, { model: "script:script-1" });

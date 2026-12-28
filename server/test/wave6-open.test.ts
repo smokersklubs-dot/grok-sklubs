@@ -80,8 +80,8 @@ const lastReply = (botId: string) => { const b = bots.byId(botId)!; return q.all
 
 let userA = "", userB = "", botA = "", botA2 = "", botB = "";
 test("setup: two accounts", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123" })).json.user.id;
-  userB = (await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test" })).json.user.id;
+  userB = (await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test" })).json.user.id;
   botA = (await call("a", "POST", "/bots", { name: "Ada" })).json.bot.id;
   botA2 = (await call("a", "POST", "/bots", { name: "Bea" })).json.bot.id;
   botB = (await call("b", "GET", "/bots")).json.bots[0].id;

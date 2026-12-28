@@ -33,7 +33,7 @@ const call = async (method: string, url: string, body?: unknown, userId?: string
     body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, json: await r.json() as any };
 };
-const signup = (email: string, more: Record<string, unknown> = {}) => call("POST", "/auth/signup", { email, password: "password123", acceptTerms: true, locale: "fr", ...more });
+const signup = (email: string, more: Record<string, unknown> = {}) => call("POST", "/auth/signup", { email, password: "mot-de-passe-test", acceptTerms: true, locale: "fr", ...more });
 const pageOf = async (p: string) => (await (await site.request(p)).text()).replaceAll("&#39;", "'");
 const settings = (f: Record<string, unknown>) => hosted.hostedSettings.save(f, owner.id);
 const sub = (id: string) => hosted.subscriptions.get(id)!;

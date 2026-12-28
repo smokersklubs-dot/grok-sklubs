@@ -100,8 +100,8 @@ let mainBot = "";
 let otherBot = "";
 let providerId = "";
 test("setup", async () => {
-  assert.equal((await me("POST", "/auth/signup", { email: "or@example.com", password: "password-1", locale: "fr" })).status, 200);
-  assert.equal((await other("POST", "/auth/signup", { email: "or2@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await me("POST", "/auth/signup", { email: "or@example.com", password: "password-123", locale: "fr" })).status, 200);
+  assert.equal((await other("POST", "/auth/signup", { email: "or2@example.com", password: "password-123", locale: "en" })).status, 200);
   mainBot = (await me("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
   otherBot = (await other("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
 });

@@ -38,8 +38,8 @@ let userId: string, otherId: string, botId: string, token: string, name: string,
 const ctx = () => ({ bot: bots.byId(botId)!, user: users.byId(userId)!, depth: 0, signal: AbortSignal.timeout(15000) });
 
 test("creates private React artifact, keeps sources and authenticates owner/version reads", async () => {
-  userId = (await a("POST", "/auth/signup", { email: "react-a@example.test", name: "A", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  otherId = (await b("POST", "/auth/signup", { email: "react-b@example.test", name: "B", password: "password123", acceptTerms: true })).json.user.id;
+  userId = (await a("POST", "/auth/signup", { email: "react-a@example.test", name: "A", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  otherId = (await b("POST", "/auth/signup", { email: "react-b@example.test", name: "B", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   botId = bots.list(userId).find((x) => x.kind === "agent")!.id;
   const created = await reactArtifactTools.find((t) => t.spec.name === "artifact_react_create")!.run(input, ctx());
   assert.equal(created.isError, undefined, String(created.content));

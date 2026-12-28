@@ -98,7 +98,7 @@ test("the hint is only for words a person typed to the bot", () => {
 
 let userId = "";
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "links@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "links@example.com", password: "password-123", locale: "en" });
   userId = (await call("GET", "/me")).json.user.id;
   assert.ok(userId);
 });

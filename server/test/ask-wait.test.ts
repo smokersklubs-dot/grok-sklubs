@@ -77,7 +77,7 @@ const idle = (id: string) => until(async () => !(await call("GET", "/bots")).jso
 
 let asker: Bot, helper: Bot;
 test("setup: two bots", async () => {
-  await call("POST", "/auth/signup", { email: "ask@example.com", password: "password-1", locale: "en" });
+  await call("POST", "/auth/signup", { email: "ask@example.com", password: "password-123", locale: "en" });
   asker = (await call("POST", "/bots", { name: "Asker" })).json.bot;
   helper = (await call("POST", "/bots", { name: "Helper" })).json.bot;
 });

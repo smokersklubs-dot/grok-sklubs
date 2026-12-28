@@ -128,8 +128,8 @@ await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
 const PORT = (http.address() as { port: number }).port;
 after(() => { for (const s of [http, speech, fish]) { s.closeAllConnections(); s.close(); } });
 
-const owner = users.create("owner@example.com", "Owner", hashPassword("password123"), "fr");
-const stranger = users.create("other@example.com", "Other", hashPassword("password123"), "fr");
+const owner = users.create("owner@example.com", "Owner", hashPassword("mot-de-passe-test"), "fr");
+const stranger = users.create("other@example.com", "Other", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(owner.id).token}`;
 const cookieB = `${SESSION_COOKIE}=${createSession(stranger.id).token}`;
 async function call(method: string, url: string, body?: unknown, as = cookie) {

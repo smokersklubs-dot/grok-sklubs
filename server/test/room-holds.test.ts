@@ -80,7 +80,7 @@ test("reading the order: a stop word next to the mention holds, far from it noth
 
 let lea: Bot, marc: Bot, room = "";
 test("setup: a group with Lea (lead) and Marc", async () => {
-  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-123", locale: "fr" });
   lea = (await call("POST", "/bots", { name: "Lea", label: "Compta" })).json.bot;
   marc = (await call("POST", "/bots", { name: "Marc", label: "Marketing" })).json.bot;
   room = (await call("POST", "/rooms", { name: "Crew", botIds: [lea.id, marc.id] })).json.id;

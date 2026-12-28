@@ -40,7 +40,7 @@ const HTML = `<!doctype html><html><head><title>T</title></head><body><h1>Tarifs
 const LAYER = /<script data-sklubot-layer>[\s\S]*sklubot-page-pick[\s\S]*<\/script><\/body>/;
 
 test("the layer only on ?sklubot-comment=1, before </body>, under the same sandbox CSP", async () => {
-  const userId = JSON.parse((await go(api, "POST", "/auth/signup", { email: "c@example.com", name: "Chloé", password: "password123", locale: "fr", acceptTerms: true })).text).user.id;
+  const userId = JSON.parse((await go(api, "POST", "/auth/signup", { email: "c@example.com", name: "Chloé", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).text).user.id;
   const ctx = { bot: bots.byId(bots.list(userId).find((x) => x.kind === "agent")!.id)!, user: users.byId(userId)!, depth: 0, signal: AbortSignal.timeout(10_000) };
   assert.equal((await publish.run({ name: "plain", title: "Plain", html: HTML, visibility: "link" }, ctx)).isError, undefined);
   assert.equal((await publish.run({ name: "files", title: "Files", html: HTML, visibility: "link", files: [{ path: "a.css", content: "h1{}" }] }, ctx)).isError, undefined);

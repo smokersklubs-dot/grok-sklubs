@@ -4,6 +4,8 @@ import { clip, type UserRecord } from "../store.js";
 import { tr } from "../i18n.js";
 import { botAccess } from "../workspaces.js";
 import { sttFor } from "./providers.js";
+import { OLLOBU_FR, OllobuError } from "./ollobu.js";
+import { localize } from "../lang/index.js";
 
 /**
  * One-shot dictation: `POST /api/voice/transcribe[?bot=<id>&lang=fr-FR]`, body = one WAV recording (16 kHz, 16-bit PCM,
@@ -115,6 +117,8 @@ export function registerTranscribeRoute(api: Hono<Env>) {
         const text = await stt(wav, AbortSignal.timeout(STT_TIMEOUT_MS));
         return c.json({ text: clip(text.trim(), 20_000) });
       } catch (e) {
+        // Voix Ollobu : l'erreur française exacte (consentement 403, jeton 401, serveur absent = repli propre).
+        if (e instanceof OllobuError) return c.json({ error: localize(user.locale, e.en, OLLOBU_FR), code: `ollobu_${e.code}` }, (e.status === 401 || e.status === 403 || e.status === 409 ? e.status : 502) as 401 | 403 | 409 | 502);
         return c.json({ error: say("The speech recognition service did not answer. Try again in a moment."), code: "stt_failed", detail: clip((e as Error).message, 200) }, 502);
       }
     } finally {

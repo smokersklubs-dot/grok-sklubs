@@ -8,6 +8,7 @@ import type { StudioClip, StudioClipKey } from "../../../server/src/studioclips"
 import type { StudioCaption } from "../../../server/src/studiocaptions";
 import { clipPose, duration, locate, validStory, type Scene, type Story } from "./studioStory.ts";
 import { FRAME, removeItem, shotStarts, span, type Selection } from "./studioTimelineOps.ts";
+import { newUuid } from "./uuid";
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const MAX_TOTAL = 300, MAX_SHOTS = 60, MAX_CLIPS = 48, MAX_CAPTIONS = 500, MIN_CAPTION = 0.1;
@@ -253,7 +254,7 @@ const VIDEO_FILE = /\.(?:mp4|webm|mov)$/i;
 export function extractSound(s: Story, id: string): { story: Story; id: string } | null {
   const source = s.clips?.find(c => c.id === id);
   if (!source || source.kind !== "visual" || !VIDEO_FILE.test(source.path)) return null;
-  const copy: StudioClip = { id: crypto.randomUUID(), kind: "audio", name: source.name.slice(0, 100), path: source.path, start: source.start,
+  const copy: StudioClip = { id: newUuid(), kind: "audio", name: source.name.slice(0, 100), path: source.path, start: source.start,
     inPoint: source.inPoint, outPoint: source.outPoint, ...(source.speed ? { speed: source.speed } : {}) };
   const next = { ...s, clips: [...(s.clips ?? []), copy] };
   return validStory(next) ? { story: next, id: copy.id } : null;

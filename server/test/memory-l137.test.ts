@@ -29,8 +29,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   if (set) jars[who] = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("a", "POST", "/auth/signup", { email: "l137-a@example.com", name: "Léa", password: "password-1", locale: "fr" });
-await call("b", "POST", "/auth/signup", { email: "l137-b@example.com", name: "Bob", password: "password-1", locale: "fr" });
+await call("a", "POST", "/auth/signup", { email: "l137-a@example.com", name: "Léa", password: "password-123", locale: "fr" });
+await call("b", "POST", "/auth/signup", { email: "l137-b@example.com", name: "Bob", password: "password-123", locale: "fr" });
 const owner = users.byEmail("l137-a@example.com")!;
 const bot = bots.byId((await call("a", "POST", "/bots", { name: "Raison" })).json.bot.id)!;
 const extras = { connectorNames: [], browser: false, shell: false };

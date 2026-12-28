@@ -83,8 +83,8 @@ let userA = "", userB = "";
 after(() => { setEngineHost(null); f.resetFailureState(); });
 
 test("setup: two accounts", async () => {
-  assert.equal((await call("A", "POST", "/auth/signup", { email: "fail-a@example.com", password: "password-1", locale: "fr" })).status, 200);
-  assert.equal((await call("B", "POST", "/auth/signup", { email: "fail-b@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await call("A", "POST", "/auth/signup", { email: "fail-a@example.com", password: "password-123", locale: "fr" })).status, 200);
+  assert.equal((await call("B", "POST", "/auth/signup", { email: "fail-b@example.com", password: "password-123", locale: "en" })).status, 200);
   a = (await call("A", "POST", "/bots", { name: "Alma" })).json.bot;
   other = (await call("B", "POST", "/bots", { name: "Boris" })).json.bot;
   userA = bots.byId(a.id)!.userId;

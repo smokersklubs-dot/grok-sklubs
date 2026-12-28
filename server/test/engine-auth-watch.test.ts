@@ -14,7 +14,7 @@ const { hashPassword } = await import("../src/auth.js");
 const { routines } = await import("../src/routines.js");
 const { checkEngineSignIns, setStatusCheck, resetEngineWatch, LEAD_MIN, WARN_EVERY_MS } = await import("../src/engineauthwatch.js");
 
-const owner = users.create("nuit@example.test", "Lemmy", hashPassword("owner-password-1"), "fr");
+const owner = users.create("nuit@example.test", "Lemmy", hashPassword("soleil-levant-1"), "fr");
 const nightBot = bots.create(owner.id, { name: "Veilleur", model: "claude-code:sonnet" });
 const apiBot = bots.create(owner.id, { name: "Classique", model: "anthropic:claude-haiku-4-5" });
 const nightly = routines.create(nightBot.id, { name: "Relance usine", prompt: "relance", trigger: "cron", schedule: "0 3 * * *", timezone: "Europe/Paris" });

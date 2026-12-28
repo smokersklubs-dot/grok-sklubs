@@ -124,7 +124,7 @@ async function engineBot(name: string, model = "claude-code:sonnet"): Promise<Bo
 }
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "engine@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "engine@example.com", password: "password-123", locale: "fr" });
 });
 
 test("points 3 and 4 (subscription): a typed « oui » does not answer or cancel the card; unanswered, the request is parked, not expired", async () => {

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MicPicker } from "./MicPicker"; // L154
 import { useT } from "../i18n";
 import { IDLE_LIVE, useStore } from "../store";
-import { bargeIn, endCall, relayCanInterrupt, setMuted } from "../lib/call";
+import { bargeIn, endCall, relayCanInterrupt, setMuted, startCall } from "../lib/call";
+import { api } from "../api";
 import { cardWaiting } from "../lib/cardKeys";
 import { callClock } from "../lib/format";
 import { BotAvatar } from "./Avatar";
@@ -48,7 +49,7 @@ export function CallBar({ botId }: { botId: string }) {
       canInterrupt={call.speaking || (isLive && call.pipeline === "server" && (live.running || controlling))} onClose={reduce} />;
   }
   const finals = call.lines;
-  const tail = finals.slice(-2);
+  const tail = finals.slice(-1); // Appel épuré : une seule ligne de transcription, la dernière.
 
   return (
     <section className={`callbar ${call.status === "error" ? "is-error" : ""}`} aria-label={t("call.aria")}>
@@ -60,14 +61,15 @@ export function CallBar({ botId }: { botId: string }) {
           <span className="callbar-name">
             {bot.name}
             {isLive && call.startedAt && <span className="callbar-clock">{callClock(now - call.startedAt)}</span>}
-            {isLive && call.pipeline === "server" && <span className="callbar-pipeline" title={t("call.serverTitle")}>{call.providers ?? t("call.server")}</span>}
             {barged && <span className="callbar-barge" role="status"><span className="barge-dot" aria-hidden="true" />{t("call.bargeChip")}</span>}
           </span>
           <span className={`callbar-status ${shimmer ? "shimmer" : ""}`} role="status">{status}</span>
         </div>
         {call.status === "error" ? (
           <div className="callbar-actions">
-            {call.voiceSettings === "models"
+            {call.voiceSettings === "ollobu-consent"
+              ? <button type="button" className="btn btn-small btn-primary" onClick={() => { void api("POST", "/voice/ollobu/consentement", { accord: true }).then(() => startCall(botId), () => endCall()); }}>J'accepte, appeler</button>
+              : call.voiceSettings === "models"
               ? <button type="button" className="btn btn-small" onClick={() => { endCall(); useStore.getState().openAppSettings("models"); }}>{t("call.openModels")}</button>
               : call.voiceSettings && <button type="button" className="btn btn-small" onClick={() => { endCall(); useStore.getState().openAppSettings("voice"); }}>{t("mic.openVoiceSettings")}</button>}
             <button type="button" className="btn btn-small" onClick={endCall}>{t("common.dismiss")}</button>

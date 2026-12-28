@@ -76,7 +76,7 @@ async function until<T>(fn: () => T | Promise<T>, what: string, ms = 8000): Prom
 }
 after(() => { telegram.stopAll(); local.closeAllConnections(); local.close(); });
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 const status = await telegram.connect(bots.byId(botId)!, "123:abc");
 telegram.start();
@@ -205,7 +205,7 @@ test("the owner adds someone by id (allow-list); ids are checked per service; ot
   await said(555, /je transmets/);
   const mine = cookies.a;
   cookies.a = "";
-  await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2", locale: "en" });
+  await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234", locale: "en" });
   assert.equal((await call("GET", `/bots/${botId}/channels`)).status, 404);
   assert.equal((await call("POST", `/bots/${botId}/contacts/approve`, { code: "AAAAAAAA" })).status, 404);
   cookies.a = mine;

@@ -63,8 +63,8 @@ const { bots, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { validOmniVoice, omniOwnerTag } = await import("../src/voice/omnivoice.js");
 
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
-const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("mot-de-passe-test"), "fr");
 ownerTag = omniOwnerTag(owner.id);
 const cookieOf = (u: typeof owner) => `${SESSION_COOKIE}=${createSession(u.id).token}`;
 const bot = bots.create(owner.id, { name: "Plume" });

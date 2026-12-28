@@ -124,7 +124,7 @@ const QUOTE = "quand tu te connectes a google, utilise toujours le coffre : c'es
 let userId = "";
 
 test("setup", async () => {
-  const r = await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
 });

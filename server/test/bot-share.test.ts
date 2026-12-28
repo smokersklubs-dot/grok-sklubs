@@ -19,8 +19,8 @@ const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/aut
 const bs = await import("../src/botshare.js");
 
 const SECRET = "sk-proj-fake-for-tests-abcdefghijklmnop0123";
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
-const visitor = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const visitor = users.create("moi@ailleurs.fr", "Moi", hashPassword("mot-de-passe-test"), "fr");
 const cookieOf = (u: typeof owner) => `${SESSION_COOKIE}=${createSession(u.id).token}`;
 const bot = bots.create(owner.id, { name: "Plume" });
 bots.patch(bot.id, { instructions: `Tu es Plume, l'assistante de l'atelier.\n\nVoici la clé ${SECRET} à ne pas diffuser.` });

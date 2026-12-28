@@ -52,8 +52,8 @@ const tokenOf = (url: string) => url.split("/p/")[1];
 const HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Calculette</title><link rel="stylesheet" href="css/site.css"></head><body><h1>Calculette</h1><script src="app.js"></script></body></html>`;
 
 test("publish an interactive page with files: served in the sandbox, files beside it", async () => {
-  ids.a = (await A.api("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  ids.b = (await B.api("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true })).json.user.id;
+  ids.a = (await A.api("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  ids.b = (await B.api("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   ids.aBot = bots.list(ids.a).find((x) => x.kind === "agent")!.id;
   ids.bBot = bots.list(ids.b).find((x) => x.kind === "agent")!.id;
   const out = await publish.run({ name: "calc", title: "Calculette", html: HTML, visibility: "link", files: [{ path: "css/site.css", content: "body{color:#123}" }, { path: "app.js", content: "document.body.dataset.ok='1'" }, { path: "data/v.json", content: "{\"x\":1}" }] }, ctx("a"));

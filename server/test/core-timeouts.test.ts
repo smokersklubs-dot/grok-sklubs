@@ -81,7 +81,7 @@ const replies = async (id: string) => (await rowsOf(id)).filter((r) => r.body.ki
 
 let bot: Bot;
 test("setup: a bot on the stub provider, with small timeouts from the environment", async () => {
-  await call("POST", "/auth/signup", { email: "timeouts@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "timeouts@example.com", password: "password-123", locale: "fr" });
   bot = (await call("POST", "/bots", { name: "Tim" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "openai:stub-1", fallbackModels: [] })).status, 200);
   assert.equal(config.modelConnectTimeoutMs, 400);

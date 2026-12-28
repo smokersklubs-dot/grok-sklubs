@@ -173,7 +173,7 @@ let userId = "";
 let relay: TestRelay;
 
 test("setup: account and bot", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
@@ -619,7 +619,7 @@ test("pairing attempts are limited per account", async () => {
   // A second account, so the first one's devices are untouched.
   const keep = cookie;
   cookie = "";
-  await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "password123" });
+  await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "mot-de-passe-test" });
   const statuses: number[] = [];
   for (let i = 0; i < 6; i++) statuses.push((await call("POST", "/relay/pairings", { code: `ZZZZ-ZZZ${i + 2}` })).status);
   assert.deepEqual(statuses, [400, 400, 400, 400, 400, 429]);

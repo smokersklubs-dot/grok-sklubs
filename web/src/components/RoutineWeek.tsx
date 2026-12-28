@@ -14,9 +14,9 @@ import "./RoutineWeek.css";
  * « Semaine » (Réglages du bot → Routines → Semaine; server routineweek.ts): every bot's scheduled and one-off routines
  * on one week, days × hours, each run with its bot's face, name and colour; a click opens the routine in its bot's
  * settings. Routines that wait for something (an e-mail, a Stripe payment, a page that changes…) are listed apart.
- * On a phone the grid becomes one list per day. Times are the browser's.
+ * On a phone the grid becomes one list per day. Times are each routine's own timezone (named when it differs).
  */
-export interface WeekSlot { routineId: string; botId: string; name: string; at: number; night: boolean }
+export interface WeekSlot { routineId: string; botId: string; name: string; at: number; night: boolean; timezone?: string }
 export interface WeekEvent { routineId: string; botId: string; name: string; trigger: Routine["trigger"]; describe: string }
 export interface WeekView { from: number; end: number; slots: WeekSlot[]; events: WeekEvent[]; cut: boolean }
 
@@ -87,11 +87,16 @@ export function RoutineWeek({ onOpen, initial, now: fixedNow }: { onOpen: (botId
   const loc = intlLocale();
   const dayName = (d: number) => new Date(d).toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "short" });
   const dayLong = (d: number) => new Date(d).toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" });
-  const time = (at: number) => new Date(at).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+  // A routine's time is shown in the routine's timezone (9 h Europe/Paris stays 9 h), with the zone named when
+  // it is not the browser's — the grid hour follows it too (hard test 3).
+  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const time = (s: WeekSlot) => { try { return new Date(s.at).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", ...(s.timezone ? { timeZone: s.timezone } : {}) }); } catch { return new Date(s.at).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }); } };
+  const hourOf = (s: WeekSlot) => { try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", ...(s.timezone ? { timeZone: s.timezone } : {}) }).format(new Date(s.at))) % 24; } catch { return new Date(s.at).getHours(); } };
+  const zoneLabel = (s: WeekSlot) => (s.timezone && s.timezone !== browserTz ? ` (${s.timezone})` : "");
   const range = `${new Date(from).toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${new Date(addDays(from, 6)).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })}`;
   const slots = view?.slots ?? [];
   const byDay = days.map((d, i) => slots.filter((s) => s.at >= d && s.at < (days[i + 1] ?? addDays(from, 7))));
-  const hours = slots.length ? [...new Set(slots.map((s) => new Date(s.at).getHours()))].sort((a, b) => a - b) : [];
+  const hours = slots.length ? [...new Set(slots.map(hourOf))].sort((a, b) => a - b) : [];
   const today = weekStart(now) === from ? Math.floor((new Date(now).setHours(0, 0, 0, 0) - from) / DAY + 0.5) : -1;
 
   const chip = (s: WeekSlot, withTime: boolean) => {
@@ -100,11 +105,11 @@ export function RoutineWeek({ onOpen, initial, now: fixedNow }: { onOpen: (botId
     return (
       <button key={`${s.routineId}-${s.at}`} type="button" className="week-chip" style={accentStyle(b?.color ?? "slate", b?.character?.customColor)}
         onClick={() => { focusRoutine = s.routineId; onOpen(s.botId, s.routineId); }}
-        aria-label={t("week.open", { name: s.name, bot: name, time: `${dayLong(s.at)} ${time(s.at)}` })}>
+        aria-label={t("week.open", { name: s.name, bot: name, time: `${dayLong(s.at)} ${time(s)}${zoneLabel(s)}` })}>
         <Avatar shape={b?.shape ?? "circle"} color={b?.color ?? "slate"} character={b?.character} name={name} size={18} />
         <span className="week-chip-text">
           <span className="week-chip-name">{s.name}</span>
-          <span className="week-chip-meta">{s.night && <><Icon name="moon" size={11} /><span className="sr-only">{t("week.night")}</span> </>}{withTime ? `${time(s.at)} · ` : ""}{name}</span>
+          <span className="week-chip-meta">{s.night && <><Icon name="moon" size={11} /><span className="sr-only">{t("week.night")}</span> </>}{withTime ? `${time(s)}${zoneLabel(s)} · ` : ""}{name}</span>
         </span>
       </button>
     );
@@ -134,7 +139,7 @@ export function RoutineWeek({ onOpen, initial, now: fixedNow }: { onOpen: (botId
                     {hours.map((h) => (
                       <tr key={h}>
                         <th scope="row" className="week-hour">{`${String(h).padStart(2, "0")}:00`}</th>
-                        {byDay.map((list, i) => <td key={i} className={i === today ? "is-today" : ""}>{list.filter((s) => new Date(s.at).getHours() === h).map((s) => chip(s, true))}</td>)}
+                        {byDay.map((list, i) => <td key={i} className={i === today ? "is-today" : ""}>{list.filter((s) => hourOf(s) === h).map((s) => chip(s, true))}</td>)}
                       </tr>
                     ))}
                   </tbody>
