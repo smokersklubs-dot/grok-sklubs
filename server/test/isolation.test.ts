@@ -246,6 +246,10 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   assert.equal((await call(api, "v", "POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") })).status, 200);
   ids.invite = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "later@example.com", role: "member" })).json.invite.id;
   assert.equal((await A("PUT", `/bots/${ids.bot1}/share`, { workspaceId: ids.ws, access: "all" })).status, 200);
+  ids.shareSubject="fixture-orders";
+  assert.equal((await A("PUT", `/workspaces/${ids.ws}/share-rules`, {subject:ids.shareSubject, rule:"ask"})).status,200);
+  BODY["PUT /workspaces/:wid/share-rules"]={subject:ids.shareSubject,rule:"auto"};
+  BODY["POST /workspaces/:wid/desk"]={subject:ids.shareSubject,text:"fixture message"};
   assert.equal((await A("PUT", `/workspaces/${ids.ws}/brief`, { text: "## Priorités\n- Le lancement" })).status, 200); // Spec 09 V1-034: version 1 of A's team brief
   ins("INSERT INTO workspace_resources (workspace_id, kind, resource_id, shared_by, created_at) VALUES (?, 'connector', 'a_conn', ?, ?)", ids.ws, userA, t);
   assert.equal((await call(api, "v", "GET", "/bots")).json.bots.some((b: any) => b.id === ids.bot1), true, "V sees the shared bot");
@@ -305,7 +309,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "connectors:id": "a_conn", "installed:id": "a_conn", "clients:vendor": "google", "accounts:id": "a_native", "policies:tool": "web_fetch",
     "rooms:id": ids.room, "model-prices:model": "alpha-model", "rules:id": "a_rule", "methods:rule": "a_rule", "changes:id": "a_rulechange",
     "spend:id": ids[`spend_${b}`], "api-connectors:id": "a_apiconn", "executions:id": ids[`exec_${b}`],
-    "bgtasks:taskId": ids[`bg_${b}`], "nudges:nudgeId": ids[`nudge_${b}`], "workspaces:wid": ids.ws, "members:uid": userA,
+    "bgtasks:taskId": ids[`bg_${b}`], "nudges:nudgeId": ids[`nudge_${b}`], "workspaces:wid": ids.ws, "members:uid": userA, "share-rules:subject":ids.shareSubject,
     "invites:iid": ids.invite, "resources:kind": "connector", "mail:mailId": ids[`mail_${b}`], "api-providers:id": "up-alpha",
     "sections:id": "a_section", "invites:token": "not-a-real-invite", "hooks:token": "hooktoken_" + b, "native:vendor": "google",
     "mcp:botId": ids[b], "egress:botId": ids[b], "l:token": "not-a-real-link", "p:token": ids[`page_${b}`],
@@ -521,6 +525,7 @@ const VIEWER_WORK: Record<string, number> = {
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {
   "GET /workspaces/:wid/members": 200,
+  "GET /workspaces/:wid/share-rules": 200, "GET /workspaces/:wid/desk": 200,
   // Spec 09 (teambriefroutes.ts): the team brief is read by every member, viewers too; the follow-ups and the questions
   // they list are the caller's own (none here). Writing the brief or its follow-ups is the owner's and admins' (403).
   "GET /workspaces/:wid/brief": 200, "GET /workspaces/:wid/brief/versions/:id": 200, "GET /workspaces/:wid/followup/tasks": 200, "GET /workspaces/:wid/questions": 200,
@@ -640,6 +645,19 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
   const rows = await call(api, "v", "GET", `/bots/${ids.bot1}/rows`);
   assert.equal(rows.status, 200);
   assert.ok(!rows.text.includes(ids.bot2));
+});
+
+test("workspace partner rules: only owner can change/delete a real subject, viewer reads but outsider learns nothing",async()=>{
+ const base=`/workspaces/${ids.ws}/share-rules`,item=base+"/"+encodeURIComponent(ids.shareSubject);
+ for(const who of ["b","v"] as const){
+  const read=await call(api,who,"GET",base);assert.equal(read.status,who==="v"?200:404);
+  assert.equal((await call(api,who,"PUT",base,{subject:ids.shareSubject,rule:"auto"})).status,who==="v"?403:404);
+  assert.equal((await call(api,who,"DELETE",item)).status,who==="v"?403:404);
+ }
+ assert.equal((await A("GET",base)).json.rules.find((r:any)=>r.subject===ids.shareSubject).rule,"ask");
+ assert.equal((await A("DELETE",item)).status,200);
+ assert.equal((await A("GET",base)).json.rules.some((r:any)=>r.subject===ids.shareSubject),false);
+ assert.equal((await A("PUT",base,{subject:ids.shareSubject,rule:"ask"})).status,200);
 });
 
 test("events (SSE): B receives nothing of A, V nothing about the unshared bot", async () => {

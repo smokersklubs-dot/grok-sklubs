@@ -84,7 +84,7 @@ import { q } from "./db.js";
 import { connectors as connectorStore } from "./connectors.js";
 import type { Attachment } from "./shared.js";
 import { csv as usageCsv, ownerPrices, PRICE_SOURCES, priceInfo, spentThisMonth, summary as usageSummary, UNKNOWN_ESTIMATE } from "./usage.js";
-import { accounts as nativeAccounts, clients as nativeClients, disconnect as nativeDisconnect, finishSignIn as nativeFinish, publicAccount, startSignIn as nativeStart } from "./native/accounts.js";
+import { accounts as nativeAccounts, clients as nativeClients, createNativeSignIn, disconnect as nativeDisconnect, finishSignIn as nativeFinish, publicAccount, startSignIn as nativeStart } from "./native/accounts.js";
 import { appOf, appsFor, nativeRedirectUri, setupDocs, setupSteps, VENDOR_NAMES, VENDORS } from "./native/vendors.js";
 import { syncSlackSockets } from "./native/triggers.js";
 import { isNativeTrigger } from "./routines.js";
@@ -922,7 +922,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
     if (blockingCap(access.bot, true)) return c.json({ error:tr(c.get("user").locale, "Usage limit reached.") },429);
     throttle("atelier:"+c.get("user").id, 12);
   }
-  if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text)) {
+  if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text, c.get("user"))) {
     return c.json({ row: await executePrivateCrmCommand(c, access.bot.id, b.text, () => threadParent(access.bot, b.thread)) });
   }
   if (!access.owner) return memberMessage(c, access, b);
@@ -2271,13 +2271,8 @@ api.delete("/native/clients/:vendor", (c) => {
 // A new labelled account ("Gmail — pro"): returns the vendor's sign-in page to open in a popup.
 api.post("/native/accounts", async (c) => {
   const user = c.get("user");
-  const b = await body(c);
-  const app = appOf(String(b.app ?? ""));
-  if (!app) return fail(400, "Unknown app.");
-  if (!nativeClients.get(user.id, app.vendor)) return fail(400, `Set up your ${VENDOR_NAMES[app.vendor]} OAuth client first.`);
-  let acc;
-  try { acc = nativeAccounts.create(user.id, app.id, String(b.label ?? "")); } catch (err) { return fail(400, (err as Error).message); }
-  return c.json({ account: publicAccount(acc), authorizeUrl: nativeStart(user.id, acc.id) });
+  try { return c.json(createNativeSignIn(user.id, await body(c))); }
+  catch (err) { return fail(400, (err as Error).message); }
 });
 // Sign in again (never a dead end): a new sign-in for the same account keeps its label, routines and permissions.
 api.post("/native/accounts/:id/signin", (c) => {

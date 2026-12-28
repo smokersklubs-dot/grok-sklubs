@@ -85,11 +85,29 @@ export const NATIVE_APPS: NativeApp[] = [
 ];
 
 export const appOf = (id: string): NativeApp | undefined => NATIVE_APPS.find((a) => a.id === id);
+/** The operator enables a specific registration only after its provider review and receipt.
+ * No global secret, app token, or credentials from the user may enable managed mode.
+ * Slack bot installations belong to a workspace, not a person; managed Slack stays unavailable
+ * until installation tenancy/consent is implemented. Search Console remains BYO.
+ */
+export function managedClient(app: NativeAppId) {
+  if (!["gmail", "gcalendar", "gdrive", "outlook"].includes(app)) return null;
+  const prefix = "NATIVE_MANAGED_" + app.toUpperCase();
+  const clientId = process.env[prefix + "_CLIENT_ID"]?.trim();
+  const secret = process.env[prefix + "_CLIENT_SECRET"]?.trim();
+  if (process.env[prefix + "_QUALIFIED"] !== "1" || !clientId || !secret || !/^https:\/\//.test(config.publicUrl)) return null;
+  // Google revocation can remove grants across OAuth clients in the same project.
+  // Distinct client IDs are a minimum check; the operator must also use distinct projects.
+  if (app !== "outlook" && ["gmail", "gcalendar", "gdrive"].some(other => other !== app &&
+    process.env["NATIVE_MANAGED_" + other.toUpperCase() + "_CLIENT_ID"]?.trim() === clientId)) return null;
+  return { clientId, secret, tenant: "common", appToken: null };
+}
+
 export const VENDORS: NativeVendor[] = ["google", "microsoft", "slack"];
 export const VENDOR_NAMES: Record<NativeVendor, string> = { google: "Google", microsoft: "Microsoft", slack: "Slack" };
 
 export const appsFor = (locale: Locale): NativeApp[] =>
-  NATIVE_APPS.map((a) => ({ ...a, category: localize(locale, a.category, VENDOR_FR), description: localize(locale, a.description, VENDOR_FR) }));
+  NATIVE_APPS.map((a) => ({ ...a, managed: !!managedClient(a.id), category: localize(locale, a.category, VENDOR_FR), description: localize(locale, a.description, VENDOR_FR) }));
 
 /**
  * How to create each vendor's OAuth client, step by step. Wording follows the vendors' own pages (linked in `docs`).

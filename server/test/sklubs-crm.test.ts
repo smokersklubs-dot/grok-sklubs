@@ -17,7 +17,7 @@ process.env.NO_SCHEDULER = "1";
 const { createSession, dropSession, SESSION_COOKIE, userForToken } = await import("../src/auth.js");
 const { bots, rows, users } = await import("../src/store.js");
 const { createSklubsCrm, registerSklubsCrmRoutes } = await import("../src/sklubs-crm.js");
-const { executePrivateCrmCommand } = await import("../src/sklubs-crm-command.js");
+const { executePrivateCrmCommand, isCrmCommand } = await import("../src/sklubs-crm-command.js");
 const { crmIntent } = await import("../src/sklubs-crm-intent.js");
 const { sendOnce } = await import("../src/sendkeys.js");
 const { HttpError } = await import("../src/routeinput.js");
@@ -110,6 +110,17 @@ function shareWithCrmAccounts(bot: ReturnType<typeof bots.create>) {
   shares.set(bot, bot.userId, { workspaceId: workspace.id, access: "all" });
   return workspace;
 }
+
+test("private CRM routing is opt-in per signed-in account; explicit slash commands never leak to a model", () => {
+  const { connector, calls } = setup();
+  const ordinary = "Trouve le client Camille.";
+  assert.equal(isCrmCommand(ordinary, owner, connector), true);
+  assert.equal(isCrmCommand(ordinary, charley, connector), true);
+  assert.equal(isCrmCommand(ordinary, outsider, connector), false);
+  assert.equal(isCrmCommand(ordinary, owner, setup({}).connector), false);
+  assert.equal(isCrmCommand("/crm " + id, outsider, connector), true, "still refuse explicit private commands in the protected handler");
+  assert.deepEqual(calls, [], "checking access never contacts the private server");
+});
 
 test("the two authenticated accounts read a private CRM card with their own credentials", async () => {
   const { api, calls } = setup();

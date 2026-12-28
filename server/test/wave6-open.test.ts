@@ -88,6 +88,21 @@ test("setup: two accounts", async () => {
   assert.ok(userA && userB && botA && botA2 && botB);
 });
 
+test("unconfigured private CRM does not hijack normal client requests", async () => {
+  for (const [who, bot] of [["a", botA], ["b", botB]]) {
+    const text = "Trouve le client Camille.";
+    const r = await call(who, "POST", `/bots/${bot}/messages`, { text });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.row.body.text, text);
+  }
+});
+
+test("the public machine-readable catalogue omits the private CRM integration", async () => {
+  const doc = await call(null, "GET", "/v1/openapi.json");
+  assert.doesNotMatch(doc.text, /sklubs-crm|SKLUBS CRM|crmKey|sks_/i, "no private integration in the public machine-readable catalogue");
+  assert.ok(doc.json.paths["/v1/mcp"].post, "the generic integration remains available");
+});
+
 // ── L82 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test("L82: named extra keys, never sent back, a bot's choice first, failover on 429 to the next key, rest remembered", async () => {
   const seen: string[] = [];
@@ -248,7 +263,10 @@ test("L170: the OpenAPI file matches the registered /v1 routes; deprecation head
   const described = new Set(PUBLIC_ROUTES.map((r) => `${r.method} ${r.path}`));
   assert.deepEqual([...registered].filter((x) => !described.has(x)), [], "every route is described");
   assert.deepEqual([...described].filter((x) => !registered.has(x)), [], "every description is a route");
-  for (const r of PUBLIC_ROUTES) assert.ok(doc.json.paths[r.path][r.method.toLowerCase()], r.path);
+  for (const r of PUBLIC_ROUTES) {
+    if (r.privateIntegration) assert.equal(doc.json.paths[r.path], undefined, r.path);
+    else assert.ok(doc.json.paths[r.path][r.method.toLowerCase()], r.path);
+  }
   const h = deprecationHeaders({ since: "2026-11-22T00:00:00Z", sunset: "2027-06-01T00:00:00Z", replacement: "/api/v1/bot/messages" });
   assert.equal(h.deprecation, `@${Date.parse("2026-11-22T00:00:00Z") / 1000}`);
   assert.equal(h.sunset, "Tue, 01 Jun 2027 00:00:00 GMT");

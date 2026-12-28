@@ -205,7 +205,7 @@ function OptionsSection({ options, failed, reload }: { options: Capability[]; fa
           <li key={c.id} className="option-row">
             <span className={`xf-opt-dot is-${c.state}`} aria-hidden="true"><Icon name={c.state === "available" ? "check" : c.state === "not_delivered" ? "clock" : c.state === "needs_setup" ? "alert" : "close"} size={14} /></span>
             <span className="option-name">{t(`opt.${c.id.slice(4)}` as Key)}{c.reason === "optPartial" && <span className="muted"> · {t("apps.partial")}</span>}</span>
-            <span className="option-meta"><CapabilityStateChip state={c.state} /><span className="muted">{c.id.slice(4)}</span></span>
+            <span className="option-meta"><CapabilityStateChip state={c.state} /></span>
             {c.action && <button type="button" className="btn btn-small btn-ghost" onClick={() => runCapabilityAction(c.action!, () => undefined)}>{actionLabel(c, t)}</button>}
           </li>
         ))}

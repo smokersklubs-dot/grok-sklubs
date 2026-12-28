@@ -1,3 +1,4 @@
+import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } from "./lib/accountIntegrations";
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
@@ -394,7 +395,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async signedIn(user) {
-    set({ user });
+    set(accountIntegrationSignIn(get().user, user));
     // Once signed in, the account's language wins over the device's.
     if (isLocale(user.locale)) {
       applyLocale(user.locale);
@@ -631,13 +632,7 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
-  async loadNative() {
-    try {
-      set({ native: await api<NativeState>("GET", "/native") });
-    } catch {
-      /* keep the previous state */
-    }
-  },
+  async loadNative() { await loadAccountNative(get, set); },
 
   async loadPauses() {
     try {
@@ -688,14 +683,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ find: null });
   },
 
-  async loadConnectors() {
-    try {
-      const r = await api<{ connectors: Connector[] }>("GET", "/connectors");
-      set({ connectors: r.connectors, connectorsError: null });
-    } catch (e) {
-      set({ connectorsError: errText(e) });
-    }
-  },
+  async loadConnectors() { await loadAccountConnectors(get, set); },
 
   upsertBot(bot) {
     set((s) => ({ bots: { ...s.bots, [bot.id]: bot } }));

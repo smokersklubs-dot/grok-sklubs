@@ -81,3 +81,22 @@ test("UC04 integration: native MCP transport preserves structured data from a re
  assert.equal(out.structured?.trust,"external-untrusted");
  assert.equal(mcpCalls,1);
 });
+
+test("a foreign bot cannot discover or call an owner's all-bots MCP connector even when given its ID", async () => {
+ const app=await connectors.add(owner.id,"Private fixture",origin+"/mcp");
+ const other=users.create("uc-stranger@example.test","Other","x","en");
+ const foreign=bots.create(other.id,{name:"Foreign bot"});
+ assert.deepEqual(connectors.capabilitySnapshot(other.id,foreign.id),[]);
+ assert.deepEqual(connectors.capabilitySnapshot(owner.id,foreign.id),[]);
+});
+
+test("a foreign bot cannot directly dispatch an owner's MCP connector even if it knows the connector ID", async () => {
+ const app=await connectors.add(owner.id,"Private dispatch fixture",origin+"/mcp");
+ const other=users.create("uc-stranger2@example.test","Other","x","en");
+ const foreign=bots.create(other.id,{name:"Foreign bot"});
+ const before=mcpCalls;
+ await assert.rejects(connectors.call(app.id,"list_items",{},foreign.id),/may not use this app/);
+ assert.equal(mcpCalls,before);
+ assert.equal((await connectors.call(app.id,"list_items",{},bot.id)).isError,false);
+ assert.equal(mcpCalls,before+1);
+});

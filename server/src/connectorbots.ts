@@ -25,6 +25,8 @@ export function connectorBotAccess(connectorId: string): ConnectorBotAccess {
 /** May this bot use this app? No bot (a call outside any turn) keeps the account-wide behaviour. */
 export function connectorAllowedFor(connectorId: string, botId: string | null | undefined): boolean {
   if (!botId) return true;
+  // "All my bots" is account-local, not a grant to an arbitrary bot ID. Check ownership even at dispatch.
+  if (!q.get("SELECT 1 FROM connectors c JOIN bots b ON b.user_id = c.user_id WHERE c.id = ? AND b.id = ?", connectorId, botId)) return false;
   const a = connectorBotAccess(connectorId);
   const own = a.bots[botId];
   return a.allBots ? own !== false : own === true;

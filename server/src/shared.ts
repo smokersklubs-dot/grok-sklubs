@@ -605,7 +605,10 @@ export interface LocalToolsState { available: boolean; reason: string | null; se
 export type NativeVendor = "google" | "microsoft" | "slack";
 export type NativeAppId = "gmail" | "gcalendar" | "gdrive" | "outlook" | "slack" | "searchconsole";
 /** What a built-in app offers, and how to create the OAuth client it needs (steps verified against the vendor's docs). */
+export type NativeOAuthMode = "byo" | "managed";
 export interface NativeApp {
+  /** True only when the server has a qualified registration for this app. */
+  managed?: boolean;
   id: NativeAppId; vendor: NativeVendor; name: string; category: string; description: string;
   /** Exact OAuth scopes requested (Slack: bot scopes). */
   scopes: string[];
@@ -629,6 +632,7 @@ export interface NativeVendorSetup {
 }
 /** One signed-in account of a built-in app, e.g. "Gmail — perso". Tokens never leave the server. */
 export interface NativeAccount {
+  oauthMode?: NativeOAuthMode;
   id: string; app: NativeAppId; label: string;
   /** "<App> — <label>": how bots, approvals and routines name it. */
   name: string;

@@ -612,7 +612,12 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
   );
 }
 
-export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: string; onClose: () => void; prefill?: Prefill }) {
+type ConnectorsModalProps = { catalogId?: string; onClose: () => void; prefill?: Prefill };
+export function ConnectorsModal(props: ConnectorsModalProps) {
+  const accountId = useStore(s => s.user?.id);
+  return accountId ? <AccountConnectorsModal key={accountId} accountId={accountId} {...props} /> : null;
+}
+function AccountConnectorsModal({ accountId, onClose, prefill, catalogId }: ConnectorsModalProps & { accountId: string }) {
   const connectors = useStore((s) => s.connectors);
   const loadError = useStore((s) => s.connectorsError);
   const loadConnectors = useStore((s) => s.loadConnectors);
@@ -636,17 +641,17 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
   }, [loadConnectors]);
   useEffect(() => {
     let active = true;
-    void api<{ available: boolean }>("GET", "/crm/mcp/status").then(r => { if (active) setCrmAvailable(r.available); }).catch(() => undefined);
+    void api<{ available: boolean }>("GET", "/crm/mcp/status", undefined, undefined, accountId).then(r => { if (active && useStore.getState().user?.id === accountId) setCrmAvailable(r.available); }).catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, [accountId]);
 
   const connectCrm = async () => {
-    if (busy) return;
+    if (busy || useStore.getState().user?.id !== accountId) return;
     setBusy(true);
     setError(null);
     try {
-      await api("POST", "/crm/mcp/connect", {});
-      await loadConnectors();
+      await api("POST", "/crm/mcp/connect", {}, undefined, accountId);
+      if (useStore.getState().user?.id === accountId) await loadConnectors();
     } catch (err) { setError(errText(err)); }
     finally { setBusy(false); }
   };
