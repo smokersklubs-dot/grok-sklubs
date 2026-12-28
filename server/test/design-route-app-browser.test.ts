@@ -1,6 +1,6 @@
 /** Actual App entry + real design HTTP/SQLite in a private local Vite browser, not a component gallery. */
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,existsSync} from 'node:fs';
+import {mkdtempSync,readFileSync,existsSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -22,7 +22,9 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
  const r=await api.request('/design/docs',{method:'POST',headers:{cookie:`${SESSION_COOKIE}=${ta}`,'content-type':'application/json'},body:JSON.stringify({title:'Route fixture A',studio:'graphic',systemId:'sklubot',doc})});
  assert.equal(r.status,200);const id=(await r.json()).design.id as string;
  const vite=await createServer({root:fileURLToPath(new URL('../../web/',import.meta.url)),logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false}});await vite.listen();
- const base=vite.resolvedUrls!.local[0];const browser=await chromium.launch({headless:true,...(executable?{executablePath:executable}:{}),args:['--disable-dev-shm-usage']});
+ const base=vite.resolvedUrls!.local[0];const downloadsPath=join(dir,"downloads");mkdirSync(downloadsPath,{recursive:true});
+ const browser=await chromium.launch({downloadsPath,headless:true,...(executable?{executablePath:executable}:{}),args:['--disable-dev-shm-usage']});
+ const exportedPngs=new Map<string,Buffer>();
  const setup=async(token:string)=>{
   const ctx=await browser.newContext({locale:'fr-FR',viewport:{width:1440,height:1000},acceptDownloads:true});
   await ctx.route('**/*',async rr=>{
@@ -31,7 +33,7 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
    if(u.pathname==='/api/events')return rr.fulfill({contentType:'text/event-stream',body:''});
    const q=rr.request(), headers={...await q.allHeaders(),host:u.host,cookie:`${SESSION_COOKIE}=${token}`};
    const ans=await api.request(u.origin+u.pathname.replace(/^\/api/,'')+u.search,{method:q.method(),headers,...(q.postDataBuffer()?{body:new Uint8Array(q.postDataBuffer()!)}:{})});
-   const bytes=Buffer.from(await ans.arrayBuffer());if(q.method()!=="GET" && u.pathname.includes("/design/"))console.log("fixture",q.method(),u.pathname,ans.status,bytes.toString("utf8").slice(0,200));return rr.fulfill({status:ans.status,headers:Object.fromEntries(ans.headers),body:bytes});
+   const bytes=Buffer.from(await ans.arrayBuffer());if(q.method()==="GET"&&u.pathname.endsWith("/export")&&u.searchParams.get("format")==="png"&&ans.status===200)exportedPngs.set(u.pathname,bytes);if(q.method()!=="GET" && u.pathname.includes("/design/"))console.log("fixture",q.method(),u.pathname,ans.status,bytes.toString("utf8").slice(0,200));return rr.fulfill({status:ans.status,headers:Object.fromEntries(ans.headers),body:bytes});
   });
   return ctx;
  };
@@ -49,8 +51,11 @@ test('Design canonical and legacy links: real App, native gallery/editor, save/r
   await p.locator('.ds-topbar-meta').getByText("v2",{exact:true}).waitFor({timeout:8000}).catch(async e=>{console.log('editor meta',await p.locator('.ds-topbar-meta').innerText(),'editor alert',await p.locator('[role=alert]').allTextContents());throw e;});
   await p.reload();await p.locator('#ds-title').waitFor();assert.equal(await p.locator('#ds-title').inputValue(),'Route persisted');assert.equal(new URL(p.url()).searchParams.get('design'),id);assert.equal(await p.locator('.ds-native-shell .ds-layers li').count(),2);
   await p.locator('.ds-tab').filter({hasText:/Export/}).click();
-  const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('.ds-exports button').filter({hasText:/^PNG$/}).click()]);
-  assert.equal(readFileSync((await dl.path())!).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  const [dl,response]=await Promise.all([p.waitForEvent('download'),p.waitForResponse(r=>new URL(r.url()).pathname===`/api/design/docs/${id}/export`&&new URL(r.url()).searchParams.get('format')==='png'),p.locator('.ds-exports button').filter({hasText:/^PNG$/}).click()]);
+  assert.equal(response.status(),200);assert.equal(response.headers()['content-type'],'image/png');assert.match(response.headers()['x-design-check']??'',/png 800x600/);
+  const expected=exportedPngs.get(`/api/design/docs/${id}/export`);assert.ok(expected,"fixture received server PNG bytes");assert.equal(expected.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  const failure=await dl.failure();assert.equal(failure,null,`PNG response valid (${expected.length} bytes), browser download failed: ${failure}`);
+  assert.deepEqual(readFileSync((await dl.path())!),expected,'download must contain exactly the verified PNG from the server');
   await p.getByRole('button',{name:'Utiliser dans Studio Vidéo'}).click();await p.locator('[data-testid="design-video-seed"]').waitFor();
   assert.match(await p.locator('[data-testid="design-video-seed"]').innerText(),/Route persisted/);
   assert.equal(await p.locator('.xfield-video-modal select').first().isDisabled(),true);

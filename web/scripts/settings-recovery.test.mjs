@@ -419,7 +419,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         page.getByRole("link", { name: "Télécharger", exact: true }).click(),
       ]);
       assert.equal(await download.failure(), null, "StrictMode must leave a usable recovery-code download");
-      assert.equal(download.suggestedFilename(), "sklubot-codes-de-secours.txt");
+      assert.equal(download.suggestedFilename(), "ollobu-codes-de-secours.txt");
       const stream = await download.createReadStream();
       assert.ok(stream);
       const chunks = [];

@@ -6,6 +6,8 @@ import { costEstimate } from "./usage.js";
 import { newId, now, randomToken, users } from "./store.js";
 import { tr } from "./i18n.js";
 import { persistTerminalEvent } from "./routine-terminal-outbox.js";
+import { persistBlockedChainRuns } from "./routine-chain-blocks.js";
+import { emit } from "./bus.js";
 import { NATIVE_TRIGGERS, type Locale, type NativeTrigger, type Routine, type RoutineRun } from "./shared.js";
 
 /** Where a built-in app trigger's last check stopped: a time, Outlook's delta link, Slack's last ts per channel. */
@@ -256,6 +258,7 @@ export const runs = {
     // Stopped by its owner (loop.ts closes such a run with "stopped"): neither a result nor a failure.
     if (status === "error" && note === "stopped") { status = "skipped"; note = tr(users.localeOf(q.get<{ u: string }>("SELECT b.user_id AS u FROM routine_runs x JOIN routines r ON r.id = x.routine_id JOIN bots b ON b.id = r.bot_id WHERE x.id = ?", id)?.u ?? ""), "Stopped at your request."); }
     let finished=false;
+    let blocked: ReturnType<typeof persistBlockedChainRuns> = [];
     q.tx(() => {
       const changed=q.run("UPDATE routine_runs SET status = ?, note = ? WHERE id = ?"+(o.onlyRunning?" AND status='running'":""), status, note.slice(0, 300), id);
       if(o.onlyRunning&&!Number(changed.changes))return;
@@ -264,8 +267,10 @@ export const runs = {
       finishWork?.();
       if(o.durableAutomation&&(status==="done"||status==="quiet"||status==="error"))
         persistTerminalEvent(id,status,o.durableAutomation.causedByTrigger,note,now());
+      if(status==="error"||status==="skipped")blocked=persistBlockedChainRuns(id,status,note,now());
     });
     if(!finished)return;
+    for(const child of blocked)emit(child.ownerId,{type:"routines",botId:child.botId});
     const r = q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", id);
     const routine = r ? routines.byId(r.routine_id) : null;
     if (routine) for (const fn of runListeners) { try { fn(routine, status, note, id, !!o.leftToOwner); } catch (err) { console.error("[routine run]", err); } }

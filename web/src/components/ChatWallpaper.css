@@ -22,6 +22,9 @@
 .chat-wallpaper-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 0, transparent 120px, transparent calc(100% - 200px), color-mix(in srgb, var(--bg) 88%, transparent) 100%); }
 
 .main.chat.has-wallpaper .chat-head { margin: 10px 12px 0; border: 1px solid var(--wp-line); border-radius: 16px; background: var(--wp-glass); -webkit-backdrop-filter: var(--wp-blur); backdrop-filter: var(--wp-blur); }
+/* Backdrop-filter creates a stacking context: when the companion menu is open, keep its layer above the transcript
+   (the menu itself uses z-index 30), but below modal dialogs (60). Do not raise the header while the menu is closed. */
+.main.chat.has-wallpaper .chat-head:has(.chat-actions[aria-expanded="true"]) { position: relative; z-index: 30; }
 .main.chat.has-wallpaper .chat-body-row,
 .main.chat.has-wallpaper .chat-body-row .transcript,
 .main.chat.has-wallpaper .chat-body-row .transcript-inner { background: transparent; }

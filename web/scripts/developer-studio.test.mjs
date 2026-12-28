@@ -63,7 +63,7 @@ test("the studio reuses existing engines and says why anything is off", () => {
 test("a reload or a shared link at ?view=developer opens the studio (not only Back/Forward)", () => {
   const route = read("../src/lib/useRoute.ts");
   assert.match(route, /studio: nativeViewFromAddress\(new URLSearchParams\(window\.location\.search\)\.get\("view"\)\)/, "the studio address is read before start-up tidies it");
-  assert.match(route, /if \(!wanted && INITIAL\?\.studio && STUDIO_VIEWS\.has\(INITIAL\.studio\)/);
+  assert.match(route, /if \(!wanted && !INITIAL\?\.design && INITIAL\?\.studio && STUDIO_VIEWS\.has\(INITIAL\.studio\)/);
   assert.match(read("./check-responsive.mjs"), /"section=app&mock=xfield&view=developer"/, "the studio is in the responsive check");
 });
 

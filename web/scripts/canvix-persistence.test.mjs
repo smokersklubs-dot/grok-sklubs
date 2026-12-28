@@ -137,7 +137,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   assert.equal(first.status, 201);
   const open = async (tab = page) => {
     await tab.goto(origin + `/__canvix-page?creation=${id}`);
-    await tab.getByRole("button", { name: "Modifier dans Canvix" }).click();
+    await tab.getByRole("button", { name: "Modifier dans Studio Design" }).click();
     await tab.locator(".canvix-canvas-wrap canvas").waitFor();
   };
   const latest = async () => { const r = await call("GET", `/creations/${id}`); return r.json.creation.versions[0]; };
@@ -211,7 +211,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   const originalProject = readFileSync(projectPath), originalSource = readFileSync(sourcePath);
   const refused = async () => {
     await page.goto(origin + `/__canvix-page?creation=${id}`);
-    await page.getByRole("button", { name: "Modifier dans Canvix" }).click();
+    await page.getByRole("button", { name: "Modifier dans Studio Design" }).click();
     await page.getByRole("alert").filter({ hasText: "Impossible de charger" }).waitFor();
     assert.equal(await page.locator(".canvix-canvas-wrap canvas").count(), 0, "never silently fall back to flattened pixels on invalid project data");
     assert.equal(await page.getByRole("button", { name: "Enregistrer dans Ollobu" }).isDisabled(), true);

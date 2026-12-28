@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 import { api, errText } from "../api";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
@@ -16,6 +16,19 @@ type Export = {
   error?: string;
   narration: boolean;
   language: string;
+};
+
+const previewUnavailable = {
+  fr: "Impossible de lire cet export dans ce navigateur. Télécharge la vidéo pour l’ouvrir dans un lecteur compatible.",
+  en: "This export cannot be played in this browser. Download the video to open it in a compatible player.",
+  es: "No se puede reproducir esta exportación en este navegador. Descarga el vídeo para abrirlo en un reproductor compatible.",
+  de: "Dieser Export kann im Browser nicht abgespielt werden. Lade das Video für einen kompatiblen Player herunter.",
+  it: "Impossibile riprodurre questo export nel browser. Scarica il video per aprirlo in un lettore compatibile.",
+  pt: "Não é possível reproduzir esta exportação no navegador. Descarrega o vídeo para o abrir num leitor compatível.",
+  zh: "此浏览器无法播放导出的视频。请下载视频并用兼容的播放器打开。",
+  ja: "このブラウザーでは書き出した動画を再生できません。ダウンロードして対応プレーヤーで開いてください。",
+  ar: "يتعذر تشغيل هذا التصدير في المتصفح. نزّل الفيديو لفتحه في مشغّل متوافق.",
+  hi: "इस ब्राउज़र में निर्यात किया वीडियो नहीं चल सकता। इसे डाउनलोड कर किसी संगत प्लेयर में खोलें।",
 };
 
 export function StudioMp4({
@@ -55,7 +68,7 @@ export function StudioMp4({
   dialogOpen?: boolean;
   onDialog?: (open: boolean) => void;
 }) {
-  const tr=useT();
+  const tr=useT(), locale=useLocale();
   const [ownDialog, setOwnDialog] = useState(false);
   const dialog = dialogOpen ?? ownDialog, setDialog = onDialog ?? setOwnDialog;
   const [pending, setPending] = useState(0);
@@ -64,7 +77,8 @@ export function StudioMp4({
   const [job, setJob] = useState<Export | null>(null);
   const voice = canNarrate && (choice ?? job?.narration ?? false);
   const [error, setError] = useState("");
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false), [playbackFailed, setPlaybackFailed] = useState(false);
+  const openPlayer = () => { setPlaybackFailed(false); setPlaying(true); };
   const account=useStore(s=>s.user?.id);
   const [socialBusy,setSocialBusy]=useState(false);
   const socialLock=useRef(false);
@@ -78,7 +92,7 @@ export function StudioMp4({
   const base = "/bots/" + encodeURIComponent(bot) + "/studio-mp4";
   useEffect(() => {
     const abort = new AbortController();
-    setJob(null);
+    setJob(null); setPlaying(false); setPlaybackFailed(false);
     const query = new URLSearchParams({ name, version: String(version), thread: String(thread ?? 0) });
     if (choice !== null) query.set("narration", String(choice));
     api<{ job: Export | null }>("GET", base + "?" + query, undefined, abort.signal)
@@ -167,7 +181,7 @@ export function StudioMp4({
         </button>
       ) : job?.file && !dirty ? (
         <>
-          <button type="button" className="btn btn-small studio-mp4-play" data-action="play-export" onClick={() => setPlaying(true)}>
+          <button type="button" className="btn btn-small studio-mp4-play" data-action="play-export" onClick={openPlayer}>
             <Icon name="play" size={14} /> {tr("studio.export.play")}
           </button>
           <a
@@ -182,9 +196,10 @@ export function StudioMp4({
           {job.state==="ready"&&account&&<button type="button" className="btn btn-small" disabled={socialBusy} onClick={()=>void prepareSocial()}>{tr("social.handoff.prepare")}</button>}
           {playing && <Modal title={tr("studio.export.play")} onClose={() => setPlaying(false)} size="lg">
             {/* The same inline, range-served view the chat uses: the film that was just made, played where it was made. */}
-            <video className="studio-mp4-player" controls autoPlay playsInline
-              aria-label={job.file.name}
-              src={"/api/bots/" + encodeURIComponent(bot) + "/files/view?path=" + encodeURIComponent(job.file.path)} />
+            {playbackFailed ? <ErrorNote>{previewUnavailable[locale]}</ErrorNote> : <video className="studio-mp4-player" controls autoPlay playsInline
+              aria-label={job.file.name} onError={() => setPlaybackFailed(true)}
+              src={"/api/bots/" + encodeURIComponent(bot) + "/files/view?path=" + encodeURIComponent(job.file.path)} />}
+            <a className="btn btn-primary" download href={"/api/bots/" + encodeURIComponent(bot) + "/files/download?path=" + encodeURIComponent(job.file.path)}>{tr("studio.downloadMp")}</a>
           </Modal>}
         </>
       ) : (
@@ -215,7 +230,7 @@ export function StudioMp4({
         <strong><Icon name="check" size={15} /> {tr("studio.exportStatus.done")}</strong>
         <small className="studio-export-file">{job.file.name}</small>
         <div className="studio-export-status-actions">
-          <button type="button" className="btn btn-small" onClick={() => setPlaying(true)}><Icon name="play" size={14} /> {tr("studio.export.play")}</button>
+          <button type="button" className="btn btn-small" onClick={openPlayer}><Icon name="play" size={14} /> {tr("studio.export.play")}</button>
           <a className="btn btn-small btn-primary" download
             href={"/api/bots/" + encodeURIComponent(bot) + "/files/download?path=" + encodeURIComponent(job.file.path)}>{tr("studio.downloadMp")}</a>
           <button type="button" className="btn btn-small" onClick={() => setHidden(job.id)}>{tr("studio.exportStatus.close")}</button>

@@ -1764,7 +1764,7 @@ export const fr: Dict = {
   "social.media.customHint": "Ces médias et textes alternatifs sont propres à ce compte.",
   "social.media.customize": "Personnaliser les médias",
   "social.media.useCommon": "Reprendre les médias communs",
-  "social.media.accountLimit": "{n} média(s) · maximum {max}",
+  "social.media.accountLimit": "{n} {n|média|médias} · maximum {max}",
   "social.media.explicitEmpty": "Ce compte ne recevra aucun média, même si les médias communs sont modifiés.",
   "social.handoff.prepare": "Préparer une publication",
   "social.handoff.unavailableMedia": "Impossible d’ouvrir ce média exporté. Vérifie le fichier enregistré (30 Mo maximum), puis réessaie.",
