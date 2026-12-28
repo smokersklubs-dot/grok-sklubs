@@ -127,17 +127,41 @@ export function wavOf(pcm: Int16Array, sampleRate = 16000): Buffer {
   return Buffer.concat([h, data]);
 }
 
-/** Duration of a PCM WAV (to know roughly how long the bot will talk). 0 when it cannot be read. */
-export function wavDurationMs(wav: Buffer): number {
-  if (wav.length < 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 12) !== "WAVE") return 0;
+/** A complete WAV's rounded playback duration; null for an incomplete or structurally invalid container.
+ * Zero is valid for a sub-millisecond PCM tail. Check chunk bounds before reading fields; tolerate metadata chunks and
+ * padding, rather than assuming a fixed 44-byte header. Complete provider responses must declare the received data.
+ */
+export function wavPlaybackDurationMs(wav: Buffer): number | null {
+  if (wav.length < 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 12) !== "WAVE") return null;
+  const end = 8 + wav.readUInt32LE(4);
+  if (end < 44 || end > wav.length) return null;
   let at = 12;
-  let byteRate = 0;
-  while (at + 8 <= wav.length) {
+  let fmt: { byteRate: number; blockAlign: number; framed: boolean } | null = null;
+  let duration: number | null = null;
+  while (at < end) {
+    if (at + 8 > end) return null;
     const id = wav.toString("ascii", at, at + 4);
     const size = wav.readUInt32LE(at + 4);
-    if (id === "fmt ") byteRate = wav.readUInt32LE(at + 16);
-    if (id === "data") return byteRate ? Math.round((Math.min(size, wav.length - at - 8) / byteRate) * 1000) : 0;
-    at += 8 + size + (size % 2);
+    const body = at + 8;
+    const next = body + size + (size % 2);
+    if (next > end) return null;
+    if (id === "fmt ") {
+      if (fmt || size < 16) return null;
+      const format = wav.readUInt16LE(body), channels = wav.readUInt16LE(body + 2), rate = wav.readUInt32LE(body + 4);
+      const byteRate = wav.readUInt32LE(body + 8), blockAlign = wav.readUInt16LE(body + 12), bits = wav.readUInt16LE(body + 14);
+      if (!format || !channels || !rate || !byteRate || !blockAlign) return null;
+      const framed = format === 1 || format === 3 || format === 0xfffe; // PCM, IEEE float, extensible PCM/float
+      if (format === 0xfffe && (size < 40 || wav.readUInt16LE(body + 16) < 22)) return null;
+      if (framed && (!bits || blockAlign !== channels * Math.ceil(bits / 8) || byteRate !== rate * blockAlign)) return null;
+      fmt = { byteRate, blockAlign, framed };
+    } else if (id === "data") {
+      if (!fmt || duration !== null || !size || (fmt.framed && size % fmt.blockAlign !== 0)) return null;
+      duration = Math.round(size / fmt.byteRate * 1000);
+    }
+    at = next;
   }
-  return 0;
+  return duration;
 }
+
+/** Duration of a WAV (to know roughly how long the bot will talk). 0 when it cannot be read. */
+export function wavDurationMs(wav: Buffer): number { return wavPlaybackDurationMs(wav) ?? 0; }
