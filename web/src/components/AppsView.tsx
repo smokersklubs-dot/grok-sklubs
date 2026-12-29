@@ -15,6 +15,7 @@ import { AppPage } from "./AppPage";
 import { ActivepiecesCatalog } from "./ActivepiecesCatalog";
 import { ComposioCatalog } from "./ComposioCatalog";
 import { McpDiscovery } from "./McpDiscovery";
+import { OpenApiImport } from "./OpenApiImport";
 import { AppsTemplates } from "./AppsTemplates";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
@@ -71,7 +72,7 @@ function AppsCatalogue({section,onSection}:{section:"shop"|"mine";onSection:(s:"
           <button type="button" className={section==="mine"?"is-active":""} aria-pressed={section==="mine"} onClick={()=>onSection("mine")}>{t("apps.market.mine")}{known&&<span>{list.length}</span>}</button>
         </nav>
         {section==="shop" ? (
-          apps.data?.marketplace ? <><McpDiscovery online={known}/><ComposioCatalog online={known} connectAvailable={apps.data.marketplace.some(c=>c.id==="composio-connect")}/><ActivepiecesCatalog online={known}/><MarketplaceSection entries={apps.data.marketplace} connections={list} known={known} reload={reload}/></>
+          apps.data?.marketplace ? <><OpenApiImport online={known}/><McpDiscovery online={known}/><ComposioCatalog online={known} connectAvailable={apps.data.marketplace.some(c=>c.id==="composio-connect")}/><ActivepiecesCatalog online={known}/><MarketplaceSection entries={apps.data.marketplace} connections={list} known={known} reload={reload}/></>
             : !apps.data&&!apps.error ? <Loading label={t("apps.loading")}/>
             : <div className="home-error"><ErrorNote>{apps.error??t("cap.reason.loadFailed")}</ErrorNote><button type="button" className="btn btn-small" onClick={reload}>{t("cap.action.retry")}</button></div>
         ) : <>

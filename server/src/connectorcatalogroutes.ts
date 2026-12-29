@@ -9,6 +9,7 @@ import { searchPublicRepositories } from "./githubsearch.js";
 import { isGithubConnector, repositoryName } from "./clientshared/chatmentions.js";
 import { refusalText } from "./apierrors.js";
 import { registerMcpDiscovery } from "./mcpdiscovery.js";
+import { registerOpenApiImport } from "./openapiimport.js";
 import { registerActivepiecesCatalog } from "./activepieces-catalog.js";
 import { registerComposioAuth } from "./composioauth.js";
 import { registerComposioCatalog } from "./composiocatalog.js";
@@ -16,6 +17,7 @@ import { registerComposioCatalog } from "./composiocatalog.js";
 export function registerConnectorCatalog(api: Hono<any>) {
   registerReader(api);
   registerMcpDiscovery(api, undefined, refusalText);
+  registerOpenApiImport(api);
   registerComposioCatalog(api, undefined, refusalText);
   registerComposioAuth(api, refusalText);
   registerActivepiecesCatalog(api, refusalText);
