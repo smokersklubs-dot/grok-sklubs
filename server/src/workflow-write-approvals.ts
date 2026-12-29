@@ -23,6 +23,7 @@ import { maskSecrets } from "./shared.js";
 import { audit, newId, now } from "./store.js";
 import { workflowCredentials } from "./workflow-credentials.js";
 import { sendRequest, UNCERTAIN_WRITE, type ResolvedRequest } from "./workflow-http.js";
+import { connectorWriteHash,type ConnectorWritePin } from "./workflow-native-write-contract.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_write_approvals (
  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -48,16 +49,45 @@ export function sweepWrites(): number {
 }
 sweepWrites();
 /** A run waiting on a block whose every write has an answer (an answer lost to a crash, a stopped server) is closed, never left « awaiting ». */
-function settleOrphans(): void {
+function settleOrphans(startup = false): void {
   try {
     const rows = q.all<{ owner_id: string; run_id: string; node_id: string }>(`SELECT DISTINCT a.owner_id, a.run_id, a.node_id FROM workflow_write_approvals a
       JOIN workflow_runs r ON r.owner_id = a.owner_id AND r.id = a.run_id AND r.status = 'awaiting_approval'
       WHERE a.run_id IS NOT NULL AND a.status IN ('uncertain', 'failed', 'refused', 'expired')
       AND NOT EXISTS (SELECT 1 FROM workflow_write_approvals b WHERE b.owner_id = a.owner_id AND b.run_id = a.run_id AND b.node_id = a.node_id AND b.status IN ('pending', 'sending'))`);
     for (const d of rows) settleClosed(d.owner_id, d.run_id, d.node_id);
-    // A run left « running » by a crash during a resume (nothing drives it any more) stops here: its writes are never replayed.
-    q.run(`UPDATE workflow_runs SET status = 'error', ended_at = ?, error = ? WHERE status = 'running' AND started_at < ? AND id IN (SELECT run_id FROM workflow_write_approvals WHERE run_id IS NOT NULL)`,
-      now(), "L'exécution s'est interrompue après une approbation : rien n'est rejoué.", now() - 6 * 60_000);
+    // A crash after the last answer was committed but before the continuation was claimed must not
+    // leave a fictitious pending run forever. Do not replay an external side effect to recover it.
+    const cutoff = startup ? now() : now() - 6 * 60_000;
+    const complete = q.all<{ owner_id: string; run_id: string; node_id: string }>(`SELECT a.owner_id, a.run_id, a.node_id FROM workflow_write_approvals a
+      JOIN workflow_runs r ON r.owner_id = a.owner_id AND r.id = a.run_id AND r.status = 'awaiting_approval'
+      WHERE a.run_id IS NOT NULL GROUP BY a.owner_id, a.run_id, a.node_id
+      HAVING SUM(CASE WHEN a.status <> 'done' THEN 1 ELSE 0 END) = 0 AND MAX(COALESCE(a.decided_at,a.created_at)) <= ?`, cutoff);
+    for (const d of complete) {
+      // Only the currently waiting step, not an earlier gate in the same graph.
+      if (!currentWaiting(d.owner_id, d.run_id, d.node_id)) continue;
+      const rows = group(d.owner_id, d.run_id, d.node_id);
+      const message = rows.every(r => r.method === GATE_METHOD)
+        ? "Validation enregistrée, mais la reprise a été interrompue : la suite n'a pas été exécutée."
+        : "Écriture envoyée, mais la reprise a été interrompue : la suite n'a pas été exécutée. Rien n'est rejoué.";
+      closeRun(d.owner_id, d.run_id, d.node_id, message);
+      purge(d.owner_id, d.run_id, d.node_id);
+    }
+    // Measure inactivity from the latest approval, not the original run start: the owner may
+    // legitimately answer hours later. A resumed graph has a five-minute drive deadline.
+    q.run(`UPDATE workflow_runs SET status = 'error', ended_at = ?, error = ? WHERE status = 'running' AND started_at < ?
+      AND EXISTS (SELECT 1 FROM workflow_write_approvals a WHERE a.run_id = workflow_runs.id AND a.owner_id = workflow_runs.owner_id)
+      AND NOT EXISTS (SELECT 1 FROM workflow_write_approvals a WHERE a.run_id = workflow_runs.id AND a.owner_id = workflow_runs.owner_id
+        AND MAX(a.created_at, COALESCE(a.decided_at,0)) >= ?)`,
+      now(), "L'exécution s'est interrompue après une approbation : rien n'est rejoué.", cutoff, cutoff);
+    // Cards retained longer than their run's history (or cards of an already closed run)
+    // are not actionable. Remove their private continuation and never send from them.
+    q.run(`UPDATE workflow_write_approvals SET status = 'expired', decided_at = ?, outcome = ?, resume_enc = NULL, result_enc = NULL
+      WHERE status = 'pending' AND (run_id IS NULL OR NOT EXISTS
+        (SELECT 1 FROM workflow_runs r WHERE r.id = workflow_write_approvals.run_id
+          AND r.owner_id = workflow_write_approvals.owner_id AND r.status IN ('running','awaiting_approval')))`,
+      now(), "Annulée : l'exécution est terminée ou introuvable. Rien n'a été envoyé pour cette approbation.");
+
   } catch { /* the runs table is created by the runner module; nothing to settle before it exists */ }
 }
 /** A pending approval past its time expires; the run that waited for it is closed (nothing was sent, nothing continues). */
@@ -70,14 +100,36 @@ function expireOld(): void {
 }
 type GroupRow = { id: string; seq: number; status: WriteStatus; outcome: string; result_enc: string | null; resume_enc: string | null; node_label: string; method: string };
 const group = (ownerId: string, runId: string, nodeId: string) => q.all<GroupRow>("SELECT id, seq, status, outcome, result_enc, resume_enc, node_label, method FROM workflow_write_approvals WHERE owner_id = ? AND run_id = ? AND node_id = ? ORDER BY seq, created_at", ownerId, runId, nodeId);
-/** Marks the held step and the run as stopped: the write was refused, expired, replaced, failed or of unknown outcome. */
-export function closeRun(ownerId: string, runId: string, nodeId: string, message: string, uncertain = false): void {
+/** A recorded null is legitimate data; a missing, unreadable or malformed answer is not. Never synthesize one. */
+function recordedOutput(row: GroupRow): { output: unknown; secrets: string[] } {
+  const message = "La réponse enregistrée d'une approbation est introuvable ou illisible. Rien n'est rejoué.";
+  try {
+    const raw = row.result_enc ? unseal(row.result_enc) : null;
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.hasOwn(value, "output")) throw Error(message);
+    const v = value as { output: unknown; secrets?: unknown };
+    if (!Array.isArray(v.secrets) || v.secrets.some(s => typeof s !== "string")) throw Error(message);
+    return { output: v.output, secrets: v.secrets as string[] };
+  } catch { throw Error(message); }
+}
+type WaitingStep = { nodeId: string; label: string; status: string; error?: string; uncertain?: boolean; output?: string };
+/** A previous terminal approval must never close a newer gate of the same run. */
+function currentWaiting(ownerId: string, runId: string, nodeId: string): { steps: WaitingStep[]; step: WaitingStep } | null {
   const run = q.get<{ status: string; steps: string }>("SELECT status, steps FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, runId);
-  if (!run || run.status !== "awaiting_approval") return;
-  const steps = JSON.parse(run.steps) as { nodeId: string; label: string; status: string; error?: string; uncertain?: boolean; output?: string }[];
-  const step = steps.find((x) => x.nodeId === nodeId);
-  if (step) { step.status = "error"; step.error = message; if (uncertain) step.uncertain = true; }
-  q.run("UPDATE workflow_runs SET status = 'error', ended_at = ?, steps = ?, result = NULL, error = ? WHERE owner_id = ? AND id = ?", now(), JSON.stringify(steps), `${step?.label ?? "Écriture"} : ${message}`.slice(0, 600), ownerId, runId);
+  if (!run || run.status !== "awaiting_approval") return null;
+  try {
+    const steps = JSON.parse(run.steps) as WaitingStep[];
+    const step = steps.find(x => x.nodeId === nodeId && x.status === "waiting");
+    return step ? {steps, step} : null;
+  } catch { return null; }
+}
+/** Marks only the current held step and run as stopped. */
+export function closeRun(ownerId: string, runId: string, nodeId: string, message: string, uncertain = false): void {
+  const waiting = currentWaiting(ownerId, runId, nodeId);
+  if (!waiting) return;
+  const {steps, step} = waiting;
+  step.status = "error"; step.error = message; if (uncertain) step.uncertain = true;
+  q.run("UPDATE workflow_runs SET status = 'error', ended_at = ?, steps = ?, result = NULL, result_sha256 = NULL, error = ? WHERE owner_id = ? AND id = ? AND status = 'awaiting_approval'", now(), JSON.stringify(steps), `${step.label} : ${message}`.slice(0, 600), ownerId, runId);
 }
 /** After every answer of a group: if none is still waiting and not all were sent, the run stops here. */
 function settleClosed(ownerId: string, runId: string, nodeId: string): void {
@@ -102,6 +154,42 @@ function settleClosed(ownerId: string, runId: string, nodeId: string): void {
   closeRun(ownerId, runId, nodeId, message.slice(0, 400), rows.some((r) => r.status === "uncertain"));
   purge(ownerId, runId, nodeId);
 }
+/** A card is not permission to send after its run disappeared, was closed, or failed to persist its continuation. */
+function requireCurrentApproval(ownerId: string, cur: Row): void {
+  if (!cur.run_id) throw new WriteApprovalError(409, "Cette approbation n'est plus liée à une exécution : rien n'a été envoyé.");
+  const run = q.get<{ status:string; draft_id:string; revision:number; source:string }>("SELECT status,draft_id,revision,source FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, cur.run_id);
+  // A run creating its card is not yet durably waiting. It may become ready; do not expire it while still publishing.
+  if (run?.status === "running") throw new WriteApprovalError(409, "L'exécution n'est pas encore prête à recevoir cette réponse.");
+  const waiting = currentWaiting(ownerId,cur.run_id,cur.node_id);
+  const rows = group(ownerId,cur.run_id,cur.node_id);
+  let snapshotValid = false;
+  try {
+    const raw = rows[0]?.resume_enc ? unseal(rows[0].resume_enc) : null;
+    const snapshot = raw ? JSON.parse(raw) : null;
+    snapshotValid = snapshot?.draft?.ownerId === ownerId && snapshot?.draft?.id === cur.draft_id &&
+      snapshot?.opts?.revision === cur.revision && snapshot?.opts?.source === cur.source &&
+      Number.isSafeInteger(snapshot?.heldIndex) && snapshot.heldIndex >= 0 &&
+      snapshot.heldIndex < (snapshot?.draft?.nodes?.length ?? 0) &&
+      Array.isArray(snapshot?.draft?.nodes) && snapshot.draft.nodes.some((n: {id:string}) => n.id === cur.node_id) &&
+      Array.isArray(snapshot?.steps) && snapshot.steps.length === snapshot.heldIndex &&
+      Array.isArray(snapshot?.results) && Array.isArray(snapshot?.choices) &&
+      Number.isFinite(snapshot?.total) && snapshot.total >= 0 && Number.isSafeInteger(snapshot?.calls) && snapshot.calls >= 0;
+  } catch { /* Missing/unreadable snapshot means no external send. */ }
+  let priorAnswersValid = true;
+  try { for (const row of rows) if (row.status === "done") recordedOutput(row); }
+  catch { priorAnswersValid = false; }
+  if (run?.status === "awaiting_approval" && run.draft_id === cur.draft_id &&
+      run.revision === cur.revision && run.source === cur.source && waiting && snapshotValid && priorAnswersValid) return;
+  const reason = !priorAnswersValid
+    ? "Annulée : une réponse déjà enregistrée est introuvable ou illisible. Rien n'a été envoyé pour cette approbation ; les précédentes ne sont pas rejouées."
+    : "Annulée : l'exécution ou son état de reprise est introuvable. Rien n'a été envoyé pour cette approbation.";
+  q.run("UPDATE workflow_write_approvals SET status = 'expired', decided_at = ?, outcome = ? WHERE owner_id = ? AND run_id = ? AND node_id = ? AND status = 'pending'",
+    now(), reason, ownerId, cur.run_id, cur.node_id);
+  closeRun(ownerId, cur.run_id, cur.node_id, reason);
+  purge(ownerId, cur.run_id, cur.node_id);
+  throw new WriteApprovalError(409, reason);
+}
+
 /** What was kept only to resume (answers, snapshot) is dropped once the block is settled. */
 function purge(ownerId: string, runId: string, nodeId: string): void {
   q.run("UPDATE workflow_write_approvals SET result_enc = NULL, resume_enc = NULL WHERE owner_id = ? AND run_id = ? AND node_id = ? AND status NOT IN ('pending', 'sending')", ownerId, runId, nodeId);
@@ -117,6 +205,7 @@ function replaceable(ownerId: string, older: Row[]): Row[] {
   return [...out.values()];
 }
 const hashOf = (r: ResolvedRequest) => createHash("sha256").update(JSON.stringify([r.op.method, r.url, r.bodyText ?? null, r.op.credentialId, r.op.headers])).digest("hex");
+const gateHash = (nodeId: string, value: unknown) => createHash("sha256").update(JSON.stringify([GATE_METHOD, nodeId, value ?? null])).digest("hex");
 /** Everything that goes out and is covered by the approval: method, address, headers (values masked), the saved key's name, body. */
 function previewOf(ownerId: string, r: ResolvedRequest): string {
   const heads = Object.entries(r.op.headers ?? {}).slice(0, 20).map(([k, v]) => `${k}: ${String(v).length > 80 ? String(v).slice(0, 80) + "…" : v}`);
@@ -171,9 +260,17 @@ export const writeApprovals = {
   hold(ownerId: string, at: HoldAt, req: ResolvedRequest): WriteApproval {
     return place(ownerId, at, hashOf(req), req.op.method, new URL(req.url).host, previewOf(ownerId, req), seal(JSON.stringify(req)), `Écriture en attente d'approbation : ${req.op.method} ${new URL(req.url).host}`);
   },
+  /** An independently bound native capability: every execution, including manual, requires this exact card. */
+  holdConnectorWrite(ownerId:string,at:HoldAt,pin:ConnectorWritePin):WriteApproval{
+    if(pin.ownerId!==ownerId||pin.draftId!==at.draftId||pin.revision!==at.revision||pin.nodeId!==at.nodeId||pin.runId!==at.runId)throw Error("Périmètre d'écriture invalide.");
+    const exact=(pin.operation==="sheet_append"?"Ajouter des lignes de texte Google Sheets (sans formules)":"Ajouter des libellés Gmail (aucun envoi)")+"\nCompte : "+pin.identity+"\nAgent : "+pin.botId+"\nRévision : "+pin.revision+"\nDonnées externes : vérifie les identifiants avant de valider.\nArguments exacts : "+JSON.stringify(pin.args);
+    const preview=maskSecrets(exact,"•••").text;
+    if(preview!==exact)throw Error("La demande contient des données qui ne peuvent pas être montrées intégralement.");
+    return place(ownerId,at,connectorWriteHash(pin),"CONNECTOR_WRITE",pin.operation==="sheet_append"?"Google Sheets":"Gmail",preview,seal(JSON.stringify(pin)),"Écriture native en attente d'approbation.");
+  },
   /** « Validation humaine » : holds the data that reached the block until the owner validates (the run continues with them) or refuses. */
   holdGate(ownerId: string, at: HoldAt, value: unknown, maskedPreview: string): WriteApproval {
-    const hash = createHash("sha256").update(JSON.stringify([GATE_METHOD, at.nodeId, value ?? null])).digest("hex");
+    const hash = gateHash(at.nodeId, value);
     const shown = maskedPreview.length > 1500 ? maskedPreview.slice(0, 1500) + "…" : maskedPreview;
     return place(ownerId, at, hash, GATE_METHOD, "", maskSecrets(`Validation : ${at.nodeLabel}\nDonnées reçues : ${shown}`, "•••").text, seal(JSON.stringify({ gate: true, value: value ?? null })), `Validation humaine en attente : ${at.nodeLabel.slice(0, 120)}`);
   },
@@ -209,23 +306,49 @@ export const writeApprovals = {
       }
       return writeApprovals.get(ownerId, id)!;
     }
+    requireCurrentApproval(ownerId, cur);
     // Reservation: only one caller can move pending → sending, so a double click or a second tab sends nothing twice.
     if (!Number(q.run("UPDATE workflow_write_approvals SET status = 'sending', decided_at = ? WHERE id = ? AND owner_id = ? AND status = 'pending' AND expires_at > ?", now(), id, ownerId, now()).changes))
       throw new WriteApprovalError(409, "Cette approbation a déjà reçu une réponse ou a expiré.");
     if (gate) {
       // Nothing to send: the run continues with the data that reached the block.
-      const held = JSON.parse(unseal(cur.request_enc) ?? "null") as { gate?: boolean; value?: unknown } | null;
-      const ok = !!held?.gate;
+      let resultEnc: string | null = null;
+      try {
+        const held = JSON.parse(unseal(cur.request_enc) ?? "null") as { gate?: boolean; value?: unknown } | null;
+        if (held?.gate === true && Object.hasOwn(held, "value") && gateHash(cur.node_id, held.value) === cur.action_hash)
+          resultEnc = seal(JSON.stringify({ output: held.value, secrets: [] }));
+      } catch { /* An unreadable or changed request must settle as failed, never remain sending. */ }
+      const ok = resultEnc !== null;
       q.run("UPDATE workflow_write_approvals SET status = ?, outcome = ?, result_enc = ? WHERE id = ? AND owner_id = ?", ok ? "done" : "failed",
-        ok ? "Validée : la suite du workflow continue." : "Échec : données de la validation illisibles.", ok ? seal(JSON.stringify({ output: held!.value ?? null, secrets: [] })) : null, id, ownerId);
+        ok ? "Validée : la suite du workflow continue." : "Échec : données de la validation illisibles ou différentes de la demande approuvée.", resultEnc, id, ownerId);
       audit(ownerId, "approval", `Validation humaine ${ok ? "accordée" : "en échec"} : ${cur.node_label}`);
       if (cur.run_id) await settle(ownerId, cur.run_id, cur.node_id, fetcher);
       return writeApprovals.get(ownerId, id)!;
     }
+    if(cur.method==="CONNECTOR_WRITE"){
+      let status:WriteStatus="failed",resultEnc:string|null=null;
+      try{
+        const pin=JSON.parse(unseal(cur.request_enc)??"null") as ConnectorWritePin;
+        if(!pin||connectorWriteHash(pin)!==cur.action_hash)throw Error("Périmètre invalide.");
+        const {dispatchConnectorWrite}=await import("./workflow-connector-write.js");
+        const result=await dispatchConnectorWrite(ownerId,id,pin);
+        status=result.status;
+        if(status==="done"){
+          if(result.output===undefined){status="uncertain";}
+          else resultEnc=seal(JSON.stringify({output:result.output,secrets:[]}));
+        }
+      }catch{status="uncertain";}
+      const outcome=status==="done"?"Écriture confirmée par le service.":status==="uncertain"?"Résultat non vérifié : ne pas relancer.":"Refusée : contrat, compte ou autorisation indisponible.";
+      q.run("UPDATE workflow_write_approvals SET status=?,outcome=?,result_enc=? WHERE owner_id=? AND id=? AND status='sending'",status,outcome,resultEnc,ownerId,id);
+      audit(ownerId,"approval","Écriture native : "+status);
+      if(cur.run_id)await settle(ownerId,cur.run_id,cur.node_id,fetcher);
+      return writeApprovals.get(ownerId,id)!;
+    }
     let status: WriteStatus = "failed"; let outcome = ""; let resultEnc: string | null = null;
     try {
       const req = JSON.parse(unseal(cur.request_enc) ?? "null") as ResolvedRequest | null;
-      if (!req?.op || !req.url) throw new Error("requête illisible");
+      if (!req?.op || !req.url || req.op.method !== cur.method || hashOf(req) !== cur.action_hash)
+        throw new Error("requête illisible ou différente de la demande approuvée");
       const res = await sendRequest(ownerId, req, AbortSignal.timeout(60_000), fetcher);
       const code = (res.output as { status?: number | null })?.status;
       if (res.uncertain) { status = "uncertain"; outcome = res.failed ?? UNCERTAIN_WRITE; }
@@ -259,9 +382,9 @@ async function settle(ownerId: string, runId: string, nodeId: string, fetcher?: 
     }
     if (!rows.every((r) => r.status === "done")) { settleClosed(ownerId, runId, nodeId); return; }
     if (!snap) { closeRun(ownerId, runId, nodeId, "l'état de l'exécution est introuvable : écriture envoyée, la suite n'a pas été exécutée."); purge(ownerId, runId, nodeId); return; }
-    const parsed = rows.map((r) => JSON.parse(unseal(r.result_enc ?? "") ?? "null") as { output?: unknown; secrets?: string[] } | null);
-    const outputs = parsed.map((p) => (p?.output ?? null) as never);
-    const secrets = parsed.flatMap((p) => p?.secrets ?? []);
+    const parsed = rows.map(recordedOutput);
+    const outputs = parsed.map((p) => p.output as never);
+    const secrets = parsed.flatMap((p) => p.secrets);
     const { resumeAfterApproval } = await import("./workflow-runner.js");
     await resumeAfterApproval(ownerId, runId, nodeId, snap, outputs, secrets, fetcher);
   } catch (e) {
@@ -271,3 +394,6 @@ async function settle(ownerId: string, runId: string, nodeId: string, fetcher?: 
   }
   purge(ownerId, runId, nodeId);
 }
+
+// Import-time recovery on the persisted database. The runner creates its table afterwards on first boot.
+settleOrphans(true);

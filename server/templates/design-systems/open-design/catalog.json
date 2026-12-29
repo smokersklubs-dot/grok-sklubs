@@ -852,6 +852,60 @@
    },
    "design": "# Design System Inspired by Artistic\n\n> Category: Creative & Artistic\n> High-contrast, expressive style with creative typography and bold color choices for visually striking interfaces.\n\n## 1. Visual Theme & Atmosphere\n\nHigh-contrast, expressive style with creative typography and bold color choices for visually striking interfaces.\n\n- **Visual style:** high-contrast, artistic\n- **Color stance:** primary, neutral, success, warning, danger\n- **Design intent:** Keep outputs recognizable to this style family while preserving usability and readability.\n\n## 2. Color\n\n- **Primary:** `#3B82F6` — Token from style foundations.\n- **Secondary:** `#8B5CF6` — Token from style foundations.\n- **Success:** `#16A34A` — Token from style foundations.\n- **Warning:** `#D97706` — Token from style foundations.\n- **Danger:** `#DC2626` — Token from style foundations.\n- **Surface:** `#FFFFFF` — Token from style foundations.\n- **Text:** `#111827` — Token from style foundations.\n- **Neutral:** `#FFFFFF` — Derived from the surface token for official format compatibility.\n\n- Favor Primary (#3B82F6) for CTA emphasis.\n- Use Surface (#FFFFFF) for large backgrounds and cards.\n- Keep body copy on Text (#111827) for legibility.\n\n## 3. Typography\n\n- **Scale:** 12/14/16/18/24/30/36\n- **Families:** primary=Limelight, display=Limelight, mono=JetBrains Mono\n- **Weights:** 100, 200, 300, 400, 500, 600, 700, 800, 900\n- Headings should carry the style personality; body text should optimize scanability and contrast.\n\n## 4. Spacing & Grid\n\n- **Spacing scale:** 4/8/12/16/24/32\n- Keep vertical rhythm consistent across sections and components.\n- Align columns and modules to a predictable grid; avoid ad-hoc offsets.\n\n## 5. Layout & Composition\n\n- Prefer clear content blocks with consistent internal padding.\n- Keep hierarchy obvious: headline → support text → primary action.\n- Use whitespace to separate concerns before adding borders or shadows.\n\n## 6. Components\n\n- Buttons: primary action uses `#3B82F6`; secondary actions stay neutral.\n- Inputs: strong focus-visible states, clear labels, and predictable error messaging.\n- Cards/sections: use consistent radii, spacing, and elevation strategy across the page.\n\n## 7. Motion & Interaction\n\n- Use subtle transitions that emphasize Primary (#3B82F6) as the interaction signal.\n- Default to short, purposeful transitions (150–250ms) with stable easing.\n- Ensure hover, focus-visible, active, disabled, and loading states are explicit.\n\n## 8. Voice & Brand\n\n- Tone should reflect the visual style: concise, confident, and product-specific.\n- Keep microcopy action-oriented and avoid generic filler language.\n- Preserve the style identity in headlines while keeping UI labels literal and clear.\n\n## 9. Anti-patterns\n\n- Do not introduce off-palette colors when an existing token can solve the problem.\n- Do not flatten hierarchy by using the same type size/weight for all text.\n- Do not add decorative effects that reduce readability or accessibility.\n- Do not mix unrelated visual metaphors in the same interface.\n",
    "source": "design-systems/artistic/DESIGN.md, tokens.css"
+  },
+  {
+   "id": "agentic",
+   "name": "Task Console",
+   "category": "Productivity / Interface",
+   "description": "Dark navy workspace with blue accents for task cards, progress, and explicit actions.",
+   "tokens": {
+    "bg": "#0b1020",
+    "surface": "#131b2f",
+    "fg": "#f8fafc",
+    "accent": "#60a5fa",
+    "muted": "#8ea0b8",
+    "fontDisplay": "Inter, system-ui, sans-serif",
+    "fontBody": "Inter, system-ui, sans-serif"
+   },
+   "design": "# Task Console\n\nDark navy workspace with blue accents for task cards, progress, and explicit actions.\n\nGroup task summaries under a clear heading, keep action labels literal, and reserve the blue accent for active controls. Pair compact cards with generous spacing.\n\nOriginal Ollobu guidance; only the seven palette/font-family scalars were adapted from the pinned Open Design fixture. No upstream markup, image or font file included.",
+   "source": "design-systems/agentic/tokens.css (scalar adaptation, original guidance)",
+   "commit": "84b2d940fc30b01360c2adf65c799c6c674f4d32"
+  },
+  {
+   "id": "application",
+   "name": "Product Workspace",
+   "category": "Professional / Interface",
+   "description": "Neutral light product interface with restrained blue actions and a clean visual hierarchy.",
+   "tokens": {
+    "bg": "#f6f7f9",
+    "surface": "#ffffff",
+    "fg": "#172033",
+    "accent": "#2563eb",
+    "muted": "#6b7689",
+    "fontDisplay": "Inter, system-ui, sans-serif",
+    "fontBody": "Inter, system-ui, sans-serif"
+   },
+   "design": "# Product Workspace\n\nNeutral light product interface with restrained blue actions and a clean visual hierarchy.\n\nUse a calm background for navigation and white panels for content. Organize settings with related labels and clear actions.\n\nOriginal Ollobu guidance; only the seven palette/font-family scalars were adapted from the pinned Open Design fixture. No upstream markup, image or font file included.",
+   "source": "design-systems/application/tokens.css (scalar adaptation, original guidance)",
+   "commit": "84b2d940fc30b01360c2adf65c799c6c674f4d32"
+  },
+  {
+   "id": "urdu",
+   "name": "Green Heritage Editorial",
+   "category": "Editorial / Publication",
+   "description": "Soft green editorial palette with serif headings and understated green accents.",
+   "tokens": {
+    "bg": "#f3faf4",
+    "surface": "#ffffff",
+    "fg": "#15261a",
+    "accent": "#1f8f46",
+    "muted": "#6b7d70",
+    "fontDisplay": "Georgia, Times New Roman, serif",
+    "fontBody": "Inter, system-ui, sans-serif"
+   },
+   "design": "# Green Heritage Editorial\n\nSoft green editorial palette with serif headings and understated green accents.\n\nUse an airy composition, dark readable body text, and green emphasis in headings or dividers. This palette does not include script fonts, cultural patterns, or a right-to-left layout contract.\n\nOriginal Ollobu guidance; only the seven palette/font-family scalars were adapted from the pinned Open Design fixture. No upstream markup, image or font file included.",
+   "source": "design-systems/urdu/tokens.css (scalar adaptation, original guidance)",
+   "commit": "84b2d940fc30b01360c2adf65c799c6c674f4d32"
   }
  ]
 }

@@ -1,5 +1,5 @@
 /**
- * L154 « choix du micro et reconnexion » (Sklubot's own code). The microphone chosen for calls is remembered in this
+ * L154 « choix du micro et reconnexion » (Ollobu's own code). The microphone chosen for calls is remembered in this
  * browser (a per-viewer convenience: localStorage, wrapped, may be empty); it is asked as an `ideal` deviceId so an
  * unplugged microphone falls back to the default one instead of failing (MediaTrackConstraints, Media Capture and
  * Streams spec). When the microphone in use stops during a call (unplugged headset, Bluetooth gone: the track's

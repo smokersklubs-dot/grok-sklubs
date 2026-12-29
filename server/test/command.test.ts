@@ -22,7 +22,7 @@ for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE",
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
-const { bots, rows, approvals } = await import("../src/store.js");
+const { bots, rows, approvals, newId } = await import("../src/store.js");
 const { setLive, clearLive } = await import("../src/bus.js");
 const { resetCommandCache } = await import("../src/command.js");
 const { commandStateOf } = await import("../src/commandtypes.js");
@@ -57,6 +57,20 @@ const ins = (sql: string, ...p: (string | number | null)[]) => q.run(sql, ...p);
 let userA = "", userV = "";
 const id: Record<string, string> = {};
 const t = Date.now();
+
+// Match production waitForApproval: the rendered card and its durable approval
+// must agree on bot, generation, owner and the actual stored row sequence.
+// A duplicate pending-looking historical card for the same approval is stale.
+function pendingApprovalWithStaleCopy(bot: NonNullable<ReturnType<typeof bots.byId>>, tool: string, title: string) {
+  const approvalId = newId("apr");
+  const body = { kind: "card", card: { type: "approval", approvalId, title, detail: "", tool, source: "", status: "pending" } } as const;
+  const cardRow = rows.append(bot, body);
+  const approval = approvals.create(bot.id, bot.userId, bot.generation, cardRow.seq, tool, approvalId);
+  const stale = rows.append(bot, body);
+  assert.equal(approval.seq, cardRow.seq);
+  assert.notEqual(stale.seq, approval.seq, "pending-looking duplicate is not an authoritative decision row");
+  return approval;
+}
 
 test("setup: A with three bots and a group chat, a stranger B, V a viewer of A's workspace where Ada is shared", async () => {
   userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test" })).json.user.id;
@@ -96,8 +110,7 @@ test("A's cards: mission, last result, waiting cards, incidents, consumption, co
   ins("INSERT INTO bg_tasks (id, bot_id, title, goal, state, result, generation, created_at, updated_at) VALUES ('bg1', ?, 'Compare prices', 'x', 'done', 'B is 12 % cheaper', ?, ?, ?)", ada.id, ada.generation, t - 120_000, t - 30_000);
   ins("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd) VALUES (?, ?, ?, 'x:y', 1000, 500, 0, 0.42)", userA, ada.id, t - 1000);
   // Bea: an approval waiting for A, and a task of the list under way.
-  const appr = approvals.create(bea.id, userA, bea.generation, 0, "mail_send");
-  rows.append(bea, { kind: "card", card: { type: "approval", approvalId: appr.id, title: "Send the invoice", detail: "", tool: "mail_send", source: "", status: "pending" } });
+  const appr = pendingApprovalWithStaleCopy(bea, "mail_send", "Send the invoice");
   ins("INSERT INTO tasks (id, bot_id, title, state, created_at, updated_at) VALUES ('tk1', ?, 'Weekly report', 'working', ?, ?)", bea.id, t, t);
   // Cid: an incident waiting for A, another one handled automatically.
   ins("INSERT INTO bot_failures (id, user_id, bot_id, class, detail, status, first_at, last_at) VALUES ('f1', ?, ?, 'tool_error', 'x', 'waiting', ?, ?)", userA, cid.id, t, t);
@@ -118,7 +131,7 @@ test("A's cards: mission, last result, waiting cards, incidents, consumption, co
   // The model it thinks with, for the constellation's provider mark: its own ref, else the server default.
   assert.ok(a.model && typeof a.model.ref === "string" && a.model.local === false, JSON.stringify(a.model));
   assert.equal(b.state, "waiting");
-  assert.equal(b.awaiting, 1);
+  assert.equal(b.awaiting, 1, "only the authoritative approval row counts, not its stale duplicate");
   assert.equal(b.mission?.kind, "task");
   assert.equal(c.state, "error");
   assert.equal(c.incidents, 2);
@@ -216,14 +229,13 @@ test("a stranger sees none of A's bots; a viewer sees the shared bot without cos
   assert.equal(v.v.kpis.usage.usd, 0, "V's own consumption, not A's");
   // A viewer answers no approval: Ada's waits only for A.
   const adaRec = bots.byId(id.ada)!;
-  const appr = approvals.create(adaRec.id, userA, adaRec.generation, 0, "x");
-  rows.append(adaRec, { kind: "card", card: { type: "approval", approvalId: appr.id, title: "Ada approval", detail: "", tool: "x", source: "", status: "pending" } });
+  const appr = pendingApprovalWithStaleCopy(adaRec, "x", "Ada approval");
   assert.equal(card((await view("v")).v, id.ada).awaiting, 0);
-  assert.equal(card((await view("a")).v, id.ada).awaiting, 1);
+  assert.equal(card((await view("a")).v, id.ada).awaiting, 1, "owner sees only the authoritative row");
   // An admin with « owner or admins » approvals answers it: it counts for them.
   q.run("UPDATE workspace_members SET role = 'admin' WHERE user_id = ?", userV);
   q.run("UPDATE bot_shares SET approvals = 'owner_or_admins' WHERE bot_id = ?", id.ada);
-  assert.equal(card((await view("v")).v, id.ada).awaiting, 1);
+  assert.equal(card((await view("v")).v, id.ada).awaiting, 1, "authorized admin sees only the authoritative row");
   q.run("UPDATE workspace_members SET role = 'viewer' WHERE user_id = ?", userV);
   q.run("UPDATE bot_shares SET approvals = 'owner' WHERE bot_id = ?", id.ada);
   approvals.resolve(appr.id, "denied");

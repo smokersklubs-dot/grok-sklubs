@@ -2,7 +2,8 @@ import { boundedResponseText, httpStructuredResult, ConnectorOutcomeUnknown, typ
 import { httpReadSchema } from "./universal-read-binding.js";
 import { expandReadPath } from "./universal-http-path.js";
 import { schemaFingerprint } from "./universal-capabilities.js";
-import { unseal } from "./auth.js"; import { noteHost } from "./netjournal.js"; import { netGate } from "./netpolicy.js";
+import { seal,unseal } from "./auth.js";
+import { WORDPRESS_READ_PRESET,isWordpressSecret,wordpressPreset,wordpressConnectorValid,wordpressCredential,wordpressReadPath,wordpressReadResult } from "./wordpress-read-preset.js"; import { noteHost } from "./netjournal.js"; import { netGate } from "./netpolicy.js";
 import { emit } from "./bus.js";
 import { q } from "./db.js";
 import type { ToolSpec } from "./llm/types.js";
@@ -47,7 +48,12 @@ export const apiConnectors = {
     return apiConnectors.owned(userId, id)!;
   },
   activate: (id: string) => q.run("UPDATE api_connectors SET status = 'active' WHERE id = ?", id),
-  remove: (userId: string, id: string) => q.run("DELETE FROM api_connectors WHERE id = ? AND user_id = ?", id, userId),
+  remove(userId: string, id: string) {
+    const conn=apiConnectors.owned(userId,id);
+    if(!conn||!isWordpressSecret(conn.secret))return q.run("DELETE FROM api_connectors WHERE id = ? AND user_id = ?",id,userId);
+    // The preset creates one dedicated secret per connection; do not retain it after removal.
+    return q.tx(()=>{const item=vault.byName(userId,conn.secret);if(item)vault.remove(item.id);return q.run("DELETE FROM api_connectors WHERE id = ? AND user_id = ?",id,userId);});
+  },
 };
 
 /** A base address as accepted for a connector: https (http only for local tests), no credentials, no query. */
@@ -115,6 +121,9 @@ async function callApi(c: ToolContext, a: Record<string, any>, method: string): 
     try{if(expandReadPath(template,a.path_params??{})!==a.path)return fail;}catch{return fail;}
   }
   if (!conn) return { content: `No approved API connector is called "${a.connector}". Approved: ${apiConnectors.active(c.user.id).map((x) => x.name).join(", ") || "none"}. Propose one with api_connector_propose.`, isError: true };
+  const wordpress=isWordpressSecret(conn.secret);
+  const wpUrl=wordpress?wordpressReadPath(conn,method,a):null;
+  if(wordpress&&!wpUrl)return {content:"WordPress read-only operation not allowed.",isError:true};
   const path = String(a.path ?? "");
   if (!path.startsWith("/") || path.includes("..") || /^\/\//.test(path)) return { content: "Give a path starting with / (relative to the connector's base address).", isError: true };
   const ep = matchEndpoint(conn, method, path);
@@ -123,11 +132,13 @@ async function callApi(c: ToolContext, a: Record<string, any>, method: string): 
   const value = item?.kind === "secret" && item.passwordEnc ? unseal(item.passwordEnc) : null;
   if (!item || !value) return { content: `The secret "${conn.secret}" of this connector is missing from the vault. Ask the user to save it (Settings → Vault).`, isError: true };
   if (!item.hosts.some((h) => conn.host === h || conn.host.endsWith(`.${h}`))) return { content: `The secret "${conn.secret}" is not bound to ${conn.host}: it was not sent.`, isError: true };
-  const url = new URL(conn.baseUrl + path);
+  const url = wpUrl??new URL(conn.baseUrl + path);
   if (url.hostname.toLowerCase() !== conn.host) return { content: "That path leaves the connector's host. Nothing was sent.", isError: true };
   if (a.query && typeof a.query === "object") for (const [k, v] of Object.entries(a.query as Record<string, unknown>)) if (v !== undefined && v !== null) url.searchParams.set(k, String(v).slice(0, 500));
   const headers = new Headers({ accept: "application/json, text/plain;q=0.9, */*;q=0.5" });
-  headers.set(item.header || "Authorization", `${item.prefix}${value}`);
+  const wpCredential=wordpress?wordpressCredential(value):null;
+  if(wordpress&&(!wpCredential||item.header!=="Authorization"||item.prefix!=="Basic "||item.hosts.length!==1||item.hosts[0]!==conn.host))return {content:"WordPress credential is missing or changed. Nothing was sent.",isError:true};
+  headers.set(item.header || "Authorization", wordpress?`Basic ${Buffer.from(wpCredential!).toString("base64")}`:`${item.prefix}${value}`);
   const body = method !== "GET" && a.body !== undefined ? (typeof a.body === "string" ? a.body : JSON.stringify(a.body)) : undefined;
   if (body && body.length > 1_000_000) return { content: "That body is too large (1 MB at most).", isError: true };
   if (body) headers.set("content-type", /^\s*[[{]/.test(body) ? "application/json" : "text/plain");
@@ -159,6 +170,11 @@ async function callApi(c: ToolContext, a: Record<string, any>, method: string): 
     if(method!=="GET")throw new ConnectorOutcomeUnknown("API response body was interrupted after a write.",err);
     throw err;
   }
+  if(wordpress){
+    const fresh=apiConnectors.owned(c.user.id,conn.id),secret=vault.byName(c.user.id,conn.secret);
+    if(c.signal.aborted||!fresh||fresh.status!=="active"||fresh.baseUrl!==conn.baseUrl||fresh.secret!==conn.secret||!wordpressConnectorValid(fresh)||secret?.id!==item.id||secret.passwordEnc!==item.passwordEnc||secret.header!==item.header||secret.prefix!==item.prefix||JSON.stringify(secret.hosts)!==JSON.stringify(item.hosts)||netGate(c.bot,conn.host,"api_connector"))return {content:"WordPress connection changed during the read. No result was returned.",isError:true};
+    return wordpressReadResult(text,type,res.status,truncated,path,url,v=>scrubSecret(scrubSecret(scrubSecret(v,wpCredential!),wpCredential!.split(":")[1]!),wpCredential!.split(":")[0]!));
+  }
   const where=res.headers.get("location");
   const structured=value.length>=4?httpStructuredResult(text,type,res.status,truncated,v=>scrubSecret(v,value)):undefined;
   return {content:scrubSecret(`Status ${res.status}${where?` (redirect to ${where}, not followed)`:""}\n\n${clip(text,40000)}${truncated?"\n…[response truncated]":""}`,value),
@@ -176,13 +192,16 @@ export const apiTools: BuiltinTool[] = [
         header: str("The header the token goes in (default Authorization)"), prefix: str("Text before the token in that header (default \"Bearer \" for Authorization)"),
         endpoints: { type: "array", description: "The endpoints you need: [{\"method\": \"GET\", \"path\": \"/contacts/{id}\", \"description\": \"…\"}]", items: { type: "object", properties: { method: { type: "string" }, path: { type: "string" }, description: { type: "string" } } } },
         openapi: str("Optional: a small OpenAPI document (JSON) whose paths list the endpoints"),
-        preset: { type: "string", enum: API_PRESETS.map((p) => p.id), description: "Optional: a ready official API (x, instagram, trello): fills the address, header and endpoints from the vendor's documentation; the user types their own token on the card" },
+        preset: { type: "string", enum: [...API_PRESETS.map((p) => p.id),WORDPRESS_READ_PRESET], description: "Optional official API preset. For wordpress-read, give the HTTPS site root as base_url (no API path), and the owner enters username:application password on the approval card. Only published posts are read. Never ask for a password in chat." },
         reason: str("Why, in one sentence"),
       }, ["name"]),
     },
     activity: "waiting", label: "Proposing an API connector", group: "apps", audited: true, detail: (a) => clip(String(a.name ?? ""), 40),
     run: async (raw, c) => {
-      const pr = presetOf(raw.preset); // L175 (apipresets.ts): the vendor's documented address, header and endpoints
+      const wp=String(raw.preset??"").trim().toLowerCase()===WORDPRESS_READ_PRESET;
+      const pr = wp?wordpressPreset(raw.base_url):presetOf(raw.preset);
+      if(wp&&!pr)return {content:"WordPress requires the exact public HTTPS site root without credentials or query.",isError:true};
+      if(!wp&&isWordpressSecret(raw.secret))return {content:"This reserved credential belongs to a WordPress read-only connector.",isError:true}; // L175 (apipresets.ts): the vendor's documented address, header and endpoints
       const a = pr ? { ...raw, name: String(raw.name ?? "").trim() || pr.name, base_url: pr.baseUrl, secret: pr.secret, header: pr.header, prefix: pr.prefix, endpoints: pr.endpoints, openapi: undefined } : raw;
       const name = clip(String(a.name ?? "").trim(), 60);
       const base = cleanBase(String(a.base_url ?? ""));
@@ -245,6 +264,13 @@ export const pendingHeaders = new Map<string, { header: string; prefix: string }
  * here). The bot is told it can use it.
  */
 export function approveConnector(userId: string, conn: ApiConnector, sealed: string | null): { ok: true } | { ok: false; error: string } {
+  if(isWordpressSecret(conn.secret)){
+    const owned=apiConnectors.owned(userId,conn.id);
+    if(!owned||owned.status!=="pending"||!wordpressConnectorValid(owned)||owned.secret!==conn.secret)return {ok:false,error:"WordPress connection is unavailable."};
+    const canonical=sealed?wordpressCredential(unseal(sealed)):null;
+    if(!canonical||vault.byName(userId,owned.secret))return {ok:false,error:"Enter your WordPress username and application password separated by a colon."};
+    q.tx(()=>{vault.create(userId,{kind:"secret",name:owned.secret,site:"",username:"",passwordEnc:seal(canonical),note:`WordPress read-only ${owned.name}`,hosts:[owned.host],header:"Authorization",prefix:"Basic "});apiConnectors.activate(owned.id);});pendingHeaders.delete(owned.id);audit(userId,"apps",`WordPress read-only connector approved: ${owned.name} (${owned.host})`);emit(userId,{type:"apiConnectors"});emit(userId,{type:"vault"});return {ok:true};
+  }
   const existing = vault.byName(userId, conn.secret);
   const h = pendingHeaders.get(conn.id) ?? { header: existing?.header || "Authorization", prefix: existing?.prefix ?? "Bearer " };
   if (existing && existing.kind !== "secret") return { ok: false, error: "A vault item with that name is not a secret." };

@@ -2,49 +2,27 @@
  * The inbox's shared poll and its small entry-screen pieces (the sidebar row, the phone chat-header button): apart
  * from InboxView.tsx so the entry does not pull the whole « À valider » list (and its cards) into the first load.
  */
-import { useCallback, useEffect, useState } from "react";
-import { api, errText } from "../api";
+import { useCallback, useSyncExternalStore } from "react";
+import { inboxSnapshot, refreshInbox, subscribeInbox } from "../lib/inboxAccount";
+export type { InboxEntry } from "../lib/inboxAccount";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Card } from "../types";
 import { Icon } from "./Icon";
 
-export interface InboxEntry { botId: string; botName: string; seq: number; thread: number; createdAt: number; card: Card; kind: "approval" | "question" | "other" }
-type Item = InboxEntry;
-type Tab = "all" | "approval" | "question" | "other";
-
-/**
- * One poll for every place that shows the list or its count (sidebar row, chat header on a phone, the list itself):
- * every 20 s, when the window comes back, and after each answer.
- */
-let shared: { items: Item[] | null; error: string | null } = { items: null, error: null };
-const listeners = new Set<() => void>();
-let timer: number | null = null;
-async function refresh() {
-  try { shared = { items: (await api<{ items: Item[] }>("GET", "/inbox")).items, error: null }; } catch (e) { shared = { ...shared, error: errText(e) }; }
-  for (const l of listeners) l();
-}
-const onFocus = () => void refresh();
-function subscribe(l: () => void) {
-  listeners.add(l);
-  if (listeners.size === 1) { void refresh(); timer = window.setInterval(() => void refresh(), 20_000); window.addEventListener("focus", onFocus); }
-  return () => {
-    listeners.delete(l);
-    if (!listeners.size) { if (timer !== null) window.clearInterval(timer); timer = null; window.removeEventListener("focus", onFocus); }
-  };
-}
-
-/** The inbox's items, shared by every component that shows them. */
+/** One account-bound poll shared by the entry controls and full inbox. */
 export function useInbox() {
-  const [, setTick] = useState(0);
-  useEffect(() => subscribe(() => setTick((n) => n + 1)), []);
-  const load = useCallback(() => refresh(), []);
-  return { items: shared.items, error: shared.error, load };
+  const accountId = useStore(s => s.user?.id ?? null);
+  const read = useCallback(() => inboxSnapshot(accountId), [accountId]);
+  const snapshot = useSyncExternalStore(subscribeInbox, read, read);
+  const load = useCallback(() => refreshInbox(accountId), [accountId]);
+  return { ...snapshot, load, accountId };
 }
 
 export function inboxTitle(card: Card): string {
   if (card.type === "approval" || card.type === "question") return card.type === "approval" ? card.title : card.question;
   if (card.type === "task") return card.approval?.title ?? card.question ?? card.title;
+  if (card.type === "goal") return card.objective;
   if ("title" in card && typeof card.title === "string") return card.title;
   if ("name" in card && typeof card.name === "string") return card.name;
   if ("detail" in card && typeof card.detail === "string") return card.detail;

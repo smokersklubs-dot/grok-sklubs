@@ -10,11 +10,13 @@ import { gt } from "./guardtext.js";
 import { forgetPagesFor } from "./navigation.js";
 import { rowThread } from "./lanes.js";
 import type { PausedTurn, Turn } from "./loop.js";
+import { pausedRoutineRun, parkedRoutineResume } from "./routine-approval-state.js";
+import { emit } from "../bus.js";
 import type { Trigger } from "./turn-request.js";
 
 /**
  * L18 — after a restart, a turn that was in the middle of an action with no reservation of its own is not replayed
- * blindly. Actions that reach outside Sklubot through an app already get a reservation (executions.ts: cut off, they
+ * blindly. Actions that reach outside Ollobu through an app already get a reservation (executions.ts: cut off, they
  * become "uncertain" with a card and are never replayed). What had no such protection: acting on a screen (a click that
  * buys or publishes, typing into a form, a key press, a browser dialog), a command, a message sent to another bot or a
  * group. Once a turn starts one of those, a marker is on disk until the bot's next turn starts (the action may have gone
@@ -88,7 +90,8 @@ export function holdAfterRestart(bot: BotRecord | null | undefined, botId: strin
   rows.append(bot, { kind: "notice", tone: "warn", text, action: { kind: "continue", status: "pending", reason: "restart" } }, m.thread);
   let trigger: Trigger | null = null;
   try { trigger = row ? (JSON.parse(row.trigger) as Trigger) : null; } catch { trigger = null; }
-  if (trigger?.kind === "routine" && trigger.runId) runs.finish(trigger.runId, "error", gt(loc, "Interrupted by a server restart during “{action}”: not replayed.", { action: m.label }), undefined, { leftToOwner: true });
+  const interrupted=trigger?.kind === "routine"?trigger.runId:trigger?parkedRoutineResume(bot,trigger)?.runId:undefined;
+  if (interrupted) runs.finish(interrupted, "error", gt(loc, "Interrupted by a server restart during “{action}”: not replayed.", { action: m.label }), undefined, { leftToOwner: true });
   pushLater(bot.userId, { kind: "needs", title: bot.name, body: text, botId: bot.id });
   audit(bot.userId, "system", `${bot.name}: cut off by a restart during ${m.tool} (${m.label}) — not replayed, waiting for the owner`, bot.id);
   activeTurns.end(botId);
@@ -146,7 +149,9 @@ function settleCutLane(k: string, left: QueuedWork[], store: StoreBatch) {
   });
   // Already written when the stop came between the results and the end of the batch.
   if (st.generation === bot.generation && history.load(id, st.generation, thread).at(-1)?.role === "assistant") store(bot, st, [...st.results, ...results]);
+  const interruptedRoutine=pausedRoutineRun(bot,st);
   paused.clear(lane);
+  if(interruptedRoutine){runs.finish(interruptedRoutine,"error",gt(loc,"Interrupted by a server restart during “{action}”: not replayed.",{action:ran??"approval"}),undefined,{onlyRunning:true,leftToOwner:true});emit(bot.userId,{type:"routines",botId:bot.id});}
   if (row) { botQueue.done(row.id); left.splice(left.indexOf(row), 1); }
   if (answered.consumedAt) noteUnknown(bot, answered);
   holdAfterRestart(bot, lane, row, cut);

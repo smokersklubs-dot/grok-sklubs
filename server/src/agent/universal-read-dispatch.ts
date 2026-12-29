@@ -1,3 +1,4 @@
+import { appsAllowed } from "./permission-presets.js";
 import { randomUUID } from "node:crypto";
 import { bots } from "../store.js";
 import { universalCapabilitySources } from "../universal-capability-source.js";
@@ -12,7 +13,7 @@ export async function dispatchUniversalRead(turn:Turn,id:string,hash:string,args
  const reject=()=>({attempted:false,output:{content:"Universal read unavailable, changed, or requires separate authorization. Nothing was dispatched.",isError:true} satisfies ToolOutput});
  const prepare=()=>{
   const current=bots.owned(turn.user.id,turn.bot.id);
-  if(turn.signal.aborted||!current||current.generation!==turn.generation||current.disabledTools.includes("apps"))throw Error("Turn unavailable.");
+  if(turn.signal.aborted||!current||current.generation!==turn.generation||!appsAllowed(current))throw Error("Turn unavailable.");
   return bindUniversalRead(universalCapabilitySources(turn.user.id,turn.bot.id),id,hash,args,turn);
  };
  let binding;

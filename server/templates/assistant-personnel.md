@@ -7,7 +7,7 @@ icon: sun
 category: personal
 tags: ["organisation", "rappels", "agenda", "quotidien"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Assistante personnelle

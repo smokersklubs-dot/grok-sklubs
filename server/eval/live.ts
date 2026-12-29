@@ -1,7 +1,7 @@
 /**
  * I01 — Intelligence Evaluation Center, live suite.
  *
- * Runs end-to-end scenarios against a REAL running Sklubot bot through its official Bot API (docs/API-BOT.md):
+ * Runs end-to-end scenarios against a REAL running Ollobu bot through its official Bot API (docs/API-BOT.md):
  * POST /v1/bot/messages, then GET /v1/bot/messages/:seq/wait. Nothing is simulated: without SKLUBOT_EVAL_URL and
  * SKLUBOT_EVAL_KEY the suite is reported as « non mesuré » and no number is invented.
  *

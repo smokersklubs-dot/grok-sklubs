@@ -333,7 +333,7 @@ test("home exit through the Relais: asked by net.fetch, network policy on top, n
   relay.close();
   await until(async () => !(await call("GET", `/bots/${bot.id}/egress`)).json.egress.devices[0]?.online, "relay offline");
   const t = await call("POST", `/bots/${bot.id}/egress/test`);
-  assert.equal(t.json.test.error, "Le Relais de ton ordinateur n'est pas connecté : ouvre Sklubot dessus (l'ordinateur doit rester allumé).");
+  assert.equal(t.json.test.error, "Le Relais de ton ordinateur n'est pas connecté : ouvre Ollobu dessus (l'ordinateur doit rester allumé).");
 });
 
 test("home exit through Tailscale: only when the operator set TAILSCALE_PROXY; goes through its SOCKS5 server; not signed without the opt-in", async () => {

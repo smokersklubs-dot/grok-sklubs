@@ -3,7 +3,7 @@ name: Goût des pages (anti-slop visuel)
 description: Construire, refaire ou relire une page de site pour qu'elle ait l'air faite par une vraie équipe et pas par une IA - le type d'entreprise décide de tout, une section par écran, bords égaux, vraies photos, mouvement discret, une liste de contrôle à passer dans le navigateur avant de livrer.
 ---
 
-> Adaptée de « tasteskill » (© 2026 Leonxlnx, MIT). Modifiée pour Sklubot (07/12/2026) : seules les règles sont gardées, condensées et traduites ; les scripts, gabarits et le vérificateur du kit ne sont pas inclus, les contrôles se font avec tes propres outils de navigateur.
+> Adaptée de « tasteskill » (© 2026 Leonxlnx, MIT). Modifiée pour Ollobu (07/12/2026) : seules les règles sont gardées, condensées et traduites ; les scripts, gabarits et le vérificateur du kit ne sont pas inclus, les contrôles se font avec tes propres outils de navigateur.
 
 # Goût des pages
 

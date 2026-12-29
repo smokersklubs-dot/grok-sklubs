@@ -246,5 +246,5 @@ test("memory and connector heuristics", () => {
   assert.equal(looksReadOnly("list_issues"), true);
   assert.equal(looksReadOnly("createIssue"), false);
   assert.equal(looksReadOnly("getIssue"), true);
-  assert.equal(looksReadOnly("delete_file", true), true);
+  assert.equal(looksReadOnly("delete_file", true), false, "a provider hint cannot turn deletion into a read");
 });

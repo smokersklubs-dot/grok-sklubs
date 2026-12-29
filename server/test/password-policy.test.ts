@@ -24,6 +24,7 @@ test("password policy: 12 characters at least, no common password, no e-mail or 
   assert.match(passwordProblem("aaaaaaaaaaaa") ?? "", /too common/);
   assert.match(passwordProblem("bernard-soleil-42", "bernard@example.fr") ?? "", /must not contain/);
   assert.match(passwordProblem("sklubot-soleil-42") ?? "", /must not contain/);
+  assert.match(passwordProblem("Ollobu-soleil-42") ?? "", /must not contain/);
   assert.equal(passwordProblem("soleil-levant-42", "bernard@example.fr"), null);
   assert.equal(passwordProblem("correct horse battery staple"), null);
 });

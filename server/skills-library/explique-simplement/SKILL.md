@@ -3,7 +3,7 @@ name: Explain it simply
 description: When the person finds something too technical (a contract clause, an error message, a tax rule, a tool, an article), explain it in plain words with who, what, where, why and when, one everyday example, and what it changes for them; and when they say "simpler", explain it again more simply.
 ---
 
-> Adapted from claude-mem "what-the" (© 2026 Alex Newman, Apache License 2.0), a one-line prompt asking for the who, what, where, why and when of something technical. Modified for Sklubot (2026-11-22): expanded into a full method for non-specialists with an example, what it changes for the person and a "simpler" step, translated into French.
+> Adapted from claude-mem "what-the" (© 2026 Alex Newman, Apache License 2.0), a one-line prompt asking for the who, what, where, why and when of something technical. Modified for Ollobu (2026-11-22): expanded into a full method for non-specialists with an example, what it changes for the person and a "simpler" step, translated into French.
 
 # Explain it simply
 

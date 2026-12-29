@@ -93,11 +93,18 @@
 .cst-sprite-host *, .cst-sprite-host *::before, .cst-sprite-host *::after { animation: none !important; transition: none !important; }
 
 @media (max-width: 720px) {
+  /* At phone widths the wrapped filters and command header can consume most of the viewport.
+     Fit the stage in the remaining space; if it is even shorter, let the view scroll instead of
+     clipping the zoom and legend under the outer command page's overflow:hidden. */
+  .cst { overflow-y: auto; }
+  .cst-stage { min-height: 200px; }
   .cst-bar { padding: 8px 12px; }
   .cst-search { flex: 1 1 0; min-width: 0; order: 1; }
   .cst-list-btn { margin-inline-start: 0; order: 2; }
   .cst-chips { order: 3; flex: 1 1 100%; }
-  .cst-legend { inset-inline-start: 10px; bottom: 10px; }
+  .cst-legend { inset-inline-start: 10px; bottom: 10px; max-height: calc(100% - 20px); display: flex; flex-direction: column; }
+  .cst-legend-btn { flex: none; }
+  .cst-legend-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .cst-zoom { inset-inline-end: 10px; bottom: 10px; }
   .cst-row { gap: 10px; padding: 8px; }
 }

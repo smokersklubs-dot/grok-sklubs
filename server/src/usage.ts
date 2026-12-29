@@ -79,7 +79,7 @@ interface BuiltinPrice {
  *  - Anthropic — https://platform.claude.com/docs/en/about-claude/pricing ("Model pricing" table: base input, cache
  *    hits and refreshes, output). Claude Opus 5.6 and Sonnet 5.6 (2026-12-21) carry the 5.5 prices; Claude Haiku 5.5
  *    has a second tier for prompts over 100,000 tokens (same table).
- *    Not modelled: cache writes (1.25x / 2x input), batch, fast mode, US-only inference (1.1x) — Sklubot uses none of them.
+ *    Not modelled: cache writes (1.25x / 2x input), batch, fast mode, US-only inference (1.1x) — Ollobu uses none of them.
  *  - xAI — https://docs.x.ai/docs/models (grok-4.7 and grok-4.6: input $2.00, cached input $0.50, output $6.00;
  *    grok-4.5: $2.00 / $0.30 / $6.00; grok-4.3 and the grok-4.20-0309 variants: $1.25 / $0.20 / $2.50; prompts of
  *    200k tokens or more: double for all tokens of the request). Region us-east-1/us-west-2; us-central-1 is listed
@@ -127,7 +127,7 @@ export const PRICE_SOURCES = {
   anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
   xai: "https://docs.x.ai/docs/models",
   openai: "https://developers.openai.com/api/docs/pricing",
-  meta: "https://dev.meta.ai/docs/coding-agents",
+  meta: "https://dev.meta.ai/docs/pricing-rate-limits",
   checkedOn: "2026-12-28",
 } as const;
 /**

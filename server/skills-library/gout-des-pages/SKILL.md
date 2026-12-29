@@ -3,7 +3,7 @@ name: Page taste (visual anti-slop)
 description: Build, redo or review a website page so it looks made by a real team and not by an AI - the kind of business decides everything, one section per screen, equal edges, real photographs, quiet motion, and a checklist to run in the browser before delivering.
 ---
 
-> Adapted from "tasteskill" (© 2026 Leonxlnx, MIT). Modified for Sklubot (2026-12-07): only the rules are kept, condensed and translated; the kit's scripts, templates and checker are not bundled, checks are done with your own browser tools.
+> Adapted from "tasteskill" (© 2026 Leonxlnx, MIT). Modified for Ollobu (2026-12-07): only the rules are kept, condensed and translated; the kit's scripts, templates and checker are not bundled, checks are done with your own browser tools.
 
 # Page taste
 

@@ -42,7 +42,7 @@ export function DoctorSection() {
   const problems = report?.findings.filter((f) => f.severity !== "ok").length ?? 0;
   const copy = async () => {
     if (!report) return;
-    try { await navigator.clipboard.writeText(pasteText(report.findings, { app: report.build ? `Sklubot ${report.build.version} ${short(report.build.commit)}`.trim() : "Sklubot", node: report.node ?? undefined, words: label })); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setError(t("msg.copyFailed")); }
+    try { await navigator.clipboard.writeText(pasteText(report.findings, { app: report.build ? `Ollobu ${report.build.version} ${short(report.build.commit)}`.trim() : "Ollobu", node: report.node ?? undefined, words: label })); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setError(t("msg.copyFailed")); }
   };
   return (
     <div className="doctor">

@@ -3,7 +3,26 @@
 let state = null;
 let pairTimer = null;
 
+// A missing or stalled native bridge must never leave the user staring at an empty window.
+function withDeadline(work, ms = 10000) {
+  let timer;
+  return Promise.race([Promise.resolve().then(work), new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Relay initialization timed out')), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+function showStartupError() {
+  show($('v-loading'), false);
+  show($('v-error'), true);
+  show($('v-setup'), false);
+  show($('v-pairing'), false);
+  show($('v-main'), false);
+}
+
+
 function render(s) {
+  if (!s || !['setup', 'pairing', 'main'].includes(s.view)) throw new Error('Invalid Relay state');
+  show($('v-loading'), false);
+  show($('v-error'), false);
   state = s;
   show($('testmode'), s.testMode);
   show($('v-setup'), s.view === 'setup');
@@ -14,7 +33,7 @@ function render(s) {
   const err = $('setup-error');
   err.textContent = s.setupError || '';
   show(err, !!s.setupError);
-  // Pre-filled with the server of the Sklubot window (the user can still change it).
+  // Pre-filled with the server of the Ollobu window (the user can still change it).
   if (s.view === 'setup' && s.suggestedServer && !$('server').value && document.activeElement !== $('server')) $('server').value = s.suggestedServer;
 
   // pairing
@@ -144,7 +163,7 @@ function render(s) {
 }
 
 async function main() {
-  await loadI18n();
+  await withDeadline(loadI18n);
   $('server').placeholder = t('setup.placeholder');
   $('setup-form').addEventListener('submit', (e) => { e.preventDefault(); window.relais.setServer($('server').value); });
   $('pair-cancel').onclick = () => window.relais.cancelPairing();
@@ -157,7 +176,10 @@ async function main() {
   $('btn-folder-add').onclick = () => window.relais.addFolder();
   $('btn-forget').onclick = () => window.relais.forget();
   $('autostart').onchange = async (e) => { const ok = await window.relais.setAutostart(e.target.checked); if (!ok) e.target.checked = !e.target.checked; };
-  window.relais.onState(render);
-  render(await window.relais.state());
+  window.relais.onState(s => {
+    try { render(s); } catch { showStartupError(); }
+  });
+  render(await withDeadline(() => window.relais.state()));
 }
-main();
+$('btn-reload').onclick = () => window.location.reload();
+main().catch(showStartupError);

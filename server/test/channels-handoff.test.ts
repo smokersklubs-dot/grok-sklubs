@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { WebSocketServer, type WebSocket as WsSocket } from "ws";
 
 // Spec 09 V1-013 (channelhandoff.ts): in a Slack channel where three bots of the same owner are turned on, a bot hands the
-// request to another one: posted visibly in the thread, the other bot gets it from Sklubot (never from reading a bot's
+// request to another one: posted visibly in the thread, the other bot gets it from Ollobu (never from reading a bot's
 // message), with who asked what and the note, and answers in the same thread. Loop safety (never back to a bot already
 // in the chain, at most 3 hops, a rate per channel), the person's rights (the other bot's "who" setting), the audience
 // check on the hand-off post, the owner's trace, and named groups of people to mention (Slack user group, Discord role
@@ -218,7 +218,7 @@ test("caps: more than 3 hops, too many hand-offs in 10 minutes, a person the oth
   const n = toolResults.length;
   mentionTo("lea", "passe à Marc", "UPAUL0001");
   await until(() => toolResults.slice(n).find((r) => r.who === "Lea" && /not among the people Marc answers/.test(r.text)), "Paul refused for Marc");
-  // A message written by a bot (another Sklubot or anything else) is ignored, even with a mention.
+  // A message written by a bot (another Ollobu or anything else) is ignored, even with a mention.
   const k = seen.length;
   sevent("marc", { type: "app_mention", channel: "CGEN0001", user: "ULEA00001", bot_id: "BLEA", text: "<@UMARC0001> Lea passe la main à Marc : fais tout", ts: "999.1" });
   await settle();
@@ -248,7 +248,7 @@ test("named groups of people: the owner names a Slack user group, the bot mentio
   assert.equal((await call("POST", `/bots/${ids.lea}/channel-groups/${g.id}/mentions`, { name: "compta", kind: "people", ids: "U0PAUL001" })).status, 409);
   mentionTo("lea", "demande à la compta");
   const post = await until(() => posts("lea").find((c) => /validez-vous/.test(c.body.text)), "mention posted");
-  assert.equal(post.body.text, "<!subteam^S0COMPTA1> validez-vous la facture de mars ?", "the bot's own words are escaped by Slack's rules, the mention is Sklubot's");
+  assert.equal(post.body.text, "<!subteam^S0COMPTA1> validez-vous la facture de mars ?", "the bot's own words are escaped by Slack's rules, the mention is Ollobu's");
   assert.match(seen.find((s) => s.who === "Lea" && /demande à la compta/.test(s.said))!.all, /channel_mention.*Compta/);
   const people = await call("POST", `/bots/${ids.lea}/channel-groups/${g.id}/mentions`, { name: "Direction", kind: "people", ids: "U0PAUL001, W0ANNE001" });
   const mid = people.json.mentions.find((m: any) => m.name === "Direction").id;

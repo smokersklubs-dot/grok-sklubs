@@ -46,7 +46,7 @@ export const draftField = (call: Pick<ToolUseBlock, "name" | "input">, verdict?:
   return { ...(Object.keys(d).length ? { draft: d } : {}), ...(verdict?.redaction ? { redaction: verdict.redaction } : {}) };
 };
 
-interface Waiting { pending: ToolUseBlock[]; approvalId: string; tainted?: boolean; thread?: number; recipientsEdited?: boolean }
+interface Waiting { pending: ToolUseBlock[]; approvalId: string; tainted?: boolean; thread?: number; recipientsEdited?: boolean; remoteApprovalBound?: boolean }
 
 /**
  * Applies the owner's edited words to the call that waits on this approval, before it is allowed. Returns null when done
@@ -62,6 +62,7 @@ export function applyDraftEdit(userId: string, approvalId: string, edited: unkno
   const lane = bot ? paused.lanes<Waiting>(bot.id).find((l) => l.state.approvalId === approvalId) : undefined;
   const call = lane?.state.pending[0];
   if (!bot || !lane || !call) return "This text cannot be edited here: refuse it and tell the bot what to change.";
+  if(lane.state.remoteApprovalBound)return "This provider request is bound to the displayed connection and arguments. Refuse it and prepare a new request to change any value.";
   const allowed = draftOf(call);
   const { to, cc, attachments, ...words } = edited as Record<string, unknown>;
   // V1-063: an attachment may only become the redacted copy the card offered for it (sharegate.ts).

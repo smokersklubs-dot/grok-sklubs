@@ -53,7 +53,7 @@ export function StudioMultiExport({ bot, name, version, thread, dirty, story, pl
     for (const job of jobs) if (!latest.has(job.variant)) latest.set(job.variant, job);
     return ["", ...studioPlatforms].flatMap(variant => latest.get(variant) ?? []);
   }, [jobs]);
-  const label = (variant: string) => variant ? tr(`studio.platform.${variant as StudioPlatform}`) : tr("studio.multi.projectFormat");
+  const label = (variant: string) => variant === "portrait" ? tr("studio.home.portrait") + " (4:5)" : variant ? tr(`studio.platform.${variant as Exclude<StudioPlatform, "portrait">}`) : tr("studio.multi.projectFormat");
   const send = async (platforms: StudioPlatform[]) => {
     setSending(true); setError("");
     try {
@@ -69,7 +69,7 @@ export function StudioMultiExport({ bot, name, version, thread, dirty, story, pl
   };
   const keepCover = async (job: Export) => {
     const spec = job.variant ? platformSpecs[job.variant as StudioPlatform] : story.platform ? platformSpecs[story.platform] : null;
-    const [width, height] = spec ? [spec.width, spec.height] : story.aspect === "wide" ? [1920, 1080] : story.aspect === "square" ? [1080, 1080] : [1080, 1920];
+    const [width, height] = spec ? [spec.width, spec.height] : story.aspect === "wide" ? [1920, 1080] : story.aspect === "square" ? [1080, 1080] : story.aspect === "portrait" ? [1080, 1350] : [1080, 1920];
     setCovering(job.id); setError("");
     try {
       const blob = await player.current?.cover?.(time, width, height);
@@ -93,10 +93,10 @@ export function StudioMultiExport({ bot, name, version, thread, dirty, story, pl
         return <li key={platform}>
           <label className="studio-multi-choice">
             <input type="checkbox" checked={chosen.has(platform)} disabled={sending} onChange={() => toggle(platform)} />
-            <b>{tr(`studio.platform.${platform}`)}</b>
+            <b>{platform === "portrait" ? tr("studio.home.portrait") + " (4:5)" : tr(`studio.platform.${platform}`)}</b>
             <small className={framing === "strong" ? "is-strong" : ""}>
               {spec.width} × {spec.height}{framing === "same" ? "" : " · " + tr(framing === "strong"
-                ? (story.aspect === "vertical" ? "studio.multi.strongTopBottom" : "studio.multi.strongSides") : "studio.multi.reframe")}
+                ? ((story.aspect === "vertical" || story.aspect === "portrait") ? "studio.multi.strongTopBottom" : "studio.multi.strongSides") : "studio.multi.reframe")}
             </small>
           </label>
         </li>;

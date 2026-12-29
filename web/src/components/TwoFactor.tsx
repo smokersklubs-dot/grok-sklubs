@@ -39,7 +39,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       <ol className="tfa-recovery">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ol>
       <div className="row-end tfa-actions">
         <CopyButton text={codes.join("\n")} label={t("tfa.copyCodes")} />
-        <a className="btn btn-small" href={href} download="sklubot-codes-de-secours.txt"><Icon name="download" size={14} /> {t("tfa.downloadCodes")}</a>
+        <a className="btn btn-small" href={href} download="ollobu-codes-de-secours.txt"><Icon name="download" size={14} /> {t("tfa.downloadCodes")}</a>
         <button type="button" className="btn btn-primary btn-small" onClick={onDone}>{t("tfa.savedCodes")}</button>
       </div>
     </div>

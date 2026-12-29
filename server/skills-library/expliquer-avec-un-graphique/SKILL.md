@@ -5,7 +5,7 @@ description: The right chart in the reply (line, bars, pie, timeline) instead of
 
 # Explain with a chart
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-// L27: the engine's failure classes come from structured fields (engine-failure.ts), and a fault of Sklubot itself is
+// L27: the engine's failure classes come from structured fields (engine-failure.ts), and a fault of Ollobu itself is
 // never tried again on its own (failures.ts "server_fault"). Pure functions; no server.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-ef2-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";

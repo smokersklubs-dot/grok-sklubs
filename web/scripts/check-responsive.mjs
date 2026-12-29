@@ -131,12 +131,14 @@ const PAGES = [
 ];
 const SCROLLERS = "pre, .xf-filter-pills, .readers-scroll, .final-home-tabs, .premium-xfield, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .lx-clip"; // .lx-clip: the landing page's ribbons, scene strip, calendar and companion rows clip or scroll their own overflow on purpose; .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora: decorative box of the public pages that clips its glow on purpose (overflow: hidden) .xf-filter-pills, .readers-scroll, .final-home-tabs: the X-Field pages' filter pills, « Qui lit quoi » table and Accueil's tabs scroll sideways on a phone on purpose; .premium-xfield: the pages' Higgsfield header, drawn wider than the column and clipped by its own box (overflow: hidden)
 
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
+const selected = ONLY ? PAGES.filter(q => ONLY.test(q)) : PAGES;
+if (!selected.length) throw new Error("ONLY matches no responsive fixture");
 const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
 await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const shots = process.env.SHOTS;
 const shotFilter = process.env.SHOTS_FILTER ? new RegExp(process.env.SHOTS_FILTER) : null;
-const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; // ONLY=<regexp>: check only the pages whose query matches
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
@@ -145,8 +147,7 @@ try {
   for (const [w, h] of WIDTHS) {
     const mobile = w < 800;
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile, locale: "fr-FR" });
-    for (const q of PAGES) {
-      if (ONLY && !ONLY.test(q)) continue;
+    for (const q of selected) {
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
@@ -159,7 +160,43 @@ try {
       if (result.scrollWidth > result.vw) failures.push(`${label}: the page scrolls sideways (${result.scrollWidth} > ${result.vw})`);
       if (result.out.length) failures.push(`${label}: past the edge: ${result.out.join(", ")}`);
       for (const trap of await page.evaluate(`(${scrollTrap.toString()})()`)) failures.push(`${label}: cannot scroll to the end: ${trap}`); // scroll-rule.mjs
+      // Prove every explicit fold can be opened by a real click, then repeat both layout and scroll checks on the full content.
+      const closed = page.locator("button.md-fold[aria-expanded=false]");
+      const foldCount = await closed.count();
+      if (foldCount) {
+        try {
+          for (let n = 0; n < foldCount; n++) await closed.first().click({ timeout: 5000 });
+          if (await closed.count() || await page.locator(".md-folded[data-fold=closed]").count()) throw new Error("a fold did not open");
+          const expanded = await page.evaluate(horizontalOverflow, SCROLLERS);
+          if (expanded.scrollWidth > expanded.vw || expanded.out.length) failures.push(`${label}: expanded content overflows: ${expanded.out.join(", ") || expanded.scrollWidth}`);
+          for (const trap of await page.evaluate(`(${scrollTrap.toString()})()`)) failures.push(`${label}: expanded content: ${trap}`);
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          failures.push(`${label}: a folded block cannot be opened by its visible control: ${detail}`);
+        }
+      }
       if (shots && (!shotFilter || shotFilter.test(q))) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
+      // The explicit slash-picker fixture uses the same fake account/bot as later chat fixtures.
+      // Prove the picker and its saved draft, then clear that fixture's draft through the real composer
+      // before closing the page. Otherwise the app correctly restores '/' on a later page and its open
+      // picker covers unrelated transcript controls (e.g. the table's Show all button).
+      if (q === "section=confort6&slash=1&long=1") {
+        try {
+          const composer = page.locator("textarea.composer-input"), picker = page.locator(".slash-picker[role=listbox]");
+          const key = "sklubot.draft.v2:gallery-user:bot_gallery:1";
+          await picker.waitFor({ state: "visible", timeout: 5000 });
+          if (!(await picker.getByRole("option").count()) || await composer.inputValue() !== "/") throw new Error("slash picker did not open for the fixture's draft");
+          await page.waitForFunction(k => JSON.parse(localStorage.getItem(k) ?? "null")?.text === "/", key, { timeout: 5000 });
+          await composer.press("Escape");
+          await picker.waitFor({ state: "hidden", timeout: 5000 });
+          if (await composer.inputValue() !== "/") throw new Error("Escape must not discard the user's draft");
+          await composer.fill("");
+          if (await composer.inputValue() !== "") throw new Error("the cleared composer still contains the draft");
+          await page.waitForFunction(k => localStorage.getItem(k) === null, key, { timeout: 5000 });
+        } catch (error) {
+          failures.push(`${label}: slash picker / saved draft cleanup did not complete: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
       await page.close();
     }
     await ctx.close();
@@ -173,4 +210,4 @@ if (failures.length) {
   console.error(`check:responsive — ${failures.length} problem(s):\n- ${failures.join("\n- ")}`);
   process.exit(1);
 }
-console.log(`check:responsive — ${PAGES.length} pages × ${WIDTHS.length} widths: nothing wider than the screen, every end reachable by scrolling.`);
+console.log(`check:responsive — ${selected.length} pages × ${WIDTHS.length} widths: nothing wider than the screen, every end reachable by scrolling.`);

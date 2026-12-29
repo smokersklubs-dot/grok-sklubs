@@ -8,8 +8,11 @@ import { studioLooks, studioTransitions } from "../../../server/src/studiopreset
 import { studioCaptionStyles } from "../../../server/src/studioproductionsettings";
 import { TRANSITION_TYPE } from "./StudioTimeline";
 import { Icon } from "./Icon";
+import { studioWordLooks, type StudioWordLook } from "../../../server/src/studiowords";
+import { drawWordCaptions } from "../lib/studioWordCaptions";
+import { applyAnimatedCaptionLook, applyClassicCaptionLook, DEFAULT_WORD_STYLE } from "../lib/studioCaptionLook";
 
-/** The eight tools of the rail, in the order of the maquette « Studio vidéo Sklubot — refonte premium ». */
+/** The eight tools of the rail, in the order of the maquette « Studio vidéo Ollobu — refonte premium ». */
 export const railTools = ["media", "audio", "text", "elements", "effects", "transitions", "color", "captions"] as const;
 export type RailTool = (typeof railTools)[number];
 
@@ -114,7 +117,7 @@ function addLayers(story: Story, time: number, drafts: LayerDraft[], onChange: (
   let n = 1;
   const fresh = () => { while (used.has("e" + n)) n++; used.add("e" + n); return "e" + n; };
   // Round shapes stay round whatever the format: their height follows the frame's proportions.
-  const ratio = story.aspect === "wide" ? 16 / 9 : story.aspect === "square" ? 1 : 9 / 16;
+  const ratio = story.aspect === "wide" ? 16 / 9 : story.aspect === "square" ? 1 : story.aspect === "portrait" ? 4 / 5 : 9 / 16;
   const round = (d: LayerDraft) => d.kind === "shape" && ["ellipse", "ring", "star", "polygon"].includes(d.shape ?? "") && d.w !== undefined
     ? { ...d, h: Math.round(d.w * ratio * 1000) / 1000 } : d;
   const next = { ...story, layers: [...layers, ...drafts.map(d => ({ ...round(d), id: fresh(), start, length }) as StudioLayer)] };
@@ -195,17 +198,58 @@ const CAPTION_LOOK: Record<(typeof studioCaptionStyles)[number], { box: string; 
   amber: { box: "transparent", ink: "#f6cd58" },
 };
 const at = (t: number) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(Math.floor(t % 60)).padStart(2, "0") + "," + Math.floor((t % 1) * 10);
-/** « Légendes »: the subtitle look as cards, then each line with its moment (a click goes there). */
+/** A small real renderer preview of each look: no simulated timing or new drawing engine. */
+function WordLookThumb({ look }: { look: StudioWordLook }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const sample = tr("studio.lib.captionSample");
+  useEffect(() => {
+    const canvas = ref.current, ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const tokens = sample.trim().split(/\s+/).filter(Boolean);
+    const words = (tokens.length > 1 ? tokens : [...sample].filter(c => c.trim())).slice(0, 3)
+      .map((text, i) => ({ text, start: i * 0.6, end: (i + 1) * 0.6 }));
+    const paint = (time: number) => {
+      ctx.fillStyle = "#24232a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawWordCaptions(ctx, words, { ...DEFAULT_WORD_STYLE, look, place: "middle" }, undefined, time, canvas.width, canvas.height);
+    };
+    paint(0.85);
+    let frame = 0, start = 0;
+    const preview = (now: number) => { if (!start) start = now; paint(((now - start) / 1000) % 1.8); frame = requestAnimationFrame(preview); };
+    const stop = () => { cancelAnimationFrame(frame); frame = 0; start = 0; paint(0.85); };
+    const begin = () => { if (!frame && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) frame = requestAnimationFrame(preview); };
+    const card = canvas.parentElement;
+    card?.addEventListener("pointerenter", begin); card?.addEventListener("pointerleave", stop);
+    card?.addEventListener("focus", begin); card?.addEventListener("blur", stop);
+    return () => { stop(); card?.removeEventListener("pointerenter", begin); card?.removeEventListener("pointerleave", stop); card?.removeEventListener("focus", begin); card?.removeEventListener("blur", stop); };
+  }, [look, sample]);
+  return <canvas ref={ref} className="studio-lib-word-preview" width={220} height={108} aria-hidden="true" />;
+}
+
+/** « Légendes »: direct access to every native word look, classic style, and timeline line. */
 export function StudioCaptionsLibrary({ story, editable, onChange, onSeek }: {
   story: Story; editable: boolean; onChange: (story: Story) => void; onSeek: (time: number) => void;
 }) {
   const captions = story.captions ?? [];
   const current = story.captionStyle ?? "classic";
+  const animated = story.wordStyle?.look;
+  const canAnimate = editable && !!applyAnimatedCaptionLook(story, animated ?? "highlight");
   return <div className="studio-lib-block">
+    <h3 className="studio-lib-label">{tr("studio.words.title")}</h3>
+    {!story.words?.length && !!captions.length && <p className="studio-lib-hint">{tr("studio.words.fromCaptionsHint")}</p>}
+    {!story.words?.length && !captions.length && <p className="studio-lib-hint">{tr("studio.words.none")}</p>}
+    <div className="studio-lib-grid">
+      {studioWordLooks.map(look => <button key={look} type="button" className="studio-lib-style" data-word-look={look}
+        aria-pressed={animated === look} disabled={!canAnimate} onClick={() => {
+          const next = applyAnimatedCaptionLook(story, look);
+          if (next) onChange(next);
+        }}>
+        <WordLookThumb look={look} /><span className="studio-lib-style-name">{tr(`studio.words.look.${look}`)}</span>
+      </button>)}
+    </div>
     <h3 className="studio-lib-label">{tr("studio.lib.styles")}</h3>
     <div className="studio-lib-grid">
-      {studioCaptionStyles.map(id => { const look = CAPTION_LOOK[id]; return <button key={id} type="button" className="studio-lib-style" aria-pressed={current === id}
-        disabled={!editable || !captions.length} onClick={() => onChange({ ...story, captionStyle: id })}>
+      {studioCaptionStyles.map(id => { const look = CAPTION_LOOK[id]; return <button key={id} type="button" className="studio-lib-style" aria-pressed={!animated && current === id}
+        disabled={!editable || !captions.length} onClick={() => onChange(applyClassicCaptionLook(story, id))}>
         <span className="studio-lib-caption" style={{ background: look.box, color: look.ink }}>{tr("studio.lib.captionSample")}</span>
         <span className="studio-lib-style-name">{tr(`studio.subtitleStyle.${id}`)}</span>
       </button>; })}

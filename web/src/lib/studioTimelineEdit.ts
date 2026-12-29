@@ -8,7 +8,7 @@ import type { StudioClip, StudioClipKey } from "../../../server/src/studioclips"
 import type { StudioCaption } from "../../../server/src/studiocaptions";
 import { clipPose, duration, locate, validStory, type Scene, type Story } from "./studioStory.ts";
 import { FRAME, removeItem, shotStarts, span, type Selection } from "./studioTimelineOps.ts";
-import { newUuid } from "./uuid";
+import { newUuid } from "./uuid.ts";
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const MAX_TOTAL = 300, MAX_SHOTS = 60, MAX_CLIPS = 48, MAX_CAPTIONS = 500, MIN_CAPTION = 0.1;

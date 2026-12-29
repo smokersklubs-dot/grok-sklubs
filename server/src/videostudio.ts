@@ -1,12 +1,15 @@
+import { offerVideoHandoff } from "./video-handoff.js";
 import { join } from "node:path";
+import { registerStudioCaptionTranslation } from "./studiocaptiontranslateroutes.js";
 import { studioCollection } from "./studiocollection.js";
 import { ownerId } from "./googlelogin.js";
 import { composeSchema, scoreStory, videoScore } from "./studioscore.js";
 import { editSheet } from "./studioeditsheet.js";
-import { randomUUID } from "node:crypto";
+import { randomUUID,createHash } from "node:crypto";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { Hono } from "hono";
-import { attachmentAt } from "./computer.js";
+import { attachmentAt,readLibraryFile } from "./computer.js";
+import { SOCIAL_LOCAL_MEDIA_MAX } from "./social-local-policy.js";
 import { config } from "./config.js";
 import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
@@ -25,7 +28,7 @@ import { studioMotionSchema, validStudioMotion, type StudioMotion } from "./stud
 import { validTrack } from "./studioreframe.js";
 import { shotPresets, validBeats, validLook, validShotPresets, type StudioLook, type StudioShotPresets } from "./studiopresets.js";
 import { montageArgs, montageProperties, montageSceneProperties } from "./studiomontage.js";
-import { platformSpecs, validPlatform, type StudioPlatform } from "./studioplatforms.js";
+import { platformSpecs, validPlatform, validStudioAspect, studioAspects, type StudioPlatform } from "./studioplatforms.js";
 import { cleanWords, cleanWordStyle, validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "./studiowords.js";
 import { validDucking, type StudioDucking } from "./studioducking.js";
 import { cleanLayers, validBrand, validLayers, type StudioBrand, type StudioLayer } from "./studiolayers.js";
@@ -142,7 +145,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
   const plan = legacyPlan(input.plan);
   if (
     !title ||
-    !["wide", "vertical", "square"].includes(input.aspect) ||
+    !validStudioAspect(input.aspect) ||
     scenes.reduce((v, s) => v + s.seconds, 0) > MAX_PROJECT_SECONDS ||
     (input.audio !== "" && !asset(input.audio, sound, /^(?:uploads|audio)\/[^/\\]+$/)) ||
     !Number.isFinite(input.offset) ||
@@ -287,6 +290,7 @@ export function storedStory(botId: string, path: string): StudioStory | null {
 }
 
 export function registerVideoStudio(api: Hono<any>) {
+  registerStudioCaptionTranslation(api, storedStory);
   api.route("/studio-collection", studioCollection(join(config.dataDir, "studio-collection"), (userId) => !!userId && userId === ownerId()));
   // Generate a preview only. Applying it is an ordinary undoable edit with versioned autosave.
   api.post("/bots/:id/video-studio/score", async c => {
@@ -394,6 +398,12 @@ export function registerVideoStudio(api: Hono<any>) {
         { error: "Vérifie les médias et les repères. Le montage accepte 60 plans, 48 clips et 5 minutes." },
         400,
       );
+    // A Design snapshot is optional, but when supplied its verified bytes must still be the selected input.
+    if(b.designSeed!==undefined){
+      const seed=b.designSeed,hash=seed?.sha256,source=seed?.path;
+      if(typeof hash!=="string"||!/^[a-f0-9]{64}$/.test(hash)||typeof source!=="string"||!/^uploads\/[a-z0-9-]+-v[1-9][0-9]*-p[1-9][0-9]*-[a-f0-9]{64}\.png$/.test(source)||!source.endsWith(`-${hash}.png`)||!story.scenes.some(s=>s.media===source))return c.json({error:refusalText(c,"Invalid project.")},400);
+      try{const item=attachmentAt(bot.id,source);if(!item||item.size<1||item.size>SOCIAL_LOCAL_MEDIA_MAX||createHash("sha256").update(readLibraryFile(bot.id,source)).digest("hex")!==hash)return c.json({error:refusalText(c,"Another version was saved. Reopen the edit.")},409);}catch{return c.json({error:refusalText(c,"Another version was saved. Reopen the edit.")},409);}
+    }
     // The plan and its approval are changed by the plan route and the bot's plan tool only: a save keeps the stored one.
     const storedPlan = prior ? storedStory(bot.id, path)?.plan : undefined;
     if (storedPlan) story.plan = storedPlan; else delete story.plan;
@@ -423,7 +433,7 @@ export const videoRushTool: BuiltinTool = {
         title: { type: "string" },
         start_seconds: { type: "number", minimum: 0 },
         duration_seconds: { type: "number", minimum: 0.5, maximum: 300, description: "Defaults to up to 30 seconds from the selected start." },
-        aspect: { type: "string", enum: ["wide", "vertical", "square"], description: "Omit to match the source orientation." },
+        aspect: { type: "string", enum: [...studioAspects], description: "Omit to match the source orientation." },
         language: { type: "string", description: "Language of the original speech, such as fr, en or auto." },
         rough_cut: { type: "boolean", description: "Analyze this rush and offer individually selectable cuts and highlights in the Studio." },
         motion: studioMotionSchema,
@@ -449,7 +459,7 @@ export const videoStudioTool: BuiltinTool = {
       type: "object",
       properties: {
         title: { type: "string" },
-        aspect: { type: "string", enum: ["wide", "vertical", "square"] },
+        aspect: { type: "string", enum: [...studioAspects] },
         compose_music: composeSchema,
         audio: { type: "string", description: "Soundtrack from this bot's uploads/ or audio/ library, including a WAV returned by VoiceStudio generate_speech." },
         motion: studioMotionSchema,
@@ -527,6 +537,7 @@ export const videoStudioTool: BuiltinTool = {
     }
     const name = "artifact-video-" + randomUUID();
     const out = saveProject(name, story, c);
+    if(!out.isError)offerVideoHandoff(c,name);
     return out.isError
       ? out
       : {
@@ -593,6 +604,8 @@ export const updateVideoStudio: BuiltinTool = {
       if (pageVersions.list(c.bot.id, path)[0]?.id !== head.id)
         return { isError: true, content: "Timeline changed during composition. Reload it before applying " + story.audio };
     }
-    return saveProject(a.name, story, c);
+    const saved=saveProject(a.name,story,c);
+    if(!saved.isError)offerVideoHandoff(c,a.name);
+    return saved;
   },
 };

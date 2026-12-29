@@ -1,6 +1,6 @@
 /**
  * Developer Studio starter projects (docs/cleanroom/16-bolt-developer-studio.md DV05): three small one-file pages drawn
- * by Sklubot — showcase site, shop, dashboard — written into the agent's library and pinned as version 1 of a new
+ * by Ollobu — showcase site, shop, dashboard — written into the agent's library and pinned as version 1 of a new
  * création, so the existing Atelier gives them their preview, code editor, versions, ZIP and publication. Our own
  * markup and styles; every figure and product is fictitious. Pure functions: no network, no store.
  */
@@ -44,7 +44,7 @@ ${body}
 
 /** The HTML of a starter, for a project title. Deterministic for the same inputs. */
 export function starterHtml(kind: DevStarter, title: string, texts: StarterTexts, lang = "en"): string {
-  const name = title.trim() || "Sklubot";
+  const name = title.trim() || "Ollobu";
   const head = `<header><h1>${esc(name)}</h1><p>${esc(texts.tagline)}</p></header>`;
   if (kind === "showcase") {
     const cards = parts(texts.strengths, 3).map((s) => `  <article class="card"><h2>${esc(s)}</h2><p>…</p></article>`).join("\n");

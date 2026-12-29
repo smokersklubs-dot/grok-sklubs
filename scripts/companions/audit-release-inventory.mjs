@@ -8,6 +8,8 @@ import { COMPANION_MOODS,KEY_MOODS,ANIMATED_COMPANIONS } from '../../server/src/
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const sharp=createRequire(join(root,'server/package.json'))('sharp');
 const assets=join(root,'web/public/companions');
+// Optional read-only mirror of the preproduction volume. Never replace a bundled loop.
+const mirror=process.argv.find(x=>x.startsWith('--extra-animations='))?.slice('--extra-animations='.length);
 const ids=[...COMPANION_IDS]; // Only the owner-approved original catalogue, not a Cartesian product.
 const declared=new Set(COMPANION_IDS);
 const sizes=[96,256];
@@ -16,7 +18,12 @@ if(ids.length!==177||declared.size!==177||KEY_MOODS.length!==16||new Set(KEY_MOO
 async function inspect(id,px,mood){
  const path=mood?join(assets,'anim',String(px),id+'-'+mood+'.webp'):join(assets,String(px),id+'.webp');
  let b;
- try{b=await readFile(path);}catch(e){if(e.code==='ENOENT')return 'missing';throw e;}
+ try{b=await readFile(path);}catch(e){
+  if(e.code!=='ENOENT')throw e;
+  if(!mood||!mirror)return 'missing';
+  try{b=await readFile(join(mirror,String(px),id+'-'+mood+'.webp'));}
+  catch(err){if(err.code==='ENOENT')return 'missing';throw err;}
+ }
  try{
   const m=await sharp(b,{animated:true}).metadata();
   if(m.format!=='webp'||m.width!==px||(m.pageHeight??m.height)!==px||!m.hasAlpha)return 'invalid-format';

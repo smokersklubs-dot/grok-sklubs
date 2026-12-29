@@ -57,6 +57,13 @@ export function careGet(path: string, o: FixtureOptions & { empty: boolean }): u
   if (/^\/bots\/[^/]+\/identity$/.test(path)) return { docs: E ? [] : docs(F, L), personalities: personalities(F) };
   if (/^\/bots\/[^/]+\/aside$/.test(path)) return { aside: !E, asideAt: E ? null : Date.now() - 2 * DAY, lastUse: Date.now() - 16 * DAY, never: false, eligible: true, days: 14 };
   if (/^\/bots\/[^/]+\/read-write$/.test(path)) return reach(L);
+  const board = { id: "care_mission", title: F ? "Comparer et vérifier les devis fournisseurs" : "Compare and verify supplier quotes", lead: GALLERY_BOT_ID, created: NOW - DAY, closed: null };
+  if (path === "/mission-boards") return { boards: E ? [] : [board] };
+  if (path === "/mission-boards/care_mission" && !E) return {
+    ...board, participants: [{ bot: GALLERY_BOT_ID, generation: 1 }, { bot: "bot_care_max", generation: 1 }],
+    entries: [{ seq: 1, author: GALLERY_BOT_ID, kind: "finding", text: F ? "Deux devis comparés ; le délai du troisième fournisseur reste à vérifier." : "Two quotes compared; the third supplier's lead time remains to be verified.", tainted: 0, created: NOW }],
+    hasMore: false, next: 1, agentAccess: true, sources: [], plan: { exists: true, tasks: [{ id: "verify_quotes", bot: "bot_care_max", state: "planned", queueStatus: null, dependsOn: [] }] },
+  };
   if (path === "/global-instructions") return { text: E ? "" : F ? "Réponds toujours en français et tutoie-moi. Donne les prix TTC." : "Always answer in English. Show prices with VAT.", updatedAt: Date.now(), max: 4000 };
   if (path === "/bot-shortcuts") return { items: E ? [] : shortcuts(F, L) };
   if (path === "/capability-gaps") return { items: E ? [] : gaps(F, L) };

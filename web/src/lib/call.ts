@@ -13,7 +13,7 @@ import { canCall, canSpeak, createRecognition, makeUtterance, micErrorText, reco
 import { fallbackError } from "./dictationPlan";
 import { dropPrimedAudio, endServerCall, primeCallAudio, serverBargeIn, serverCallActive, serverMute, startServerCall } from "./voice";
 import type { RelayDevice, VoiceStatus } from "../types";
-import { newUuid } from "./uuid";
+import { newUuid } from "./uuid.ts";
 
 let rec: Recognition | null = null;
 let recRunning = false;

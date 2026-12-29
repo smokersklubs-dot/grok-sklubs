@@ -1,9 +1,9 @@
-import { masterLevel } from "../../../server/src/studioproductionsettings";
-import { clipLength, levelAt, type ClipLevel } from "../../../server/src/studioclips";
-import { duckGain, speechSpans } from "../../../server/src/studioducking";
-import { duration, mediaUrl, type Story } from "./studioStory";
+import { masterLevel } from "../../../server/src/studioproductionsettings.ts";
+import { balanceGains, clipLength, levelAt, type ClipLevel } from "../../../server/src/studioclips.ts";
+import { duckGain, speechSpans } from "../../../server/src/studioducking.ts";
+import { duration, mediaUrl, type Story } from "./studioStory.ts";
 
-type Scheduled = { path: string; start: number; end: number; volume: number; inPoint?: number; rate?: number; pitch?: boolean; duck?: boolean; levels?: ClipLevel[] };
+type Scheduled = { path: string; start: number; end: number; volume: number; balance?: number; inPoint?: number; rate?: number; pitch?: boolean; duck?: boolean; levels?: ClipLevel[] };
 export function audioSchedule(story: Story, solo = "") {
   const clips: Scheduled[] = [];
   const ducked = story.ducking?.tracks ?? [];
@@ -20,8 +20,25 @@ export function audioSchedule(story: Story, solo = "") {
   for (const c of story.clips ?? [])
     if (c.kind === "audio" && !c.off && (!solo || c.name === solo))
       clips.push({ path: c.path, start: c.start, end: c.start + clipLength(c), inPoint: c.inPoint, volume: c.volume ?? 1,
+        ...(c.balance !== undefined ? { balance: c.balance } : {}),
         ...(c.levels ? { levels: c.levels } : {}), ...(c.speed ? { rate: c.speed, pitch: !!c.pitch } : {}), ...(story.ducking && ducked.includes(c.id) ? { duck: true } : {}) });
   return clips;
+}
+
+/** Same linear stereo balance as FFmpeg export; mono uses speaker upmix into two channels before splitting. */
+export function connectClipBalance(context:BaseAudioContext, input:GainNode, destination:AudioNode, balance?:number) {
+  const values=balanceGains(balance);
+  if (!balance) { input.connect(destination); return; }
+  input.channelCount=2;
+  input.channelCountMode="explicit";
+  input.channelInterpretation="speakers";
+  const splitter=context.createChannelSplitter(2), merger=context.createChannelMerger(2);
+  const left=context.createGain(), right=context.createGain();
+  left.gain.value=values.left;right.gain.value=values.right;
+  input.connect(splitter);
+  splitter.connect(left,0);splitter.connect(right,1);
+  left.connect(merger,0,0);right.connect(merger,0,1);
+  merger.connect(destination);
 }
 
 export async function timelineAudio(
@@ -35,7 +52,7 @@ export async function timelineAudio(
   const clips = audioSchedule(story, solo);
   const total = duration(story);
   const ducking = story.ducking && clips.some(c => c.duck) ? { db: story.ducking.db, spans: speechSpans(story, story.ducking.tracks) } : null;
-  const context = clips.length && (stream || ducking || clips.some(c => c.levels) || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
+  const context = clips.length && (stream || ducking || clips.some(c => c.levels || c.balance) || story.mix?.gainDb || story.mix?.fadeIn || story.mix?.fadeOut)
     ? new AudioContext() : null;
   const destination = stream ? context?.createMediaStreamDestination() : undefined;
   const master = context?.createGain();
@@ -50,7 +67,7 @@ export async function timelineAudio(
       const src = context.createMediaElementSource(el);
       gain = context.createGain();
       gain.gain.value = c.volume;
-      src.connect(gain).connect(master);
+      src.connect(gain);connectClipBalance(context,gain,master,c.balance);
     } else el.volume = c.volume;
     return { ...c, el, gain, active: false };
   });

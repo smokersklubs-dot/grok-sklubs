@@ -1,5 +1,5 @@
 /**
- * Typing « / » in the box lists the commands built into Sklubot too (sweep reports, Hermes / OpenClaw « commandes
+ * Typing « / » in the box lists the commands built into Ollobu too (sweep reports, Hermes / OpenClaw « commandes
  * visibles »), next to the owner's own shortcuts (ComposerSlash.tsx). Each built-in is understood by the server already
  * (goals.ts /objectif, compactplus.ts /compact, turnplusroutes.ts /plan, sidequestion.ts /btw and /apres,
  * stopcommand.ts /stop, routes.ts /skill) — except two that the web app does itself, without sending anything:

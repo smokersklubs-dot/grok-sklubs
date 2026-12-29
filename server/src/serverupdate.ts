@@ -8,7 +8,7 @@ import { tr } from "./i18n.js";
 import { audit, type UserRecord } from "./store.js";
 
 /**
- * Platform item 8 — « Mise à jour du serveur » in the interface, for the server's owner on a self-hosted Sklubot.
+ * Platform item 8 — « Mise à jour du serveur » in the interface, for the server's owner on a self-hosted Ollobu.
  *
  * The app never updates itself (it runs in a read-only container and has no access to the host's git or docker).
  * The host's deploy/auto-update.sh does, when its owner installed it (systemd timers) and turned it on

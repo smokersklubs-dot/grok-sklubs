@@ -1,3 +1,4 @@
+import { remoteExactRisk } from "./remote-safety.js";
 import { memoryBlock } from "./memoryproof.js";
 import { config } from "../config.js"; import { languageName } from "../clientshared/locales.js";
 import { workUnattended } from "./unattended.js";
@@ -15,7 +16,7 @@ import { allSaid, apiAction, apiArgs, apiBody } from "./apiaction.js";
 import { irreversibility } from "./irreversible.js";
 import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { isEngineRef } from "./engine.js";
-import { actionHash, grants } from "./executions.js";
+import { actionHashFor, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { describeArgs, judge, type Turn, type Verdict } from "./loop.js";
 import { marked } from "./outsidemark.js";
@@ -59,13 +60,13 @@ import type { RedactionOffer } from "../sharechecktypes.js";
 
 /** Built-in tools whose effect lasts or reaches others, beyond those judge already treats as sensitive. */
 const EXTRA_GROUNDABLE = new Set(["rule_propose", "routine_delete", "self_update", "bot_create", "profile_update", "checkins_set", "page_publish", "page_edit", "video_generate", "email_code_type", "screen_click", "element_click", "card_fill", "api_send", "my_file_write", "my_file_trash"]);
-/** Built-in tools that act outside Sklubot (or type something private): each run gets a reservation (executions.ts). */
+/** Built-in tools that act outside Ollobu (or type something private): each run gets a reservation (executions.ts). */
 const EXTERNAL_BUILTINS = new Set(["my_vault_fill", "bot_email_send", "page_publish", "page_edit", "vault_type", "email_code_type", "video_generate", "image_generate", "secret_use", "card_fill", "api_send", "my_command", "my_click", "my_type", "my_key", "my_open", "my_drag", "my_scroll", "my_file_write", "my_file_trash", "my_ui_act", "agent_ask", "phone_tap", "phone_swipe", "phone_type", "phone_key", "phone_open", "phone_vault_fill", "phone_call", "sms_send", "whatsapp_send"]); // wave 7: L164 act by reference, L172 another agent
 
 /** Tools that change something: they get the `user_quote` argument. */
 export function groundable(turn: Pick<Turn, "builtin" | "remote">, name: string): boolean {
   const r = turn.remote.get(name);
-  if (r) return r.native ? r.native.risk !== "read" : !r.readOnly;
+  if (r) return r.native ? r.native.risk !== "read" : !!remoteExactRisk(r)||!r.readOnly;
   const b = turn.builtin.get(name);
   if (!b) return false;
   return !!b.sensitive || !!b.gate || name in CARRIES_FURTHER || EXTRA_GROUNDABLE.has(name) || (b.group === "mycomputer" && !["my_screen", "my_windows", "my_computers", "my_screen_other", "my_window_wait", "my_release", "my_window_focus", "my_files", "my_file_read", "my_command_output", "my_command_stop", "phone_devices", "phone_screen", "phone_ui_tree"].includes(name));
@@ -73,7 +74,7 @@ export function groundable(turn: Pick<Turn, "builtin" | "remote">, name: string)
 /** Tools whose run is reserved before it starts and can end up "uncertain". A click is, when it commits something. */
 export function external(turn: Pick<Turn, "builtin" | "remote">, name: string, input?: Record<string, unknown>): boolean {
   const r = turn.remote.get(name);
-  if (r) return r.native ? r.native.risk !== "read" : !r.readOnly;
+  if (r) return r.native ? r.native.risk !== "read" : !!remoteExactRisk(r)||!r.readOnly;
   if ((name === "screen_click" || name === "element_click") && input) { const t = seenTarget(input); return !!t && !!committingKind(t.label); }
   return EXTERNAL_BUILTINS.has(name);
 }
@@ -176,7 +177,7 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
   // retain per-action owner approval even when the ordinary bot is trusted.
   const remoteWrite=turn.remote.get(call.name);
   const directAction=/^(?:shell_run|code_run|api_send|element_(?:click|type|fill|select|upload)|screen_(?:click|type|key|drag)|my_(?:command|click|type|key|drag|ui_act)|phone_(?:tap|type|key|swipe))$/.test(call.name);
-  if(managedMode==="continuous"&&(irr||directAction||(remoteWrite&&!remoteWrite.readOnly))&&d.kind!=="block"&&!(d.kind==="allow"&&d.grant?.by==="retry")){
+  if(managedMode==="continuous"&&(irr||directAction||(remoteWrite&&(remoteExactRisk(remoteWrite)||!remoteWrite.readOnly)))&&d.kind!=="block"&&!(d.kind==="allow"&&d.grant?.by==="retry")){
     const base=d.kind==="ask"?d:floorAsk(turn,call);
     return {...base,once:true,fixed:true,why:"A continuing mission is not permission for this external action. Review the exact action before authorizing it."};
   }
@@ -203,7 +204,7 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
   if (irr && workUnattended(turn.bot.id) && (d.kind === "ask" || (d.kind === "allow" && d.grant?.by !== "retry")) && settings.review(turn.user.id).unattended === "ask") {
     const loc = turn.user.locale;
     const why = tr(loc, "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.");
-    const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this while you were away?", { bot: turn.bot.name }), reason: tr(loc, irr.reason), source: "Sklubot", fixed: true };
+    const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this while you were away?", { bot: turn.bot.name }), reason: tr(loc, irr.reason), source: "Ollobu", fixed: true };
     return { ...base, once: true, fixed: true, irreversible: tr(loc, irr.reason), why: base.why ? `${why} ${base.why}` : why };
   }
   if (d.kind !== "ask") return d;
@@ -225,7 +226,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
     const found = !!String(call.input.seen_quote ?? "").trim();
     const why = [
       turn.tainted ? tr(loc, "Outside content was read in this turn: accept only if you asked for this rule yourself.") : "",
-      found ? "" : tr(loc, cited ? "Sklubot did not find these words in your recent messages: read the rule before you accept." : "The bot did not cite any words of yours asking for this."),
+      found ? "" : tr(loc, cited ? "Ollobu did not find these words in your recent messages: read the rule before you accept." : "The bot did not cite any words of yours asking for this."),
     ].filter(Boolean).join(" ");
     return { ...verdict, ...(cited ? { quote: cited } : {}), ...(why ? { why } : {}) };
   }
@@ -261,7 +262,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   if (verdict.kind === "allow" && isGroundable) {
     const floor = floorFor(turn, call, name);
     if (floor) {
-      if (grants.take(turn.bot.id, actionHash(call.name, call.input))) return { kind: "allow", grant: { by: "retry" } };
+      if (grants.take(turn.bot.id, actionHashFor(turn, call))) return { kind: "allow", grant: { by: "retry" } };
       return { ...floorAsk(turn, call), why: tr(loc, floor.reason, floor.vars), ...(quote ? { quote } : {}), once: true };
     }
   }
@@ -273,7 +274,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
     }
     return { kind: "allow" };
   }
-  if (grants.take(turn.bot.id, actionHash(call.name, call.input))) return { kind: "allow", grant: { by: "retry" } };
+  if (grants.take(turn.bot.id, actionHashFor(turn, call))) return { kind: "allow", grant: { by: "retry" } };
   if (verdict.fixed || !isGroundable) {
     // A per-call gate still says when the deterministic floor is why it asks (a payment, a deletion…).
     const floor = isGroundable ? floorFor(turn, call, name) : null;
@@ -332,7 +333,7 @@ function floorAsk(turn: Turn, call: ToolUseBlock): Ask {
   }
   if (b?.appWrite) return appWriteAsk(turn, call.name, b.appWrite, call.input);
   const what = tr(loc, b?.label ?? call.name);
-  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot, action: what }), reason: what, source: "Sklubot" };
+  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot, action: what }), reason: what, source: "Ollobu" };
 }
 
 // ── The reviewer ────────────────────────────────────────────────────────────

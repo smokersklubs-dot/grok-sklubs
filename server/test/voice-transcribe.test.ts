@@ -26,7 +26,7 @@ const fake = createServer(async (req: IncomingMessage, res: ServerResponse) => {
   seen.push({ url: req.url!, body, headers: req.headers });
   res.setHeader("content-type", "application/json");
   if (failNext) { failNext = false; res.statusCode = 500; res.end("{}"); return; }
-  if (req.url === "/inference" && req.method === "POST") { res.end(JSON.stringify({ text: "  bonjour Sklubot  " })); return; }
+  if (req.url === "/inference" && req.method === "POST") { res.end(JSON.stringify({ text: "  bonjour Ollobu  " })); return; }
   if (req.url === "/v1/asr" && req.method === "POST") { res.end(JSON.stringify({ text: "salut", duration: 2, segments: [] })); return; }
   if (req.url === "/synthesize") { res.setHeader("content-type", "audio/wav"); res.end(wav(0.2)); return; }
   res.statusCode = 404; res.end("{}");
@@ -101,7 +101,7 @@ test("compose files: whisper.cpp, Piper and Kokoro run by default, on the intern
     const dl = block("whisper-model");
     assert.match(dl, /restart: "no"/); assert.match(dl, /cap_drop: \[ALL\]/); assert.match(dl, /WHISPER_MODEL: "\$\{WHISPER_MODEL:-small\}"/);
     assert.match(y, /voice:\n\s+name: sklubot_voice\n\s+internal: true/, `${file}: the voice network is internal`);
-    // The bots' computers never join it (they have their own network, created by Sklubot).
+    // The bots' computers never join it (they have their own network, created by Ollobu).
     assert.doesNotMatch(block("sklubot").match(/BOTS_NETWORK: "([^"]+)"/)?.[1] ?? "", /voice/);
   }
   const piper = readFileSync(path.join(import.meta.dirname, "../../docker/piper/Dockerfile"), "utf8");
@@ -157,7 +157,7 @@ test("POST /voice/transcribe: a WAV through whisper.cpp, in the asked language; 
   const before = seen.length;
   const r = await post(a.cookie, "/voice/transcribe?lang=fr-FR", wav(1.5));
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(r.json, { text: "bonjour Sklubot" });
+  assert.deepEqual(r.json, { text: "bonjour Ollobu" });
   const sent = seen.slice(before).find((s) => s.url === "/inference")!;
   const body = sent.body.toString("latin1");
   assert.match(String(sent.headers["content-type"]), /^multipart\/form-data; boundary=/);
@@ -166,7 +166,7 @@ test("POST /voice/transcribe: a WAV through whisper.cpp, in the asked language; 
   assert.match(body, /name="language"\r\n\r\nfr\r\n/);
   // With the bot: its owner's services (here the caller's own bot).
   const bot = bots.create(a.user.id, { name: "Dicté" } as any);
-  assert.equal((await post(a.cookie, `/voice/transcribe?bot=${bot.id}`, wav(1))).json.text, "bonjour Sklubot");
+  assert.equal((await post(a.cookie, `/voice/transcribe?bot=${bot.id}`, wav(1))).json.text, "bonjour Ollobu");
 });
 
 test("limits: format, size (declared or streamed), length, too short; stranger's bot; rate", async () => {

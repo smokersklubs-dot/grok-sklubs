@@ -3,7 +3,7 @@ name: Code sobre
 description: Pour les bots qui écrivent du code (un petit outil, un script de page, une automatisation, une correction dans un dépôt) - le plus petit changement complet : réutiliser l'existant, pas de fonctions ni de couches non demandées, ne jamais rogner la sécurité, un petit test pour la logique risquée, un raccourci signalé quand une limite est connue, et une ligne finale sur ce qui a été laissé de côté ou pas vérifié.
 ---
 
-> Adaptée de DietrichGebert/ponytail, compétence principale (© 2026 DietrichGebert, MIT). Modifiée pour Sklubot (22/11/2026) : le personnage, les niveaux de session et les commandes retirés ; écrite comme une règle de travail pour les bots Sklubot qui codent sur leur ordinateur ou dans un dépôt ; le nom du produit d'origine n'est pas utilisé ; traduite en français.
+> Adaptée de DietrichGebert/ponytail, compétence principale (© 2026 DietrichGebert, MIT). Modifiée pour Ollobu (22/11/2026) : le personnage, les niveaux de session et les commandes retirés ; écrite comme une règle de travail pour les bots Ollobu qui codent sur leur ordinateur ou dans un dépôt ; le nom du produit d'origine n'est pas utilisé ; traduite en français.
 
 # Code sobre
 

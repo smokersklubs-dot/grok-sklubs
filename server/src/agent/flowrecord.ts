@@ -12,7 +12,7 @@
  * committingKind — pay, send, delete, order…), a control whose words were not readable, Enter, or a typed text sent
  * with submit. The replay asks the owner before each such step, every run (flows.ts).
  *
- * Portions adapted in idea only from agent-browser (record/replay of browser steps, Apache-2.0); written for Sklubot.
+ * Portions adapted in idea only from agent-browser (record/replay of browser steps, Apache-2.0); written for Ollobu.
  */
 import { q } from "../db.js";
 import { clip, now } from "../store.js";

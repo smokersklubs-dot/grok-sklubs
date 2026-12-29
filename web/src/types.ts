@@ -4,7 +4,7 @@ export { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL }
 export { isNvidiaFreeConnection, NVIDIA_BUILD_URL, NVIDIA_FREE_PRESET } from "../../server/src/nvidia-build-config";
 /** « Bibliothèque de compétences »: the bundled skills and the GitHub import. */
 export type * from "../../server/src/skillstypes";
-/** « Équipe Sklubot (.md) »: a whole team in one Markdown file (import with review, share). */
+/** « Équipe Ollobu (.md) »: a whole team in one Markdown file (import with review, share). */
 export type * from "../../server/src/teammdtypes";
 /** « Autoriser pour cette conversation »: the owner's active grants (Settings → Permissions). */
 export type * from "../../server/src/conversationgranttypes";

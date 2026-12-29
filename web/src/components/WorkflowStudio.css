@@ -307,3 +307,22 @@
 
 .wf-run-until{display:grid;gap:4px;font-size:.85rem;margin:8px 0}
 .wf-run-until .input{width:100%;max-width:100%}
+
+/* A graph selection opens the corresponding inspector, not a long list of every form.
+   Keep inactive forms mounted so switching nodes preserves text not yet applied. */
+.wf-node-inspector { margin:var(--sp-6) 0; min-width:0; }
+.wf-node-inspector .wf-panel-head { flex-wrap:wrap; gap:var(--sp-3); }
+.wf-node-inspector .wf-panel-head h3 { margin:0; }
+.wf-node-inspector .wf-node-picker { flex:1 1 200px; min-width:0; max-width:100%; }
+.wf-node-inspector .wf-steps { margin:var(--sp-4) 0; }
+.wf-node-inspector .wf-step { grid-template-columns:32px minmax(0,1fr); min-width:0; }
+.wf-node-inspector .wf-step[hidden] { display:none !important; }
+
+/* Three panels share one mounted editor, retaining unsaved block form state when the user changes steps. */
+.wf-stage-nav { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.wf-stage-panel { display:flex; flex-direction:column; gap:1rem; min-width:0; }
+.wf-stage-panel[hidden] { display:none !important; }
+
+.wf-http-mapping { display:grid; gap:.5rem; border:1px solid var(--border, #bababa); border-radius:.5rem; padding:.75rem; min-width:0; }
+.wf-http-mapping h4,.wf-http-mapping p { margin:0; }
+.wf-http-mapping code { overflow-wrap:anywhere; }

@@ -37,6 +37,7 @@ export function GalleryComfort7({ o }: { o: FixtureOptions }) {
     const rows: Row[] = base.map((r) => (r.body.kind !== "message" ? r : r.seq === msgs[1] ? { ...r, body: { ...r.body, pinned: true } } : r.seq === msgs[2] ? { ...r, body: { kind: "message", role: r.body.role, text: "", deleted: true } } : r) as Row);
     const idle: Live = { running: false, activity: null, awaiting: null, startedAt: null, queued: 0 };
     useStore.setState({
+      ...(view === "connect" ? { user: p.get("signedOut") === "1" ? null : { id: "gallery-user", email: "lea@example.com", name: "Léa", locale: o.lang } } : {}),
       bots: { [bot.id]: bot }, selectedId: bot.id, view: "chat", detailsOpen: false, boot: "ready", mobileNav: p.get("nav") === "1",
       threads: { [bot.id]: { generation: 1, rows, loaded: true, loading: false, loadingEarlier: false, hasMore: false, error: null } },
       live: { [bot.id]: idle }, openThread: null,

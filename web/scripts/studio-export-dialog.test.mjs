@@ -57,6 +57,8 @@ test("export window: destination sets the facts, each point to review leads to i
   const first = await points.first().innerText();
   assert.match(first, /\d\d:\d\d,\d/, "each point says when: " + first);
 
+  await win.getByRole("button", { name: /4:5/ }).click();
+  await page.waitForFunction(() => /1080 × 1350/.test(document.querySelector(".studio-export-caption")?.textContent ?? ""));
   await win.getByRole("button", { name: "YouTube", exact: true }).click();
   await page.waitForFunction(() => /1920 × 1080/.test(document.querySelector(".studio-export-caption")?.textContent ?? ""));
   assert.equal(await win.getByRole("button", { name: "YouTube", exact: true }).getAttribute("aria-pressed"), "true");

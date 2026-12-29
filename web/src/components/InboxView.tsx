@@ -27,7 +27,7 @@ type Tab = "all" | "approval" | "question" | "other";
  * 1…9 picks a choice, ↑ / ↓ move from one card to the next. Cards that lapse show their countdown.
  */
 /** One waiting card of the list, answered in place when it is simple enough. */
-function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
+function InboxItem({ i, onDone, accountId }: { i: Item; onDone: () => Promise<void>; accountId: string | null }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -37,14 +37,20 @@ function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
   // An editable draft or an action that cannot be undone is answered in the chat, where the whole card shows.
   const quick = !!approval && !(c.type === "approval" && (c.draft || c.irreversible)) && !approval.irreversible;
   const options = simpleQuestion(c);
-  const send = async (call: () => Promise<unknown>) => {
+  const sameAccount = () => !!accountId && useStore.getState().user?.id === accountId;
+  const send = async (call: (signal: AbortSignal) => Promise<unknown>) => {
+    if (!sameAccount()) return;
+    const abort = new AbortController();
+    const off = useStore.subscribe(() => { if (!sameAccount()) abort.abort(); });
     setBusy(true); setFailed(null);
-    try { await call(); await onDone(); } catch (e) { setFailed(errText(e)); } finally { setBusy(false); }
+    try { await call(abort.signal); if (sameAccount() && !abort.signal.aborted) await onDone(); }
+    catch (e) { if (sameAccount() && !abort.signal.aborted) setFailed(errText(e)); }
+    finally { off(); if (sameAccount() && !abort.signal.aborted) setBusy(false); }
   };
-  const decide = (decision: "allow" | "deny") => approval && send(() => api("POST", `/approvals/${encodeURIComponent(approval.approvalId)}`, { decision }));
-  const answer = (index: number) => options && send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/answer`, { answer: options[index] }));
-  const skip = () => send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/dismiss`));
-  const open = () => { const s = useStore.getState(); s.selectBot(i.botId); if (i.thread) s.openThreadPanel(i.botId, i.thread); };
+  const decide = (decision: "allow" | "deny") => approval && send(signal => api("POST", `/approvals/${encodeURIComponent(approval.approvalId)}`, { decision }, signal, accountId ?? undefined));
+  const answer = (index: number) => options && send(signal => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/answer`, { answer: options[index] }, signal, accountId ?? undefined));
+  const skip = () => send(signal => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/dismiss`, undefined, signal, accountId ?? undefined));
+  const open = () => { if (!sameAccount()) return; const s = useStore.getState(); s.selectBot(i.botId); if (i.thread) s.openThreadPanel(i.botId, i.thread); };
   const keys = useCardKeys(c, { accept: quick ? () => void decide("allow") : undefined, refuse: quick ? () => void decide("deny") : options ? () => void skip() : undefined, option: (n) => void answer(n) }, { disabled: busy || (!quick && !options), label: `${i.botName} · ${inboxTitle(c) || t("inbox.untitled")}` });
   // Pixel Close V1 (mockups-claude-design/08-decisions.png): the agent at the left, the question and its choices in the
   // middle, the answers stacked at the right. Same routes and rules as before (drafts and irreversible actions: in the chat).
@@ -96,7 +102,7 @@ function moveFocus(e: KeyboardEvent<HTMLUListElement>) {
 
 export function InboxView() {
   const t = useT();
-  const { items, error, load } = useInbox();
+  const { items, error, load, accountId } = useInbox();
   const [tab, setTab] = useState<Tab>("all");
   const list = (items ?? []).filter((i) => tab === "all" || i.kind === tab);
   const count = (k: Tab) => (items ?? []).filter((i) => k === "all" || i.kind === k).length;
@@ -123,7 +129,7 @@ export function InboxView() {
           {error && <p className="card-error" role="alert">{error}</p>}
           {items && !list.length && <p className="inbox-empty muted"><Icon name="check" size={16} /> {t("inbox.empty")}</p>}
           <ul className="inbox-list" onKeyDown={moveFocus}>
-            {list.map((i) => <InboxItem key={`${i.botId}/${i.seq}`} i={i} onDone={load} />)}
+            {list.map((i) => <InboxItem key={`${accountId}/${i.botId}/${i.seq}`} i={i} onDone={load} accountId={accountId} />)}
           </ul>
         </div>
         <OwnerPanel title={t("inbox.keysTitle")} icon="keyboard" className="inbox-keys-panel"><dl className="inbox-keys-list">

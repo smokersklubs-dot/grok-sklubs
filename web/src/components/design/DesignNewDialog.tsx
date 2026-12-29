@@ -20,7 +20,7 @@ export function useTemplateTexts(): Texts {
   return useMemo(() => ({ title: t("design.tpl.title"), subtitle: t("design.tpl.subtitle"), body: t("design.tpl.body"), cta: t("design.tpl.cta"), brand: t("design.tpl.brand"), slide: (n: number) => t("design.tpl.slide", { n }) }), [t]);
 }
 
-export function DesignNewDialog({ studio, systems, initialSystem, onClose, onCreated }: { studio: StudioId; systems: DesignSystem[]; initialSystem: string; onClose: () => void; onCreated: (d: DesignFull) => void }) {
+export function DesignNewDialog({ studio, systems, initialSystem, onClose, onCreated, onGraphicCreated }: { studio: StudioId; systems: DesignSystem[]; initialSystem: string; onClose: () => void; onCreated: (d: Pick<DesignFull,"id">) => void; onGraphicCreated?: (title:string,w:number,h:number)=>Promise<Pick<DesignFull,"id">> }) {
   const t = useT();
   const designApi=useDesignApi();
   const tx = useTemplateTexts();
@@ -30,6 +30,8 @@ export function DesignNewDialog({ studio, systems, initialSystem, onClose, onCre
   const [systemId, setSystemId] = useState(initialSystem);
   const [title, setTitle] = useState(t(`design.studio.${studio}.name` as Key));
   const [busy, setBusy] = useState(false);
+  const submitting=useRef(false), alive=useRef(true);
+  useEffect(()=>{alive.current=true; return ()=>{alive.current=false;};},[]);
   const [msg, setMsg] = useState("");
   const tokens = systems.find((s) => s.id === systemId)?.tokens ?? HOUSE_TOKENS;
 
@@ -43,14 +45,15 @@ export function DesignNewDialog({ studio, systems, initialSystem, onClose, onCre
   };
   const previews = useMemo(() => Object.fromEntries([...templates.map((x) => x.id), ...SIZES[studio].map((_, i) => `blank-${i}`)].map((id) => [id, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pageSvg(build(id), 0))}`])), [systemId, tx]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const create = async () => {
+  const create = async (graphic=false) => {
+    if(submitting.current) return; submitting.current=true;
     setBusy(true); setMsg("");
-    try { onCreated(await designApi.create({ title: title.trim() || t("design.untitled"), studio, systemId, doc: build(choice) })); }
-    catch (e) { setMsg(errText(t, e)); setBusy(false); }
+    try { const name=title.trim() || t("design.untitled");if(graphic){if(!onGraphicCreated||!choice.startsWith("blank-"))throw new Error("design.err.generic");const d=build(choice);const created=await onGraphicCreated(name,d.width,d.height);if(alive.current)onCreated(created);}else{const created=await designApi.create({ title:name, studio, systemId, doc: build(choice) }); if(alive.current) onCreated(created);} }
+    catch (e) { if(alive.current){setMsg(errText(t, e)); setBusy(false);} submitting.current=false; }
   };
 
   return (
-    <dialog ref={ref} className="ds-dialog" aria-labelledby="ds-new-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className="ds-dialog" aria-labelledby="ds-new-title" onCancel={(e) => { e.preventDefault(); if(!submitting.current)onClose(); }}>
       <form method="dialog" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <h2 id="ds-new-title">{t("design.new.title", { studio: t(`design.studio.${studio}.name` as Key) })}</h2>
         <label className="ds-field"><span className="ds-label">{t("design.title.label")}</span><input className="ds-input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} required /></label>
@@ -78,7 +81,8 @@ export function DesignNewDialog({ studio, systems, initialSystem, onClose, onCre
         </fieldset>
         {msg && <p className="ds-note is-error" role="alert">{msg}</p>}
         <div className="ds-row-actions">
-          <button type="button" className="ds-btn" onClick={onClose}>{t("design.cancel")}</button>
+          <button type="button" className="ds-btn" disabled={busy} onClick={onClose}>{t("design.cancel")}</button>
+          {onGraphicCreated&&(studio==="graphic"||studio==="image")&&choice.startsWith("blank-")&&<button type="button" className="ds-btn" disabled={busy} onClick={()=>void create(true)}>{t("design.home.advanced")}</button>}
           <button type="submit" className="ds-btn is-primary" disabled={busy} aria-busy={busy}>{t("design.new.create")}</button>
         </div>
       </form>

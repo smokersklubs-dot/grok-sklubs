@@ -382,7 +382,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       if (path === "/api/account/2fa/setup") {
         setups++;
         const secret = setups === 1 ? "JBSWY3DPEHPK3PXP" : "MFRGGZDFMZTWQ2LK";
-        return route.fulfill({ json: { secret, uri: `otpauth://totp/Sklubot:audit?secret=${secret}&issuer=Sklubot` } });
+        return route.fulfill({ json: { secret, uri: `otpauth://totp/Sklubot:audit?secret=${secret}&issuer=Ollobu` } });
       }
       if (path === "/api/account/2fa/confirm") {
         assert.deepEqual(request.postDataJSON(), { code: "123456" });
@@ -419,12 +419,12 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         page.getByRole("link", { name: "Télécharger", exact: true }).click(),
       ]);
       assert.equal(await download.failure(), null, "StrictMode must leave a usable recovery-code download");
-      assert.equal(download.suggestedFilename(), "sklubot-codes-de-secours.txt");
+      assert.equal(download.suggestedFilename(), "ollobu-codes-de-secours.txt");
       const stream = await download.createReadStream();
       assert.ok(stream);
       const chunks = [];
       for await (const chunk of stream) chunks.push(chunk);
-      assert.equal(Buffer.concat(chunks).toString("utf8"), "Codes de secours Sklubot (chacun ne sert qu'une fois)\n\nabcd-efgh-ijkl\n");
+      assert.equal(Buffer.concat(chunks).toString("utf8"), "Codes de secours Ollobu (chacun ne sert qu'une fois)\n\nabcd-efgh-ijkl\n");
       await code.fill("222222");
       await save.click();
       await form.getByText("Adresse changée.", { exact: true }).waitFor();

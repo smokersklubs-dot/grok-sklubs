@@ -16,6 +16,8 @@ export interface StudioClip {
   scale?: number;
   opacity?: number;
   volume?: number;
+  /** Stereo balance: -1 left, 0 unchanged, +1 right. Attenuates the opposite channel without crossfeed. */
+  balance?: number;
   /** Linear audio envelope, anchored in source seconds just like picture keyframes. */
   levels?: ClipLevel[];
   fit?: "contain" | "cover";
@@ -77,6 +79,13 @@ const visual = /^uploads\/[^/\\]{1,180}\.(?:png|jpe?g|webp|gif|mp4|webm|mov)$/i;
 const audio = /^(?:(?:uploads|audio)\/[^/\\]{1,180}\.(?:mp3|wav|m4a|aac|ogg|flac|opus)|uploads\/[^/\\]{1,180}\.(?:mp4|webm|mov))$/i;
 const between = (n: unknown, low: number, high: number): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= low && n <= high;
+export const validBalance = (v:unknown): v is number | undefined => v === undefined || between(v,-1,1);
+/** Linear gain for each existing stereo channel. Center keeps the original level and stereo image. */
+export function balanceGains(v?:number): {left:number;right:number} {
+  if (!validBalance(v)) throw Error("Invalid audio balance");
+  const x=v??0;
+  return {left:1-Math.max(0,x),right:1+Math.min(0,x)};
+}
 
 function validComposite(c: StudioClip) {
   const { shape, blend, flipX, flipY, rotation, chroma } = c;
@@ -111,6 +120,7 @@ export function validClips(input: unknown): input is StudioClip[] | undefined {
         !between(c.x ?? 0.5, 0, 1) || !between(c.y ?? 0.5, 0, 1) ||
         !between(c.scale ?? 0.5, 0.02, 1) || !between(c.opacity ?? 1, 0, 1) ||
         !between(c.volume ?? 1, 0, 1) ||
+        !validBalance(c.balance) || (c.balance !== undefined && c.kind !== "audio") ||
         (c.fit !== undefined && (c.kind !== "visual" || !["contain", "cover"].includes(c.fit))) ||
         !validComposite(c) ||
         (c.off !== undefined && c.off !== true) || !validKeys(c) || !validZoom(c) || !validClean(c)) return false;

@@ -27,7 +27,7 @@ export function passwordProblem(password: string, email?: string): string | null
   const folded = password.toLowerCase();
   if (COMMON_PASSWORDS.has(folded) || /^(.)\1+$/.test(folded)) return "That password is too common. Choose a less predictable one.";
   const local = (email ?? "").split("@")[0]?.toLowerCase() ?? "";
-  if ((local.length >= 4 && folded.includes(local)) || folded.includes("sklubot"))
+  if ((local.length >= 4 && folded.includes(local)) || folded.includes("sklubot") || folded.includes("ollobu"))
     return "Your password must not contain your email address or the product name.";
   return null;
 }

@@ -10,7 +10,7 @@ import { routines } from "../routines.js";
 import type { RecruitCard, RecruitLimit, RecruitRoutine, RecruitSkill } from "../recruittypes.js";
 import { addFromLibrary, libraryEntries } from "../skillslibrary.js";
 import { audit, bots, clip, newId, publicBot, rows, settings, TeamFullError, type BotRecord, type UserRecord } from "../store.js";
-import { childBotAutonomy } from "../botdefaults.js";
+import { captureSpecialistAccess, createGovernedSpecialist } from "./specialist-create.js";
 import { enqueue, isPaused } from "./loop.js";
 import type { BuiltinTool } from "./tools.js"; import { roles as boardRoles } from "../workboardroles.js"; import { gt } from "../guidei18n.js"; // L163 a bot for a board role (boardplan.ts)
 
@@ -92,8 +92,8 @@ export const recruitTools: BuiltinTool[] = [
     },
     activity: "messaging", label: "Proposing a new teammate", group: "team", audited: true, detail: (a) => String(a.name ?? ""),
     run: async (a, c) => {
-      const me = bots.byId(c.bot.id) ?? c.bot;
-      if (!me.primary || me.parentId) return { content: "Only the main bot can propose a new teammate. Hand the request to the main bot or a teammate with bot_message.", isError: true };
+      const me = bots.owned(c.user.id,c.bot.id), makerAccess=captureSpecialistAccess(c.bot,c.user.id);
+      if (!me?.primary || !makerAccess) return { content: "Only the main bot can propose a new teammate. Hand the request to the main bot or a teammate with bot_message.", isError: true };
       const loc = c.user.locale;
       const name = text(a.name, 60), role = text(a.role, 60), why = text(a.why, 240), task = String(a.task ?? "").trim().slice(0, 4000);
       const instructions = String(a.instructions ?? "").trim().slice(0, 8000);
@@ -108,7 +108,7 @@ export const recruitTools: BuiltinTool[] = [
       const lim = recruitLimit(c.user.id);
       const card: RecruitCard = {
         type: "recruit", name, role, why, instructions, skills: pickSkills(a.skills, loc), routines: routinesPicked,
-        brain, brainLabel: brainLabel(brain, me, c.user.id), task, status: "pending", ...(lim ? { limit: lim.limit, limitN: lim.n } : {}), ...(c.tainted ? { tainted: true } : {}),
+        brain, brainLabel: brainLabel(brain, me, c.user.id), task, status: "pending", makerAccess, ...(lim ? { limit: lim.limit, limitN: lim.n } : {}), ...(c.tainted ? { tainted: true } : {}),
       };
       rows.append(c.bot, { kind: "card", card });
       if (lim) return { content: `The proposal card is shown, but ${name} cannot be created right now (${lim.limit === "plan" ? "the user's plan bot limit" : lim.limit === "daily" ? "bots created by bots today" : "the team is full"}); the card shows the user what to do. Help with the request yourself in the meantime, and end your turn.`, summary: name, endTurn: true };
@@ -124,6 +124,10 @@ const err = (c: Context, status: 400 | 404 | 409, error: string) => c.json({ err
 /** What happens on « Créer »: the bot, its skills and paused routines, its place, then the handover. Throws nothing. */
 export function createRecruit(primary: BotRecord, user: UserRecord, seq: number, card: RecruitCard, edits: { name?: unknown; role?: unknown; instructions?: unknown }): { ok: true; bot: BotRecord } | { ok: false; status: 400 | 409; error: string } {
   const loc = user.locale;
+  const live=bots.owned(user.id,primary.id);
+  const stored=live&&live.generation===primary.generation&&rows.get(live.id,live.generation,seq);
+  if(!live?.primary||!stored||stored.body.kind!=="card"||stored.body.card.type!=="recruit"||stored.body.card.status!=="pending")return {ok:false,status:409,error:tr(loc,"This was already answered.")};
+  primary=live;card=stored.body.card; // never trust a previously-read card after awaiting the owner's request body
   const name = edits.name !== undefined ? text(edits.name, 60) : card.name;
   const role = edits.role !== undefined ? text(edits.role, 60) : card.role;
   const instructions = edits.instructions !== undefined ? String(edits.instructions).trim().slice(0, 8000) : card.instructions;
@@ -138,7 +142,7 @@ export function createRecruit(primary: BotRecord, user: UserRecord, seq: number,
   if (lim) return blocked(lim.limit, lim.n);
   let created: BotRecord;
   try {
-    created = bots.create(user.id, { name, label: role, instructions, model: brainRef(card.brain, primary), autonomy: childBotAutonomy(primary, { tainted: card.tainted }), createdBy: primary.id });
+    created = createGovernedSpecialist(primary,user.id,{name,label:role,instructions,model:brainRef(card.brain,primary)},card.makerAccess,!!card.tainted);
   } catch (e) {
     if (isPlanLimit(e)) return blocked("plan", Number(e.vars.n) || 0);
     if (e instanceof TeamFullError) return blocked("team", e.max);
@@ -175,6 +179,7 @@ export function createRecruit(primary: BotRecord, user: UserRecord, seq: number,
 export function registerRecruitRoutes(api: Hono<Env>) {
   api.post("/bots/:id/cards/:seq/recruit", async (c) => {
     const user = c.get("user");
+    const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
     if (!bot) return err(c, 404, tr(user.locale, "That bot does not exist."));
     if (bot.kind !== "agent") return err(c, 400, tr(user.locale, "A group chat cannot do that."));
@@ -183,7 +188,6 @@ export function registerRecruitRoutes(api: Hono<Env>) {
     const card = row?.body.kind === "card" && row.body.card.type === "recruit" ? row.body.card : null;
     if (!card) return err(c, 400, tr(user.locale, "That is not a proposed teammate."));
     if (card.status !== "pending") return err(c, 409, tr(user.locale, "This was already answered."));
-    const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     if (b.action === "decline") {
       rows.updateCard(bot, bot.generation, seq, (k) => (k.type === "recruit" ? { ...k, status: "declined" } : k));
       audit(user.id, "account", `${bot.name}: proposal of a new bot declined (${card.name})`, bot.id);

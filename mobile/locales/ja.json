@@ -1,7 +1,7 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Sklubot がカメラを使うのは、ボットのために写真を撮るときだけです。",
-    "NSPhotoLibraryUsageDescription": "Sklubot が写真にアクセスするのは、メッセージに写真を添付するときだけです。",
-    "NSMicrophoneUsageDescription": "Sklubot がマイクを使うのは、あなた自身がボットとの音声機能を始めたときだけです。"
+    "NSCameraUsageDescription": "Ollobu がカメラを使うのは、ボットのために写真を撮るときだけです。",
+    "NSPhotoLibraryUsageDescription": "Ollobu が写真にアクセスするのは、メッセージに写真を添付するときだけです。",
+    "NSMicrophoneUsageDescription": "Ollobu がマイクを使うのは、あなた自身がボットとの音声機能を始めたときだけです。"
   }
 }

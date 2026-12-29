@@ -15,7 +15,7 @@ export const BOTCARE_FR: Record<string, string> = {
   "That personality does not exist.": "Cette personnalité n'existe pas.",
   "Choose a picture.": "Choisis une image.",
   "This picture is too large (8 MB at most).": "Cette image est trop grosse (8 Mo au plus).",
-  "This file is not a picture Sklubot can read (JPEG, PNG or WebP).": "Ce fichier n'est pas une image que Sklubot sait lire (JPEG, PNG ou WebP).",
+  "This file is not a picture Ollobu can read (JPEG, PNG or WebP).": "Ce fichier n'est pas une image que Ollobu sait lire (JPEG, PNG ou WebP).",
   "This bot has no photo.": "Ce bot n'a pas de photo.",
   "That shortcut does not exist.": "Ce raccourci n'existe pas.",
   "That missing capability does not exist.": "Cette capacité manquante n'existe pas.",

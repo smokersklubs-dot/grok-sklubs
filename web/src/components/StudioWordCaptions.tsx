@@ -5,7 +5,7 @@ import { lineAt } from "../lib/studioWordCaptions";
 import { studioWordLooks, studioWordPlaces, wordsFromCaptions, type StudioWord, type StudioWordStyle } from "../../../server/src/studiowords";
 import { StudioPresetPicker } from "./StudioPresetPicker";
 
-const DEFAULT_STYLE: StudioWordStyle = { look: "highlight", perLine: 3, place: "bottom", ink: "#ffffff", accent: "#ffd23f" };
+import { DEFAULT_WORD_STYLE } from "../lib/studioCaptionLook";
 const counts = ["1", "2", "3", "4"] as const;
 
 /**
@@ -17,6 +17,7 @@ export function StudioWordCaptions({ story, time, editable, onChange, onSeek }: 
 }) {
   const [file, setFile] = useState("");
   const words = story.words ?? [];
+  const estimated = !words.length && story.captions?.length ? wordsFromCaptions(story.captions) : [];
   const style = story.wordStyle;
   useEffect(() => {
     if (!words.length) { setFile(""); return; }
@@ -42,11 +43,12 @@ export function StudioWordCaptions({ story, time, editable, onChange, onSeek }: 
     <legend>{tr("studio.words.title")}</legend>
     {!words.length ? <>
       {!story.captions?.length && <p className="studio-picker-hint">{tr("studio.words.none")}</p>}
-      {!!story.captions?.length && <div className="studio-feature-row"><button type="button" className="btn btn-small"
-        onClick={() => onChange({ ...story, words: wordsFromCaptions(story.captions!) })}>{tr("studio.words.fromCaptions")}</button></div>}
+      {!!story.captions?.length && <><p className="studio-picker-hint">{tr("studio.words.fromCaptionsHint")}</p><div className="studio-feature-row"><button type="button" className="btn btn-small"
+        disabled={!estimated.length} title={!estimated.length ? tr("studio.subtitleInvalid") : undefined}
+        onClick={() => onChange({ ...story, words: estimated })}>{tr("studio.words.fromCaptions")}</button></div></>}
     </> : <>
       <label className="studio-check">
-        <input type="checkbox" checked={!!style} onChange={e => setStyle(e.target.checked ? DEFAULT_STYLE : undefined)} />
+        <input type="checkbox" checked={!!style} onChange={e => setStyle(e.target.checked ? DEFAULT_WORD_STYLE : undefined)} />
         {tr("studio.words.on")}
       </label>
       {style && <>

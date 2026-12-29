@@ -1,5 +1,5 @@
 /* The studio's editing room: a dark, quiet workspace so the picture is the brightest thing on screen. Colours are the
-   Sklubot dark theme (warm charcoal surfaces, blanc perle text) with one sky-blue accent for the current choice; the
+   Ollobu dark theme (warm charcoal surfaces, blanc perle text) with one sky-blue accent for the current choice; the
    playhead and the main buttons are blanc perle, as in professional editors. The panels and their layout are in StudioRoom.css. */
 .studio-workspace {
   --studio-ink: #f5f1ec;
@@ -164,6 +164,7 @@
 [data-group="format"] .studio-chip-art i { position: static; display: block; height: 100%; border: 2px solid currentColor; border-radius: 3px; }
 [data-group="format"] [data-preset="vertical"] .studio-chip-art i { width: .9rem; }
 [data-group="format"] [data-preset="square"] .studio-chip-art i { width: 1.6rem; }
+[data-group="format"] [data-preset="portrait"] .studio-chip-art i { width: 1.28rem; }
 [data-group="format"] [data-preset="wide"] .studio-chip-art i { width: 2.6rem; height: 1.46rem; }
 .studio-focus { display: flex; gap: .75rem; align-items: center; }
 .studio-focus-grid { flex: none; display: grid; grid-template-columns: repeat(3, 2.75rem); gap: 2px; padding: 2px; border-radius: .5rem; background: var(--studio-line); }

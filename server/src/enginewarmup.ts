@@ -1,7 +1,7 @@
 /**
  * L145 « tour de chauffe des moteurs après redémarrage » (idea: Nightly, Noah, OMB — our own code).
  *
- * After Sklubot restarts, the first message to a bot that runs on its owner's subscription (Claude Code, Codex: agent/
+ * After Ollobu restarts, the first message to a bot that runs on its owner's subscription (Claude Code, Codex: agent/
  * engine.ts) is slow: its Linux computer has to wake up and be dressed, and the engine's program is read from disk for
  * the first time. So, a little after start-up, the bots that were used in the last 3 days are primed one by one, at most
  * 8, a few seconds apart: their computer is woken (linux.ts computerReady, the same path a real turn takes) and the

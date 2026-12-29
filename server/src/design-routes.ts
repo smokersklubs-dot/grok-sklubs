@@ -21,8 +21,12 @@ import { DesignDocError } from "./design-doc.js";
 import { exportDesign, ExportCheckError, isExportFormat, renderPng } from "./design-export.js";
 import { applyOps, assist, ASSIST_KINDS, checkOps, diffOps, type AssistKind } from "./design-ops.js";
 import { designs, proposals, type DesignView, type ProposalView } from "./design-store.js";
+import { privateSystems } from "./design-private-systems.js";
+import { IMPORT_LIMITS } from "./design-private-import-contract.js";
 import { designSystem, designSystems, openDesignLicense, openDesignNotice } from "./design-systems.js";
 import { storeBytes } from "./computer.js";
+import {storeDesignMedia} from "./design-media-snapshot.js";
+import { SOCIAL_LOCAL_MEDIA_MAX } from "./social-local-policy.js";
 import { imageCapRefusal, countImage } from "./imagecap.js";
 import { generateImage } from "./images.js";
 import { imageCost } from "./mediacost.js";
@@ -78,6 +82,27 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
 
   api.get("/design/systems", (c) => c.json({ systems: designSystems(user(c).id, requestedSection(c)) }));
   api.get("/design/systems/:sid", (c) => { const s = designSystem(user(c).id, c.req.param("sid"), requestedSection(c)); return s ? c.json({ system: s }) : err(c, 404, "design.err.system"); });
+  const importBody=async(c:Context<E>)=>{
+    const stream=c.req.raw.body;if(!stream)throw new DesignDocError("design.err.import");
+    const reader=stream.getReader(), chunks:Uint8Array[]=[];let total=0;
+    try{for(;;){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>IMPORT_LIMITS.request){await reader.cancel();throw new DesignDocError("design.err.import");}chunks.push(part.value);}}
+    finally{reader.releaseLock();}
+    try{const b=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks)));if(!b||typeof b!=="object"||Array.isArray(b))throw Error();return b as Record<string,unknown>;}
+    catch{throw new DesignDocError("design.err.import");}
+  };
+  api.post("/design/systems/preview-import",(c)=>guard(c,async()=>{
+    const b=await importBody(c);requestedSection(c,b);
+    const {name,tokens,provenance,ignored,fingerprint}=privateSystems.preview(b);
+    return c.json({preview:{name,tokens,provenance,ignored,fingerprint}});
+  }));
+  api.post("/design/systems/import",(c)=>guard(c,async()=>{
+    const b=await importBody(c);
+    return c.json({system:privateSystems.add(user(c).id,requestedSection(c,b),b)},201);
+  }));
+  api.delete("/design/systems/:sid",(c)=>{
+    const r=privateSystems.remove(user(c).id,requestedSection(c),c.req.param("sid"));
+    return r==="missing"?err(c,404,"design.err.system"):r==="in-use"?err(c,409,"design.err.importInUse"):c.json({removed:true});
+  });
   api.get("/design/attribution", (c) => c.json({ license: openDesignLicense(), notice: openDesignNotice() }));
 
   api.get("/design/docs", (c) => c.json({ docs: designs.list(user(c).id) }));
@@ -128,6 +153,28 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
       throw e;
     }
   });
+
+  // Prepare the selected *saved* PNG in the owner's existing library. No draft or publication is made here.
+  const savedMedia = async (c:Context<E>, destination:"social"|"video") => {
+    const owner=user(c).id, id=c.req.param("id"), b=await body(c);
+    if(!id)return err(c,404,"design.err.missing");
+    const d=designs.get(owner,id);
+    if(!d)return err(c,404,"design.err.missing");
+    if(b.expected!==d.version)return err(c,409,"design.err.conflict");
+    const page=b.page, scale=b.scale;
+    if(typeof page!=="number"||!Number.isInteger(page)||page<0||page>=d.doc.pages.length||typeof scale!=="number"||![0.5,1,2,3].includes(scale))return err(c,400,"design.err.export");
+    const bot=typeof b.botId==="string"?bots.owned(owner,b.botId):null;
+    if(!bot||bot.hidden||bot.kind!=="agent")return err(c,404,"design.err.bot");
+    try {
+      const out=await exportDesign(d.doc,"png",d.title,page,scale);
+      if(out.mime!=="image/png"||out.bytes.length<1||out.bytes.length>SOCIAL_LOCAL_MEDIA_MAX)return err(c,400,"design.err.export");
+      if(designs.get(owner,id)?.version!==d.version)return err(c,409,"design.err.conflict");
+      const latest=bots.owned(owner,bot.id);if(!latest||latest.hidden||latest.kind!=="agent")return err(c,404,"design.err.bot");
+      return c.json(storeDesignMedia(owner,bot.id,d,page,out.bytes,destination));
+    } catch {return err(c,500,"design.err.export");}
+  };
+  api.post("/design/docs/:id/social-media",c=>savedMedia(c,"social"));
+  api.post("/design/docs/:id/video-media",c=>savedMedia(c,"video"));
 
   api.get("/design/docs/:id/proposals", (c) => (designs.get(user(c).id, c.req.param("id")) ? c.json({ proposals: proposals.list(user(c).id, c.req.param("id")).map((p) => withPreview(user(c).id, p)) }) : err(c, 404, "design.err.missing")));
   api.post("/design/docs/:id/assist", (c) => guard(c, async () => {

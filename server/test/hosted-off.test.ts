@@ -75,7 +75,8 @@ test("off: /tarifs, /cgu, /mentions-legales are served like in production (hard 
     const r = await app.request(p);
     assert.equal(r.status, 200, p);
     const html = await r.text();
-    assert.match(html, /Sklubot/, p);
+    assert.match(html, /<title>[^<]+ — Ollobu<\/title>/, p);
+    assert.doesNotMatch(html, /<title>[^<]*Sklubot[^<]*<\/title>/, p);
     assert.notEqual(html, "<!doctype html><title>SPA</title>", p);
   }
 });

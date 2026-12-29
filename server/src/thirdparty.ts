@@ -50,11 +50,13 @@ function monthUsage(userId: string): number {
   return toMicros(spentThisMonth(userId, monthStart()));
 }
 
+export const UNCERTAIN_SPEND_MESSAGE = "The previous request may have been charged, but its result is unknown. Its reservation is held. Check the provider's request history and billing before starting another paid request. Do not retry this request automatically.";
+
 export type Reservation =
   | { kind: "reserved"; id: string; reservedUsd: number }
   | { kind: "replay"; result: string }
   | { kind: "busy" }
-  | { kind: "refused"; reason: "daily_cap" | "budget" | "usage_cap"; message: string };
+  | { kind: "refused"; reason: "daily_cap" | "budget" | "usage_cap" | "uncertain"; message: string };
 
 /** The key of "this same request": a key the caller gives, else the bot, the tool, the provider and the arguments. */
 export const idemKeyOf = (botId: string, tool: string, provider: string, args: unknown, given?: string) => hash(given ? `given|${botId}|${given}` : `${botId}|${tool}|${provider}|${stableJson(args)}`);
@@ -65,6 +67,10 @@ export function reserve(f: { userId: string; botId: string; tool: string; provid
   return q.tx((): Reservation => {
     const prev = q.get<{ id: string; status: string; result: string | null; created_at: number; settled_at: number | null }>("SELECT id, status, result, created_at, settled_at FROM tool_spend WHERE user_id = ? AND idem_key = ?", f.userId, f.idemKey);
     if (prev && prev.status === "reserved") return { kind: "busy" };
+    // A previous attempt may already have reached the provider. Never replace its hold or
+    // resubmit the same charge, even after the replay window or a process restart.
+    if (prev?.status === "uncertain") return { kind: "refused", reason: "uncertain",
+      message: UNCERTAIN_SPEND_MESSAGE };
     if (prev && prev.status === "settled" && prev.result !== null && now() - (prev.settled_at ?? prev.created_at) < IDEMPOTENCY_WINDOW_MS) return { kind: "replay", result: prev.result };
     const bot = bots.byId(f.botId);
     const cap = bot?.thirdPartyDailyCapUsd ?? null;
@@ -119,8 +125,8 @@ export function settle(id: string, actualUsd: number, result: string, model?: st
 /**
  * Mission § 7: a paid call whose outcome is unknown (the request may have reached the service: a cut connection, a
  * timeout, the turn stopped meanwhile — executions.ts outcomeUnknown). Its reservation is kept as "uncertain": still
- * counted in the budgets (the service may have billed it), but no longer "in progress", so the user's « Retry » can make
- * it again. Returns whether the outcome was unknown (the caller then throws, and the turn shows the card).
+ * counted in the budgets (the service may have billed it). Do not reissue the same request until its outcome is
+ * reconciled with provider evidence; a retry cannot overwrite the hold. Returns whether the outcome was unknown.
  */
 export function unknownSpend(id: string, err: unknown, aborted: boolean): boolean {
   if (!outcomeUnknown(err, aborted)) return false;

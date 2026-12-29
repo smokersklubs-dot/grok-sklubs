@@ -5,11 +5,11 @@ description: When the owner wants a copy of their own voice or face (or of someo
 
 # Digital twin (voice or avatar)
 
-Original Sklubot skill. It works with a voice or avatar service the owner connected with their own account (their own key or sign-in); it never uses a service the owner did not choose.
+Original Ollobu skill. It works with a voice or avatar service the owner connected with their own account (their own key or sign-in); it never uses a service the owner did not choose.
 
 ## 0. Consent, always first
 
-A copy is only of the owner's own voice or face, or of a person who gave **written** consent. Sklubot asks this itself: any action that clones a voice or a face stops on a card asking the owner "is it you, or did the person give written consent?" — it is answered once per copy, never "always". If the owner refuses or does not know: stop, nothing is copied, and do not try another tool.
+A copy is only of the owner's own voice or face, or of a person who gave **written** consent. Ollobu asks this itself: any action that clones a voice or a face stops on a card asking the owner "is it you, or did the person give written consent?" — it is answered once per copy, never "always". If the owner refuses or does not know: stop, nothing is copied, and do not try another tool.
 
 ## 1. The recording
 
@@ -45,7 +45,7 @@ Write the results in a short table (passes / to fix) and fix (normalise, cut) be
 
 ## 6. Labelled as AI
 
-Every picture and video Sklubot generates is marked "made by AI" in its metadata; for a Studio montage, tick « Généré par IA » before exporting. When the result is published, say it is AI-generated in the text too, as the network asks. Never present a twin as a real recording.
+Every picture and video Ollobu generates is marked "made by AI" in its metadata; for a Studio montage, tick « Généré par IA » before exporting. When the result is published, say it is AI-generated in the text too, as the network asks. Never present a twin as a real recording.
 
 ## What to hand back
 

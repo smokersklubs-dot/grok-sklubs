@@ -75,7 +75,7 @@ export function parseToolCalls(answer: string): ParsedAnswer {
   let rest = answer;
   let sawBlock = answer.includes(TOOL_OPEN);
   for (;;) {
-    const trimmed = rest.replace(/\s+$/, "");
+    const trimmed = rest.trimEnd();
     if (!trimmed.endsWith(TOOL_CLOSE) || calls.length >= MAX_CALLS) { rest = trimmed; break; }
     const open = trimmed.lastIndexOf(TOOL_OPEN);
     if (open < 0) { rest = trimmed; break; }
@@ -86,7 +86,7 @@ export function parseToolCalls(answer: string): ParsedAnswer {
     rest = trimmed.slice(0, open);
   }
   // A reply that is only calls (the usual case) has no text; a preamble stays, without its trailing blank lines.
-  return { text: calls.length ? rest.replace(/\s+$/, "") : answer, calls, sawBlock };
+  return { text: calls.length ? rest.trimEnd() : answer, calls, sawBlock };
 }
 
 function readCall(inner: string): ToolUseBlock | null {

@@ -9,10 +9,18 @@ import { messageSendKey, sendKeys } from "./sendkeys.js";
 import { CrmError, sklubsCrm } from "./sklubs-crm.js";
 import { crmIntent } from "./sklubs-crm-intent.js";
 import type { Row } from "./shared.js";
-import { rows } from "./store.js";
+import { rows, type UserRecord } from "./store.js";
 import { botAccess } from "./workspaces.js";
 
-export const isCrmCommand = (input: string) => crmIntent(input) !== null;
+/** Natural-language requests remain normal chat unless this signed-in account has the private integration.
+ * An explicit /crm command still reaches the protected handler for a refusal, never the model.
+ */
+export function isCrmCommand(input: string, user: UserRecord, crm = sklubsCrm): boolean {
+  if (!crmIntent(input)) return false;
+  if (/^\/crm(?:\s|$)/i.test(input.trim())) return true;
+  try { crm.checkAccess(user); return true; }
+  catch (error) { if (error instanceof CrmError) return false; throw error; }
+}
 
 /** Requests use the signed-in person's CRM credentials, outside the bot's model and tool context. */
 export async function executePrivateCrmCommand(

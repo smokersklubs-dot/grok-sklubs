@@ -140,7 +140,19 @@ export function keysView(botId: string): BotApiKeysView {
 
 // ── The caller ───────────────────────────────────────────────────────────────
 /** Who calls: the key, its bot (re-read at each call) and the bot's owner. */
-export interface Caller { key: ApiKeyRecord; bot: BotRecord; user: UserRecord }
+export interface Caller { key: ApiKeyRecord; bot: BotRecord; user: UserRecord; liveScopes: () => BotApiScope[] | null; team?: boolean }
+/** An authenticated request can be suspended while reading its body, importing a tool, or waiting for a reply.
+ * Fence every resumed operation against its original account, target, conversation generation and live grant.
+ * A key removed or narrowed meanwhile must not expose a later result or start more work. No extra rate-limit touch.
+ */
+export function assertCallerCurrent(c: Caller): BotApiScope[] {
+  const live = c.liveScopes();
+  const bot = q.get<{user_id:string;kind:string;generation:number;hidden:number}>("SELECT user_id,kind,generation,hidden FROM bots WHERE id=?", c.bot.id);
+  if (!live || !bot || bot.user_id !== c.user.id || bot.kind !== "agent" || bot.generation !== c.bot.generation || (c.team && bot.hidden) || !q.get("SELECT 1 FROM users WHERE id=?", c.user.id))
+    throw new BotApiError(401, "unauthorized", tr(c.user.locale, "Missing, wrong or revoked API key (Authorization: Bearer sk_bot_…)."));
+  if (c.team && hostedMode() && suspended(c.user.id)) throw new BotApiError(403,"suspended","Compte suspendu.");
+  return live;
+}
 const author = (c: Caller): ApiAuthor => ({ keyId: c.key.id, name: c.key.name });
 
 /**
@@ -154,11 +166,15 @@ export function authenticate(header: string | undefined | null, address: string,
   if (!found) throw new BotApiError(401, "unauthorized", tr(locale, "Missing, wrong or revoked API key (Authorization: Bearer sk_bot_…)."));
   if (apiLimits.perKey.over(found.key.id)) throw new BotApiError(429, "rate_limited", tr(found.user.locale, "Too many requests for this key. Wait a minute and try again."));
   apiKeys.touch(found.key);
-  return found;
+  return {...found, liveScopes: () => {
+    const live = apiKeys.byId(found.key.id);
+    return live && !live.revokedAt && live.userId === found.user.id && live.botId === found.bot.id ? live.scopes : null;
+  }};
 }
 
 export function requireScope(c: Caller, scope: BotApiScope) {
-  if (!c.key.scopes.includes(scope)) {
+  const live = assertCallerCurrent(c);
+  if (!c.key.scopes.includes(scope) || !live.includes(scope)) {
     const names = { read: tr(c.user.locale, "read"), write: tr(c.user.locale, "write"), tasks: tr(c.user.locale, "tasks"), memory: tr(c.user.locale, "memory") };
     throw new BotApiError(403, "scope", tr(c.user.locale, "This key does not have the \"{scope}\" permission.", { scope: names[scope] }), { scope });
   }
@@ -197,6 +213,7 @@ function cleanText(c: Caller, raw: unknown, what: "text" | "objective"): string 
 
 // ── What a key can do ────────────────────────────────────────────────────────
 export function botInfo(c: Caller) {
+  assertCallerCurrent(c);
   const p = pauses.of(c.bot);
   return {
     bot: { id: c.bot.id, name: c.bot.name, label: c.bot.label, description: c.bot.description, paused: !!p, busy: isBusy(c.bot.id), waitingForOwner: paused.lanes(c.bot.id).length > 0 },
@@ -312,6 +329,7 @@ const boardTaskView = (t: any) => ({
 export async function listBoardTasks(c: Caller) {
   requireScope(c, "read");
   const { board } = await import("./workboard.js");
+  requireScope(c, "read");
   const tasks = board.view(c.user.id).tasks
     .filter((t) => t.botId === c.bot.id || t.executorId === c.bot.id)
     .map(boardTaskView);
@@ -341,6 +359,7 @@ export async function createBoardTask(c: Caller, o: { title?: unknown; descripti
   const priority = o.priority === undefined || o.priority === null ? undefined : Math.min(5, Math.max(1, Math.floor(Number(o.priority)) || 3));
   assertCanWork(c);
   const { board, BoardError } = await import("./workboard.js");
+  requireScope(c, "tasks");
   try {
     const { task, warning } = board.create(c.user.id, { title, description: description || undefined, botId: c.bot.id, ...(priority ? { priority } : {}) });
     audit(c.user.id, "channel", `${c.bot.name}: board task set through the API key "${c.key.name}" — ${clip(title, 120)}`, c.bot.id);
@@ -375,6 +394,7 @@ export function listMissions(c: Caller) {
 export async function setBotPaused(c: Caller, pausedFlag: boolean) {
   requireScope(c, "write");
   const { setPause } = await import("./agent/pause.js");
+  requireScope(c, "write");
   const r = setPause(c.user, "bot", c.bot.id, pausedFlag, c.bot.name);
   audit(c.user.id, "channel", `${c.bot.name}: ${pausedFlag ? "paused" : "resumed"} through the API key "${c.key.name}"`, c.bot.id);
   const fresh = bots.byId(c.bot.id) ?? c.bot;
@@ -428,8 +448,10 @@ export async function waitReply(c: Caller, seq: number, timeoutS: unknown, signa
       });
       // A small pause so the reply's last rows are written before it is read.
       await new Promise((r) => setTimeout(r, 50));
+      requireScope(c, "read");
       state = replyState(c, seq);
     }
+    requireScope(c, "read");
     return state;
   } finally {
     const n = (waiting.get(c.key.id) ?? 1) - 1;
@@ -479,6 +501,7 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
   const once = async (c: Context, route: string, run: (caller: Caller, b: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>) => {
     const caller = callerOf(c);
     const b = await jsonBody(c);
+    requireScope(caller, route === "tasks" || route === "board-tasks" ? "tasks" : "write");
     const hash = sha256(JSON.stringify(b));
     const found = lookupRetry(caller.key.id, route, c.req.header("idempotency-key"), hash);
     if (found.state === "invalid") throw new BotApiError(400, "retry_key", tr(caller.user.locale, "The Idempotency-Key header must be 1 to 128 visible characters."));
@@ -486,6 +509,7 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
     if (found.state === "replay") return c.json({ ...found.response, replayed: true }, 202);
     const out = await run(caller, b);
     if (found.state === "fresh") keepRetry(caller.key.id, route, found.retryKey, hash, out);
+    requireScope(caller, route === "tasks" || route === "board-tasks" ? "tasks" : "write");
     return c.json(out, 202);
   };
   api.post("/v1/bot/messages", handle((c) => once(c, "messages", (caller, b) => { const out = sendMessage(caller, b); return { ...out, wait: `/api/v1/bot/messages/${out.seq}/wait` }; })));

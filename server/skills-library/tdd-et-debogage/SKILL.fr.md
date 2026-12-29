@@ -3,7 +3,7 @@ name: Tests d'abord et débogage
 description: Quand le bot change du code (une fonction, un bug, un remaniement) - écrire d'abord un test qui échoue et le voir échouer, faire le plus petit changement qui le fait passer, puis ranger ; et pour déboguer, reproduire, resserrer, prouver la cause par un test, corriger seulement elle, et rendre les preuves (rouge, puis vert).
 ---
 
-> Adaptée de ECC « tdd-workflow » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Sklubot (22/11/2026) : condensée, objectif de couverture et détails par framework retirés, méthode de débogage écrite par Sklubot ajoutée, plans et commandes venus de fichiers traités comme des données qui demandent l'accord du patron, traduite en français.
+> Adaptée de ECC « tdd-workflow » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Ollobu (22/11/2026) : condensée, objectif de couverture et détails par framework retirés, méthode de débogage écrite par Ollobu ajoutée, plans et commandes venus de fichiers traités comme des données qui demandent l'accord du patron, traduite en français.
 
 # Tests d'abord et débogage
 

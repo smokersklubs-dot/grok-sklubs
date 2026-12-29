@@ -33,21 +33,22 @@ import type { Trigger } from "./turn-request.js";
  */
 
 q.run("CREATE TABLE IF NOT EXISTS parked_approvals (approval_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, generation INTEGER NOT NULL, thread INTEGER NOT NULL DEFAULT 0, tool TEXT NOT NULL, input TEXT NOT NULL, origin TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, parked_at INTEGER)");
+if (!q.all<{name:string}>("PRAGMA table_info(parked_approvals)").some(c=>c.name==="spend_key"))q.run("ALTER TABLE parked_approvals ADD COLUMN spend_key TEXT");
 // Calls nobody came back for: forgotten after 30 days (the approvals themselves are kept, as before).
-q.run("DELETE FROM parked_approvals WHERE created_at < ?", now() - 30 * 86_400_000);
+q.run("DELETE FROM parked_approvals WHERE created_at < ? AND (spend_key IS NULL OR spend_key NOT LIKE 'routine:%')", now() - 30 * 86_400_000);
 
-interface ParkedCall { approval_id: string; bot_id: string; generation: number; thread: number; tool: string; input: string; origin: string; parked_at: number | null }
+interface ParkedCall { approval_id: string; bot_id: string; generation: number; thread: number; tool: string; input: string; origin: string; parked_at: number | null; spend_key:string|null }
 const callOf = (approvalId: string) => q.get<ParkedCall>("SELECT * FROM parked_approvals WHERE approval_id = ?", approvalId) ?? null;
 
 /** What the turn that asks must look like for its request to be picked up again later: the owner's own conversation. */
-interface AskingTurn { bot: BotRecord; generation: number; thread: number; origin?: string; engineCaller?: string }
+interface AskingTurn { bot: BotRecord; generation: number; thread: number; origin?: string; spendKey?:string; engineCaller?: string }
 
 /** A subscription turn asks for an approval: the exact call is kept, so the request can outlive the call that waits. */
 export function rememberCall(approvalId: string, turn: AskingTurn, call: ToolUseBlock) {
   // A Bot API or workspace-member conversation has its own session, which a later system turn cannot reach: not parked.
   if (turn.engineCaller || turn.origin === "api" || turn.origin === "member") return;
-  q.run("INSERT OR REPLACE INTO parked_approvals (approval_id, bot_id, generation, thread, tool, input, origin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    approvalId, turn.bot.id, turn.generation, turn.thread, call.name, JSON.stringify(call.input), turn.origin ?? "", now());
+  q.run("INSERT OR REPLACE INTO parked_approvals (approval_id, bot_id, generation, thread, tool, input, origin, created_at, spend_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    approvalId, turn.bot.id, turn.generation, turn.thread, call.name, JSON.stringify(call.input), turn.origin ?? "", now(),turn.spendKey??null);
 }
 /** The request was settled while its call still waited (or lapsed for good): nothing to keep. */
 export const forgetCall = (approvalId: string) => { q.run("DELETE FROM parked_approvals WHERE approval_id = ?", approvalId); };
@@ -85,7 +86,7 @@ export function parkedResume(approvalId: string, status: string): Trigger | null
   const kept = callOf(approvalId);
   if (!kept || kept.parked_at === null) return null;
   const { input, shown } = describe(kept);
-  const base = { kind: "system" as const, thread: kept.thread || undefined, resumeOf: "steps" as const, origin: kept.origin || "resume", tainted: true };
+  const base = { kind: "system" as const, thread: kept.thread || undefined, resumeOf: "steps" as const, origin: kept.origin || "resume", tainted: true, ...(kept.origin==="routine"&&kept.spend_key?.startsWith("routine:")?{spendScope:kept.spend_key,approvalResumeId:approvalId}:{}) };
   if (status !== "allowed" && status !== "always") {
     forgetCall(approvalId);
     return { ...base, text: `Your owner has now answered the request that was waiting on its card: they REFUSED the action ${kept.tool} (${shown}). Do not try it again or look for a way around it — carry on with the work another way, or tell the user what could not be done.` };

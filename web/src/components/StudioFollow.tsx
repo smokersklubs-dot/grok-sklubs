@@ -14,7 +14,7 @@ const clampTo = (n: number, half: number) => half >= 0.5 ? 0.5 : Math.min(1 - ha
 /** Width / height of the film (its platform preset, or its format), as the server's filmRatio. */
 function ratioOf(story: Story) {
   const spec = story.platform ? platformSpecs[story.platform] : undefined;
-  return spec ? spec.width / spec.height : story.aspect === "vertical" ? 9 / 16 : story.aspect === "square" ? 1 : 16 / 9;
+  return spec ? spec.width / spec.height : story.aspect === "vertical" ? 9 / 16 : story.aspect === "square" ? 1 : story.aspect === "portrait" ? 4 / 5 : 16 / 9;
 }
 
 /**

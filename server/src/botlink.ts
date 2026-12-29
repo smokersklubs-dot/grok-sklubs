@@ -51,7 +51,7 @@ export function openBotLink(key: string): Promise<void> {
     app.route("/", routesFor!((botId) => (isSharedMachine(key) ? membersOf(key) : machineMembers(key)).includes(botId)));
     const listener = getRequestListener(app.fetch);
     // L169: a request in absolute form (a browser using this socket as its proxy for a plain http page) is not a route here.
-    const server = http.createServer((req, res) => (/^[a-z]+:\/\//i.test(req.url ?? "") ? res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }).end("Sklubot: only https pages go through the bot's proxy.\n") : listener(req, res)));
+    const server = http.createServer((req, res) => (/^[a-z]+:\/\//i.test(req.url ?? "") ? res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }).end("Ollobu: only https pages go through the bot's proxy.\n") : listener(req, res)));
     server.on("connect", (req, socket, head) => (connectHook ? connectHook(key, req, socket, head) : socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")));
     // A subscription tool's call may wait for the user's approval (up to 30 minutes, see engine.ts TOOL_TIMEOUT_MS).
     server.requestTimeout = 0;

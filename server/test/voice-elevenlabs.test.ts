@@ -37,7 +37,7 @@ const fake = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     return;
   }
   if (req.method === "POST" && u.pathname === "/v1/speech-to-text") {
-    res.end(JSON.stringify({ language_code: "fr", language_probability: 0.99, text: "  bonjour   Sklubot ", words: [], audio_duration_secs: 1.5 }));
+    res.end(JSON.stringify({ language_code: "fr", language_probability: 0.99, text: "  bonjour   Ollobu ", words: [], audio_duration_secs: 1.5 }));
     return;
   }
   res.statusCode = 404; res.end("{}");
@@ -94,7 +94,7 @@ test("with the account's key: voices listed, speech made and heard through Eleve
   assert.equal(JSON.parse(sent.body.toString()).model_id, "eleven_flash_v2_5");
 
   const heard = await sttFor(u.id)!(wav);
-  assert.equal(heard, "bonjour Sklubot");
+  assert.equal(heard, "bonjour Ollobu");
   const form = seen.find((s) => s.url === "/v1/speech-to-text")!.body.toString("latin1");
   assert.match(form, /name="model_id"\r\n\r\nscribe_v2\r\n/);
   assert.match(form, /name="language_code"\r\n\r\nfr\r\n/);

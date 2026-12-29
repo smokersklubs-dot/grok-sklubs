@@ -1,0 +1,32 @@
+/** Real Konva canvas → exact PNG snapshot → existing Video and Social, isolated real HTTP/SQLite. */
+import assert from 'node:assert/strict';
+import {mkdtempSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {test} from 'node:test';
+import {chromiumMissing,mustRun} from './require-env.js';
+import sharp from 'sharp';
+const dir=mkdtempSync(join(tmpdir(),'ollobu-graphic-transfer-browser-'));process.env.DATA_DIR=dir;process.env.DB_PATH=join(dir,'test.sqlite');process.env.SESSION_SECRET='graphic-transfer-local-fixture';process.env.NO_SCHEDULER='1';process.env.SHELL_ENABLED='0';process.env.EMAIL_VERIFICATION='0';
+const executable=process.env.SKLUBOT_CHROMIUM_EXECUTABLE,missing=executable?(existsSync(executable)?false:'Configured Chromium executable missing'):chromiumMissing();
+test('new advanced layers project in Studio Design saves and reopens, then actual PNG can be sent to Video and Social', {skip:mustRun('browser',missing),timeout:120_000},async()=>{
+ const {createServer}=await import('vite');const {chromium}=await import('playwright');const {api}=await import('../src/routes.js');const {users,bots}=await import('../src/store.js');const {createSession,SESSION_COOKIE}=await import('../src/auth.js');
+ const {createDesign,listDesigns,getDesign}=await import('../src/graphicdocs.js');const {readLibraryFile}=await import('../src/computer.js');const {createDoc,serializeDoc}=await import('../src/clientshared/graphicdoc.js');const {sha256Of}=await import('../src/design-media-snapshot.js');const {social}=await import('../src/social-service.js');
+ const user=users.create('graphic-transfer@example.invalid','Fixture','unused','fr'),bot=bots.create(user.id,{name:'Fixture creative agent'}),token=createSession(user.id).token;
+ const project=createDesign(user.id,{title:'New graphic fixture',doc:createDoc(320,400,'#ffffff')});
+ const vite=await createServer({root:fileURLToPath(new URL('../../web/',import.meta.url)),logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false}});await vite.listen();console.log("fixture Vite ready");const base=vite.resolvedUrls!.local[0];
+ const browser=await chromium.launch({headless:true,...(executable?{executablePath:executable}:{}),args:['--disable-dev-shm-usage']});
+ console.log('fixture Chromium ready');const ctx=await browser.newContext({locale:'fr-FR',viewport:{width:1440,height:950},acceptDownloads:true});const receipts:any[]=[];
+ try{
+ await ctx.route('**/*',async rr=>{const u=new URL(rr.request().url());if(u.origin!==new URL(base).origin)return rr.abort();if(!u.pathname.startsWith('/api/'))return rr.continue();if(u.pathname==='/api/events')return rr.fulfill({contentType:'text/event-stream',body:''});const q=rr.request(),headers={...await q.allHeaders(),host:u.host,cookie:`${SESSION_COOKIE}=${token}`};const ans=await api.request(u.origin+u.pathname.replace(/^\/api/,'' )+u.search,{method:q.method(),headers,...(q.postDataBuffer()?{body:new Uint8Array(q.postDataBuffer()!)}:{})});const bytes=Buffer.from(await ans.arrayBuffer());if(u.pathname.endsWith('/media-snapshot')&&q.method()==='POST')receipts.push({status:ans.status,body:JSON.parse(bytes.toString())});return rr.fulfill({status:ans.status,headers:Object.fromEntries(ans.headers),body:bytes});});
+ const p=await ctx.newPage();p.setDefaultTimeout(15000);const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base+'?view=design&design='+project.id,{waitUntil:'domcontentloaded'});await p.locator('.ds-modal canvas').first().waitFor();console.log('fixture saved canvas opened');
+ await p.locator('.ds-modal .ds-tool[aria-label=Rectangle]').click();await p.locator('.ds-modal .ds-tool[aria-label=Texte]').click();assert.equal(await p.locator('.ds-modal .ds-layers li').count(),2);
+ const deadline=Date.now()+15000;while(getDesign(user.id,project.id).layers!==2&&Date.now()<deadline)await new Promise(r=>setTimeout(r,200));assert.equal(getDesign(user.id,project.id).layers,2);const saved=getDesign(user.id,project.id);console.log('fixture layers saved',saved.version);
+ await p.reload({waitUntil:"domcontentloaded"});await p.locator('.ds-modal canvas').first().waitFor();assert.equal(await p.locator('.ds-modal .ds-layers li').count(),2);assert.equal(new URL(p.url()).searchParams.get('design'),project.id);
+ const launchExport=async()=>{await p.locator('.ds-modal .ds-nav button').filter({hasText:'Télécharger'}).click();await p.locator('[data-testid="graphic-media-handoff"]').waitFor();};
+ await launchExport();console.log('fixture export panel');await p.locator('[data-testid="graphic-media-handoff"]').getByRole('button',{name:'Utiliser dans Studio Vidéo'}).click();await p.locator('[data-testid="design-video-seed"]').waitFor({timeout:15000}).catch(async e=>{console.log('graphic receipts',JSON.stringify(receipts));console.log('graphic error',await p.locator('.ds-err').allTextContents());throw e;});assert.match(await p.locator('[data-testid="design-video-seed"]').innerText(),/New graphic fixture/);
+ console.log('fixture video ready');assert.equal(receipts[0].status,200);const receipt=receipts[0].body.receipt;assert.equal(receipt.version,saved.version);assert.equal(receipt.inputSha256,sha256Of(serializeDoc(saved.doc)));assert.equal(receipt.renderSource,'browser-graphic-canvas');const media=receipts[0].body.media,bytes=readLibraryFile(bot.id,media.path);assert.equal(sha256Of(bytes),receipt.outputSha256);const stats=await sharp(bytes).stats();assert.ok(stats.channels.some(c=>c.stdev>1),'actual nonblank raster from added layers');
+ await p.keyboard.press('Escape');await p.locator('.xfield-video-modal').waitFor({state:'detached'});await p.goto(base+'?view=design&design='+project.id,{waitUntil:'domcontentloaded'});await p.locator('.ds-modal canvas').first().waitFor();await launchExport();await p.locator('[data-testid="graphic-media-handoff"] button').first().click();await p.locator('.sx-composer img[src*="/api/social/"]').first().waitFor({timeout:15000});
+ console.log('fixture social ready');assert.equal(receipts[1].status,200);assert.equal(receipts[1].body.receipt.outputSha256,receipt.outputSha256);assert.equal(social.posts.list(user.id).length,0);assert.equal(getDesign(user.id,project.id).version,saved.version);assert.equal(listDesigns(user.id).length,1);assert.deepEqual(errors,[]);
+ }finally{await ctx.close();await browser.close();await vite.close();}
+});

@@ -100,7 +100,7 @@ jobs:
             script: dist:linux
           - os: windows-latest
             script: dist:win
-          - os: macos-latest
+          - os: macos-26
             script: dist:mac
     runs-on: ${{ matrix.os }}
     # No continue-on-error: macOS is an announced platform. Its one past failure (desktop-v1.0.0: CSC_LINK="" read as a

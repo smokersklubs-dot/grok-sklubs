@@ -1,9 +1,9 @@
 /*
  * Portions adapted from mvanhorn/last30days-skill (https://github.com/mvanhorn/last30days-skill, commit
- * 64b1f006f800640022ce07f51de5ce56aad34b76), Copyright (c) 2026 Matt Van Horn, MIT License; modified for Sklubot:
+ * 64b1f006f800640022ce07f51de5ce56aad34b76), Copyright (c) 2026 Matt Van Horn, MIT License; modified for Ollobu:
  * skills/last30days/scripts/lib/hackernews.py (Algolia search with created_at_i window, optionalWords, client-side
  * MIN_STORY_POINTS filter, item permalinks) and polymarket.py (Gamma public-search sorted by volume, open events only,
- * outcomePrices parsing, market volume) ported to TypeScript over Sklubot's guarded fetch; Reddit and YouTube go through
+ * outcomePrices parsing, market volume) ported to TypeScript over Ollobu's guarded fetch; Reddit and YouTube go through
  * the bots' existing read-only Agent Reach instead of last30days' own clients. NOT reused: anything reading browser
  * cookies or sessions (reddit_session, X AUTH_TOKEN/CT0, bird-search), paid scrapers.
  *
@@ -32,7 +32,7 @@ export class SourceError extends Error { constructor(readonly kind: SourceStateK
 export async function getJson(url: string, signal: AbortSignal): Promise<any> {
   let res: Response;
   try {
-    res = await guardedFetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), headers: { accept: "application/json", "user-agent": "Sklubot research" } });
+    res = await guardedFetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), headers: { accept: "application/json", "user-agent": "Ollobu research" } });
   } catch (e) {
     throw new SourceError(e instanceof Error && /abort|timeout/i.test(e.name + e.message) ? "timeout" : "failed");
   }

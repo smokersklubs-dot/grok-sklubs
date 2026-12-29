@@ -10,7 +10,7 @@ import { offerUndo, setMemoryUndo } from "./undoable.js";
 /**
  * Pinned notes, end dates, and notes that change when the user changes their mind (audit DS-Bot #81, #82, F5; À faire
  * n° 5). Idea from DS-Bot's memory entries (`pinned`, `until`, ds-bot/src/host/memory-entries.js, Apache-2.0): our own
- * code on Sklubot's notes.
+ * code on Ollobu's notes.
  *  - pinned: the automatic passes (learning, tidy) never change, merge or retire it; it is shown first in the prompt.
  *  - until (YYYY-MM-DD): the note holds through that day; after it, it leaves the prompt and memory_search
  *    (store.ts memories.usable) and the daily tidy archives it (memorytidy.ts). Nothing is deleted.

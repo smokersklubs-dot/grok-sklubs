@@ -11,7 +11,7 @@ import type { BuiltinTool } from "./tools.js";
  *                   card in the chat and a line in Settings → Team. Never installs, never connects, nothing goes out.
  *   shortcut_note   « raccourcis à revoir » (Ponytail ponytail-debt, idea only): a shortcut the bot took, what it leaves
  *                   out, when to revisit it.
- *   docs_read       Sklubot's own documentation (Timon T55 / docs_read, idea only): the Markdown files at the top of the
+ *   docs_read       Ollobu's own documentation (Timon T55 / docs_read, idea only): the Markdown files at the top of the
  *                   docs/ folder of this installation, read-only. The index, one file by parts, or a search. Nothing
  *                   outside that folder can be named (no path, no subfolder, links resolved and checked).
  */
@@ -87,18 +87,18 @@ export const careTools: BuiltinTool[] = [
   {
     spec: {
       name: "docs_read",
-      description: "Read Sklubot's own documentation (the app you run in), to answer 'how do I set up X in Sklubot?' with the real page. Without arguments: the list of pages. With name: that page (long pages come in parts: pass part). With search: the lines that contain all the words. Cite the page you used.",
+      description: "Read Ollobu's own documentation (the app you run in), to answer 'how do I set up X in Ollobu?' with the real page. Without arguments: the list of pages. With name: that page (long pages come in parts: pass part). With search: the lines that contain all the words. Cite the page you used.",
       inputSchema: obj({ name: str("A page from the list, e.g. 'CANAUX.md'"), part: { type: "integer", description: "Part number for long pages (1, 2…)" }, search: str("Words to look for in every page") }),
     },
-    activity: "remembering", label: "Reading Sklubot's documentation", parallel: true,
+    activity: "remembering", label: "Reading Ollobu's documentation", parallel: true,
     run: async (a) => {
       const list = docFiles();
-      if (!list.length) return { content: "Sklubot's documentation is not installed on this server.", isError: true };
+      if (!list.length) return { content: "Ollobu's documentation is not installed on this server.", isError: true };
       if (typeof a.search === "string" && a.search.trim()) {
         const hits = searchDocs(a.search);
         return { content: hits.length ? hits.map((h) => `${h.name}:${h.line}: ${h.text}`).join("\n") : `Nothing in the documentation contains: ${a.search}`, summary: a.search };
       }
-      if (typeof a.name !== "string" || !a.name.trim()) return { content: ["# Sklubot documentation", ...list.map((f) => `- ${f.name} — ${f.title}`)].join("\n"), summary: `${list.length} pages` };
+      if (typeof a.name !== "string" || !a.name.trim()) return { content: ["# Ollobu documentation", ...list.map((f) => `- ${f.name} — ${f.title}`)].join("\n"), summary: `${list.length} pages` };
       const doc = readDoc(a.name);
       if (!doc) return { content: `No page is called "${a.name}". Pages: ${list.map((f) => f.name).join(", ")}.`, isError: true };
       const parts = Math.max(1, Math.ceil(doc.text.length / DOC_PART));

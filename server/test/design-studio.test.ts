@@ -143,11 +143,21 @@ test("Open Design systems carry their licence and attribution; no brand-named sy
   const list = designSystems(alice.id);
   const od = list.filter((s) => s.source === "open-design");
   assert.ok(od.length >= 40);
-  for (const s of od) assert.match(s.attribution!, /^Open Design \(https:\/\/github\.com\/nexu-io\/open-design\), Apache-2\.0, commit 7a50edc8/);
+  const extension = new Set(["od-agentic","od-application","od-urdu"]);
+  for (const s of od) assert.match(s.attribution!, extension.has(s.id)
+    ? /^Open Design \(https:\/\/github\.com\/nexu-io\/open-design\), Apache-2\.0, commit 84b2d940fc30b01360c2adf65c799c6c674f4d32/
+    : /^Open Design \(https:\/\/github\.com\/nexu-io\/open-design\), Apache-2\.0, commit 7a50edc8/);
+  assert.equal(od.filter(s=>extension.has(s.id)).length,3);
+  assert.equal(od.filter(s=>s.id==="od-cafe").length,0,"cafe duplicates existing warm-editorial tokens");
+  for (const s of od.filter(s=>extension.has(s.id))) {
+    assert.ok(contrastRatio(s.tokens.fg,s.tokens.bg)>=4.5);
+    assert.ok(contrastRatio(s.tokens.fg,s.tokens.surface)>=4.5);
+    assert.ok(assist("system",checkDoc(sample()),"p1",s.tokens).some(o=>o.op==="background"));
+  }
   for (const brand of ["apple", "airbnb", "stripe", "nike", "spotify", "tesla", "figma", "clay", "material", "shadcn"]) assert.ok(!od.some((s) => s.id === `od-${brand}`), brand);
   assert.match(openDesignLicense(), /Apache License\s+Version 2\.0/);
   assert.match(openDesignNotice(), /7a50edc86d8bfc64dd702b3ebf33b438c4c22ac5/);
-  assert.match(openDesignNotice(), /Modified by Sklubot/);
+  assert.match(openDesignNotice(), /Modified by Ollobu/);
   assert.ok(list.some((s) => s.id === "sklubot"));
 });
 

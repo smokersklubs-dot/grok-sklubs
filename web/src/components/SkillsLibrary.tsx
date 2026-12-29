@@ -10,7 +10,7 @@ import { Empty, ErrorNote, Loading } from "./ui";
 import "./SkillsLibrary.css";
 
 /* « Bibliothèque de compétences » (server/src/skillslibrary.ts, skillsgithub.ts, docs/COMPETENCES.md): the skills bundled
-   with Sklubot, added to every bot or to one in a click (idempotent), and the import of SKILL.md files from a public
+   with Ollobu, added to every bot or to one in a click (idempotent), and the import of SKILL.md files from a public
    GitHub repository, as drafts the owner activates in each bot's Skills tab. */
 
 function BotTarget({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {

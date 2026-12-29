@@ -333,7 +333,7 @@ a.btn { text-decoration: none; }
 .duplicate-head { display: flex; align-items: center; gap: 12px; }
 .duplicate-head p { margin: 0; }
 
-/* Sklubot Relais: the user's own computers */
+/* Ollobu Relais: the user's own computers */
 .logo-tile.is-relay { background: var(--accent-soft, var(--surface-2)); color: var(--accent, var(--text)); }
 .audit-icon.is-computer { background: var(--warn-soft); color: var(--warn); }
 .relay-dot { display: inline-block; width: 7px; height: 7px; margin-inline-end: 3px; border-radius: 50%; vertical-align: 1px; background: var(--text-3); }

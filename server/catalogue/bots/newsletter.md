@@ -7,7 +7,7 @@ icon: mail
 category: marketing
 tags: ["e-mail", "clients", "fidélité"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Newsletter

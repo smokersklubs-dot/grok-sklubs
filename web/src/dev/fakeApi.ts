@@ -55,7 +55,7 @@ export function installFakeApi(get: () => FakeApiState): void {
       if (/^\/skills\/[^/]+\/meta$/.test(path) && !s.fail) { await wait(150); return json(200, { report: skillHealthFixture(s, s.empty) }); }
       if (path === "/skills/duplicates") return json(200, { similar: s.empty ? [] : [{ skillId: "x", name: s.lang === "fr" ? "Factures du mois" : "Monthly invoices", botName: "Compta", score: 0.82 }] });
       if (path === "/skills/scan" && !s.fail) { await wait(150); return json(200, { report: s.empty ? { scannedAt: Date.now(), skills: 6, clean: 6, entries: [] } : scanReportFixture(s) }); }
-      // « Équipe Sklubot (.md) » (GalleryTeamMd.tsx): the review screen, the creation, the share window.
+      // « Équipe Ollobu (.md) » (GalleryTeamMd.tsx): the review screen, the creation, the share window.
       // « Règles de sécurité » of a linked computer: saving answers with what was sent.
       // « Relier cet ordinateur » (GalleryRelayLink.tsx): the code is accepted, or refused as expired with fail=1.
       if (path === "/relay/pairings") { await wait(300); return s.fail ? json(400, { error: "That code is not valid, or it has expired." }) : json(200, { device: relayDevicesFixture(false, s.lang)[0] }); }
@@ -97,6 +97,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     { const x7 = extensionsGet(path, s); if (x7 !== undefined) return json(200, x7); } // wave 7 extensions (GalleryExtensions.tsx)
     { const w7 = path.endsWith("/files/office-preview") ? officeFixture(url.searchParams.get("path") ?? "", s) : comfort7Get(path, s); if (w7 !== undefined) return json(200, w7); } // wave 7 comfort (GalleryComfort7.tsx)
     if (path === "/today") return json(200, todayReport(s, s.empty));
+    if (path === "/continuity") return json(200, { items: [], queues: [], scheduler: false });
     if (path === "/inbox") return json(200, inboxFixture(s)); // L139 « À valider »
     { const cr = channelsRoutinesGet(path, s); if (cr !== undefined) return json(200, cr); } // channels and routines batch (channelsRoutinesFixtures.ts)
     if (/^\/routines\/[^/]+\/extras$/.test(path)) return json(200, routineExtrasFixture(s, s.empty));

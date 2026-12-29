@@ -11,7 +11,7 @@ const { makeCore } = require('./helpers');
 
 const TERMINAL = { app: 'gnome-terminal-server', bundle: 'gnome-terminal-server', pid: 7, windowId: '0x9', title: 'lea@pc: ~', passwordField: false };
 
-test('refused apps: terminals, settings, password managers, Sklubot itself; ordinary apps pass', () => {
+test('refused apps: terminals, settings, password managers, Ollobu itself; ordinary apps pass', () => {
   assert.equal(G.deniedGroup({ app: 'Terminal', bundle: 'com.apple.Terminal' }), 'terminal');
   assert.equal(G.deniedGroup({ app: 'WindowsTerminal' }), 'terminal');
   assert.equal(G.deniedGroup({ app: 'powershell.exe' }), 'terminal');
@@ -20,7 +20,7 @@ test('refused apps: terminals, settings, password managers, Sklubot itself; ordi
   assert.equal(G.deniedGroup({ app: '1Password' }), 'passwords');
   assert.equal(G.deniedGroup({ app: 'KeePassXC' }), 'passwords');
   assert.equal(G.deniedGroup({ app: 'regedit' }), 'scripts');
-  assert.equal(G.deniedGroup({ app: 'firefox', title: 'Sklubot — Léa' }), 'self', 'the Sklubot web app in a browser');
+  assert.equal(G.deniedGroup({ app: 'firefox', title: 'Ollobu — Léa' }), 'self', 'the Ollobu web app in a browser');
   assert.equal(G.deniedGroup({ app: 'TextEdit', title: 'Notes' }), null);
   assert.equal(G.deniedName('Terminal — bash — 80×24'), 'terminal', 'a window title');
   assert.equal(G.deniedName('Calculator'), null);
@@ -162,7 +162,7 @@ test('core: project folder by default, keep-out folder refused, background comma
   assert.equal(h.prompts[0]?.floor, 'outside');
 });
 
-test('core: output is streamed to Sklubot as shell.output events (grouped, capped)', async () => {
+test('core: output is streamed to Ollobu as shell.output events (grouped, capped)', async () => {
   const h = await inSession({ answers: { command: { decision: 'run' } } });
   const r = h.core.outputStream('ref9');
   r('stdout', 'bonjour '); r('stdout', 'le monde'); r('stderr', 'attention');
@@ -231,7 +231,7 @@ test('core: a command running a script shows 40 lines + hash, always asks, refus
     const h2 = await inSession({ answers: { command: () => { fs.writeFileSync(file, 'rm -rf ~\n'); return Promise.resolve({ decision: 'run' }); } } });
     assert.equal((await h2.req('shell.run', { command: 'bash run.sh', cwd: dir })).error.code, 'script_changed');
     assert.equal(did(h2, 'runShell'), 0);
-    // Not the one the owner saw on Sklubot's card.
+    // Not the one the owner saw on Ollobu's card.
     const h3 = await inSession({ answers: { command: { decision: 'run' } } });
     assert.equal((await h3.req('shell.run', { command: 'bash run.sh', cwd: dir, scripts: [{ path: 'run.sh', sha256: sha } ] })).error.code, 'script_changed');
     assert.equal((await h3.req('script.peek', { path: 'run.sh', cwd: dir })).result.lines[0], 'rm -rf ~');

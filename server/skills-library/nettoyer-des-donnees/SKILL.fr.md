@@ -5,7 +5,7 @@ description: Quand le patron donne un fichier CSV ou Excel en désordre (clients
 
 # Nettoyer un tableau de données (pandas)
 
-Compétence originale de Sklubot. pandas et openpyxl sont installés sur l'ordinateur du bot. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
+Compétence originale de Ollobu. pandas et openpyxl sont installés sur l'ordinateur du bot. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
 
 ## 1. Lire et décrire (sans rien changer)
 

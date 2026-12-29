@@ -1,4 +1,4 @@
-// Types for the vendored KaTeX build (only what Sklubot calls). Options: https://katex.org/docs/options
+// Types for the vendored KaTeX build (only what Ollobu calls). Options: https://katex.org/docs/options
 export interface KatexOptions {
   displayMode?: boolean; output?: "html" | "mathml" | "htmlAndMathml"; throwOnError?: boolean; errorColor?: string;
   trust?: boolean; strict?: boolean | "ignore" | "warn" | "error"; maxSize?: number; maxExpand?: number;

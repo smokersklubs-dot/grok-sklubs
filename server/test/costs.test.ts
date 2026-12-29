@@ -12,7 +12,7 @@ process.env.COMPUTER = "browser";
 process.env.OPEN_SIGNUP = "1";
 // Public servers verify e-mail addresses (publicsignup.ts); this file signs accounts up without an SMTP server.
 process.env.EMAIL_VERIFICATION = "0";
-for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "XAI_BASE_URL", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "DEFAULT_MODEL"]) delete process.env[k];
+for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "XAI_BASE_URL", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "META_BASE_URL", "DEFAULT_MODEL"]) delete process.env[k];
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
@@ -82,8 +82,8 @@ test("built-in prices come from the official pages, with their tiers", () => {
 });
 
 test("every built-in model is priced above 0, successors and older Grok included (re-read 2026-12-28)", () => {
-  // 6 Claude + 7 Grok + 7 GPT: the server defaults, the models llm/xai.ts names, and the current successors.
-  assert.equal(builtinModels().length, 20);
+  // 6 Claude + 7 Grok + 7 GPT + 2 verified Standard-mode Muse models.
+  assert.equal(builtinModels().length, 22);
   for (const m of builtinModels()) {
     const info = priceInfo(m);
     assert.ok(info && info.origin === "builtin", m);
@@ -97,6 +97,19 @@ test("every built-in model is priced above 0, successors and older Grok included
   // OpenAI gpt-6.2-sol: $2 / $0.10 cached / $10 up to 272,000 prompt tokens; over, input doubles and output is x1.5.
   assert.equal(costOf("gpt-6.2-sol", { inputTokens: 272_000, outputTokens: 10_000, cachedTokens: 0 }), 0.544 + 0.1);
   assert.equal(costOf("gpt-6.2-sol", { inputTokens: 272_001, outputTokens: 10_000, cachedTokens: 0 }).toFixed(6), (272_001 * 4 / 1e6 + 0.15).toFixed(6));
+  // Meta Model API Standard mode, official pricing-rate-limits page (USD per million);
+  // no subscription or Contributor-mode price is inferred. Cached input is billed separately.
+  assert.deepEqual(priceInfo("muse-wonder-1.0")!.prices, [4, 20, 0.2]);
+  assert.deepEqual(priceInfo("muse-spark-1.3")!.prices, [1.25, 4.25, 0.15]);
+  assert.equal(priceInfo("muse-wonder-1.0")!.source, "https://dev.meta.ai/docs/pricing-rate-limits");
+  assert.equal(priceInfo("muse-spark-1.3")!.source, "https://dev.meta.ai/docs/pricing-rate-limits");
+  const museUsage = { inputTokens: 300_000, cachedTokens: 100_000, outputTokens: 20_000 };
+  assert.equal(costOf("muse-wonder-1.0", museUsage), (200_000*4 + 100_000*0.2 + 20_000*20) / 1e6);
+  assert.equal(costOf("muse-spark-1.3", museUsage), (200_000*1.25 + 100_000*0.15 + 20_000*4.25) / 1e6);
+  assert.equal(priceInfo("muse-spark-1.3-contributor"), null);
+  process.env.META_BASE_URL = "https://unrelated.example/v1";
+  try { assert.equal(priceInfo("muse-wonder-1.0"), null); assert.equal(priceInfo("muse-spark-1.3"), null); }
+  finally { delete process.env.META_BASE_URL; }
   // The retired gpt-5 family keeps its last published price (old lines still count).
   assert.deepEqual(priceInfo("gpt-5")!.prices, [1.25, 10, 0.125]);
   // The unknown estimate is the dearest known tier (gpt-6.3-astra long context): never below a known price.

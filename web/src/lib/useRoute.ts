@@ -4,6 +4,7 @@ import { NOTHING_OPEN, searchFor, viewFromSearch, workFromSearch, type View } fr
 import { INITIAL_WORK_PATH, openWorkPath, useWorkRoute } from "./workRoute";
 import { historicalForNative, nativeForHistorical } from "./legacyDestinationBridge";
 import { nativeViewFromAddress } from "./nativeDestinations";
+import { activeDesignId, designIdFromAddress, designSearch, isDesignAddress } from "./designRoute";
 
 /** The FIN03 studios that have no historical slug: their address is `?view=<their native name>`. */
 const STUDIO_VIEWS = new Set(["design", "developer"]);
@@ -19,7 +20,7 @@ const STUDIO_VIEWS = new Set(["design", "developer"]);
  * The address is read once when this module loads — before the store's start-up tidies `?bot=` and `?view=` away
  * (store.ts init) — so the screen asked for is not lost.
  */
-const INITIAL = typeof window === "undefined" ? null : { view: viewFromSearch(window.location.search), work: workFromSearch(window.location.search), studio: nativeViewFromAddress(new URLSearchParams(window.location.search).get("view")) };
+const INITIAL = typeof window === "undefined" ? null : { design: isDesignAddress(window.location.search), designId: designIdFromAddress(window.location.search), view: viewFromSearch(window.location.search), work: workFromSearch(window.location.search), studio: nativeViewFromAddress(new URLSearchParams(window.location.search).get("view")) };
 
 /** The screens with something open inside them (a mission, a création, an agent, an app, a source). */
 const WORK_VIEWS = new Set<View>(["missions", "creations", "agents", "apps", "knowledge"]);
@@ -34,12 +35,17 @@ export function useRouteSync(): void {
   useEffect(() => {
     const s = useStore.getState();
     // 1. The screen the address asked for (once), unless the start-up already opened it.
-    const wanted = INITIAL?.view;
+    const wanted = INITIAL?.design ? null : INITIAL?.view;
+    if (INITIAL?.design) {
+      const url = new URL(window.location.href); url.search = designSearch(INITIAL.designId);
+      window.history.replaceState(window.history.state,"",url);
+      if (s.view !== "design") s.setView("design");
+    }
     if (wanted && WORK_VIEWS.has(wanted)) useWorkRoute.setState(INITIAL!.work);
     if (wanted && nativeForHistorical(wanted) !== s.view && allowed(wanted) && wanted !== "chat") s.setView(nativeForHistorical(wanted));
     if (wanted === "chat" && s.view !== "chat" && s.selectedId) s.selectBot(s.selectedId);
     // A studio address (`?view=design|developer`) opens its studio on a reload or a shared link too, not only on Back.
-    if (!wanted && INITIAL?.studio && STUDIO_VIEWS.has(INITIAL.studio) && INITIAL.studio !== s.view) s.setView(INITIAL.studio);
+    if (!wanted && !INITIAL?.design && INITIAL?.studio && STUDIO_VIEWS.has(INITIAL.studio) && INITIAL.studio !== s.view) s.setView(INITIAL.studio);
     if (INITIAL_WORK_PATH) openWorkPath(INITIAL_WORK_PATH);
     const write = (push: boolean) => {
       const st = useStore.getState();
@@ -47,6 +53,7 @@ export function useRouteSync(): void {
       // Design Studio and Developer Studio have no historical slug: they get `?view=design|developer`, so that a reload,
       // a shared link and the browser's Back button come back to them (they used to keep the previous screen's address).
       const next = legacy ? searchFor(legacy, window.location.search, st.selectedId, useWorkRoute.getState())
+        : st.view === "design" ? designSearch(designIdFromAddress(window.location.search))
         : STUDIO_VIEWS.has(st.view) ? `?view=${st.view}` : null;
       if (next === null) return;
       // A resolver path becomes the app's own address once its screen is open.
@@ -71,12 +78,15 @@ export function useRouteSync(): void {
       write(true);
     });
     const onPop = () => {
-      const view = viewFromSearch(window.location.search);
+      const view = isDesignAddress(window.location.search) ? null : viewFromSearch(window.location.search);
       const st = useStore.getState();
+      const formerDesign = st.view === "design" ? designSearch(activeDesignId(st.user?.id)) : null;
+      const restoreDesign = () => { if (formerDesign && useStore.getState().view === "design") window.history.replaceState(window.history.state,"",formerDesign); };
       if (!view) {
         // Back or Forward to a studio address (`?view=design|developer`).
-        const studio = nativeViewFromAddress(new URLSearchParams(window.location.search).get("view"));
-        if (studio && STUDIO_VIEWS.has(studio) && studio !== st.view) { popping = true; try { st.setView(studio); } finally { popping = false; } }
+        const studio = isDesignAddress(window.location.search) ? "design" : nativeViewFromAddress(new URLSearchParams(window.location.search).get("view"));
+        if (studio && STUDIO_VIEWS.has(studio) && studio !== st.view) { popping = true; try { st.setView(studio); } finally { popping = false; }
+          if (studio !== useStore.getState().view) restoreDesign(); }
         return;
       }
       const bot = new URLSearchParams(window.location.search).get("bot");
@@ -86,6 +96,7 @@ export function useRouteSync(): void {
         if (view === "chat") st.selectBot(bot && st.bots[bot] ? bot : st.selectedId ?? "");
         else if (nativeForHistorical(view) !== st.view && allowed(view)) st.setView(nativeForHistorical(view));
       } finally { popping = false; }
+      if (nativeForHistorical(view) !== "design") restoreDesign();
     };
     window.addEventListener("popstate", onPop);
     return () => { off(); offWork(); window.removeEventListener("popstate", onPop); };

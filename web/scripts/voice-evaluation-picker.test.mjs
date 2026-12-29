@@ -80,7 +80,8 @@ test("native internal voice UI: local checks, consent, clone/select/delete, lab 
       else if (path === "/api/voice") {
         if (method === "PUT") { const next = req.postDataJSON(); writes.push(next); Object.assign(settings, next); }
         body = { settings, status };
-      } else if (path === "/api/voice/bots") body = { bots: [], fish: { hasKey: false } };
+      } else if (path === "/api/voice/ollobu" && method === "GET") body = { ollobu: { url: "", hasToken: false, consent: false, configured: false, source: "" } };
+      else if (path === "/api/voice/bots") body = { bots: [], fish: { hasKey: false } };
       else if (path === "/api/voice/realtime") body = { realtime: { enabled: false, available: false, model: "", voice: "", reason: "off" }, models: [], voices: [] };
       else if (path === "/api/reminder-call") body = { configured: false, enabled: false, accountSid: "", username: "", from: "", to: "", hasSecret: false, callsToday: 0 };
       else { await route.fulfill({ status: 501, json: { error: "Unexpected mock route: " + path } }); return; }
@@ -128,15 +129,26 @@ test("native internal voice UI: local checks, consent, clone/select/delete, lab 
     assert.equal(await dialog.locator('input[type="file"]').count(), 0);
     assert(!calls.some(c => c.path.includes("omnivoice")), "disabled lab cannot invoke its engine");
     await page.goto(base + "?settings=1&locale=" + language, { waitUntil: "networkidle" });
-    const tts = page.locator(".voice-card").nth(1);
-    await tts.locator('input[type="password"]').fill("unsent-test-secret");
-    await tts.locator("select").first().selectOption("pocket");
+    // Ollobu is the default visible voice card; legacy providers require an explicit opening.
+    const legacy = page.locator("details.voice-legacy");
+    await page.locator(".ollobu-card").waitFor();
+    assert.equal(await legacy.evaluate(el => el.open), false, "legacy settings remain collapsed by default");
+    await legacy.locator("summary").click();
+    assert.equal(await legacy.evaluate(el => el.open), true);
+    const ttsLabel = language === "fr" ? "Texte vers voix" : "Text to speech";
+    const tts = legacy.locator(".voice-card").filter({ has: page.getByRole("combobox", { name: ttsLabel, exact: true }) });
+    const provider = tts.getByRole("combobox", { name: ttsLabel, exact: true });
+    assert.equal(await provider.inputValue(), "openai");
+    const accountSecret = tts.locator('input[type="password"]');
+    await accountSecret.fill("unsent-test-secret");
+    assert.equal(await accountSecret.inputValue(), "unsent-test-secret", "exercise an unsaved account key before switching");
+    await provider.selectOption("pocket");
     assert.equal(await tts.locator('input[type="password"]').count(), 0);
     assert.equal(await tts.locator('input').count(), 1, "only the voice id remains, no account endpoint field");
     await tts.locator("input").fill("clone:1111111111111111");
     await Promise.all([
       page.waitForResponse(r => r.url().endsWith("/api/voice") && r.request().method() === "PUT"),
-      page.getByRole("button", { name: language === "fr" ? "Enregistrer" : "Save", exact: true }).last().click(),
+      page.locator("#root > .row-end").getByRole("button", { name: language === "fr" ? "Enregistrer" : "Save", exact: true }).click(),
     ]);
     assert.deepEqual(writes.at(-1).tts, { provider: "pocket", voice: "clone:1111111111111111" });
     assert.equal(writes.at(-1).ttsKey, undefined);

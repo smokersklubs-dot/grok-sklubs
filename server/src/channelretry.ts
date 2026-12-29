@@ -1,7 +1,7 @@
 /*
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/im/platforms/retry.js, Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0;
- * modified for Sklubot: TypeScript, and a test hook (TELEGRAM_RETRY_MS scales the waits).
+ * modified for Ollobu: TypeScript, and a test hook (TELEGRAM_RETRY_MS scales the waits).
  *
  * DS-Bot audit #128: waits between attempts to reach a chat service when the network is down. The first wait is short
  * so a brief drop recovers quickly; it grows to a cap and repeats, so a long outage is retried at a steady pace instead

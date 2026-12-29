@@ -3,7 +3,7 @@ name: Visibility in AI answers
 description: Help a small business appear and be cited in AI search answers and be usable by AI agents - the fundamentals first (it is still SEO), quotable answer blocks, clear entities and consistent business facts, which crawlers can read the site, server-rendered content, an accessible page structure agents can use - and an honest report without invented scores.
 ---
 
-> Adapted from claude-seo "seo-geo" and "seo-agentic" (© 2026 agricidaniel, MIT). Modified for Sklubot (2026-11-22): paid data services, third-party scanners and statistics removed; checks done with curl, web_fetch and the bot's browser; claims kept only where the original cites a primary source; condensed; translated into French.
+> Adapted from claude-seo "seo-geo" and "seo-agentic" (© 2026 agricidaniel, MIT). Modified for Ollobu (2026-11-22): paid data services, third-party scanners and statistics removed; checks done with curl, web_fetch and the bot's browser; claims kept only where the original cites a primary source; condensed; translated into French.
 
 # Visibility in AI answers
 

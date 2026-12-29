@@ -7,7 +7,7 @@ icon: calendar
 category: admin
 tags: ["e-mails", "agenda", "devis", "factures", "échéances"]
 language: fr
-author: Sklubot
+author: Ollobu
 featured: oui
 categories: [personal]
 limits: "N'envoie aucun e-mail et n'accepte aucun rendez-vous sans ton accord."

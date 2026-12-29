@@ -1,7 +1,7 @@
 import type { Bot, Character as CharacterLook } from "../types";
 import { useStore } from "../store";
-import { useBotState, type CharacterState } from "../lib/botState";
-import { characterMissionState, type CharacterMissionState } from "../lib/characterState";
+import { useBotPresence, type CharacterState } from "../lib/botState";
+import type { CharacterMissionState } from "../lib/characterState";
 import { getVoiceLevel } from "../lib/voiceLevel";
 import { Character } from "./Character";
 import { useT } from "../i18n";
@@ -44,7 +44,10 @@ type AvatarBot = Pick<Bot, "shape" | "color" | "name" | "primary"> & { id?: stri
  */
 export function BotAvatar({ bot, size, badge = false, className, interactive = false, selected, named = false, missionState }: { bot: AvatarBot; size?: number; badge?: boolean; className?: string; interactive?: boolean; selected?: boolean; named?: boolean; missionState?: CharacterMissionState }) {
   const t = useT();
-  const state = characterMissionState(useBotState(bot.id), missionState);
+  const { state, work } = useBotPresence(bot.id, missionState);
+  // Both need attention, but only a real pending request should ask the user a question.
+  const blocked = work === "error";
+  const text = blocked ? t("command.state.error") : t(`character.state.${state}`);
   const inCall = useStore((s) => !!bot.id && s.call?.botId === bot.id);
   return (
     <Character
@@ -54,9 +57,9 @@ export function BotAvatar({ bot, size, badge = false, className, interactive = f
       levelSource={state === "speaking" && inCall ? getVoiceLevel : undefined}
       badge={badge && bot.primary}
       ring={selected}
-      className={className}
+      className={blocked ? `is-blocked ${className ?? ""}` : className}
       interactive={interactive}
-      label={named ? t(`character.state.${state}`) : undefined}
+      label={named ? text : blocked ? t("character.aria", { name: bot.name, state: text }) : undefined}
     />
   );
 }

@@ -4,7 +4,7 @@ description: Create beautiful visual art in .png and .pdf documents using design
 license: Complete terms in LICENSE.txt
 ---
 
-> canvas-design — © Anthropic, PBC — Apache License 2.0, from github.com/anthropics/skills (commit e4bb5d9). Modified for Sklubot: the bundled font folder (binary .ttf files, not included) is replaced by open-licence fonts the bot downloads; "the next Claude" is reworded as "the next pass"; a section "Using this skill in Sklubot" was added at the end.
+> canvas-design — © Anthropic, PBC — Apache License 2.0, from github.com/anthropics/skills (commit e4bb5d9). Modified for Ollobu: the bundled font folder (binary .ttf files, not included) is replaced by open-licence fonts the bot downloads; "the next Claude" is reworded as "the next pass"; a section "Using this skill in Ollobu" was added at the end.
 
 These are instructions for creating design philosophies - aesthetic movements that are then EXPRESSED VISUALLY. Output only .md files, .pdf files, and .png files.
 
@@ -130,7 +130,7 @@ Take a second pass. Go back to the code and refine/polish further to make this a
 ## MULTI-PAGE OPTION
 
 To create additional pages when requested, create more creative pages along the same lines as the design philosophy but distinctly different as well. Bundle those pages in the same .pdf or many .pngs. Treat the first page as just a single page in a whole coffee table book waiting to be filled. Make the next pages unique twists and memories of the original. Have them almost tell a story in a very tasteful way. Exercise full creative freedom.
-## Using this skill in Sklubot
+## Using this skill in Ollobu
 
 - Work on your own Linux computer with shell_run: draw with whatever you install there (for example Python with Pillow or Cairo, or an HTML/SVG page rendered to PNG or PDF by a headless browser). Download open-licence fonts there; never use a font, picture or artwork whose licence you have not checked.
 - Save the philosophy (.md) and the final .png or .pdf in ~/files (your library), then show them to the user with file_send.

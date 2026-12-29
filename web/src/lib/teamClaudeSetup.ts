@@ -1,4 +1,4 @@
-/** Both commands prompt for the Sklubot token. Nothing pasted into the shell command is secret. */
+/** Both commands prompt for the Ollobu token. Nothing pasted into the shell command is secret. */
 export function teamClaudeSetup(server: string, platform: "windows" | "bash") {
   const url = new URL(server);
   if (
@@ -10,7 +10,7 @@ export function teamClaudeSetup(server: string, platform: "windows" | "bash") {
   if (platform === "bash")
     return [
       "bash -c '",
-      '  read -rsp "Sklubot token: " grant && printf "\\n" >&2',
+      '  read -rsp "Ollobu token: " grant && printf "\\n" >&2',
       '  [[ "$grant" =~ ^sk-team-[a-zA-Z0-9_-]{43}$ ]] || { echo "Invalid token" >&2; exit 1; }',
       '  claude mcp add --scope user --transport http sklubot-team "' +
         endpoint +
@@ -18,11 +18,11 @@ export function teamClaudeSetup(server: string, platform: "windows" | "bash") {
       "'",
     ].join("\n");
   return [
-    "$sklubotInput = Read-Host 'Jeton Sklubot' -AsSecureString",
+    "$sklubotInput = Read-Host 'Jeton Ollobu' -AsSecureString",
     "$sklubotHandle = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sklubotInput)",
     "try {",
     "  $sklubotGrant = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($sklubotHandle)",
-    '  if ($sklubotGrant -cnotmatch "^sk-team-[a-zA-Z0-9_-]{43}$") { throw "Jeton Sklubot invalide" }',
+    '  if ($sklubotGrant -cnotmatch "^sk-team-[a-zA-Z0-9_-]{43}$") { throw "Jeton Ollobu invalide" }',
     "  & claude mcp add --scope user --transport http sklubot-team '" +
       endpoint +
       `' --header "Authorization: Bearer $sklubotGrant" | Out-Null`,

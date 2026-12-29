@@ -1,3 +1,4 @@
+import { socialHandoffWords,videoHandoffWords } from "./clientshared/projecthandoffwords.js";
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -52,6 +53,7 @@ function previewOf(body: RowBody, locale: Locale): string {
   if (body.kind === "event") return body.text;
   if (body.kind === "card") {
     const c = body.card;
+    if(c.type==="project_handoff")return (c.project.studio==="video"?videoHandoffWords(locale):socialHandoffWords(locale)).saved;
     if (c.type === "approval") return tr(locale, "Waiting for you: {title}", { title: c.title });
     if (c.type === "question") return c.question;
     if (c.type === "takeover") return tr(locale, "Needs you on its screen"); if (c.type === "code") return tr(locale, "Needs a code from you"); // L91
@@ -770,7 +772,7 @@ export const settings = {
   reliability(userId: string): Omit<ReliabilitySettings, "envFallbacks"> {
     const raw = (safeJson(q.get<{ reliability: string }>("SELECT reliability FROM settings WHERE user_id = ?", userId)?.reliability ?? "{}") ?? {}) as Record<string, unknown>;
     const int = (v: unknown, max: number, fallback: number) => (Number.isInteger(v) ? Math.min(max, Math.max(0, v as number)) : fallback);
-    return { fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false, freeServicesAccepted: Object.fromEntries(Object.entries(raw.freeServicesAccepted ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) };
+    return { ...(typeof raw.newBotModel === "string" && raw.newBotModel.length <= 200 ? { newBotModel: raw.newBotModel } : {}), fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false, freeServicesAccepted: Object.fromEntries(Object.entries(raw.freeServicesAccepted ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) };
   },
   saveReliability(userId: string, f: Partial<Omit<ReliabilitySettings, "envFallbacks">>) {
     const cur = settings.reliability(userId);

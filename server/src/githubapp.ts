@@ -27,7 +27,7 @@ export function registerGithubApp(api: Hono<any>, connectors: typeof connectorSt
   api.get(prefix + "/register", c => {
     const key = c.req.query("state") ?? "";
     const item = find(key, c.get("user").id);
-    if (!item) return c.text("Connexion expirée. Rouvre GitHub dans les applis de Sklubot.", 400);
+    if (!item) return c.text("Connexion expirée. Rouvre GitHub dans les applis de Ollobu.", 400);
     const connector = connectors.list(item.userId).find(r => r.id === item.connectorId);
     if (!connector || ![GITHUB_READ_URL,GITHUB_WRITE_URL].includes(connector.url)) return c.notFound();
     const access = connector.url === GITHUB_WRITE_URL ? "write" : "read";
@@ -41,23 +41,23 @@ export function registerGithubApp(api: Hono<any>, connectors: typeof connectorSt
     c.header("cache-control", "no-store");
     c.header("referrer-policy", "no-referrer");
     c.header("content-security-policy", `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action https://github.com; script-src 'nonce-${nonce}'`);
-    return c.html(`<!doctype html><meta charset="utf-8"><title>GitHub · Sklubot</title><form method="post" action="https://github.com/settings/apps/new?state=${key}"><input type="hidden" name="manifest" value="${escape(JSON.stringify(manifest))}"><button>Continuer sur GitHub</button></form><script nonce="${nonce}">document.forms[0].submit()</script>`);
+    return c.html(`<!doctype html><meta charset="utf-8"><title>GitHub · Ollobu</title><form method="post" action="https://github.com/settings/apps/new?state=${key}"><input type="hidden" name="manifest" value="${escape(JSON.stringify(manifest))}"><button>Continuer sur GitHub</button></form><script nonce="${nonce}">document.forms[0].submit()</script>`);
   });
   api.get(prefix + "/created", async c => {
     const key = c.req.query("state") ?? "";
     const code = c.req.query("code") ?? "";
     const item = find(key, c.get("user").id);
-    if (!item || !/^[a-zA-Z0-9_-]{8,256}$/.test(code)) return c.text("Connexion GitHub expirée ou annulée. Recommence depuis Sklubot.", 400);
+    if (!item || !/^[a-zA-Z0-9_-]{8,256}$/.test(code)) return c.text("Connexion GitHub expirée ou annulée. Recommence depuis Ollobu.", 400);
     pending.delete(key);
     try {
       const result = await fetch("https://api.github.com/app-manifests/" + code + "/conversions", { method: "POST", redirect: "error", headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15_000) });
-      if (!result.ok) return c.text("GitHub a refusé l’enregistrement. Recommence depuis Sklubot.", 400);
+      if (!result.ok) return c.text("GitHub a refusé l’enregistrement. Recommence depuis Ollobu.", 400);
       const data = await result.json() as { slug?: string; client_id?: string; client_secret?: string };
       if (!data.slug || !/^[a-z0-9-]+$/.test(data.slug) || !data.client_id || !data.client_secret) return c.text("Réponse GitHub incomplète.", 502);
       connectors.configureGithub(item.userId, item.connectorId, data.client_id, data.client_secret);
       c.header("referrer-policy", "no-referrer"); c.header("cache-control", "no-store");
       return c.redirect(`https://github.com/apps/${data.slug}/installations/new`);
-    } catch { return c.text("Connexion GitHub interrompue. Rouvre les applis de Sklubot.", 502); }
+    } catch { return c.text("Connexion GitHub interrompue. Rouvre les applis de Ollobu.", 502); }
   });
   api.get(prefix + "/installed/:id", async c => {
     const owner = c.get("user").id;
@@ -66,7 +66,7 @@ export function registerGithubApp(api: Hono<any>, connectors: typeof connectorSt
     try {
       const next = await connectors.startSignIn(owner, id);
       c.header("cache-control", "no-store"); c.header("referrer-policy", "no-referrer");
-      return "authorizeUrl" in next ? c.redirect(next.authorizeUrl) : c.text("GitHub est connecté. Tu peux revenir dans Sklubot.");
-    } catch { return c.text("Installation enregistrée. Dans Sklubot, ouvre Applis puis Se connecter à GitHub.", 502); }
+      return "authorizeUrl" in next ? c.redirect(next.authorizeUrl) : c.text("GitHub est connecté. Tu peux revenir dans Ollobu.");
+    } catch { return c.text("Installation enregistrée. Dans Ollobu, ouvre Applis puis Se connecter à GitHub.", 502); }
   });
 }

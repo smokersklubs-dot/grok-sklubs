@@ -5,7 +5,7 @@ description: Avant de changer du code dans un dépôt que le bot ne connaît pas
 
 # Carte d'un dépôt de code
 
-Compétence originale de Sklubot. Quelques minutes de lecture évitent des heures de mauvais changements.
+Compétence originale de Ollobu. Quelques minutes de lecture évitent des heures de mauvais changements.
 
 ## Lire, dans cet ordre
 

@@ -1,3 +1,4 @@
+import { appsAllowed } from "../agent/permission-presets.js";
 import { randomBytes } from "node:crypto";
 import { mimeOf, readLibraryFile } from "../computer.js";
 import type { ToolSpec } from "../llm/types.js";
@@ -6,7 +7,11 @@ import { bots, clip, users } from "../store.js";
 import { maskIfAccess } from "./access.js";
 import { angled, dropTags, replaceBlocks } from "../htmlscan.js"; import { fetchProblem } from "../net.js"; import { HOLD_CANCELLED, holdSend } from "./sendhold.js";
 import { accounts, apiProblem, callApi, labelKey, type AccountRecord, type ApiAnswer } from "./accounts.js";
-import { ConnectorOutcomeUnknown } from "../connector-structured-result.js";
+import { ConnectorOutcomeUnknown,structuredResult,type ConnectorStructuredResult } from "../connector-structured-result.js";
+import { SHEETS_TOOLS,sheetsReadGranted,sheetsWriteGranted,pinnedSheetAppend } from "./sheets.js";
+import { executePinnedLabel } from "../workflow-native-write-contract.js";
+import { schemaFingerprint } from "../universal-capabilities.js";
+import type { NativeWorkflowGuard } from "../workflow-connector-write.js";
 import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./searchconsole.js"; import { addrSet, mailFingerprint, proveGmailSent, proveOutlookSent, readRaw, reportProof } from "./mailproof.js"; import { attachmentsOf, extrasLine, mimeMessage, outlookExtras, withSignature } from "./mailextras.js"; // L83 files, Bcc, signature
 
 /**
@@ -21,10 +26,10 @@ import { vendorUrl } from "./vendors.js"; import { SEARCH_CONSOLE } from "./sear
 
 export type Risk = "read" | "safe" | "write";
 /** `locale`: the user's language, for the notice that replaces the body of an email that grants account access. */
-interface Ctx { botId: string; locale?: Locale; thread?: number }
+interface Ctx { botId: string; locale?: Locale; thread?: number; workflowNativeWrite?: NativeWorkflowGuard }
 export interface NativeToolDef {
   action: string; risk: Risk; label: string; description: string; schema: ToolSpec["inputSchema"];
-  run(acc: AccountRecord, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string; verificationPending?: boolean }>;
+  run(acc: AccountRecord, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string; verificationPending?: boolean;structured?:ConnectorStructuredResult }>;
 }
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
@@ -549,7 +554,7 @@ const SLACK: NativeToolDef[] = [
   },
 ];
 
-const BY_APP: Record<NativeAppId, NativeToolDef[]> = { gmail: MAIL, outlook: [...MAIL, ...CALENDAR], gcalendar: CALENDAR, gdrive: DRIVE, slack: SLACK, searchconsole: SEARCH_CONSOLE };
+const BY_APP: Record<NativeAppId, NativeToolDef[]> = { gmail: MAIL, outlook: [...MAIL, ...CALENDAR], gcalendar: CALENDAR, gdrive: DRIVE, gsheets:SHEETS_TOOLS, slack: SLACK, searchconsole: SEARCH_CONSOLE };
 export const toolsOfApp = (app: NativeAppId) => BY_APP[app] ?? [];
 
 export interface NativeToolEntry { spec: ToolSpec; accountId: string; accountName: string; action: string; risk: Risk; label: string }
@@ -560,6 +565,7 @@ export function nativeToolsFor(userId: string): NativeToolEntry[] {
   const out: NativeToolEntry[] = [];
   for (const acc of accounts.ready(userId)) {
     for (const t of toolsOfApp(acc.app)) {
+      if(acc.app==="gsheets"&&!(t.action==="sheet_values"?sheetsReadGranted(acc):sheetsWriteGranted(acc)))continue;
       out.push({
         spec: { name: toolName(acc, t.action), description: `[${acc.name}${acc.identity ? ` · ${acc.identity}` : ""}] ${t.description}`, inputSchema: t.schema },
         accountId: acc.id, accountName: acc.name, action: t.action, risk: t.risk, label: t.label,
@@ -569,14 +575,42 @@ export function nativeToolsFor(userId: string): NativeToolEntry[] {
   return out;
 }
 
-export async function runNativeTool(accountId: string, action: string, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string }> {
+export async function runNativeTool(accountId: string, action: string, args: Record<string, any>, ctx: Ctx): Promise<{ text: string; summary: string; structured?:ConnectorStructuredResult }> {
   const acc = accounts.byId(accountId);
   if (!acc) throw new Error("this account was disconnected");
   const def = toolsOfApp(acc.app).find((t) => t.action === action);
   if (!def) throw new Error(`there is no ${action} for ${acc.name}`);
   const bot = bots.byId(ctx.botId), owner = bot?.userId;
+  if(owner!==acc.userId||!appsAllowed(bot))throw Error("App account unavailable or permission removed.");
+  if(ctx.workflowNativeWrite){
+    const s=ctx.workflowNativeWrite,p=s.pin;
+    if(action==="sheet_append"&&p.operation==="sheet_append"&&acc.app==="gsheets"){
+      if(accountId!==p.accountId||owner!==p.ownerId||ctx.botId!==p.botId||schemaFingerprint(args)!==schemaFingerprint(p.args)||!s.current())throw Error("Workflow native write binding changed.");
+      return pinnedSheetAppend(acc,args,{fingerprint:p.credentialFingerprint,signal:s.signal,current:s.current});
+    }
+    if(p.operation!=="mail_label"||action!=="mail_label"||acc.app!=="gmail"||accountId!==p.accountId||owner!==p.ownerId||ctx.botId!==p.botId||schemaFingerprint(args)!==schemaFingerprint(p.args)||!s.current())throw Error("Workflow native write binding changed.");
+    const workflowGuard={fingerprint:p.credentialFingerprint,signal:s.signal,current:s.current};
+    let sent=false;
+    const verified=await executePinnedLabel(p,{
+      current:s.current,
+      labels:async()=>{const r=await callApi(acc,"GET",gmail("/labels"),{workflowGuard});if(r.status!==200)throw Error("Cannot verify user labels.");return r.json?.labels;},
+      modify:async(id,labels)=>{
+        try{
+          sent=true;
+          const r=await callApi(acc,"POST",gmail("/messages/"+encodeURIComponent(id)+"/modify"),{workflowGuard,json:{addLabelIds:labels}});
+          if(r.status<200||r.status>=300)throw Error("Provider did not verify the label update.");
+          return r.json;
+        }catch(e){throw new ConnectorOutcomeUnknown("Workflow label write not verified; do not retry.",e);}
+      }
+    }).catch(e=>{if(sent)throw new ConnectorOutcomeUnknown("Workflow label write not verified; do not retry.",e);throw e;});
+    if(!s.current())throw new ConnectorOutcomeUnknown("Workflow label write completed but consent changed; do not retry.");
+    const structured=structuredResult("http-json",verified);
+    if(!structured)throw new ConnectorOutcomeUnknown("Workflow label result unavailable; do not retry.");
+    return {text:"Verified label update.",summary:"labelled",structured};
+  }
   // OBT-183: an approved e-mail waits a few seconds, and the owner may still stop it (sendhold.ts).
   if (action === "mail_send" && bot && await holdSend(bot, String(args.to ?? "").slice(0, 200), ctx.thread)) return { text: HOLD_CANCELLED, summary: "cancelled" };
+  if(!appsAllowed(bots.owned(acc.userId,ctx.botId)))throw Error("App permission was removed. No action was performed.");
   try {
     const result = await def.run(acc, args, { ...ctx, locale: ctx.locale ?? (owner ? users.localeOf(owner) : "en") });
     if (result.verificationPending) throw new ConnectorOutcomeUnknown("Provider acknowledged the send, but the approved message could not be verified. Check the original mailbox.");

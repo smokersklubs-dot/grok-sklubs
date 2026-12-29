@@ -18,12 +18,13 @@ const letter = (name: string) => (Array.from(name.trim())[0] ?? "?").toUpperCase
 
 /** Loads the built-in apps once, and again whenever a sign-in finishes in the popup. */
 export function useNative() {
+  const accountId = useStore((s) => s.user?.id);
   const native = useStore((s) => s.native);
   const loadNative = useStore((s) => s.loadNative);
   useEffect(() => {
     void loadNative();
     return onSignInDone(() => void loadNative());
-  }, [loadNative]);
+  }, [loadNative, accountId]);
   return native;
 }
 
@@ -127,7 +128,7 @@ function ClientSetup({ vendor, app, onSaved, onCancel }: { vendor: NativeVendorS
 }
 
 /** Adds one labelled account of an app: the label, then the vendor's sign-in page in a popup. */
-function AddAccount({ app, existing, onStarted }: { app: NativeApp; existing: NativeAccount[]; onStarted: () => void }) {
+function AddAccount({ app, existing, onStarted, oauthMode = "byo" }: { app: NativeApp; existing: NativeAccount[]; onStarted: () => void; oauthMode?: "managed" | "byo" }) {
   const t = useT();
   const id = useId();
   const [label, setLabel] = useState(existing.length ? "" : t("native.labelDefault"));
@@ -141,7 +142,7 @@ function AddAccount({ app, existing, onStarted }: { app: NativeApp; existing: Na
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ authorizeUrl: string }>("POST", "/native/accounts", { app: app.id, label: label.trim() });
+      const r = await api<{ authorizeUrl: string }>("POST", "/native/accounts", { app: app.id, label: label.trim(), oauthMode });
       goTo(win, r.authorizeUrl);
       await loadNative();
       setLabel("");
@@ -175,6 +176,7 @@ export function NativeCatalogCard({ entry, open, onToggle }: { entry: CatalogApp
   const t = useT();
   const native = useNative();
   const [editClient, setEditClient] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const app = native?.apps.find((a) => a.id === entry.native);
   const vendor = app && native?.vendors.find((v) => v.vendor === app.vendor);
   const mine = (native?.accounts ?? []).filter((a) => a.app === entry.native);
@@ -195,7 +197,17 @@ export function NativeCatalogCard({ entry, open, onToggle }: { entry: CatalogApp
       </div>
       {open && app && vendor && (
         <div className="catalog-form">
-          {!vendor.configured || editClient ? (
+          {!advanced && !editClient && !app.managed && !vendor.configured ? (
+            <>
+              <p className="field-hint" role="status">{t("native.managedUnavailable")}</p>
+              <button type="button" className="link" onClick={() => setAdvanced(true)}>{t("native.managedAdvanced")}</button>
+            </>
+          ) : app.managed && !advanced && !editClient ? (
+            <>
+              <AddAccount app={app} existing={mine} onStarted={() => undefined} oauthMode="managed" />
+              <button type="button" className="link" onClick={() => setAdvanced(true)}>{t("native.managedAdvanced")}</button>
+            </>
+          ) : !vendor.configured || editClient ? (
             <ClientSetup vendor={vendor} app={app} onSaved={() => setEditClient(false)} onCancel={editClient ? () => setEditClient(false) : undefined} />
           ) : (
             <>
@@ -206,6 +218,8 @@ export function NativeCatalogCard({ entry, open, onToggle }: { entry: CatalogApp
               <AddAccount app={app} existing={mine} onStarted={() => undefined} />
             </>
           )}
+          {advanced && !app.managed && !vendor.configured && <button type="button" className="link" onClick={() => { setAdvanced(false); setEditClient(false); }}>{t("common.cancel")}</button>}
+          {app.managed && (advanced || editClient) && <button type="button" className="link" onClick={() => { setAdvanced(false); setEditClient(false); }}>{t("oauth.signInWith", { name: app.name })}</button>}
         </div>
       )}
     </li>

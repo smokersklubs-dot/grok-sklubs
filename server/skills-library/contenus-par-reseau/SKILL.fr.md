@@ -3,7 +3,7 @@ name: Contenus par réseau
 description: Transformer une source (un produit, un événement, un article, une vidéo, l'histoire d'un client) en posts écrits pour chaque réseau sans écraser la voix du patron, et publier une courte vidéo verticale sur plusieurs plateformes avec une liste de contrôle par plateforme (format, légende, visibilité, mentions obligatoires), rien n'étant posté sans un oui clair.
 ---
 
-> Adaptée de ECC « content-engine » et « short-video-distribution » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Sklubot (22/11/2026) : réunies pour les comptes de petites entreprises, services de publication tiers et noms de marques retirés, contrôle du fichier sur l'ordinateur du bot, accord par les cartes Sklubot, traduites en français.
+> Adaptée de ECC « content-engine » et « short-video-distribution » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Ollobu (22/11/2026) : réunies pour les comptes de petites entreprises, services de publication tiers et noms de marques retirés, contrôle du fichier sur l'ordinateur du bot, accord par les cartes Ollobu, traduites en français.
 
 # Contenus par réseau
 

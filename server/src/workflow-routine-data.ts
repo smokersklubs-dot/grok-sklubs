@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { validateWorkflowDraft, assertWorkflowOwner, type WorkflowDraft } from "./workflow-draft.js";
 import { planWorkflowDraft } from "./workflow-preview.js";
-import { boundedJson, evaluateWorkflowData, type Json } from "./workflow-data.js";
+import { boundedJson, evaluateWorkflowData, parseJoinOperation, type Json } from "./workflow-data.js";
 
 export type RoutineDraftSnapshot={draft:WorkflowDraft;revision:number};
 type Lookup=(ownerId:string,id:string)=>RoutineDraftSnapshot|null;
@@ -41,7 +41,8 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:
   else if(n.kind==="action"){
    if(!exact(n.config,"operation"))return reject();
    const op=n.config!.operation;
-   if(!op||typeof op!=="object"||Array.isArray(op)||!["select","filter","map","merge","condition"].includes(String((op as Record<string,unknown>).kind)))return reject();
+   if(!op||typeof op!=="object"||Array.isArray(op)||!["select","filter","map","merge","condition","join"].includes(String((op as Record<string,unknown>).kind)))return reject();
+   if((op as Record<string,unknown>).kind==="join")parseJoinOperation(op,parents.get(n.id)!);
   }else if(n.kind==="report"){if(n.config&&Object.keys(n.config).length)return reject();}
   else return reject();
  }
@@ -69,8 +70,9 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:
    const op=node.config!.operation;
    if(!op||typeof op!=="object"||Array.isArray(op))return reject();
    const kind=(op as Record<string,unknown>).kind;
-   if(!["select","filter","map","merge","condition"].includes(String(kind)))return reject();
-   if(kind==="merge"&&inputs.length>1)value=evaluateWorkflowData(inputs,op);
+   if(!["select","filter","map","merge","condition","join"].includes(String(kind)))return reject();
+   if(kind==="join")value=evaluateWorkflowData(Object.fromEntries(active.map(p=>[p,results.get(p)!])),op);
+   else if(kind==="merge"&&inputs.length>1)value=evaluateWorkflowData(inputs,op);
    else{if(inputs.length!==1)return reject();value=evaluateWorkflowData(inputs[0],op);}
   }else if(node.kind==="report"){
    if(id!==sinks[0]!.id||inputs.length!==1||(node.config&&Object.keys(node.config).length))return reject();

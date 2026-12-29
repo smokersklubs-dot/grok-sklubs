@@ -1,3 +1,4 @@
+import { captureSpecialistAccess } from "./agent/specialist-create.js";
 /**
  * L163 « plan créé depuis la discussion » and « bot créé automatiquement pour un rôle » (backlog A-FAIRE L163, RESTE
  * 23/11). See docs/TABLEAU.md.
@@ -101,11 +102,12 @@ export function proposeRoleBot(user: UserRecord, role: unknown): { botId: string
   let name = base;
   for (let n = 2; bots.byName(user.id, name) && n < 50; n++) name = `${base} ${n}`;
   const lim = recruitLimit(user.id);
+  const makerAccess=captureSpecialistAccess(main,user.id);if(!makerAccess)throw new PlanRefused(409,gt(loc,"The main bot cannot create a teammate."));
   const card: RecruitCard = {
     type: "recruit", name, role: base, why: gt(loc, "Nobody holds this role on the work board, and tasks of this kind would wait for nobody."),
     instructions: gt(loc, ROLE_JOB[role]), skills: [], routines: [], brain: "same", brainLabel: modelLabel(main.model || defaultModelRef(), user.id),
     task: gt(loc, "Take the board tasks of the role “{role}” (the work board gives them to you). Start by saying hello in one line.", { role: base }),
-    status: "pending", boardRole: role, ...(lim ? { limit: lim.limit, limitN: lim.n } : {}),
+    status: "pending", boardRole: role, makerAccess, ...(lim ? { limit: lim.limit, limitN: lim.n } : {}),
   };
   rows.append(main, { kind: "notice", tone: "info", text: gt(loc, "Nobody holds the role “{role}” yet: here is a proposal for a bot to take it. Nothing is created until you press « Créer ».", { role: base }) }, 0);
   const seq = rows.append(main, { kind: "card", card }, 0).seq;

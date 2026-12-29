@@ -24,7 +24,7 @@ export class SocialError extends Error {
 }
 
 export type DeliveryStatus = "draft" | "awaiting_approval" | "scheduled" | "publishing" | "published" | "failed" | "needs_check" | "cancelled";
-export interface Variant { text?: string; title?: string; options?: Record<string, string> }
+export interface Variant { text?: string; title?: string; options?: Record<string, string>; /** Undefined inherits post media; [] deliberately sends none. */ media?: MediaItem[] }
 export interface MediaItem { id: string; alt: string }
 export interface PostInput { title?: string; text?: string; link?: string; firstComment?: string; media?: MediaItem[]; scheduledAt?: string | null; campaignId?: string | null; accounts?: string[]; variants?: Record<string, Variant> }
 
@@ -149,7 +149,9 @@ export function createSocialStore(db: Db) {
         const r = accounts.row(ownerId, id);
         if (!r) throw new SocialError(404, "Social account not found.");
         run("UPDATE social_accounts SET status = 'revoked', creds_enc = ?, updated_at = ? WHERE owner_id = ? AND id = ?", sealJson({}), now(), ownerId, id);
-        const n = run("UPDATE social_deliveries SET status = 'cancelled', last_error = 'account disconnected', next_try_at = NULL WHERE owner_id = ? AND account_id = ? AND status IN ('draft','awaiting_approval','scheduled','needs_check')", ownerId, id).changes;
+        // Preserve the record of an uncertain network effect even after disconnecting; never reopen it blindly.
+        run("UPDATE social_deliveries SET status = 'needs_check', last_error = 'account disconnected; check the network before retrying', next_try_at = NULL WHERE owner_id = ? AND account_id = ? AND (status = 'needs_check' OR (status = 'scheduled' AND reconcile = 1))", ownerId, id);
+        const n = run("UPDATE social_deliveries SET status = 'cancelled', last_error = 'account disconnected', next_try_at = NULL WHERE owner_id = ? AND account_id = ? AND status IN ('draft','awaiting_approval','scheduled')", ownerId, id).changes;
         run("UPDATE social_approvals SET status = 'revoked', decided_at = ?, note = 'account disconnected' WHERE owner_id = ? AND account_id = ? AND status IN ('pending','approved')", now(), ownerId, id);
         audit(ownerId, actor, "account.revoke", id, `${r.network} ${r.handle}; ${n} delivery(ies) cancelled`);
         return { cancelled: Number(n) };
@@ -184,12 +186,22 @@ export function createSocialStore(db: Db) {
       run("INSERT INTO social_media (id, owner_id, source, ref, name, mime, kind, bytes, token, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", id, ownerId, m.source, m.ref, m.name.slice(0, 200), m.mime, m.kind, m.bytes ?? null, token, now());
       return media.one(ownerId, id)!;
     },
+    findLibrary: (ownerId: string, ref: string, bytes: number) => get<MediaRow>("SELECT * FROM social_media WHERE owner_id = ? AND source = 'library' AND ref = ? AND bytes = ? ORDER BY created_at DESC LIMIT 1",ownerId,ref,bytes),
     one: (ownerId: string, id: string) => get<MediaRow>("SELECT * FROM social_media WHERE owner_id = ? AND id = ?", ownerId, id),
     list: (ownerId: string) => all<MediaRow>("SELECT * FROM social_media WHERE owner_id = ? ORDER BY created_at DESC LIMIT 200", ownerId),
     byToken: (token: string) => get<MediaRow>("SELECT * FROM social_media WHERE token = ?", token),
   };
   let publicUrl = (m: MediaRow) => m.source === "url" ? m.ref : `/social-media/${m.token}/${encodeURIComponent(m.name)}`;
   const setPublicUrl = (fn: typeof publicUrl) => { publicUrl = fn; };
+  const mediaView = (ownerId: string, items: MediaItem[]) => items.map(m => {
+    const row = media.one(ownerId, m.id);
+    return { ...m, name: row?.name ?? "?", kind: row?.kind ?? "image", mime: row?.mime ?? "", url: row ? publicUrl(row) : "", bytes: row?.bytes ?? null };
+  });
+  const cleanMedia = (ownerId: string, items: unknown): MediaItem[] => {
+    if (!Array.isArray(items) || items.some(m => !m || typeof m.id !== "string" || !media.one(ownerId, m.id))) throw new SocialError(400, "Unknown media.", "bad_media");
+    if (items.length > 35) throw new SocialError(413, "Use at most 35 media per draft.", "bad_media");
+    return items.map(m => ({ id: m.id, alt: str(m.alt, 1500, "ALT text") }));
+  };
   const mediaRefs = (ownerId: string, items: MediaItem[]): MediaRef[] => items.map((it) => {
     const m = media.one(ownerId, it.id);
     if (!m) throw new SocialError(404, "Media not found.");
@@ -201,12 +213,13 @@ export function createSocialStore(db: Db) {
   type DeliveryRow = { post_id: string; account_id: string; owner_id: string; variant: string; content_hash: string; status: DeliveryStatus; idem_key: string; reconcile: number; external_id: string | null; external_url: string | null; remote_status: string | null; attempts: number; next_try_at: number | null; lease_until: number | null; last_error: string | null; published_at: number | null; verified_at: number | null };
   const postRow = (ownerId: string, id: string) => get<PostRow>("SELECT * FROM social_posts WHERE owner_id = ? AND id = ?", ownerId, id);
 
+  const effectiveMedia = (p: PostRow, v: Variant): MediaItem[] => v.media ?? j<MediaItem[]>(p.media, []);
   /** One delivery's exact payload (what the network will receive). */
   function payloadOf(p: PostRow, d: { account_id: string; variant: string }): PostPayload {
     const v = j<Variant>(d.variant, {});
     return {
       text: v.text ?? p.text, title: v.title ?? (p.title || undefined), link: p.link || undefined, firstComment: p.first_comment || undefined,
-      media: mediaRefs(p.owner_id, j<MediaItem[]>(p.media, [])), options: v.options ?? {},
+      media: mediaRefs(p.owner_id, effectiveMedia(p, v)), options: v.options ?? {},
       scheduledAt: p.scheduled_at ? new Date(p.scheduled_at).toISOString() : null,
     };
   }
@@ -214,7 +227,7 @@ export function createSocialStore(db: Db) {
   function contentHash(p: PostRow, d: { account_id: string; variant: string }): string {
     const v = j<Variant>(d.variant, {});
     return createHash("sha256").update(JSON.stringify({
-      a: d.account_id, t: v.text ?? p.text, ti: v.title ?? p.title, l: p.link, c: p.first_comment, m: j<MediaItem[]>(p.media, []), o: v.options ?? {}, at: p.scheduled_at,
+      a: d.account_id, t: v.text ?? p.text, ti: v.title ?? p.title, l: p.link, c: p.first_comment, m: effectiveMedia(p, v), o: v.options ?? {}, at: p.scheduled_at,
     })).digest("hex");
   }
   const idemKey = (postId: string, accountId: string, hash: string) => createHash("sha256").update(`${postId}|${accountId}|${hash}`).digest("hex").slice(0, 40);
@@ -235,8 +248,9 @@ export function createSocialStore(db: Db) {
   const deliveryView = (ownerId: string, p: PostRow, d: DeliveryRow) => {
     const a = accounts.row(ownerId, d.account_id);
     const approval = get<{ id: string; status: string; requested_by: string; decided_by: string | null; decided_at: number | null }>("SELECT id, status, requested_by, decided_by, decided_at FROM social_approvals WHERE owner_id = ? AND post_id = ? AND account_id = ? ORDER BY requested_at DESC LIMIT 1", ownerId, p.id, d.account_id);
+    const { media: override, ...variant } = j<Variant>(d.variant, {});
     return {
-      accountId: d.account_id, network: a?.network ?? null, handle: a?.handle ?? "?", variant: j<Variant>(d.variant, {}), contentHash: d.content_hash, status: d.status,
+      accountId: d.account_id, network: a?.network ?? null, handle: a?.handle ?? "?", variant: { ...variant, ...(override !== undefined ? { media: mediaView(ownerId, override) } : {}) }, contentHash: d.content_hash, status: d.status,
       externalId: d.external_id, externalUrl: d.external_url, remoteStatus: d.remote_status, attempts: d.attempts, nextTryAt: d.next_try_at, lastError: d.last_error,
       publishedAt: d.published_at, verifiedAt: d.verified_at, approval: approval ?? null, issues: issuesOf(ownerId, p, d),
       metrics: j<Record<string, number> | null>(get<{ json: string }>("SELECT json FROM social_metrics WHERE post_id = ? AND account_id = ? AND owner_id = ?", p.id, d.account_id, ownerId)?.json, null),
@@ -260,7 +274,7 @@ export function createSocialStore(db: Db) {
     const ds = deliveries(r.owner_id, r.id);
     return {
       id: r.id, campaignId: r.campaign_id, title: r.title, text: r.text, link: r.link, firstComment: r.first_comment,
-      media: j<MediaItem[]>(r.media, []).map((m) => { const row = media.one(r.owner_id, m.id); return { ...m, name: row?.name ?? "?", kind: row?.kind ?? "image", mime: row?.mime ?? "", url: row ? publicUrl(row) : "" }; }),
+      media: mediaView(r.owner_id, j<MediaItem[]>(r.media, [])),
       scheduledAt: r.scheduled_at ? new Date(r.scheduled_at).toISOString() : null, createdBy: r.created_by, revision: r.revision,
       createdAt: r.created_at, updatedAt: r.updated_at, status: overall(ds), deliveries: ds.map((d) => deliveryView(r.owner_id, r, d)),
     };
@@ -272,9 +286,8 @@ export function createSocialStore(db: Db) {
     const link = str(input.link ?? before?.link, 2000, "Link").trim();
     if (link && !/^https:\/\/[^\s]+$/.test(link)) throw new SocialError(400, "The link must start with https://.", "bad_link");
     const firstComment = str(input.firstComment ?? before?.first_comment, 8000, "First comment");
-    const mediaItems = (input.media ?? j<MediaItem[]>(before?.media, [])).slice(0, 35);
-    if (!Array.isArray(mediaItems) || mediaItems.some((m) => !m || typeof m.id !== "string" || !media.one(ownerId, m.id))) throw new SocialError(400, "Unknown media.", "bad_media");
-    const mediaJson = JSON.stringify(mediaItems.map((m) => ({ id: m.id, alt: str(m.alt, 1500, "ALT text") })));
+    const mediaItems = input.media !== undefined ? input.media : j<MediaItem[]>(before?.media, []);
+    const mediaJson = JSON.stringify(cleanMedia(ownerId, mediaItems));
     let scheduledAt: number | null = before?.scheduled_at ?? null;
     if (input.scheduledAt !== undefined) {
       if (input.scheduledAt === null || input.scheduledAt === "") scheduledAt = null;
@@ -324,7 +337,7 @@ export function createSocialStore(db: Db) {
     }
     for (const id of want) {
       const raw = variants?.[id];
-      const v: Variant = raw ? { ...(raw.text !== undefined ? { text: str(raw.text, MAX_TEXT, "Variant text") } : {}), ...(raw.title !== undefined ? { title: str(raw.title, 300, "Variant title") } : {}), ...(raw.options ? { options: Object.fromEntries(Object.entries(raw.options).slice(0, 10).map(([k, val]) => [k.slice(0, 40), str(val, 300, "Option")])) } : {}) } : {};
+      const v: Variant = raw ? { ...(raw.text !== undefined ? { text: str(raw.text, MAX_TEXT, "Variant text") } : {}), ...(raw.title !== undefined ? { title: str(raw.title, 300, "Variant title") } : {}), ...(raw.media !== undefined ? { media: cleanMedia(ownerId, raw.media) } : {}), ...(raw.options ? { options: Object.fromEntries(Object.entries(raw.options).slice(0, 10).map(([k, val]) => [k.slice(0, 40), str(val, 300, "Option")])) } : {}) } : {};
       const existing = have.find((d) => d.account_id === id);
       if (existing) { if (raw) run("UPDATE social_deliveries SET variant = ? WHERE owner_id = ? AND post_id = ? AND account_id = ?", JSON.stringify(v), ownerId, postId, id); continue; }
       const h = contentHash(p, { account_id: id, variant: JSON.stringify(v) });
@@ -359,11 +372,20 @@ export function createSocialStore(db: Db) {
         const before = postRow(ownerId, id);
         if (!before) throw new SocialError(404, "Post not found.");
         if (before.revision !== expectedRevision) throw new SocialError(409, "The post changed meanwhile; reload before saving.", "stale");
-        if (deliveries(ownerId, id).some((d) => d.status === "publishing")) throw new SocialError(409, "The post is being published right now.", "publishing");
+        const currentDeliveries = deliveries(ownerId, id);
+        if (currentDeliveries.some((d) => d.status === "publishing")) throw new SocialError(409, "The post is being published right now.", "publishing");
+        if (currentDeliveries.some((d) => d.status === "needs_check" || d.reconcile)) throw new SocialError(409, "Check the uncertain delivery on the network before editing.", "needs_check");
         const c = cleanInput(ownerId, input, before);
         run("UPDATE social_posts SET campaign_id = ?, title = ?, text = ?, link = ?, first_comment = ?, media = ?, scheduled_at = ?, revision = revision + 1, updated_at = ? WHERE owner_id = ? AND id = ?",
           c.campaignId, c.title, c.text, c.link, c.firstComment, c.mediaJson, c.scheduledAt, now(), ownerId, id);
         if (input.accounts || input.variants) setAccounts(ownerId, id, input.accounts ?? deliveries(ownerId, id).map((d) => d.account_id), input.variants);
+        // A shared edit and the effective media override must not rewrite a delivery already sent.
+        const updated = postRow(ownerId, id)!;
+        for (const prior of currentDeliveries.filter(d => d.status === "published")) {
+          const next = deliveries(ownerId, id).find(d => d.account_id === prior.account_id);
+          if (!next || contentHash(before, prior) !== contentHash(updated, next))
+            throw new SocialError(409, "A delivery already sent cannot be modified.", "sent");
+        }
         const revoked = rehash(ownerId, id, actor);
         audit(ownerId, actor, "post.update", id, revoked ? `${revoked} approval(s) revoked` : "");
         return postView(postRow(ownerId, id)!);
@@ -378,6 +400,7 @@ export function createSocialStore(db: Db) {
         const ds = deliveries(ownerId, id);
         if (!postRow(ownerId, id)) throw new SocialError(404, "Post not found.");
         if (ds.some((d) => d.status === "publishing")) throw new SocialError(409, "The post is being published right now.", "publishing");
+        if (ds.some((d) => d.status === "needs_check" || d.reconcile)) throw new SocialError(409, "Check the uncertain delivery on the network before removing it.", "needs_check");
         if (ds.some((d) => d.status === "published")) throw new SocialError(409, "Part of this post is published: delete it on the network first, or keep it in the history.", "published");
         run("DELETE FROM social_posts WHERE owner_id = ? AND id = ?", ownerId, id);
         audit(ownerId, actor, "post.delete", id);
@@ -395,7 +418,7 @@ export function createSocialStore(db: Db) {
         for (const d of ds) { const iss = issuesOf(ownerId, p, d); if (blocking(iss)) bad[d.account_id] = iss; }
         if (Object.keys(bad).length) throw new SocialError(422, "Some networks would refuse this post: fix it first.", "invalid", bad);
         for (const d of ds) {
-          run("UPDATE social_approvals SET status = 'revoked', decided_at = ?, note = 'superseded' WHERE owner_id = ? AND post_id = ? AND account_id = ? AND status = 'pending'", now(), ownerId, id, d.account_id);
+          run("UPDATE social_approvals SET status = 'revoked', decided_at = ?, note = 'superseded' WHERE owner_id = ? AND post_id = ? AND account_id = ? AND status IN ('pending','approved')", now(), ownerId, id, d.account_id);
           run("INSERT INTO social_approvals (id, owner_id, post_id, account_id, content_hash, scheduled_at, requested_by, requested_at, status) VALUES (?,?,?,?,?,?,?,?,'pending')",
             "ap_" + randomUUID().replace(/-/g, "").slice(0, 20), ownerId, id, d.account_id, d.content_hash, p.scheduled_at, actor.slice(0, 80), now());
           run("UPDATE social_deliveries SET status = 'awaiting_approval', last_error = NULL WHERE owner_id = ? AND post_id = ? AND account_id = ?", ownerId, id, d.account_id);
@@ -413,14 +436,24 @@ export function createSocialStore(db: Db) {
       return tx(() => {
         const p = postRow(ownerId, id);
         if (!p) throw new SocialError(404, "Post not found.");
+        const candidates = deliveries(ownerId, id).filter((d) => d.status === "awaiting_approval" && (!opts.accountIds || opts.accountIds.includes(d.account_id)));
+        // A provider can become unavailable between requesting approval and the owner's decision.
+        // Re-run exactly the same preflight as requestApproval/publisher within this transaction;
+        // never schedule only part of the selected set or change an unusable delivery's approval.
+        if (decision === "approved") {
+          const bad: Record<string, Issue[]> = {};
+          for (const d of candidates) {
+            const issues = issuesOf(ownerId, p, d);
+            if (blocking(issues)) bad[d.account_id] = issues;
+          }
+          if (Object.keys(bad).length) throw new SocialError(422, "Some networks would refuse this post: fix it first.", "invalid", bad);
+        }
         let done = 0;
-        for (const d of deliveries(ownerId, id)) {
-          if (opts.accountIds && !opts.accountIds.includes(d.account_id)) continue;
-          if (d.status !== "awaiting_approval") continue;
+        for (const d of candidates) {
           const ap = get<{ id: string; content_hash: string; scheduled_at: number }>("SELECT id, content_hash, scheduled_at FROM social_approvals WHERE owner_id = ? AND post_id = ? AND account_id = ? AND status = 'pending' ORDER BY requested_at DESC LIMIT 1", ownerId, id, d.account_id);
           if (!ap) continue;
           const current = contentHash(p, d);
-          if (ap.content_hash !== current || ap.scheduled_at !== p.scheduled_at || (opts.expectHash?.[d.account_id] && opts.expectHash[d.account_id] !== current)) {
+          if (ap.content_hash !== current || ap.scheduled_at !== p.scheduled_at || (opts.expectHash !== undefined && opts.expectHash[d.account_id] !== current)) {
             throw new SocialError(409, "The content changed since the approval was requested: review it again.", "hash_mismatch");
           }
           run("UPDATE social_approvals SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE id = ?", decision, decidedBy, now(), opts.note?.slice(0, 300) ?? null, ap.id);
@@ -437,7 +470,8 @@ export function createSocialStore(db: Db) {
     cancel(ownerId: string, id: string, actor: string) {
       return tx(() => {
         if (!postRow(ownerId, id)) throw new SocialError(404, "Post not found.");
-        const n = run("UPDATE social_deliveries SET status = 'cancelled', next_try_at = NULL WHERE owner_id = ? AND post_id = ? AND status IN ('awaiting_approval','scheduled','needs_check','draft','failed')", ownerId, id).changes;
+        run("UPDATE social_deliveries SET status = 'needs_check', next_try_at = NULL, last_error = 'cancelled; check the network before retrying' WHERE owner_id = ? AND post_id = ? AND (status = 'needs_check' OR (status = 'scheduled' AND reconcile = 1))", ownerId, id);
+        const n = run("UPDATE social_deliveries SET status = 'cancelled', next_try_at = NULL WHERE owner_id = ? AND post_id = ? AND status IN ('awaiting_approval','scheduled','draft','failed')", ownerId, id).changes;
         run("UPDATE social_approvals SET status = 'revoked', decided_at = ?, note = 'cancelled' WHERE owner_id = ? AND post_id = ? AND status IN ('pending','approved')", now(), ownerId, id);
         audit(ownerId, actor, "post.cancel", id, `${n} delivery(ies)`);
         return postView(postRow(ownerId, id)!);
@@ -465,7 +499,11 @@ export function createSocialStore(db: Db) {
         if (found) {
           const link = url && /^https:\/\/\S+$/.test(url) ? url : null;
           run("UPDATE social_deliveries SET status = 'published', external_url = ?, published_at = ?, reconcile = 0, last_error = NULL WHERE owner_id = ? AND post_id = ? AND account_id = ?", link, now(), ownerId, id, accountId);
-        } else run("UPDATE social_deliveries SET status = 'scheduled', next_try_at = ?, reconcile = 0, last_error = NULL WHERE owner_id = ? AND post_id = ? AND account_id = ?", now(), ownerId, id, accountId);
+        } else {
+          const p = postRow(ownerId, id)!;
+          const approved = !!pub.approval(p, d) && accounts.row(ownerId, accountId)?.status === "connected";
+          run("UPDATE social_deliveries SET status = ?, next_try_at = ?, reconcile = 0, last_error = NULL WHERE owner_id = ? AND post_id = ? AND account_id = ?", approved ? "scheduled" : "draft", approved ? now() : null, ownerId, id, accountId);
+        }
         audit(ownerId, decidedBy, found ? "check.found" : "check.retry", `${id}/${accountId}`);
         return postView(postRow(ownerId, id)!);
       });
@@ -522,6 +560,18 @@ export function createSocialStore(db: Db) {
       return get<{ id: string; decided_by: string }>("SELECT id, decided_by FROM social_approvals WHERE owner_id = ? AND post_id = ? AND account_id = ? AND status = 'approved' AND content_hash = ? AND scheduled_at = ? ORDER BY decided_at DESC LIMIT 1",
         p.owner_id, p.id, d.account_id, contentHash(p, d), p.scheduled_at ?? -1);
     },
+    /** Stop before any further provider call: a new approval is required; preserve ambiguous history. */
+    block(d: DeliveryRow, reason: string, ambiguous: boolean) {
+      return tx(() => {
+        const current = get<DeliveryRow>("SELECT * FROM social_deliveries WHERE owner_id=? AND post_id=? AND account_id=?", d.owner_id, d.post_id, d.account_id);
+        if (!current || current.status !== "publishing" || current.lease_until !== d.lease_until) return "busy";
+        const status = ambiguous ? "needs_check" : "draft";
+        run("UPDATE social_approvals SET status='revoked', decided_at=?, note=? WHERE owner_id=? AND post_id=? AND account_id=? AND status IN ('pending','approved')", now(), reason, d.owner_id, d.post_id, d.account_id);
+        run("UPDATE social_deliveries SET status=?, last_error=?, next_try_at=NULL, lease_until=NULL WHERE owner_id=? AND post_id=? AND account_id=? AND status='publishing'", status, reason, d.owner_id, d.post_id, d.account_id);
+        audit(d.owner_id, "publisher", "publish.blocked", `${d.post_id}/${d.account_id}`, reason);
+        return status;
+      });
+    },
     attemptStart(d: DeliveryRow, at = now()): number {
       return Number(run("INSERT INTO social_attempts (owner_id, post_id, account_id, idem_key, started_at) VALUES (?,?,?,?,?)", d.owner_id, d.post_id, d.account_id, d.idem_key, at).lastInsertRowid);
     },
@@ -557,7 +607,7 @@ export function createSocialStore(db: Db) {
       awaiting: n("SELECT COUNT(DISTINCT post_id) AS n FROM social_deliveries WHERE owner_id = ? AND status = 'awaiting_approval'", ownerId),
       accounts: n("SELECT COUNT(*) AS n FROM social_accounts WHERE owner_id = ? AND status = 'connected'", ownerId),
       needsReauth: n("SELECT COUNT(*) AS n FROM social_accounts WHERE owner_id = ? AND status = 'needs_reauth'", ownerId),
-      publishedWeek: n("SELECT COUNT(*) AS n FROM social_deliveries WHERE owner_id = ? AND status = 'published' AND published_at >= ?", ownerId, weekStart),
+      publishedWeek: n("SELECT COUNT(DISTINCT post_id) AS n FROM social_deliveries WHERE owner_id = ? AND status = 'published' AND remote_status = 'published' AND COALESCE(verified_at, published_at) >= ?", ownerId, weekStart),
       failed: n("SELECT COUNT(*) AS n FROM social_deliveries WHERE owner_id = ? AND status IN ('failed','needs_check')", ownerId),
     };
   }

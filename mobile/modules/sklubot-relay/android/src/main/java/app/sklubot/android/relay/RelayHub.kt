@@ -47,7 +47,7 @@ object RelayHub {
 
     /** PhoneCaps for RelayCore: the accessibility service when the user enabled it, else "permission missing". */
     val caps = object : PhoneCaps {
-        private fun s() = service ?: throw ProtocolError(Err.PERMISSION_MISSING, "the Sklubot accessibility service is off on this phone")
+        private fun s() = service ?: throw ProtocolError(Err.PERMISSION_MISSING, "the Ollobu accessibility service is off on this phone")
         override fun ready() = service != null
         override fun screenInfo() = service?.screenInfo() ?: JSONObject().put("platform", "android").put("accessibility", false)
         override fun capture(a: Args.Capture) = s().capture(a)
@@ -142,7 +142,7 @@ object RelayHub {
         is RelayStatus.Idle -> c.getString(R.string.relay_status_off)
         is RelayStatus.Connecting -> c.getString(R.string.relay_status_connecting)
         is RelayStatus.Pairing -> c.getString(R.string.relay_status_pairing)
-        is RelayStatus.Online -> c.getString(R.string.relay_status_online, s.serverName.ifBlank { "Sklubot" })
+        is RelayStatus.Online -> c.getString(R.string.relay_status_online, s.serverName.ifBlank { "Ollobu" })
         is RelayStatus.Waiting -> c.getString(R.string.relay_status_waiting, s.seconds)
         is RelayStatus.Unauthorized -> c.getString(if (s.revoked) R.string.relay_status_revoked else R.string.relay_status_unauthorized)
         is RelayStatus.Outdated -> c.getString(R.string.relay_status_outdated)

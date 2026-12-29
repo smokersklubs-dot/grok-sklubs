@@ -9,7 +9,7 @@ const { prepareCompanionImages } = require("../../scripts/live-companion-assets.
 module.exports = (config) => ({
   type: "widget",
   name: "SklubotLive",
-  displayName: "Sklubot",
+  displayName: "Ollobu",
   // Appended to the app's bundle identifier: <bundle id>.live
   bundleIdentifier: ".live",
   deploymentTarget: "16.4",

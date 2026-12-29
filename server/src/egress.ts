@@ -15,8 +15,8 @@ import { audit, bots, clip, now, policies, users, vault, type BotRecord } from "
  * Wave 7 (spec 08 A1) — credential relay for the bots' own computers.
  *
  * A script or a program on a bot's Linux computer can call an API with one of the user's vault secrets without the key
- * ever entering that computer: it sends its request to Sklubot's relay instead of the real host, naming the secret and
- * the host; Sklubot adds the secret's header outside the container and forwards the request.
+ * ever entering that computer: it sends its request to Ollobu's relay instead of the real host, naming the secret and
+ * the host; Ollobu adds the secret's header outside the container and forwards the request.
  *
  *   ${SKLUBOT_RELAY_URL}/<secret name>/<host>/<path>?<query>   with the header  X-Sklubot-Relay-Token: ${SKLUBOT_RELAY_TOKEN}
  *
@@ -74,7 +74,7 @@ const provisioned = new Set<string>();
 export function relayFiles(botId: string, token: string): Record<string, string> {
   const base = relayBase(botId);
   return {
-    "/root/.sklubot/relay.env": `# Sklubot credential relay: call APIs with the user's saved secrets. The keys never come here.\n# Usage: sklubot-api "<secret name>" GET https://api.example.com/v1/things\nSKLUBOT_RELAY_URL=${base}\nSKLUBOT_RELAY_TOKEN=${token}\n`,
+    "/root/.sklubot/relay.env": `# Ollobu credential relay: call APIs with the user's saved secrets. The keys never come here.\n# Usage: sklubot-api "<secret name>" GET https://api.example.com/v1/things\nSKLUBOT_RELAY_URL=${base}\nSKLUBOT_RELAY_TOKEN=${token}\n`,
   };
 }
 
@@ -167,7 +167,7 @@ export async function handleEgress(c: Context): Promise<Response> {
       : "{bot} has read outside content. Allow its program to send {method} to {host} with the secret {item}?";
     const answer = await asker(bot, {
       title: tr(loc, title, { bot: bot.name, method, host, item: item.name }),
-      detail: `${method} ${proto}://${hostRaw}${clip(rest, 300)}\n\n${tr(loc, "The program never sees the secret: Sklubot adds it outside the computer, only for the hosts it is saved for.")}`,
+      detail: `${method} ${proto}://${hostRaw}${clip(rest, 300)}\n\n${tr(loc, "The program never sees the secret: Ollobu adds it outside the computer, only for the hosts it is saved for.")}`,
       policyKey: key, source: tr(loc, "Programs on its computer"), once: strict,
     });
     if (answer !== "allowed" && answer !== "always") { journal("denied", "denied", answer); return json(403, answer === "expired" ? "The user did not answer in time. Nothing was sent." : "The user did not allow this request. Nothing was sent; do not try another way."); }
@@ -226,6 +226,6 @@ export function relayHint(bot: BotRecord, command: string, output: string): stri
   const hit = hosts.find(({ h }) => command.includes(h));
   if (!hit) return "";
   return bot.relayEnabled
-    ? `\n[This program did not use Sklubot's credential relay, so it went out without the key for ${hit.h}. Call it through the relay instead: sklubot-api "${hit.name}" GET https://${hit.h}/… (or the base URL $SKLUBOT_RELAY_URL/${encodeURIComponent(hit.name)}/${hit.h}/… with the header X-Sklubot-Relay-Token: $SKLUBOT_RELAY_TOKEN; source ~/.sklubot/relay.env first).]`
+    ? `\n[This program did not use Ollobu's credential relay, so it went out without the key for ${hit.h}. Call it through the relay instead: sklubot-api "${hit.name}" GET https://${hit.h}/… (or the base URL $SKLUBOT_RELAY_URL/${encodeURIComponent(hit.name)}/${hit.h}/… with the header X-Sklubot-Relay-Token: $SKLUBOT_RELAY_TOKEN; source ~/.sklubot/relay.env first).]`
     : `\n[The user saved a secret for ${hit.h} ("${hit.name}"), but programs on your computer cannot use it: the credential relay is off for you. Use secret_use instead, or ask the user to switch on "Programs can use my keys" in your settings.]`;
 }

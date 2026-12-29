@@ -1,3 +1,5 @@
+import { registerArtifactChangeGuard } from "../lib/reactArtifact";
+import { createVideoLeaveGuard,registerVideoActivity } from "../lib/videoLeaveGuard";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t as tr } from "../i18n";
 import { apiUpload, errText } from "../api";
@@ -25,6 +27,7 @@ import { sourceSeconds, StudioClips } from "./StudioClips";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "../../../server/src/studioclips";
 import { validCaptions } from "../../../server/src/studiocaptions";
 import { StudioSubtitles } from "./StudioSubtitles";
+import { StudioCaptionTranslation } from "./StudioCaptionTranslation";
 import { StudioMotionEditor } from "./StudioMotionEditor";
 import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
@@ -67,9 +70,9 @@ let clipboard: Board | null = null;
  * the timeline and a bottom bar of tools. Undo/redo, keyboard shortcuts, markers and layer animation included.
  * It saves by itself (useStudioAutosave.ts) in the same project format, so the preview and the export stay identical.
  */
-export function StudioEditor({ bot, name, preview, version, editable, mp4, thread, onSaved }: {
+export function StudioEditor({ bot, name, preview, version, editable, mp4, thread, onSaved,artifactToken }: {
   bot: string; name: string; preview: string; version: number;
-  editable: boolean; mp4?: boolean; thread?: number; onSaved?: () => void;
+  editable: boolean; mp4?: boolean; thread?: number; onSaved?: () => void; artifactToken?:string;
 }) {
   const fr = useStore((s) => s.locale === "fr");
   const [solo, setSolo] = useState("");
@@ -109,6 +112,11 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       && !!window.matchMedia?.("(pointer: fine)").matches)),
     [tab, setTab] = useState<Tab>("shot"),
     [binTab, setBinTab] = useState<"media" | "cuts">("media");
+  const leaving=useRef({story,dirty,busy,recording});leaving.current={story,dirty,busy,recording};
+  useEffect(()=>{if(!artifactToken)return;const read=()=>leaving.current;
+    const off=registerArtifactChangeGuard(artifactToken,createVideoLeaveGuard(read,()=>tr("workflow.studio.discardConfirm"))),activityOff=registerVideoActivity(artifactToken,read);
+    return ()=>{off();activityOff();};
+  },[artifactToken]);
   const root = useRef<HTMLElement>(null);
   const player = useRef<PlayerControl | null>(null);
   const lastEdit = useRef({ tag: "", at: 0 });
@@ -429,7 +437,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const textPane = <div className="studio-panel">
       <StudioSubtitles story={model} onSeek={previewAt}
         onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
-        onEdit={editable && !busy ? captions => update({ ...model, captions }, "captions") : undefined} />
+        onEdit={editable && !busy ? captions => { const {words: _words, wordStyle: _wordStyle, ...rest} = model; update({...rest, captions}, "captions"); } : undefined} />
+      {editable && mp4 && !!model.captions?.length && <StudioCaptionTranslation bot={bot} project={name.slice("artifact-video-".length)} version={savedVersion} dirty={dirty || busy} captions={model.captions} duration={total} onApply={captions => { const {words: _words, wordStyle: _wordStyle, ...rest} = model; update({...rest, captions}, "caption-translation"); }} />}
       <StudioWordCaptions story={model} time={time} editable={editable && !busy} onSeek={previewAt} onChange={(next, tag) => update(next, tag)} />
       {mp4 && <StudioMotionEditor motion={model.motion} length={total} time={time} onSeek={previewAt}
         onEdit={editable && !busy ? motion => update(motion ? { ...model, motion } : (({ motion: _m, ...rest }) => rest)(model), "motion") : undefined} />}
@@ -657,7 +666,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       <StudioTopBar title={model.title} editable={editable} save={autosave.state} saveError={autosave.error}
         canUndo={history.past.length > 0} canRedo={history.future.length > 0}
         onRename={title => update({ ...model, title })} onUndo={() => step(undo)} onRedo={() => step(redo)} onRetry={autosave.retry} menu={menu}
-        crumbs={phone ? undefined : ["Sklubot", tr("studio.crumb")]} phone={phone}
+        crumbs={phone ? undefined : ["Ollobu", tr("studio.crumb")]} phone={phone}
         detail={Math.min(...(model.platform ? [platformSpecs[model.platform].width, platformSpecs[model.platform].height] : [1080])) + "p"}>
         {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => { commit(beforeCut, model); previewAt(0); }}>{tr("studio.roughUndo")}</button>}
         {!phone && mp4 && editable && <StudioShare name={name} />}

@@ -1,7 +1,7 @@
 /*
  * Portions adapted from thomasbek3/hermes-bot-kit (https://github.com/thomasbek3/hermes-bot-kit, commit
  * ae8a590e5ac21fdbdf77dc4ddc030e59acd15a68, computer-viewer/plugin.js: BACKOFF_MS, scheduleBackoff, pasteClipboard,
- * takeScreenshot), Copyright (c) 2026 Thomas Bekkers, MIT; modified for Sklubot: pure functions without the plugin's
+ * takeScreenshot), Copyright (c) 2026 Thomas Bekkers, MIT; modified for Ollobu: pure functions without the plugin's
  * engine state, a paste that also sends Ctrl+V, the capture saved as a file named after the bot, French messages.
  */
 

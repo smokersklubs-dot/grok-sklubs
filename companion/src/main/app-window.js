@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Sklubot desktop app — the main window that shows the user's Sklubot web app, the first-launch server screen,
+ * Ollobu desktop app — the main window that shows the user's Ollobu web app, the first-launch server screen,
  * the application menu, the unread badge and the "update available" check.
  *
  * Security (https://www.electronjs.org/docs/latest/tutorial/security):
@@ -156,7 +156,7 @@ function createAppShell(o) {
 
   // ───────────── main window ─────────────
   function show() {
-    // A normal client is never asked for an address: the first launch opens Sklubot's own server (or the server an
+    // A normal client is never asked for an address: the first launch opens Ollobu's own server (or the server an
     // older Relais of this computer was already using). « Changer de serveur » in the menu stays for self-hosting.
     if (!origin()) {
       let first = DEFAULT_SERVER;
@@ -183,7 +183,7 @@ function createAppShell(o) {
       height: saved ? saved.height : 820,
       ...(saved ? { x: saved.x, y: saved.y } : {}),
       minWidth: 420, minHeight: 480,
-      title: 'Sklubot',
+      title: 'Ollobu',
       icon: icon(),
       backgroundColor: '#121212',
       show: false,
@@ -246,7 +246,7 @@ function createAppShell(o) {
     lastRejected = '';
     setupWin = new BrowserWindow({
       width: 560, height: 560, minWidth: 420, minHeight: 480,
-      title: 'Sklubot',
+      title: 'Ollobu',
       icon: icon(),
       backgroundColor: '#121212',
       show: false,
@@ -270,7 +270,7 @@ function createAppShell(o) {
   /** @param {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} ev */
   const fromWeb = (ev) => !!webWin && !webWin.isDestroyed() && ev.sender.id === webWin.webContents.id && !!ev.senderFrame && core.sameOrigin(ev.senderFrame.url, origin());
 
-  /** Is a Sklubot server answering at this origin? (GET /api/health, public). @param {string} base */
+  /** Is an Ollobu server answering at this origin? (GET /api/health, public). @param {string} base */
   async function reachable(base) {
     try {
       const ctl = new AbortController();
@@ -301,15 +301,15 @@ function createAppShell(o) {
     const entry = o.settings.apps.find((a) => a.token === token);
     const win = new BrowserWindow({
       width: 1100, height: 760, minWidth: 360, minHeight: 420,
-      title: entry ? entry.title : 'Sklubot',
+      title: entry ? entry.title : 'Ollobu',
       icon: icon(), backgroundColor: '#121212', show: false, autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(o.preloadDir, 'app-preload.js'),
         contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, partition: PARTITION, spellcheck: true,
       },
     });
-    // Windows groups this window with its own desktop shortcut (same AppUserModelID), not with the Sklubot window.
-    if (process.platform === 'win32') { try { win.setAppDetails({ appId: apps.appUserModelId(token), appIconPath: icon(), relaunchCommand: `"${process.execPath}" ${apps.appLink(token)}`, relaunchDisplayName: entry ? entry.title : 'Sklubot' }); } catch { /* older Windows */ } }
+    // Windows groups this window with its own desktop shortcut (same AppUserModelID), not with the Ollobu window.
+    if (process.platform === 'win32') { try { win.setAppDetails({ appId: apps.appUserModelId(token), appIconPath: icon(), relaunchCommand: `"${process.execPath}" ${apps.appLink(token)}`, relaunchDisplayName: entry ? entry.title : 'Ollobu' }); } catch { /* older Windows */ } }
     const wc = win.webContents;
     lockToOrigin(wc);
     wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
@@ -369,7 +369,7 @@ function createAppShell(o) {
     const platform = ['win32', 'linux', 'darwin'].includes(process.platform) ? process.platform : 'darwin';
     const parent = await questionParent();
     const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.install.ok'), tr('desk.apps.cancel')], defaultId: 0, cancelId: 1,
-      title: 'Sklubot', message: tr('desk.apps.install.title', { title }), detail: tr(`desk.apps.install.detail.${platform}`), noLink: true };
+      title: 'Ollobu', message: tr('desk.apps.install.title', { title }), detail: tr(`desk.apps.install.detail.${platform}`), noLink: true };
     const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
     if (answer.response !== 0) { o.log({ kind: 'desktop.app.install.declined', token }); return { ok: false, reason: 'declined' }; }
     const previous = o.settings.apps.find((a) => a.token === token);
@@ -395,7 +395,7 @@ function createAppShell(o) {
     if (!entry) return { ok: false, reason: 'missing' };
     const parent = await questionParent();
     const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.uninstall.ok'), tr('desk.apps.cancel')], defaultId: 1, cancelId: 1,
-      title: 'Sklubot', message: tr('desk.apps.uninstall.title', { title: entry.title }), detail: tr('desk.apps.uninstall.detail'), noLink: true };
+      title: 'Ollobu', message: tr('desk.apps.uninstall.title', { title: entry.title }), detail: tr('desk.apps.uninstall.detail'), noLink: true };
     const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
     if (answer.response !== 0) return { ok: false, reason: 'declined' };
     if (entry.shortcut) { try { fs.rmSync(entry.shortcut, { force: true }); } catch { /* already gone */ } }
@@ -518,7 +518,7 @@ function createAppShell(o) {
     ];
     /** @type {Electron.MenuItemConstructorOptions[]} */
     const template = [
-      { label: 'Sklubot', submenu: appItems },
+      { label: 'Ollobu', submenu: appItems },
       {
         label: tr('desk.menu.edit'),
         submenu: [

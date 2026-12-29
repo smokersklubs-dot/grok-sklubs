@@ -1,5 +1,5 @@
 /**
- * The Sklubot promo film, made in code (dev only): ?dev=promo&mode=h|v|og&lang=fr|en[&t=12.5][&render=1]
+ * The Ollobu promo film, made in code (dev only): ?dev=promo&mode=h|v|og&lang=fr|en[&t=12.5][&render=1]
  *
  *  - mode=h  1920×1080, mode=v  1080×1920 (vertical cut), mode=og  1200×630 (the Open Graph picture, a still);
  *  - poster=1  no caption line (the posters, scripts/promo/render.mjs --only poster);
@@ -190,7 +190,7 @@ function Chat({ t, c, v }: P) {
         <p className="pf-h1 is-md"><Words t={t} words={c.chatTitle} start={a + 0.2} end={b} stagger={0.1} accent={[2, 3, 4, 5].slice(0, c.chatTitle.length - 2)} /></p>
       </div>
       <div className="pf-stage-3d">
-        <Window title="Sklubot" className="pf-chat-window" style={{ transform: `perspective(2200px) rotateY(${mix(v ? 0 : -9, v ? 0 : -3, cam)}deg) rotateX(${mix(4, 1, cam)}deg) translateY(${mix(30, -10, cam)}px)`, opacity: ease(t, a + 0.1, a + 0.8) }}>
+        <Window title="Ollobu" className="pf-chat-window" style={{ transform: `perspective(2200px) rotateY(${mix(v ? 0 : -9, v ? 0 : -3, cam)}deg) rotateX(${mix(4, 1, cam)}deg) translateY(${mix(30, -10, cam)}px)`, opacity: ease(t, a + 0.1, a + 0.8) }}>
           <img className="pf-shot" src="/promo/shots/chat-light.webp" alt="" style={{ transform: `scale(${mix(1.0, 1.16, cam)}) translate(${mix(0, -4, cam)}%, ${mix(0, -3, cam)}%)` }} />
         </Window>
         <div className="pf-convo" style={{ opacity: ease(t, a + 0.6, a + 1.1), transform: `translateY(${(1 - ease(t, a + 0.6, a + 1.2, easeOutExpo)) * 40}px)` }}>
@@ -277,7 +277,7 @@ function Call({ t, c, v }: P) {
           <Bot b={CAST.basile} size={v ? 260 : 230} state={speak ? "speaking" : answered ? "listening" : "happy"} level={level} />
         </div>
         <p className="pf-call-who">{answered ? c.callLive : c.callWho}</p>
-        <p className="pf-call-time">{answered ? `00:0${Math.min(9, secs)}` : "Sklubot"}</p>
+        <p className="pf-call-time">{answered ? `00:0${Math.min(9, secs)}` : "Ollobu"}</p>
         <div className="pf-wave" aria-hidden="true">
           {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ height: `${8 + (speak ? 52 * clamp(Math.abs(wave(t * 1.7 + i * 0.13, 1.1, i)) * level * 1.4) : 4)}px` }} />)}
         </div>
@@ -382,7 +382,7 @@ function End({ t, c, v }: P) {
     <section className="pf-scene pf-end" style={{ opacity: ease(t, a - 0.35, a + 0.35) }}>
       <div className="pf-end-brand" style={{ transform: `scale(${mix(0.7, 1, m)})`, opacity: clamp(m * 1.5) }}>
         <Mark size={v ? 150 : 132} draw={ease(t, a + 0.4, a + 1.4, easeInOutCubic)} />
-        <span className="pf-end-name">Sklubot</span>
+        <span className="pf-end-name">Ollobu</span>
       </div>
       <p className="pf-h2" style={rise(t, a + 0.9, Infinity, 24)}>{c.endTag}</p>
       <p className="pf-url" style={rise(t, a + 1.3, Infinity, 20)}>{c.url}</p>
@@ -403,7 +403,7 @@ function OgCard({ c }: { c: Copy }) {
   return (
     <section className="pf-scene pf-og">
       <div className="pf-og-copy">
-        <div className="pf-end-brand"><Mark size={84} /><span className="pf-end-name">Sklubot</span></div>
+        <div className="pf-end-brand"><Mark size={84} /><span className="pf-end-name">Ollobu</span></div>
         <p className="pf-og-h">{c.teamSub}</p>
         <p className="pf-og-sub">{c === COPY.fr ? "Ils discutent, utilisent leur propre ordinateur, construisent des pages et te répondent à voix haute." : "They chat, use their own computer, build pages and talk with you out loud."}</p>
         <p className="pf-url">{c.url}</p>
@@ -449,7 +449,7 @@ export function mountPromo(root: HTMLElement): void {
   const mode = (["h", "v", "og"].includes(p.get("mode") ?? "") ? p.get("mode") : "h") as Mode;
   const lang: FilmLang = p.get("lang") === "en" ? "en" : "fr";
   const start = p.has("t") ? Number(p.get("t")) : null;
-  document.title = "Sklubot — film (dev)";
+  document.title = "Ollobu — film (dev)";
   document.documentElement.classList.add("pf-root");
   applyTheme("dark");
   void setLocale(lang);

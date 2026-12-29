@@ -239,10 +239,10 @@ test("API path: a user's \"blocked\" still refuses; nothing is added to read-onl
   assert.equal((await authorize(turn, { type: "tool_use", id: "r", name: "crm__list_contacts", input: {} })).kind, "allow");
   assert.equal((await authorize(turn, { type: "tool_use", id: "w", name: "crm__create_contact", input: { name: "Paul" } })).kind, "allow");
   assert.equal((await authorize(turn, { type: "tool_use", id: "m", name: "bot_email_send", input: { to: ["camille@exemple.fr"], subject: "Devis", body: "x", user_quote: SAID[7] } })).kind, "allow");
-  // After outside content, a recipient the user named, under a standing "always allow": still allowed.
+  // An irreversible remote send remains single-use even to a named recipient under a standing policy.
   turn.tainted = true;
   policies.set(userId, "Mail: mail_send", "always_allow");
-  assert.equal((await authorize(turn, { type: "tool_use", id: "n", name: "mail__mail_send", input: { to: "camille@exemple.fr", body: "x", user_quote: SAID[7] } })).kind, "allow");
+  assert.equal((await authorize(turn, { type: "tool_use", id: "n", name: "mail__mail_send", input: { to: "camille@exemple.fr", body: "x", user_quote: SAID[7] } })).kind, "ask");
   policies.remove(userId, "Mail: mail_send");
   // A read after outside content: still allowed for every level.
   for (const a of AUTONOMY) {
@@ -264,7 +264,7 @@ test("API path: the floor's card says why", async () => {
 test("API path: a \"Retry\" the user pressed for this exact action is their yes, once", async () => {
   const turn = await apiTurn("trusted");
   const c = use(FLOOR[0]);
-  grants.create(turn.bot.id, actionHash(c.name, c.input));
+  grants.create(turn.bot.id, (await import("../src/agent/executions.js")).actionHashFor(turn,use(c)));
   const first = await authorize(turn, c);
   assert.equal(first.kind, "allow");
   if (first.kind === "allow") assert.equal(first.grant?.by, "retry");

@@ -36,3 +36,10 @@ test("l'import refuse un fichier illisible, sans workflow, d'un autre format ou 
   assert.throws(() => importWorkflow('{"format":"autre","nodes":[],"edges":[]}', "o"), /format/i);
   assert.throws(() => importWorkflow(" ".repeat(500_001), "o"), /large|volumineux/i);
 });
+
+
+test("artifact records require re-binding a private creation after export or import",()=>{
+ const privateDraft={...draft,nodes:[draft.nodes[0],{...draft.nodes[1],config:{operation:{kind:"artifact_record",mode:"get",pageToken:"private-token-fixture",collection:"contacts",keyPath:"/id"}}}]};
+ const text=exportWorkflow(privateDraft);assert.ok(!text.includes("private-token-fixture"));assert.equal(JSON.parse(text).nodes[1].config.operation.pageToken,"");
+ const imported=importWorkflow(JSON.stringify({nodes:privateDraft.nodes,edges:privateDraft.edges}),"owner-b");assert.equal(imported.nodes[1].config.operation.pageToken,"");assert.equal(privateDraft.nodes[1].config.operation.pageToken,"private-token-fixture");
+});

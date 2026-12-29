@@ -1,6 +1,6 @@
 'use strict';
 /*
- * End-to-end under Xvfb with the REAL Sklubot server (../server) and the real relay (Electron, dev run, test
+ * End-to-end under Xvfb with the REAL Ollobu server (../server) and the real relay (Electron, dev run, test
  * auto-confirm). Run with `bash test/run-e2e.sh` (all e2e files) or `npm run test:e2e:server`.
  *
  * The test plays the user in the web app through the server's HTTP API (sign up, type the pairing code, approve the
@@ -25,7 +25,7 @@ const until = async (fn, ms = 20000, what = 'condition') => {
 };
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
-test('real relay ↔ real Sklubot server: pairing, approvals, screenshot, command, Stop, revoke', { timeout: 240_000 }, async (t) => {
+test('real relay ↔ real Ollobu server: pairing, approvals, screenshot, command, Stop, revoke', { timeout: 240_000 }, async (t) => {
   const dataDir = h.tmpDir('sklubot-server-e2e-');
   const relayDir = h.tmpDir('relais-real-');
   const port = await freePort();
@@ -79,11 +79,11 @@ test('real relay ↔ real Sklubot server: pairing, approvals, screenshot, comman
   const pending = (botId) => until(async () => (await rows(botId)).map((r) => r.body).find((b) => b.kind === 'card' && b.card.type === 'approval' && b.card.status === 'pending'), 20000, 'approval card');
   const said = (botId, re) => until(async () => (await rows(botId)).map((r) => r.body).find((b) => (b.kind === 'message' && b.role === 'assistant' && !b.streaming && re.test(b.text)) || (b.kind === 'event' && re.test(b.text))), 40000, `chat ${re}`);
 
-  const signup = await call('POST', '/auth/signup', { email: 'lea@example.com', name: 'Léa', password: 'password1234', locale: 'fr' });
+  const signup = await call('POST', '/auth/signup', { email: 'lea@example.com', name: 'Léa', password: 'Relay-fixture!7xQ2#', locale: 'fr' });
   assert.equal(signup.status, 200, signup.text);
   const bot = (await call('GET', '/bots')).json.bots.find((b) => b.primary);
 
-  await t.test('pairing: the relay shows a code, the user types it in Sklubot, the token is stored encrypted', async () => {
+  await t.test('pairing: the relay shows a code, the user types it in Ollobu, the token is stored encrypted', async () => {
     await until(() => seenCode, 30000, 'pairing code on the wire');
     await h.sleep(800);
     h.screenshot('server-01-pairing.png');

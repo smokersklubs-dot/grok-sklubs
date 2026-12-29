@@ -5,5 +5,5 @@ Sources (each pinned to one commit):
 - agent-skills — © 2025 Addy Osmani — MIT — https://github.com/addyosmani/agent-skills/tree/8c99fa36d90068c82d547f7c12a9d67a3e95f4ee/references/accessibility-checklist.md
 Licence: Apache-2.0 and MIT — the upstream licence texts are in LICENSE.txt, unchanged.
 
-Modified for Sklubot (2026-11-22): DevTools server tools replaced by Sklubot's browser tools and an optional command-line audit (Lighthouse or axe only if already installed; installing is the owner's choice); the installer script removed; checks for structure, names, keyboard, contrast, zoom and motion; a short report table; translated into French.
+Modified for Ollobu (2026-11-22): DevTools server tools replaced by Ollobu's browser tools and an optional command-line audit (Lighthouse or axe only if already installed; installing is the owner's choice); the installer script removed; checks for structure, names, keyboard, contrast, zoom and motion; a short report table; translated into French.
 Only text is included; no script, picture or other file of the original folders is bundled. Names of other products are not used as titles.

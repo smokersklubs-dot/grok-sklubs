@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 // Atelier P0, security first (docs/artifacts/ROADMAP.md): S1 the page served is the stored version, never the bot's
 // library copy; S2 PAGES_ORIGIN; S3 strict page policy (no jsDelivr/unpkg, no outside pictures), legacy pages kept,
-// Sklubot's own libraries; S4 revocable, shorter signed links and no state-changing GET from a page; P0-2 schema
+// Ollobu's own libraries; S4 revocable, shorter signed links and no state-changing GET from a page; P0-2 schema
 // validation of the artifact tools; P0-3 artifact_update (several files, one version). LOCAL DATA: a fresh DATA_DIR.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-artsec-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -207,7 +207,7 @@ test("S3: a page that used a CDN before the rule is legacy: still works, its own
   assert.doesNotMatch((await A.site(`/p/${page.token}`, { cookie: false })).headers.get("content-security-policy")!, /unpkg\.com/);
 });
 
-test("S3: Sklubot serves its own pinned libraries (Mermaid), checked against the manifest; artifacts may load them", async () => {
+test("S3: Ollobu serves its own pinned libraries (Mermaid), checked against the manifest; artifacts may load them", async () => {
   const lib = runtimeManifest()["mermaid@12.3.0"];
   assert.ok(lib, "mermaid is in the manifest");
   const r = await site.request("/runtime/mermaid@12.3.0/mermaid.min.js");
@@ -222,7 +222,7 @@ test("S3: Sklubot serves its own pinned libraries (Mermaid), checked against the
   assert.match(page.headers.get("content-security-policy")!, /script-src 'unsafe-inline' [^;]* https:\/\/bots\.example\.test\/runtime\//);
 });
 
-test("S3: the diagrams skill draws with Sklubot's Mermaid, never a CDN", async () => {
+test("S3: the diagrams skill draws with Ollobu's Mermaid, never a CDN", async () => {
   const { readFileSync } = await import("node:fs");
   for (const f of ["SKILL.md", "SKILL.fr.md"]) {
     const s = readFileSync(new URL(`../skills-library/diagrammes/${f}`, import.meta.url), "utf8");

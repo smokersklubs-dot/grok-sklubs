@@ -3,7 +3,7 @@ name: Check before delivering
 description: Before something leaves for customers or the public (a page, a mass email, a quote, a post, a launch), check it against a checklist made for that deliverable, have it read by two independent reviewers who must both agree, score your own work on five points, and prove that a sent message really went out. Also how to repair a deliverable that does not work.
 ---
 
-> Adapted from ECC "santa-method", "agent-self-evaluation" and "email-ops" (© 2026 Affaan Mustafa and ECC contributors, MIT), Spec Kit "checklist" (© GitHub, Inc., MIT) and agent-skills "shipping-and-launch" (© 2025 Addy Osmani, MIT). Modified for Sklubot (2026-11-22): merged and rewritten for non-technical deliverables, reviewers run as Sklubot helpers, code checks replaced by page, email and shop checks, translated into French.
+> Adapted from ECC "santa-method", "agent-self-evaluation" and "email-ops" (© 2026 Affaan Mustafa and ECC contributors, MIT), Spec Kit "checklist" (© GitHub, Inc., MIT) and agent-skills "shipping-and-launch" (© 2025 Addy Osmani, MIT). Modified for Ollobu (2026-11-22): merged and rewritten for non-technical deliverables, reviewers run as Ollobu helpers, code checks replaced by page, email and shop checks, translated into French.
 
 # Check before delivering
 

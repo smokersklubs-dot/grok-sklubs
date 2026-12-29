@@ -213,7 +213,7 @@ export function buildClientQuotePdf(input: ClientQuoteInput): Buffer {
   obj(boldN, ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"]);
   const infoN = boldN + 1;
   const title = `Devis${input.quoteNumber?.trim() ? " " + input.quoteNumber.trim() : ""} — ${input.clientName.trim()}`;
-  obj(infoN, ["<< /Title ", pdfString(title), " /Producer (Sklubot) >>"]);
+  obj(infoN, ["<< /Title ", pdfString(title), " /Producer (Ollobu) >>"]);
   const xref = size;
   push(`xref\n0 ${infoN + 1}\n0000000000 65535 f \n`);
   for (let k = 1; k <= infoN; k++) push(`${String(offsets[k]).padStart(10, "0")} 00000 n \n`);

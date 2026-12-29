@@ -68,7 +68,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
         ? (data as { error: string }).error
         : null;
     // A wrong password on the account routes also answers 401; that is not a lost session.
-    if (res.status === 401 && !path.startsWith("/auth/") && !path.startsWith("/account") && path !== "/me") unauthorizedHandler?.();
+    if (res.status === 401 && !init.signal?.aborted && !path.startsWith("/auth/") && !path.startsWith("/account") && path !== "/me") unauthorizedHandler?.();
     const code = data && typeof data === "object" && "code" in data && typeof data.code === "string" ? data.code : undefined;
     throw new ApiError(serverMessage ?? t("api.failed", { status: res.status }), res.status, code, data);
   }

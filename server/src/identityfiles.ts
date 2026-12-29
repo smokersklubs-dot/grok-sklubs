@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { body } from "./routeinput.js";
 import { tr } from "./i18n.js";
@@ -23,7 +24,7 @@ import { refusalText } from "./apierrors.js";
  *   POST   /bots/:id/identity-files/restore  { id, revision }
  *   POST   /bots/:id/identity-files/memory   { text }     (adds one real memory note)
  *   DELETE /bots/:id/identity-files/memory/:entryId
- *   PUT    /bots/:id/identity-files/heartbeat { content } (checkbox lines toggle routines)
+ *   PUT    /bots/:id/identity-files/heartbeat { content, revision } (checkbox lines toggle routines)
  *   GET    /bots/:id/revisions                every kept version of its settings (newest first)
  *   POST   /bots/:id/revisions/:rid/restore { side?: before|after }  puts that version back (itself kept, undoable)
  * Section headings are a fixed English format (like OpenMuse's files) so parsing is stable
@@ -118,6 +119,20 @@ function renderMemory(bot: BotRecord): string {
   return `# MEMORY — ${bot.name}\n\n${body}\n`;
 }
 
+// Bind edits to the real routine configuration, not transient run timestamps or
+// failure counters. A pause, new routine, changed schedule or prompt invalidates
+// the old form so it cannot silently restore someone else's stopped routine.
+function heartbeatRevision(bot: BotRecord): string {
+  const list = routines.forBot(bot.id).sort((a, b) => a.id.localeCompare(b.id)).map((r) => [
+    r.id, r.name, r.prompt, r.trigger, r.schedule, r.timezone, r.runAt, r.enabled,
+    r.pausedReason, r.skipUnchanged, r.rawInputs,
+    r.watch && [r.watch.kind, r.watch.target, r.watch.everyMin],
+    r.native && [r.native.accountId, r.native.accountStatus, r.native.query, r.native.channel,
+      r.native.mentionsOnly, r.native.leadMin, r.native.everyMin],
+  ]);
+  return createHash("sha256").update(JSON.stringify([bot.id, bot.generation, list])).digest("hex");
+}
+
 function renderHeartbeat(bot: BotRecord, locale: UserRecord["locale"]): string {
   const list = routines.forBot(bot.id).map((r) => publicRoutine(r, locale));
   const body = list.length
@@ -138,6 +153,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     revision: identityRevision(b),
     memory: renderMemory(b),
     heartbeat: renderHeartbeat(b, user(c).locale),
+    heartbeatRevision: heartbeatRevision(b),
     memories: memories.list(b.id).map((m) => ({ id: m.id, text: m.text, date: day(m.createdAt), pinned: !!m.pinned, status: m.status })),
     routines: routines.forBot(b.id).map((r) => {
       const p = publicRoutine(r, user(c).locale);
@@ -277,10 +293,11 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
   });
 
   api.put("/bots/:id/identity-files/heartbeat", async (c) => {
+    const { content, revision } = await body(c);
     const b = ownAgent(c);
     if (!b) return missing(c);
-    const content = String((await body(c)).content ?? "");
-    if (content.length > 20_000) return c.json({ error: refusalText(c, "HEARTBEAT.md is too large (20,000 characters at most).") }, 400);
+    if (typeof content !== "string" || content.length > 20_000) return c.json({ error: refusalText(c, "HEARTBEAT.md is too large (20,000 characters at most).") }, 400);
+    if (revision !== heartbeatRevision(b)) return conflict(c);
     const mine = new Map(routines.forBot(b.id).map((r) => [r.id, r]));
     let changed = 0;
     for (const line of content.split("\n")) {
@@ -292,6 +309,6 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
       if (enabled !== cur.enabled) { routines.update(cur.id, { enabled }); changed++; }
     }
     if (changed) audit(user(c).id, "account", `HEARTBEAT.md: ${changed} routine toggle(s) for ${b.name}`, b.id);
-    return c.json({ heartbeat: renderHeartbeat(bots.byId(b.id)!, user(c).locale), changed });
+    return c.json({ heartbeat: renderHeartbeat(bots.byId(b.id)!, user(c).locale), heartbeatRevision: heartbeatRevision(b), changed });
   });
 }

@@ -5,7 +5,7 @@ description: Quand le patron veut faire un livre numérique à partir d'un docum
 
 # Livres numériques (Calibre)
 
-Compétence originale de Sklubot. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
+Compétence originale de Ollobu. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
 
 ## Installer (une fois, avec l'accord du patron)
 

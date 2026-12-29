@@ -1,13 +1,13 @@
 {
   "name": "sklubot-desktop",
-  "productName": "Sklubot",
+  "productName": "Ollobu",
   "version": "1.3.3",
-  "description": "Sklubot : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
+  "description": "Ollobu : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
   "license": "MIT",
   "private": true,
   "main": "src/main/main.js",
   "author": {
-    "name": "Sklubot",
+    "name": "Ollobu",
     "email": "desktop@sklubot.invalid"
   },
   "homepage": "https://github.com/smokersklubs-dot/grok-sklubs",
@@ -32,7 +32,7 @@
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win:zip": "electron-builder --win zip --publish never",
-    "icons": "electron scripts/make-icons.js"
+    "icons": "node scripts/make-icons.js"
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",
@@ -56,7 +56,7 @@
   "desktopName": "sklubot.desktop",
   "build": {
     "appId": "fr.sklubot.desktop",
-    "productName": "Sklubot",
+    "productName": "Ollobu",
     "artifactName": "Sklubot-${version}-${os}.${ext}",
     "directories": {
       "output": "dist",
@@ -80,7 +80,7 @@
     },
     "protocols": [
       {
-        "name": "Sklubot",
+        "name": "Ollobu",
         "schemes": [
           "sklubot"
         ]
@@ -103,11 +103,11 @@
       ],
       "category": "Network",
       "icon": "build/icons",
-      "synopsis": "Ton équipe de bots Sklubot dans une fenêtre, Relais intégré",
-      "description": "L'application Sklubot pour ordinateur : ton serveur Sklubot dans une fenêtre, avec notifications, icône dans la barre et le Relais intégré.",
+      "synopsis": "Ton équipe de bots Ollobu dans une fenêtre, Relais intégré",
+      "description": "L'application Ollobu pour ordinateur : ton serveur Ollobu dans une fenêtre, avec notifications, icône dans la barre et le Relais intégré.",
       "desktop": {
         "entry": {
-          "Name": "Sklubot",
+          "Name": "Ollobu",
           "StartupWMClass": "Sklubot"
         }
       },
@@ -128,6 +128,7 @@
       ]
     },
     "win": {
+      "executableName": "Sklubot",
       "target": [
         {
           "target": "nsis",
@@ -150,8 +151,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "runAfterFinish": true,
-      "shortcutName": "Sklubot",
-      "uninstallDisplayName": "Sklubot"
+      "shortcutName": "Ollobu",
+      "uninstallDisplayName": "Ollobu"
     },
     "mac": {
       "target": [
@@ -176,11 +177,11 @@
         "entitlementsInherit": "build/entitlements.mac.plist"
       },
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Sklubot utilise le micro pour parler à tes bots (mode vocal)."
+        "NSMicrophoneUsageDescription": "Ollobu utilise le micro pour parler à tes bots (mode vocal)."
       }
     },
     "dmg": {
-      "title": "Sklubot"
+      "title": "Ollobu"
     },
     "publish": null
   }

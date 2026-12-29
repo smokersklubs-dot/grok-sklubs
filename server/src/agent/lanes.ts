@@ -16,7 +16,7 @@
  * account on a plan of kind "free", or BOT_PARALLEL_TASKS=1 on the server (default 3, at most 3).
  *
  * The idea of a per-bot thread limit, with a smaller one on the entry plan, comes from OpenMausBot
- * (server/bot-thread-limits.ts, Apache-2.0); the scheduler below is Sklubot's own (see THIRD_PARTY_NOTICES.md).
+ * (server/bot-thread-limits.ts, Apache-2.0); the scheduler below is Ollobu's own (see THIRD_PARTY_NOTICES.md).
  * Shared resources (the screen, a file) are guarded per lane in turnlocks.ts.
  */
 import { setLiveLane } from "../bus.js";

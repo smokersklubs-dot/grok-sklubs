@@ -10,7 +10,7 @@ const clock = (t: number) => {
   return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "," + Math.floor((s % 1) * 10);
 };
 /** Picture size and bitrate when no platform is chosen: the editor's own sizes per format (StudioExportPreset). */
-const freeSize = (aspect: string) => aspect === "wide" ? { width: 1920, height: 1080 } : aspect === "square" ? { width: 1080, height: 1080 } : { width: 1080, height: 1920 };
+const freeSize = (aspect: string) => aspect === "wide" ? { width: 1920, height: 1080 } : aspect === "square" ? { width: 1080, height: 1080 } : aspect === "portrait" ? { width: 1080, height: 1350 } : { width: 1080, height: 1920 };
 const FREE_KBPS = 8000 + 192;
 const picture = /\.(png|jpe?g|webp|gif)$/i;
 
@@ -56,7 +56,7 @@ export function StudioExportDialog({ bot, story, editable, saving, canNarrate, n
           <div className="studio-export-chips">
             {[undefined, ...studioPlatforms].map(id => <button type="button" key={id ?? "free"} aria-pressed={story.platform === id}
               disabled={!editable || saving && story.platform !== id} onClick={() => pick(id)}>
-              {id ? tr(`studio.platform.${id}`) : tr("studio.exportDialog.file")}</button>)}
+              {id === "portrait" ? tr("studio.home.portrait") + " (4:5)" : id ? tr(`studio.platform.${id}`) : tr("studio.exportDialog.file")}</button>)}
           </div>
         </fieldset>
         <dl className="studio-export-facts">
@@ -81,7 +81,7 @@ export function StudioExportDialog({ bot, story, editable, saving, canNarrate, n
               <p>{tr(`studio.quality.${p.kind}`, { score: p.score ?? 0 })}{p.kind !== "loudness" && p.kind !== "slideshow" && <span className="studio-mono"> · {clock(p.time)}</span>}</p>
               {p.kind !== "loudness" && p.kind !== "slideshow"
                 ? <button type="button" className="btn btn-small" onClick={() => { onSeek(p.time); onClose(); }}>{tr("studio.exportDialog.goTo")}</button>
-                : p.fix === "platform" && editable ? <button type="button" className="btn btn-small" onClick={() => pick(story.aspect === "wide" ? "youtube" : story.aspect === "square" ? "square" : "tiktok")}>{tr("studio.quality.fix.platform")}</button> : null}
+                : p.fix === "platform" && editable ? <button type="button" className="btn btn-small" onClick={() => pick(story.aspect === "wide" ? "youtube" : story.aspect === "square" ? "square" : story.aspect === "portrait" ? "portrait" : "tiktok")}>{tr("studio.quality.fix.platform")}</button> : null}
             </li>)}
           </ul>
         </section> : <p className="studio-export-clean" role="status">{tr("studio.quality.clean")}</p>}

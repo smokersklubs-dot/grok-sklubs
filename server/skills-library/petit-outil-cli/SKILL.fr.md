@@ -5,7 +5,7 @@ description: Quand une tâche répétée mérite un petit outil sur l'ordinateur
 
 # Écrire un petit outil en ligne de commande
 
-Compétence originale de Sklubot. Pour une tâche que le patron redemande souvent, un petit outil est plus sûr que de retaper des commandes.
+Compétence originale de Ollobu. Pour une tâche que le patron redemande souvent, un petit outil est plus sûr que de retaper des commandes.
 
 ## La forme
 

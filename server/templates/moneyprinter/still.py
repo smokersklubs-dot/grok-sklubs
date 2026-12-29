@@ -1,4 +1,4 @@
-"""Draw one frame of a Sklubot timeline (a still) with the same canvas code as the preview and the MP4 export."""
+"""Draw one frame of an Ollobu timeline (a still) with the same canvas code as the preview and the MP4 export."""
 import base64
 from contextlib import ExitStack, closing
 import json

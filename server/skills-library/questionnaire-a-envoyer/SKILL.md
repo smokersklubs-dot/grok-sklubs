@@ -3,7 +3,7 @@ name: Questionnaire to send
 description: When the person cannot decide alone because someone else holds the answer (an accountant, a supplier, a partner, a customer), ask them only who it goes to and what they need back, then write a clear questionnaire for that person - context, how to answer, questions by theme, the most important first, one idea per question.
 ---
 
-> Adapted from mattpocock/skills "to-questionnaire" (© 2026 Matt Pocock, MIT). Modified for Sklubot (2026-11-22): written as a Sklubot file the person can send or print, questions asked with ask_user, translated into French.
+> Adapted from mattpocock/skills "to-questionnaire" (© 2026 Matt Pocock, MIT). Modified for Ollobu (2026-11-22): written as an Ollobu file the person can send or print, questions asked with ask_user, translated into French.
 
 # Questionnaire to send
 

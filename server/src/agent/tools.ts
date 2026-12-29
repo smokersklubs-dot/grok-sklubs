@@ -7,7 +7,7 @@ import { schedule, unschedule, fireRoutine } from "../scheduler.js"; // routines
 import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a saved file joins the turn's mission
 import { creativeGameProjectTools } from "./creative-game-project-tools.js";
 import { socialAgentTools } from "../social-agent-tools.js";
-import { socialAgentToolsEnabled } from "../social-local-policy.js";
+import { socialAgentToolAllowed } from "../social-local-policy.js";
 import { creativeGameProductionTools } from "./creative-game-production-tools.js";
 import { creativeExplorationTools } from "./creative-exploration-tools.js";
 import { creativeThreeTools } from "./creative-three-tools.js";
@@ -497,7 +497,7 @@ export const screenVaultTools: BuiltinTool[] = guardVault([ // L41: per-item all
       return {
         key: `vault: ${String(a.item ?? "").trim()}`, title: "Allow {bot} to type the saved {field} for {item}?", reason: "type a saved login for {item}", source: "Vault",
         vars: { item: String(a.item ?? ""), field: a.field === "username" ? "username" : "password", site: item?.site || "—", page: lastKnownUrl(ctx.botId) || "—" },
-        note: "Saved for: {site}. Page the bot's computer says is open: {page}. Sklubot checks the page against the saved site using what that computer reports, which it cannot fully verify: only allow it if you expected this login now.",
+        note: "Saved for: {site}. Page the bot's computer says is open: {page}. Ollobu checks the page against the saved site using what that computer reports, which it cannot fully verify: only allow it if you expected this login now.",
       };
     },
     run: async (a, c) => {
@@ -571,7 +571,7 @@ const knowledgeTools: BuiltinTool[] = [
     activity: "remembering", label: "Searching conversations", group: "memory",
     run: async (a, c) => conversationSearchAnswer(c.user.id, c.bot.id, a), // L73: full-text index, date filter, « messages autour » (convsearch.ts)
   }),
-  tool("skill_read", "Read a personal or shared skill by name, or a built-in method with sklubot/<id>. To search all built-in methods use name 'sklubot' and query. Read the relevant section of long skills.", obj({ name: str("Name of the skill"), query: str("Keywords to search the Sklubot library"), ...skillSectionParam }, ["name"]), {
+  tool("skill_read", "Read a personal or shared skill by name, or a built-in method with sklubot/<id>. To search all built-in methods use name 'sklubot' and query. Read the relevant section of long skills.", obj({ name: str("Name of the skill"), query: str("Keywords to search the Ollobu library"), ...skillSectionParam }, ["name"]), {
     activity: "remembering", label: "Reading a skill", group: "memory",
     run: async (a, c) => {
       const name = String(a.name).trim();
@@ -638,7 +638,7 @@ const chainProps = {
 const chainOpts = (a: Record<string, any>) => ({ allowPaid: !!a.allow_paid, maxCostUsd: Number(a.max_cost_usd) > 0 ? Math.min(50, Number(a.max_cost_usd)) : DEFAULT_MAX_COST_USD, prefer: typeof a.prefer === "string" ? a.prefer : undefined, exclude: Array.isArray(a.exclude) ? a.exclude.map(String) : undefined });
 
 const searchTools: BuiltinTool[] = [
-  tool("search_web", "Search the web and get a list of results (title, address, excerpt). Sklubot tries the ways available in order — the user's own keys first, then free services, then paid ones only with the user's yes — and tells you which one answered. Open a result with web_fetch, reach_read or the browser to read it.", obj({ query: str("What to search for"), ...chainProps }, ["query"]), {
+  tool("search_web", "Search the web and get a list of results (title, address, excerpt). Ollobu tries the ways available in order — the user's own keys first, then free services, then paid ones only with the user's yes — and tells you which one answered. Open a result with web_fetch, reach_read or the browser to read it.", obj({ query: str("What to search for"), ...chainProps }, ["query"]), {
     activity: "searching", label: "Searching the web", group: "web", outside: true, detail: (a) => clip(String(a.query ?? ""), 60),
     gate: (a, ctx) => paidGate("web search", "a web search", searchProviders(), { query: String(a.query ?? "") }, ctx.botId, !!a.allow_paid),
     run: async (a, c) => {
@@ -660,7 +660,7 @@ const searchTools: BuiltinTool[] = [
 
 /** Transcription of a video or podcast address (spec 08 A3): subtitles first (free), then the user's own Whisper, then paid. */
 const transcribeTools: BuiltinTool[] = [
-  tool("transcribe", "Get the transcript of a video (YouTube and other video sites) as text. Sklubot tries the subtitles first (free), then the user's own speech-to-text service, then a paid one only with the user's yes, and tells you which one answered.", obj({ url: str("Address of the video"), lang: str("Preferred languages, e.g. fr,en"), ...chainProps }, ["url"]), {
+  tool("transcribe", "Get the transcript of a video (YouTube and other video sites) as text. Ollobu tries the subtitles first (free), then the user's own speech-to-text service, then a paid one only with the user's yes, and tells you which one answered.", obj({ url: str("Address of the video"), lang: str("Preferred languages, e.g. fr,en"), ...chainProps }, ["url"]), {
     activity: "reading", label: "Transcribing a video", group: "web", outside: true, detail: (a) => hostOf(a.url),
     gate: (a, ctx) => paidGate("transcription", "a transcription", transcribeProviders(), { url: String(a.url ?? "") }, ctx.botId, !!a.allow_paid),
     run: async (a, c) => {
@@ -1048,7 +1048,7 @@ const localServerTools: BuiltinTool[] = [
       key: "local_tool_server_add", title: "Allow {bot} to add a tool server that runs on its own computer: {name}?",
       reason: "add a local tool server", source: "Its computer",
       vars: { name: clip(String(a.name ?? a.command ?? "?"), 40), line: clip([String(a.command ?? ""), ...(Array.isArray(a.args) ? a.args.map((x: unknown) => (/[\s"'\\]/.test(String(x)) ? JSON.stringify(String(x)) : String(x))) : [])].join(" "), 600) },
-      note: "Command: {line}\nIt runs inside the bot's own computer, never on the Sklubot server, and starts when the bot needs its tools. Only say yes if you trust this program.",
+      note: "Command: {line}\nIt runs inside the bot's own computer, never on the Ollobu server, and starts when the bot needs its tools. Only say yes if you trust this program.",
       strict: true, once: true,
     }),
     run: async (a, c) => {
@@ -1085,7 +1085,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     // Wave 7: Agent Reach (read-only) on the bot's Linux computer, transcription, temporary public links.
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
-    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools, ...(socialAgentToolsEnabled() ? inGroup("apps", socialAgentTools) : []),
+    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools, ...inGroup("apps", socialAgentTools.filter(t => socialAgentToolAllowed(t.spec.name))),
     ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...factTools, ...memberPrefTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
     researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
     ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),
@@ -1098,7 +1098,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     // Proposing a local tool server for its own computer: offered by newTurn only where bots have Linux computers.
     ...localServerTools,
     ...(opts.video ? inGroup("video", videoTools) : []),
-    // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
+    // The user's own computers (Ollobu Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, ...telephonyTools, // L154; telephony/tools.ts
     ...inGroup("team", partnerTools), ...inGroup("tasks", [...calcTools, ...quoteTools]), ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools, ...routineMissionTools]), ...inGroup("tasks", [...taskTools, ...taskPlanTools, ...missionTools]), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...annotationTools, ...(sshAvailable() ? sshTools : []), ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...designTools, ...designStudioBotTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];

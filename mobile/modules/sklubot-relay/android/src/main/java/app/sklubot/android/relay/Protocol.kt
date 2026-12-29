@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.net.URI
 
 /**
- * Sklubot Relais protocol v1, revision 1.2 (docs/RELAIS-PROTOCOLE.md §13), phone side. Same messages as the desktop
+ * Ollobu Relais protocol v1, revision 1.2 (docs/RELAIS-PROTOCOLE.md §13), phone side. Same messages as the desktop
  * relay (companion/src/main/protocol.js); a phone announces `device.kind: "phone"` and its own operations: taps and
  * swipes instead of a mouse, Android's global actions instead of a keyboard, the on-screen text instead of windows.
  * No `shell.run`: a phone never offers commands.
@@ -54,7 +54,7 @@ object Err {
     const val CONSENT_COOLDOWN = "consent_cooldown"
     const val RATE_LIMITED = "rate_limited"
     const val INTERNAL = "internal"
-    /** 1.2, phones: the app in front is one the user blocked (banking, payment…) or Sklubot itself. */
+    /** 1.2, phones: the app in front is one the user blocked (banking, payment…) or Ollobu itself. */
     const val BLOCKED_APP = "blocked_app"
     /** 1.2, phones: the phone's lock screen is showing. */
     const val SCREEN_LOCKED = "screen_locked"

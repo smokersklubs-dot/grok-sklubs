@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { t as tr } from "../i18n";
+import { t as tr, useLocale } from "../i18n";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, validClips, type StudioClip } from "../../../server/src/studioclips";
 import { apiUpload, errText } from "../api";
 import { duration, mediaUrl, type Story } from "../lib/studioStory";
@@ -11,6 +11,14 @@ type Props = { bot: string; story: Story; time: number; fr: boolean; editable: b
   /** The layer chosen on the timeline (StudioTimeline): this panel shows its settings. */
   selected?: string; onSelect?: (id: string) => void };
 const rounded = (n: number) => Math.round(n * 1000) / 1000;
+/** Balance is a channel balance, not a stereo panner: center keeps both original channels. */
+const BALANCE_WORDS:Record<string,[string,string,string,string]> = {
+  fr:["Balance stéréo","Gauche","Centre","Droite"],en:["Stereo balance","Left","Center","Right"],
+  es:["Balance estéreo","Izquierda","Centro","Derecha"],de:["Stereo-Balance","Links","Mitte","Rechts"],
+  it:["Bilanciamento stereo","Sinistra","Centro","Destra"],pt:["Balanço estéreo","Esquerda","Centro","Direita"],
+  zh:["立体声平衡","左","居中","右"],ja:["ステレオバランス","左","中央","右"],
+  ar:["توازن الصوت","يسار","وسط","يمين"],hi:["स्टीरियो संतुलन","बायाँ","मध्य","दायाँ"],
+};
 /** How long a picture (4 s), a video or a sound lasts, read from the file itself. */
 export async function sourceSeconds(bot: string, path: string): Promise<number> {
   if (/\.(png|jpe?g|webp|gif)$/i.test(path)) return 4;
@@ -27,6 +35,7 @@ export async function sourceSeconds(bot: string, path: string): Promise<number> 
 
 export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange, onBusy, selected: chosen, onSelect }: Props) {
   const [own, setOwn] = useState(""), [error, setError] = useState("");
+  const [balanceLabel,leftLabel,centerLabel,rightLabel]=BALANCE_WORDS[useLocale()]??BALANCE_WORDS.en;
   const selected = chosen ?? own;
   const select = (id: string) => { setOwn(id); onSelect?.(id); };
   const clips = story.clips ?? [], current = clips.find(c => c.id === selected), total = duration(story);
@@ -90,6 +99,14 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
       <span><input type="range" min={min} max={1} step=".01" value={value} aria-valuetext={Math.round(value * 100) + " %"}
         onChange={e => edit({ [key]: e.target.valueAsNumber })} /><output>{Math.round(value * 100)} %</output></span></label>;
   };
+  const balanceSlider = () => {
+    if (!current || current.kind !== "audio") return null;
+    const value=current.balance??0;
+    const words=value===0?centerLabel:`${value<0?leftLabel:rightLabel} ${Math.round(Math.abs(value)*100)} %`;
+    return <label className="studio-slider">{balanceLabel}
+      <span><input type="range" dir="ltr" min={-1} max={1} step=".01" value={value} aria-valuetext={words}
+        onChange={e=>edit({balance:e.target.valueAsNumber})}/><output>{words}</output></span></label>;
+  };
   if (!editable && !clips.length) return null;
   return <section className="studio-free-clips" aria-label={tr("studio.independentTracks")}>
     <h4>{tr("studio.independentTracks")}</h4>
@@ -114,7 +131,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
           {number("start", tr("studio.timelineStartS"), 0, MAX_PROJECT_SECONDS)}
           {number("inPoint", tr("studio.sourceS"), 0, 86400)}
           {number("outPoint", tr("studio.sourceOutS"), 4, 86400)}
-          {current.kind === "audio" ? slider("volume", tr("studio.layer.volume"), 1) : current.keys?.length
+          {current.kind === "audio" ? <>{slider("volume", tr("studio.layer.volume"), 1)}{balanceSlider()}</> : current.keys?.length
             ? <p className="studio-picker-hint">{tr("studio.keys.inSteps")}</p> : <>
             {slider("x", tr("studio.layer.horizontal"), .5)}
             {slider("y", tr("studio.layer.vertical"), .5)}

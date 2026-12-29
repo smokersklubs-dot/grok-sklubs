@@ -248,7 +248,7 @@ export function ground(name: string, args: Record<string, unknown>, words: UserW
   const facts = actionFacts(name, args);
   const nq = normalize(quote);
   const verbs = VERBS[facts.kind];
-  if (!verbs.length) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot tell for sure what kind of action this is." };
+  if (!verbs.length) return { status: "ambiguous", quote, seq: found.seq, reason: "Ollobu cannot tell for sure what kind of action this is." };
   if (!verbs.some((v) => hasPhrase(nq, normalize(v)))) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
   // « envoie le mail à Paul », taken out of « n'envoie pas le mail à Paul »: the message it comes from says no.
   const does = verbs.map(normalize), from = parts(found.text).filter((p) => { const n = normalize(p); return n.includes(nq) || nq.includes(n); }), asked = from.map((p) => saysNoTo(p, does));
@@ -263,7 +263,7 @@ export function ground(name: string, args: Record<string, unknown>, words: UserW
   if (facts.kind === "create" || facts.kind === "update") { const p = recordProblem(facts.kind, args, nq); if (p) return { quote, seq: found.seq, ...p }; }
   if (doubt) return { status: "ambiguous", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
   // Who it goes to cannot be read from the call (e.g. a reply to a message id, without an address): not settled here.
-  if (!facts.targets.length && ["send", "post"].includes(facts.kind)) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot see who this goes to." };
+  if (!facts.targets.length && ["send", "post"].includes(facts.kind)) return { status: "ambiguous", quote, seq: found.seq, reason: "Ollobu cannot see who this goes to." };
   return { status: "ok", quote, seq: found.seq, reason: "Within what you asked." };
 }
 
@@ -281,7 +281,7 @@ export function floorReason(name: string, args: Record<string, unknown>, tainted
     const all = normalize(words.map((w) => w.text).join(" \n "));
     const fresh = facts.targets.filter((t) => !targetNamed(t, all));
     if (fresh.length) return { reason: "After outside content, writing to someone you never named always asks ({names}).", vars: { names: fresh.slice(0, 3).join(", ") } };
-    if (!facts.targets.length && facts.kind !== "calendar" && args.reply_to_id === undefined && args.thread_ts === undefined) return { reason: "After outside content, Sklubot cannot see who this goes to, so it asks." };
+    if (!facts.targets.length && facts.kind !== "calendar" && args.reply_to_id === undefined && args.thread_ts === undefined) return { reason: "After outside content, Ollobu cannot see who this goes to, so it asks." };
   }
   return null;
 }

@@ -3,7 +3,7 @@ name: Site en plusieurs passes
 description: Construire un vrai site de plusieurs pages (« un site de 4 pages pour ma boutique ») plutôt que des pages isolées - un fichier du site avec identité, allure, plan du site coché et liste de tâches par priorité ; puis une page par passe, chacune lisant le fichier du site et la charte, partageant le même menu et le même pied de page, cochant sa ligne et écrivant le cahier de la page suivante.
 ---
 
-> Adaptée de google-labs-code/stitch-skills « site-md » et « stitch-loop » (© 2026 Google LLC, Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : la méthode du relais est gardée ; la génération de l'outil de design d'origine, ses fichiers de projet et son serveur local sont remplacés par les pages Sklubot (page_publish, page_edit), le navigateur du bot pour vérifier et la charte ; traduite en français.
+> Adaptée de google-labs-code/stitch-skills « site-md » et « stitch-loop » (© 2026 Google LLC, Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : la méthode du relais est gardée ; la génération de l'outil de design d'origine, ses fichiers de projet et son serveur local sont remplacés par les pages Ollobu (page_publish, page_edit), le navigateur du bot pour vérifier et la charte ; traduite en français.
 
 # Site en plusieurs passes
 

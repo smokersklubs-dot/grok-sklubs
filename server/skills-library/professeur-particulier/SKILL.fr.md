@@ -3,7 +3,7 @@ name: Professeur particulier
 description: Apprendre un sujet à la personne sur plusieurs séances (bases de la comptabilité, un logiciel, une langue, un geste de métier) - partir de pourquoi elle le veut, trouver des sources fiables, faire de courtes leçons interactives en pages privées avec un quiz, garder la trace de ce qu'elle a appris et y revenir à intervalles espacés.
 ---
 
-> Adaptée de mattpocock/skills « teach » et de ses formats (© 2026 Matt Pocock, MIT). Modifiée pour Sklubot (22/11/2026) : le dossier d'apprentissage est dans la bibliothèque de fichiers du bot, les leçons sont des pages privées ou des artefacts Sklubot, les rappels passent par des routines acceptées par la personne, condensée et traduite en français.
+> Adaptée de mattpocock/skills « teach » et de ses formats (© 2026 Matt Pocock, MIT). Modifiée pour Ollobu (22/11/2026) : le dossier d'apprentissage est dans la bibliothèque de fichiers du bot, les leçons sont des pages privées ou des artefacts Ollobu, les rappels passent par des routines acceptées par la personne, condensée et traduite en français.
 
 # Professeur particulier
 

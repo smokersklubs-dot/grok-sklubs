@@ -3,7 +3,7 @@ name: Layout rules against the generic look
 description: Rules to add on top of any page or visual so it does not look generated - propose two or three ideas before a visual, set density and boldness on purpose, one accent colour, real states (empty, loading, error), banned layout clichés, phone first with 100dvh and 44 px targets, keyboard and reduced motion, a fallback when 3D or WebGL is missing, nothing hidden off-screen.
 ---
 
-> Adapted from google-labs-code/stitch-skills "taste-design" (© 2026 Google LLC, Apache License 2.0) and stick-scene's "propose two or three ideas first" step (© 2026 Kamran Ahmed, MIT). Modified for Sklubot (2026-11-22): the original design-file generator and its tool removed, font and brand bans softened to follow the owner's brand sheet first, rules rewritten as a checklist for Sklubot pages and visuals, translated into French.
+> Adapted from google-labs-code/stitch-skills "taste-design" (© 2026 Google LLC, Apache License 2.0) and stick-scene's "propose two or three ideas first" step (© 2026 Kamran Ahmed, MIT). Modified for Ollobu (2026-11-22): the original design-file generator and its tool removed, font and brand bans softened to follow the owner's brand sheet first, rules rewritten as a checklist for Ollobu pages and visuals, translated into French.
 
 # Layout rules against the generic look
 

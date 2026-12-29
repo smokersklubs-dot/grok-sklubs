@@ -69,6 +69,16 @@ for (const [w, h] of [[390, 664], [390, 844], [430, 932]]) {
       await page.locator(".ds-tool", { hasText: "Rectangle" }).click();
       const canvas = await box(page, ".ds-canvas canvas");
       assert.ok(canvas.w >= 200 && canvas.h >= 200, `the drawing is ${Math.round(canvas.w)}x${Math.round(canvas.h)}`);
+      // The initial square fills the space actually available after the responsive margins and zoom band.
+      const available = await page.locator(".ds-stage").evaluate(e => {
+        const paper = getComputedStyle(e.querySelector(".ds-canvas"));
+        const zoom = e.querySelector(".ds-zoom"), bar = getComputedStyle(zoom);
+        const px = value => parseFloat(value) || 0;
+        return Math.min(e.clientWidth - px(paper.marginLeft) - px(paper.marginRight),
+          e.clientHeight - px(paper.marginTop) - px(paper.marginBottom) - zoom.offsetHeight - px(bar.marginTop) - px(bar.marginBottom));
+      });
+      assert.ok(Math.abs(canvas.w - available) <= 2 && Math.abs(canvas.h - available) <= 2,
+        `the ${Math.round(canvas.w)}×${Math.round(canvas.h)} drawing uses its ${Math.round(available)} px usable area`);
       // The zoom bar sits under the drawing, whole, and stays there once zoomed in: the finger could not bring it back.
       const zoomBar = async () => { const s = await box(page, ".ds-stage"), z = await box(page, ".ds-zoom"); return { z, out: Math.round(Math.max(0, z.bottom - s.bottom, s.y - z.y)) }; };
       const rest = await zoomBar();

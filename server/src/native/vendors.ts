@@ -59,6 +59,7 @@ export const NATIVE_APPS: NativeApp[] = [
     description: "Search your Drive, read documents as text (Google Docs, Sheets and Slides exported), upload files from a bot's library (with your approval).",
     scopes: [`${G}drive.readonly`, `${G}drive.file`, "openid", "email"], capabilities: ["drive"], triggers: [],
   },
+  {id:"gsheets",vendor:"google",name:"Google Sheets",category:"Files",description:"Read spreadsheet cell ranges.",scopes:[G+"spreadsheets.readonly","openid","email"],capabilities:["sheets"],triggers:[]},
   {
     // L166 (native/searchconsole.ts): webmasters.readonly covers sites, search analytics, sitemaps and URL inspection
     // (https://developers.google.com/webmaster-tools/v1/how-tos/authorizing). PageSpeed needs no scope; IndexNow is not Google.
@@ -84,12 +85,34 @@ export const NATIVE_APPS: NativeApp[] = [
   },
 ];
 
-export const appOf = (id: string): NativeApp | undefined => NATIVE_APPS.find((a) => a.id === id);
+export const appOf = (id: string): NativeApp | undefined => {
+ const a=NATIVE_APPS.find(x=>x.id===id);
+ return a?.id==="gsheets"&&process.env.WORKFLOW_NATIVE_WRITE_ENABLED==="1"&&process.env.WORKFLOW_SHEETS_APPEND_ENABLED==="1"?{...a,scopes:[G+"spreadsheets","openid","email"],description:"Read spreadsheet ranges and append literal rows with exact workflow approval."}:a;
+};
+
+/** The operator enables a specific registration only after its provider review and receipt.
+ * No global secret, app token, or credentials from the user may enable managed mode.
+ * Slack bot installations belong to a workspace, not a person; managed Slack stays unavailable
+ * until installation tenancy/consent is implemented. Search Console remains BYO.
+ */
+export function managedClient(app: NativeAppId) {
+  if (!["gmail", "gcalendar", "gdrive", "outlook"].includes(app)) return null;
+  const prefix = "NATIVE_MANAGED_" + app.toUpperCase();
+  const clientId = process.env[prefix + "_CLIENT_ID"]?.trim();
+  const secret = process.env[prefix + "_CLIENT_SECRET"]?.trim();
+  if (process.env[prefix + "_QUALIFIED"] !== "1" || !clientId || !secret || !/^https:\/\//.test(config.publicUrl)) return null;
+  // Google revocation can remove grants across OAuth clients in the same project.
+  // Distinct client IDs are a minimum check; the operator must also use distinct projects.
+  if (app !== "outlook" && ["gmail", "gcalendar", "gdrive"].some(other => other !== app &&
+    process.env["NATIVE_MANAGED_" + other.toUpperCase() + "_CLIENT_ID"]?.trim() === clientId)) return null;
+  return { clientId, secret, tenant: "common", appToken: null };
+}
+
 export const VENDORS: NativeVendor[] = ["google", "microsoft", "slack"];
 export const VENDOR_NAMES: Record<NativeVendor, string> = { google: "Google", microsoft: "Microsoft", slack: "Slack" };
 
 export const appsFor = (locale: Locale): NativeApp[] =>
-  NATIVE_APPS.map((a) => ({ ...a, category: localize(locale, a.category, VENDOR_FR), description: localize(locale, a.description, VENDOR_FR) }));
+  NATIVE_APPS.map((x) => appOf(x.id)!).map((a) => ({ ...a, managed: !!managedClient(a.id), category: localize(locale, a.category, VENDOR_FR), description: localize(locale, a.description, VENDOR_FR) }));
 
 /**
  * How to create each vendor's OAuth client, step by step. Wording follows the vendors' own pages (linked in `docs`).
@@ -100,7 +123,7 @@ const STEPS: Record<NativeVendor, { en: string[] }> = {
     en: [
       "Open the Google Cloud console (console.cloud.google.com) and create a project, or pick an existing one.",
       "Menu → APIs & Services → Library: enable the Gmail API, the Google Calendar API, the Google Drive API and/or the Google Search Console API — only those you will connect.",
-      "Menu → Google Auth platform → Branding: enter an app name (e.g. Sklubot) and your support email. Then Audience: choose External (or Internal on Google Workspace) and, under Test users, click Add users and add every Google address you will connect.",
+      "Menu → Google Auth platform → Branding: enter an app name (e.g. Ollobu) and your support email. Then Audience: choose External (or Internal on Google Workspace) and, under Test users, click Add users and add every Google address you will connect.",
       "Google Auth platform → Data Access → Add or Remove Scopes: add the scopes listed below, then Save.",
       "Google Auth platform → Clients → Create Client → Application type: Web application. Under Authorized redirect URIs, add exactly the address below, then click Create.",
       "Copy the client ID and the client secret shown for this client into the fields below.",
@@ -109,7 +132,7 @@ const STEPS: Record<NativeVendor, { en: string[] }> = {
   microsoft: {
     en: [
       "Sign in to the Microsoft Entra admin center (entra.microsoft.com) with an account that may register applications.",
-      "Entra ID → App registrations → New registration. Give it a name (e.g. Sklubot). Supported account types: “Any Entra ID Tenant + Personal Microsoft accounts” to connect both Outlook.com and work accounts (or “Single tenant only” for your organisation: then enter its tenant ID in the Directory field below). Click Register.",
+      "Entra ID → App registrations → New registration. Give it a name (e.g. Ollobu). Supported account types: “Any Entra ID Tenant + Personal Microsoft accounts” to connect both Outlook.com and work accounts (or “Single tenant only” for your organisation: then enter its tenant ID in the Directory field below). Click Register.",
       "Manage → Authentication → Add Redirect URI → Web: paste exactly the address below, then Configure.",
       "Manage → Certificates & secrets → New client secret. Copy its Value right away (it is shown only once).",
       "Manage → API permissions → Add a permission → Microsoft Graph → Delegated permissions: add the permissions listed below.",
@@ -118,7 +141,7 @@ const STEPS: Record<NativeVendor, { en: string[] }> = {
   },
   slack: {
     en: [
-      "Open api.slack.com/apps → Create New App → From scratch. Name it (e.g. Sklubot) and pick your workspace.",
+      "Open api.slack.com/apps → Create New App → From scratch. Name it (e.g. Ollobu) and pick your workspace.",
       "OAuth & Permissions → Redirect URLs: add exactly the address below (Slack requires https) and click Save URLs.",
       "OAuth & Permissions → Scopes → Bot Token Scopes: add the scopes listed below.",
       "For instant triggers without a public address (optional): Socket Mode → Enable Socket Mode; Basic Information → App-Level Tokens → Generate Token and Scopes with the connections:write scope, and paste the xapp-… token below. Then Event Subscriptions → Subscribe to bot events: message.channels, message.groups, message.im and app_mention. Without it, triggers check Slack every few minutes.",
@@ -155,17 +178,17 @@ const DOCS: Record<NativeVendor, { label: string; url: string }[]> = {
 const VENDOR_FR: Record<string, string> = {
   "Open the Google Cloud console (console.cloud.google.com) and create a project, or pick an existing one.": "Ouvre la console Google Cloud (console.cloud.google.com) et crée un projet, ou choisis-en un existant.",
   "Menu → APIs & Services → Library: enable the Gmail API, the Google Calendar API, the Google Drive API and/or the Google Search Console API — only those you will connect.": "Menu → APIs & Services → Library : active Gmail API, Google Calendar API, Google Drive API et/ou Google Search Console API — seulement celles que tu vas connecter.",
-  "Menu → Google Auth platform → Branding: enter an app name (e.g. Sklubot) and your support email. Then Audience: choose External (or Internal on Google Workspace) and, under Test users, click Add users and add every Google address you will connect.": "Menu → Google Auth platform → Branding : indique un nom d'app (par ex. Sklubot) et ton e-mail d'assistance. Puis Audience : choisis External (ou Internal sur Google Workspace) et, sous Test users, clique sur Add users et ajoute chaque adresse Google que tu vas connecter.",
+  "Menu → Google Auth platform → Branding: enter an app name (e.g. Ollobu) and your support email. Then Audience: choose External (or Internal on Google Workspace) and, under Test users, click Add users and add every Google address you will connect.": "Menu → Google Auth platform → Branding : indique un nom d'app (par ex. Ollobu) et ton e-mail d'assistance. Puis Audience : choisis External (ou Internal sur Google Workspace) et, sous Test users, clique sur Add users et ajoute chaque adresse Google que tu vas connecter.",
   "Google Auth platform → Data Access → Add or Remove Scopes: add the scopes listed below, then Save.": "Google Auth platform → Data Access → Add or Remove Scopes : ajoute les autorisations (scopes) listées ci-dessous, puis Save.",
   "Google Auth platform → Clients → Create Client → Application type: Web application. Under Authorized redirect URIs, add exactly the address below, then click Create.": "Google Auth platform → Clients → Create Client → Application type : Web application. Sous Authorized redirect URIs, ajoute exactement l'adresse ci-dessous, puis clique sur Create.",
   "Copy the client ID and the client secret shown for this client into the fields below.": "Copie l'identifiant client (client ID) et le secret client (client secret) de ce client dans les champs ci-dessous.",
   "Sign in to the Microsoft Entra admin center (entra.microsoft.com) with an account that may register applications.": "Connecte-toi au centre d'administration Microsoft Entra (entra.microsoft.com) avec un compte autorisé à inscrire des applications.",
-  "Entra ID → App registrations → New registration. Give it a name (e.g. Sklubot). Supported account types: “Any Entra ID Tenant + Personal Microsoft accounts” to connect both Outlook.com and work accounts (or “Single tenant only” for your organisation: then enter its tenant ID in the Directory field below). Click Register.": "Entra ID → App registrations → New registration. Donne-lui un nom (par ex. Sklubot). Supported account types : « Any Entra ID Tenant + Personal Microsoft accounts » pour connecter Outlook.com et des comptes professionnels (ou « Single tenant only » pour ton organisation : indique alors son ID de locataire dans le champ Annuaire ci-dessous). Clique sur Register.",
+  "Entra ID → App registrations → New registration. Give it a name (e.g. Ollobu). Supported account types: “Any Entra ID Tenant + Personal Microsoft accounts” to connect both Outlook.com and work accounts (or “Single tenant only” for your organisation: then enter its tenant ID in the Directory field below). Click Register.": "Entra ID → App registrations → New registration. Donne-lui un nom (par ex. Ollobu). Supported account types : « Any Entra ID Tenant + Personal Microsoft accounts » pour connecter Outlook.com et des comptes professionnels (ou « Single tenant only » pour ton organisation : indique alors son ID de locataire dans le champ Annuaire ci-dessous). Clique sur Register.",
   "Manage → Authentication → Add Redirect URI → Web: paste exactly the address below, then Configure.": "Manage → Authentication → Add Redirect URI → Web : colle exactement l'adresse ci-dessous, puis Configure.",
   "Manage → Certificates & secrets → New client secret. Copy its Value right away (it is shown only once).": "Manage → Certificates & secrets → New client secret. Copie tout de suite sa Value (elle n'est affichée qu'une fois).",
   "Manage → API permissions → Add a permission → Microsoft Graph → Delegated permissions: add the permissions listed below.": "Manage → API permissions → Add a permission → Microsoft Graph → Delegated permissions : ajoute les autorisations listées ci-dessous.",
   "Copy the Application (client) ID from the Overview page and the secret value into the fields below.": "Copie l'Application (client) ID depuis la page Overview et la valeur du secret dans les champs ci-dessous.",
-  "Open api.slack.com/apps → Create New App → From scratch. Name it (e.g. Sklubot) and pick your workspace.": "Ouvre api.slack.com/apps → Create New App → From scratch. Donne-lui un nom (par ex. Sklubot) et choisis ton espace de travail.",
+  "Open api.slack.com/apps → Create New App → From scratch. Name it (e.g. Ollobu) and pick your workspace.": "Ouvre api.slack.com/apps → Create New App → From scratch. Donne-lui un nom (par ex. Ollobu) et choisis ton espace de travail.",
   "OAuth & Permissions → Redirect URLs: add exactly the address below (Slack requires https) and click Save URLs.": "OAuth & Permissions → Redirect URLs : ajoute exactement l'adresse ci-dessous (Slack exige https) et clique sur Save URLs.",
   "OAuth & Permissions → Scopes → Bot Token Scopes: add the scopes listed below.": "OAuth & Permissions → Scopes → Bot Token Scopes : ajoute les autorisations listées ci-dessous.",
   "For instant triggers without a public address (optional): Socket Mode → Enable Socket Mode; Basic Information → App-Level Tokens → Generate Token and Scopes with the connections:write scope, and paste the xapp-… token below. Then Event Subscriptions → Subscribe to bot events: message.channels, message.groups, message.im and app_mention. Without it, triggers check Slack every few minutes.": "Pour des déclencheurs instantanés sans adresse publique (facultatif) : Socket Mode → Enable Socket Mode ; Basic Information → App-Level Tokens → Generate Token and Scopes avec l'autorisation connections:write, puis colle le jeton xapp-… ci-dessous. Ensuite Event Subscriptions → Subscribe to bot events : message.channels, message.groups, message.im et app_mention. Sans cela, les déclencheurs vérifient Slack toutes les quelques minutes.",
@@ -175,6 +198,8 @@ const VENDOR_FR: Record<string, string> = {
   "Search and read mail, write drafts, send (with your approval), label and archive. Triggers: new email matching a search.": "Chercher et lire les e-mails, écrire des brouillons, envoyer (avec ton accord), étiqueter et archiver. Déclencheur : nouvel e-mail correspondant à une recherche.",
   "See your agenda and free/busy times; create, move or cancel events (with your approval). Triggers: an event starting soon.": "Voir ton agenda et tes disponibilités ; créer, déplacer ou annuler des événements (avec ton accord). Déclencheur : un événement qui commence bientôt.",
   "Files": "Fichiers",
+  "Read spreadsheet cell ranges.": "Lire les plages de cellules.",
+  "Read spreadsheet ranges and append literal rows with exact workflow approval.": "Lire les plages et ajouter des lignes de texte avec validation exacte du workflow.",
   "Search your Drive, read documents as text (Google Docs, Sheets and Slides exported), upload files from a bot's library (with your approval).": "Chercher dans ton Drive, lire les documents en texte (Docs, Sheets et Slides exportés), envoyer des fichiers depuis la bibliothèque d'un bot (avec ton accord).",
   "Analytics & SEO": "Analytique & SEO",
   "Your real Google Search data: clicks, impressions, positions by query and page, sitemaps, why a page is not indexed. Also PageSpeed for any page, and IndexNow to tell search engines a page changed (with your approval).": "Tes vraies données de recherche Google : clics, impressions, positions par requête et par page, plans de site, pourquoi une page n'est pas indexée. Aussi PageSpeed pour n'importe quelle page, et IndexNow pour signaler aux moteurs qu'une page a changé (avec ton accord).",

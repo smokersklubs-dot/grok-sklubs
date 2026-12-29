@@ -15,7 +15,7 @@ export function ReportExport({ report, fr }: { report: ExportableReport; fr: boo
  * Keep the file in the user's browser instead of storing a copy on a shared desktop. */
 export function ChatReportExport({ text }: { text: string }) {
   const title = maskSecrets(text.split("\n", 1)[0].slice(0, 100), t => findSecrets(t));
-  return <ExportActions title={title} filename={() => exportFileName("Sklubot", Date.now(), "md")}
+  return <ExportActions title={title} filename={() => exportFileName("Ollobu", Date.now(), "md")}
     markdown={() => "# " + maskSecrets(text, t => findSecrets(t)) + "\n"} />;
 }
 

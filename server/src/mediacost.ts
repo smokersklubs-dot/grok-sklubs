@@ -90,7 +90,7 @@ export function costNote(cost: MediaCost, unit: "video" | "picture"): string {
 /**
  * The line added when a paid call failed and its reservation was released (adapted from Open Generative AI's
  * appendGenerationRefundNotice, packages/studio/src/utils/generationLifecycle.js, MIT, Copyright (c) 2026 Open
- * Generative AI Contributors; modified for Sklubot: our reservation instead of MuAPI credits, a provider's own refund
+ * Generative AI Contributors; modified for Ollobu: our reservation instead of MuAPI credits, a provider's own refund
  * kept when it reports one).
  */
 export function refundNotice(message: string, f: { reservedUsd: number; providerRefund?: { refunded?: boolean; amount?: number; unit?: string } | null }): string {

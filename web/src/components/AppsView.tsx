@@ -9,9 +9,12 @@ import { useServerData } from "../lib/useServerData";
 import { openApp, useWorkRoute } from "../lib/workRoute";
 import { countStates, sortCapabilities, type Capability, type CapabilityState } from "../../../server/src/clientshared/capabilities";
 import { OPTION_ROWS } from "../../../server/src/clientshared/optionscatalog";
-import type { AppCatalogEntry, AppEntry } from "../../../server/src/apptypes";
+import type { AppCatalogEntry, AppEntry, MarketplaceEntry } from "../../../server/src/apptypes";
 import { capabilityReason, CapabilityRow, CapabilityStateChip, runCapabilityAction, actionLabel } from "./Capability";
 import { AppPage } from "./AppPage";
+import { ActivepiecesCatalog } from "./ActivepiecesCatalog";
+import { ComposioCatalog } from "./ComposioCatalog";
+import { McpDiscovery } from "./McpDiscovery";
 import { AppsTemplates } from "./AppsTemplates";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
@@ -30,10 +33,11 @@ import "./AppsKnowledge.css";
  */
 export function AppsView() {
   const app = useWorkRoute((w) => w.app);
-  return app ? <AppPage key={app} id={app} /> : <AppsCatalogue />;
+  const [section,setSection]=useState<"shop"|"mine">("shop");
+  return app ? <AppPage key={app} id={app} /> : <AppsCatalogue section={section} onSection={setSection} />;
 }
 
-function AppsCatalogue() {
+function AppsCatalogue({section,onSection}:{section:"shop"|"mine";onSection:(s:"shop"|"mine")=>void}) {
   const t = useT();
   const caps = useCapabilities();
   const online = useStore((s) => s.online);
@@ -62,8 +66,17 @@ function AppsCatalogue() {
       } />
       <div className="dest-body">
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
+        <nav className="apps-market-tabs" aria-label={t("dest.apps")}>
+          <button type="button" className={section==="shop"?"is-active":""} aria-pressed={section==="shop"} onClick={()=>onSection("shop")}>{t("apps.market.shop")}{apps.data?.marketplace&&<span>{apps.data.marketplace.length}</span>}</button>
+          <button type="button" className={section==="mine"?"is-active":""} aria-pressed={section==="mine"} onClick={()=>onSection("mine")}>{t("apps.market.mine")}{known&&<span>{list.length}</span>}</button>
+        </nav>
+        {section==="shop" ? (
+          apps.data?.marketplace ? <><McpDiscovery online={known}/><ComposioCatalog online={known} connectAvailable={apps.data.marketplace.some(c=>c.id==="composio-connect")}/><ActivepiecesCatalog online={known}/><MarketplaceSection entries={apps.data.marketplace} connections={list} known={known} reload={reload}/></>
+            : !apps.data&&!apps.error ? <Loading label={t("apps.loading")}/>
+            : <div className="home-error"><ErrorNote>{apps.error??t("cap.reason.loadFailed")}</ErrorNote><button type="button" className="btn btn-small" onClick={reload}>{t("cap.action.retry")}</button></div>
+        ) : <>
         <div className="xf-stats" role="list">
-          <div role="listitem"><XStat compact index={0} icon="plug" tone="violet" label={t("apps.connected")} value={known ? list.length : null} /></div>
+          <div role="listitem"><XStat compact index={0} icon="plug" tone="violet" label={t("apps.connected")} value={known ? list.filter(a=>a.capability.state==="available").length : null} /></div>
           <div role="listitem"><XStat compact index={1} icon="layers" tone="sun" label={t("xf.apps.agentsAllowed")} value={known ? allowed.size : null} total={listed.size} onClick={() => openModal({ kind: "connectors" })} /></div>
           <div role="listitem"><XStat compact index={2} icon="bolt" tone="violet" label={t("ownerUI.channels")} value={known ? channels : null}
             pill={known && channels > 0 ? <XPill tone="mint" icon="check">{t("xf.pill.operational")}</XPill> : undefined} /></div>
@@ -71,7 +84,7 @@ function AppsCatalogue() {
             pill={capsKnown && ok(services) > 0 ? <XPill tone="violet" icon="check">{t("cap.state.available")}</XPill> : undefined} /></div>
         </div>
 
-        <XCard id="apps-connected" icon="plug" title={t("apps.connected")} count={list.length} index={4} className="is-quiet">
+        <XCard id="apps-connected" icon="plug" title={t("apps.market.mine")} count={list.length} index={4} className="is-quiet">
           {apps.error && !apps.data ? <div className="home-error"><ErrorNote>{apps.error}</ErrorNote><button type="button" className="btn btn-small" onClick={apps.reload}>{t("cap.action.retry")}</button></div>
             : !apps.data ? <Loading label={t("apps.loading")} />
             : list.length ? <ul className="app-grid xf-app-grid">{list.map((a, i) => <AppCard key={a.id} app={a} index={i} />)}</ul>
@@ -88,13 +101,54 @@ function AppsCatalogue() {
         </div>
 
         <div className="xf-grid-2">
-          {apps.data && apps.data.catalog.length > 0 ? <CatalogSection entries={apps.data.catalog} reload={reload} /> : <span />}
+          {apps.data && apps.data.catalog.some(c=>c.kind==="channel"||c.kind==="telephony") ? <CatalogSection entries={apps.data.catalog.filter(c=>c.kind==="channel"||c.kind==="telephony")} reload={reload} /> : <span />}
           <AppsTemplates />
           {caps.ready && <OptionsSection options={caps.options} failed={caps.failed} reload={caps.reload} />}
         </div>
+        </>}
       </div>
     </XPage>
   );
+}
+
+/** One storefront, backed by the authoritative connector catalogue; no other install or sign-in logic here. */
+function MarketplaceSection({entries,connections,known,reload}:{entries:MarketplaceEntry[];connections:AppEntry[];known:boolean;reload:()=>void}){
+  const t=useT(),[q,setQ]=useState(""),[category,setCategory]=useState("");
+  const categories=[...new Set(entries.map(c=>c.category))].sort((a,b)=>a.localeCompare(b));
+  const shown=filterCatalog(entries,q,"").filter(c=>!category||c.category===category) as MarketplaceEntry[];
+  const byId=new Map(connections.map(c=>[c.id,c]));
+  return <section className="apps-market" aria-labelledby="apps-market-title">
+    <div className="apps-market-head"><h2 id="apps-market-title">{t("apps.market.shop")}</h2><p className="muted">{t("apps.market.lead")}</p></div>
+    {!known&&<div className="home-error" role="status"><ErrorNote>{t("cap.reason.loadFailed")}</ErrorNote><button type="button" className="btn btn-small" onClick={reload}>{t("cap.action.retry")}</button></div>}
+    <div className="app-search apps-market-search">
+      <input className="input" type="search" value={q} maxLength={80} aria-label={t("apps.search")} placeholder={t("apps.search")} onChange={e=>setQ(e.target.value)}/>
+      <ul className="app-chips" aria-label={t("apps.filterBy")}>
+        <li><button type="button" className={"owner-filter "+(!category?"is-active":"")} aria-pressed={!category} onClick={()=>setCategory("")}>{t("ownerUI.all")} <strong>{entries.length}</strong></button></li>
+        {categories.map(cat=><li key={cat}><button type="button" className={"owner-filter "+(category===cat?"is-active":"")} aria-pressed={category===cat} onClick={()=>setCategory(category===cat?"":cat)}>{cat} <strong>{entries.filter(c=>c.category===cat).length}</strong></button></li>)}
+      </ul>
+      <p className="app-search-count" role="status">{shown.length?t("apps.shown",{n:shown.length}):t("apps.noMatch",{q:q.trim()||category})}</p>
+    </div>
+    <ul className="app-grid apps-market-grid">
+      {shown.map(c=>{
+        const linked=c.connectionIds.map(id=>byId.get(id)).filter((a):a is AppEntry=>!!a);
+        const state=known?c.capability.state:"temporarily_unavailable";
+        const ready=linked.filter(a=>a.capability.state==="available");
+        return <li key={c.id} data-catalog-id={c.id} className={`app-card apps-market-card is-${state}`}>
+          <div className="app-card-head"><span className="app-card-icon app-badge" aria-hidden="true" style={{background:badgeColor(c.id)}}>{badgeLetters(c.name)}</span><div className="app-card-id"><h3 className="app-card-name">{c.name}</h3><span className="muted small">{c.category}</span></div></div>
+          <CapabilityStateChip state={state}/>
+          <p className="app-card-why">{c.description}</p>
+          <p className="muted small">{t(`apps.market.method.${c.method}`)}</p>
+          {linked.length>0&&<div className="apps-market-connections">
+            <span className="muted small">{t("apps.market.accounts",{n:known?ready.length:"—",total:linked.length})}</span>
+            {linked.map(a=><div key={a.id} className="apps-market-account"><button type="button" className="btn btn-small xf-btn-soft" onClick={()=>openApp(a.id)} aria-label={`${t("apps.open")} — ${a.name}`}>{a.name}<CapabilityStateChip state={known?a.capability.state:"temporarily_unavailable"}/></button>
+              <span className="muted small">{t("ownerUI.authorized")}: {known?agentsUsing(a).n:"—"}/{a.agents.length}</span></div>)}
+          </div>}
+          <button type="button" className="btn btn-small btn-primary" disabled={!known||!c.capability.action} aria-label={`${linked.length?t("apps.manageApp"):t("apps.market.configure")} — ${c.name}`}
+            onClick={()=>{if(known&&c.capability.action)runCapabilityAction(c.capability.action,reload);}}>{linked.length?t("apps.manageApp"):t("apps.market.configure")}</button>
+        </li>;
+      })}
+    </ul>
+  </section>;
 }
 
 /** A connected app: its icon, name, state, account; how many agents may use it, with their companions; « Ouvrir ». */
@@ -205,7 +259,7 @@ function OptionsSection({ options, failed, reload }: { options: Capability[]; fa
           <li key={c.id} className="option-row">
             <span className={`xf-opt-dot is-${c.state}`} aria-hidden="true"><Icon name={c.state === "available" ? "check" : c.state === "not_delivered" ? "clock" : c.state === "needs_setup" ? "alert" : "close"} size={14} /></span>
             <span className="option-name">{t(`opt.${c.id.slice(4)}` as Key)}{c.reason === "optPartial" && <span className="muted"> · {t("apps.partial")}</span>}</span>
-            <span className="option-meta"><CapabilityStateChip state={c.state} /><span className="muted">{c.id.slice(4)}</span></span>
+            <span className="option-meta"><CapabilityStateChip state={c.state} /></span>
             {c.action && <button type="button" className="btn btn-small btn-ghost" onClick={() => runCapabilityAction(c.action!, () => undefined)}>{actionLabel(c, t)}</button>}
           </li>
         ))}

@@ -108,7 +108,7 @@ export function feedEvents(userId: string, from = Date.now()): FeedEvent[] {
 }
 
 export function feedIcs(userId: string, from = Date.now()): string {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sklubot//Routines//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Sklubot — routines", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sklubot//Routines//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Ollobu — routines", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
   for (const e of feedEvents(userId, from)) {
     lines.push("BEGIN:VEVENT", `UID:${e.uid}`, `DTSTAMP:${stamp(from)}`, `DTSTART:${stamp(e.start)}`, "DURATION:PT15M", `SUMMARY:${icsText(e.summary)}`, `DESCRIPTION:${icsText(e.description)}`, "TRANSP:TRANSPARENT", "END:VEVENT");
   }

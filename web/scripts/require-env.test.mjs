@@ -49,11 +49,13 @@ test("browserWhy: an executable that exists means the tests run (false, no skip)
 });
 
 test("mustRun: a skip stays a skip locally and becomes a failure when the environment promises the thing", () => {
-  assert.equal(mustRun("SKLUBOT_REQUIRE_BROWSER", false), false);
-  assert.equal(mustRun("SKLUBOT_REQUIRE_BROWSER", "Chromium is not installed"), "Chromium is not installed");
   const before = process.env.SKLUBOT_REQUIRE_BROWSER;
-  process.env.SKLUBOT_REQUIRE_BROWSER = "1";
   try {
+    // Exercise both branches regardless of the parent CI job's strict environment.
+    delete process.env.SKLUBOT_REQUIRE_BROWSER;
+    assert.equal(mustRun("SKLUBOT_REQUIRE_BROWSER", false), false);
+    assert.equal(mustRun("SKLUBOT_REQUIRE_BROWSER", "Chromium is not installed"), "Chromium is not installed");
+    process.env.SKLUBOT_REQUIRE_BROWSER = "1";
     assert.throws(() => mustRun("SKLUBOT_REQUIRE_BROWSER", "Chromium is not installed"), /must run here/);
     assert.equal(mustRun("SKLUBOT_REQUIRE_BROWSER", false), false, "nothing missing, nothing to force");
   } finally {

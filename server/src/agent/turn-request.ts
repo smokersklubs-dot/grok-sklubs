@@ -23,7 +23,7 @@ type WorkTrigger =
    * `resumeOf`: "steps" when it picks up work stopped at the step limit (a routine does that once, by itself); "spend"
    * when the user chose to continue at a spend checkpoint. `spendScope`: the piece of work it goes on billing to.
    */
-  | { kind: "system"; text: string; scheduledTask?: string; missionRoutine?: string; missionReport?: {board:string;batch:string;generation:number}; depth?: number; tainted?: boolean; thread?: number; resumeOf?: "steps" | "spend"; spendScope?: string; /** The origin of the work it continues (see Turn.origin). */ origin?: string;
+  | { kind: "system"; text: string; scheduledTask?: string; missionRoutine?: string; missionReport?: {board:string;batch:string;generation:number}; depth?: number; tainted?: boolean; thread?: number; resumeOf?: "steps" | "spend"; spendScope?: string; approvalResumeId?: string; /** The origin of the work it continues (see Turn.origin). */ origin?: string;
       /** An independent end-check relaunch, fenced to the original conversation and review lease. */ endReview?: { lease: number; generation: number; anchor: number };
       /** Goal mode: a round of that goal (goals.ts); skipped if the goal was paused or stopped meanwhile. */ goalRound?: string;
       /** The background jobs this message reports the end of (jobs.ts); sent again later if the bot waits on the user. */ jobIds?: string[];
@@ -49,7 +49,7 @@ const notes = {
 /** `language`: a routine's report language (routineframe.ts reportLanguageFor), put at the end of its opening. */
 export function triggerMessage(trigger: Exclude<Trigger, { kind: "resume" }>, language?: string): string {
   const result = trigger.kind === "user" ? checkedCalculation(trigger.text) : undefined;
-  const request = originalRequest(trigger, language) + (result ? `\n[Sklubot calculator · exact result = ${result}]` : "");
+  const request = originalRequest(trigger, language) + (result ? `\n[Ollobu calculator · exact result = ${result}]` : "");
   if (!trigger.continuation) return request;
   return `[Continuation: ${notes[trigger.continuation]} ${restartAdvice}]\n[Original request for context]\n${request}`;
 }

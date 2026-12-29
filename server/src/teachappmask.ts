@@ -32,31 +32,69 @@ const LABEL = /^(?:pass(?:word|wd|phrase)?|pwd|mdp|motdepasse|passe|token|secret
 
 /** One visible window as wmctrl lists it. */
 export interface AppWindow { x: number; y: number; w: number; h: number; title: string }
+const MAX_WINDOWS = 12, MAX_WINDOW_ROWS = 128, MAX_BOXES = 200, MAX_OCR_WORDS = 10_000;
+const MAX_WINDOW_BYTES = 64 * 1024, MAX_OCR_BYTES = 1024 * 1024;
+const invalidInspection = () => new Error("Uninspectable screen");
+const safeInteger = (v: string) => /^-?\d+$/.test(v) && Number.isSafeInteger(Number(v));
+/** Docker's ordinary stdout buffer can drop early chunks when full. A bounded sink never returns a partial list. */
+async function inspectionOutput(run: typeof docker, args: string[], timeoutMs: number, maxBytes: number): Promise<string> {
+  const chunks: Buffer[] = []; let size = 0;
+  const r = await run(args, { timeoutMs, maxBytes, output: async (chunk) => {
+    size += chunk.length;
+    if (size > maxBytes) throw invalidInspection();
+    chunks.push(chunk);
+  }});
+  if (r.code !== 0 || r.timedOut) throw invalidInspection();
+  // Direct-buffer runners used in tests return stdout rather than streaming to the sink.
+  const raw = chunks.length ? Buffer.concat(chunks) : r.stdout;
+  if (raw.length > maxBytes) throw invalidInspection();
+  return new TextDecoder("utf-8", { fatal: true }).decode(raw);
+}
 
 /** `wmctrl -lG` output → windows (sticky panels of desktop -1 and empty ones dropped). */
 export function parseWindows(text: string): AppWindow[] {
-  const out: AppWindow[] = [];
+  if (Buffer.byteLength(text) > MAX_WINDOW_BYTES) throw invalidInspection();
+  const out: AppWindow[] = []; let count = 0;
   for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    if (++count > MAX_WINDOW_ROWS) throw invalidInspection();
     const m = /^0x[0-9a-f]+\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+\S+\s?(.*)$/i.exec(line.trim());
-    if (!m || m[1] === "-1") continue;
+    if (!m || !m.slice(1, 6).every(safeInteger) || Number(m[1]) < -1) throw invalidInspection();
+    if (m[1] === "-1") continue;
     // Under openbox, wmctrl's y can be below the window's real top by up to its title bar's height (and x a little):
     // the box grows by that much upward and leftward, so nothing at the top of the window is left out.
-    const x = Number(m[2]), y = Number(m[3]);
-    const w = { x: Math.max(0, x - 8), y: Math.max(0, y - 48), w: Number(m[4]) + Math.min(8, x), h: Number(m[5]) + Math.min(48, y), title: m[6].trim() };
-    if (w.w > 4 && w.h > 4) out.push(w);
+    const x = Number(m[2]), y = Number(m[3]), width = Number(m[4]), height = Number(m[5]);
+    if (!Number.isSafeInteger(x + width) || !Number.isSafeInteger(y + height)) throw invalidInspection();
+    // Clip only to the actual desktop: partial off-screen windows keep their complete visible portion.
+    const x0 = Math.max(0, x - 8), y0 = Math.max(0, y - 48);
+    const x1 = Math.min(screenWidth(), x + width), y1 = Math.min(screenHeight(), y + height);
+    if (width > 0 && height > 0 && x1 > x0 && y1 > y0) {
+      if (out.length >= MAX_WINDOWS) throw invalidInspection();
+      out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, title: m[6].trim() });
+    }
   }
-  return out.slice(0, 12);
+  return out;
 }
 
 /** The browser's own window: its page is masked by teachmask.ts. */
 export const isBrowserWindow = (w: AppWindow) => /chrom/i.test(w.title);
 
 /** Tesseract TSV of a window → boxes (screen pixels) of the words to hide. */
-export function secretWordBoxes(tsv: string, ox: number, oy: number): Box[] {
+export function secretWordBoxes(tsv: string, ox: number, oy: number, bounds?: Pick<AppWindow, "w" | "h">): Box[] {
+  if (Buffer.byteLength(tsv) > MAX_OCR_BYTES) throw invalidInspection();
+  const [header, ...rows] = tsv.split("\n");
+  if (header?.trim() !== "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext") throw invalidInspection();
   const words: { line: string; left: number; top: number; width: number; height: number; text: string }[] = [];
-  for (const row of tsv.split("\n").slice(1)) {
-    const c = row.split("\t");
-    if (c.length < 12 || c[0] !== "5" || !c[11]?.trim()) continue;
+  for (const row of rows) {
+    if (!row.trim()) continue;
+    const c = row.replace(/\r$/, "").split("\t");
+    if (c.length < 12 || !/^[1-5]$/.test(c[0])) throw invalidInspection();
+    if (c[0] !== "5") continue;
+    if (!c.slice(1, 10).every(safeInteger) || c.slice(1, 10).some(v => Number(v) < 0)) throw invalidInspection();
+    if (!c[11]?.trim()) continue;
+    if (!Number(c[8]) || !Number(c[9]) || words.length >= MAX_OCR_WORDS) throw invalidInspection();
+    const right = Number(c[6]) + Number(c[8]), bottom = Number(c[7]) + Number(c[9]);
+    if (!Number.isSafeInteger(right) || !Number.isSafeInteger(bottom) || (bounds && (right > bounds.w || bottom > bounds.h))) throw invalidInspection();
     words.push({ line: `${c[1]}.${c[2]}.${c[3]}.${c[4]}`, left: Number(c[6]), top: Number(c[7]), width: Number(c[8]), height: Number(c[9]), text: c[11].trim() });
   }
   // Tesseract can split one key into "sk-" + "fake-for-tests-0000000", or split off its last digits.
@@ -83,7 +121,10 @@ export function secretWordBoxes(tsv: string, ox: number, oy: number): Box[] {
     }
   }
   const out: Box[] = [];
-  const add = (w: (typeof words)[number]) => out.push([w.left + ox - 3, w.top + oy - 3, w.width + 6, w.height + 6]);
+  const add = (w: (typeof words)[number]) => {
+    if (out.length >= MAX_BOXES) throw invalidInspection();
+    out.push([w.left + ox - 3, w.top + oy - 3, w.width + 6, w.height + 6]);
+  };
   let hideLine = "";
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
@@ -99,7 +140,7 @@ export function secretWordBoxes(tsv: string, ox: number, oy: number): Box[] {
     else if (/^[^=:]{2,24}[=:].+/.test(bare) && LABEL.test(bare.replace(/[=:].*$/, ""))) add(w);
     else if (/^[:=]$/.test(bare) && LABEL.test(words[i - 1]?.text.replace(/[:=]$/, "") ?? "") && words[i - 1]?.line === w.line) hideLine = w.line;
   }
-  return out.slice(0, 200);
+  return out;
 }
 
 /** Boxes in screen pixels → in a picture `factor` times the screen's size. */
@@ -111,24 +152,30 @@ export const screenWidth = () => Number(config.desktopResolution.split("x")[0]) 
 export const screenHeight = () => Number(config.desktopResolution.split("x")[1]) || 800;
 
 /** The boxes to hide in the windows of apps on the bot's Linux screen (screen pixels); all of it when they cannot be listed. Never throws. */
-export async function appSecretBoxes(botId: string, run: typeof docker = docker): Promise<Box[]> {
+export async function appSecretBoxes(botId: string, run: typeof docker = docker, browserInspected = true): Promise<Box[]> {
   const name = containerName(botId);
+  const screen: Box[] = [[0, 0, screenWidth(), screenHeight()]];
   let windows: AppWindow[];
   try {
-    const r = await run(["exec", name, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>/dev/null"], { timeoutMs: 6000 });
-    if (r.code !== 0) throw new Error("no window list");
-    windows = parseWindows(r.stdout.toString("utf8")).filter((w) => !isBrowserWindow(w));
-  } catch { return [[0, 0, screenWidth(), screenHeight()]]; }
+    windows = parseWindows(await inspectionOutput(run, ["exec", name, "sh", "-c", "DISPLAY=:1 wmctrl -lG 2>/dev/null"], 6000, MAX_WINDOW_BYTES));
+  } catch { return screen; }
   const out: Box[] = [];
+  const browserCount = windows.filter(isBrowserWindow).length;
   for (const w of windows) {
     const whole: Box = [w.x, w.y, w.w, w.h];
-    if (SECRET_WINDOW.test(w.title)) { out.push(whole); continue; }
-    try {
-      const crop = `${w.w}x${w.h}+${w.x}+${w.y}`;
-      const r = await run(["exec", name, "sh", "-c", `command -v tesseract >/dev/null || exit 40; DISPLAY=:1 import -silent -window root -crop ${crop} png:- 2>/dev/null | OMP_THREAD_LIMIT=1 timeout --foreground -k 2 10 tesseract stdin stdout -l fra+eng tsv 2>/dev/null`], { timeoutMs: 12_000 });
-      if (r.code !== 0 || !r.stdout.length) { out.push(whole); continue; }
-      out.push(...secretWordBoxes(r.stdout.toString("utf8"), w.x, w.y));
-    } catch { out.push(whole); }
+    let masks: Box[];
+    if (isBrowserWindow(w)) masks = !browserInspected || browserCount !== 1 ? [whole] : [];
+    else if (SECRET_WINDOW.test(w.title)) masks = [whole];
+    else {
+      try {
+        const crop = `${w.w}x${w.h}+${w.x}+${w.y}`;
+        const text = await inspectionOutput(run, ["exec", name, "sh", "-c", `command -v tesseract >/dev/null || exit 40; DISPLAY=:1 import -silent -window root -crop ${crop} png:- 2>/dev/null | OMP_THREAD_LIMIT=1 timeout --foreground -k 2 10 tesseract stdin stdout -l fra+eng tsv 2>/dev/null`], 12_000, MAX_OCR_BYTES);
+        masks = secretWordBoxes(text, w.x, w.y, w);
+      } catch { masks = [whole]; }
+    }
+    // Never return the first N rectangles: every remaining secret would be visible.
+    if (out.length + masks.length > MAX_BOXES) return screen;
+    out.push(...masks);
   }
-  return out.slice(0, 200);
+  return out;
 }

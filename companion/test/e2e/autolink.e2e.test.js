@@ -1,6 +1,6 @@
 'use strict';
 /*
- * « Laisser tes bots utiliser cet ordinateur ? » end to end under Xvfb (see test/run-e2e.sh): the Sklubot window's page
+ * « Laisser tes bots utiliser cet ordinateur ? » end to end under Xvfb (see test/run-e2e.sh): the Ollobu window's page
  * asks the desktop bridge to link this computer, the app asks the person in its own native dialog, and only after
  * « Oui » does its relay connect and hand the one-time code back to the page. The fake server stands in for both the
  * web app (the page) and the relay endpoint; server.confirmPairing(code) stands in for the page's
@@ -54,7 +54,7 @@ test(`one-click link (${MODE}): native consent, then the code goes to the signed
       }
       if (req.url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return; }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><title>Sklubot test</title><body style="background:#202020;color:#fff;font:16px sans-serif"><h1>Sklubot</h1>
+      res.end(`<!doctype html><title>Ollobu test</title><body style="background:#202020;color:#fff;font:16px sans-serif"><h1>Ollobu</h1>
 <script>
 const report = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify({ k, v }) });
 const ask = async (k, opts) => { try { report(k, await window.sklubotDesktop.relay.link(opts)); } catch (e) { report(k, 'error ' + e); } };
@@ -129,7 +129,7 @@ setInterval(async () => {
     assert.ok(!log.includes('evil.example') || /deeplink\.params_ignored[^\n]*evil\.example/.test(log), 'the server in the link is only logged as ignored');
   });
 
-  await t.test('menu Sklubot › « Relier cet ordinateur… » asks again', async () => {
+  await t.test('menu Ollobu › « Relier cet ordinateur… » asks again', async () => {
     await h.sleep(5200);
     execFileSync('xdotool', ['mousemove', '30', '33', 'click', '1']);
     await h.sleep(800);

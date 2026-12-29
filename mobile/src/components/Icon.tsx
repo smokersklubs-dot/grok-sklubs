@@ -1,4 +1,4 @@
-/** Line icons drawn for Sklubot (24-unit grid, round strokes). */
+/** Line icons drawn for Ollobu (24-unit grid, round strokes). */
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 const PATHS: Record<string, string> = {

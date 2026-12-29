@@ -5,7 +5,7 @@ description: A first week prepared: access, equipment, people to meet and first 
 
 # Welcome a new hire
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

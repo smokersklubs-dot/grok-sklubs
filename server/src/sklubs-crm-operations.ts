@@ -34,10 +34,10 @@ export function privateCrmDraft(user: UserRecord, title: string, fields: [string
 
 function draftPage(draft: Draft, message = "", needsLink = false) {
   return html`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${draft.title} · Sklubot</title>
+  <title>${draft.title} · Ollobu</title>
   <style>:root{color-scheme:light dark}body{font:1rem/1.5 system-ui,sans-serif;margin:2rem auto;padding:0 1rem;max-width:48rem}
   dt{font-weight:600;margin-top:.7rem}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;padding:.6rem .9rem;margin-top:1rem}a{color:LinkText}</style></head>
-  <body><main><a href="/">Retour à Sklubot</a><h1>${draft.title}</h1>
+  <body><main><a href="/">Retour à Ollobu</a><h1>${draft.title}</h1>
   ${message ? html`<p role="status">${message}</p>` : ""}
   ${needsLink ? html`<p><a href="/api/crm/approvals?link=1" target="_blank" rel="noopener">Relier la session CRM déjà ouverte</a></p>` : ""}
   <dl>${draft.fields.map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}</dl>

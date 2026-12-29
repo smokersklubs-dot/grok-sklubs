@@ -71,3 +71,18 @@ test("POST /client-errors logs one structured line and answers 204; every answer
     assert.ok(garbage.headers.get("x-request-id"), "a request id is generated when none is sent");
   } finally { console.warn = original; }
 });
+
+// The deliberately public diagnosis on the sign-in screen is write-only, origin checked and rate limited.
+test("client-error reports refuse a foreign browser origin and bound unauthenticated traffic", async () => {
+  const report = JSON.stringify({ area: "chat", message: "fixture-error" });
+  const foreign = await api.request("/client-errors", { method: "POST", headers: { "content-type": "application/json", host: "localhost", origin: "https://unrelated.example.test" }, body: report });
+  assert.equal(foreign.status, 403);
+  let blocked = false;
+  for (let n = 0; n < 21; n++) {
+    const response = await api.request("/client-errors", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    if (response.status === 403) { blocked = true; break; }
+    assert.equal(response.status, 204);
+    assert.equal(await response.text(), "");
+  }
+  assert.ok(blocked, "bounded diagnostics must refuse excess reports");
+});

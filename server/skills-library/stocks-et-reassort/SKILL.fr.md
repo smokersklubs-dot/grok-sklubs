@@ -3,7 +3,7 @@ name: Stocks et réassort
 description: Aider une petite boutique ou un magasin en ligne à garder le bon stock - classer les produits par valeur et par régularité (ABC/XYZ), prévoir simplement, calculer le stock de sécurité et le point de commande avec les vrais délais de livraison, préparer promotions et saisons sans surstock, et décider quand solder - calculs à l'appui.
 ---
 
-> Adaptée de ECC « inventory-demand-planning » (© 2026 Affaan Mustafa et contributeurs d'ECC ; cette compétence est sous Apache License 2.0 selon son en-tête, et le dépôt est sous licence MIT). Modifiée pour Sklubot (22/11/2026) : condensée pour les petites boutiques au lieu des grandes enseignes à plusieurs sites, travaillée dans un tableur ou un fichier avec les vrais chiffres du patron, traduite en français.
+> Adaptée de ECC « inventory-demand-planning » (© 2026 Affaan Mustafa et contributeurs d'ECC ; cette compétence est sous Apache License 2.0 selon son en-tête, et le dépôt est sous licence MIT). Modifiée pour Ollobu (22/11/2026) : condensée pour les petites boutiques au lieu des grandes enseignes à plusieurs sites, travaillée dans un tableur ou un fichier avec les vrais chiffres du patron, traduite en français.
 
 # Stocks et réassort
 

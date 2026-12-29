@@ -220,6 +220,8 @@ export function exportWork(userId: string, botIds: string[]): Record<string, unk
     workflowDrafts: rows("workflow_drafts", "*", "owner_id", me), liveDocs: rows("live_docs", "id, title, text, revision, bots, created_at, updated_at", "user_id", me),
     brandKits: [...rows("user_brand", "*", "user_id", me), ...rows("project_brand", "*", "user_id", me)],
     facts: [...rows("validated_facts", "*", "user_id", me), ...rows("project_facts", "*", "user_id", me)],
+    composioConnectionHistory: rows("composio_auth_attempts", "id, toolkit, status, created_at, expires_at, verified_at", "user_id", me),
+    privateDesignSystems: rows("design_private_systems", "*", "user_id", me),
     designJournal: [...rows("design_journal", "*", "user_id", me), ...rows("project_design_journal", "*", "user_id", me)],
     documents: rows("doc_base", "*", "user_id", me), siteNotes: rows("site_notes", "*", "user_id", me),
     pages: rows("pages", "bot_id, title, path, visibility, created_at", "user_id", me), themes: rows("bot_themes", "*", "user_id", me),

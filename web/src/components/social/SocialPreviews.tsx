@@ -3,6 +3,7 @@
  * its counter against the network's limit, its media, and every problem the network would refuse (blocking) or that
  * deserves a look (ALT text missing…). The checks are server/src/social-text.ts, the same as on the server.
  */
+import { mediaForPayload } from "./mediaVariants";
 import { useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo, issueText } from "./SocialBits";
@@ -13,7 +14,7 @@ export interface Draft { title: string; text: string; link: string; firstComment
 export function payloadFor(d: Draft, accountId: string) {
   const v = d.variants[accountId] ?? {};
   return { text: v.text ?? d.text, title: (v.title ?? d.title) || undefined, link: d.link || undefined, firstComment: d.firstComment || undefined, options: v.options ?? {},
-    media: d.media.map((m) => ({ url: m.url, kind: m.kind, mime: m.mime, alt: m.alt, name: m.name })), scheduledAt: d.scheduledAt };
+    media: mediaForPayload(d.media,v), scheduledAt: d.scheduledAt };
 }
 export function checksFor(d: Draft, a: Account, n: NetworkInfo) {
   const caps = { ...n.caps, ...(a.meta.maxChars ? { maxChars: Number(a.meta.maxChars) } : {}) };

@@ -3,7 +3,7 @@ name: Brand-free themes
 description: Pick a ready theme for a page when the owner has no brand sheet - ten complete materials kept as files (tokens in OKLCH, fonts, surfaces, controls, motion, voice, what to avoid), chosen by the subject's keywords, two or three proposed with a reason, then applied through the page's tokens only.
 ---
 
-> Adapted from Hallmark (github.com/Nutlope/hallmark, commit 04977e1; © 2026 Hallmark contributors, MIT): ten of its theme files and its rule "a theme is a material, never content". Modified for Sklubot (2026-11-22): ten themes kept as files of this skill (picture lines and references to the original scripts removed), the choice and the checks written for a Sklubot bot, translated into French.
+> Adapted from Hallmark (github.com/Nutlope/hallmark, commit 04977e1; © 2026 Hallmark contributors, MIT): ten of its theme files and its rule "a theme is a material, never content". Modified for Ollobu (2026-11-22): ten themes kept as files of this skill (picture lines and references to the original scripts removed), the choice and the checks written for an Ollobu bot, translated into French.
 
 # Brand-free themes
 

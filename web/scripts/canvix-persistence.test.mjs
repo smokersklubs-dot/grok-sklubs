@@ -10,6 +10,13 @@ import { addTextLayer, createDoc, parseDoc, serializeDoc } from "../src/lib/crea
 import { parseProject, projectFileFor, projectSource, serializeProject } from "../src/lib/creative-graphics/project.ts";
 import { browserWhy, mustRun } from "./require-env.mjs";
 
+// Register all tests only after the optional browser import settles. Under Node 22's
+// --test-force-exit, registering a late test after already-started tests can cancel it.
+let chromium;
+try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+
 const source = { kind: "library", path: "uploads/one-source.png", name: "one-source.png", bytes: 42, digest: "1".repeat(64) };
 const preview = { ...source, path: "uploads/one-canvix.png", name: "one-canvix.png", digest: "2".repeat(64) };
 const sidecar = { ...source, path: "uploads/one.canvix.json", name: "one.canvix.json", digest: "3".repeat(64) };
@@ -47,11 +54,6 @@ test("imported Canvix documents reject ambiguous ids, malformed values and overs
   ]) assert.throws(() => parseDoc(JSON.stringify({ ...doc, ...patch })));
   assert.deepEqual(parseDoc(serializeDoc(doc)), doc);
 });
-
-let chromium;
-try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second save, conflict and isolation", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
@@ -137,7 +139,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   assert.equal(first.status, 201);
   const open = async (tab = page) => {
     await tab.goto(origin + `/__canvix-page?creation=${id}`);
-    await tab.getByRole("button", { name: "Modifier dans Canvix" }).click();
+    await tab.getByRole("button", { name: "Modifier dans Studio Design" }).click();
     await tab.locator(".canvix-canvas-wrap canvas").waitFor();
   };
   const latest = async () => { const r = await call("GET", `/creations/${id}`); return r.json.creation.versions[0]; };
@@ -152,7 +154,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   });
   assert.ok(pinkPixels > 0, "the visible editor actually has a selected layer");
   const save = async tab => {
-    await tab.getByRole("button", { name: "Enregistrer dans Sklubot" }).click();
+    await tab.getByRole("button", { name: "Enregistrer dans Ollobu" }).click();
     await tab.getByRole("status").filter({ hasText: "Nouvelle version enregistrée" }).waitFor();
   };
   await save(page);
@@ -195,7 +197,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   const fourth = await latest(); assert.equal(fourth.n, 4);
   await stale.getByLabel("Texte", { exact: true }).fill("Unsaved conflict");
   await stale.getByRole("button", { name: "Ajouter un texte" }).click();
-  await stale.getByRole("button", { name: "Enregistrer dans Sklubot" }).click();
+  await stale.getByRole("button", { name: "Enregistrer dans Ollobu" }).click();
   await stale.getByRole("alert").filter({ hasText: "Une version plus récente" }).waitFor();
   assert.equal(await stale.locator(".canvix-canvas-wrap canvas").count(), 1, "error does not destroy the editable canvas");
   assert.equal((await latest()).id, fourth.id, "conflict never overwrites the newer version");
@@ -211,10 +213,10 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   const originalProject = readFileSync(projectPath), originalSource = readFileSync(sourcePath);
   const refused = async () => {
     await page.goto(origin + `/__canvix-page?creation=${id}`);
-    await page.getByRole("button", { name: "Modifier dans Canvix" }).click();
+    await page.getByRole("button", { name: "Modifier dans Studio Design" }).click();
     await page.getByRole("alert").filter({ hasText: "Impossible de charger" }).waitFor();
     assert.equal(await page.locator(".canvix-canvas-wrap canvas").count(), 0, "never silently fall back to flattened pixels on invalid project data");
-    assert.equal(await page.getByRole("button", { name: "Enregistrer dans Sklubot" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Enregistrer dans Ollobu" }).isDisabled(), true);
   };
   writeFileSync(projectPath, "{}"); await refused(); writeFileSync(projectPath, originalProject);
   writeFileSync(sourcePath, Buffer.from("replaced source")); await refused(); writeFileSync(sourcePath, originalSource);

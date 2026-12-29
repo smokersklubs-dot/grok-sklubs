@@ -1,13 +1,16 @@
 import { ArtifactFrame } from "./ArtifactFrame";
 import { ArtifactCollaboration } from "./ArtifactCollaboration";
 import { ArtifactRuntimePreview } from "./ArtifactRuntimePreview";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { StudioEditor } from "./StudioEditor";
 import { ReactArtifactEditor } from "./ReactArtifactEditor";
 import { mayLeaveArtifact } from "../lib/reactArtifact";
 import { Icon } from "./Icon";
 import { api, errText } from "../api";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
+import type { ProjectHandoff } from "../../../server/src/clientshared/projecthandoff";
+import { videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
+import { matchesVideoProject } from "../lib/projectHandoff";
 import { useStore } from "../store";
 import type { Row } from "../types";
 import { ConfirmButton, ErrorNote, Loading } from "./ui";
@@ -36,10 +39,13 @@ interface ArtifactPanelProps {
   botId?: string;
   thread?: number;
   readOnly?: boolean;
+  handoff?: ProjectHandoff;
+  handoffRequest?: number;
 }
 
 export function ArtifactPanel(props: ArtifactPanelProps) {
-  return <ArtifactPanelContent key={props.token} {...props} />;
+  const revision=props.handoff?.version.kind==="revision"?props.handoff.version.value:undefined;
+  return <ArtifactPanelContent key={props.token+":"+(props.handoffRequest??revision??"live")} {...props} />;
 }
 
 function ArtifactPanelContent({
@@ -48,9 +54,12 @@ function ArtifactPanelContent({
   botId,
   thread,
   readOnly,
+  handoff,
 }: ArtifactPanelProps) {
   const [token, setToken] = useState(originalToken);
   const t = useT();
+  const words=videoHandoffWords(useLocale());
+  const verified=useRef(false);
   const revision = useStore((s) => s.pageChanges[token] ?? 0);
   const live = useStore((s) => (botId ? s.live[botId] : undefined));
   const [project, setProject] = useState<Project | null>(null);
@@ -68,9 +77,14 @@ function ArtifactPanelContent({
   useEffect(() => {
     let active = true;
     setLoadError("");
-    api<Project>("GET", base + "/versions").then(
+    api<Project>("GET", base + "/versions",undefined,undefined,handoff?.ownerId).then(
       (data) => {
         if (active) {
+          if(handoff){
+            const sameOwner=useStore.getState().user?.id===handoff.ownerId;
+            if(!sameOwner||data.token!==handoff.projectId||data.botId!==botId||data.artifact!==true||!data.files?.includes("studio.json")||(!verified.current&&!matchesVideoProject(handoff,useStore.getState().user?.id,data))){setProject(null);setLoadError(words.changed);return;}
+            verified.current=true;
+          }
           if (data.token && data.token !== token) {
             const next = data.token;
             const reopen = () => { if (mayLeaveArtifact(token, reopen)) { setToken(next); setProject(null); currentVersion(); } };
@@ -205,6 +219,7 @@ function ArtifactPanelContent({
               mp4={project.studioMp4 && !readOnly}
               editable={!!canEdit}
               onSaved={currentVersion}
+              artifactToken={token}
             />
           ) : version && project.artifact && canEdit ? (
             <ArtifactFrame token={token} src={version.preview} title={project.title} botId={botId} thread={thread}/>

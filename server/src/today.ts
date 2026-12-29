@@ -1,5 +1,6 @@
 import { isValidTimezone, localParts } from "./cron.js"; import { localize } from "./lang/index.js";
 import { q } from "./db.js";
+import { decisionCardCurrent } from "./decisioncards.js";
 import { LIVE_HEALTH_SQL } from "./healthlive.js";
 import { hostedMode, hostedSettings, isOperator, operatorBlock, subscriptions, budgetEur, spentEur } from "./hosted.js";
 import { threadSeenBy } from "./memberchats.js";
@@ -152,7 +153,7 @@ interface RowHit { seq: number; thread: number; created_at: number; body: string
 export function cardNeeds(bot: BotRecord, opts: { approveOnly: boolean; shared: boolean }): TodayNeed[] {
   const found = q.all<RowHit>(
     `SELECT seq, thread, created_at, body, generation FROM rows WHERE bot_id = ? AND generation = ? AND kind IN ('card', 'notice')
-       AND (json_extract(body, '$.card.status') = 'pending' OR json_extract(body, '$.card.state') = 'waiting' OR json_extract(body, '$.action.status') = 'pending')
+       AND (json_extract(body, '$.card.status') IN ('pending','proposed') OR json_extract(body, '$.card.state') = 'waiting' OR json_extract(body, '$.action.status') = 'pending')
      ORDER BY seq DESC LIMIT ?`, bot.id, bot.generation, CARD_SCAN);
   const out: TodayNeed[] = [];
   for (const r of found) {
@@ -169,17 +170,14 @@ export function cardNeeds(bot: BotRecord, opts: { approveOnly: boolean; shared: 
     }
     if (body.kind !== "card") continue;
     const c: Card = body.card;
+    if (!decisionCardCurrent(bot, r.seq, c)) continue;
     if (c.type === "approval") {
       if (c.status !== "pending") continue;
-      const live = q.get<{ status: string }>("SELECT status FROM approvals WHERE id = ?", c.approvalId);
-      if (live && live.status !== "pending") continue;
       out.push(need("approval", c.title, c.detail));
       continue;
     }
     if (c.type === "task" && c.state === "waiting" && (c.approval || c.question)) {
       if (c.approval) {
-        const live = q.get<{ status: string }>("SELECT status FROM approvals WHERE id = ?", c.approval.approvalId);
-        if (live && live.status !== "pending") continue;
         out.push(need("approval", c.approval.title, c.title));
       } else if (!opts.approveOnly) out.push(need("question", c.question ?? c.title, c.title));
       continue;
@@ -326,9 +324,11 @@ export function doneOf(userId: string, scope: Scope, start: number, end: number)
       const top = scope.own.get(tk.bot_id)!;
       add(top, false, "task", tk.updated_at, tk.title, tk.note, { kind: "bot", botId: top.id });
     }
+    // Only a completed run with its terminal receipt belongs to a day; quiet checks are not delivered work.
     for (const r of q.all<{ bot_id: string; name: string; note: string; at: number; status: string }>(
-      `SELECT r.bot_id, r.name, x.note, x.at, x.status FROM routine_runs x JOIN routines r ON r.id = x.routine_id
-       WHERE r.bot_id IN (${marks(ownIds.length)}) AND x.status IN ('done', 'quiet') AND x.at >= ? AND x.at < ?`, ...ownIds, start, end)) {
+      `SELECT r.bot_id, r.name, x.note, e.ended_at AS at, x.status FROM routine_runs x JOIN routines r ON r.id = x.routine_id
+       JOIN routine_run_ends e ON e.run_id = x.id
+       WHERE r.bot_id IN (${marks(ownIds.length)}) AND x.status = 'done' AND e.ended_at >= ? AND e.ended_at < ?`, ...ownIds, start, end)) {
       const top = scope.own.get(r.bot_id)!;
       add(top, false, "routine", r.at, r.name, r.note, { kind: "botSettings", botId: top.id, tab: "routines" });
     }
@@ -429,7 +429,7 @@ const FR: Record<string, string> = {
   "What waits for you:": "Ce qui t'attend :", "What your bots finished:": "Ce que tes bots ont fini :",
   "Time saved is an estimate: for each kind of result, the number done × the minutes it usually takes by hand (Settings → Today).":
     "Le temps gagné est une estimation : pour chaque type de résultat, le nombre fait × les minutes qu'il prend d'habitude à la main (Réglages → Aujourd'hui).",
-  "Cost": "Coût", "Open Sklubot": "Ouvrir Sklubot", "and {n} more": "et {n} de plus",
+  "Cost": "Coût", "Open Ollobu": "Ouvrir Ollobu", "and {n} more": "et {n} de plus",
 };
 const tx = (loc: Locale, en: string, vars: Record<string, string | number> = {}) => localize(loc, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));
 export const durationText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${pad(min % 60)}` : ""}`);
@@ -463,7 +463,7 @@ export function buildDigest(userId: string, date: string | undefined, t: number,
     }
     lines.push("");
   }
-  lines.push(tx(loc, "Time saved is an estimate: for each kind of result, the number done × the minutes it usually takes by hand (Settings → Today)."), "", `${tx(loc, "Open Sklubot")}: ${base.replace(/\/$/, "")}/?view=today`);
+  lines.push(tx(loc, "Time saved is an estimate: for each kind of result, the number done × the minutes it usually takes by hand (Settings → Today)."), "", `${tx(loc, "Open Ollobu")}: ${base.replace(/\/$/, "")}/?view=today`);
   return { title: r.today ? tx(loc, "Your day with your bots") : tx(loc, "Your bots yesterday"), body: parts.join(" · "), text: lines.join("\n"), report: r };
 }
 
@@ -493,7 +493,7 @@ export async function runDigests(t: number, send: DigestSender, base: string): P
     const d = buildDigest(userId, date, t, base);
     if (!d) continue;
     if (s.digest.push) await send.push(userId, d.title, d.body).catch(() => 0);
-    if (s.digest.email && send.mailReady()) await send.mail(user.email, `Sklubot · ${d.title} · ${d.report.date}`, d.text).catch((err) => console.error("[today] digest mail:", (err as Error).message));
+    if (s.digest.email && send.mailReady()) await send.mail(user.email, `Ollobu · ${d.title} · ${d.report.date}`, d.text).catch((err) => console.error("[today] digest mail:", (err as Error).message));
     sent.push(userId);
   }
   return sent;

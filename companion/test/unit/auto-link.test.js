@@ -202,3 +202,51 @@ test('the web bridge: only status, link and openPanel; link sends no more than {
   assert.match(main, /dialog\.showMessageBox\(parent, opts\)/);
   assert.match(main, /defaultId: o\.auto \? 1 : 0/);
 });
+
+test('link requests remain serialized until the pairing code arrives', async () => {
+  let release;
+  let prompted = 0;
+  let paired = 0;
+  const link = createAutoLink({
+    appOrigin: () => ORIGIN,
+    relay: { server: () => ORIGIN, hasAuth: () => false, deviceId: () => null, status: () => 'connecting', pendingCode: () => null, pairWith: () => { paired++; }, waitForCode: () => new Promise((resolve) => { release = resolve; }) },
+    confirm: async () => { prompted++; return true; }, controlled: () => false,
+    prefs: { laterAt: () => 0, setLaterAt: () => undefined }, version: '1', log: () => undefined,
+  });
+  const first = link.link();
+  await Promise.resolve();
+  const second = link.link();
+  await Promise.resolve();
+  assert.equal(prompted, 1, 'a concurrent request cannot open another native consent dialog');
+  assert.equal(paired, 1);
+  assert.deepEqual(await second, { ok: false, reason: 'busy' });
+  release({ code: 'ABCD-EFGH' });
+  assert.deepEqual(await first, { ok: true, code: 'ABCD-EFGH' });
+});
+
+test('a changed server or active control during consent cannot start pairing', async () => {
+  for (const change of ['origin', 'controlled']) {
+    let current = ORIGIN;
+    let controlled = false;
+    let paired = 0;
+    const link = createAutoLink({
+      appOrigin: () => current,
+      relay: { server: () => null, hasAuth: () => false, deviceId: () => null, status: () => 'idle', pendingCode: () => null, pairWith: () => { paired++; }, waitForCode: async () => ({ code: 'ABCD-EFGH' }) },
+      confirm: async () => { if (change === 'origin') current = 'https://other.example'; else controlled = true; return true; }, controlled: () => controlled,
+      prefs: { laterAt: () => 0, setLaterAt: () => undefined }, version: '1', log: () => undefined,
+    });
+    assert.deepEqual(await link.link(), { ok: false, reason: change === 'origin' ? 'no_server' : 'busy' });
+    assert.equal(paired, 0);
+  }
+});
+
+test('pairing code is not returned if the server changes while waiting for it', async () => {
+  let current = ORIGIN;
+  const link = createAutoLink({
+    appOrigin: () => current,
+    relay: { server: () => ORIGIN, hasAuth: () => false, deviceId: () => null, status: () => 'pairing', pendingCode: () => null, pairWith: () => undefined, waitForCode: async () => { current = 'https://other.example'; return { code: 'ABCD-EFGH' }; } },
+    confirm: async () => true, controlled: () => false,
+    prefs: { laterAt: () => 0, setLaterAt: () => undefined }, version: '1', log: () => undefined,
+  });
+  assert.deepEqual(await link.link(), { ok: false, reason: 'no_server' });
+});

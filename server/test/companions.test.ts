@@ -113,3 +113,17 @@ test("bots created without a choice wear distinct companions; a chosen one is ke
   assert.equal(chosen.character.companion, "anneau-rose");
   assert.equal(chosen.character.type, "companion");
 });
+
+test("every companion choice persists without changing preferences or another bot", () => {
+  const look = { ...DEFAULT_CHARACTER, companion: "poire-charbon", shout: false, gemThreshold: 92 };
+  const bot = bots.create(owner.id, { name: "Sélection", character: look, autonomy: "careful" });
+  const other = bots.create(owner.id, { name: "Témoin", character: { ...DEFAULT_CHARACTER, companion: "coeur-menthe" } });
+  const stored = db.prepare("SELECT character FROM bots WHERE id = ?");
+  for (const companion of c.COMPANION_IDS) {
+    bots.patch(bot.id, { character: { companion } });
+    const row = stored.get(bot.id) as { character: string };
+    assert.equal(JSON.parse(row.character).companion, companion);
+    assert.deepEqual(bots.byId(bot.id)?.character, { ...look, companion }, companion);
+    assert.deepEqual(bots.byId(other.id)?.character, other.character, companion);
+  }
+});

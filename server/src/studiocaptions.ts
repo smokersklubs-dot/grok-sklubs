@@ -33,16 +33,10 @@ export function captionsFromSpeech(result: unknown, duration: number): StudioCap
     const start = Math.max(endOfPrevious, Math.round(segment.start * 1000) / 1000);
     const end = Math.min(duration, Math.round(segment.end * 1000) / 1000);
     if (end - start < 0.08) continue;
-    if (text.length <= 90) cues.push({ start, end, text });
-    else {
-      const fragments = text.match(/.{1,86}(?:\s|$)|\S{1,86}/gu)?.map(part => part.trim()).filter(Boolean) ?? [text];
-      let from = start;
-      for (const [index, fragment] of fragments.entries()) {
-        const to = index + 1 === fragments.length ? end : Math.round((start + (end - start) * (index + 1) / fragments.length) * 1000) / 1000;
-        if (to > from) cues.push({ start: from, end: to, text: fragment });
-        from = to;
-      }
-    }
+    // A provider segment has only its own start/end. Splitting longer lines by character count
+    // invents timing. Keep the exact cue or fail explicitly when the editable caption contract cannot hold it.
+    if (text.length > 180) throw new Error("Invalid speech timestamps: segment too long for an editable caption.");
+    cues.push({ start, end, text });
     endOfPrevious = end;
   }
   if (!validCaptions(cues, duration)) throw new Error("Invalid speech timestamps.");

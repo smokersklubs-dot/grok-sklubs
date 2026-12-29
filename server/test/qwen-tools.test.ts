@@ -87,6 +87,20 @@ test("parsing: trailing blocks only, several calls, quoted or repaired arguments
   assert.equal(qt.parseToolCalls("x".repeat(10) + "<tool_call>" + "y".repeat(70_000) + "</tool_call>").calls.length, 0, "oversized block refused");
 });
 
+test("long whitespace before prose or a trailing call is parsed once without altering ordinary text", () => {
+  const spaces = " \t\n\ufeff".repeat(75_000);
+  const ordinary = "answer" + spaces + "x";
+  let started = performance.now();
+  const plain = qt.parseToolCalls(ordinary);
+  assert.ok(performance.now() - started < 1000, "long internal whitespace must not block other requests");
+  assert.equal(plain.text, ordinary); assert.equal(plain.calls.length, 0);
+  started = performance.now();
+  const parsed = qt.parseToolCalls(" answer" + spaces + '<tool_call>{"name":"memory_search","arguments":{"query":"a"}}</tool_call>' + spaces);
+  assert.ok(performance.now() - started < 1000, "trailing whitespace must be linear too");
+  assert.equal(parsed.text, " answer"); assert.equal(parsed.calls.length, 1);
+  assert.deepEqual(parsed.calls[0].input, { query: "a" });
+});
+
 test("stream filter: the marker never leaks, even split across deltas; a partial tail is held then released", () => {
   const f = new qt.ToolCallStreamFilter();
   const shown = [f.push("Je regarde. <tool_"), f.push('call>{"name":"memory_search"'), f.push("}</tool_call>")].join("");

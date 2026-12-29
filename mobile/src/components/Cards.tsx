@@ -1,3 +1,4 @@
+import { socialHandoffWords,videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 /**
  * Cards in the conversation, natively, with the same server calls as the web app (web/src/components/Cards.tsx,
  * Wave5.tsx, Wave5b.tsx): approvals, questions, app connections, screen takeovers, secrets, uncertain actions,
@@ -468,6 +469,7 @@ function ApiConnector({ card, bot, seq }: { card: Of<"apiconnector">; bot: Bot; 
         ))}
       </View>
       <View style={styles.note}><Icon name="key" size={14} color={c.text3} /><Text style={{ color: c.text3, fontSize: 13, flex: 1 }}>{t("apiCard.secret", { secret: card.secret, host: card.host })}</Text></View>
+      {card.preset === "wordpress-read" && <View style={styles.note}><Text style={{ color: c.text3, fontSize: 13, flex: 1 }}>{t("apiCard.preset.wordpress-read")}</Text></View>}
       {card.status === "pending" ? (
         <>
           {!card.secretSaved ? <View style={{ flexDirection: "row" }}><SecretInput value={token} onChangeText={setToken} placeholder={t("apiCard.token")} label={t("apiCard.token")} /></View> : null}
@@ -587,8 +589,14 @@ function TrajectoryText({ card }: { card: Of<"trajectory"> }) {
   );
 }
 
+function SocialDraftPointer({card}:{card:Of<"project_handoff">}){
+ const user=useStore(s=>s.user),word=(card.project.studio==="video"?videoHandoffWords:socialHandoffWords)(user?.locale??"en");
+ if(!["social","video"].includes(card.project.studio)||card.project.ownerId!==user?.id)return null;
+ return <Shell><Head icon="send" title={word.saved} sub={word.webOnly}/></Shell>;
+}
 export function CardView({ card, bot, seq }: { card: Card; bot: Bot; seq: number }) {
   switch (card.type) {
+    case "project_handoff": return <SocialDraftPointer card={card}/>;
     case "approval": return <Approval card={card} bot={bot} />;
     case "question": return <Question card={card} bot={bot} seq={seq} />;
     case "connect": return <Connect card={card} bot={bot} seq={seq} />;

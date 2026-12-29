@@ -5,7 +5,7 @@ description: Le travail courant sur le son, sur l'ordinateur du bot, avec ffmpeg
 
 # Traiter du son (ffmpeg)
 
-Compétence originale de Sklubot. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
+Compétence originale de Ollobu. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
 
 ## Lire d'abord
 

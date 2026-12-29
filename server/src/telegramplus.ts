@@ -1,10 +1,10 @@
 /*
  * Portions adapted from n8n-io/nod (https://github.com/n8n-io/nod, commit 0f9de28af967ad6f7be12a3181edcef860216328),
- * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Sklubot: the attachment picking and the getFile download of
+ * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Ollobu: the attachment picking and the getFile download of
  * src/providers/chat-sdk/telegram.ts (largest photo first, default names and types, 20 MB limit checked before, during
  * and after the download, file path segments checked, no redirects) rewritten without zod and the chat SDK, on
- * Sklubot's Telegram client (config.telegramApi), storing the file in the bot's library; message splitting, approval
- * buttons, file sending and "typing" are Sklubot's own code.
+ * Ollobu's Telegram client (config.telegramApi), storing the file in the bot's library; message splitting, approval
+ * buttons, file sending and "typing" are Ollobu's own code.
  *
  * nod audit item 5 / row 68 — Telegram: approval buttons in the user's language, files and voice notes sent, photos /
  * voice notes / files received, long replies split cleanly, "typing…" while the bot works.

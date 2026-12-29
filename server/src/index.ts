@@ -171,7 +171,7 @@ startDiskWatchdog();
 if (!config.schedulerOff) void openRouterCatalog().catch(() => undefined);
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
-  console.log(`Sklubot is running at ${config.publicUrl}`);
+  console.log(`Ollobu is running at ${config.publicUrl}`);
   console.log(ready.length ? `Model providers: ${ready.join(", ")} (default ${defaultModelRef()})` : "No API key configured: bots can run on your Claude or ChatGPT subscription (bot settings → Brain), or add ANTHROPIC_API_KEY to .env.");
   console.log(computerNote);
   if (hostedMode()) { const s = hostedSettings.get(), missing = missingLegal(s.legal, sellsSomething(plans.list(), s.creditsForSale)); if (missing.length) console.warn(`[hosted] The legal pages are incomplete (${missing.join(", ")}): fill them in at Settings → Administration → Legal details.`); }

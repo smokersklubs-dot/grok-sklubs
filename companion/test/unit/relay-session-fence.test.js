@@ -133,7 +133,7 @@ test('a blocked or unknown foreground prevents capture, including fallback scree
   for (const [active, code] of [
     [{ app: 'KeePassXC', title: 'Private' }, 'blocked_app'],
     [{ app: 'Firefox', title: 'Sign in', passwordField: true }, 'password_field'],
-    [{ app: 'Sklubot', title: 'Approval' }, 'blocked_app'],
+    [{ app: 'Ollobu', title: 'Approval' }, 'blocked_app'],
     [null, 'foreground_unknown'],
   ]) {
     const k = await watching({ active });

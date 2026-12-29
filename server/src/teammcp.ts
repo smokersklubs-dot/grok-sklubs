@@ -43,7 +43,7 @@ const view = (g: Grant) => ({
 const current = (userId: string) =>
   q.get<Grant>(`SELECT ${fields} FROM team_mcp_keys WHERE user_id=?`, userId);
 const noKey = () =>
-  new BotApiError(401, "unauthorized", "Jeton d’équipe Sklubot absent, invalide ou révoqué.");
+  new BotApiError(401, "unauthorized", "Jeton d’équipe Ollobu absent, invalide ou révoqué.");
 const missingBot = () => ({
   isError: true,
   content: [
@@ -75,6 +75,11 @@ function callerFor(user: UserRecord, grant: Grant, bot: BotRecord, scopes: BotAp
   return {
     user,
     bot,
+    team: true,
+    liveScopes: () => {
+      const live = current(user.id);
+      return live?.id === grant.id ? botScopes(view(live).scopes) : null;
+    },
     key: {
       userId: user.id,
       botId: bot.id,
@@ -100,7 +105,7 @@ export function registerTeamMcp(api: Hono<any>) {
           return {
             ...tool,
             description:
-              "List the current personal Sklubot agents of this account, with their id, status and permitted actions.",
+              "List the current personal Ollobu agents of this account, with their id, status and permitted actions.",
           };
         const schema = tool.inputSchema;
         return {

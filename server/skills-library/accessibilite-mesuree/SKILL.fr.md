@@ -3,7 +3,7 @@ name: Accessibilité mesurée
 description: Auditer l'accessibilité d'une page publiée par le bot (ou du site du patron) et la corriger - un audit automatique quand Lighthouse ou axe est disponible sur l'ordinateur du bot, puis titres et repères, noms des boutons, champs et images, clavier et focus, zones à toucher, contraste, zoom et mouvement - avec un court rapport de ce qui échoue, où, et la correction.
 ---
 
-> Adaptée de chrome-devtools-mcp « a11y-debugging » (© 2025-2026 Google LLC, Apache License 2.0) et de agent-skills « accessibility-engineering » avec sa liste d'accessibilité (© 2025 Addy Osmani, MIT). Modifiée pour Sklubot (22/11/2026) : les outils du serveur DevTools remplacés par les outils de navigateur de Sklubot (browser_open, element_snapshot, screen_key, screen_view) et un audit facultatif en ligne de commande sur l'ordinateur du bot ; script d'installation retiré ; traduite en français. Mise à jour le 25/11/2026 (L115) : les outils viennent avec l'image de l'ordinateur (page_audit, sklubot-axe, mmdc).
+> Adaptée de chrome-devtools-mcp « a11y-debugging » (© 2025-2026 Google LLC, Apache License 2.0) et de agent-skills « accessibility-engineering » avec sa liste d'accessibilité (© 2025 Addy Osmani, MIT). Modifiée pour Ollobu (22/11/2026) : les outils du serveur DevTools remplacés par les outils de navigateur de Ollobu (browser_open, element_snapshot, screen_key, screen_view) et un audit facultatif en ligne de commande sur l'ordinateur du bot ; script d'installation retiré ; traduite en français. Mise à jour le 25/11/2026 (L115) : les outils viennent avec l'image de l'ordinateur (page_audit, sklubot-axe, mmdc).
 
 # Accessibilité mesurée
 

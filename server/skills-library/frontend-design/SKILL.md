@@ -4,7 +4,7 @@ description: Guidance for distinctive, intentional visual design when building n
 license: Complete terms in LICENSE.txt
 ---
 
-> frontend-design — © Anthropic, PBC — Apache License 2.0, from github.com/anthropics/skills (commit e4bb5d9). Modified for Sklubot: two sentences point to Sklubot's tools (screenshots, memory_save); a section "Using this skill in Sklubot" was added at the end.
+> frontend-design — © Anthropic, PBC — Apache License 2.0, from github.com/anthropics/skills (commit e4bb5d9). Modified for Ollobu: two sentences point to Ollobu's tools (screenshots, memory_save); a section "Using this skill in Ollobu" was added at the end.
 
 # Frontend Design
 
@@ -58,7 +58,7 @@ When writing the code, be careful of structuring your CSS selector specificities
 
 ## Restraint and self-critique
 
-Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes. Critique your own work as you build, taking screenshots to review it (in Sklubot: see "Using this skill in Sklubot" below) — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes (in Sklubot: memory_save).
+Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes. Critique your own work as you build, taking screenshots to review it (in Ollobu: see "Using this skill in Ollobu" below) — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes (in Ollobu: memory_save).
 
 ## More on writing in design
 
@@ -72,7 +72,7 @@ Treat failure and emptiness as moments for direction, not mood. Explain what wen
 
 Keep the tone conversational: plain verbs, sentence case, no filler, with tone matched to the brand and the audience. Let each written element do exactly one job.
 
-## Using this skill in Sklubot
+## Using this skill in Ollobu
 
 - A finished web design is delivered as one self-contained HTML file with page_publish (private first; a public link asks the user's approval), and changed afterwards with page_edit. Follow the skill "Pages soignées" for what a published page may load and how to hand it over.
 - To look at your work: open it in your browser (browser_open, then screen_view), or render it on your computer at 390 px and 1440 px wide; check light and dark if the page supports both.

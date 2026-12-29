@@ -19,7 +19,7 @@ export const creativeGraphicTools:BuiltinTool[]=[{
   active.add(c.user.id);
   try{
    const {graphic,svg}=compileGraphic({version:1,...args});
-   const png=await sharp(Buffer.from(svg),{limitInputPixels:2048*2048,failOn:"error"}).png().withXmp(aiXmp("Sklubot Creative Graphic")).toBuffer();
+   const png=await sharp(Buffer.from(svg),{limitInputPixels:2048*2048,failOn:"error"}).png().withXmp(aiXmp("Ollobu Creative Graphic")).toBuffer();
    if(c.signal.aborted)return {content:"Graphic cancelled before saving.",isError:true};
    if(bots.byId(c.bot.id)?.userId!==c.user.id)return {content:"Graphic access changed.",isError:true};
    const source=Buffer.from(JSON.stringify(graphic,null,2));

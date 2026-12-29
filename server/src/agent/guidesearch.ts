@@ -59,7 +59,7 @@ export const guideSearchTools: BuiltinTool[] = [{
     return {
       content: [
         ...found.map((g) => `## ${g.title} (${g.section})\n${g.text}\nBrowser support: ${g.recent ? "uses a RECENT feature — check its support (MDN or the browser-support tables, e.g. web_fetch https://developer.mozilla.org/…) and keep the fallback above; when in doubt use the fallback alone." : "widely supported (no recent feature in this rule)."}`),
-        "Source: modern-web-guidance guides (© Google LLC, CC BY 4.0), condensed and modified for Sklubot.",
+        "Source: modern-web-guidance guides (© Google LLC, CC BY 4.0), condensed and modified for Ollobu.",
       ].join("\n\n"),
       summary: found.map((g) => g.title).join(", ").slice(0, 80),
     };

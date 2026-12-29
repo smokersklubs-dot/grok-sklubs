@@ -37,7 +37,7 @@ export function reminderCreds(userId: string): (TwilioCreds & { from: string; to
   return { accountSid: rem.accountSid, username: rem.username, secret, authToken: rem.username.startsWith("AC") ? secret : null, from: rem.from, to: rem.to };
 }
 
-/** Twilio's address of a webhook of this server (what Sklubot sets on the number, or the owner pastes in the console). */
+/** Twilio's address of a webhook of this server (what Ollobu sets on the number, or the owner pastes in the console). */
 export const webhookUrl = (path: string) => `${config.publicUrl}/api/telephony/${path}`;
 /** The Media Streams address (wss:// on an https server). */
 export const streamUrl = () => `${config.publicUrl.replace(/^http/, "ws")}/api/telephony/twilio/stream`;

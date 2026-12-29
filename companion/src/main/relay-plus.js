@@ -47,7 +47,7 @@ const reads = (op, args, navKeys) => op === 'mouse.scroll' || (op === 'keyboard.
 function readOnlyVerdict(a, owner, op, args, navKeys) {
   const group = readOnlyGroup(a);
   if (!group || reads(op, args, navKeys) || ownerAllows(a, owner.writeApps || [])) return null;
-  return `read_only: ${a.app || group} — the bot may look at your ${group === 'browser' ? 'browser' : 'code editor'} but not click or type in it (the owner can allow it in Sklubot, Settings → Computers → Safety rules)`;
+  return `read_only: ${a.app || group} — the bot may look at your ${group === 'browser' ? 'browser' : 'code editor'} but not click or type in it (the owner can allow it in Ollobu, Settings → Computers → Safety rules)`;
 }
 
 const QUIET_MS = 1500, WAIT_MAX_MS = 8000, STEP_MS = 250;

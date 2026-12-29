@@ -52,7 +52,7 @@ jobs:
           python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/live01-native-originals" --apply-in-ci
           node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/live01-native-inventory.json"
           echo "SKLUBOT_REQUIRE_FULL_COMPANIONS=1" >> "$GITHUB_ENV"
-      - name: Build Sklubot for the iOS simulator
+      - name: Build Ollobu for the iOS simulator
         working-directory: mobile
         run: |
           xcodebuild -version
@@ -63,13 +63,17 @@ jobs:
           npm install --no-save --package-lock=false @bacons/apple-targets@5.0.0 sharp@0.35.5
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
-          xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \
+          # Expo display name changes its generated project, not the registered app ID.
+          WORKSPACES=(ios/*.xcworkspace)
+          test "${#WORKSPACES[@]}" = 1 && test -d "${WORKSPACES[0]}"
+          SCHEME="$(basename "${WORKSPACES[0]}" .xcworkspace)"
+          xcodebuild -workspace "${WORKSPACES[0]}" -scheme "$SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/sklubot-build" CODE_SIGNING_ALLOWED=NO >"$RUNNER_TEMP/xcode.log" 2>&1 || {
               tail -n 120 "$RUNNER_TEMP/xcode.log"
               exit 1
             }
-          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Sklubot.app"
+          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/$SCHEME.app"
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
           test "$(plutil -extract NSSupportsLiveActivities raw "$APP/Info.plist")" = true
           EXT="$APP/PlugIns/SklubotLive.appex"

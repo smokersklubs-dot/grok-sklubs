@@ -57,7 +57,7 @@ enum SklubotShortcut: String, AppEnum {
 
 @available(iOS 17.0, *)
 struct SklubotWidgetConfiguration: WidgetConfigurationIntent {
-  static var title: LocalizedStringResource = "SKLUBOT shortcuts"
+  static var title: LocalizedStringResource = "Ollobu shortcuts"
   static var description = IntentDescription("Choose the shortcuts on your widget.")
   @Parameter(title: "First shortcut", default: .bots) var first: SklubotShortcut
   @Parameter(title: "Second shortcut", default: .tasks) var second: SklubotShortcut
@@ -123,7 +123,7 @@ private struct SummaryView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text("SKLUBOT").font(.caption.weight(.bold)).tracking(1)
+      Text("OLLOBU").font(.caption.weight(.bold)).tracking(1)
       if let summary = entry.summary {
         HStack(spacing: 3) {
           ForEach(Array(summary.portraits.enumerated()), id: \.offset) { _, id in portrait(id) }
@@ -141,7 +141,7 @@ private struct SummaryView: View {
         }
       } else {
         Spacer(minLength: 2)
-        Text("Open SKLUBOT to refresh").font(.subheadline.weight(.medium))
+        Text("Open Ollobu to refresh").font(.subheadline.weight(.medium))
         Spacer(minLength: 2)
       }
       Spacer(minLength: 0)
@@ -165,7 +165,7 @@ struct SklubotSummaryWidget: Widget {
     AppIntentConfiguration(kind: "SklubotSummary", intent: SklubotWidgetConfiguration.self, provider: SummaryProvider()) { entry in
       SummaryView(entry: entry)
     }
-    .configurationDisplayName("SKLUBOT activity")
+    .configurationDisplayName("Ollobu activity")
     .description("Follow your companions and open your favourite shortcuts.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
   }

@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Which build of Sklubot answers here: the package version, the commit it was built from and when — shown by the public
+ * Which build of Ollobu answers here: the package version, the commit it was built from and when — shown by the public
  * GET /api/health (harmless: the same thing as a release number), the doctor in Settings, the apps and the companion,
  * and compared with the repository by `npm run release:check` (docs/RECETTE.md).
  *

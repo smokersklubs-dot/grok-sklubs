@@ -44,7 +44,7 @@ after(() => http.close());
 
 const { NVIDIA_BUILD_URL, NVIDIA_FREE_MODELS, NVIDIA_FREE_PRESET } = await import("../src/nvidia-build-config.js");
 
-const IDS = ["deepseek", "openrouter", "openai", "xai", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio", "sambanova"];
+const IDS = ["deepseek", "openrouter", "openai", "xai", "meta", "mistral", "groq", "together", "fireworks", "gemini", "cerebras", "moonshot", "zai", "perplexity", "qwen", "minimax", "ollama", "lmstudio", "sambanova"];
 /** Added on 2026-12-09 (Perplexity, Qwen, MiniMax): no model list documented, names suggested from the official page. */
 const ADDED = new Set(["perplexity", "qwen", "minimax"]);
 
@@ -56,9 +56,22 @@ test("ten or more verified presets: an official address, a key page, a cited sou
     assert.equal(p.preset, id);
     assert.match(p.keysUrl, /^https:\/\//, `${id}: « Créer une clé »`);
     assert.match(p.source, /^https:\/\//, `${id}: the official page it was read on`);
-    assert.equal(p.checkedOn, id === "sambanova" || ADDED.has(id) ? "2026-12-09" : "2026-11-30");
+    assert.equal(p.checkedOn, id === "meta" ? "2026-12-28" : id === "sambanova" || ADDED.has(id) ? "2026-12-09" : "2026-11-30");
     if (id === "zai") assert.ok(p.models.every((m: any) => m.input === 0 && m.output === 0), "zai: only its free models, at price 0");
-    else assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
+    else if (id === "meta") {
+      // Official Standard-mode pricing: https://dev.meta.ai/docs/pricing-rate-limits
+      assert.deepEqual(p.models, [
+        { id: "muse-wonder-1.0", contextWindow: 1048576, input: 4, output: 20, cached: 0.2, images: true },
+        { id: "muse-spark-1.3", contextWindow: 1048576, input: 1.25, output: 4.25, cached: 0.15, images: true },
+      ]);
+      assert.equal(p.baseUrl, "https://api.meta.ai/v1");
+      assert.equal(p.keysUrl, "https://dev.meta.ai");
+      assert.equal(p.source, "https://dev.meta.ai/docs/coding-agents");
+      assert.equal(p.listsModels, false);
+      assert.equal(p.keyName, "MODEL_API_KEY");
+      assert.deepEqual(p.modelIds, p.models.map((m: any) => m.id));
+      assert.notEqual(p.free, true, "pay-as-you-go, never shown as a free service");
+    } else assert.deepEqual(p.models, [], `${id}: models come from the provider's own list, never written here`);
     assert.equal(typeof p.listsModels, "boolean");
     if (!p.listsModels) assert.match(p.modelsUrl, /^https:\/\//, `${id}: where to read the model names`);
     if (p.local) assert.match(p.baseUrl, /^http:\/\/localhost:\d+\/v1$/);
@@ -68,7 +81,7 @@ test("ten or more verified presets: an official address, a key page, a cited sou
       assert.equal(p.listsModels, false, `${id}: no documented model list, the name is typed`);
       assert.ok(p.modelIds.length >= 2 && p.modelIds.every((m: string) => /^[A-Za-z0-9._-]+$/.test(m)), `${id}: suggested names, never a price`);
       assert.match(p.keyName, /^[A-Z_]+_API_KEY$/);
-    } else assert.equal(p.modelIds, undefined, `${id}: names come from its own list`);
+    } else if (id !== "meta") assert.equal(p.modelIds, undefined, `${id}: names come from its own list`);
   }
   assert.equal(PRESETS.qwen.baseUrl, "https://dashscope-intl.aliyuncs.com/compatible-mode/v1");
   assert.equal(PRESETS.minimax.baseUrl, "https://api.minimax.io/v1");

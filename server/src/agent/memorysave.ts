@@ -5,7 +5,7 @@ import { rankNotes } from "./recall.js";
 import { looksSecret } from "./sensitive.js";
 
 /**
- * L67, the rest of « Apprentissage plus réactif et plus juste » (Sklubot's own code):
+ * L67, the rest of « Apprentissage plus réactif et plus juste » (Ollobu's own code):
  *  - invisible characters (zero-width spaces and joiners, direction marks and overrides, soft hyphens, BOM, control
  *    characters) are removed from every note before it is kept: they hide text and break the comparison of notes;
  *  - `memory_save` says when the note is already there (and which one) instead of keeping it twice;

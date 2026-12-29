@@ -1,6 +1,6 @@
 /*
  * Portions adapted from affaan-m/ECC (https://github.com/affaan-m/ECC, commit 4adeee6732a12d1540f49a4d50a38ce8c97f9a53),
- * Copyright (c) 2026 Affaan Mustafa, MIT License; modified for Sklubot: the "CRITICAL" secret patterns of
+ * Copyright (c) 2026 Affaan Mustafa, MIT License; modified for Ollobu: the "CRITICAL" secret patterns of
  * agents/opensource-sanitizer.md (generic API-key assignment, AWS secret access key, database URL with a password,
  * Google OAuth client secret, Slack incoming webhook, SendGrid and Mailgun keys) rewritten as JavaScript RegExps with a
  * capture group for the value only, word boundaries, and the same "kind" vocabulary as shared.ts SECRET_FORMATS. The

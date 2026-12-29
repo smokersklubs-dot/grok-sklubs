@@ -151,7 +151,7 @@ export function SettingsScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}>
           <Logo size={40} />
           <View>
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: "600" }}>Sklubot</Text>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: "600" }}>Ollobu</Text>
             <Text style={{ color: c.text3, fontSize: 13 }}>{t("settings.version", { v: version })}</Text>
             {serverBuild && <Text style={{ color: c.text3, fontSize: 13 }}>{t("settings.serverVersion", { v: serverBuild })}</Text>}
           </View>

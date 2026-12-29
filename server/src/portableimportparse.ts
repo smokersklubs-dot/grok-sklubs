@@ -124,7 +124,7 @@ function notes(value: Record<string, unknown>, file: ArchiveSource): PortableArc
     const cleaned = cleanText(note.text);
     const sourceId = identifier(note.id, "note id") ?? `missing-id-${sha256(note.text)}`;
     const createdAt = stamp(note.createdAt, "note createdAt");
-    const warnings = ["This is Sklubot's portable-notes format, not a verified official dot export. Source labels and authors are supplied by the file."];
+    const warnings = ["This is Ollobu's portable-notes format, not a verified official dot export. Source labels and authors are supplied by the file."];
     if (cleaned.redacted) warnings.push("Detected secrets were masked before the preview. Review the remaining text before importing.");
     return finish({
       kind: "note", provider, sourceId, title: label(note.title, "Untitled note"), createdAt,
@@ -156,7 +156,7 @@ export function parsePortableFiles(files: unknown): { records: PortableArchiveRe
     if (object(data) && data.format === "sklubot-portable-notes") parsed = notes(data, source);
     else {
       const list = Array.isArray(data) ? data : object(data) && Array.isArray(data.conversations) ? data.conversations : object(data) && object(data.mapping) ? [data] : null;
-      if (!list || !list.length) return problem("Unrecognised format. Supply ChatGPT conversation JSON or Sklubot portable notes version 1.");
+      if (!list || !list.length) return problem("Unrecognised format. Supply ChatGPT conversation JSON or Ollobu portable notes version 1.");
       if (list.length > LIMITS.records) tooLarge("Too many records in this batch (200 maximum).");
       parsed = list.map((item, i) => conversation(item, source, i));
     }

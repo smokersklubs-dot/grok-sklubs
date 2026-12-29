@@ -264,7 +264,7 @@ test("push and e-mail: once per reader and channel; switches, quiet hours, e-mai
     assert.deepEqual(by("email", "skipped"), [ids.ann], "Ann chose no e-mails");
     assert.ok(!first.some((s) => s.userId === ids.bob), "Bob is in his quiet hours: nothing yet");
     const m = mails.find((x) => x.to === "owner@example.com")!;
-    assert.match(m.subject, /^\[Sklubot\] New · New voices$/);
+    assert.match(m.subject, /^\[Ollobu\] New · New voices$/);
     assert.match(m.text, /Try them: https:\/\/example\.com\/voices/);
     assert.match(m.text, /See: https:\/\/example\.com\/voices/);
     assert.match(m.text, /https:\/\/bots\.example\.test\/\?view=today/);

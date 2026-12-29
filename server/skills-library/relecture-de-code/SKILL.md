@@ -3,7 +3,7 @@ name: Code review
 description: Review a code change like the person who will be called when it breaks - read the diff and the code around it, cover every changed file, look in order for bugs, risks, scale, missing tests, slowness and code that should not exist, keep only findings with a concrete case, explain each in plain words, and report changes in behaviour.
 ---
 
-> Adapted from DietrichGebert/ponytail "ponytail-review" (© 2026 DietrichGebert, MIT) and alibaba/open-code-review "open-code-review-delegate" (© 2026 alibaba/open-code-review Contributors, Apache License 2.0). Modified for Sklubot (2026-11-22): merged; the review CLI and its rules service removed, plain git commands kept; written for Sklubot bots reviewing on their computer or a teammate's work; the original product names are not used as titles; translated into French.
+> Adapted from DietrichGebert/ponytail "ponytail-review" (© 2026 DietrichGebert, MIT) and alibaba/open-code-review "open-code-review-delegate" (© 2026 alibaba/open-code-review Contributors, Apache License 2.0). Modified for Ollobu (2026-11-22): merged; the review CLI and its rules service removed, plain git commands kept; written for Ollobu bots reviewing on their computer or a teammate's work; the original product names are not used as titles; translated into French.
 
 # Code review
 

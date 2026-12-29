@@ -3,7 +3,7 @@ name: Market and competitor study
 description: Research a market or competitors so it supports a decision - every claim sourced, fact apart from inference, a TAM/SAM/SOM estimate shown with its arithmetic, a scoped set of competitors scored on the same dimensions with evidence, a literature review when the question is scientific, and a report that ends on a decision.
 ---
 
-> Adapted from ECC "market-research", "competitive-platform-analysis", "benchmark-methodology", "competitive-report-structure" and "scientific-thinking-literature-review" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Sklubot (2026-11-22): merged into one method for small businesses, scoring dimensions generalised beyond design studios, paid scraping services removed, searches with search_web, deep_research_start and the bot's browser, translated into French.
+> Adapted from ECC "market-research", "competitive-platform-analysis", "benchmark-methodology", "competitive-report-structure" and "scientific-thinking-literature-review" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Ollobu (2026-11-22): merged into one method for small businesses, scoring dimensions generalised beyond design studios, paid scraping services removed, searches with search_web, deep_research_start and the bot's browser, translated into French.
 
 # Market and competitor study
 
