@@ -6,7 +6,7 @@ import { orchestratorTurn, type TurnEvent } from "../src/contabo-orchestrator.js
 
 const KEY = "local-regression-fixture-not-a-real-key";
 const JOB = "a".repeat(32);
-type StreamMode = "unavailable" | "truncated" | "invalid-terminal" | "failed" | "requeued";
+type StreamMode = "unavailable" | "truncated" | "invalid-terminal" | "failed" | "requeued" | "crlf" | "cr-only" | "mixed-fragments" | "bom-multiline";
 async function fixture(t: TestContext, mode: StreamMode) {
   const calls: string[] = [];
   const server = createServer((req, res) => {
@@ -33,6 +33,28 @@ async function fixture(t: TestContext, mode: StreamMode) {
         send("reset", {});
         send("delta", {text: "final"});
         send("done", {id: JOB, status: "succeeded", result: {answer: "final"}});
+      }
+      if (mode === "crlf" || mode === "cr-only" || mode === "mixed-fragments" || mode === "bom-multiline") {
+        const terminal = JSON.stringify({id: JOB, status: "succeeded", result: {answer: "final"}});
+        if (mode === "bom-multiline") {
+          res.end("\uFEFFevent: delta\ndata: {\ndata: \"text\": \"final\"}\n\nevent:done\ndata:" + terminal + "\n\n");
+          return;
+        }
+        if (mode === "mixed-fragments") {
+          // Deliberately split CRLF across writes, and mix valid terminators.
+          res.write(": ping\r");
+          setImmediate(() => {
+            res.write("\nevent:delta\r");
+            setImmediate(() => {
+              res.write("\ndata:{\"text\":\"final\"}\n\r");
+              setImmediate(() => res.end("\nevent: done\r\ndata: " + terminal + "\r\n\r\n"));
+            });
+          });
+          return;
+        }
+        const nl = mode === "crlf" ? "\r\n" : "\r";
+        res.write("event:delta" + nl + "data:{\"text\":\"final\"}" + nl + nl);
+        res.write("event:done" + nl + "data:" + terminal + nl + nl);
       }
       res.end();
     } else res.writeHead(404).end();
@@ -85,3 +107,15 @@ test("callback failure after job acceptance cancels the job", async t => {
   }), /orchestrator_response_invalid/);
   assert.equal(f.cancelled(), 1);
 });
+
+for (const mode of ["crlf", "cr-only", "mixed-fragments", "bom-multiline"] as const) {
+  test("valid SSE line endings and field syntax: " + mode, async t => {
+    const f = await fixture(t, mode);
+    const events: TurnEvent[] = [];
+    const result = await orchestratorTurn(f.config, turns, "fast", e => events.push(e));
+    assert.equal(result.answer, "final");
+    assert.deepEqual(events, [{type: "answer", text: "final"}]);
+    assert.equal(f.cancelled(), 0);
+    assert.notEqual(result.firstTokenMs, null);
+  });
+}

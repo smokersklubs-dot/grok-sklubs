@@ -272,6 +272,7 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
   Promise<{ job: Record<string, unknown>; streamed: boolean; firstDeltaAt: number | null }> {
   return new Promise((resolve, reject) => {
     let settled = false, buffer = "", bytes = 0, streamed = false, firstDeltaAt: number | null = null;
+    let previousEndedCR = false, firstPiece = true;
     let req: ClientRequest | undefined, res: IncomingMessage | undefined;
     const fail = (e: OrchestratorError) => { if (settled) return; settled = true; reject(e); res?.destroy(); req?.destroy(); };
     const handle = (event: string, data: string) => {
@@ -309,7 +310,14 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
           onActivity?.();
           bytes += Buffer.byteLength(piece);
           if (bytes > 16 * 1024 * 1024) { fail(new OrchestratorError("orchestrator_response_invalid")); return; }
-          buffer += piece;
+          // SSE accepts LF, CRLF and CR. A CRLF can straddle two HTTP chunks.
+          let normalized = previousEndedCR && piece.startsWith("\n") ? piece.slice(1) : piece;
+          previousEndedCR = piece.endsWith("\r");
+          if (firstPiece && normalized.length) {
+            firstPiece = false;
+            if (normalized.charCodeAt(0) === 0xfeff) normalized = normalized.slice(1);
+          }
+          buffer += normalized.replace(/\r\n?/g, "\n");
           let k: number;
           while (!settled && (k = buffer.indexOf("\n\n")) >= 0) {
             const block = buffer.slice(0, k);
@@ -317,8 +325,13 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
             let event = "message";
             const data: string[] = [];
             for (const line of block.split("\n")) {
-              if (line.startsWith("event: ")) event = line.slice(7);
-              else if (line.startsWith("data: ")) data.push(line.slice(6));
+              if (!line || line.startsWith(":")) continue;
+              const colon = line.indexOf(":");
+              const field = colon < 0 ? line : line.slice(0, colon);
+              const rawValue = colon < 0 ? "" : line.slice(colon + 1);
+              const value = rawValue.startsWith(" ") ? rawValue.slice(1) : rawValue;
+              if (field === "event") event = value || "message";
+              else if (field === "data") data.push(value);
             }
             if (data.length) handle(event, data.join("\n"));
           }
