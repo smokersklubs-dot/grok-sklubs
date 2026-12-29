@@ -9765,6 +9765,8 @@ export const ar: PartialDict = {
   "computerShare.botDeviceChosen": "يستخدم {name} دائمًا {device}.",
   "computerShare.botDeviceOffline": "يستخدم {name} {device}، وهو غير متصل الآن: سيخبرك بدلًا من استخدام جهاز آخر.",
   "approval.allBotsBtn": "لكل بوتاتي",
+  "approval.details": "التفاصيل",
+  "approval.moreWays": "طرق أخرى للسماح",
   "approval.allBotsTitle": "نعم الآن، ويمكن لكل بوتاتك التحكم في أجهزتك دون بطاقة جديدة (الأوامر تبقى تطلب الإذن). يمكنك إزالة ذلك في الإعدادات ← أجهزتي المربوطة.",
   "autoscreen.toast": "{name} يستخدم متصفحه.",
   "autoscreen.watch": "شاهد الشاشة",
