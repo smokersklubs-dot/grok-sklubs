@@ -213,6 +213,7 @@ export async function orchestratorTurn(
   if (signal?.aborted) cancel();
   const started = performance.now();
   let jobId: string | undefined;
+  let terminalReceived = false;
   try {
     const job = {
       objective: last.content, mode: spec.mode, priority: options.priority === "background" ? "background" : "interactive",
@@ -231,6 +232,8 @@ export async function orchestratorTurn(
     const done = await readStream(config, id, controller.signal, onEvent, options.onActivity);
     const firstTokenMs = done.firstDeltaAt === null ? null : Math.round(done.firstDeltaAt - started);
     const j = done.job;
+    terminalReceived = ["succeeded", "failed", "cancelled", "blocked"].includes(String(j.status));
+    if (!terminalReceived) throw new OrchestratorError("orchestrator_response_invalid");
     const result = isRecord(j.result) ? j.result : {};
     const metrics = isRecord(j.metrics) ? j.metrics : {};
     const answer = typeof result.answer === "string" ? result.answer : "";
@@ -249,9 +252,10 @@ export async function orchestratorTurn(
       job: id.slice(0, 8), status: String(j.status), via: "orchestrator", execution,
     };
   } catch (e) {
-    // Streaming disconnect normally cancels the job. Explicit cancellation also covers an abort
-    // between receiving the job id and opening the stream, using a fresh bounded signal.
-    if (jobId && controller.signal.aborted) {
+    // A disconnect normally cancels the job once streaming is established. A refused,
+    // interrupted or malformed stream may never establish that server-side guard.
+    // Cancel any accepted job without a confirmed terminal result, using a fresh bounded signal.
+    if (jobId && !terminalReceived) {
       await orchestratorRequest(config, "POST", `/v1/jobs/${jobId}/cancel`, 1500).catch(() => undefined);
     }
     if (timedOut) throw new OrchestratorError("orchestrator_timeout");
@@ -301,12 +305,12 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
       response.setEncoding("utf8");
       response.on("data", (piece: string) => {
         if (settled) return;
-        onActivity?.();
-        bytes += Buffer.byteLength(piece);
-        if (bytes > 16 * 1024 * 1024) { fail(new OrchestratorError("orchestrator_response_invalid")); return; }
-        buffer += piece;
-        let k: number;
         try {
+          onActivity?.();
+          bytes += Buffer.byteLength(piece);
+          if (bytes > 16 * 1024 * 1024) { fail(new OrchestratorError("orchestrator_response_invalid")); return; }
+          buffer += piece;
+          let k: number;
           while (!settled && (k = buffer.indexOf("\n\n")) >= 0) {
             const block = buffer.slice(0, k);
             buffer = buffer.slice(k + 2);
