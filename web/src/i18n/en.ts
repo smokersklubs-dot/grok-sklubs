@@ -9613,6 +9613,8 @@ export const en = {
   "computerShare.botDeviceChosen": "{name} always uses {device}.",
   "computerShare.botDeviceOffline": "{name} uses {device}, which is not connected right now: it will tell you instead of taking another one.",
   "approval.allBotsBtn": "For all my bots",
+  "approval.details": "Details",
+  "approval.moreWays": "More ways to allow",
   "approval.allBotsTitle": "Yes now, and all your bots may take control of your computers without a new card (commands are still asked). You can remove it in Settings → My linked devices.",
   // L64 écran ouvert tout seul, L99 lots en parallèle
   "autoscreen.toast": "{name} is using its browser.",

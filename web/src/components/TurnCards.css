@@ -31,6 +31,7 @@
 .inbox-item-head { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; font-size: 12.5px; }
 .inbox-bot { font-weight: 650; }
 .inbox-item-title { overflow-wrap: anywhere; }
+.inbox-summary { margin: 2px 0 0; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .inbox-empty { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 600px) {
   .inbox-view .tasks-body { padding: 12px 16px 20px; }
@@ -46,7 +47,35 @@
 /* « À valider »: keys on a waiting card (CardKeys.tsx), the list's keyboard line, the phone header button (InboxView.tsx). */
 .card[data-card-keys]:focus-visible, .task-approval[data-card-keys]:focus-visible, .inbox-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .card-keys { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
+/* Audit UX 29/12/2026 : la ligne de touches ne s'affiche qu'au survol ou au focus de la carte
+   (ce que le commentaire de CardKeys.tsx promettait déjà) — plus de petit texte permanent
+   sous chaque carte en attente sur desktop. L'attribut aria-keyshortcuts garde l'info. */
+@media (hover: hover) and (pointer: fine) {
+  .card-keys { opacity: 0; transition: opacity 0.15s ease; }
+  .card:hover .card-keys, .card:focus-within .card-keys,
+  .inbox-item:hover .card-keys, .inbox-item:focus-within .card-keys,
+  .task-approval:hover .card-keys, .task-approval:focus-within .card-keys { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .card-keys { transition: none; } }
+}
 .inbox-keys { white-space: normal; }
+/* P1-a/P1-b (audit UX/UI 29/12/2026) : « Détails » replié de la carte d'autorisation en mode épuré, et menu
+   « Autoriser ▾ » — les portées durables en une rangée d'actions, chacune avec sa portée lue avant de choisir. */
+.approval-details-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; margin: -6px 0; background: none; border: none; font: inherit; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.approval-details-toggle svg { transition: transform 0.15s ease; }
+@media (prefers-reduced-motion: reduce) { .approval-details-toggle svg { transition: none; } }
+.approval-details-body { display: flex; flex-direction: column; gap: 4px; padding: 2px 6px 0; }
+.approval-details-body .approval-quote { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; font-style: italic; color: var(--text-2); overflow-wrap: anywhere; margin: 0; }
+.approval-details-body .approval-quote svg { flex: none; margin-top: 2px; }
+.approval-details-body .card-note { margin: 0; }
+.approval-scope-btn { padding: 0 10px; }
+.approval-scope-wrap .menu { min-width: 260px; }
+.approval-scope-item { align-items: flex-start; min-height: 44px; white-space: normal; text-align: start; }
+.approval-scope-item svg { flex: none; margin-top: 2px; }
+.approval-scope-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.approval-scope-label { font-weight: 600; }
+.approval-scope-desc { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+/* La carte rogne son contenu (.card overflow hidden) : le menu ouvert doit pouvoir dépasser. */
+.card.is-menu-open { overflow: visible; }
 .inbox-head-btn { display: none; align-items: center; gap: 4px; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .inbox-head-btn .count-badge { min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; }
 @media (hover: none) and (pointer: coarse) { .card-keys, .inbox-keys { display: none; } }
