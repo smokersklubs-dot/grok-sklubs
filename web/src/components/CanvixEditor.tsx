@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { ImageCropControls } from "./ImageCropControls";
 import { ApiError, api, apiUpload, enc } from "../api";
 import { loadCanvix, saveCanvix, type CanvixInput, type CanvixSave } from "../lib/creative-graphics/persistence";
 import { MAX_PROJECT_BYTES } from "../lib/creative-graphics/project";
@@ -15,6 +16,7 @@ import {
   removeLayer,
   serializeDoc,
   setRetouch,
+  setImageCrop,
   updateLayer,
   type EditorDoc,
   type GuideLine,
@@ -317,6 +319,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
               </button>
             )}
           </div>
+          <ImageCropControls value={doc?.crop} disabled={!doc || saving || genBusy} onChange={crop => doc && setDoc(setImageCrop(doc,crop))} />
           <label>
             {t("canvix.brightness")} : {doc?.retouch.brightness ?? 0}
             <input type="range" min={-100} max={100} step={1} value={doc?.retouch.brightness ?? 0} disabled={!doc || saving} onChange={(e) => doc && setDoc(setRetouch(doc, { brightness: Number(e.target.value) }))} />

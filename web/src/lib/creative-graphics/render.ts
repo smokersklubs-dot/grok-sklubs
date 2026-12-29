@@ -1,4 +1,5 @@
 import { createDoc, layerBounds, type EditorDoc, type GuideLine } from "./editor.ts";
+import { cropPixels } from "./document.ts";
 
 /** The same renderer paints the editor and its exports. Overlays are opt-in and never saved. */
 export function paintCanvix(canvas: HTMLCanvasElement, image: CanvasImageSource, doc: EditorDoc,
@@ -9,8 +10,11 @@ export function paintCanvix(canvas: HTMLCanvasElement, image: CanvasImageSource,
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const { brightness, contrast, saturation } = doc.retouch;
+  ctx.save();
+  if (doc.crop) { const box = cropPixels(doc.crop, doc.width, doc.height); ctx.beginPath(); ctx.rect(box.x, box.y, box.width, box.height); ctx.clip(); }
   ctx.filter = `brightness(${1 + brightness / 100}) contrast(${1 + contrast / 100}) saturate(${1 + saturation / 100})`;
   ctx.drawImage(image, 0, 0, doc.width, doc.height);
+  ctx.restore();
   ctx.filter = "none";
   ctx.textBaseline = "top";
   ctx.lineWidth = Math.max(1, doc.width / 800);

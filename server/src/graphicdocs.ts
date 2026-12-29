@@ -205,7 +205,7 @@ export function botEditDesign(userId: string, botId: string, id: string, expecte
     } else if (cmd.op === "update") {
       const patch = { ...(cmd.patch as Record<string, unknown>) }; delete patch.src; delete patch.provenance; delete patch.id; delete patch.type; // no image swap, no forged provenance, no identity change
       cmd = { op: "update", page: cmd.page, id: cmd.id, patch };
-    } else if (!["remove", "move", "page", "resize", "addPage", "removePage", "movePage", "renamePage"].includes(cmd.op)) throw new GraphicDocError("Unknown command");
+    } else if (!["remove", "move", "page", "resize", "addPage", "removePage", "movePage", "renamePage", "cropImage"].includes(cmd.op)) throw new GraphicDocError("Unknown command");
     try { doc = apply(doc, cmd); } catch (e) { throw new GraphicDocError((e as Error).message); }
   }
   const { json } = checked(doc);

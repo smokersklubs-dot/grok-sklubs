@@ -143,3 +143,32 @@ for (const theme of ["light", "dark"]) {
     }
   });
 }
+
+test("Canvix editor crops actual pixels non-destructively, with undo, redo and reopening", {skip,timeout:120_000}, async()=>{
+  const {page,ctx,errors}=await open(1280,800,false);
+  try{
+    const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement("canvas");c.width=100;c.height=40;const g=c.getContext("2d");g.fillStyle="#ff0000";g.fillRect(0,0,50,40);g.fillStyle="#0000ff";g.fillRect(50,0,50,40);return c.toDataURL("image/png").split(",")[1];}),"base64");
+    await page.locator('.ds-rail input[type="file"]').setInputFiles({name:"crop-test.png",mimeType:"image/png",buffer:png});
+    await page.locator(".ds-layers .ds-name").first().click();
+    await page.getByRole("button",{name:"Style"}).click();
+    const crop=page.locator('[data-testid="image-crop"]');
+    await crop.getByRole("slider",{name:"Gauche",exact:true}).fill("50");
+    await page.waitForTimeout(900);
+    const doc=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("sklubot.offline.v1.canvix.gallery")));
+    let d=await doc();
+    assert.equal(d.layers[0].crop.left,50);
+    assert.deepEqual([d.layers[0].x,d.layers[0].width],[90,50]);
+    const src=d.layers[0].src;
+    const pixels=await page.locator(".ds-canvas canvas").first().evaluate((c)=>{
+      const x=c.getContext("2d");const at=(i,j)=>Array.from(x.getImageData(Math.round(i*c.width/1080),Math.round(j*c.height/1080),1,1).data);return [at(60,60),at(110,60)];
+    });
+    assert.notDeepEqual(pixels[0],[255,0,0,255],"red part removed");
+    assert.deepEqual(pixels[1],[0,0,255,255],"blue part stays in place");
+    await page.getByRole("button",{name:"Annuler",exact:true}).click();
+    await page.waitForTimeout(900); d=await doc();assert.equal(d.layers[0].crop,undefined);assert.equal(d.layers[0].src,src);
+    await page.getByRole("button",{name:"Rétablir",exact:true}).click();
+    await page.waitForTimeout(900);await page.reload();await page.locator(".ds-canvas canvas").first().waitFor();
+    d=await doc();assert.equal(d.layers[0].crop.left,50);assert.equal(d.layers[0].src,src);
+    assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
+});
