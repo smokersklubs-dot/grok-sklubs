@@ -4306,7 +4306,7 @@ export const zh: PartialDict = {
   "dl.windows": "Windows 10 或 11，64 位",
   "dl.mac": "macOS 13 或更高版本 · Intel 和 Apple 芯片",
   "dl.linux": "64 位 Linux（x64）",
-  "dl.linux.hint": "Ubuntu、Debian：安装 .deb（sudo apt install ./Sklubot-….deb）。其他系统：给 AppImage 加上可执行权限，然后双击。",
+  "dl.linux.hint": "Ubuntu、Debian：安装 .deb（sudo apt install ./Ollobu-….deb）。其他系统：给 AppImage 加上可执行权限，然后双击。",
   "dl.android": "Android 7.0 或更高版本",
   "dl.ios": "iPhone 和 iPad 上的 Safari",
   "dl.ios.hint": "目前还没有 iPhone 或 iPad 应用。Ollobu 改为通过 Safari 安装：全屏显示，有自己的图标，使用同一个账号。",

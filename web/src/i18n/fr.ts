@@ -5739,7 +5739,7 @@ export const fr: Dict = {
   "dl.windows": "Windows 10 ou 11, 64 bits",
   "dl.mac": "macOS 13 ou plus récent · Intel et Apple Silicon",
   "dl.linux": "Linux 64 bits (x64)",
-  "dl.linux.hint": "Ubuntu, Debian : installe le .deb (sudo apt install ./Sklubot-….deb). Autres : rends l'AppImage exécutable, puis double-clique.",
+  "dl.linux.hint": "Ubuntu, Debian : installe le .deb (sudo apt install ./Ollobu-….deb). Autres : rends l'AppImage exécutable, puis double-clique.",
   "dl.android": "Android 7.0 ou plus récent",
   "dl.ios": "Safari sur iPhone et iPad",
   "dl.ios.hint": "Il n'y a pas encore d'application iPhone ou iPad. Ollobu s'installe depuis Safari : en plein écran, avec son icône, et le même compte.",

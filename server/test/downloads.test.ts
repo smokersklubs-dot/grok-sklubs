@@ -146,3 +146,36 @@ test("an .rpm build is offered like the others once a release has one", () => {
   const d = appDownloads(path.join(tmpdir(), "does-not-exist-sklubot"), [{ name: "Sklubot-1.2.0-linux.rpm", url: "https://github.com/x/y/releases/download/desktop-v1.2.0/Sklubot-1.2.0-linux.rpm", size: 9 }]);
   assert.deepEqual(d.desktop.map((f) => [f.os, f.kind]), [["linux", "rpm"]]);
 });
+
+
+test("Ollobu-branded artifacts are offered without losing legacy compatible downloads", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ollobu-dl-brand-"));
+  writeFileSync(path.join(dir, "Ollobu-2.0.0-win.exe"), Buffer.alloc(20));
+  writeFileSync(path.join(dir, "Sklubot-1.0.0-linux.AppImage"), Buffer.alloc(10));
+  const gh = (name: string) => ({ name, size: 10, url: `https://github.com/example/example/releases/download/app-v2.0.0/${name}` });
+  const result = appDownloads(dir, [gh("ollobu-android-2.0.0.apk")]);
+  assert.equal(result.desktop.find((x) => x.os === "windows")?.name, "Ollobu-2.0.0-win.exe");
+  assert.equal(result.desktop.find((x) => x.os === "linux")?.name, "Sklubot-1.0.0-linux.AppImage");
+  assert.equal(result.android?.name, "ollobu-android-2.0.0.apk");
+  assert.ok(relayDownloads(dir).files.some((x) => x.name === "Ollobu-2.0.0-win.exe"));
+});
+
+test("prefer current branding at equal version, never an older version; equal-brand local file stays preferred", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ollobu-dl-brand-priority-"));
+  writeFileSync(path.join(dir, "Sklubot-2.0.0-win.exe"), Buffer.alloc(5));
+  writeFileSync(path.join(dir, "Ollobu-2.0.0-mac.dmg"), Buffer.alloc(5));
+  const gh = (name: string) => ({ name, size: 10, url: `https://github.com/example/example/releases/download/app-v2.0.0/${name}` });
+  const result = appDownloads(dir, ["Ollobu-2.0.0-win.exe", "Ollobu-2.0.0-mac.dmg", "Ollobu-1.0.0-linux.deb", "Sklubot-2.0.0-linux.deb", "sklubot-android-2.0.0.apk", "ollobu-android-2.0.0.apk"].map(gh));
+  assert.equal(result.desktop.find((x) => x.os === "windows")?.name, "Ollobu-2.0.0-win.exe");
+  assert.ok(result.desktop.find((x) => x.os === "mac")?.url.startsWith("/download/"));
+  assert.equal(result.desktop.find((x) => x.os === "linux")?.name, "Sklubot-2.0.0-linux.deb");
+  assert.equal(result.android?.name, "ollobu-android-2.0.0.apk");
+});
+
+test("release parser accepts both artifact names but refuses untrusted URLs or fake suffixes", () => {
+  const names = ["Ollobu-2.0.0-win.exe", "ollobu-android-2.0.0.apk", "Sklubot-1.0.0-mac.dmg", "Ollobu-2.0.0-win.exe.sh"];
+  const assets = names.map((name) => ({ name, size: 10, browser_download_url: `https://github.com/example/example/releases/download/app-v2.0.0/${name}` }));
+  assets.push({ name: "Ollobu-9.9.9-win.exe", size: 1, browser_download_url: "https://evil.invalid/x" });
+  const result = releaseFilesOf([{ tag_name: "app-v2.0.0", draft: false, prerelease: false, assets }]);
+  assert.deepEqual(result.map((x) => x.name).sort(), ["Ollobu-2.0.0-win.exe", "Sklubot-1.0.0-mac.dmg", "ollobu-android-2.0.0.apk"]);
+});

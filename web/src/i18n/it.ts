@@ -4318,7 +4318,7 @@ export const it: PartialDict = {
   "dl.windows": "Windows 10 o 11, 64 bit",
   "dl.mac": "macOS 13 o successivo · Intel e Apple Silicon",
   "dl.linux": "Linux a 64 bit (x64)",
-  "dl.linux.hint": "Ubuntu, Debian: installa il .deb (sudo apt install ./Sklubot-….deb). Altri: rendi eseguibile l'AppImage, poi fai doppio clic.",
+  "dl.linux.hint": "Ubuntu, Debian: installa il .deb (sudo apt install ./Ollobu-….deb). Altri: rendi eseguibile l'AppImage, poi fai doppio clic.",
   "dl.android": "Android 7.0 o successivo",
   "dl.ios": "Safari su iPhone e iPad",
   "dl.ios.hint": "Non c'è ancora un'app per iPhone o iPad. Ollobu si installa da Safari: a schermo intero, con la sua icona e lo stesso account.",

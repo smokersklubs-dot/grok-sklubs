@@ -5625,7 +5625,7 @@ export const ja: PartialDict = {
   "dl.windows": "Windows 10 または 11、64ビット",
   "dl.mac": "macOS 13 以降 · Intel と Apple Silicon",
   "dl.linux": "64ビット Linux（x64）",
-  "dl.linux.hint": "Ubuntu、Debian：.deb をインストール（sudo apt install ./Sklubot-….deb）。そのほか：AppImage を実行可能にしてダブルクリック。",
+  "dl.linux.hint": "Ubuntu、Debian：.deb をインストール（sudo apt install ./Ollobu-….deb）。そのほか：AppImage を実行可能にしてダブルクリック。",
   "dl.android": "Android 7.0 以降",
   "dl.ios": "iPhone と iPad の Safari",
   "dl.ios.hint": "iPhone・iPad 用アプリはまだありません。代わりに Safari からインストールできます：全画面、専用アイコンつき、同じアカウントで。",

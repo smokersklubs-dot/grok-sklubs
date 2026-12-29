@@ -10,10 +10,10 @@ Les fichiers sont sur la page **Télécharger Ollobu** de ton serveur (`https://
 
 | Système | Fichier | Remarques |
 |---|---|---|
-| Windows 10/11 | `Sklubot-…-win.exe` (installateur) ou `Sklubot-…-win.zip` (sans installation : décompresse, puis lance `Sklubot.exe`) | voir « Windows » plus bas |
-| macOS 13 ou plus récent (Intel et Apple Silicon, un seul fichier) | `Sklubot-…-mac.dmg` | ouvre-le et glisse Ollobu dans Applications ; voir « macOS » plus bas |
-| Linux (Ubuntu, Debian…) | `Sklubot-…-linux.deb` (conseillé) | `sudo apt install ./Sklubot-…-linux.deb` |
-| Linux (autres) | `Sklubot-…-linux.AppImage` | `chmod +x Sklubot-…-linux.AppImage`, puis double‑clic |
+| Windows 10/11 | `Ollobu-…-win.exe` (installateur) ou `Ollobu-…-win.zip` (sans installation : décompresse, puis lance `Ollobu.exe`) | voir « Windows » plus bas |
+| macOS 13 ou plus récent (Intel et Apple Silicon, un seul fichier) | `Ollobu-…-mac.dmg` | ouvre-le et glisse Ollobu dans Applications ; voir « macOS » plus bas |
+| Linux (Ubuntu, Debian…) | `Ollobu-…-linux.deb` (conseillé) | `sudo apt install ./Ollobu-…-linux.deb` |
+| Linux (autres) | `Ollobu-…-linux.AppImage` | `chmod +x Ollobu-…-linux.AppImage`, puis double‑clic |
 
 Aucune installation de Node.js n'est nécessaire. Pour vérifier un fichier téléchargé depuis GitHub : son empreinte SHA‑256 est dans `SHA256SUMS.txt` sur la même page.
 
@@ -180,7 +180,7 @@ npm run dist:win:zip           # Windows sans installation, constructible depuis
 npm run dist:mac               # sur macOS uniquement
 ```
 
-- Les fichiers produits s'appellent `Sklubot-<version>-<os>.<ext>` (`linux`, `win`, `mac`). Copiés dans `web/public/download/`, le serveur les propose sur `/telecharger` et dans **Réglages › Ordinateurs** (`GET /api/downloads`, public).
+- Les fichiers produits s'appellent `Ollobu-<version>-<os>.<ext>` (`linux`, `win`, `mac`). Copiés dans `web/public/download/`, le serveur les propose sur `/telecharger` et dans **Réglages › Ordinateurs** (`GET /api/downloads`, public).
 - Publication : workflow GitHub Actions à relire, [`.github-workflow-example.yml`](.github-workflow-example.yml) (tag `desktop-vX.Y.Z` → construction Linux, Windows, macOS sur leurs propres machines → Release GitHub avec les fichiers et `SHA256SUMS.txt`).
 - Protocole du Relais : [`docs/RELAIS-PROTOCOLE.md`](../docs/RELAIS-PROTOCOLE.md) (inchangé ; l'application s'annonce toujours `sklubot-relais` dans le `hello`).
 - Sous Linux en root (conteneurs), Electron exige `--no-sandbox` ; les scripts de test l'ajoutent.

@@ -86,6 +86,8 @@ export function FileTable({ data, releases }: { data: AppDownloads | null | unde
   const t = useT();
   const files = allFiles(data);
   const sums = [...new Set(files.map((f) => f.sha256Url).filter((u): u is string => !!u))];
+  const windowsFile = files.find((f) => /^(?:Ollobu|Sklubot)-\d+\.\d+\.\d+-win\.exe$/.test(f.name))?.name;
+  const macFile = files.find((f) => /^(?:Ollobu|Sklubot)-\d+\.\d+\.\d+-mac\.dmg$/.test(f.name))?.name;
   return (
     <div className="dlp-table-wrap ln-reveal">
       {files.length ? (
@@ -119,8 +121,8 @@ export function FileTable({ data, releases }: { data: AppDownloads | null | unde
           </p>
         </div>
         <div className="dlp-verify-cmds">
-          <CopyLine label="Windows" command="Get-FileHash .\Sklubot-*-win.exe -Algorithm SHA256" />
-          <CopyLine label="macOS" command="shasum -a 256 Sklubot-*-mac.dmg" />
+          <CopyLine label="Windows" command={`Get-FileHash .\\${windowsFile ?? "Ollobu-*-win.exe"} -Algorithm SHA256`} />
+          <CopyLine label="macOS" command={`shasum -a 256 ${macFile ?? "Ollobu-*-mac.dmg"}`} />
           <CopyLine label="Linux" command="sha256sum -c SHA256SUMS.txt --ignore-missing" />
         </div>
       </div>

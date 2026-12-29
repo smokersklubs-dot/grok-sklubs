@@ -8,7 +8,7 @@
   "main": "src/main/main.js",
   "author": {
     "name": "Ollobu",
-    "email": "desktop@sklubot.invalid"
+    "email": "contact@ollobu.com"
   },
   "homepage": "https://github.com/smokersklubs-dot/grok-sklubs",
   "repository": {
@@ -57,7 +57,7 @@
   "build": {
     "appId": "fr.sklubot.desktop",
     "productName": "Ollobu",
-    "artifactName": "Sklubot-${version}-${os}.${ext}",
+    "artifactName": "Ollobu-${version}-${os}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -128,7 +128,7 @@
       ]
     },
     "win": {
-      "executableName": "Sklubot",
+      "executableName": "Ollobu",
       "target": [
         {
           "target": "nsis",

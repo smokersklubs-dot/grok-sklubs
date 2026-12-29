@@ -121,7 +121,7 @@ jobs:
           cd android
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           mkdir -p ../e2e-out
-          cp app/build/outputs/apk/release/app-release.apk ../e2e-out/sklubot-android-test.apk
+          cp app/build/outputs/apk/release/app-release.apk ../e2e-out/ollobu-android-test.apk
           ls -la ../e2e-out
 
       - name: Remove the release key after building the APK
@@ -134,16 +134,16 @@ jobs:
         run: |
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           echo "build-tools : $BT"
-          "$BT/aapt2" dump badging sklubot-android-test.apk > badging.txt
+          "$BT/aapt2" dump badging ollobu-android-test.apk > badging.txt
           head -n 5 badging.txt; grep -E "^(minSdkVersion|sdkVersion|targetSdkVersion|native-code|launchable-activity)" badging.txt
           grep -q "^package: name='$APP_ID'" badging.txt || { echo "::error::Nom de paquet inattendu"; exit 1; }
           grep -Eq "^(minSdkVersion|sdkVersion):'24'" badging.txt || { echo "::error::minSdk attendu : 24"; exit 1; }
           grep -q "^launchable-activity:" badging.txt || { echo "::error::Aucune activité de lancement : l'appli n'aurait pas d'icône"; exit 1; }
           grep "^native-code:" badging.txt | grep -q "'x86_64'" || { echo "::error::Pas de code x86_64 : l'émulateur ne pourrait pas l'installer"; exit 1; }
           grep "^native-code:" badging.txt | grep -q "'arm64-v8a'" || { echo "::error::Pas de code arm64-v8a : les téléphones (Samsung…) ne pourraient pas l'installer"; exit 1; }
-          "$BT/aapt2" dump xmltree --file AndroidManifest.xml sklubot-android-test.apk > manifest.txt
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml ollobu-android-test.apk > manifest.txt
           if grep -Eq 'BIND_ACCESSIBILITY_SERVICE|FOREGROUND_SERVICE_SPECIAL_USE' manifest.txt; then echo "::error::Le relais téléphone est présent dans l’APK standard"; exit 1; fi
-          "$BT/apksigner" verify --verbose --print-certs sklubot-android-test.apk | tee apksigner.txt
+          "$BT/apksigner" verify --verbose --print-certs ollobu-android-test.apk | tee apksigner.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" apksigner.txt || { echo "::error::Signature v2 absente"; exit 1; }
 
       # ---------- 2. A Sklubot server on this runner, with one account ----------
@@ -200,7 +200,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           working-directory: mobile
-          script: bash e2e/run-on-emulator.sh e2e-out/sklubot-android-test.apk e2e-out
+          script: bash e2e/run-on-emulator.sh e2e-out/ollobu-android-test.apk e2e-out
 
       # ---------- 4. Report ----------
       - name: Résumé en français
@@ -214,7 +214,7 @@ jobs:
             echo "|---|---|"
             echo "| $(mark '${{ steps.build.outcome }}') | Construction de l'APK standard |"
             echo "| $(mark '${{ steps.apkcheck.outcome }}') | Vérification de l'APK : nom, Android 7+ (minSdk 24), code arm64 et x86_64, signature |"
-            echo "| $(mark '${{ steps.server.outcome }}') | Serveur Sklubot de test démarré, compte créé |"
+            echo "| $(mark '${{ steps.server.outcome }}') | Serveur Ollobu de test démarré, compte créé |"
             if [ -s mobile/e2e-out/steps.txt ]; then
               while IFS='|' read -r s label; do echo "| $s | $label |"; done < mobile/e2e-out/steps.txt
             else
@@ -258,7 +258,7 @@ jobs:
         if: always()
         with:
           name: android-test-apk
-          path: mobile/e2e-out/sklubot-android-test.apk
+          path: mobile/e2e-out/ollobu-android-test.apk
           if-no-files-found: ignore
           retention-days: 14
 
@@ -340,8 +340,8 @@ jobs:
           mkdir -p release-out
           npx expo prebuild -p android --clean --no-install
           (cd android && ./gradlew :app:bundleRelease --no-daemon --stacktrace)
-          mv release-out/sklubot-android-test.apk release-out/sklubot-android.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab release-out/sklubot-store.aab
+          mv release-out/ollobu-android-test.apk release-out/ollobu-android.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release-out/ollobu-store.aab
           ls -la release-out
 
       # Signed with the release key, not the debug key the build falls back to without keystore.properties.
@@ -349,18 +349,18 @@ jobs:
         working-directory: mobile/release-out
         run: |
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
-          "$BT/aapt2" dump badging sklubot-android.apk > badging.txt
+          "$BT/aapt2" dump badging ollobu-android.apk > badging.txt
           grep -q "^package: name='$APP_ID'" badging.txt || { echo "::error::Nom de paquet inattendu"; exit 1; }
-          "$BT/aapt2" dump xmltree --file AndroidManifest.xml sklubot-android.apk > manifest.txt
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml ollobu-android.apk > manifest.txt
           if grep -Eq 'BIND_ACCESSIBILITY_SERVICE|FOREGROUND_SERVICE_SPECIAL_USE' manifest.txt; then echo "::error::Le relais téléphone est présent dans l’APK standard"; exit 1; fi
-          "$BT/apksigner" verify --verbose --print-certs sklubot-android.apk | tee apksigner.txt
+          "$BT/apksigner" verify --verbose --print-certs ollobu-android.apk | tee apksigner.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" apksigner.txt || { echo "::error::APK: signature v2 absente"; exit 1; }
           if grep -q "CN=Android Debug" apksigner.txt; then echo "::error::APK signé avec la clé de débogage"; exit 1; fi
           # An AAB is signed with JAR signing; jarsigner ships with the JDK (https://docs.oracle.com/en/java/javase/17/docs/specs/man/jarsigner.html).
-          jarsigner -verify -verbose -certs sklubot-store.aab > jarsigner.txt
+          jarsigner -verify -verbose -certs ollobu-store.aab > jarsigner.txt
           grep -q "jar verified" jarsigner.txt || { tail -n 20 jarsigner.txt; echo "::error::AAB non signé"; exit 1; }
           if grep -q "CN=Android Debug" jarsigner.txt; then echo "::error::AAB signé avec la clé de débogage"; exit 1; fi
-          sha256sum sklubot-android.apk sklubot-store.aab | tee SHA256SUMS.txt
+          sha256sum ollobu-android.apk ollobu-store.aab | tee SHA256SUMS.txt
 
       - name: Remove the release key
         if: always()
@@ -370,8 +370,8 @@ jobs:
         with:
           name: android-release
           path: |
-            mobile/release-out/sklubot-android.apk
-            mobile/release-out/sklubot-store.aab
+            mobile/release-out/ollobu-android.apk
+            mobile/release-out/ollobu-store.aab
             mobile/release-out/SHA256SUMS.txt
             mobile/release-out/apksigner.txt
             mobile/release-out/badging.txt
@@ -380,7 +380,7 @@ jobs:
           retention-days: 30
 
       # On a tag only: publish the tested, release-signed APK as a GitHub Release, named the way the server's download
-      # page expects (server/src/relay.ts, ANDROID_FILE = sklubot-android-X.Y.Z.apk). The AAB stays in the artifact:
+      # page expects (server/src/relay.ts, ANDROID_FILE = ollobu-android-X.Y.Z.apk). The AAB stays in the artifact:
       # it goes to Google Play, not to the download page.
       - name: Files for the download page
         id: publish
@@ -390,18 +390,18 @@ jobs:
           v="${GITHUB_REF_NAME#android-v}"
           echo "version=$v" >> "$GITHUB_OUTPUT"
           mkdir -p ../publish
-          cp sklubot-android.apk "../publish/sklubot-android-$v.apk"
-          (cd ../publish && sha256sum "sklubot-android-$v.apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp ollobu-android.apk "../publish/ollobu-android-$v.apk"
+          (cd ../publish && sha256sum "ollobu-android-$v.apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
       # https://github.com/softprops/action-gh-release
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/android-v')
         with:
-          name: Sklubot Android ${{ steps.publish.outputs.version }}
+          name: Ollobu Android ${{ steps.publish.outputs.version }}
           body: |
-            Appli Sklubot pour téléphone Android.
-            Installer : ouvrir le fichier sklubot-android-….apk sur le téléphone et accepter l'installation.
+            Appli Ollobu pour téléphone Android.
+            Installer : ouvrir le fichier ollobu-android-….apk sur le téléphone et accepter l'installation.
             Vérifier le fichier : comparer son empreinte SHA-256 avec SHA256SUMS.txt.
           files: |
-            mobile/publish/sklubot-android-*.apk
+            mobile/publish/ollobu-android-*.apk
             mobile/publish/SHA256SUMS.txt
           fail_on_unmatched_files: true
