@@ -9562,6 +9562,8 @@ export const en = {
   "attach.audio": "Voice note {name}",
   "call.kept": "No network: what you said is kept and will go as soon as the network is back.",
   "call.refused": "the server refused",
+  "reason.inherit": "Default",
+  "reason.saving": "Saving…",
   "reason.label": "Reasoning",
   "reason.botDefaultPlain": "The bot's own",
   "reason.title": "Reasoning in this conversation",

@@ -10,6 +10,7 @@ import { ActivityLine, DayDivider, EventRow, MessageBubble, NoticeRow, StepGroup
 import { Character, useCharacterState } from "../components/Character";
 import { useReplyWave } from "../components/character/useReplyWave";
 import { Composer } from "../components/Composer";
+import { ConversationModelControl, ConversationPowerControl } from "../components/ConversationModelControls";
 import { ModelHealthBanner } from "../components/ModelHealthBanner";
 import { TaskLanes } from "../components/TaskLanes";
 import { Icon } from "../components/Icon";
@@ -93,6 +94,7 @@ export function ChatScreen() {
           <Icon name="info" size={22} color={c.text2} />
         </Pressable>
       </View>
+      {bot.kind === "agent" && !bot.access && !inCall && <ConversationModelControl key={`${bot.id}:${bot.generation}`} bot={bot} />}
       {/* Android edge-to-edge can keep the window full-height even with adjustResize. */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={0}>
         {!thread?.loaded && thread?.error ? (
@@ -122,7 +124,7 @@ export function ChatScreen() {
           />
         )}
         <View style={{ paddingBottom: insets.bottom }}>
-          {inCall ? <CallPanel bot={bot} /> : <><ModelHealthBanner bot={bot} /><TaskLanes bot={bot} live={live} rows={thread?.rows} /><Composer bot={bot} live={live} /></>}
+          {inCall ? <CallPanel bot={bot} /> : <><ModelHealthBanner bot={bot} /><TaskLanes bot={bot} live={live} rows={thread?.rows} />{bot.kind === "agent" && !bot.access && <ConversationPowerControl key={`${bot.id}:${bot.generation}`} bot={bot} />}<Composer bot={bot} live={live} /></>}
         </View>
       </KeyboardAvoidingView>
     </View>

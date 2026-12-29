@@ -8085,6 +8085,8 @@ export const it: PartialDict = {
   "attach.audio": "Nota vocale {name}",
   "call.kept": "Niente rete: ciò che hai detto viene conservato e partirà appena torna la rete.",
   "call.refused": "il server ha rifiutato",
+  "reason.inherit": "Predefinito",
+  "reason.saving": "Salvataggio…",
   "reason.label": "Ragionamento",
   "reason.botDefaultPlain": "Quello del bot",
   "reason.title": "Ragionamento in questa conversazione",

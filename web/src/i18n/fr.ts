@@ -9564,6 +9564,8 @@ export const fr: Dict = {
   "attach.audio": "Note vocale {name}",
   "call.kept": "Pas de réseau : ce que tu as dit est gardé et partira dès que le réseau revient.",
   "call.refused": "le serveur a refusé",
+  "reason.inherit": "Par défaut",
+  "reason.saving": "Enregistrement…",
   "reason.label": "Réflexion",
   "reason.botDefaultPlain": "Celle du bot",
   "reason.title": "Réflexion dans cette conversation",

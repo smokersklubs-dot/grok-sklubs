@@ -9381,6 +9381,8 @@ export const ja: PartialDict = {
   "attach.audio": "ボイスメモ {name}",
   "call.kept": "ネットワークがありません。話した内容は保存され、ネットワークが戻りしだい送られます。",
   "call.refused": "サーバーが拒否しました",
+  "reason.inherit": "既定",
+  "reason.saving": "保存中…",
   "reason.label": "推論",
   "reason.botDefaultPlain": "ボットの設定",
   "reason.title": "この会話の推論",

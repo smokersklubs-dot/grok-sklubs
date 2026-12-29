@@ -6,6 +6,7 @@ import { sideText, useLocale, useT } from "../i18n";
 import { Icon } from "./Icon";
 import { ENGINE_BRAND, engineOfRef, prettyModel } from "../lib/engines";
 import { CONVERSATION_MODEL_EVENT } from "./ComposerMeta";
+import { OPEN_MODEL_MENU } from "../lib/slashbuiltins";
 import "./WorkContext.css";
 
 interface Context { label: string; engine: Engine | null; state: string; target: string; shared?: string; limited: boolean; until: number | null }
@@ -45,7 +46,7 @@ export function WorkContext({bot}: {bot: Bot}) {
     const on = (e: Event) => { const d = (e as CustomEvent<{ botId: string; ref: string }>).detail; if (d?.botId === bot.id) setChatModel(d.ref || ""); };
     window.addEventListener(CONVERSATION_MODEL_EVENT, on);
     return () => window.removeEventListener(CONVERSATION_MODEL_EVENT, on);
-  }, [bot.id]);
+  }, [bot.id, bot.generation]);
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
@@ -71,7 +72,7 @@ export function WorkContext({bot}: {bot: Bot}) {
   const noModel = !!data && !data.engine && state === "unavailable";
   const botModel = engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
   // A model chosen for this conversation only wins over the bot's default: it is the one that answers.
-  const model = noModel ? w.noModel : chatModel ? `${prettyModel(chatModel.split(":").slice(1).join(":") || chatModel)} · ${tr("c7.model.thisChat")}` : botModel;
+  const model = chatModel ? `${prettyModel(chatModel.split(":").slice(1).join(":") || chatModel)} · ${tr("c7.model.thisChat")}` : noModel ? w.noModel : botModel;
   const status = noModel ? "" : (STATES.has(state) ? w[state as keyof typeof w] : w.unknown) + (data?.limited ? w.quota : "");
   const problem = ["missing", "unavailable", "demo"].includes(state);
   const attention = problem || data?.limited || state === "unknown";
@@ -80,9 +81,12 @@ export function WorkContext({bot}: {bot: Bot}) {
     <div className="work-context" data-attention={attention || undefined} onKeyDown={e => {
       if (e.key === "Escape" && expanded) { e.stopPropagation(); setExpanded(false); control.current?.focus(); }
     }}>
+      <div className="work-model-controls">
+      <button type="button" className="work-model-select" title={tr("c7.model.title")} aria-label={tr("c7.model.title")} onClick={() => window.dispatchEvent(new CustomEvent(OPEN_MODEL_MENU, { detail: bot.id }))}>
+        <span className="work-model">{model}</span><Icon name="chevronDown" size={13} />
+      </button>
       <button type="button" ref={control} className="work-summary" aria-expanded={expanded} aria-controls={panel}
         aria-label={[w.aria, model, target, status].filter(Boolean).join(" · ")} onClick={() => setExpanded(v => !v)}>
-        <span className="work-model">{model}</span>
         <span className="work-device"><Icon name="monitor" size={14} /><span>{target}</span></span>
         <span className="work-state" data-connected={signedIn || undefined} title={status || model}>
           <Icon name={attention ? "alert" : signedIn ? "check" : "refresh"} size={14} />
@@ -90,6 +94,7 @@ export function WorkContext({bot}: {bot: Bot}) {
         </span>
         <Icon name="chevronDown" size={13} />
       </button>
+      </div>
       <span className="work-announcement" role="status">{status || model}</span>
       <div id={panel} hidden={!expanded && !attention} className="work-controls">
         {expanded && <span>{model} · {target}</span>}

@@ -8044,6 +8044,8 @@ export const zh: PartialDict = {
   "attach.audio": "语音消息 {name}",
   "call.kept": "没有网络：你说的话会保留，网络恢复后立即发送。",
   "call.refused": "服务器拒绝了",
+  "reason.inherit": "默认",
+  "reason.saving": "正在保存…",
   "reason.label": "推理",
   "reason.botDefaultPlain": "机器人自己的",
   "reason.title": "这段对话中的推理",

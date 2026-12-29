@@ -9714,6 +9714,8 @@ export const ar: PartialDict = {
   "attach.audio": "ملاحظة صوتية {name}",
   "call.kept": "لا توجد شبكة: ما قلته محفوظ وسيُرسل فور عودة الشبكة.",
   "call.refused": "رفض الخادم",
+  "reason.inherit": "افتراضي",
+  "reason.saving": "جارٍ الحفظ…",
   "reason.label": "التفكير",
   "reason.botDefaultPlain": "تفكير البوت",
   "reason.title": "التفكير في هذه المحادثة",

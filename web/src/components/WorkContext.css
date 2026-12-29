@@ -63,3 +63,8 @@
   .work-model { flex-shrink: 1; }
   .work-device { max-width: 48cqi; }
 }
+
+.work-model-controls { display: flex; justify-content: center; align-items: center; gap: 4px; min-width: 0; }
+.work-model-select { display: flex; align-items: center; gap: 5px; max-width: 52%; min-width: 0; min-height: 44px; padding-inline: 8px; border-radius: var(--r-md); }
+.work-model-select > svg { flex: none; }
+.work-model-controls .work-summary { margin: 0; min-width: 0; }

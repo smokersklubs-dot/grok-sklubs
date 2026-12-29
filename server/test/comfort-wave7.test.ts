@@ -24,7 +24,7 @@ const { bots, users, rows, memories, skills } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { routines } = await import("../src/routines.js");
 const { autoTitle, applyRetention, listConversations } = await import("../src/convs.js");
-const { workModelFor } = await import("../src/agent/workmodel.js");
+const { workModelFor, conversationEffortFor } = await import("../src/agent/workmodel.js");
 const { buildSystemPrompt } = await import("../src/agent/prompt.js");
 const { replyPushDecision, noteDesk, logNotification, KEEP, MIN_WORK_MS, deskIdleSecOf, noteCall, inCall } = await import("../src/notifyrules.js");
 const { officePreview, zipEntries, OfficeError, columnOf } = await import("../src/officepreview.js");
@@ -180,6 +180,30 @@ test("L150: a model chosen for the open conversation is used for the owner's mes
   await call("PATCH", `/bots/${b.id}/conversations/${gen}`, { model: "nope:zzz" });
   assert.equal(workModelFor(bots.byId(b.id)!, { kind: "user", text: "x" } as any), rec.model);
   assert.equal((await call("PATCH", `/bots/${b.id}/conversations/${gen}`, { model: "bad model!" })).status, 400);
+});
+
+test("conversation power is persisted independently of model, isolated by conversation and ignored by routine work", async () => {
+  const b = await fresh("Puissance");
+  const rec = bots.byId(b.id)!;
+  const gen = rec.generation;
+  const endpoint = `/bots/${b.id}/conversations/${gen}`;
+  const trigger = { kind: "user", text: "Bonjour" } as const;
+  for (const effort of ["low", "medium", "high", "xhigh"] as const) {
+    assert.equal((await call("PATCH", endpoint, { effort, model: "w7:s" })).status, 200);
+    assert.equal(conversationEffortFor(rec, trigger), effort);
+    assert.equal(workModelFor(rec, trigger), "w7:s");
+    assert.equal(conversationEffortFor(rec, { kind: "routine", routineId: "r", name: "x", text: "x" } as any), rec.effort);
+  }
+  assert.equal((await call("PATCH", endpoint, { effort: "unlimited" })).status, 400);
+  assert.equal(conversationEffortFor(rec, trigger), "xhigh");
+  assert.equal(conversationEffortFor(rec, { kind: "user", text: "Réponds vite : bonjour" }), "low");
+  assert.equal((await call("PATCH", endpoint, { effort: "" })).status, 200);
+  assert.equal(conversationEffortFor(rec, trigger), rec.effort);
+  assert.equal(workModelFor(rec, trigger), "w7:s");
+  await call("PATCH", endpoint, { effort: "high" });
+  user(b.id, "Historique");
+  await call("POST", `/bots/${b.id}/reset`);
+  assert.equal(conversationEffortFor(bots.byId(b.id)!, trigger), rec.effort);
 });
 
 // ── L161 ──

@@ -8085,6 +8085,8 @@ export const de: PartialDict = {
   "attach.audio": "Sprachnotiz {name}",
   "call.kept": "Kein Netz: Was du gesagt hast, wird aufbewahrt und geht raus, sobald das Netz zurück ist.",
   "call.refused": "der Server hat abgelehnt",
+  "reason.inherit": "Standard",
+  "reason.saving": "Speichern…",
   "reason.label": "Denken",
   "reason.botDefaultPlain": "Das des Bots",
   "reason.title": "Denken in dieser Unterhaltung",

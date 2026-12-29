@@ -96,6 +96,35 @@ test("the conversation model picker fits a phone, scrolls and searches the full 
   } finally { await ctx.close(); }
 });
 
+test("top model action and power slider use independent conversation fields", { skip }, async () => {
+  const { page, ctx } = await openChat();
+  try {
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.__powerWrites = [];
+      window.fetch = (input, init) => {
+        const path = new URL(typeof input === "string" ? input : input.url, location.href).pathname;
+        if (path.includes("/conversations/") && init?.method === "PATCH") {
+          window.__powerWrites.push(JSON.parse(String(init.body)));
+          return Promise.resolve(Response.json({ ok: true }));
+        }
+        return original(input, init);
+      };
+    });
+    await page.getByRole("button", { name: "Modèle de cette conversation" }).click();
+    await page.getByRole("dialog", { name: "Modèle de cette conversation" }).waitFor();
+    await page.keyboard.press("Escape");
+    const slider = page.getByRole("slider", { name: "Réflexion dans cette conversation" });
+    await slider.focus();
+    await slider.press("End");
+    await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === "xhigh"));
+    assert.equal(await slider.getAttribute("aria-valuetext"), "Maximum");
+    await slider.press("Home");
+    await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === ""));
+    assert.ok(await page.evaluate(() => window.__powerWrites.every(p => Object.keys(p).join() === "effort")));
+  } finally { await ctx.close(); }
+});
+
 test("opens at the bottom and follows new rows", { skip }, async () => {
   const { page, ctx, errors } = await openChat();
   assert.ok((await gap(page)) <= 2, "opened at the bottom");

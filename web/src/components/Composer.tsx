@@ -592,7 +592,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           ))}
         </div>
       )}
-      {bot.kind === "agent" && !bot.access && <ComposerMeta bot={bot} live={live} />}{/* L150 model per conversation, L138 context gauge */}
+      {bot.kind === "agent" && !bot.access && <ComposerMeta key={`${bot.id}:${bot.generation}`} bot={bot} live={live} />}{/* L150 model per conversation, L138 context gauge */}
       <div className={`composer${dictation.state !== "idle" ? " is-dictating" : ""}`}>
         <div className="menu-wrap">
           <button type="button" className="icon-btn composer-plus" aria-label={t("composer.more")} title={t("composer.more")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
