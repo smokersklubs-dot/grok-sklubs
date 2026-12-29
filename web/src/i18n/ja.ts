@@ -9432,6 +9432,8 @@ export const ja: PartialDict = {
   "computerShare.botDeviceChosen": "{name} は常に {device} を使います。",
   "computerShare.botDeviceOffline": "{name} は {device} を使いますが、今は接続されていません。別のものを使わずに、あなたに知らせます。",
   "approval.allBotsBtn": "すべてのボットに",
+  "approval.details": "詳細",
+  "approval.moreWays": "その他の許可方法",
   "approval.allBotsTitle": "今回は許可し、今後はすべてのボットが新しいカードなしでコンピューターを操作できます（コマンドは引き続き確認されます）。設定 → リンク済みデバイスで解除できます。",
   "autoscreen.toast": "{name} がブラウザを使っています。",
   "autoscreen.watch": "画面を見る",

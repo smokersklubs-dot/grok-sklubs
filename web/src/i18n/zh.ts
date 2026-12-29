@@ -8095,6 +8095,8 @@ export const zh: PartialDict = {
   "computerShare.botDeviceChosen": "{name} 总是使用 {device}。",
   "computerShare.botDeviceOffline": "{name} 使用 {device}，但它现在没有连接：它会告诉你，而不是换用另一台。",
   "approval.allBotsBtn": "我所有的机器人",
+  "approval.details": "详情",
+  "approval.moreWays": "其他授权方式",
   "approval.allBotsTitle": "现在同意，并且你所有的机器人都可以接管你的电脑，无需新卡片（命令仍会询问）。你可以在 设置 → 我已绑定的设备 里取消。",
   "autoscreen.toast": "{name} 正在使用它的浏览器。",
   "autoscreen.watch": "观看屏幕",
