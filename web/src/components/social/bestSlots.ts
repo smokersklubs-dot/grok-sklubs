@@ -5,7 +5,7 @@
  * suggestion, and the calendar says so. Pure, so it is tested on its own (scripts/best-slots.test.mjs).
  */
 export interface SlotDelivery { status: string; publishedAt: number | null; metrics: Record<string, number> | null }
-export interface SlotPost { scheduledAt: string | null; deliveries: SlotDelivery[] }
+export interface SlotPost { id?: string; scheduledAt: string | null; deliveries: SlotDelivery[] }
 export interface BestSlot { day: number; hour: number; score: number; count: number }
 export interface BestSlots { slots: BestSlot[]; measured: number; enough: boolean }
 
@@ -32,16 +32,30 @@ export const weekday = (d: Date) => (d.getDay() + 6) % 7;
 export function bestSlots(posts: SlotPost[], now = Date.now(), top = 3): BestSlots {
   const cells = new Map<string, { day: number; hour: number; total: number; count: number }>();
   let measured = 0;
-  for (const p of posts) for (const d of p.deliveries) {
-    if (d.status !== "published") continue;
-    const at = d.publishedAt ?? (p.scheduledAt ? Date.parse(p.scheduledAt) : NaN);
-    if (!Number.isFinite(at) || at > now || now - at > WINDOW_MS) continue;
-    const s = scoreOf(d.metrics);
-    if (s === null) continue;
+  const seen = new Set<string>();
+  // One sample per publication, not per network. The first measured delivery anchors the actual local hour.
+  // Average measured deliveries in that same civil hour; a delayed retry cannot inflate an earlier slot.
+  const hourKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+  for (const p of posts) {
+    if (p.id && seen.has(p.id)) continue;
+    const valid: { at: number; score: number }[] = [];
+    for (const d of p.deliveries) {
+      if (d.status !== "published") continue;
+      const at = d.publishedAt ?? (p.scheduledAt ? Date.parse(p.scheduledAt) : NaN);
+      if (!Number.isFinite(at) || at > now || now - at > WINDOW_MS) continue;
+      const score = scoreOf(d.metrics);
+      if (score !== null) valid.push({ at, score });
+    }
+    if (!valid.length) continue;
+    const when = new Date(Math.min(...valid.map(v => v.at)));
+    const inHour = valid.filter(v => hourKey(new Date(v.at)) === hourKey(when));
+    const score = inHour.reduce((sum, v) => sum + v.score, 0) / inHour.length;
+    if (!Number.isFinite(score)) continue;
+    if (p.id) seen.add(p.id);
     measured++;
-    const when = new Date(at), key = `${weekday(when)}-${when.getHours()}`;
+    const key = `${weekday(when)}-${when.getHours()}`;
     const c = cells.get(key) ?? { day: weekday(when), hour: when.getHours(), total: 0, count: 0 };
-    c.total += s; c.count++; cells.set(key, c);
+    c.total += score; c.count++; cells.set(key, c);
   }
   if (measured < MIN_MEASURED) return { slots: [], measured, enough: false };
   const mean = [...cells.values()].reduce((a, c) => a + c.total, 0) / measured;
