@@ -231,7 +231,18 @@ export async function qwenModelChoices(userId: string, locale: string) {
 
 // ── The provider ─────────────────────────────────────────────────────────────────────────────────────────────────────
 type Wire = { role: "system" | "user" | "assistant"; content: string };
-const clipText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max)}\n[…]`);
+const CLIP_MARK = "\n[…]";
+const clipText = (s: string, max: number) => {
+  const size = Math.max(0, Math.floor(max));
+  return s.length <= size ? s : size <= CLIP_MARK.length ? s.slice(0, size) : s.slice(0, size - CLIP_MARK.length) + CLIP_MARK;
+};
+const clipNewest = (s: string, size: number) => {
+  if (s.length <= size) return s;
+  if (size <= CLIP_MARK.length + 2) return s.slice(0, size);
+  const marker = CLIP_MARK + "\n";
+  const head = Math.ceil((size - marker.length) / 2);
+  return s.slice(0, head) + marker + s.slice(-(size - marker.length - head));
+};
 
 /**
  * A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user.
@@ -263,22 +274,27 @@ export function toGatewayMessages(system: string, messages: ChatMessage[], hasTo
   }
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
-  // The tool declaration is reserved whole or not at all: a clipped catalog would teach the model broken calls.
-  // It may take up to 70 % of the budget (the newest history, tool results first, keeps the rest).
-  const declared = hasTools && tools && tools.length <= budgetChars * 0.7 ? tools : "";
+  // Every character counts, including omission markers and protocol instructions.
+  // Reserve at least a third for the newest message; large catalogs can be
+  // omitted, but never silently overrun a small serving context.
+  const budget = Number.isFinite(budgetChars) ? Math.max(1, Math.floor(budgetChars)) : 1;
+  const last = merged[merged.length - 1]!;
+  const userReserve = Math.min(last.content.length, Math.max(1, Math.floor(budget / 3)));
+  const maxSystem = Math.max(0, budget - userReserve);
+  const declared = hasTools && tools && tools.length <= Math.min(budget * 0.7, Math.max(0, maxSystem - 500)) ? tools : "";
   const note = hasTools && !declared ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
-  const limit = Math.max(500, Math.floor(budgetChars / 3), declared.length + 2000);
-  // Work methods normally live at the end of the prompt. Reserve space before trimming it for the CPU gateway.
+  const limit = Math.min(maxSystem, Math.max(Math.floor(budget / 3), declared.length + Math.min(2000, Math.floor(budget / 3)), note.length));
+  // Work methods normally live at the end of the prompt. Reserve their
+  // complete text only when it fits without sacrificing the current request.
   const text = textMethodBrief(methodBrief);
-  const brief = text && text.length <= limit / 2 ? "\n\n" + text : "";
+  const brief = text && text.length + 2 <= Math.max(0, (limit - declared.length - note.length) / 2) ? "\n\n" + text : "";
   const prefix = brief ? system.replace(methodBrief, "") : system;
-  const sys = clipText(prefix, Math.max(500, limit - brief.length - declared.length)) + brief + declared + note;
-  // The newest turns first, within the budget (the model's full trained window, see qwen-models.ts).
-  let room = Math.max(1000, budgetChars - sys.length);
+  const sys = clipText(prefix, Math.max(0, limit - brief.length - declared.length - note.length)) + brief + declared + clipText(note, limit);
+  let room = budget - sys.length;
   const kept: Wire[] = [];
   for (let i = merged.length - 1; i >= 0; i--) {
     const m = merged[i];
-    if (m.content.length > room) { if (!kept.length) kept.unshift({ role: m.role, content: `[…]\n${m.content.slice(-room)}` }); break; }
+    if (m.content.length > room) { if (!kept.length) kept.unshift({ role: m.role, content: clipNewest(m.content, room) }); break; }
     kept.unshift(m);
     room -= m.content.length;
   }

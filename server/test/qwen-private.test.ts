@@ -253,6 +253,46 @@ test("history fits the small context: newest turns kept, starts and ends with th
   assert.ok(out.reduce((n, m) => n + m.content.length, 0) <= 12_000 + 200);
 });
 
+test("the full wire prompt stays inside small context budgets, including omission markers and tool declarations", () => {
+  const message = { role:"user" as const, content:[{type:"text" as const,text:"START "+ "x".repeat(20_000)+" END"}] };
+  for (const budget of [1,64,256,1536,5376,12000]) {
+    for (const tools of ["", "T".repeat(Math.floor(budget*.6)), "T".repeat(budget*2)]) {
+      const out = qp.toGatewayMessages("S".repeat(30_000),[message],true,budget,"M".repeat(budget),tools);
+      assert.ok(out.reduce((n,m)=>n+m.content.length,0)<=budget, "wire prompt must stay within "+budget);
+      assert.equal(out.at(-1)!.role,"user");
+      if (budget>=256) {
+        assert.match(out.at(-1)!.content,/^START/);
+        assert.match(out.at(-1)!.content,/END$/);
+      }
+      if (tools.length>budget) assert.ok(!out[0].content.includes(tools));
+    }
+  }
+});
+
+test("context clipping preserves a complete method and tool catalog when they fit", () => {
+  const brief="guide_read sample — Vérifier le résultat avant livraison.";
+  const tools="\n\n<tools>catalogue complet</tools>";
+  const out=qp.toGatewayMessages("S".repeat(9000)+brief,[{role:"user",content:[{type:"text",text:"Demande"}]}],true,4096,brief,tools);
+  assert.match(out[0].content,/Vérifier le résultat avant livraison/);
+  assert.ok(out[0].content.endsWith(tools));
+  assert.equal(out.at(-1)!.content,"Demande");
+  assert.ok(out.reduce((n,m)=>n+m.content.length,0)<=4096);
+});
+
+test("direct gateway never exceeds the 1024-token context character budget", async () => {
+  const g=await fakeGateway("ok",["venus"]);
+  try {
+    useGateway(g.port,{QWEN_GATEWAY_CONTEXT:"1024"});
+    await qp.qwenProvider.runTurn({ model:"venus",system:"S".repeat(40000),effort:"max",tools:[],maxTokens:32768,
+      messages:[{role:"user",content:[{type:"text",text:"START "+"X".repeat(25000)+" END"}]}] });
+    const body=g.seen.find(x=>x.path==="/v1/chat/completions")!.body;
+    const input=body.messages.reduce((n:number,m:{content:string})=>n+m.content.length,0);
+    assert.ok(input<=(1024-body.max_tokens-256)*3);
+    assert.match(body.messages.at(-1).content,/^START/);
+    assert.match(body.messages.at(-1).content,/END$/);
+  } finally {g.server.close();qp._setQwenEnv(null);}
+});
+
 test("equivalent cost: Qwen at its public price; subscriptions and free variants priced like their API model; unknown stays unknown", () => {
   const qwen = equivalentRate("qwen4-35b-a3b")!;
   assert.deepEqual(qwen.prices, [0.06, 0.36, 0.003]);
