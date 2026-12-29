@@ -69,7 +69,7 @@ export function ConversationModelControl({ bot }: { bot: Bot }) {
         e => { if (active) setError(errText(e)); });
     return () => { active = false; };
   }, [open, client, bot.id, attempt]);
-  const current = label(choice.value || bot.model) || t("power.default");
+  const current = choice.value === "auto" ? t("power.auto") : label(choice.value || bot.model) || t("power.default");
   return <View style={{ paddingHorizontal: 12, borderBottomWidth: 1, borderColor: c.border }}>
     <Pressable accessibilityRole="button" accessibilityLabel={t("power.model")} disabled={!choice.ready || choice.busy}
       onPress={() => { setQuery(""); setOpen(true); }} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -84,6 +84,7 @@ export function ConversationModelControl({ bot }: { bot: Bot }) {
         <TextInput value={query} onChangeText={setQuery} placeholder={t("power.search")} placeholderTextColor={c.text3} style={{ color: c.text, borderColor: c.border, borderWidth: 1, borderRadius: 10, marginVertical: 10, padding: 12 }} />
         <ScrollView keyboardShouldPersistTaps="handled">
           {!query && <Pressable onPress={() => { setOpen(false); void choice.pick(""); }} style={{ minHeight: 48, justifyContent: "center" }} accessibilityState={{ selected: !choice.value }}><Text style={{ color: c.text }}>{t("power.default")} · {label(bot.model)}</Text></Pressable>}
+          {!query && <Pressable accessibilityRole="button" accessibilityState={{ selected: choice.value === "auto" }} onPress={() => { setOpen(false); void choice.pick("auto"); }} style={{ minHeight: 48, justifyContent: "center" }}><Text style={{ color: c.text }}>{t("power.auto")}</Text></Pressable>}
           {error ? <Pressable onPress={() => retry(n => n + 1)}><Text style={{ color: c.danger }}>{error} · {t("common.tryAgain")}</Text></Pressable> : models === null ? <ActivityIndicator /> : models
             .filter(m => `${m.model} ${m.provider}`.toLowerCase().includes(query.trim().toLowerCase()))
             .map(m => <Pressable key={m.ref} disabled={!!m.unavailable} accessibilityRole="button" accessibilityState={{ selected: choice.value === m.ref, disabled: !!m.unavailable }}

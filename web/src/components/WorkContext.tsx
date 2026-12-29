@@ -72,7 +72,7 @@ export function WorkContext({bot}: {bot: Bot}) {
   const noModel = !!data && !data.engine && state === "unavailable";
   const botModel = engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
   // A model chosen for this conversation only wins over the bot's default: it is the one that answers.
-  const model = chatModel ? `${prettyModel(chatModel.split(":").slice(1).join(":") || chatModel)} · ${tr("c7.model.thisChat")}` : noModel ? w.noModel : botModel;
+  const model = chatModel ? `${(chatModel === "auto" ? tr("modes.auto") : prettyModel(chatModel.split(":").slice(1).join(":") || chatModel))} · ${tr("c7.model.thisChat")}` : noModel ? w.noModel : botModel;
   const status = noModel ? "" : (STATES.has(state) ? w[state as keyof typeof w] : w.unknown) + (data?.limited ? w.quota : "");
   const problem = ["missing", "unavailable", "demo"].includes(state);
   const attention = problem || data?.limited || state === "unknown";

@@ -1,0 +1,16 @@
+# Conversation Auto — qualification gate (2026-12-29)
+
+Auto is a separate model selection, independent of automatic reasoning effort. It is an opt-in per conversation, not a change to the bot default. Ordinary owner text requests may use a private model only if its exact alias is currently advertised, recognized and permitted, and has a fresh, complete benchmark run for that difficulty. No prompt is sent by the preflight. Existing defaults, subscription engines, attachments, skills, shared/API/automated work and continuations retain their existing routing. If inventory or benchmark access is missing, the configured bot model is retained; the bot's existing backup and cost policies remain in force. Auto neither introduces nor ranks paid alternatives.
+
+The read-only registry path is `GET /v1/bench/results?suite=ollobu-auto-v1`. Record only actual measurements from the private engine: suite `ollobu-auto-v1`, method `conversation`, level `easy`, `normal` or `hard`, exact served alias, distinct mission IDs, run ID, outcome, exact deterministic comparison, elapsed seconds, tokens. At least five distinct cases per alias/level, all completed, ≥90% exact (100% easy), within seven days. The latest run must qualify. Do not inject synthetic fixture results into this registry. Cost per message is zero for the self-hosted private provider, not a claim that hosting is free. Rank easy by median elapsed time and other classes by accuracy first.
+
+## Actual preproduction diagnostics — 2026-12-29 18:39–18:43 UTC
+
+Read-only checks on the authorized Coolify VPS:
+- 12 vCPU, 47 GiB RAM (30 GiB available at inspection); disk 290 GiB / 267 GiB used, 23 GiB free (93%).
+- Preproduction app healthy; gateway and tunnel running. App release candidate 99f48c5; no QWEN_GATEWAY or CONTABO_ORCHESTRATOR connection variables in the app environment.
+- Shared orchestrator 0.9.11 running, but its configured inference gateway DNS resolution failed. GPU status URL configured; authenticated read timed out. Physical GPU is not qualified.
+- A separate isolated DISTIL worker did advertise exact alias `venus` through authenticated /v1/models, with trained context metadata 1,048,576, but process serving context was 4,096 and 4 CPU threads. Both GGUF shards were present (13.78 + 10.73 GiB). Health OK; its one inference slot was occupied. No new generation submitted to avoid interfering with the active 252-case campaign.
+- Do not interpret that discovery as an Ollobu-connected alias. The shared orchestrator did not advertise it; Qwen4 and Muse were not independently observed as live in this inspection. No production config, access settings, container or existing campaign was modified.
+
+Before declaring all phases green: connect a dedicated authorized preproduction model gateway using approved configuration; collect true measurements, qualify the GPU via its existing private status endpoint and synthetic owner-only jobs, exercise PC-off fallback, run multi-companion pause/resume/stop and physical clients. Do not expose ports or send private workspace data to the PC.

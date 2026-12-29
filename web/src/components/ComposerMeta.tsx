@@ -71,10 +71,10 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
     try {
       await api("PATCH", `/bots/${enc(bot.id)}/conversations/${bot.generation}`, { model: ref });
       setChosen(ref);
-      useStore.getState().showToast(ref ? t("c7.model.set", { model: prettyModel(ref.split(":").slice(1).join(":")) }) : t("c7.model.reset"));
+      useStore.getState().showToast(ref ? t("c7.model.set", { model: ref === "auto" ? t("modes.auto") : prettyModel(ref.split(":").slice(1).join(":")) }) : t("c7.model.reset"));
     } catch (e) { useStore.getState().showToast(errText(e)); }
   };
-  const label = (ref: string) => { const m = ref.split(":").slice(1).join(":") || ref; return m === "default" ? t("c7.model.default") : prettyModel(m); };
+  const label = (ref: string) => { if (ref === "auto") return t("modes.auto"); const m = ref.split(":").slice(1).join(":") || ref; return m === "default" ? t("c7.model.default") : prettyModel(m); };
   const current = chosen || bot.model;
   const level = percent === null ? "unknown" : percent >= 80 ? "high" : percent >= 60 ? "mid" : "low";
   return (

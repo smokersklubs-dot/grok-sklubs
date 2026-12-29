@@ -7,6 +7,9 @@ import { conversationEffort, conversationModel } from "../convs.js";
 import { projectPreset } from "../projectpresets.js";
 import { modeModelFor } from "./modelmodes.js"; import { messageEffort } from "./messageeffort.js";
 import { automaticEffort } from "./requestdifficulty.js";
+import { chooseQualifiedModel, AUTO_BENCH_SUITE, AUTO_MODEL } from "./qualified-auto.js";
+import { qwenAllowedFor, qwenOrchestrator, qwenStatus, QWEN_PRIVATE_MODELS, QWEN_PRIVATE_ID } from "../qwen-private.js";
+import { orchestratorRequest } from "../contabo-orchestrator.js";
 import { boardModelForGoal } from "../workboardroles.js";
 
 /**
@@ -70,7 +73,29 @@ export function conversationChoice(bot: BotRecord, trigger: Trigger): string {
   if (trigger.kind === "routine") return bot.model;
   const ref = conversationModel(bot.id, bot.generation) || projectPreset(bot.userId, bot.sectionId).model; // L150 project preset
   if (!ref) return modeModelFor(bot, trigger); // L69 named modes (modelmodes.ts)
+  if (ref === AUTO_MODEL) return bot.model; // resolved by the asynchronous, qualified preflight below
   if (ref === bot.model) return bot.model;
   if (isEngineRef(ref)) return isEngineRef(bot.model) && engineOf(ref) === engineOf(bot.model) ? ref : bot.model;
   return modelAvailable(ref, bot.userId) ? ref : bot.model;
+}
+
+/** Explicit conversation Auto only: a normal owner chat may use a measured private model. No paid provider is
+ * introduced, no prompt is sent by the preflight, and manual choices/routines/continuations retain their model. */
+export async function withQualifiedWorkModel(raw: BotRecord | null | undefined, trigger: Trigger): Promise<BotRecord | null | undefined> {
+  const bot = withWorkModel(raw, trigger);
+  if (!bot || bot.kind !== "agent" || !raw || isEngineRef(raw.model) || trigger.kind !== "user" ||
+      trigger.member || trigger.api || trigger.channel || trigger.goal || trigger.skill || trigger.continuation ||
+      trigger.attachments?.length || conversationModel(raw.id, raw.generation) !== AUTO_MODEL || !qwenAllowedFor(raw.userId)) return bot;
+  const config = qwenOrchestrator();
+  if (!config || config === "invalid") return bot;
+  try {
+    const status = await qwenStatus();
+    if (status.state !== "ready" && status.state !== "busy") return bot;
+    const available = QWEN_PRIVATE_MODELS.map(m=>m.id).filter(id=>status.models.includes(id) && modelAvailable(`${QWEN_PRIVATE_ID}:${id}`,raw.userId));
+    if (!available.length) return bot;
+    const data = await orchestratorRequest(config, "GET", `/v1/bench/results?suite=${AUTO_BENCH_SUITE}`, 2000);
+    const chosen = chooseQualifiedModel(available, data.results, trigger.text);
+    if (!chosen || conversationModel(raw.id,raw.generation) !== AUTO_MODEL) return bot;
+    return { ...bot, model: `${QWEN_PRIVATE_ID}:${chosen}` };
+  } catch { return bot; } // unavailable inventory or benchmark permission: preserve the bot's existing choice
 }

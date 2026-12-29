@@ -41,7 +41,7 @@ export function ConversationModelPicker({ botId, defaultModel, chosen, favorites
   const matches = (label: string) => { const name = words(label); return terms.every((term) => name.includes(term)); };
   const visible = orderModels((models ?? []).filter((model) => matches(`${model.model} ${prettyModel(model.model)} ${model.provider}`)), favorites);
   const modelLabel = (ref: string) => prettyModel(ref.split(":").slice(1).join(":") || ref);
-  const retired = models ? retiredRefs(models, [chosen, defaultModel]).filter(matches) : [];
+  const retired = models ? retiredRefs(models, [chosen, defaultModel]).filter(ref => ref !== "auto" && matches(ref)) : [];
   return (
     <div className="conversation-model-overlay" style={{ "--model-keyboard-inset": `${keyboardInset}px` } as CSSProperties}>
     <Modal title={t("c7.model.title")} onClose={onClose} className="conversation-model-picker">
@@ -54,6 +54,9 @@ export function ConversationModelPicker({ botId, defaultModel, chosen, favorites
         {!terms.length && <button type="button" className="menu-item" data-autofocus aria-pressed={!chosen} onClick={() => onPick("")}>
           <Icon name={chosen ? "refresh" : "check"} size={16} />
           <span>{t("c7.model.botDefault", { model: defaultModel ? modelLabel(defaultModel) : t("c7.model.default") })}</span>
+        </button>}
+        {matches(t("modes.auto")) && <button type="button" className="menu-item" aria-pressed={chosen === "auto"} onClick={() => onPick("auto")}>
+          <Icon name={chosen === "auto" ? "check" : "brain"} size={16} /><span>{t("modes.auto")}</span>
         </button>}
         {error ? <>
           <ErrorNote>{error}</ErrorNote>
