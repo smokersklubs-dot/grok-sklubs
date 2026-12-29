@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
+import { resourcePrefix, botsBridgeName } from "./computer-isolation.js";
 import { now } from "./store.js";
 import { noteSignal } from "./sentinel/signals.js";
 import type { ClickTarget } from "./computer.js";
@@ -74,8 +76,9 @@ const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
  * A computer is known by its key: a bot's own computer by the bot's id, a shared computer (Part B) by its own id
  * (sharedcomputers.ts). Container and home volume are named after the key.
  */
-const nameOf = (key: string) => `sklubot-${safeId(key)}`;
-export const volumeOf = (key: string) => `sklubot-home-${safeId(key)}`;
+export const computerPrefix = resourcePrefix(config.computerNamespace);
+const nameOf = (key: string) => `${computerPrefix}-${safeId(key)}`;
+export const volumeOf = (key: string) => `${computerPrefix}-home-${safeId(key)}`;
 
 // ── Which computer a bot uses (Part B: shared computers) ─────────────────────
 export interface ComputerAllocator {
@@ -174,10 +177,14 @@ async function makeBotsNetwork(): Promise<string | null> {
   if (r.code === 0) {
     let opts: Record<string, string> = {};
     try { opts = JSON.parse(r.stdout.toString("utf8")) ?? {}; } catch { /* unreadable */ }
+    if (config.computerNamespace) {
+      const label = await docker(["network", "inspect", name, "--format", `{{index .Labels "${INSTALL_LABEL}"}}`], { timeoutMs: 10_000 });
+      if (opts["com.docker.network.bridge.name"] !== botsBridgeName(config.computerNamespace) || label.code !== 0 || label.stdout.toString("utf8").trim() !== installId()) return `the dedicated network ${name} is not owned by this Ollobu installation`;
+    }
     return opts["com.docker.network.bridge.enable_icc"] === "false" ? null
       : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs: Ollobu makes it again, and puts each computer back on it at its next start, its files kept.`;
   }
-  const made = await docker(["network", "create", "--driver", "bridge", "-o", "com.docker.network.bridge.enable_icc=false", "-o", "com.docker.network.bridge.name=sklubot-bots", "--label", "sklubot=bots", name], { timeoutMs: 20_000 });
+  const made = await docker(["network", "create", "--driver", "bridge", "-o", "com.docker.network.bridge.enable_icc=false", "-o", `com.docker.network.bridge.name=${botsBridgeName(config.computerNamespace)}`, "--label", "sklubot=bots", ...(config.computerNamespace ? ["--label", `${INSTALL_LABEL}=${installId()}`] : []), name], { timeoutMs: 20_000 });
   if (made.code !== 0) throw new Error(`could not create the bots' network ${name}: ${made.stderr.trim().slice(0, 300)}`);
   return null;
 }
@@ -1278,13 +1285,15 @@ export async function diskScript(botId: string, workspace: string, script: strin
   return diskBox(["-v", `${volumeOf(key)}:/root`, ...libraryMount(workspace)], "sh", ["-c", script, "sh", ...args], timeoutMs);
 }
 /** The container that measures a computer's home volume (computerdisk.ts): named, so that a wipe can end it. */
-export const checkName = (key: string) => `sklubot-check-${safeId(key)}`;
+export const checkName = (key: string) => `${computerPrefix}-check-${safeId(key)}`;
 /** One program of the desktop image in a throwaway container that only sees `mounts` (no network, a computer's reduced privileges). */
-export const diskBox = (mounts: string[], entrypoint: string, args: string[], timeoutMs = 120_000): Promise<Exec> => docker([
+export const diskBoxArgs = (mounts: string[], entrypoint: string, args: string[]): string[] => [
   "run", "--rm", "--network", "none", "--memory", "256m", "--pids-limit", "256",
+  ...(config.computerNamespace ? ["--memory-swap", "256m", "--cpus", "1", ...(!mounts.includes("--name") ? ["--name", checkName(randomUUID())] : []), "--label", `${INSTALL_LABEL}=${installId()}`] : []),
   "--cap-drop", "ALL", ...COMPUTER_CAPS.flatMap((cap) => ["--cap-add", cap]), "--security-opt", "no-new-privileges",
   ...mounts, "--label", "sklubot=disk-check", "--entrypoint", entrypoint, config.desktopImage, ...args,
-], { timeoutMs, maxBytes: 2_000_000 });
+];
+export const diskBox = (mounts: string[], entrypoint: string, args: string[], timeoutMs = 120_000): Promise<Exec> => docker(diskBoxArgs(mounts, entrypoint, args), { timeoutMs, maxBytes: 2_000_000 });
 
 /** See linuxScreen.hold. A computer not known yet (never woken by this server) has nothing to hold. */
 export function holdMachine(botId: string): () => void {

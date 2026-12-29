@@ -3,6 +3,7 @@ import net from "node:net";
 import type { Duplex } from "node:stream";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { computerNamespace, resourcePrefix, botsBridgeName, assertComputerScope } from "./computer-isolation.js";
 
 /**
  * Ollobu's Docker proxy (review finding H3): the only process that holds the Docker socket. Ollobu's server reaches
@@ -21,6 +22,9 @@ import { fileURLToPath } from "node:url";
  */
 
 export interface ProxyPolicy {
+  /** Dedicated namespace: new installations never adopt unlabeled legacy resources. */
+  namespace?: string;
+  limits?: { memory: number; nanoCpus: number; pids: number; shm: number };
   /** Images a container may be created from (DESKTOP_IMAGE), compared without "docker.io/library/" and ":latest". */
   images: string[];
   /** Networks a computer may join ("none" is always allowed). */
@@ -62,17 +66,34 @@ const list = (v: string | undefined, fallback: string[]) => {
 };
 
 export function policyFromEnv(env: NodeJS.ProcessEnv = process.env): ProxyPolicy {
+  const namespace = computerNamespace(env.COMPUTER_NAMESPACE);
+  const prefix = resourcePrefix(namespace);
+  const dataVolume = env.PROXY_DATA_VOLUME ?? env.DATA_VOLUME ?? "sklubot_data";
+  const networks = list(env.PROXY_NETWORKS ?? env.BOTS_NETWORK, [namespace ? `${namespace}-bots` : "sklubot_bots"]);
+  assertComputerScope(namespace, dataVolume, networks);
+  const limit = (key: string, fallback: number, min: number, max: number) => {
+    const n = env[key] ? Number(env[key]) : fallback;
+    if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`Invalid dedicated resource limit ${key}.`);
+    return n;
+  };
+  const limits = namespace ? {
+    memory: limit("PROXY_MAX_MEMORY_MB", 4096, 256, 65536) * 1048576,
+    nanoCpus: limit("PROXY_MAX_CPUS", 4, 1, 64) * 1000000000,
+    pids: limit("PROXY_MAX_PIDS", 2048, 256, 8192),
+    shm: limit("PROXY_MAX_SHM_MB", 1024, 64, 4096) * 1048576,
+  } : undefined;
   return {
+    namespace, limits,
     images: list(env.PROXY_IMAGES ?? env.DESKTOP_IMAGE, ["sklubot-desktop"]),
-    networks: list(env.PROXY_NETWORKS ?? env.BOTS_NETWORK, ["sklubot_bots"]),
+    networks,
     caps: list(env.PROXY_CAPS, ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL", "AUDIT_WRITE"]),
-    dataVolume: env.PROXY_DATA_VOLUME ?? env.DATA_VOLUME ?? "sklubot_data",
+    dataVolume,
     dataSubpaths: /^(workspaces|team|botlink)\/[A-Za-z0-9_-]{1,128}$/,
-    homeVolumes: /^sklubot-home-[A-Za-z0-9_-]{1,128}$/,
+    homeVolumes: new RegExp(`^${prefix}-home-[A-Za-z0-9_-]{1,128}$`),
     runtimes: list(env.PROXY_RUNTIMES ?? env.DESKTOP_RUNTIME, []),
     label: "sklubot",
     installLabel: "sklubot.install",
-    names: /^sklubot-[A-Za-z0-9_-]{1,128}$/,
+    names: new RegExp(`^${prefix}-[A-Za-z0-9_-]{1,128}$`),
     seccompProfiles: loadSeccompProfiles(list(env.PROXY_SECCOMP_PROFILES, [SHIPPED_SECCOMP])),
   };
 }
@@ -105,13 +126,15 @@ const NO_NEW_PRIVS = new Set(["no-new-privileges", "no-new-privileges:true", "no
 export function checkCreate(body: any, query: URLSearchParams, p: ProxyPolicy): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return "the body is not a JSON object";
   const name = query.get("name");
+  if (p.namespace && name === null) return "a dedicated computer must have an explicit name";
   if (name !== null && !p.names.test(name.replace(/^\//, ""))) return `container name ${name} is not one of Ollobu's`;
   for (const k of query.keys()) if (k !== "name" && k !== "platform") return `query parameter ${k} is not allowed`;
   for (const [k, v] of Object.entries(body)) if (!CONFIG_FIELDS.has(k) && !empty(v)) return `field ${k} is not allowed`;
   if (typeof body.Image !== "string" || !p.images.map(normImage).includes(normImage(body.Image))) return `image ${body.Image} is not the desktop image`;
   const labels = body.Labels ?? {};
   if (typeof labels !== "object" || typeof labels[p.label] !== "string" || !labels[p.label]) return `the container must carry the label ${p.label}`;
-  if (labels[p.installLabel] && labels[p.installLabel] !== p.dataVolume) return `the label ${p.installLabel} names another installation`;
+  if (p.namespace && labels[p.installLabel] !== p.namespace) return `the label ${p.installLabel} must name this dedicated installation`;
+  if (!p.namespace && labels[p.installLabel] && labels[p.installLabel] !== p.dataVolume) return `the label ${p.installLabel} names another installation`;
   const h = body.HostConfig ?? {};
   if (typeof h !== "object" || Array.isArray(h)) return "HostConfig is not an object";
   for (const [k, v] of Object.entries(h)) if (!HOST_FIELDS.has(k) && !empty(v)) return `HostConfig.${k} is not allowed`;
@@ -142,6 +165,14 @@ export function checkCreate(body: any, query: URLSearchParams, p: ProxyPolicy): 
   if (h.LogConfig?.Type) return "a log driver is not allowed";
   for (const k of Object.keys(h.StorageOpt ?? {})) if (k !== "size") return `storage option ${k} is not allowed`;
   if (h.MemorySwappiness !== undefined && h.MemorySwappiness !== null && h.MemorySwappiness !== -1 && !(h.MemorySwappiness >= 0 && h.MemorySwappiness <= 100)) return "bad MemorySwappiness";
+  if (p.namespace) {
+    const limits = p.limits;
+    const bounded = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+    if (!limits || !bounded(h.Memory, 1, limits.memory) || h.MemorySwap !== h.Memory) return "dedicated memory and zero additional swap must be bounded";
+    if (!bounded(h.NanoCpus, 1, limits.nanoCpus) || !empty(h.CpuQuota) || !empty(h.CpuPeriod)) return "dedicated CPUs must be bounded";
+    if (!bounded(h.PidsLimit, 1, limits.pids)) return "dedicated process limit required";
+    if (!bounded(h.ShmSize ?? 0, 0, limits.shm)) return "dedicated shared memory is too large";
+  }
   // Network
   const mode = String(h.NetworkMode ?? "");
   if (mode !== "none" && !p.networks.includes(mode)) return `network ${mode || "default"} is not allowed`;
@@ -192,6 +223,7 @@ export function checkNetworkCreate(body: any, p: ProxyPolicy): string | null {
     else return `network option ${k} is not allowed`;
   }
   if (opts["com.docker.network.bridge.enable_icc"] !== "false") return "the bots' network must have com.docker.network.bridge.enable_icc=false";
+  if (p.namespace && (opts["com.docker.network.bridge.name"] !== botsBridgeName(p.namespace) || body.Labels?.[p.installLabel] !== p.namespace)) return "dedicated bridge name and installation label required";
   return null;
 }
 
@@ -210,6 +242,7 @@ export function checkVolumeCreate(body: any, p: ProxyPolicy): string | null {
  */
 export function elsewhere(labels: Record<string, string> | null | undefined, mounts: unknown, p: ProxyPolicy): boolean {
   const label = labels?.[p.installLabel];
+  if (p.namespace) return label !== p.namespace;
   if (label) return label !== p.dataVolume;
   const data = (Array.isArray(mounts) ? mounts : []).map((m) => String(m?.Name || m?.Source || "")).filter((n) => n && !p.homeVolumes.test(n));
   return data.length > 0 && !data.includes(p.dataVolume);
@@ -224,6 +257,7 @@ export function narrowList(query: URLSearchParams, p: ProxyPolicy): URLSearchPar
   const label = filters.label;
   const labels: string[] = Array.isArray(label) ? label : label && typeof label === "object" ? Object.keys(label).filter((k) => label[k]) : [];
   if (!labels.some((l) => l === p.label || l.startsWith(`${p.label}=`))) labels.push(p.label);
+  if (p.namespace) labels.push(`${p.installLabel}=${p.namespace}`);
   filters.label = Object.fromEntries(labels.map((l) => [l, true]));
   out.set("filters", JSON.stringify(filters));
   return out;
@@ -279,7 +313,7 @@ export function route(method: string, rawUrl: string, p: ProxyPolicy): Route {
   }
   if (a === "volumes") {
     if (b === "create" && parts.length === 2 && m === "POST") return { kind: "volume-create" };
-    if (b && parts.length === 2 && m === "GET") return /^sklubot[-_]/.test(b) ? { kind: "pass" } : deny("no such volume", 404);
+    if (b && parts.length === 2 && m === "GET") return (p.namespace ? b === p.dataVolume || p.homeVolumes.test(b) : /^sklubot[-_]/.test(b)) ? { kind: "pass" } : deny("no such volume", 404);
     if (b && parts.length === 2 && m === "DELETE") return p.homeVolumes.test(b) ? { kind: "pass" } : deny("only a computer's home volume can be removed");
     return deny(`${m} ${u.pathname} is not allowed`);
   }
@@ -332,7 +366,7 @@ export function createDockerProxy(o: ProxyOptions) {
     if (r.status !== 200) return "foreign";
     try {
       const j = JSON.parse(r.body.toString("utf8"));
-      return j?.Config?.Labels?.[o.policy.label] && !elsewhere(j.Config.Labels, j.Mounts, o.policy) ? "yes" : "foreign";
+      return j?.Config?.Labels?.[o.policy.label] && (!o.policy.namespace || o.policy.names.test(String(j.Name ?? "").replace(/^\//, ""))) && !elsewhere(j.Config.Labels, j.Mounts, o.policy) ? "yes" : "foreign";
     } catch { return "foreign"; }
   }
 
@@ -414,7 +448,7 @@ export function createDockerProxy(o: ProxyOptions) {
       switch (r.kind) {
         case "deny": return refuse(r.status, r.reason);
         case "pass": return forward(req, res, url, null);
-        case "list": return forward(req, res, `${url.split("?")[0]}?${r.query.toString()}`, null, (l) => (Array.isArray(l) ? l.filter((c) => !elsewhere(c?.Labels, c?.Mounts, o.policy)) : undefined));
+        case "list": return forward(req, res, `${url.split("?")[0]}?${r.query.toString()}`, null, (l) => (Array.isArray(l) ? l.filter((c) => !elsewhere(c?.Labels, c?.Mounts, o.policy) && (!o.policy.namespace || (Array.isArray(c?.Names) && c.Names.some((n: unknown) => o.policy.names.test(String(n).replace(/^\//, "")))))) : undefined));
         case "create": {
           const body = await readBody(req);
           if (!body) return tooLarge();

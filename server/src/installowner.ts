@@ -9,7 +9,7 @@ import { config } from "./config.js";
  * same label (dockerproxy.ts). It is not part of the spec label: a computer made before it is never made again for it.
  */
 export const INSTALL_LABEL = "sklubot.install";
-export const installId = () => config.dataVolume || `dir-${createHash("sha256").update(path.resolve(config.dataDir)).digest("hex").slice(0, 16)}`;
+export const installId = () => config.computerNamespace || config.dataVolume || `dir-${createHash("sha256").update(path.resolve(config.dataDir)).digest("hex").slice(0, 16)}`;
 
 /** What a `docker ps --no-trunc --format` line gives for ownerOf: the label, then the volumes and folders mounted. */
 export const OWNER_COLUMNS = `{{.Label "${INSTALL_LABEL}"}}\t{{.Mounts}}`;
@@ -22,6 +22,7 @@ const plain = (dir: string) => dir.replace(/^([A-Za-z]):/, (_, d: string) => `/$
  * or folder of its installation); "unknown" when Docker names no mount: only the database can tell then.
  */
 export function ownerOf(label = "", mounts = ""): "here" | "elsewhere" | "unknown" {
+  if (config.computerNamespace) return label.trim() === installId() ? "here" : "elsewhere";
   if (label.trim()) return label.trim() === installId() ? "here" : "elsewhere";
   const data = mounts.split(",").map((m) => m.trim()).filter((m) => m && !m.startsWith("sklubot-home-"));
   if (!data.length) return "unknown";

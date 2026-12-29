@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { computerNamespace, assertComputerScope } from "./computer-isolation.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, "..", "..");
@@ -28,6 +29,11 @@ const num = (name: string, fallback: number) => {
 const flag = (name: string, fallback = false) => (process.env[name] === undefined ? fallback : process.env[name] === "1" || process.env[name] === "true");
 
 const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(ROOT, "data"));
+const namespace = computerNamespace(process.env.COMPUTER_NAMESPACE);
+const dataVolume = process.env.DATA_VOLUME ?? "";
+const botsNetwork = process.env.BOTS_NETWORK ?? (namespace ? `${namespace}-bots` : "sklubot_bots");
+assertComputerScope(namespace, dataVolume, [botsNetwork]);
+if (namespace && process.env.BOT_LINK && process.env.BOT_LINK !== "socket") throw new Error("Dedicated computers require socket-mode bot links.");
 
 /** The bundled speech services of docker-compose.coolify.yml / docker-compose.vps.yml (internal network "voice"). */
 export const LOCAL_STT_URL = "http://whisper:8080";
@@ -95,7 +101,8 @@ export const config = {
    */
   botLink: (["socket", "network"].includes(process.env.BOT_LINK ?? "") ? process.env.BOT_LINK : process.env.DATA_VOLUME ? "socket" : "network") as "socket" | "network",
   /** The bots' own Docker network in "socket" mode (created by the server if missing, see linux.ts ensureBotsNetwork). */
-  botsNetwork: process.env.BOTS_NETWORK ?? "sklubot_bots",
+  botsNetwork,
+  computerNamespace: namespace,
   /** Port of the forwarder inside each computer (127.0.0.1 only) in "socket" mode. */
   botLinkPort: Math.min(65535, Math.max(1024, num("BOT_LINK_PORT", 39100))),
   /**
@@ -172,7 +179,7 @@ export const config = {
   /** Disk use of a bot's computer (%, of the disk its home folder is on) from which a "disk full" card is shown. */
   diskAlertPct: Math.min(99, Math.max(50, num("DISK_ALERT_PERCENT", 90))),
   /** When Ollobu itself runs in a container: the name of the Docker volume mounted as its data folder, so bots' computers can share their library with it. */
-  dataVolume: process.env.DATA_VOLUME ?? "",
+  dataVolume,
   desktopMemory: process.env.DESKTOP_MEMORY ?? "2g",
   desktopCpus: num("DESKTOP_CPUS", 2),
   desktopResolution: process.env.DESKTOP_RESOLUTION ?? "1280x800x24",
