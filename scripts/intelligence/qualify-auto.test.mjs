@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {qualify,autoCases} from "./qualify-auto.mjs";
-const model="qwen4-35b-a3b";
+const model="venus";
 test("no work if engine busy",async()=>{
   let posts=0;
   await assert.rejects(qualify({get:async()=>({models:[model],active:1,queued:0}),post:async()=>{posts++},model}),/occupied/);

@@ -62,7 +62,7 @@ test("settings: found by itself at qwen-gateway:8000, overridable, switchable of
   assert.equal(d.timeoutMs, 21_600_000, "six heures par defaut: aucun plafond court sur un plein contexte CPU");
   assert.equal(qp.qwenBudgetContext("kimi-k3-9b", d.contextTokens!), 262_144, "chaque modele garde son propre maximum");
   assert.equal(qp.qwenBudgetContext("qwen4-35b-a3b", d.contextTokens!), 1_048_576);
-  assert.deepEqual(qp.QWEN_MODEL_CONTEXT, { "qwen4-35b-a3b": 1_048_576, "deepseek-9b": 262_144, "kimi-k3-9b": 262_144 });
+  assert.deepEqual(qp.QWEN_MODEL_CONTEXT, { "qwen4-35b-a3b": 1_048_576, "deepseek-9b": 262_144, "kimi-k3-9b": 262_144, "venus": 4096 });
   assert.deepEqual(qp.qwenConfig(d), { problem: "no_token" });
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "off", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "off" });
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "http://evil.example/x", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "invalid" });
@@ -136,6 +136,21 @@ test("a cold inference never invents model inventory; a subsequent picker reads 
       assert.ok(g.seen.some(r => r.path === "/v1/models"));
     } finally { g.server.close(); qp._setQwenEnv(null); }
   }
+});
+
+test("Agent Venus requires an advertised exact alias and respects the observed serving window", async () => {
+  const g = await fakeGateway("ok", ["venus"]);
+  try {
+    useGateway(g.port);
+    const choices = await qp.qwenModelChoices(owner.id, "fr");
+    assert.deepEqual(choices.map(m => m.ref), ["qwenprive:venus"]);
+    assert.equal(choices[0].unavailable, undefined);
+    assert.equal(qp.qwenBudgetContext("venus", 1_048_576), 4096);
+    await qp.qwenProvider.runTurn({ model: "venus", system: "", effort: "low", tools: [], maxTokens: 32768, messages: [{ role: "user", content: [{ type: "text", text: "Bonjour" }] }] });
+    const inference = g.seen.find(x => x.path === "/v1/chat/completions")!;
+    assert.equal(inference.body.model, "venus");
+    assert.ok(inference.body.max_tokens <= 1792);
+  } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
 test("busy inventory without a confirmed alias never makes speculative models selectable", async () => {

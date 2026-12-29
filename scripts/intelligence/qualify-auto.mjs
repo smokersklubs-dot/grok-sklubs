@@ -16,7 +16,7 @@ const sleep = ms => new Promise(r=>setTimeout(r,ms));
 export async function qualify({get,post,model,record=false,pause=sleep,timeout=180000}) {
   const caps=await get("/v1/capabilities");
   if (!caps.models?.includes(model) || caps.active !== 0 || caps.queued !== 0) throw Error("model not advertised or engine occupied");
-  if (!["qwen4-35b-a3b","deepseek-9b","kimi-k3-9b"].includes(model)) throw Error("model not recognized by the Ollobu private gateway");
+  if (!["qwen4-35b-a3b","deepseek-9b","kimi-k3-9b","venus"].includes(model)) throw Error("model not recognized by the Ollobu private gateway");
   const results=[];
   for(const c of autoCases()) {
     const current=await get("/v1/capabilities");

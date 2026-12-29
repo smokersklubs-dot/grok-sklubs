@@ -14,3 +14,10 @@ Read-only checks on the authorized Coolify VPS:
 - Do not interpret that discovery as an Ollobu-connected alias. The shared orchestrator did not advertise it; Qwen4 and Muse were not independently observed as live in this inspection. No production config, access settings, container or existing campaign was modified.
 
 Before declaring all phases green: connect a dedicated authorized preproduction model gateway using approved configuration; collect true measurements, qualify the GPU via its existing private status endpoint and synthetic owner-only jobs, exercise PC-off fallback, run multi-companion pause/resume/stop and physical clients. Do not expose ports or send private workspace data to the PC.
+
+
+## Follow-up — 2026-12-29 19:06–19:14 UTC
+
+The original CPU pilot reports no active engine; its historical 9B files are reported absent. The shared orchestrator's configured gateway is not resolvable; the old test app service exposes 3000/tcp, not the inference gateway. The two private RTX tunnel listeners are absent. The existing Windows scheduled task is `SKLUBOT GPU node` (see Contabo bench/gpu/gpu_node_install.ps1); starting it on the authorized Windows session is required if it is installed. No new public ports, key changes, model restore or deployment performed. The sole DISTIL Venus slot remains occupied.
+
+The exact observed alias `venus` is now recognized as a private model candidate with a conservative **4096-token serving ceiling**, not the 1M trained context. Selection still requires an authenticated inventory from the configured Ollobu gateway; the isolated DISTIL worker is not that gateway. Automatic selection also requires a completed real benchmark. The previously configured CPU model aliases are not restored by this code. Muse remains unverified (no alias guessed).

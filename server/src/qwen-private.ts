@@ -51,6 +51,7 @@ export const QWEN_PRIVATE_MODELS = [
   { id: PILOT_DEFAULT_MODEL, label: "Qwen4 35B A3B" },
   { id: "deepseek-9b", label: "DeepSeek V4.1 Flash 9B" },
   { id: "kimi-k3-9b", label: "Kimi K3 9B" },
+  { id: "venus", label: "Agent Venus 35B A3B" },
 ] as const;
 const QWEN_MODEL_IDS: readonly string[] = QWEN_PRIVATE_MODELS.map((m) => m.id);
 /** The default alias (the measured 35B); it stays the bot default and the ref `qwenprive:qwen4-35b-a3b`. */
