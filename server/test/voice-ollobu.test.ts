@@ -20,6 +20,8 @@ for (const k of ["OPENAI_API_KEY", "HOSTED_MODE", "VOICE_LOCAL", "VOICE_STT_PROV
 const TOKEN = "jeton-test-ollobu";
 const seen: { url: string; client: string; jeton: string }[] = [];
 const consented = new Set<string>();
+let nativeReply: "exact" | "prefix" | "empty" | "transcript-only" | "mismatch" = "exact";
+let paidHits = 0;
 function wav(seconds: number): Buffer {
   const n = Math.round(seconds * 16000);
   const h = Buffer.alloc(44);
@@ -36,7 +38,9 @@ const fake = createServer(async (req: IncomingMessage, res: ServerResponse) => {
   res.setHeader("content-type", "application/json");
   // Repli local gratuit (whisper.cpp / Piper) sur le même faux serveur.
   if (req.url === "/inference") { res.end(JSON.stringify({ text: "repli local" })); return; }
-  if (req.url === "/synthesize") { res.setHeader("content-type", "audio/wav"); res.end(wav(0.2)); return; }
+  if (req.url === "/synthesize") { res.setHeader("content-type", "audio/wav"); res.end(wav(0.3)); return; }
+  // An entirely local fixture: detect even an attempted paid fallback without network or a real key.
+  if (req.url === "/v1/tts") { paidHits++; res.setHeader("content-type", "audio/wav"); res.end(wav(0.4)); return; }
   if (req.headers["x-voix-jeton"] !== TOKEN) { res.statusCode = 401; res.end(JSON.stringify({ erreur: "jeton" })); return; }
   let json: any = {}; try { json = JSON.parse(body || "{}"); } catch { /* */ }
   if (req.url === "/sante") { res.end(JSON.stringify({ ok: true })); return; }
@@ -44,7 +48,11 @@ const fake = createServer(async (req: IncomingMessage, res: ServerResponse) => {
   if (req.url === "/dictee" || req.url === "/appel") {
     if (!consented.has(client)) { res.statusCode = 403; res.end(JSON.stringify({ erreur: "consentement" })); return; }
     if (req.url === "/dictee") { res.end(JSON.stringify({ texte: "bonjour Ollobu" })); return; }
-    res.end(JSON.stringify({ texte: json.texte ?? "phrase dite", reponse: json.texte ?? "réponse du compagnon", audio_base64: wav(0.2).toString("base64") }));
+    const input = json.texte ?? "phrase dite";
+    const answer = nativeReply === "prefix" ? input.slice(0, 75) + " et un montant inventé"
+      : nativeReply === "empty" || nativeReply === "transcript-only" ? ""
+      : nativeReply === "mismatch" ? "Une autre réponse" : json.texte ?? "réponse du compagnon";
+    res.end(JSON.stringify({ texte: nativeReply === "empty" ? "" : input, reponse: answer, audio_base64: wav(0.2).toString("base64") }));
     return;
   }
   res.statusCode = 404; res.end("{}");
@@ -55,10 +63,12 @@ process.env.OLLOBU_VOICE_URL = FAKE;
 process.env.OLLOBU_VOICE_TOKEN = TOKEN;
 process.env.VOICE_STT_URL = FAKE;
 process.env.VOICE_TTS_URL = FAKE;
+process.env.FISH_AUDIO_URL = FAKE;
 after(() => { fake.closeAllConnections(); fake.close(); });
 
 const { api } = await import("../src/routes.js");
-const { users } = await import("../src/store.js");
+const { users, bots } = await import("../src/store.js");
+const { botVoices } = await import("../src/voice/botvoice.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { voiceStatus, sttFor, ttsFor, saveVoiceSettings } = await import("../src/voice/providers.js");
 const { voiceBudgetBlock } = await import("../src/voice/budget.js");
@@ -182,4 +192,35 @@ test("adresse invalide refusée en français ; jeton du compte scellé, jamais r
   assert.ok(!JSON.stringify(ok.json).includes("jeton-du-compte"));
   const back = await call(cookie, "PUT", "/voice/ollobu", JSON.stringify({ url: "" }));
   assert.equal(back.json.ollobu.source, "serveur");
+});
+
+
+test("Ollobu read-aloud must not accept a matching prefix with a changed ending, nor unverified spoken text", async () => {
+  const { user, cookie } = account();
+  await call(cookie, "POST", "/voice/ollobu/consentement", JSON.stringify({ accord: true }));
+  try {
+    const phrase = "Voici une phrase suffisamment longue qui doit être lue telle quelle, sans retirer le montant correct de 42 euros.";
+    nativeReply = "prefix";
+    assert.deepEqual(await ttsFor(user.id)!(phrase), wav(0.3));
+    nativeReply = "empty";
+    assert.deepEqual(await ttsFor(user.id)!("Texte exact"), wav(0.3));
+    nativeReply = "transcript-only";
+    assert.deepEqual(await ttsFor(user.id)!("Texte exact"), wav(0.3));
+    nativeReply = "exact";
+    assert.deepEqual(await ttsFor(user.id)!(phrase), wav(0.2));
+  } finally { nativeReply = "exact"; }
+});
+
+test("Ollobu native voice never silently falls back to a paid bot voice even with Piper as the account default", async () => {
+  const { user, cookie } = account();
+  await call(cookie, "POST", "/voice/ollobu/consentement", JSON.stringify({ accord: true }));
+  saveVoiceSettings(user.id, { tts: { provider: "piper" }, fishKey: "only-synthetic-fish-key" });
+  const bot = bots.create(user.id, { name: "Fixture" });
+  botVoices.set(bot.id, { provider: "fish", voiceId: "fixture_voice" });
+  const before = paidHits;
+  try {
+    nativeReply = "mismatch";
+    await assert.rejects(ttsFor(user.id, { botId: bot.id })!("Texte exact"), /audio/i);
+    assert.equal(paidHits, before);
+  } finally { nativeReply = "exact"; }
 });
