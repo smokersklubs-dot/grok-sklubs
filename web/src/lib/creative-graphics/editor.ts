@@ -1,4 +1,5 @@
 import { snapGraphic, type Bounds } from "./snap.ts";
+import { assertImageCrop, type ImageCrop } from "./document.ts";
 
 /**
  * Canvix editor document (REA-CG15/19): a generated image stays immutable; the design on top of it is a
@@ -29,6 +30,7 @@ export interface EditorDoc {
   width: number;
   height: number;
   retouch: Retouch;
+  crop?: ImageCrop;
   layers: TextLayer[];
 }
 export interface GuideLine {
@@ -131,6 +133,16 @@ export function setRetouch(doc: EditorDoc, patch: Partial<Retouch>): EditorDoc {
   return { ...doc, rev: doc.rev + 1, retouch: r };
 }
 
+/** Replacing only the background does not change the composition or touch any editable layer. */
+export function backgroundReplaced(doc: EditorDoc): EditorDoc { return { ...doc, rev: doc.rev + 1 }; }
+
+/** Trim only the original image, leaving the page and text exactly where they are. */
+export function setImageCrop(doc: EditorDoc, crop: ImageCrop): EditorDoc {
+  assertImageCrop(crop);
+  const { crop: _previous, ...rest } = doc;
+  return { ...rest, rev: doc.rev + 1, ...(crop.left || crop.top || crop.right || crop.bottom ? { crop: { left: crop.left, top: crop.top, right: crop.right, bottom: crop.bottom } } : {}) };
+}
+
 /** Deterministic JSON (fixed key order): the saved Canvix project, re-importable as-is. */
 export function serializeDoc(doc: EditorDoc): string {
   return JSON.stringify({
@@ -139,6 +151,7 @@ export function serializeDoc(doc: EditorDoc): string {
     width: doc.width,
     height: doc.height,
     retouch: { brightness: doc.retouch.brightness, contrast: doc.retouch.contrast, saturation: doc.retouch.saturation },
+    ...(doc.crop ? { crop: { left: doc.crop.left, top: doc.crop.top, right: doc.crop.right, bottom: doc.crop.bottom } } : {}),
     layers: doc.layers.map((l) => ({ id: l.id, kind: "text", text: l.text, x: l.x, y: l.y, fontSize: l.fontSize, color: l.color })),
   });
 }
@@ -187,5 +200,6 @@ export function parseDoc(json: string): EditorDoc {
       color,
     };
   });
-  return { v: 1, rev, width, height, retouch, layers };
+  if (d.crop !== undefined) assertImageCrop(d.crop as ImageCrop);
+  return { v: 1, rev, width, height, retouch, layers, ...(d.crop !== undefined ? { crop: d.crop as ImageCrop } : {}) };
 }

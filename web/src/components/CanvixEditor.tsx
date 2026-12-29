@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useT } from "../i18n";
+import { useT, useLocale } from "../i18n";
+import { ImageCropControls } from "./ImageCropControls";
 import { ApiError, api, apiUpload, enc } from "../api";
 import { loadCanvix, saveCanvix, type CanvixInput, type CanvixSave } from "../lib/creative-graphics/persistence";
 import { MAX_PROJECT_BYTES } from "../lib/creative-graphics/project";
@@ -8,13 +9,14 @@ import { saveCreationVersion } from "../lib/workApi";
 import { newUuid } from "../lib/uuid";
 import {
   addTextLayer,
-  createDoc,
   layerBounds,
   moveLayer,
   parseDoc,
   removeLayer,
   serializeDoc,
   setRetouch,
+  setImageCrop,
+  backgroundReplaced,
   updateLayer,
   type EditorDoc,
   type GuideLine,
@@ -41,12 +43,15 @@ function loadImageEl(src: string): Promise<HTMLImageElement> {
 }
 
 export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved }: { input: CanvixInput; title: string; botId: string; creationId: string; onClose: () => void; onSaved?: () => void }) {
-  const t = useT();
+  const t = useT(), locale=useLocale();
+  const replacementHint=({fr:"Le nouveau fond remplace seulement l’image. Tous les textes, leurs positions et les réglages restent.",en:"Only the background changes. Every text layer, position and adjustment is kept.",zh:"仅替换背景，保留所有文字图层、位置和调整。",es:"Solo cambia el fondo; se conservan los textos, sus posiciones y los ajustes.",de:"Nur der Hintergrund wird ersetzt. Texte, Positionen und Anpassungen bleiben erhalten.",it:"Cambia solo lo sfondo; testi, posizioni e regolazioni restano.",pt:"Só o fundo muda; textos, posições e ajustes são mantidos.",ja:"背景だけを置き換えます。テキスト、位置、調整は保持されます。",ar:"تتغير الخلفية فقط، وتبقى النصوص ومواضعها والإعدادات.",hi:"केवल पृष्ठभूमि बदलती है। टेक्स्ट, स्थान और समायोजन सुरक्षित रहते हैं।"} as Record<string,string>)[locale] ?? "Only the background changes. All editable layers are kept.";
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const baseRef = useRef<CanvixSave>({ baseVersionId: input.baseVersionId, preview: input.preview, source: null, project: null });
   const [doc, setDoc] = useState<EditorDoc | null>(null);
+  const docRef=useRef(doc);docRef.current=doc;
+  const [previousOverlay,setPreviousOverlay]=useState<EditorDoc|null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -59,11 +64,14 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
   const [saved, setSaved] = useState(false);
   const [genPrompt, setGenPrompt] = useState("");
   const [genBusy, setGenBusy] = useState(false);
-  const [genConfirm, setGenConfirm] = useState(false);
+  const [genConfirm, setGenConfirm] = useState<string | null>(null);
+  const generation = useRef(false), generationEpoch = useRef(0);
+  const [previousBackground, setPreviousBackground] = useState<HTMLImageElement | null>(null);
   const [genStatus, setGenStatus] = useState<ImageGenStatus | null>(null);
 
   useEffect(() => {
     let live = true;
+    generationEpoch.current++; setGenConfirm(null); setPreviousBackground(null);setPreviousOverlay(null);
     let dispose = () => {};
     setDoc(null); setError(null); setLoadFailed(false); setSavedDoc(null);
     loadCanvix(botId, creationId, input).then(loaded => {
@@ -73,7 +81,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
       baseRef.current = { baseVersionId: input.baseVersionId, preview: input.preview, source: loaded.source, project: loaded.project };
       setDoc(loaded.doc);
     }, () => { if (live) setLoadFailed(true); });
-    return () => { live = false; dispose(); };
+    return () => { live = false; generationEpoch.current++; dispose(); };
   }, [botId, creationId, input]);
 
   useEffect(() => {
@@ -84,7 +92,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving) onClose();
+      if (e.key === "Escape" && !saving && !generation.current) onClose();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -158,7 +166,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
     if (doc) download(new Blob([serializeDoc(doc)], { type: "application/json" }), `${base}.canvix.json`);
   };
   const saveVersion = async () => {
-    if (!doc || !imgRef.current || saving) return;
+    if (!doc || !imgRef.current || saving || generation.current) return;
     setSaving(true);
     setError(null);
     try {
@@ -174,11 +182,13 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
     }
   };
   const importJson = async (file: File | undefined) => {
-    if (!file || saving) return;
+    if (!file || saving || generation.current || !docRef.current) return;
+    const epoch=generationEpoch.current, start=docRef.current;
     try {
       if (file.size > MAX_PROJECT_BYTES) throw new Error("Canvix project too large");
       const parsed = parseDoc(await file.text());
-      setDoc(parsed);
+      if(epoch!==generationEpoch.current||generation.current||docRef.current!==start)return;
+      setPreviousOverlay(start); setDoc(parsed);
       setSelectedId(null);
       setError(null);
     } catch {
@@ -186,35 +196,36 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
     }
   };
 
+  const intent = genStatus && genPrompt.trim() ? JSON.stringify([botId,creationId,genPrompt.trim(),genStatus.model,genStatus.cost]) : null;
   const generate = async () => {
-    if (genBusy || !genStatus?.configured) return;
+    if (generation.current || saving || !genStatus?.configured || !doc || !intent) return;
     const cost = genStatus.cost;
-    if (cost.known && cost.usd > 0 && !genConfirm) {
-      setGenConfirm(true);
-      return;
-    }
+    if (genConfirm !== intent) { setGenConfirm(intent); return; }
+    generation.current = true;
+    const epoch = generationEpoch.current;
     setGenBusy(true);
     setError(null);
     try {
       const r = await api<{ src: string }>("POST", "/design/image", {
-        prompt: genPrompt.trim() || t("canvix.genPrompt"),
+        prompt: genPrompt.trim(),
         botId,
         confirm: true,
         acceptUsd: cost.usd,
         nonce: newUuid(),
       });
       const img = await loadImageEl(r.src);
+      if (epoch !== generationEpoch.current) return;
+      if (!img.naturalWidth || !img.naturalHeight) throw Error("Image unavailable");
+      setPreviousBackground(imgRef.current);
       imgRef.current = img;
-      const scale = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
-      setDoc(createDoc(Math.max(1, Math.round(img.naturalWidth * scale)), Math.max(1, Math.round(img.naturalHeight * scale))));
-      setSelectedId(null);
-      setGuides([]);
-      setGenConfirm(false);
+      setDoc(current => current ? backgroundReplaced(current) : current);
+      dragRef.current = null; setGuides([]);
+      setGenConfirm(null);
     } catch {
-      setError(t("canvix.genFailed"));
-      setGenConfirm(false);
+      if (epoch === generationEpoch.current) setError(t("canvix.genFailed"));
+      setGenConfirm(null);
     } finally {
-      setGenBusy(false);
+      generation.current = false; setGenBusy(false);
     }
   };
 
@@ -233,7 +244,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
             <h3>{t("canvix.title")}</h3>
             <p className="canvix-sub">{title}</p>
           </div>
-          <button type="button" className="btn btn-small btn-ghost" disabled={saving} onClick={onClose}>{t("canvix.close")}</button>
+          <button type="button" className="btn btn-small btn-ghost" disabled={saving || genBusy} onClick={onClose}>{t("canvix.close")}</button>
         </header>
         <div className="canvix-canvas-wrap">
           {doc && (
@@ -253,17 +264,19 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
           <div className="canvix-gen">
             <label>
               {t("canvix.genPrompt")}
-              <textarea rows={3} value={genPrompt} disabled={!genStatus?.configured || genBusy} placeholder={t("canvix.genPrompt")} onChange={(e) => setGenPrompt(e.target.value)} />
+              <textarea aria-label={t("canvix.genPrompt")} rows={3} value={genPrompt} disabled={!genStatus?.configured || genBusy} placeholder={t("canvix.genPrompt")} onChange={(e) => {setGenPrompt(e.target.value); setGenConfirm(null);}} />
             </label>
-            <p className="canvix-hint">{t("canvix.genHint")}</p>
+            <p className="canvix-hint">{replacementHint}</p>
+            {genStatus?.configured && <p className="canvix-hint">{genStatus.cost.known ? genStatus.cost.free ? t("cvx.ai.free") : t("cvx.ai.price",{usd:genStatus.cost.usd}) : t("cvx.ai.priceUnknown")}</p>}
             {genStatus && !genStatus.configured ? (
               <p className="canvix-hint">{t("canvix.genUnavailable")}</p>
             ) : (
-              <button type="button" className="btn btn-small" disabled={!genStatus?.configured || genBusy} onClick={() => { void generate(); }}>
-                {genBusy ? t("canvix.generating") : genConfirm && genStatus ? `${t("canvix.genConfirm")} (${genStatus.cost.usd} $)` : t("canvix.generate")}
+              <button type="button" className="btn btn-small" disabled={!genStatus?.configured || genBusy || saving || !doc || !intent} onClick={() => { void generate(); }}>
+                {genBusy ? t("canvix.generating") : genConfirm !== null && genConfirm === intent && genStatus ? (genStatus.cost.known ? `${t("canvix.genConfirm")} (${genStatus.cost.usd} $)` : t("canvix.genConfirm")) : t("canvix.generate")}
               </button>
             )}
           </div>
+          {previousBackground && <button className="btn btn-small btn-ghost" type="button" disabled={saving || genBusy} onClick={()=>{imgRef.current=previousBackground;setPreviousBackground(null);setDoc(d=>d?backgroundReplaced(d):d);}}>{t("cvx.undo")} · {t("cvx.image")}</button>}
           <p className="canvix-hint">{t("canvix.hint")}</p>
           <label>
             {t("canvix.textLabel")}
@@ -317,6 +330,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
               </button>
             )}
           </div>
+          <ImageCropControls value={doc?.crop} disabled={!doc || saving || genBusy} onChange={crop => doc && setDoc(setImageCrop(doc,crop))} />
           <label>
             {t("canvix.brightness")} : {doc?.retouch.brightness ?? 0}
             <input type="range" min={-100} max={100} step={1} value={doc?.retouch.brightness ?? 0} disabled={!doc || saving} onChange={(e) => doc && setDoc(setRetouch(doc, { brightness: Number(e.target.value) }))} />
@@ -332,13 +346,14 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
           <div className="canvix-row">
             <button type="button" className="btn btn-small" disabled={!doc} onClick={() => void exportPng()}>{t("canvix.exportPng")}</button>
             <button type="button" className="btn btn-small btn-ghost" disabled={!doc} onClick={exportJson}>{t("canvix.exportJson")}</button>
-            <button type="button" className="btn btn-small btn-ghost" disabled={!doc || saving} onClick={() => { void saveVersion(); }}>{t("canvix.save")}</button>
+            <button type="button" className="btn btn-small btn-ghost" disabled={!doc || saving || genBusy} onClick={() => { void saveVersion(); }}>{t("canvix.save")}</button>
           </div>
           {savedDoc && savedDoc === doc && <p className="canvix-hint" role="status">{t("canvix.saved")}</p>}
+          {previousOverlay&&<button className="btn btn-small btn-ghost" type="button" disabled={saving||genBusy} onClick={()=>{setDoc(previousOverlay);setPreviousOverlay(null);setSelectedId(null)}}>{t("cvx.undo")} · JSON</button>}
           <label className="canvix-import">
             {t("canvix.importJson")}
             <input
-              type="file" accept="application/json,.json" disabled={!doc || saving}
+              type="file" accept="application/json,.json" disabled={!doc || saving || genBusy}
               onChange={(e) => { void importJson(e.target.files?.[0]); e.target.value = ""; }}
             />
           </label>

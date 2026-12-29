@@ -22,8 +22,32 @@ export function dataUrlBytes(url: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-/** A4-independent PDF: each page is as large as its design (96 px = 1 inch, so 0.75 pt per pixel). */
-export function buildPdf(pages: PdfPage[]): Uint8Array {
+export type PrintDpi = 96|150|300;
+export type PrintOptions = { dpi: PrintDpi; bleedMm: 0|3 };
+export const DEFAULT_PRINT_OPTIONS: Readonly<PrintOptions> = Object.freeze({dpi:96,bleedMm:0});
+/** Rounded raster dimensions: no invented pixels. Bleed presets are the entire artwork incl. the outside 3 mm. */
+export const PRINT_FORMATS: readonly ({name:string;width:number;height:number}&PrintOptions)[] = [
+  {name:"A4 · 300 dpi",width:2480,height:3508,dpi:300,bleedMm:0},
+  {name:"A4 + 3 mm · 300 dpi",width:2551,height:3579,dpi:300,bleedMm:3},
+  {name:"A5 · 300 dpi",width:1748,height:2480,dpi:300,bleedMm:0},
+  {name:"A5 + 3 mm · 300 dpi",width:1819,height:2551,dpi:300,bleedMm:3},
+];
+export function printDefaults(width:number,height:number):PrintOptions{
+  const found=PRINT_FORMATS.find(p=>p.width===width&&p.height===height);
+  return found?{dpi:found.dpi,bleedMm:found.bleedMm}:{...DEFAULT_PRINT_OPTIONS};
+}
+/** A page's physical size is derived from its real raster dimensions, not added resolution. */
+export function pdfPageGeometry(width:number,height:number,options:PrintOptions=DEFAULT_PRINT_OPTIONS) {
+  if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0&&n<=8000)||width*height>16_000_000)throw Error("Invalid PDF page dimensions");
+  if(![96,150,300].includes(options.dpi)||![0,3].includes(options.bleedMm))throw Error("Invalid print resolution or bleed");
+  const widthPt=width*72/options.dpi,heightPt=height*72/options.dpi,bleedPt=options.bleedMm*72/25.4;
+  if(2*bleedPt>=Math.min(widthPt,heightPt))throw Error("PDF page too small for bleed");
+  const widthMm=width*25.4/options.dpi,heightMm=height*25.4/options.dpi;
+  return {widthPt,heightPt,widthMm,heightMm,trimWidthMm:widthMm-2*options.bleedMm,trimHeightMm:heightMm-2*options.bleedMm,bleedPt};
+}
+const pt=(n:number)=>+n.toFixed(4);
+/** Raster RGB PDF; DPI changes physical page size only. Bleed marks a trim box inside artwork already present. */
+export function buildPdf(pages: PdfPage[],options:PrintOptions=DEFAULT_PRINT_OPTIONS): Uint8Array {
   if (!pages.length) throw Error("No page");
   const enc = new TextEncoder(); const chunks: Uint8Array[] = []; const offsets: number[] = []; let len = 0;
   const put = (v: string | Uint8Array) => { const b = typeof v === "string" ? enc.encode(v) : v; chunks.push(b); len += b.length; };
@@ -34,8 +58,10 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
   const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
   pages.forEach((p, i) => {
-    const n = 3 + i * 3, w = +(p.width * 0.75).toFixed(2), h = +(p.height * 0.75).toFixed(2);
-    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    const actual=jpegSize(p.jpeg);if(actual.width!==p.width||actual.height!==p.height)throw Error("JPEG dimensions do not match page dimensions");
+    const g=pdfPageGeometry(p.width,p.height,options), n=3+i*3,w=pt(g.widthPt),h=pt(g.heightPt);
+    const boxes=options.bleedMm?` /BleedBox [0 0 ${w} ${h}] /TrimBox [${pt(g.bleedPt)} ${pt(g.bleedPt)} ${pt(g.widthPt-g.bleedPt)} ${pt(g.heightPt-g.bleedPt)}]`:"";
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}]${boxes} /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
     const content = `q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`;
     obj(n + 1, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
     obj(n + 2, [enc.encode(`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`), p.jpeg, enc.encode("\nendstream")]);
