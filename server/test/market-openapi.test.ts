@@ -47,3 +47,32 @@ test("pending owner-only chat card, no automatic activation, native vault approv
   assert.equal(approveConnector(owner.id,conn,seal("fixture")).ok,true);
   assert.equal(apiConnectors.active(owner.id)[0].id,conn.id);
 });
+
+// A screen's language must win even when the account or browser is English.
+test("all OpenAPI import refusals retain a stable code and follow the screen language", async () => {
+  const request = (locale: string, patch = {}, auth = true) => app.request("/connectors/openapi", {
+    method: "POST",
+    headers: { ...(auth ? { user: "test" } : {}), "x-sklubot-locale": locale, "accept-language": locale === "fr" ? "en-US" : "fr-FR" },
+    body: JSON.stringify({ ...payload, ...patch }),
+  });
+  for (let i = 0; i < 30; i++) {
+    const result = await request("en", { name: `Pending fixture ${i}` });
+    assert.equal(result.status, 201);
+  }
+  const cases = [
+    { patch: {}, auth: false, status: 401, code: "unauthorized", en: "Please sign in.", fr: "Connecte-toi." },
+    { patch: { endpoints: [] }, auth: true, status: 400, code: "invalid_import", en: "Check the OpenAPI import: use a public HTTPS address, valid endpoints and explicit permission for write actions.", fr: "Vérifie l’import OpenAPI : utilise une adresse HTTPS publique, des opérations valides et une autorisation explicite pour les écritures." },
+    { patch: {}, auth: true, status: 409, code: "duplicate", en: "A connector with this name already exists.", fr: "Un connecteur portant ce nom existe déjà." },
+    { patch: { name: "One too many" }, auth: true, status: 429, code: "pending_limit", en: "Review existing pending connectors before importing another.", fr: "Examine les connecteurs déjà en attente avant d’en importer un autre." },
+  ];
+  const before = apiConnectors.list(owner.id).length;
+  for (const locale of ["fr", "en"] as const) {
+    for (const item of cases) {
+      const result = await request(locale, item.patch, item.auth);
+      assert.equal(result.status, item.status);
+      assert.deepEqual(await result.json(), { error: item[locale], code: item.code });
+      assert.equal(result.headers.get("cache-control"), "no-store");
+    }
+  }
+  assert.equal(apiConnectors.list(owner.id).length, before, "refusals never create imports");
+});
