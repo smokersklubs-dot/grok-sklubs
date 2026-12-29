@@ -757,6 +757,7 @@ export const hi: Record<string, string> = {
   "Terminal engine unavailable; the desktop image must include tmux.": "टर्मिनल इंजन उपलब्ध नहीं; डेस्कटॉप इमेज में tmux होना चाहिए।",
   "Native terminal is not enabled for this computer.": "इस कंप्यूटर के लिए नेटिव टर्मिनल चालू नहीं है।",
   "Terminal does not exist.": "यह टर्मिनल मौजूद नहीं है।",
+  "Terminal launcher or SSH profile does not exist.": "टर्मिनल लॉन्चर या SSH प्रोफ़ाइल मौजूद नहीं है।",
   "SSH profile does not exist.": "यह SSH प्रोफ़ाइल मौजूद नहीं है।",
   "SSH computers are not available on this server. You can still remove the ones already saved.": "इस सर्वर पर SSH कंप्यूटर उपलब्ध नहीं हैं। पहले से सेव किए गए कंप्यूटर अब भी हटाए जा सकते हैं।",
   "Send one supported key or up to 4096 bytes of plain text.": "एक समर्थित कुंजी या 4096 बाइट तक का सादा टेक्स्ट भेजें।",

@@ -117,7 +117,7 @@ export const INLINE_FR: Record<string, string> = {
   "confirmation": "confirmation",
   "Link": "Lien",
   "Open Ollobu: {open}\n\n— Ollobu\nYou get this announcement because you have an account on this server. To stop getting announcements by e-mail: Settings → Notifications.": "Ouvrir Ollobu : {open}\n\n— Ollobu\nTu reçois cette annonce parce que tu as un compte sur ce serveur. Pour ne plus la recevoir par e-mail : Réglages → Notifications.",
-  "Hello, this is {bot} from Ollobu. A reminder:": "Bonjour, ici {bot}, de Ollobu. Petit rappel :",
+  "Hello, this is {bot} from Ollobu. A reminder:": "Bonjour, ici {bot}, d’Ollobu. Petit rappel :",
   "Once more:": "Je répète :",
   "I summarised the start of our conversation ({n} messages) to keep the gist without the bulk. Nothing is lost: read the summary in my settings, Memory tab, \"See the summary\".": "J'ai résumé le début de notre conversation ({n} messages) pour garder l'essentiel sans m'encombrer. Rien n'est perdu : le résumé se lit dans mes réglages, onglet Mémoire, « Voir le résumé ».",
   "# {bot}'s memory": "# Mémoire de {bot}",

@@ -115,6 +115,7 @@ export const zh: Record<string, string> = {
   "Terminal engine unavailable; the desktop image must include tmux.": "终端引擎不可用；桌面镜像必须包含 tmux。",
   "Native terminal is not enabled for this computer.": "此计算机未启用原生终端。",
   "Terminal does not exist.": "终端不存在。",
+  "Terminal launcher or SSH profile does not exist.": "终端启动器或 SSH 配置文件不存在。",
   "SSH profile does not exist.": "SSH 配置不存在。",
   "SSH computers are not available on this server. You can still remove the ones already saved.": "这台服务器不支持 SSH 电脑。你仍然可以移除已保存的 SSH 电脑。",
   "Send one supported key or up to 4096 bytes of plain text.": "请发送一个受支持的按键或最多 4096 字节的纯文本。",

@@ -115,6 +115,7 @@ export const it: Record<string, string> = {
   "Terminal engine unavailable; the desktop image must include tmux.": "Il motore del terminale non è disponibile; l’immagine del desktop deve includere tmux.",
   "Native terminal is not enabled for this computer.": "Il terminale nativo non è abilitato per questo computer.",
   "Terminal does not exist.": "Il terminale non esiste.",
+  "Terminal launcher or SSH profile does not exist.": "Questo programma di avvio del terminale o profilo SSH non esiste.",
   "SSH profile does not exist.": "Il profilo SSH non esiste.",
   "SSH computers are not available on this server. You can still remove the ones already saved.": "I computer SSH non sono disponibili su questo server. Puoi comunque rimuovere quelli già salvati.",
   "Send one supported key or up to 4096 bytes of plain text.": "Invia un tasto supportato o fino a 4096 byte di testo semplice.",

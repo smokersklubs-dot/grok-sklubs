@@ -757,6 +757,7 @@ export const ar: Record<string, string> = {
   "Terminal engine unavailable; the desktop image must include tmux.": "محرّك الطرفية غير متاح؛ يجب أن تتضمّن صورة سطح المكتب tmux.",
   "Native terminal is not enabled for this computer.": "الطرفية الأصلية غير مفعّلة لهذا الحاسوب.",
   "Terminal does not exist.": "هذه الطرفية غير موجودة.",
+  "Terminal launcher or SSH profile does not exist.": "مشغّل الطرفية أو ملف تعريف SSH غير موجود.",
   "SSH profile does not exist.": "ملف SSH هذا غير موجود.",
   "SSH computers are not available on this server. You can still remove the ones already saved.": "أجهزة SSH غير متاحة على هذا الخادم. لا يزال بإمكانك إزالة الأجهزة المحفوظة.",
   "Send one supported key or up to 4096 bytes of plain text.": "أرسل مفتاحًا مدعومًا واحدًا أو حتى 4096 بايت من النص العادي.",

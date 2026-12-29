@@ -11,10 +11,6 @@ export const CATALOG: CatalogApp[] = [
   {"id": "figma", "name": "Figma", "category": "Creation", "url": "https://mcp.figma.com/mcp", "description": "Read design context and components to prepare frontend code.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
   // https://developer.atlassian.com/cloud/rovo-mcp/
   {"id": "atlassian", "name": "Atlassian Rovo", "category": "Productivity", "url": "https://mcp.atlassian.com/v2/mcp", "description": "Work with Jira and Confluence using the selected workspace permissions.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
-  // https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/
-  {"id": "cloudflare-api", "name": "Cloudflare API", "category": "Development", "url": "https://mcp.cloudflare.com/mcp", "description": "Inspect infrastructure. Write permissions can modify live resources.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
-  // https://supabase.com/docs/guides/ai-tools/mcp
-  {"id": "supabase", "name": "Supabase", "category": "Development", "url": "https://mcp.supabase.com/mcp?read_only=true&features=database", "description": "Inspect test databases with read-only mode requested. Restrict the organization.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
   // https://docs.expo.dev/mcp/
   {"id": "expo", "name": "Expo", "category": "Development", "url": "https://mcp.expo.dev/mcp", "description": "Work on mobile apps. Check Expo plan and build costs first.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
   // https://learn.microsoft.com/training/support/mcp

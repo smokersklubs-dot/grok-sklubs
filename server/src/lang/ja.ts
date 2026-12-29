@@ -757,6 +757,7 @@ export const ja: Record<string, string> = {
   "Terminal engine unavailable; the desktop image must include tmux.": "端末エンジンを利用できません。デスクトップイメージに tmux が必要です。",
   "Native terminal is not enabled for this computer.": "このコンピューターではネイティブ端末が有効になっていません。",
   "Terminal does not exist.": "その端末は存在しません。",
+  "Terminal launcher or SSH profile does not exist.": "ターミナルランチャーまたは SSH プロファイルが存在しません。",
   "SSH profile does not exist.": "その SSH プロファイルは存在しません。",
   "SSH computers are not available on this server. You can still remove the ones already saved.": "このサーバーでは SSH コンピューターを使えません。保存済みのものは引き続き削除できます。",
   "Send one supported key or up to 4096 bytes of plain text.": "対応しているキーを 1 つ、または 4096 バイトまでのプレーンテキストを送ってください。",

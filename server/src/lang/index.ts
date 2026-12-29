@@ -21,6 +21,13 @@ const DICTS: Partial<Record<Locale, Record<string, string>>> = { es, de, it, pt,
  * here, English otherwise. Placeholders are left as they are (the caller fills them).
  */
 export function localize(locale: Locale | string | undefined | null, english: string, fr?: Record<string, string>): string {
+  // Older clients can still send catalogue keys from before the rename. Only resolve
+  // a complete key present in a dictionary, never a fragment of a user message.
+  if (english.includes("Sklubot")) {
+    const current = english.replaceAll("Sklubot", "Ollobu");
+    const known = (fr && Object.hasOwn(fr, current)) || Object.values(DICTS).some(dict => Object.hasOwn(dict, current));
+    if (known) english = current;
+  }
   const template = locale === "fr" ? fr?.[english] ?? english
     : locale && isLocale(locale) ? DICTS[locale]?.[english] ?? english : english;
   // Keep the English lookup keys stable. Never rename free-form errors or interpolated values.

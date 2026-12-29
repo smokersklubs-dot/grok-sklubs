@@ -74,15 +74,15 @@ export function registerConnectorCatalog(api: Hono<any>) {
   api.post("/connectors/registry/search", async c => {
     c.header("Cache-Control", "private, no-store");
     const id = c.get("user")?.id;
-    if (!id) return c.json({error:"unauthorized"},401);
+    if (!id) return c.json({ error: refusalText(c, "Please sign in."), code: "unauthorized" }, 401);
     let url: URL;
     try {
       const body = JSON.parse(await readBodyWithinLimit(c.req.raw, 512) ?? "");
       url = registrySearch(body.query,body.cursor);
-    } catch { return c.json({error:"invalid_search"},400); }
+    } catch { return c.json({ error: refusalText(c, "Invalid query"), code: "invalid_search" }, 400); }
     const now = Date.now();
     for (const [k,v] of cooldown) if (now >= v) cooldown.delete(k);
-    if (cooldown.has(id) || cooldown.size >= 24) return c.json({error:"rate_limit"},429);
+    if (cooldown.has(id) || cooldown.size >= 24) return c.json({ error: refusalText(c, "Too many requests for now"), code: "rate_limit" }, 429);
     cooldown.set(id,now+3000);
     try {
       const transport = proxyDirectory(url,process.env) ? fetch : guardedFetch;
@@ -95,7 +95,7 @@ export function registerConnectorCatalog(api: Hono<any>) {
       const page = JSON.parse(raw ?? "");
       const cursor = page?.metadata?.nextCursor;
       return c.json({items:registryResults(page),cursor:validCursor(cursor)?cursor:undefined});
-    } catch {return c.json({error:"registry_unavailable"},503);}
+    } catch {return c.json({ error: refusalText(c, "The search was interrupted."), code: "registry_unavailable" }, 503);}
   });
   api.get("/connectors/catalog", (c) => c.json({ apps: catalogFor(c.get("user").locale), oauthRedirectUri: oauthRedirectUri() }));
   api.get("/connectors", (c) => c.json({ connectors: connectors.list(c.get("user").id), oauthRedirectUri: oauthRedirectUri() }));
