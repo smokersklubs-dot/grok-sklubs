@@ -36,3 +36,10 @@ export function qwenPrivateContextOf(ref: string): number | null {
   const bounded = Number.isSafeInteger(configured) && configured >= 1024 && configured <= 1_048_576 ? configured : 1_048_576;
   return Math.min(bounded, max);
 }
+
+/** Bound the output by gateway and effective context; retain space for prompt/history. */
+export function qwenReplyBudget(model: string, context: number, ceiling: number, requested: number): number {
+  const window = qwenBudgetContext(model, context);
+  const reserve = Math.min(4096, Math.floor(window / 2));
+  return Math.max(1, Math.min(Math.floor(requested), ceiling, window - reserve - 256));
+}

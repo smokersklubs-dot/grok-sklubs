@@ -197,6 +197,10 @@ test("conversation power is persisted independently of model, isolated by conver
   assert.equal((await call("PATCH", endpoint, { effort: "unlimited" })).status, 400);
   assert.equal(conversationEffortFor(rec, trigger), "xhigh");
   assert.equal(conversationEffortFor(rec, { kind: "user", text: "Réponds vite : bonjour" }), "low");
+  assert.equal((await call("PATCH", endpoint, { effort: "auto" })).status, 200);
+  assert.equal(conversationEffortFor(rec, trigger), "low");
+  assert.equal(conversationEffortFor(rec, { kind: "user", text: "Analyse et optimise cette architecture logicielle en détail, avec tests et preuves de validation." }), "high");
+  assert.equal(workModelFor(rec, trigger), "w7:s");
   assert.equal((await call("PATCH", endpoint, { effort: "" })).status, 200);
   assert.equal(conversationEffortFor(rec, trigger), rec.effort);
   assert.equal(workModelFor(rec, trigger), "w7:s");

@@ -225,6 +225,7 @@ export const es: Partial<Record<Key, string>> = {
   "power.model": "Modelo",
   "power.search": "Buscar un modelo",
   "power.title": "Razonamiento",
+  "power.auto": "Auto",
   "power.default": "Por defecto",
   "power.low": "Ligero",
   "power.medium": "Medio",

@@ -237,6 +237,7 @@ export const en: Record<Key, string> = {
   "power.model": "Model",
   "power.search": "Search models",
   "power.title": "Reasoning",
+  "power.auto": "Auto",
   "power.default": "Default",
   "power.low": "Light",
   "power.medium": "Medium",

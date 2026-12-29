@@ -9,7 +9,7 @@
 .composer-power-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
 .composer-power-label strong { color: var(--text); }
 .composer-power input[type=range] { width: 100%; margin: 0; min-height: 28px; accent-color: var(--accent); cursor: pointer; }
-.composer-power-ticks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; font-size: 11px; color: var(--text-3); text-align: center; overflow-wrap: anywhere; }
+.composer-power-ticks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; font-size: 11px; color: var(--text-3); text-align: center; overflow-wrap: anywhere; }
 .composer-power-ticks > :first-child { text-align: start; }
 .composer-power-ticks > :last-child { text-align: end; }
 .composer-meta > .menu-wrap + .menu-wrap { margin-inline-end: auto; }

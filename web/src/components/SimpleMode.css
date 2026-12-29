@@ -118,10 +118,11 @@ html[data-simple="1"] .thinking-body { flex-direction: row; align-items: baselin
 html[data-simple="1"] .queued-notes-hint { display: none; }
 
 /* Autour du fil : le chrome permanent s'efface, les problèmes restent visibles.
-   WorkContext (modèle + appareil + connexion) ne revient qu'en cas de problème ;
+   Le modèle reste accessible ; l'appareil et la connexion ne reviennent qu'en cas de problème ;
    fond d'écran et palette vivent dans le menu du bot / Ctrl+K ; l'état normal
    (en veille, au travail) ne se répète pas dans l'en-tête. */
-html[data-simple="1"] .work-context:not([data-attention]),
+html[data-simple="1"] .work-context:not([data-attention]) .work-summary,
+html[data-simple="1"] .work-context:not([data-attention]) .work-controls,
 html[data-simple="1"] .chat-wallpaper-btn,
 html[data-simple="1"] .chat-palette-btn,
 html[data-simple="1"] .chat-head-state.is-idle,

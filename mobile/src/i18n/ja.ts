@@ -231,6 +231,7 @@ export const ja: Partial<Record<Key, string>> = {
   "power.model": "モデル",
   "power.search": "モデルを検索",
   "power.title": "推論の強さ",
+  "power.auto": "自動",
   "power.default": "既定",
   "power.low": "軽量",
   "power.medium": "標準",

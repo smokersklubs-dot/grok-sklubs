@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import "./VoicePlus.css";
 
 export const EFFORTS = ["low", "medium", "high", "xhigh"] as const;
-const choices = ["", ...EFFORTS] as const;
+const choices = ["", "auto", ...EFFORTS] as const;
 type Level = (typeof choices)[number];
 const asLevel = (v: string): Level => choices.find((e) => e === v) ?? "";
 
@@ -64,7 +64,8 @@ export function ComposerReasoning({ bot }: { bot: Bot }) {
       if (active.current) setSaving(false);
     }
   };
-  const shown = chosen ? t(`effort.${chosen}.title`) : t("reason.inherit");
+  const levelLabel = (level: Level) => level === "auto" ? t("modes.auto") : level ? t(`effort.${level}.title`) : t("reason.inherit");
+  const shown = levelLabel(chosen);
   return (
     <div className="composer-power" aria-busy={saving}>
       <div className="composer-power-label">
@@ -73,11 +74,11 @@ export function ComposerReasoning({ bot }: { bot: Bot }) {
         {saving && <span role="status">{t("reason.saving")}</span>}
         {failed && <button type="button" className="link" onClick={() => retry((n) => n + 1)}>{t("common.tryAgain")}</button>}
       </div>
-      <input type="range" min={0} max={4} step={1} value={choices.indexOf(chosen)}
+      <input type="range" min={0} max={choices.length - 1} step={1} value={choices.indexOf(chosen)}
         disabled={!ready} aria-label={t("reason.title")} aria-valuetext={shown}
         onChange={(e) => void pick(choices[Number(e.target.value)] ?? "")} />
       <div className="composer-power-ticks" aria-hidden="true">
-        {choices.map((e) => <span key={e}>{e ? t(`effort.${e}.title`) : t("reason.inherit")}</span>)}
+        {choices.map((e) => <span key={e}>{levelLabel(e)}</span>)}
       </div>
     </div>
   );

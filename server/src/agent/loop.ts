@@ -20,7 +20,7 @@ import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, r
 import { MEMORY_SECRET_REFUSAL } from "./sensitive.js";
 import { memoryReceipt, prepareMemory, memoryBlock, readsSomething, type MemoryRequest } from "./memoryproof.js";
 import { prepareNativeCommand, cpuReceipt, takeNativeCommand } from "./cpucommand.js";
-import { replyTokensFor } from "../llm/outputlimits.js";
+import { replyTokensForContext } from "../llm/outputlimits.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
@@ -1025,7 +1025,7 @@ async function modelLoop(turn: Turn) {
     // maxTokens: one answer's length follows the thinking level, the same on every provider (llm/outputlimits.ts).
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: stream.systemPrompt(), methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, maxTokens: replyTokensFor(bot.effort as Effort), conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: stream.systemPrompt(), methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, maxTokens: replyTokensForContext(bot.effort as Effort, contextWindowOf(turn.user.id, turn.modelRef), turnContextTokens(turn)), conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),

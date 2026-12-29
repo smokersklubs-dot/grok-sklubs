@@ -232,6 +232,7 @@ export const hi: Partial<Record<Key, string>> = {
   "power.model": "मॉडल",
   "power.search": "मॉडल खोजें",
   "power.title": "तर्क की गहराई",
+  "power.auto": "ऑटो",
   "power.default": "डिफ़ॉल्ट",
   "power.low": "हल्का",
   "power.medium": "मध्यम",

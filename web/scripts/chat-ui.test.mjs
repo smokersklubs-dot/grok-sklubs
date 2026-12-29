@@ -121,6 +121,9 @@ test("top model action and power slider use independent conversation fields", { 
     assert.equal(await slider.getAttribute("aria-valuetext"), "Maximum");
     await slider.press("Home");
     await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === ""));
+    await slider.press("ArrowRight");
+    await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === "auto"));
+    assert.equal(await slider.getAttribute("aria-valuetext"), "Auto");
     assert.ok(await page.evaluate(() => window.__powerWrites.every(p => Object.keys(p).join() === "effort")));
   } finally { await ctx.close(); }
 });

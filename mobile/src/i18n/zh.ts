@@ -224,6 +224,7 @@ export const zh: Partial<Record<Key, string>> = {
   "power.model": "模型",
   "power.search": "搜索模型",
   "power.title": "推理强度",
+  "power.auto": "自动",
   "power.default": "默认",
   "power.low": "轻量",
   "power.medium": "中等",

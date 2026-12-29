@@ -6,7 +6,7 @@ import { pilotModel, pilotModels } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
 import { PRIVATE_COMPANION_WORKSPACE, HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
 import { isOperator, ownerAccountId } from "./hosted.js";
-import { qwenBudgetContext } from "./qwen-models.js";
+import { qwenBudgetContext, qwenReplyBudget } from "./qwen-models.js";
 import { localize } from "./lang/index.js";
 import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type Block, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
 import { parseToolCalls, toolBrief, ToolCallStreamFilter, TOOL_CLOSE, TOOL_OPEN } from "./qwen-tools.js";
@@ -161,7 +161,7 @@ export async function qwenStatus(force = false): Promise<QwenStatus> {
     } else if ("problem" in c) {
       state = c.problem === "no_token" ? ((await healthz(s.host, s.port ?? DEFAULT_PORT, 4000)) ? "no_token" : "unreachable") : c.problem;
     } else {
-      try { models = await pilotModels(c.config, 4000); model = chooseModel(models, QWEN_PRIVATE_MODEL); state = "ready"; } catch (err) {
+      try { models = await pilotModels(c.config, 4000); model = models.length ? chooseModel(models, QWEN_PRIVATE_MODEL) : null; state = model ? "ready" : "unreachable"; } catch (err) {
         const code = err instanceof ContaboPilotError ? err.code : "gateway_unavailable";
         state = code === "gateway_unauthorized" ? "unauthorized" : code === "gateway_busy" ? "busy" : "unreachable";
       }
@@ -335,10 +335,10 @@ export class QwenPrivateProvider implements LlmProvider {
     if (via === "invalid" || !("config" in c)) throw new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
     // The chosen model (picker entry `qwenprive:<alias>`); the router loads it on demand. Unknown ids keep the default.
     const model = qwenModelId(req.model);
-    const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
+    const maxTokens = qwenReplyBudget(model, s.contextTokens!, s.maxTokens!, req.maxTokens ?? s.maxTokens!);
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
     // The window is the chosen model's own trained maximum, never another model's.
-    const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
+    const budgetChars = Math.max(1, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
     const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief, toolBrief(req.tools, req.messages));
     // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
     if (req.probe) {
@@ -402,8 +402,8 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     try { await orchestratorCapabilities(config, 8000); } catch (err) { throw orchestratorProviderError(err, signal); }
     return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
   }
-  const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
-  const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
+  const maxTokens = qwenReplyBudget(model, s.contextTokens!, s.maxTokens!, req.maxTokens ?? s.maxTokens!);
+  const budgetChars = Math.max(1, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
   const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief, toolBrief(req.tools, req.messages));
   // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
   while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);

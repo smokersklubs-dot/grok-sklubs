@@ -8,7 +8,7 @@ import { useStore } from "../state/store";
 import { useTheme } from "../theme";
 
 type Field = "model" | "effort";
-const levels = ["", "low", "medium", "high", "xhigh"] as const;
+const levels = ["", "auto", "low", "medium", "high", "xhigh"] as const;
 const label = (ref: string) => ref.slice(ref.indexOf(":") + 1);
 
 /** Uses the same owner-only, generation-scoped endpoint as the web composer. */
@@ -102,12 +102,12 @@ export function ConversationPowerControl({ bot }: { bot: Bot }) {
   const choice = useChoice(bot, "effort");
   return <View style={{ paddingHorizontal: 12, paddingVertical: 5, gap: 4 }}>
     <Text style={{ color: c.text2, fontSize: 12 }}>{t("power.title")}{choice.busy ? ` · ${t("power.saving")}` : ""}</Text>
-    <View style={{ flexDirection: "row", gap: 3 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 3 }}>
       {levels.map(level => {
         const selected = choice.ready && choice.value === level;
         return <Pressable key={level} accessibilityRole="button" accessibilityState={{ selected, disabled: !choice.ready || choice.busy }}
           disabled={!choice.ready || choice.busy} onPress={() => void choice.pick(level)}
-          style={{ flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 2, borderRadius: 8, backgroundColor: selected ? c.brand : c.surface2 }}>
+          style={{ flexGrow: 1, flexBasis: "30%", minHeight: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 2, borderRadius: 8, backgroundColor: selected ? c.brand : c.surface2 }}>
           <Text style={{ color: selected ? c.brandFg : c.text2, fontSize: 11, textAlign: "center" }}>{t(level ? `power.${level}` : "power.default")}</Text>
         </Pressable>;
       })}

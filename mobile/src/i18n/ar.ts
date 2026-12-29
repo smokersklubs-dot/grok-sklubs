@@ -232,6 +232,7 @@ export const ar: Partial<Record<Key, string>> = {
   "power.model": "النموذج",
   "power.search": "البحث عن نموذج",
   "power.title": "عمق التفكير",
+  "power.auto": "تلقائي",
   "power.default": "افتراضي",
   "power.low": "خفيف",
   "power.medium": "متوسط",

@@ -235,6 +235,7 @@ export const fr = {
   "power.model": "Modèle",
   "power.search": "Rechercher un modèle",
   "power.title": "Réflexion",
+  "power.auto": "Auto",
   "power.default": "Par défaut",
   "power.low": "Léger",
   "power.medium": "Moyen",

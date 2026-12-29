@@ -41,6 +41,14 @@ export function replyTokensFor(effort: Effort, env: NodeJS.ProcessEnv = process.
   return ceiling === null ? base : Math.min(base, ceiling);
 }
 
+/** Reserve room for the estimated prompt and protocol overhead. Provider-specific output caps still apply. */
+export function replyTokensForContext(effort: Effort, window: number, inputTokens: number, env: NodeJS.ProcessEnv = process.env): number {
+  const wanted = replyTokensFor(effort, env);
+  if (!Number.isFinite(window) || window <= 0 || !Number.isFinite(inputTokens)) return wanted;
+  const room = Math.max(1, Math.floor(window - Math.max(0, inputTokens) - 256));
+  return Math.min(wanted, room);
+}
+
 /**
  * A requested limit held to what a provider can actually serve (`cap`: e.g. the free relay's 8 192). An absent
  * request takes the thinking level's value first, so every provider sends the same limit for the same bot.

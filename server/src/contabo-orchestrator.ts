@@ -212,6 +212,7 @@ export async function orchestratorTurn(
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
   const started = performance.now();
+  let jobId: string | undefined;
   try {
     const job = {
       objective: last.content, mode: spec.mode, priority: options.priority === "background" ? "background" : "interactive",
@@ -225,7 +226,7 @@ export async function orchestratorTurn(
     };
     const created = await call(config, "POST", "/v1/jobs", controller.signal, job);
     if (created.status !== 202 || !isRecord(created.body) || typeof created.body.id !== "string" || !/^[0-9a-f]{32}$/.test(created.body.id)) throw httpError(created);
-    const id = created.body.id;
+    const id = jobId = created.body.id;
     options.onActivity?.();
     const done = await readStream(config, id, controller.signal, onEvent, options.onActivity);
     const firstTokenMs = done.firstDeltaAt === null ? null : Math.round(done.firstDeltaAt - started);
@@ -248,6 +249,11 @@ export async function orchestratorTurn(
       job: id.slice(0, 8), status: String(j.status), via: "orchestrator", execution,
     };
   } catch (e) {
+    // Streaming disconnect normally cancels the job. Explicit cancellation also covers an abort
+    // between receiving the job id and opening the stream, using a fresh bounded signal.
+    if (jobId && controller.signal.aborted) {
+      await orchestratorRequest(config, "POST", `/v1/jobs/${jobId}/cancel`, 1500).catch(() => undefined);
+    }
     if (timedOut) throw new OrchestratorError("orchestrator_timeout");
     if (controller.signal.aborted) throw new OrchestratorError("probe_cancelled");
     throw e instanceof OrchestratorError ? e : new OrchestratorError("orchestrator_unavailable");
