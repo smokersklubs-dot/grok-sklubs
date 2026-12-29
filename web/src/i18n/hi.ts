@@ -5676,7 +5676,7 @@ export const hi: PartialDict = {
   "dl.windows": "Windows 10 या 11, 64-bit",
   "dl.mac": "macOS 13 या नया · Intel और Apple Silicon",
   "dl.linux": "64-bit Linux (x64)",
-  "dl.linux.hint": "Ubuntu, Debian: .deb इंस्टॉल करें (sudo apt install ./Sklubot-….deb)। दूसरे: AppImage को executable बनाएँ, फिर उस पर डबल-क्लिक करें।",
+  "dl.linux.hint": "Ubuntu, Debian: .deb इंस्टॉल करें (sudo apt install ./Ollobu-….deb)। दूसरे: AppImage को executable बनाएँ, फिर उस पर डबल-क्लिक करें।",
   "dl.android": "Android 7.0 या नया",
   "dl.ios": "iPhone और iPad पर Safari",
   "dl.ios.hint": "अभी iPhone या iPad ऐप नहीं है। इसकी जगह Ollobu Safari से इंस्टॉल होता है: फ़ुल स्क्रीन, अपने आइकन के साथ, और वही अकाउंट।",

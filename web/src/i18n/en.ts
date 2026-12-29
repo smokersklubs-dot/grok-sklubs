@@ -5737,7 +5737,7 @@ export const en = {
   "dl.windows": "Windows 10 or 11, 64-bit",
   "dl.mac": "macOS 13 or later · Intel and Apple Silicon",
   "dl.linux": "64-bit Linux (x64)",
-  "dl.linux.hint": "Ubuntu, Debian: install the .deb (sudo apt install ./Sklubot-….deb). Others: make the AppImage executable, then double-click it.",
+  "dl.linux.hint": "Ubuntu, Debian: install the .deb (sudo apt install ./Ollobu-….deb). Others: make the AppImage executable, then double-click it.",
   "dl.android": "Android 7.0 or later",
   "dl.ios": "Safari on iPhone and iPad",
   "dl.ios.hint": "There is no iPhone or iPad app yet. Ollobu installs from Safari instead: full screen, with its own icon, and the same account.",

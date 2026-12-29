@@ -77,7 +77,7 @@ test('Windows packaged Relay | local one-time grant, target input, Stop and lock
   const marker = 'Atlas' + randomBytes(5).toString('hex');
   const bot = { id: 'win-fixture', name: marker };
   const root = path.resolve(__dirname, '..');
-  const exe = path.join(root, 'dist', 'win-unpacked', 'Sklubot.exe');
+  const exe = path.join(root, 'dist', 'win-unpacked', 'Ollobu.exe');
   assert.ok(fs.existsSync(exe), 'Build the Windows package first');
   const dir = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'relay-win-'));
   const log = path.join(dir, 'target.jsonl');

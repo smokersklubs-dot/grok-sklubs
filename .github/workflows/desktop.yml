@@ -1,18 +1,18 @@
-# GitHub Actions workflow for the Sklubot desktop app (companion/: the Sklubot window + the relay built in).
+# GitHub Actions workflow for the Ollobu desktop app (companion/: the Ollobu window + the relay built in).
 # Active copy of companion/.github-workflow-example.yml.
 #
 # What it does
 #   - on every push of a tag "desktop-vX.Y.Z" (and on demand): tests on Linux (unit + end-to-end under Xvfb),
 #     then builds on native runners, as electron-builder recommends
 #     (https://www.electron.build/docs/features/github-actions):
-#       Linux   -> Sklubot-X.Y.Z-linux.AppImage, Sklubot-X.Y.Z-linux.deb
-#       Windows -> Sklubot-X.Y.Z-win.exe (NSIS installer), Sklubot-X.Y.Z-win.zip (no install)
-#       macOS   -> Sklubot-X.Y.Z-mac.dmg, Sklubot-X.Y.Z-mac.zip (universal: Intel + Apple Silicon)
+#       Linux   -> Ollobu-X.Y.Z-linux.AppImage, Ollobu-X.Y.Z-linux.deb
+#       Windows -> Ollobu-X.Y.Z-win.exe (NSIS installer), Ollobu-X.Y.Z-win.zip (no install)
+#       macOS   -> Ollobu-X.Y.Z-mac.dmg, Ollobu-X.Y.Z-mac.zip (universal: Intel + Apple Silicon)
 #   - on each of the three runners, right after the build, starts the PACKAGED app (companion/test/smoke-start.js):
 #     a build that does not start fails its job. Every step is blocking: Windows, macOS and Linux are all announced
 #     (release notes, companion/LISEZMOI.md), so the release is made only when the three builds and their startup
 #     tests pass — never with a platform missing.
-#   - for a tag: creates the GitHub Release "Sklubot X.Y.Z" and attaches the files. The desktop app's
+#   - for a tag: creates the GitHub Release "Ollobu X.Y.Z" and attaches the files. The desktop app's
 #     "update available" check (companion/src/main/app-window.js) reads the releases whose tag starts with
 #     "desktop-v" and only shows a notice with a link: there is NO automatic download or install (no
 #     electron-updater, "publish": [] in companion/package.json); the user installs the new version by hand.
@@ -31,7 +31,7 @@
 #            and for notarisation APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
 #            (or APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER) — https://www.electron.build/docs/notarization
 #   Windows: WIN_CSC_LINK (base64 .pfx), WIN_CSC_KEY_PASSWORD — https://www.electron.build/docs/code-signing
-name: Sklubot desktop
+name: Ollobu desktop
 
 on:
   push:
@@ -152,13 +152,13 @@ jobs:
         run: node --test test/windows-relay.test.js
       - uses: actions/upload-artifact@v4
         with:
-          name: sklubot-desktop-${{ runner.os }}
+          name: ollobu-desktop-${{ runner.os }}
           path: |
-            companion/dist/Sklubot-*.AppImage
-            companion/dist/Sklubot-*.deb
-            companion/dist/Sklubot-*.exe
-            companion/dist/Sklubot-*.zip
-            companion/dist/Sklubot-*.dmg
+            companion/dist/Ollobu-*.AppImage
+            companion/dist/Ollobu-*.deb
+            companion/dist/Ollobu-*.exe
+            companion/dist/Ollobu-*.zip
+            companion/dist/Ollobu-*.dmg
           if-no-files-found: error
 
   release:
@@ -176,19 +176,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: sklubot-desktop-*
+          pattern: ollobu-desktop-*
           path: release
           merge-multiple: true
       - name: Checksums
-        run: cd release && sha256sum Sklubot-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd release && sha256sum Ollobu-* > SHA256SUMS.txt && cat SHA256SUMS.txt
       # https://github.com/softprops/action-gh-release
       - uses: softprops/action-gh-release@v2
         with:
           body: |
-            Sklubot pour ordinateur (Windows, macOS, Linux), avec le Relais intégré.
+            Ollobu pour ordinateur (Windows, macOS, Linux), avec le Relais intégré.
             Installation et premier lancement : companion/LISEZMOI.md.
             Vérifier un fichier : comparer son empreinte SHA-256 avec SHA256SUMS.txt.
           files: |
-            release/Sklubot-*
+            release/Ollobu-*
             release/SHA256SUMS.txt
           fail_on_unmatched_files: true

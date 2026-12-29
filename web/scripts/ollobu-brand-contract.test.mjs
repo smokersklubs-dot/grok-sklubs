@@ -55,14 +55,14 @@ test("35 approved binary assets and two vector wrappers are exactly the reviewed
   assert.equal(createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex"),sha,path);
  }
 });
-test("Ollobu display names and historical desktop / mobile IDs coexist without changing update artifacts, native registration or profile",()=>{
+test("Ollobu display names and historical desktop / mobile IDs coexist with branded installers and unchanged native registration or profile",()=>{
  assert.equal(BRAND,"Ollobu");
  assert.match(read("web/index.html"),/<title>Ollobu<\/title>/);
  assert.match(read("web/index.html"),/promo\/ollobu-og\.jpg/);
  const m=json("web/public/manifest.webmanifest");assert.equal(m.name,BRAND);assert.equal(m.short_name,BRAND);
  const d=json("companion/package.json");assert.equal(d.productName,BRAND);assert.equal(d.build.productName,BRAND);
  assert.equal(d.name,"sklubot-desktop");assert.equal(d.build.appId,"fr.sklubot.desktop");assert.deepEqual(d.build.protocols[0].schemes,["sklubot"]);
- assert.equal(d.build.artifactName,"Sklubot-${version}-${os}.${ext}");assert.equal(d.build.win.executableName,"Sklubot");
+ assert.equal(d.build.artifactName,"Ollobu-${version}-${os}.${ext}");assert.equal(d.build.win.executableName,"Ollobu");assert.equal(d.build.linux.executableName,"sklubot");
  assert.equal(d.build.nsis.shortcutName,BRAND);assert.equal(d.build.nsis.uninstallDisplayName,BRAND);
  assert.match(read("companion/src/main/main.js"),/app\.setPath\('userData', path\.join\(app\.getPath\('appData'\), 'Sklubot'\)\)/);
  const mob=read("mobile/app.config.ts");assert.match(mob,/name: store \? "Ollobu" : "Ollobu Complet"/);assert.match(mob,/slug: "sklubot"/);assert.match(mob,/scheme: "sklubot"/);

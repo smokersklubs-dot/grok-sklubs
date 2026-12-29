@@ -20,7 +20,7 @@ const STAY_MS = 15_000;
 
 function defaultExecutable() {
   const dist = path.join(ROOT, 'dist');
-  if (process.platform === 'win32') return path.join(dist, 'win-unpacked', 'Sklubot.exe');
+  if (process.platform === 'win32') return path.join(dist, 'win-unpacked', 'Ollobu.exe');
   if (process.platform === 'darwin') {
     // electron-builder names the folder after the arch: mac-universal (our config), mac-arm64 or mac.
     for (const d of ['mac-universal', 'mac-arm64', 'mac']) {

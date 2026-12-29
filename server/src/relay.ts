@@ -973,7 +973,7 @@ export const lastFrame = (deviceId: string) => lastFrames.get(deviceId) ?? null;
 
 /**
  * Built relay files this server offers under /download/, and the releases page in any case. The Ollobu desktop app
- * (Sklubot-<version>-<os>.<ext>) has the relay built in, so it is offered here too, next to the older
+ * (Ollobu-<version>-<os>.<ext>; Sklubot is the legacy filename) has the relay built in, next to the older
  * Sklubot-Relais-* files.
  */
 export function relayDownloads(dir = path.join(config.webDist, "download"), released: ReleasedFile[] = []): RelayDownloads {
@@ -989,13 +989,14 @@ export function relayDownloads(dir = path.join(config.webDist, "download"), rele
   return { files, releasesUrl: RELEASES_URL };
 }
 
-/** Sklubot-1.2.0-win.exe, Sklubot-1.2.0-mac.dmg, Sklubot-1.2.0-linux.AppImage… (companion/package.json artifactName). */
-const DESKTOP_FILE = /^Sklubot-(\d+)\.(\d+)\.(\d+)-(win|mac|linux)\.(exe|zip|dmg|AppImage|deb|rpm)$/;
+/** Ollobu desktop artifacts; legacy Sklubot filenames remain downloadable without renaming their bytes. */
+const DESKTOP_FILE = /^(?:Ollobu|Sklubot)-(\d+)\.(\d+)\.(\d+)-(win|mac|linux)\.(exe|zip|dmg|AppImage|deb|rpm)$/;
 const OS_OF = { win: "windows", mac: "mac", linux: "linux" } as const;
 /** The standard native app attached to a GitHub release. */
-const ANDROID_FILE = /^sklubot-android-(\d+)\.(\d+)\.(\d+)\.apk$/;
+const ANDROID_FILE = /^(?:ollobu|sklubot)-android-(\d+)\.(\d+)\.(\d+)\.apk$/;
 /** Release tags whose files the download page offers: the desktop workflow's, or one made by hand for the phone app. */
 const RELEASE_TAG = /^(desktop|android|app)-v/;
+const brandedDownload = (name: string | undefined) => !!name && (name.startsWith("Ollobu-") || name.startsWith("ollobu-android-"));
 
 /**
  * Everything the public download page (/telecharger) lists: the Android app when this server has it, the newest
@@ -1009,7 +1010,8 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     if (!DESKTOP_FILE.test(name)) continue;
     try { const st = statSync(path.join(dir, name)); if (!st.isFile()) continue; entries.push({ name, url: `/download/${encodeURIComponent(name)}`, size: st.size }); } catch { continue; }
   }
-  // Files on this server come first: at the same version they win over the copy attached to a GitHub release.
+  // Files on this server come first: at equal version and branding they win over the release copy.
+  // An Ollobu-labelled artifact wins over a legacy filename at the same version only.
   entries.push(...released);
   const best = new Map<string, DesktopDownload & { rank: number }>();
   for (const e of entries) {
@@ -1019,7 +1021,7 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     const kind = m[5] as DesktopDownload["kind"];
     const key = `${m[4]}.${kind}`;
     const cur = best.get(key);
-    if (!cur || rank > cur.rank) best.set(key, { name: e.name, url: e.url, os: OS_OF[m[4] as keyof typeof OS_OF], kind, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, ...links(e), rank });
+    if (!cur || rank > cur.rank || (rank === cur.rank && brandedDownload(e.name) && !brandedDownload(cur.name))) best.set(key, { name: e.name, url: e.url, os: OS_OF[m[4] as keyof typeof OS_OF], kind, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, ...links(e), rank });
   }
   const desktop = [...best.values()].map(({ rank: _rank, ...f }) => f).sort((a, b) => a.name.localeCompare(b.name));
   let android: AppDownloads["android"] = null;
@@ -1029,7 +1031,7 @@ export function appDownloads(dir = path.join(config.webDist, "download"), releas
     const m = ANDROID_FILE.exec(e.name);
     if (!m) continue;
     const rank = Number(m[1]) * 1e8 + Number(m[2]) * 1e4 + Number(m[3]);
-    if (rank > apkRank) { apkRank = rank; android = { url: e.url, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, name: e.name, ...links(e) }; }
+    if (rank > apkRank || (rank === apkRank && brandedDownload(e.name) && android && !brandedDownload(android.name))) { apkRank = rank; android = { url: e.url, size: e.size, version: `${m[1]}.${m[2]}.${m[3]}`, name: e.name, ...links(e) }; }
   }
   return { android, desktop, releasesUrl: RELEASES_URL };
 }
