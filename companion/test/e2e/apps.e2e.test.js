@@ -63,6 +63,7 @@ if (app) {
   report('main', { apps: !!(d && d.apps) });
   (async () => { try {
     if (${JSON.stringify(s.action)} === 'install') { report('install', await d.apps.install(${JSON.stringify(TOKEN)}, 'Devis packaging')); report('list', await d.apps.list()); }
+    if (${JSON.stringify(s.action)} === 'install-conflict') { report('conflict', await d.apps.install(${JSON.stringify(TOKEN2)}, 'Devis packaging')); report('conflictList', await d.apps.list()); }
     if (${JSON.stringify(s.action)} === 'uninstall') { report('uninstall', await d.apps.uninstall(${JSON.stringify(TOKEN)})); report('list2', await d.apps.list()); }
   } catch (e) { report('error', String(e && e.message || e)); } })();
 }
@@ -137,5 +138,20 @@ test(`installed applications (${MODE}): sklubot://app/<token> windows, install a
     assert.deepEqual(await until(() => mine.reports.uninstall, 20000, 'uninstall answered'), { ok: false, reason: 'declined' });
     assert.ok(fs.existsSync(entry), 'Enter kept the application installed');
     assert.equal((await until(() => mine.reports.list2, 10000, 'list2')).length, 1);
+  });
+
+  await t.test('a native install never overwrites an unrelated existing Linux shortcut', async () => {
+    await h.stop(app);
+    const foreign = path.join(home, '.local', 'share', 'applications', `sklubot-app-${TOKEN2}.desktop`);
+    fs.writeFileSync(foreign, 'foreign file: leave untouched');
+    mine.action = 'install-conflict';
+    mine.reports.main = undefined;
+    app = h.launchRelay({ packaged, dataDir, env });
+    await until(() => mine.reports.main, 30000, 'main window');
+    await h.sleep(800);
+    await answer('Return');
+    assert.deepEqual(await until(() => mine.reports.conflict, 20000, 'collision refused'), { ok: false, reason: 'shortcut' });
+    assert.equal(fs.readFileSync(foreign, 'utf8'), 'foreign file: leave untouched');
+    assert.deepEqual((await until(() => mine.reports.conflictList, 10000, 'conflict list')).map((a) => a.id), [TOKEN]);
   });
 });

@@ -60,6 +60,7 @@ function createAppShell(o) {
   const linkRequests = createLinkRequests();
   /** ART-08: one window per installed application, by creation token (installed-apps.js). @type {Map<string, Electron.BrowserWindow>} */
   const appWins = new Map();
+  let appOperation = false;
 
   const tr = o.tr;
   const origin = () => o.settings.server;
@@ -268,7 +269,7 @@ function createAppShell(o) {
   /** @param {Electron.IpcMainInvokeEvent} ev */
   const fromSetup = (ev) => !!setupWin && !setupWin.isDestroyed() && ev.sender.id === setupWin.webContents.id;
   /** @param {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} ev */
-  const fromWeb = (ev) => !!webWin && !webWin.isDestroyed() && ev.sender.id === webWin.webContents.id && !!ev.senderFrame && core.sameOrigin(ev.senderFrame.url, origin());
+  const fromWeb = (ev) => !!webWin && !webWin.isDestroyed() && ev.sender.id === webWin.webContents.id && !!ev.senderFrame && ev.senderFrame === ev.sender.mainFrame && core.sameOrigin(ev.senderFrame.url, origin());
 
   /** Is a Sklubot server answering at this origin? (GET /api/health, public). @param {string} base */
   async function reachable(base) {
@@ -292,13 +293,14 @@ function createAppShell(o) {
   function openApp(token) {
     const server = origin();
     if (!server || !apps.validToken(token)) { show(); return false; }
+    const entry = o.settings.apps.find((a) => a.token === token);
+    if (entry && entry.server !== server) return false;
     const open = appWins.get(token);
     if (open && !open.isDestroyed()) {
       if (open.isMinimized()) open.restore();
       open.show(); open.focus();
       return true;
     }
-    const entry = o.settings.apps.find((a) => a.token === token);
     const win = new BrowserWindow({
       width: 1100, height: 760, minWidth: 360, minHeight: 420,
       title: entry ? entry.title : 'Sklubot',
@@ -336,26 +338,26 @@ function createAppShell(o) {
     return !w.isDestroyed() && w.isVisible() ? w : undefined;
   }
 
-  /** Writes the shortcut of the plan, or nothing on macOS. @returns {string | null} the file written */
+  const shortcutDirs = () => ({ desktopDir: app.getPath('desktop'), appsDir: path.join(app.getPath('home'), '.local', 'share', 'applications') });
+  const shortcutExe = () => process.env.APPIMAGE || process.execPath;
+  /** @param {import('./installed-apps').InstalledApp} entry */
+  function ownsShortcut(entry) {
+    return apps.ownsShortcut({ platform: process.platform, token: entry.token, shortcut: entry.shortcut, ...shortcutDirs(), exe: shortcutExe(), readLink: (p) => shell.readShortcutLink(p) });
+  }
+  /** @param {import('./installed-apps').InstalledApp} entry */
+  function removeShortcut(entry) {
+    if (entry.shortcut && ownsShortcut(entry)) { try { fs.rmSync(entry.shortcut, { force: true }); } catch { /* gone or locked */ } }
+  }
+  /** @param {string} token @param {string} title */
   function writeShortcut(token, title) {
-    const exe = process.env.APPIMAGE || process.execPath;
-    const plan = apps.shortcutPlan({
-      platform: process.platform, token, title, exe,
-      desktopDir: app.getPath('desktop'),
-      appsDir: path.join(app.getPath('home'), '.local', 'share', 'applications'),
-      icon: icon(),
-      taken: (p) => fs.existsSync(p) && !o.settings.apps.some((a) => a.shortcut === p),
-    });
-    if (plan.kind === 'lnk') {
-      if (!shell.writeShortcutLink(plan.path, 'create', plan.options)) throw new Error('shortcut');
-      return plan.path;
-    }
-    if (plan.kind === 'desktop-entry') {
-      fs.mkdirSync(path.dirname(plan.path), { recursive: true });
-      fs.writeFileSync(plan.path, plan.content, { mode: 0o644 });
-      return plan.path;
-    }
-    return null;
+    const plan = apps.shortcutPlan({ platform: process.platform, token, title, exe: shortcutExe(), ...shortcutDirs(), icon: icon(), taken: (p) => fs.existsSync(p) });
+    return apps.writeShortcutExclusive(plan, (p, opts) => shell.writeShortcutLink(p, 'create', opts));
+  }
+  /** Serialize native app dialogs and file/settings transactions. @param {() => Promise<{ok:boolean,reason?:string,shortcut?:boolean}>} action */
+  async function appMutation(action) {
+    if (appOperation) return { ok: false, reason: 'busy' };
+    appOperation = true;
+    try { return await action(); } finally { appOperation = false; }
   }
 
   /**
@@ -372,34 +374,41 @@ function createAppShell(o) {
       title: 'Sklubot', message: tr('desk.apps.install.title', { title }), detail: tr(`desk.apps.install.detail.${platform}`), noLink: true };
     const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
     if (answer.response !== 0) { o.log({ kind: 'desktop.app.install.declined', token }); return { ok: false, reason: 'declined' }; }
+    if (origin() !== server) return { ok: false, reason: 'invalid' };
     const previous = o.settings.apps.find((a) => a.token === token);
-    let shortcut = previous ? previous.shortcut : null;
+    if (previous && previous.server !== server) return { ok: false, reason: 'invalid' };
+    if (!previous && o.settings.apps.length >= apps.MAX_APPS) return { ok: false, reason: 'full' };
+    const entry = { token: /** @type {string} */ (token), title, server, installedAt: Date.now(), shortcut: /** @type {string|null} */ (null) };
+    let created = false;
     try {
-      if (previous && previous.shortcut && previous.title !== title) { try { fs.rmSync(previous.shortcut, { force: true }); } catch { /* gone */ } shortcut = null; }
-      if (!shortcut || !fs.existsSync(shortcut)) shortcut = writeShortcut(/** @type {string} */ (token), title);
+      // Do not remove the previous shortcut until the settings change succeeds. Keep a verified shortcut on reinstall.
+      if (previous && ownsShortcut(previous)) entry.shortcut = previous.shortcut;
+      else { entry.shortcut = writeShortcut(entry.token, title); created = !!entry.shortcut; }
+      if (!o.settings.putApp(entry)) throw new Error('full');
     } catch (e) {
+      if (created) removeShortcut(entry);
       o.log({ kind: 'desktop.app.install.failed', token, error: String(/** @type {any} */ (e).message || e).slice(0, 200) });
       return { ok: false, reason: 'shortcut' };
     }
-    if (!o.settings.putApp({ token: /** @type {string} */ (token), title, server, installedAt: Date.now(), shortcut })) return { ok: false, reason: 'full' };
-    o.log({ kind: 'desktop.app.installed', token, shortcut: !!shortcut });
+    o.log({ kind: 'desktop.app.installed', token, shortcut: !!entry.shortcut });
     buildMenu();
     openApp(/** @type {string} */ (token));
-    return { ok: true, shortcut: !!shortcut };
+    return { ok: true, shortcut: !!entry.shortcut };
   }
 
   /** Removes the shortcut and the entry; never the creation or its data on the server. @param {unknown} token */
   async function uninstallApp(token) {
     if (!apps.validToken(token)) return { ok: false, reason: 'invalid' };
     const entry = o.settings.apps.find((a) => a.token === token);
-    if (!entry) return { ok: false, reason: 'missing' };
+    if (!entry || entry.server !== origin()) return { ok: false, reason: 'missing' };
     const parent = await questionParent();
     const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.uninstall.ok'), tr('desk.apps.cancel')], defaultId: 1, cancelId: 1,
       title: 'Sklubot', message: tr('desk.apps.uninstall.title', { title: entry.title }), detail: tr('desk.apps.uninstall.detail'), noLink: true };
     const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
     if (answer.response !== 0) return { ok: false, reason: 'declined' };
-    if (entry.shortcut) { try { fs.rmSync(entry.shortcut, { force: true }); } catch { /* already gone */ } }
-    o.settings.removeApp(entry.token);
+    if (entry.server !== origin()) return { ok: false, reason: 'invalid' };
+    try { o.settings.removeApp(entry.token); } catch { return { ok: false, reason: 'shortcut' }; }
+    removeShortcut(entry);
     const win = appWins.get(entry.token);
     if (win && !win.isDestroyed()) win.close();
     o.log({ kind: 'desktop.app.uninstalled', token: entry.token });
@@ -430,6 +439,7 @@ function createAppShell(o) {
       }
       const changed = parsed.origin !== origin();
       o.settings.setServer(parsed.origin);
+      if (changed) for (const win of appWins.values()) if (!win.isDestroyed()) win.destroy();
       o.log({ kind: 'desktop.server', server: parsed.origin });
       buildMenu();
       if (changed && webWin && !webWin.isDestroyed()) webWin.loadURL(`${parsed.origin}/`).catch(() => undefined);
@@ -470,8 +480,8 @@ function createAppShell(o) {
     // ART-08: installed applications. Only the signed-in page of the main window may ask; installing and uninstalling
     // are decided in this app's own dialogs. The page gets a list of tokens and titles, never a path.
     ipcMain.handle('desktop:apps-list', (ev) => (fromWeb(ev) ? listApps() : []));
-    ipcMain.handle('desktop:apps-install', (ev, token, title) => (fromWeb(ev) ? installApp(token, title) : { ok: false, reason: 'invalid' }));
-    ipcMain.handle('desktop:apps-uninstall', (ev, token) => (fromWeb(ev) ? uninstallApp(token) : { ok: false, reason: 'invalid' }));
+    ipcMain.handle('desktop:apps-install', (ev, token, title) => (fromWeb(ev) ? appMutation(() => installApp(token, title)) : { ok: false, reason: 'invalid' }));
+    ipcMain.handle('desktop:apps-uninstall', (ev, token) => (fromWeb(ev) ? appMutation(() => uninstallApp(token)) : { ok: false, reason: 'invalid' }));
     ipcMain.handle('desktop:apps-open', (ev, token) => (fromWeb(ev) && typeof token === 'string' ? openApp(token) : false));
   }
 
