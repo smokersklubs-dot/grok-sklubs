@@ -1,5 +1,14 @@
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: Record<string, string> = {
+  "Read design context and components to prepare frontend code.": "फ़्रंटएंड कोड बनाने के लिए डिज़ाइन का संदर्भ और घटक देखें।",
+  "Confirm the domain and grant only the permissions you need. Check possible charges before acting.": "डोमेन जाँचें और केवल ज़रूरी अनुमतियाँ दें। काम से पहले संभावित शुल्क जाँचें।",
+  "Work with Jira and Confluence using the selected workspace permissions.": "चुने गए कार्यक्षेत्र की अनुमतियों से Jira और Confluence का इस्तेमाल करें।",
+  "Inspect infrastructure. Write permissions can modify live resources.": "इन्फ़्रास्ट्रक्चर जाँचें। लिखने की अनुमति से चालू संसाधन बदल सकते हैं।",
+  "Inspect test databases with read-only mode requested. Restrict the organization.": "सिर्फ़ पढ़ने का मोड माँगकर परीक्षण डेटाबेस जाँचें। संगठन सीमित रखें।",
+  "Work on mobile apps. Check Expo plan and build costs first.": "मोबाइल ऐप बनाएँ। पहले Expo की योजना और बिल्ड का खर्च जाँचें।",
+  "Search public Microsoft and Azure documentation.": "Microsoft और Azure के सार्वजनिक दस्तावेज़ खोजें।",
+  "Public documentation. Do not send secrets.": "सार्वजनिक दस्तावेज़। गोपनीय जानकारी न भेजें।",
+  "Inspect projects and deployments. An accepted OAuth client may be required.": "प्रोजेक्ट और डिप्लॉयमेंट देखें। स्वीकृत OAuth क्लाइंट की ज़रूरत पड़ सकती है।",
   "Too many attempts. Wait a few minutes and try again.": "बहुत ज़्यादा कोशिशें। कुछ मिनट रुकें और फिर से कोशिश करें।",
   "This account has no payment request waiting for a check.": "इस अकाउंट में जाँच के लिए कोई भुगतान अनुरोध नहीं है।",
   "This payment request is too recent to conclude. Check again in ten minutes.": "यह भुगतान अनुरोध नतीजे के लिए बहुत नया है। दस मिनट बाद फिर से जाँचें।",

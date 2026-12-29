@@ -63,6 +63,16 @@ const ADDED = "2026-12-09";
 
 export const MODEL_PRESETS: ModelPreset[] = [
   {
+    preset:"baseten", name:"Baseten", baseUrl:"https://inference.baseten.co/v1", images:false, models:[],
+    keysUrl:"https://docs.baseten.co/organization/api-keys", source:"https://docs.baseten.co/reference/inference-api/chat-completions",
+    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://www.baseten.co/library/",
+  },
+  {
+    preset:"novita", name:"Novita AI", baseUrl:"https://api.novita.ai/openai", images:false, models:[],
+    keysUrl:"https://novita.ai/settings/key-management", source:"https://docs.novita.ai/api-reference/api-reference-overview",
+    checkedOn:"2026-12-27", listsModels:false, modelsUrl:"https://novita.ai/models",
+  },
+  {
     preset: NVIDIA_FREE_PRESET, name: "NVIDIA Build", baseUrl: NVIDIA_BUILD_URL, images: false,
     keysUrl: "https://build.nvidia.com/settings/api-keys", source: "https://docs.api.nvidia.com/nim/reference/llm-apis",
     checkedOn: "2026-12-05", listsModels: true, free: true, freeSource: "https://build.nvidia.com/settings/api-keys",

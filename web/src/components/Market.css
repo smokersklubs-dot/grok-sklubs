@@ -1,0 +1,13 @@
+.market-bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:12px}
+.market-bar .input {flex:1 1 190px;min-width:0}
+.market-bar button[aria-pressed=true] {border-color:currentColor;font-weight:650;box-shadow:inset 0 -2px currentColor}
+.market-bar select {max-width:100%;height:auto}
+.market-panel {min-inline-size:0;overflow-wrap:anywhere}
+.market-panel[hidden]{display:none}
+.market-panel code{display:block;font-size:.84em;margin-block:8px}
+.market-panel .catalog-card {min-inline-size:0}
+.market-import {display:grid;min-width:0;gap:12px;border:0;padding:16px 0}
+.market-import .input,.market-panel input[type=file] {width:100%;max-width:100%}
+.market-ops {max-height:30vh;overflow:auto;overscroll-behavior:contain}
+.market-ops label {display:block;padding:7px;cursor:pointer}
+.market-ops label:focus-within,.market-ops label:hover {background:color-mix(in srgb,currentColor 7%,transparent)}

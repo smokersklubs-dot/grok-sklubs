@@ -227,7 +227,13 @@ function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; prese
         </label>
         <label className="field">
           <span className="field-label">{t("providers.baseUrl")}</span>
-          <input className="input" value={d.baseUrl} onChange={(e) => set({ baseUrl: e.target.value, cloudflareFree: false, nvidiaFree: false })} placeholder="https://api.example.com/v1" spellCheck={false} autoCapitalize="off" required />
+          {d.preset===CLOUDFLARE_FREE_PRESET && !d.id && preset?.baseUrl.includes("ACCOUNT_ID") ? <>
+            <input className="input" aria-label="Cloudflare Account ID" placeholder="Cloudflare Account ID"
+              value={d.baseUrl.split("/accounts/")[1]?.split("/")[0]?.replace("ACCOUNT_ID","") ?? ""}
+              onChange={e=>{ const id=e.target.value.trim().toLowerCase(); if(/^[a-f0-9]{0,32}$/.test(id)) set({baseUrl:preset.baseUrl.replace("ACCOUNT_ID",id||"ACCOUNT_ID"),cloudflareFree:false}); }}
+              spellCheck={false} autoComplete="off" pattern="[a-f0-9]{32}" required/>
+            <small dir="ltr">{d.baseUrl}</small>
+          </> : <input className="input" value={d.baseUrl} onChange={(e) => set({ baseUrl: e.target.value, cloudflareFree: false, nvidiaFree: false })} placeholder="https://api.example.com/v1" spellCheck={false} autoCapitalize="off" required />}
           {d.preset === CLOUDFLARE_FREE_PRESET && !cloudflareReady && <span className="field-hint">{t("providers.cloudflareAccount")}</span>}
         </label>
       </div>
@@ -239,8 +245,8 @@ function ProviderForm({ start, preset, onDone, onCancel }: { start: Draft; prese
         <span className="field-hint">{t("providers.keyHint")}</span>
       </label>
       <div className="provider-actions">
-        <button type="button" className="btn btn-small" disabled={busy !== null || !d.baseUrl.trim() || (!d.key.trim() && !d.hasKey)} onClick={() => void test()}>{t(busy === "test" ? "common.working" : "providers.test")}</button>
-        <button type="button" className="btn btn-small btn-ghost" disabled={busy !== null || !d.baseUrl.trim() || (!d.key.trim() && !d.hasKey)} onClick={() => void fetchList()}><Icon name="refresh" size={14} /> {t("providers.fetch")}</button>
+        <button type="button" className="btn btn-small" disabled={(d.preset===CLOUDFLARE_FREE_PRESET && !CLOUDFLARE_WORKERS_URL.test(base)) || busy !== null || !d.baseUrl.trim() || (!d.key.trim() && !d.hasKey)} onClick={() => void test()}>{t(busy === "test" ? "common.working" : "providers.test")}</button>
+        <button type="button" className="btn btn-small btn-ghost" disabled={(d.preset===CLOUDFLARE_FREE_PRESET && !CLOUDFLARE_WORKERS_URL.test(base)) || busy !== null || !d.baseUrl.trim() || (!d.key.trim() && !d.hasKey)} onClick={() => void fetchList()}><Icon name="refresh" size={14} /> {t("providers.fetch")}</button>
         {check && <span className={`provider-check ${check.ok ? "is-ok" : "is-bad"}`} role="status"><Icon name={check.ok ? "check" : "alert"} size={14} /> {check.text}</span>}
       </div>
       <div className="field">

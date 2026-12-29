@@ -1,5 +1,14 @@
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: Record<string, string> = {
+  "Read design context and components to prepare frontend code.": "フロントエンドの実装に向けて、デザインの背景とコンポーネントを確認します。",
+  "Confirm the domain and grant only the permissions you need. Check possible charges before acting.": "ドメインを確認し、必要な権限だけ許可してください。実行前に料金も確認してください。",
+  "Work with Jira and Confluence using the selected workspace permissions.": "選択したワークスペースの権限で Jira と Confluence を使います。",
+  "Inspect infrastructure. Write permissions can modify live resources.": "インフラを確認します。書き込み権限があると本番リソースも変更できます。",
+  "Inspect test databases with read-only mode requested. Restrict the organization.": "読み取り専用モードを指定してテスト用データベースを確認します。対象の組織を限定してください。",
+  "Work on mobile apps. Check Expo plan and build costs first.": "モバイルアプリを開発します。先に Expo のプランとビルド料金を確認してください。",
+  "Search public Microsoft and Azure documentation.": "Microsoft と Azure の公開ドキュメントを検索します。",
+  "Public documentation. Do not send secrets.": "公開ドキュメントです。機密情報は送信しないでください。",
+  "Inspect projects and deployments. An accepted OAuth client may be required.": "プロジェクトとデプロイを確認します。承認された OAuth クライアントが必要な場合があります。",
   "Too many attempts. Wait a few minutes and try again.": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
   "This account has no payment request waiting for a check.": "このアカウントには確認が必要な支払いリクエストはありません。",
   "This payment request is too recent to conclude. Check again in ten minutes.": "この支払いリクエストは新しすぎて結論を出せません。10分後にもう一度確認してください。",

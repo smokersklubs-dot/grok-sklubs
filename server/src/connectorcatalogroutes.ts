@@ -1,3 +1,7 @@
+import { registerOpenApiImport } from "./openapiimport.js";
+import { guardedFetch } from "./net.js";
+import { readBodyWithinLimit } from "./hardening.js";
+import { registryResults, registrySearch, validCursor } from "./marketRegistry.js";
 import { registerReader } from "./webreading.js"; import { tr } from "./i18n.js";
 import type { Hono } from "hono";
 import { catalogFor } from "./catalog.js";
@@ -11,6 +15,7 @@ import { refusalText } from "./apierrors.js";
 
 export function registerConnectorCatalog(api: Hono<any>) {
   registerReader(api);
+  registerOpenApiImport(api);
   registerGithubApp(api, connectors, oauthRedirectUri());
   api.post("/native/accounts/:id/slack-check", async c => {
     const owner = c.get("user");
@@ -55,6 +60,33 @@ export function registerConnectorCatalog(api: Hono<any>) {
     if (!query || query.length > 240) return c.json({ error: refusalText(c, "Invalid query") }, 400);
     try { return c.json({ repositories: await searchPublicRepositories(query, c.req.raw.signal) }); }
     catch { return c.json({ error: tr(c.get("user").locale, "Public GitHub search is unavailable. You can paste a repository link.") }, 503); }
+  });
+  // Only an explicit search sends a term. No user headers, redirects, or server execution.
+  const cooldown = new Map<string, number>();
+  api.post("/connectors/registry/search", async c => {
+    c.header("Cache-Control", "private, no-store");
+    const id = c.get("user")?.id;
+    if (!id) return c.json({error:"unauthorized"},401);
+    let url: URL;
+    try {
+      const body = JSON.parse(await readBodyWithinLimit(c.req.raw, 512) ?? "");
+      url = registrySearch(body.query,body.cursor);
+    } catch { return c.json({error:"invalid_search"},400); }
+    const now = Date.now();
+    for (const [k,v] of cooldown) if (now >= v) cooldown.delete(k);
+    if (cooldown.has(id) || cooldown.size >= 24) return c.json({error:"rate_limit"},429);
+    cooldown.set(id,now+3000);
+    try {
+      const res = await guardedFetch(url,{redirect:"error", headers:{accept:"application/json"},
+        signal:AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(8000)])});
+      if(!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
+        await res.body?.cancel(); throw new Error("unavailable");
+      }
+      const raw = await readBodyWithinLimit(res, 1024*1024);
+      const page = JSON.parse(raw ?? "");
+      const cursor = page?.metadata?.nextCursor;
+      return c.json({items:registryResults(page),cursor:validCursor(cursor)?cursor:undefined});
+    } catch {return c.json({error:"registry_unavailable"},503);}
   });
   api.get("/connectors/catalog", (c) => c.json({ apps: catalogFor(c.get("user").locale), oauthRedirectUri: oauthRedirectUri() }));
   api.get("/connectors", (c) => c.json({ connectors: connectors.list(c.get("user").id), oauthRedirectUri: oauthRedirectUri() }));
