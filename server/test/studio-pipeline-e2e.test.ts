@@ -422,14 +422,14 @@ test("colour grade, curves + wheels + hue bands + LUT: same comparison with the 
     hsl: { red: { s: 0.5 }, blue: { h: -0.3 } }, lut: { ...parseCube(lines.join("\n")), amount: 0.6 } }, "rich");
 });
 
-test("one request exports five playable MP4 files and retry reuses every result", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
-  // No input movie decoder required. Exercise the editor's canvas, real audio and all five output presets.
+test("one request exports six playable MP4 files and retry reuses every result", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+  // No input movie decoder required. Exercise the editor's canvas, real audio and all six output presets.
   const { saveProject } = await import("../src/videostudio.js");
   const { platformSpecs, studioPlatforms } = await import("../src/studioplatforms.js");
   const batchKey = "0e2e0e2e-0000-4000-8000-000000000002", name = "artifact-video-" + batchKey;
   const sound = run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=550:duration=2:sample_rate=48000", "-f", "wav", "pipe:1"]).stdout;
   storeBytes(bot.id, "audio", "tone.wav", sound);
-  const draft = { title: "Five formats", aspect: "vertical", audio: "audio/tone.wav", offset: 0, muted: false,
+  const draft = { title: "Six formats", aspect: "vertical", audio: "audio/tone.wav", offset: 0, muted: false,
     scenes: [{ text: "Studio", media: "", seconds: 1.5, style: "type" }] };
   assert.equal(saveProject(name, draft, { bot, user: alice }).isError, undefined);
   const { version } = (await call("POST", `/bots/${bot.id}/video-studio`, { key: batchKey })).json;

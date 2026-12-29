@@ -21,10 +21,10 @@ export function StudioExportPreset({ story, editable, onChange, onCover }: {
     const { platform: _old, ...rest } = story;
     onChange(platform ? { ...rest, platform, aspect: platformSpecs[platform].aspect } : rest);
   };
-  const size = spec ? [spec.width, spec.height] : story.aspect === "wide" ? [1920, 1080] : story.aspect === "square" ? [1080, 1080] : [1080, 1920];
+  const size = spec ? [spec.width, spec.height] : story.aspect === "wide" ? [1920, 1080] : story.aspect === "square" ? [1080, 1080] : story.aspect === "portrait" ? [1080, 1350] : [1080, 1920];
   return <div className="studio-panel-group studio-feature">
     {editable && <StudioPresetPicker group="platform" label={tr("studio.platform.title")} value={story.platform} options={studioPlatforms}
-      noneLabel={tr("studio.platform.none")} labelOf={id => tr(`studio.platform.${id}`)} onChange={pick} />}
+      noneLabel={tr("studio.platform.none")} labelOf={id => id === "portrait" ? tr("studio.format.vertical").replace("9:16", "4:5") : tr(`studio.platform.${id}`)} onChange={pick} />}
     
     
     {spec?.maxSeconds && total > spec.maxSeconds && <p className="studio-picker-hint" role="status">

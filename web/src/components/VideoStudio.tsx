@@ -187,6 +187,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               <option value="wide">{tr("studio.format.wide")}</option>
               <option value="vertical">{tr("studio.format.vertical")}</option>
               <option value="square">{tr("studio.format.square")}</option>
+              <option value="portrait">{tr("studio.format.vertical").replace("9:16", "4:5")}</option>
             </select>
           </label>
         </div>

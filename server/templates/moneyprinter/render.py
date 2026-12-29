@@ -154,10 +154,8 @@ def add_hyperframes_overlay(source, composition, motion, fps, temp):
                        HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1")
     cli = "/opt/sklubot/video-tools/node_modules/.bin/hyperframes"
     if not os.access(cli, os.X_OK):
-        # Degrade honestly: without the HyperFrames binary (desktop image built without the tool),
-        # the export continues without the animated timeline overlay instead of failing entirely.
-        print("HYPERFRAMES_UNAVAILABLE: export without the animated timeline overlay", file=sys.stderr)
-        return source
+        # A requested overlay is part of the selected project version. Never publish an incomplete export.
+        raise RuntimeError("HYPERFRAMES_UNAVAILABLE")
     check = subprocess.run(
         [cli, "render", str(folder), "--output", str(overlay), "--format", "mov", "--fps", str(fps),
          "--workers", "1", "--no-browser-gpu", "--no-best-effort"],
@@ -212,8 +210,8 @@ def render(job, temp):
 
     story = job["story"]
     preset = job.get("platform")
-    width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280)}[story["aspect"]]
-    fps = 25
+    width, height = {"vertical": (720,1280), "wide": (1280,720), "square": (1280,1280), "portrait": (1080,1350)}[story["aspect"]]
+    fps = 30 if story["aspect"] == "portrait" else 25
     if preset:
         width, height, fps = preset["width"], preset["height"], preset["fps"]
     clips = story.get("clips", [])

@@ -65,7 +65,7 @@ export const studioPlanTool: BuiltinTool = {
       type: "object",
       properties: {
         title: { type: "string" },
-        aspect: { type: "string", enum: ["vertical", "square", "wide"] },
+        aspect: { type: "string", enum: ["vertical", "square", "wide", "portrait"] },
         platform: { type: "string", enum: Object.keys(platformSpecs), description: "Export preset matching the aspect." },
         target_seconds: { type: "number", minimum: 15, maximum: 300 },
         hook: { type: "string", description: "Opening line (200 chars max)." },
@@ -87,8 +87,8 @@ export const studioPlanTool: BuiltinTool = {
   group: "pages", activity: "filming", label: "Plan de la vidéo",
   run: async (a, c) => {
     if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id) return { isError: true, content: "A video plan is made at the owner's request only." };
-    if (typeof a.title !== "string" || !a.title.trim() || a.title.length > 120 || !["vertical", "square", "wide"].includes(String(a.aspect)))
-      return { isError: true, content: "Give a title (120 characters at most) and an aspect (vertical, square or wide)." };
+    if (typeof a.title !== "string" || !a.title.trim() || a.title.length > 120 || !["vertical", "square", "wide", "portrait"].includes(String(a.aspect)))
+      return { isError: true, content: "Give a title (120 characters at most) and an aspect (vertical, square, wide or portrait)." };
     if (a.source_text !== undefined && (typeof a.source_text !== "string" || a.source_text.length > 60000))
       return { isError: true, content: "source_text is 60 000 characters at most: summarise the document first and say what you left out." };
     const plan = makePlan({ hook: a.hook, target: a.target_seconds, presenter: a.presenter, music: a.music, cta: a.cta, tone: a.tone,
