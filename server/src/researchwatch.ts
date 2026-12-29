@@ -4,9 +4,10 @@ import { db, q } from "./db.js";
 import { bots, type BotRecord } from "./store.js";
 import type { ResearchBrief, ResearchSection } from "./researchevidence.js";
 import { relevance } from "./researchsignals.js";
+import { refusalText } from "./apierrors.js";
 
 /**
- * L87, the rest of « Recherche approfondie fiable » (Sklubot's own code):
+ * L87, the rest of « Recherche approfondie fiable » (Ollobu's own code):
  *  - « Ce qui a changé »: a report on a subject already researched by the same bot ends with what is new since the last
  *    one (sources never cited before) and what is no longer cited — the owner sees the change, not the whole report again.
  *  - « Veille »: a report can be run again by itself every week or month (the same plan; nothing is spent between runs).
@@ -123,7 +124,7 @@ export function atomFor(token: string, message: (brief: ResearchBrief, sections:
 export function registerResearchFeedPublic(api: Hono<any>, message: (brief: ResearchBrief, sections: ResearchSection[]) => string) {
   api.get("/research-feed/:token", (c) => {
     const doc = atomFor(String(c.req.param("token") ?? "").replace(/\.atom$/, ""), message);
-    if (!doc) return c.json({ error: "Unknown feed." }, 404);
+    if (!doc) return c.json({ error: refusalText(c, "Unknown feed.") }, 404);
     return c.body(doc, 200, { "Content-Type": "application/atom+xml; charset=utf-8", "Cache-Control": "private, no-store" });
   });
 }

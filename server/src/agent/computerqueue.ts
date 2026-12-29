@@ -10,14 +10,14 @@ import type { ToolContext } from "./tools.js";
  *
  *  - A has been quiet for HANDOVER.idleMs (no request under way, none sent or answered since) → A hands over: a relay
  *    1.7 (capability "session.handover") does it itself when B's session.start arrives (and asks on its screen unless
- *    « all my bots » or « always this bot » covers B); an older relay gets session.end for A from Sklubot first, then
+ *    « all my bots » or « always this bot » covers B); an older relay gets session.end for A from Ollobu first, then
  *    B's session.start (asked there per bot, as before).
  *  - A is working → B waits in line (first come, first served, one line per computer) and says so in its chat
  *    after HANDOVER.announceAfterMs: « En attente de l'ordinateur …, utilisé par A ». The line is rewritten when B gets
  *    it, or when B gives up after HANDOVER.maxWaitMs.
  *
  * Never two bots driving at once: the relay keeps one session (busy otherwise), and only the first in line asks.
- * Stop wins everything: Stop in Sklubot (relay.ts stoppedAt) or on the computer (locked), and B's own Stop (its turn's
+ * Stop wins everything: Stop in Ollobu (relay.ts stoppedAt) or on the computer (locked), and B's own Stop (its turn's
  * signal), end the wait at once. A bot the owner stopped (heldBack) does not queue.
  */
 export const HANDOVER = {
@@ -99,7 +99,7 @@ export async function waitForComputer(c: ToolContext, t: { id: string; label: st
       const holder = live.session;
       if (!holder || holder.botId === botId) { if (!ahead.length) { result = { ok: true }; break; } }
       else if (!ahead.length && (holderIdleMs(t.id) ?? 0) >= HANDOVER.idleMs) {
-        // A relay 1.7 hands over by itself on session.start; an older one needs Sklubot to end the idle session first.
+        // A relay 1.7 hands over by itself on session.start; an older one needs Ollobu to end the idle session first.
         if (live.capabilities.includes("session.handover") || await endForHandover(t.id, { id: botId, name: c.bot.name })) { result = { ok: true }; break; }
       }
       if (clock() - startedAt >= HANDOVER.maxWaitMs) { result = { ok: false, code: "busy", message: "" }; break; }

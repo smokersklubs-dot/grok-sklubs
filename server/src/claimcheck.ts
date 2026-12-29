@@ -4,7 +4,7 @@ import { dropComments, dropTags, replaceBlocks, replaceTo, upToLast } from "./ht
 /**
  * « Contrôle des allégations » — made WITHOUT a model, so it runs offline, the same way every time, and is testable.
  * The idea comes from the owner's earlier studio (claims checked against a base of « faits validés » that only the owner
- * fills); this is our own code for Sklubot.
+ * fills); this is our own code for Ollobu.
  *
  *  1. extractClaims: the commercial claims of a text — figures (percentages, ratings, counts of clients or sales,
  *     « 3 fois plus »), certifications and labels, client references (« ils nous font confiance », « utilisé par »),

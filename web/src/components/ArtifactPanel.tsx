@@ -7,7 +7,7 @@ import { ReactArtifactEditor } from "./ReactArtifactEditor";
 import { mayLeaveArtifact } from "../lib/reactArtifact";
 import { Icon } from "./Icon";
 import { api, errText } from "../api";
-import { useT,useLocale } from "../i18n";
+import { useLocale, useT } from "../i18n";
 import type { ProjectHandoff } from "../../../server/src/clientshared/projecthandoff";
 import { videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 import { matchesVideoProject } from "../lib/projectHandoff";
@@ -80,8 +80,9 @@ function ArtifactPanelContent({
     api<Project>("GET", base + "/versions",undefined,undefined,handoff?.ownerId).then(
       (data) => {
         if (active) {
-          if(handoff&&!verified.current){
-            if(!matchesVideoProject(handoff,useStore.getState().user?.id,data)||data.botId!==botId){setProject(null);setLoadError(words.changed);return;}
+          if(handoff){
+            const sameOwner=useStore.getState().user?.id===handoff.ownerId;
+            if(!sameOwner||data.token!==handoff.projectId||data.botId!==botId||data.artifact!==true||!data.files?.includes("studio.json")||(!verified.current&&!matchesVideoProject(handoff,useStore.getState().user?.id,data))){setProject(null);setLoadError(words.changed);return;}
             verified.current=true;
           }
           if (data.token && data.token !== token) {
@@ -210,7 +211,6 @@ function ArtifactPanelContent({
             </>
           ) : version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json") ? (
             <StudioEditor
-              artifactToken={token}
               bot={project.botId}
               name={project.name}
               preview={version.preview}
@@ -219,6 +219,7 @@ function ArtifactPanelContent({
               mp4={project.studioMp4 && !readOnly}
               editable={!!canEdit}
               onSaved={currentVersion}
+              artifactToken={token}
             />
           ) : version && project.artifact && canEdit ? (
             <ArtifactFrame token={token} src={version.preview} title={project.title} botId={botId} thread={thread}/>

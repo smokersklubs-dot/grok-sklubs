@@ -35,6 +35,7 @@ import { gt } from "./guidei18n.js";
 import type { GuideStep, StepGuideCard } from "./guidetypes.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import type { Locale } from "./shared.js";
+import { refusalText } from "./apierrors.js";
 
 type StepIn = Omit<GuideStep, "state" | "id" | "title" | "detail"> & { title: string; detail: string };
 const step = (loc: Locale, i: number, s: StepIn, vars: Record<string, string | number> = {}): GuideStep => {
@@ -44,14 +45,14 @@ const step = (loc: Locale, i: number, s: StepIn, vars: Record<string, string | n
 
 const DOCTOR_ID = /^[a-z0-9_.]{2,80}$/;
 const checkLine = (id: string): StepIn => ({ title: "Check with the Docteur", detail: "« Vérifier » runs this Docteur line again.", check: `doctor:${id}` });
-const RESTART: StepIn = { title: "Restart Sklubot", detail: "Stop Sklubot and start it again so it reads the change.", check: "self" };
+const RESTART: StepIn = { title: "Restart Ollobu", detail: "Stop Ollobu and start it again so it reads the change.", check: "self" };
 
 /** The steps for one Docteur line (known lines have their own; others: do what it says, then check). */
 export function doctorSteps(checkId: string, remediation?: string): StepIn[] {
   switch (checkId) {
     case "auth.session_secret": return [
-      { title: "Make a strong secret", detail: "Type this on the machine that runs Sklubot:", command: "openssl rand -hex 32", check: "self" },
-      { title: "Put it in the .env file as SESSION_SECRET", detail: "Open the .env file of Sklubot and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.", check: "self" },
+      { title: "Make a strong secret", detail: "Type this on the machine that runs Ollobu:", command: "openssl rand -hex 32", check: "self" },
+      { title: "Put it in the .env file as SESSION_SECRET", detail: "Open the .env file of Ollobu and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.", check: "self" },
       RESTART, checkLine(checkId)];
     case "account.two_factor": return [
       { title: "Install an authenticator app", detail: "On your phone: any authenticator app works (for example the one already on your phone). It is free.", check: "self" },
@@ -69,7 +70,7 @@ export function doctorSteps(checkId: string, remediation?: string): StepIn[] {
       checkLine(checkId)] : [
       { title: "Switch on a bot's computer", detail: "Open the screen of one of your bots, or ask it to open a web page: the check looks from a computer that is on.", check: "self" }, checkLine(checkId)];
     default: return [
-      remediation ? { title: "Do what the Docteur says", detail: "Type this on the machine that runs Sklubot:", command: remediation, check: "self" } : { title: "Do what the Docteur says", detail: "Follow the steps in order; « Vérifier » tells you when it is fixed.", check: "self" },
+      remediation ? { title: "Do what the Docteur says", detail: "Type this on the machine that runs Ollobu:", command: remediation, check: "self" } : { title: "Do what the Docteur says", detail: "Follow the steps in order; « Vérifier » tells you when it is fixed.", check: "self" },
       ...(/^(fs\.|auth\.|net\.|exec\.|data\.)/.test(checkId) ? [RESTART] : []), checkLine(checkId)];
   }
 }
@@ -98,7 +99,7 @@ export async function setupGuide(user: UserRecord): Promise<StepGuideCard> {
   if (answers) ready++; else todo.push(doctorSteps("models.available")[1]);
   if (owner && computerKind() === "linux") {
     if ((await linuxReady()).ok) ready++;
-    else todo.push({ title: "Prepare the bots' computers", detail: "On the machine that runs Sklubot, in the Sklubot folder, type this command once (it is free; it takes a few minutes).", command: "npm run computer:build", check: "computer.ready" });
+    else todo.push({ title: "Prepare the bots' computers", detail: "On the machine that runs Ollobu, in the Ollobu folder, type this command once (it is free; it takes a few minutes).", command: "npm run computer:build", check: "computer.ready" });
   }
   if (twoFactorOn(user.id)) ready++; else todo.push(doctorSteps("account.two_factor")[1]);
   if (owner) { const b = backupView(); if (b.configured && b.enabled) ready++; else todo.push(doctorSteps("backup.recent")[0]); }
@@ -148,7 +149,7 @@ export const guideTools: BuiltinTool[] = [
   {
     spec: {
       name: "setup_status",
-      description: "Reads what remains to install or set up on this Sklubot account (a model, a model that answers, the bots' computers, two-factor sign-in, backups). Read-only. Use it when the owner asks what is left to set up, or on a fresh account, before guide_show.",
+      description: "Reads what remains to install or set up on this Ollobu account (a model, a model that answers, the bots' computers, two-factor sign-in, backups). Read-only. Use it when the owner asks what is left to set up, or on a fresh account, before guide_show.",
       inputSchema: { type: "object", properties: {}, required: [] },
     },
     activity: "reading", label: "Looking at what remains to set up", parallel: true,
@@ -189,15 +190,15 @@ export function registerStepGuideRoutes(api: Hono<{ Variables: { user: UserRecor
   api.post("/bots/:id/setup-guide", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     return c.json({ seq: post(bot, await setupGuide(user)) });
   });
   api.post("/bots/:id/rows/:seq/stepguide", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     const b = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
     try { return c.json({ card: await answerGuide(bot, user, Number(c.req.param("seq")), b.action, b.step) }); }
-    catch (e) { if (e instanceof GuideRefused) return c.json({ error: e.message }, e.status); throw e; }
+    catch (e) { if (e instanceof GuideRefused) return c.json({ error: refusalText(c, e.message) }, e.status); throw e; }
   });
 }

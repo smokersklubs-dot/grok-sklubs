@@ -20,7 +20,7 @@ import {
 } from "./teammdtypes.js";
 
 /**
- * « Équipe Sklubot (.md) »: the import (an uploaded file, a pasted text or a public https address) and the share.
+ * « Équipe Ollobu (.md) »: the import (an uploaded file, a pasted text or a public https address) and the share.
  *
  * Import is always two steps. Preview reads the file and creates NOTHING: bots, skills (key-like texts flagged), paused
  * routines, groups, apps to connect later (never connected), name conflicts with a free name, the plan's room. Commit
@@ -31,7 +31,7 @@ import {
  * texts and look replaced, new skills and routines added, nothing removed) or created again (« Créer une copie »).
  *
  * Share writes the caller's own bots (a section, chosen bots, or the whole team) with their groups and the NAMES of the
- * account's apps that are in Sklubot's catalog. Never: keys, the vault, chats, memories, permissions, autonomy,
+ * account's apps that are in Ollobu's catalog. Never: keys, the vault, chats, memories, permissions, autonomy,
  * computers, addresses or the account's own providers; every text goes through the secret mask.
  */
 
@@ -244,7 +244,7 @@ export function commitTeamMd(user: UserRecord, input: Partial<TeamMdCommitInput>
           const e = lib.find((x) => x.id === s.libraryId);
           if (!e || have.has(lower(e.title.fr)) || have.has(lower(e.title.en))) continue;
           const t = e.text[locale] ?? e.text.en!;
-          // A skill bundled with Sklubot, which the owner read on the review screen: active, as from the Bibliothèque.
+          // A skill bundled with Ollobu, which the owner read on the review screen: active, as from the Bibliothèque.
           skills.create(bot.id, (e.title[locale] ?? e.title.en), t.description || (e.summary[locale] ?? e.summary.en), t.body, false);
           have.add(lower((e.title[locale] ?? e.title.en)));
         } else {
@@ -362,7 +362,7 @@ export function exportTeamMd(user: UserRecord, opts: { sectionId?: unknown; botI
       return {
         name: mask(b.name), role: mask(b.description), personality: mask(personality), instructions: mask(instructions),
         look: { shape: b.shape, color: b.color, character: b.character },
-        // A brain of Sklubot's own providers only: an account's own provider ("up-…") is private to it.
+        // A brain of Ollobu's own providers only: an account's own provider ("up-…") is private to it.
         model: b.model && !isUserProviderRef(b.model) ? b.model : "",
         skills: skills.list(b.id).filter((s) => s.botId === b.id).slice(0, TEAM_MD_LIMITS.skills).map((s) => {
           const e = lib.find((x) => [x.title.fr, x.title.en].some((t) => lower(t) === lower(s.name)) && Object.values(x.text).some((t) => t?.body.trim() === s.body.trim()));

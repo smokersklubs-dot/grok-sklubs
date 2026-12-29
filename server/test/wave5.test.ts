@@ -202,7 +202,7 @@ const SEND = "gmail_perso__mail_send";
 const SEARCH = "gmail_perso__mail_search";
 
 test("setup: an account with a signed-in Gmail mailbox", async () => {
-  const r = await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
   primary = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);

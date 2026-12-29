@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { WebSocket } from "ws";
 
 /**
- * The user's own files through Sklubot Relais (spec 07 A15, relay protocol 1.1): a relay written here plays the user's
+ * The user's own files through Ollobu Relais (spec 07 A15, relay protocol 1.1): a relay written here plays the user's
  * computer over the real protocol and answers the fs.* operations; a scripted model plays the bot.
  */
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-w5b-files-"));
@@ -138,7 +138,7 @@ let bot: Bot;
 let relay: FileRelay;
 
 test("setup: account, bot, and a computer linked with a relay that speaks protocol 1.1", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
   bot = (await call("PATCH", `/bots/${bot.id}`, { model: "script:script-1", autonomy: "trusted" })).json.bot;
   relay = await new FileRelay().open(null, [...BASE_CAPS, ...FS_CAPS]);

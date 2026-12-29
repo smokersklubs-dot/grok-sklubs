@@ -99,7 +99,7 @@ function readBack(prev: TurnRequest, next: TurnRequest): { head: boolean; messag
 }
 
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "lot2@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "lot2@example.com", password: "password-123", locale: "fr" });
 });
 
 // ── L57 : cache du modèle ─────────────────────────────────────────────────────

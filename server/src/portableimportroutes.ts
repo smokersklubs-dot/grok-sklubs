@@ -3,6 +3,7 @@ import { bots, type UserRecord } from "./store.js";
 import { PortableImportError } from "./portableimportparse.js";
 import { commitPortableImport, deletePortableArchive, discardPortablePreview, listPortableArchives, previewArchiveRecord, previewPortableImport, readPortableArchive } from "./portablearchives.js";
 import { PORTABLE_IMPORT_BODY_LIMIT } from "./clientshared/portablearchives.js";
+import { refusalText } from "./apierrors.js";
 
 /** Bound the bytes while streaming, even when Content-Length is absent or false. */
 async function limitedBody(c: Context, max: number): Promise<Record<string, unknown>> {
@@ -32,13 +33,13 @@ export function registerPortableImportRoutes(api: Hono<any>) {
   const route = (fn: (c: Context, userId: string, botId: string) => Response | Promise<Response>) => async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const user = c.get("user") as UserRecord | undefined;
-    if (!user) return c.json({ error: "Sign in to continue." }, 401);
+    if (!user) return c.json({ error: refusalText(c, "Sign in to continue.") }, 401);
     const botId = c.req.param("id") ?? "";
     const bot = bots.owned(user.id, botId);
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     try { return await fn(c, user.id, botId); }
     catch (e) {
-      if (e instanceof PortableImportError) return c.json({ error: e.message, code: "portable_import" }, e.status);
+      if (e instanceof PortableImportError) return c.json({ error: refusalText(c, e.message), code: "portable_import" }, e.status);
       throw e;
     }
   };

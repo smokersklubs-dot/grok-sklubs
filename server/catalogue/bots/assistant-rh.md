@@ -7,7 +7,7 @@ icon: users
 category: admin
 tags: ["recrutement", "accueil", "congés"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Assistant RH

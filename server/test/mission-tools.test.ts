@@ -66,7 +66,7 @@ const jsonOf = (content: unknown): any => {
 };
 
 test("setup: A signs up with two bots", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "alice@mtools.example", name: "Alice", password: "password123", acceptTerms: true })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "alice@mtools.example", name: "Alice", password: "mot-de-passe-test", acceptTerms: true })).json.user.id;
   assert.ok(userA);
   botId = (await A("POST", "/bots", { name: "Tools Bot" })).json.bot.id;
   bot2Id = (await A("POST", "/bots", { name: "Other Bot" })).json.bot.id;

@@ -4,20 +4,21 @@
  * The file never leaves the device: it is prepared in the browser and kept in IndexedDB, one per signed-in viewer
  * (like the other backdrop settings, which live in localStorage). Preparation keeps it light so the chat stays fluid:
  * - a photo is scaled to at most 2400 px on its long side and saved as WebP (JPEG where WebP cannot be written);
- * - a video that is already short (≤ 10 s) and light (≤ 6 MB) is kept as is; any other video the browser can decode is
+ * - a video with a known duration ≤ 10 s, light (≤ 6 MB) and within 1280 px is kept as is; any other video the browser can decode is
  *   replayed onto a canvas at most 1280 px wide and re-recorded (≤ 2.5 Mb/s) for its first 10 seconds, without sound.
  * A still picture (the video's first frame) is saved with it, for reduced motion, data saving and loading.
  */
+import { canKeepVideo, videoBitrateForBudget, MAX_SECONDS, VIDEO_EDGE } from "./wallpaperVideoPlan.ts";
+export { MAX_SECONDS } from "./wallpaperVideoPlan.ts";
+
 export type CustomKind = "image" | "video";
 export interface CustomWallpaper { kind: CustomKind; media: Blob; poster: Blob; width: number; height: number; duration: number; savedAt: number }
 export type PrepareError = "unreadable" | "too-large" | "unsupported";
 export class WallpaperPrepareError extends Error { constructor(readonly code: PrepareError) { super(code); } }
 
-export const MAX_SECONDS = 10;
 export const MAX_INPUT_BYTES = 200 * 1024 * 1024; // what we accept to read; the saved file is far smaller
 export const MAX_SAVED_BYTES = 12 * 1024 * 1024;
-const KEEP_AS_IS_BYTES = 6 * 1024 * 1024;
-const IMAGE_EDGE = 2400, VIDEO_EDGE = 1280, VIDEO_BITRATE = 2_500_000;
+const IMAGE_EDGE = 2400;
 
 const DB = "sklubot-wallpaper", STORE = "custom";
 function openDb(): Promise<IDBDatabase> {
@@ -109,14 +110,14 @@ function recorderType() {
 }
 
 /** Replays the first seconds onto a canvas and records them: shorter, smaller, silent. */
-async function reencode(v: HTMLVideoElement, seconds: number, onProgress?: (p: number) => void): Promise<Blob> {
+async function reencode(v: HTMLVideoElement, seconds: number, bitrate: number, onProgress?: (p: number) => void): Promise<Blob> {
   const type = recorderType();
   if (!type) throw new WallpaperPrepareError("unsupported");
   const size = fit(v.videoWidth, v.videoHeight, VIDEO_EDGE);
   const canvas = document.createElement("canvas"); canvas.width = size.width; canvas.height = size.height;
   const ctx = canvas.getContext("2d"); if (!ctx) throw new WallpaperPrepareError("unsupported");
   const stream = canvas.captureStream(30);
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: VIDEO_BITRATE });
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate });
   const parts: Blob[] = [];
   rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
   const stopped = new Promise<void>(resolve => { rec.onstop = () => resolve(); });
@@ -133,7 +134,7 @@ async function reencode(v: HTMLVideoElement, seconds: number, onProgress?: (p: n
   try { await v.play(); } catch { rec.stop(); throw new WallpaperPrepareError("unsupported"); }
   raf = requestAnimationFrame(paint);
   const guard = window.setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, (seconds + 8) * 1000);
-  await stopped; cancelAnimationFrame(raf); window.clearTimeout(guard);
+  await stopped; cancelAnimationFrame(raf); window.clearTimeout(guard); v.pause();
   for (const t of stream.getTracks()) t.stop();
   return new Blob(parts, { type: type.split(";")[0] });
 }
@@ -142,12 +143,24 @@ export async function prepareVideo(file: Blob, onProgress?: (p: number) => void)
   const url = URL.createObjectURL(file);
   try {
     const v = await loadVideo(url);
-    const duration = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : MAX_SECONDS;
+    const sourceDuration = v.duration;
+    const duration = Number.isFinite(sourceDuration) && sourceDuration > 0 ? sourceDuration : MAX_SECONDS;
     await seek(v, Math.min(0.1, duration / 2));
     const still = fit(v.videoWidth, v.videoHeight, 960);
     const poster = await canvasBlob(draw(v, still.width, still.height), 0.75);
-    const keep = duration <= MAX_SECONDS + 0.5 && file.size <= KEEP_AS_IS_BYTES;
-    const media = keep ? file : await reencode(v, Math.min(MAX_SECONDS, duration), onProgress);
+    const keep = canKeepVideo(sourceDuration, file.size, v.videoWidth, v.videoHeight);
+    const seconds = Math.min(MAX_SECONDS, duration);
+    const budget = videoBitrateForBudget(file.size, seconds);
+    let media = keep ? file : await reencode(v, seconds, budget, onProgress);
+    // MediaRecorder bitrate is a hint. Try one smaller budget if the first valid
+    // render exceeds the source; keep the better valid result, never loop.
+    if (!keep && media.size >= file.size && budget > 32_000) {
+      const lower = videoBitrateForBudget(Math.floor(file.size * file.size / media.size * 0.75), seconds);
+      if (lower < budget) {
+        try { const retry = await reencode(v, seconds, lower, onProgress); if (retry.size > 0 && retry.size < media.size) media = retry; }
+        catch { /* The earlier successful render remains available. */ }
+      }
+    }
     if (!media.size) throw new WallpaperPrepareError("unsupported");
     if (media.size > MAX_SAVED_BYTES) throw new WallpaperPrepareError("too-large");
     const size = keep ? { width: v.videoWidth, height: v.videoHeight } : fit(v.videoWidth, v.videoHeight, VIDEO_EDGE);

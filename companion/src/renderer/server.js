@@ -1,5 +1,5 @@
 'use strict';
-/* First-launch screen of the Sklubot desktop app: asks for the server address. Text is inserted with textContent only. */
+/* First-launch screen of the Ollobu desktop app: asks for the server address. Text is inserted with textContent only. */
 (async () => {
   const $ = (id) => document.getElementById(id);
   const s = await window.sklubotSetup.get();

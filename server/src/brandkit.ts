@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { brandTable, type BrandSection } from "./brand-scope.js";
 import { contrast } from "./botthemes.js";
 import { q } from "./db.js";
@@ -12,11 +13,24 @@ import { now } from "./store.js";
  * One row per scope (created at load, house pattern).
  */
 export interface BrandColors { primary: string; accent: string; background: string; text: string }
-export interface BrandKit { name: string; colors: BrandColors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string; updatedAt: number }
+export interface CreativeBrief { audience: string; objective: string; identity: string; scene: string }
+export interface BrandKit { creativeBrief?: CreativeBrief; briefRevision?: string; briefApproved?: boolean; name: string; colors: BrandColors; fonts: { heading: string; body: string }; logo: string; tone: string; avoid: string; updatedAt: number }
 
 export class BrandKitError extends Error {}
 export const MIN_TEXT_CONTRAST = 4.5;
 const COLOR_KEYS = ["primary", "accent", "background", "text"] as const;
+const BRIEF_KEYS = ["audience", "objective", "identity", "scene"] as const;
+type StoredKit = Omit<BrandKit, "updatedAt" | "briefRevision" | "briefApproved"> & { approvedBriefRevision?: string };
+const revisionFor = (userId: string, sectionId: BrandSection, kit: StoredKit) => {
+  const { approvedBriefRevision: _approval, ...data } = kit;
+  return createHash("sha256").update(JSON.stringify([userId, sectionId, data])).digest("hex");
+};
+const complete = (brief?: CreativeBrief) => !!brief?.audience && !!brief?.objective && !!brief?.identity;
+function expose(userId: string, sectionId: BrandSection, kit: StoredKit, updatedAt: number): BrandKit {
+  const { approvedBriefRevision, ...data } = kit;
+  const briefRevision = revisionFor(userId, sectionId, kit);
+  return { ...data, updatedAt, ...(kit.creativeBrief ? { briefRevision, briefApproved: complete(kit.creativeBrief) && approvedBriefRevision === briefRevision } : {}) };
+}
 const HEX = /^#[0-9a-f]{6}$/i;
 const FONT = /^[\p{L}\p{N} '\-]{0,60}$/u;
 
@@ -29,7 +43,7 @@ export function brandKit(userId: string, sectionId: BrandSection = null): BrandK
   const b = brandTable("user_brand", userId, sectionId);
   const row = q.get<{ data: string; updated_at: number }>(`SELECT data, updated_at FROM ${b.table} WHERE ${b.where}`, ...b.args);
   if (!row) return null;
-  try { return { ...(JSON.parse(row.data) as Omit<BrandKit, "updatedAt">), updatedAt: row.updated_at }; } catch { return null; }
+  try { return expose(userId, sectionId, JSON.parse(row.data) as StoredKit, row.updated_at); } catch { return null; }
 }
 
 /** Checks and keeps the kit. Throws BrandKitError (an English text the routes translate) when something is wrong. */
@@ -47,11 +61,27 @@ export function saveBrandKit(userId: string, input: Record<string, unknown>, sec
   if (!FONT.test(fonts.heading) || !FONT.test(fonts.body)) throw new BrandKitError("A font name has letters, digits, spaces and dashes only.");
   const logo = line(input.logo, 200).replace(/^(~|\/root)\/files\//, "").replace(/^\.?\/+/, "");
   if (logo && (logo.split("/").includes("..") || /[<>"`]/.test(logo))) throw new BrandKitError("The logo must be a file of the library, such as brand/logo.svg.");
-  const kit = { name: line(input.name, 60), colors, fonts, logo, tone: line(input.tone, 400), avoid: line(input.avoid, 300) };
+  const kit: StoredKit = { name: line(input.name, 60), colors, fonts, logo, tone: line(input.tone, 400), avoid: line(input.avoid, 300) };
+  const previous = brandKit(userId, sectionId);
+  if (input.creativeBrief !== undefined && input.creativeBrief !== null) {
+    if (typeof input.creativeBrief !== "object" || Array.isArray(input.creativeBrief)) throw new BrandKitError("Invalid creative brief.");
+    const raw = input.creativeBrief as Record<string, unknown>;
+    if (BRIEF_KEYS.some((key) => raw[key] !== undefined && (typeof raw[key] !== "string" || (raw[key] as string).length > 500))) throw new BrandKitError("Invalid creative brief.");
+    const brief = Object.fromEntries(BRIEF_KEYS.map((key) => [key, line(raw[key], 500)])) as unknown as CreativeBrief;
+    if (BRIEF_KEYS.some((key) => !!brief[key])) kit.creativeBrief = brief;
+  } else if (input.creativeBrief === undefined && previous?.creativeBrief) kit.creativeBrief = previous.creativeBrief;
+  const revision = revisionFor(userId, sectionId, kit);
+  if (input.approveBrief !== undefined) {
+    if (!complete(kit.creativeBrief) || input.approveBrief !== revision || previous?.briefRevision !== revision)
+      throw new BrandKitError("Save the complete creative brief before approving it.");
+    kit.approvedBriefRevision = revision;
+  } else if (input.revokeBrief !== undefined) {
+    if (input.revokeBrief !== revision || previous?.briefRevision !== revision) throw new BrandKitError("Save the complete creative brief before approving it.");
+  } else if (previous?.briefApproved && previous.briefRevision === revision) kit.approvedBriefRevision = revision;
   const at = now();
   const b = brandTable("user_brand", userId, sectionId);
   q.run(`INSERT INTO ${b.table} (${b.columns}, data, updated_at) VALUES (${b.marks}, ?, ?) ON CONFLICT (${b.columns}) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`, ...b.args, JSON.stringify(kit), at);
-  return { ...kit, updatedAt: at };
+  return expose(userId, sectionId, kit, at);
 }
 
 export function clearBrandKit(userId: string, sectionId: BrandSection = null) {
@@ -73,6 +103,12 @@ export function brandBlock(userId: string, sectionId: BrandSection = null): stri
   if (k.logo) parts.push(`Logo: ~/files/${k.logo} in your library, when you have it there (do not redraw it).`);
   if (k.tone) parts.push(`Tone of voice for texts on these creations: ${k.tone}`);
   if (k.avoid) parts.push(`Never: ${k.avoid}`);
+  if (k.briefApproved && k.creativeBrief) {
+    const brief = k.creativeBrief;
+    parts.push("Approved creative direction (owner-reviewed; does not authorize external calls or spending). Preserve the kit identity; scene references inform composition only, not somebody else's identity.",
+      `Audience: ${brief.audience}`, `Objective: ${brief.objective}`, `Identity to preserve: ${brief.identity}`);
+    if (brief.scene) parts.push(`Scene/composition guidance: ${brief.scene}`);
+  }
   parts.push("Write the words of each creation in the language of the person it is for.");
   return parts.join("\n");
 }

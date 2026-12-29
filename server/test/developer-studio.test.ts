@@ -28,7 +28,7 @@ async function call(method: string, url: string, cookie?: string) {
   return res;
 }
 async function signup(email: string, cookie?: string) {
-  const res = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", cookie: cookie ?? "" }, body: JSON.stringify({ email, name: "Demo", password: "motdepasse1" }) });
+  const res = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", cookie: cookie ?? "" }, body: JSON.stringify({ email, name: "Demo", password: "motdepasse-test" }) });
   return (res.headers.get("set-cookie") ?? "").split(";")[0];
 }
 
@@ -112,6 +112,31 @@ test("export refuses: another account, outside the library, a link, a missing fo
     assert.equal(r.status, 413);
     assert.equal(((await r.json()) as any).code, "too_many", "refused whole, never a partial archive");
   } finally { studio.EXPORT_LIMITS.maxFiles = keep; }
+});
+
+test("explicit folder selection cannot bypass exclusions, including nested hidden directories", async () => {
+  mkdirSync(lib("demo-site/.private/deeper"), { recursive: true });
+  writeFileSync(lib("demo-site/.private/deeper/secret.txt"), "synthetic secret");
+  for (const folder of ["demo-site/.git", "demo-site/node_modules/pkg", "demo-site/.private/deeper", "demo-site/assets/../.git"]) {
+    const response = await call("GET", `/bots/${bot}/developer/export?path=${encodeURIComponent(folder)}`);
+    assert.equal(response.status, 400, folder);
+    assert.equal(((await response.json()) as any).code, "path");
+  }
+  mkdirSync(lib("hidden-dir/.gitignore"), { recursive: true });
+  writeFileSync(lib("hidden-dir/.gitignore/hidden.txt"), "synthetic secret");
+  writeFileSync(lib("hidden-dir/readme.md"), "visible");
+  const response = await call("GET", `/bots/${bot}/developer/export?path=hidden-dir`);
+  assert.equal(response.status, 200);
+  assert.deepEqual([...unzip(Buffer.from(await response.arrayBuffer())).keys()], ["readme.md"]);
+});
+
+test("export rejects an unsafe archive entry before normalising backslashes", { skip: process.platform === "win32" ? "Linux names can contain literal backslashes" : false }, async () => {
+  mkdirSync(lib("unsafe-name"), { recursive: true });
+  writeFileSync(lib("unsafe-name/readme.md"), "visible");
+  writeFileSync(lib("unsafe-name/safe\\..\\..\\escaped.txt"), "synthetic traversal");
+  const response = await call("GET", `/bots/${bot}/developer/export?path=unsafe-name`);
+  assert.equal(response.status, 400);
+  assert.equal(((await response.json()) as any).code, "path");
 });
 
 test("a big export lets the rest of the server answer, is packed as before, and is one at a time per account", async () => {

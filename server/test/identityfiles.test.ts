@@ -27,7 +27,7 @@ async function call(method: string, url: string, body?: unknown, cookie = "", he
   return { status: res.status, json, text, setCookie: res.headers.get("set-cookie") ?? "" };
 }
 async function signup(email: string): Promise<string> {
-  const r = await call("POST", "/auth/signup", { email, name: "Probe", password: "password-1", locale: "en" });
+  const r = await call("POST", "/auth/signup", { email, name: "Probe", password: "password-123", locale: "en" });
   return r.setCookie.split(";")[0];
 }
 
@@ -79,13 +79,13 @@ test("HEARTBEAT.md toggles the real routines", async () => {
   assert.equal(before.json.counts.routinesEnabled, 1);
 
   const off = before.json.heartbeat.replace("- [x]", "- [ ]");
-  const put = await call("PUT", `/bots/${botA}/identity-files/heartbeat`, { content: off }, cookieA);
+  const put = await call("PUT", `/bots/${botA}/identity-files/heartbeat`, { content: off, revision: before.json.heartbeatRevision }, cookieA);
   assert.equal(put.status, 200);
   assert.equal(put.json.changed, 1);
   assert.equal(routines.byId(r.id)!.enabled, false);
 
   const on = put.json.heartbeat.replace("- [ ]", "- [x]");
-  await call("PUT", `/bots/${botA}/identity-files/heartbeat`, { content: on }, cookieA);
+  await call("PUT", `/bots/${botA}/identity-files/heartbeat`, { content: on, revision: put.json.heartbeatRevision }, cookieA);
   assert.equal(routines.byId(r.id)!.enabled, true);
 });
 
@@ -264,4 +264,27 @@ test("owner memory editors agree on corrections, protected notes, blocked secret
   assert.equal(again.memories.length, 1);
   assert.notEqual(again.entry.id, one.id);
   assert.equal(memoryKeep.buried(id, negative), false);
+});
+
+test("stale or unversioned HEARTBEAT cannot restart a routine stopped elsewhere", async () => {
+  const id = (await call("POST", "/bots", { name: "Cadence privée" }, cookieA)).json.bot.id;
+  const endpoint = `/bots/${id}/identity-files`;
+  const a = routines.create(id, { name: "A", prompt: "Check", trigger: "cron", schedule: "0 9 * * *", timezone: "Europe/Paris" });
+  const b = routines.create(id, { name: "B", prompt: "Check", trigger: "cron", schedule: "0 10 * * *", timezone: "Europe/Paris" });
+  const before = (await call("GET", endpoint, undefined, cookieA)).json;
+  const draft = before.heartbeat.replace(`- [x] <!-- routine:${b.id} -->`, `- [ ] <!-- routine:${b.id} -->`);
+  routines.pauseFor(a.id, "Stopped manually");
+  assert.equal((await call("PUT", endpoint + "/heartbeat", { content: draft, revision: before.heartbeatRevision }, cookieA)).status, 409);
+  assert.equal(routines.byId(a.id)!.enabled, false);
+  assert.equal(routines.byId(b.id)!.enabled, true);
+  assert.equal((await call("PUT", endpoint + "/heartbeat", { content: draft }, cookieA)).status, 409);
+  const fresh = (await call("GET", endpoint, undefined, cookieA)).json;
+  routines.markRun(b.id, Date.now());
+  const off = fresh.heartbeat.replace(`- [x] <!-- routine:${b.id} -->`, `- [ ] <!-- routine:${b.id} -->`);
+  assert.equal((await call("PUT", endpoint + "/heartbeat", { content: off, revision: fresh.heartbeatRevision }, cookieB)).status, 404);
+  const saved = await call("PUT", endpoint + "/heartbeat", { content: off, revision: fresh.heartbeatRevision }, cookieA);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.changed, 1);
+  assert.equal(routines.byId(a.id)!.enabled, false);
+  assert.equal(routines.byId(b.id)!.enabled, false);
 });

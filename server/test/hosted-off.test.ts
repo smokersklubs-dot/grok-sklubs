@@ -6,7 +6,8 @@ import { test } from "node:test";
 import { Hono } from "hono";
 
 // Without HOSTED_MODE the install behaves exactly as before the hosted mode existed: no plan, no terms, no limit, no
-// metering field, the hosted routes answer like unknown addresses and the public pages fall through to the web app.
+// metering field and the hosted routes answer like unknown addresses. The public pages (/tarifs, /cgu…) are
+// served in every mode since hard test 3 (they answered 404 outside hosted mode, unlike production).
 // (The rest of the suite, which runs with the mode off, proves the same for everything else.)
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-hosted-off-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -49,9 +50,9 @@ async function call(method: string, url: string, body?: unknown) {
 
 test("off: sign-up needs no terms and makes no subscription; /me has no hosted field", async () => {
   assert.equal(hosted.hostedMode(), false);
-  assert.equal((await call("POST", "/auth/signup", { email: "first@example.com", password: "password123" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "first@example.com", password: "mot-de-passe-test" })).status, 200);
   cookie = "";
-  const second = await call("POST", "/auth/signup", { email: "second@example.com", password: "password123" });
+  const second = await call("POST", "/auth/signup", { email: "second@example.com", password: "mot-de-passe-test" });
   assert.equal(second.status, 200, "a second account, without accepting anything");
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM subscriptions")!.n, 0);
   const me = (await call("GET", "/me")).json;
@@ -66,14 +67,17 @@ test("off: every hosted route answers like an unknown address", async () => {
   }
 });
 
-test("off: /tarifs, /cgu… fall through to the web app like any other path", async () => {
+test("off: /tarifs, /cgu, /mentions-legales are served like in production (hard test 3: they answered 404)", async () => {
   const app = new Hono();
   app.route("/", site);
   app.get("*", (c) => c.html("<!doctype html><title>SPA</title>"));
   for (const p of ["/tarifs", "/pricing", "/cgu", "/terms", "/mentions-legales", "/legal-notice"]) {
     const r = await app.request(p);
-    assert.equal(r.status, 200);
-    assert.equal(await r.text(), "<!doctype html><title>SPA</title>", p);
+    assert.equal(r.status, 200, p);
+    const html = await r.text();
+    assert.match(html, /<title>[^<]+ — Ollobu<\/title>/, p);
+    assert.doesNotMatch(html, /<title>[^<]*Sklubot[^<]*<\/title>/, p);
+    assert.notEqual(html, "<!doctype html><title>SPA</title>", p);
   }
 });
 
@@ -100,7 +104,7 @@ test("off: no limit, no metering — the provider is handed out as is and usage 
 
 test("off: the owner's deep health check has no hosted section", async () => {
   cookie = "";
-  assert.equal((await call("POST", "/auth/login", { email: "first@example.com", password: "password123" })).status, 200);
+  assert.equal((await call("POST", "/auth/login", { email: "first@example.com", password: "mot-de-passe-test" })).status, 200);
   const deep = await call("GET", "/health/deep");
   assert.equal(deep.status, 200);
   assert.ok(!("hosted" in deep.json.checks));

@@ -3,7 +3,7 @@ name: Lean code
 description: For bots that write code (a small tool, a page script, an automation, a fix in a repository) - the smallest complete change: reuse what exists, no unasked features or layers, never cut safety, a small test for risky logic, a marked shortcut when a limit is known, and a closing line on what was skipped or not checked.
 ---
 
-> Adapted from DietrichGebert/ponytail, main skill (© 2026 DietrichGebert, MIT). Modified for Sklubot (2026-11-22): the persona, session levels and slash commands removed; written as a working rule for Sklubot bots that code on their computer or in a repository; the original product name is not used; translated into French.
+> Adapted from DietrichGebert/ponytail, main skill (© 2026 DietrichGebert, MIT). Modified for Ollobu (2026-11-22): the persona, session levels and slash commands removed; written as a working rule for Ollobu bots that code on their computer or in a repository; the original product name is not used; translated into French.
 
 # Lean code
 

@@ -99,7 +99,7 @@ const dm = (user: string, channel: string, text: string, extra: Record<string, u
 const posted = (channel: string, re: RegExp) => until(() => calls.find((c) => c.method === "chat.postMessage" && c.body.channel === channel && re.test(c.body.text)), `post to ${channel} matching ${re}`);
 
 channels.start(); // what index.ts does at boot: approval questions and notices reach the owner's Slack
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 
 test("connect: formats checked, both tokens verified with Slack, sealed (never in the database or the answer in clear)", async () => {

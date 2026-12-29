@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
 
 test("video music: listen first, then apply to the existing editor on desktop and phone", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000
 }, async t => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: join(dirname(fileURLToPath(import.meta.url)), ".."), logLevel: "error", server: { port: 0, strictPort: false } });

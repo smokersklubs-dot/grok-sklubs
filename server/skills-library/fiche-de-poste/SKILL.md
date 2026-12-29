@@ -5,7 +5,7 @@ description: A clear job description and an inclusive ad, ready to post.
 
 # Job description and ad
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

@@ -93,8 +93,8 @@ line.on("upgrade", (req, socket, head) => { if (!phoneUpgrade(req, socket, head)
 await new Promise<void>((r) => line.listen(0, "127.0.0.1", () => r()));
 after(() => { for (const s of [twilio, speech, line]) { s.closeAllConnections(); s.close(); } });
 
-const lea = users.create("lea-tel@example.com", "Léa", hashPassword("password123"), "fr");
-const max = users.create("max-tel@example.com", "Max", hashPassword("password123"), "en");
+const lea = users.create("lea-tel@example.com", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const max = users.create("max-tel@example.com", "Max", hashPassword("mot-de-passe-test"), "en");
 const cookieOf = (id: string) => `${SESSION_COOKIE}=${createSession(id).token}`;
 const leaCookie = cookieOf(lea.id), maxCookie = cookieOf(max.id);
 async function call(method: string, url: string, body?: unknown, as = leaCookie) {
@@ -194,7 +194,7 @@ test("the bot's number is a channel: account checked with Twilio, secrets never 
   assert.match((await put({ accountSid: SID, secret: TOKEN, number: "+33100000001" }, maxBot, maxCookie)).json.error, /autre bot|another bot/, "a number serves one bot");
   assert.ok(telephonyOffered(botId, "phone_call") && telephonyOffered(botId, "sms_send") && !telephonyOffered(botId, "whatsapp_send"));
   assert.equal(telephonyOffered(maxBot, "phone_call"), false, "a bot without a number is not offered the tools");
-  // What Sklubot sets on the number when the server has a public https address (the documented Twilio request).
+  // What Ollobu sets on the number when the server has a public https address (the documented Twilio request).
   await configureTwilioNumber({ accountSid: SID, username: SID, secret: TOKEN, authToken: TOKEN }, PN);
   const set = formOf(twilioSeen.at(-1)!);
   assert.equal(twilioSeen.at(-1)!.url, `/2010-04-01/Accounts/${SID}/IncomingPhoneNumbers/${PN}.json`);

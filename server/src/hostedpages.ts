@@ -1,4 +1,4 @@
-import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm, hostedMode } from "./hosted.js";
+import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm } from "./hosted.js";
 import { freeComputerMode } from "./freecomputers.js";
 import { isFreeOffer, planComputer, planOpen, trialPart, type OfferFacts } from "./clientshared/publicPlans.js";
 import { missingLegal } from "./clientshared/legalDetails.js";
@@ -32,13 +32,11 @@ footer{max-width:860px;margin:14px auto 0;text-align:center;font-size:.9rem}foot
 .notices{font:.85rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:18px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.plan{border-color:#2b2e32}.muted,.price small{color:#a7adb5}a{color:#79b0ee}.draft{background:#3a3214;border-color:#7a6620;color:#f3e2a6}.tag{background:#1f2a3a;color:#9cc1f2}.cta{background:#2f7cf6}.cta.is-off{background:#26292d;color:#a7adb5}}`;
 
-/** Outside hosted mode only the licences page uses this footer, and only these two addresses exist. */
-const ALWAYS_THERE = new Set(["/confidentialite", "/privacy", "/"]);
 function footer(loc: Loc): string {
   const l = loc === "fr"
     ? [["/tarifs", "Tarifs"], ["/cgu", "CGU / CGV"], ["/mentions-legales", "Mentions légales"], ["/confidentialite", "Confidentialité"], ["/", "Se connecter"]]
     : [["/pricing", "Pricing"], ["/terms", "Terms"], ["/legal-notice", "Legal notice"], ["/privacy", "Privacy"], ["/", "Sign in"]];
-  return `<footer>${l.filter(([h]) => hostedMode() || ALWAYS_THERE.has(h!)).map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
+  return `<footer>${l.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
   return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Ollobu</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
@@ -119,7 +117,7 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings, o:
 ${open && !signupOpen() ? `<span class="cta is-off">${w.closed}</span>` : open ? `<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a>`
       : o.contactUrl ? `<a class="cta" href="${esc(o.contactUrl)}">${w.contact}</a>` : `<span class="cta is-off">${w.soon}</span>`}</section>`;
   }).join("");
-  // No Sklubot credits for sale (the default): every account brings its own AI account.
+  // No Ollobu credits for sale (the default): every account brings its own AI account.
   const own = s.creditsForSale || !plans.some(isFreeOffer) ? "" : `<p class="lead">${o.freeModels ? w.leadFree : w.leadOwn}</p>\n`;
   const body = `<h1>${fr ? "Tarifs" : "Pricing"}</h1>
 ${own}<p class="muted">${fr ? `Prix par mois. Le budget IA est compté en euros pour chaque mois civil ; une fois épuisé, les bots s'arrêtent sur les clés du service (tu peux ${s.creditsForSale ? "recharger, " : ""}utiliser ta propre clé ou attendre le mois suivant). Rien n'est facturé au-delà de ton offre sans ton accord.` : `Prices per month. The AI budget is counted in euros for each calendar month; once it is used up, bots stop on the service's keys (you can ${s.creditsForSale ? "top up, " : ""}use your own key or wait for the next month). Nothing beyond your plan is billed without your agreement.`}</p>
@@ -135,7 +133,7 @@ const NOTICE = {
     rows: { company: "Raison sociale ou nom", legalForm: "Forme juridique", capital: "Capital social", address: "Adresse du siège", siret: "SIREN / SIRET, RCS", vat: "N° de TVA intracommunautaire",
       director: "Directeur ou directrice de la publication", email: "Contact (e-mail)", phone: "Téléphone" },
     missing: "Certaines informations sur l'éditeur ou l'hébergeur du service ne sont pas encore publiées ici.", write: "Pour toute question : ", noHost: "Le nom et les coordonnées de l'hébergeur ne sont pas encore publiés.",
-    softwareText: "Le service repose sur Sklubot, logiciel libre publié sous licence MIT.",
+    softwareText: "Le service repose sur Ollobu, logiciel libre publié sous licence MIT.",
     dataText: `Voir la <a href="/confidentialite">politique de confidentialité</a> et les <a href="/cgu">CGU</a>.`,
   },
   en: {
@@ -143,7 +141,7 @@ const NOTICE = {
     rows: { company: "Company or name", legalForm: "Legal form", capital: "Share capital", address: "Registered address", siret: "Company registration (SIREN / SIRET, RCS)", vat: "EU VAT number",
       director: "Publication director", email: "Contact (e-mail)", phone: "Phone" },
     missing: "Some details about the publisher or the host of the service are not published yet.", write: "For any question: ", noHost: "The host's name and contact details are not published yet.",
-    softwareText: "The service runs Sklubot, free software published under the MIT licence.",
+    softwareText: "The service runs Ollobu, free software published under the MIT licence.",
     dataText: `See the <a href="/privacy">privacy policy</a> and the <a href="/terms">terms of service</a>.`,
   },
 };
@@ -208,7 +206,7 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings, o: { plan
 <h2>9. Contenus générés par l'intelligence artificielle</h2><p>Tu interagis avec des systèmes d'intelligence artificielle : les réponses, textes, images, vidéos et actions des bots sont produits automatiquement par des modèles d'IA (transparence prévue à l'article 50 du règlement européen sur l'IA, règlement (UE) 2024/1689). Ils peuvent être inexacts, incomplets ou inadaptés : vérifie-les avant de t'y fier ou de les publier, et signale-les comme générés par une IA lorsque la loi l'exige. Les actions sensibles (paiements, envois, suppressions) te sont soumises pour accord.</p>
 <h2>10. Responsabilité</h2><p>Le Service est fourni avec une obligation de moyens. Rien dans les présentes ne limite les droits que la loi garantit aux consommateurs.</p>
 <h2>11. Données personnelles</h2><p>Ce que le Service fait de tes données, et à qui il les transmet, est décrit dans la <a href="/confidentialite">politique de confidentialité</a>.${paddleData} Tu peux exercer tes droits (accès, rectification, effacement, portabilité, opposition) auprès de ${contact} et saisir la CNIL.</p>
-<h2>12. Propriété intellectuelle</h2><p>Tu restes titulaire des contenus que tu fournis. Le logiciel Sklubot est publié sous licence MIT.</p>
+<h2>12. Propriété intellectuelle</h2><p>Tu restes titulaire des contenus que tu fournis. Le logiciel Ollobu est publié sous licence MIT.</p>
 <h2>13. Médiation de la consommation</h2><p>En cas de litige, ${mediator}</p>
 <h2>14. Modification des conditions</h2><p>L'éditeur peut modifier les présentes conditions ; tu en es informé·e avant leur entrée en vigueur et tu peux supprimer ton compte si tu les refuses.</p>
 <h2>15. Droit applicable</h2><p>Droit français. Pour les consommateurs, les règles légales de compétence s'appliquent.</p>`,
@@ -225,7 +223,7 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings, o: { plan
 <h2>9. AI-generated content</h2><p>You are interacting with artificial intelligence systems: the bots' answers, texts, images, videos and actions are produced automatically by AI models (transparency under Article 50 of the EU AI Act, Regulation (EU) 2024/1689). They may be inaccurate, incomplete or unsuitable: check them before relying on or publishing them, and label them as AI-generated where the law requires it. Sensitive actions (payments, sending, deleting) are submitted to you for approval.</p>
 <h2>10. Liability</h2><p>The Service is provided on a best-efforts basis. Nothing here limits the rights the law guarantees to consumers.</p>
 <h2>11. Personal data</h2><p>What the Service does with your data, and who it passes it to, is described in the <a href="/privacy">privacy policy</a>.${paddleData} You can exercise your rights with ${contact} and complain to the CNIL.</p>
-<h2>12. Intellectual property</h2><p>You keep the rights to the content you provide. The Sklubot software is published under the MIT licence.</p>
+<h2>12. Intellectual property</h2><p>You keep the rights to the content you provide. The Ollobu software is published under the MIT licence.</p>
 <h2>13. Consumer mediation</h2><p>In a dispute, ${mediator}</p>
 <h2>14. Changes</h2><p>The publisher may change these terms; you are told before they apply and may delete your account if you refuse them.</p>
 <h2>15. Governing law</h2><p>French law. For consumers, the statutory rules on jurisdiction apply.</p>` }[loc];

@@ -1,12 +1,13 @@
 import { FileRemark } from "./FileRemark";
 import { PeerReview } from "./PeerReview";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, enc, errText } from "../api";
 import { tn, useT } from "../i18n";
 import { fileSize } from "../lib/format";
 import { useStore } from "../store";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL, isNvidiaFreeConnection, NVIDIA_BUILD_URL, NVIDIA_FREE_PRESET, type ApiProvider, type ApiProviderModel, type Card, type FileChange } from "../types";
-import { OpenRouterCard } from "./AiAccounts";
+// AiAccounts (and @novnc through its live screen) loads only when this card shows it, not with the chat entry.
+const OpenRouterCard = lazy(() => import("./AiAccounts").then((m) => ({ default: m.OpenRouterCard })));
 import { Icon } from "./Icon";
 import { ErrorNote, IconButton, Loading } from "./ui";
 import { ProviderKeysBlock } from "./OpenAccess"; import { PresetHints, PresetTiles, type PresetInfo, type Presets } from "./ProviderPresets";
@@ -333,7 +334,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
       )}
       {orOpen && (
         <div className="provider-or">
-          <OpenRouterCard signIn={false} onChanged={() => { void load(); onChanged(); }} />
+          <Suspense fallback={null}><OpenRouterCard signIn={false} onChanged={() => { void load(); onChanged(); }} /></Suspense>
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setOrOpen(false)}>{t("common.close")}</button>
         </div>
       )}

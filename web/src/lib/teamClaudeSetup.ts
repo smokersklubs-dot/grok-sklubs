@@ -1,4 +1,4 @@
-/** Both commands prompt for the Sklubot token. Nothing pasted into the shell command is secret. */
+/** Both commands prompt for the Ollobu token. Nothing pasted into the shell command is secret. */
 export function teamClaudeSetup(server: string, platform: "windows" | "bash") {
   const url = new URL(server);
   if (

@@ -42,6 +42,10 @@ const { SCHEME, parseDeepLink, findDeepLink, shown } = require('./deep-link');
 // SKLUBOT_DATA_DIR (or the older SKLUBOT_RELAIS_DATA_DIR) moves the settings folder: tests and portable use only.
 const DATA_DIR_OVERRIDE = process.env.SKLUBOT_DATA_DIR || process.env.SKLUBOT_RELAIS_DATA_DIR;
 if (DATA_DIR_OVERRIDE) app.setPath('userData', path.resolve(DATA_DIR_OVERRIDE));
+else if (app.isPackaged) {
+  // Product name is visible; the historic profile path preserves sessions, pairing and local consent.
+  app.setPath('userData', path.join(app.getPath('appData'), 'Sklubot'));
+}
 
 // Since Electron 38, Linux defaults to native Wayland in a Wayland session
 // (https://www.electronjs.org/docs/latest/breaking-changes#changed-ozone-platform-default-to-auto-on-linux).
@@ -544,7 +548,13 @@ function showMain() {
     webPreferences: secureWebPrefs(),
   });
   lockDownContents(mainWin);
-  mainWin.loadFile(path.join(RENDERER, 'index.html'));
+  // The local action log identifies a bridge/renderer startup failure without recording page content or a token.
+  mainWin.webContents.on('preload-error', () => log({ kind: 'relay.panel.preload_error' }));
+  mainWin.webContents.on('did-fail-load', (_ev, errorCode, _description, _url, isMainFrame) => {
+    if (isMainFrame) log({ kind: 'relay.panel.load_error', errorCode });
+  });
+  mainWin.webContents.on('render-process-gone', (_ev, details) => log({ kind: 'relay.panel.renderer_gone', reason: details.reason }));
+  mainWin.loadFile(path.join(RENDERER, 'index.html')).catch(() => log({ kind: 'relay.panel.load_rejected' }));
   mainWin.once('ready-to-show', () => mainWin && mainWin.show());
   // The relay panel is a secondary window of the app: closing it only hides it.
   mainWin.on('close', (e) => {

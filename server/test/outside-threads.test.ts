@@ -69,7 +69,7 @@ async function call(method: string, url: string, body?: unknown) {
 const wire: string[] = [];
 registerContactSink("telegram", (_bot, c) => ({ text: async (t) => { wire.push(`${c.externalId}: ${t}`); }, file: async (a) => { wire.push(`${c.externalId}: FILE ${a.name}`); return true; } }));
 
-const boss = (await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa Dupré", password: "password123", locale: "fr" })).json.user as { id: string };
+const boss = (await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa Dupré", password: "mot-de-passe-test", locale: "fr" })).json.user as { id: string };
 const botId = (await call("GET", "/bots")).json.bots[0].id as string;
 const me = () => bots.byId(botId)!;
 await call("PATCH", `/bots/${botId}`, { model: "script:script-1", autonomy: "trusted" });

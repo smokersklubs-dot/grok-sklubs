@@ -38,8 +38,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   let json: any = null; try { json = JSON.parse(text); } catch { /* text */ }
   return { status: res.status, json, text };
 }
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
 const me = (await call("GET", "/me")).json.user;
 const first = (await call("GET", "/bots")).json.bots[0];
 const scout = (await call("POST", "/bots", { name: "Scout" })).json.bot;

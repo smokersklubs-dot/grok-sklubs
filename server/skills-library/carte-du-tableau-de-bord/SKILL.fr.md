@@ -5,7 +5,7 @@ description: Un chiffre clé toujours à jour sur ton tableau de bord, avec sa t
 
 # Tenir une carte du tableau de bord
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

@@ -1,7 +1,7 @@
 'use strict';
 /*
  * ART-08 end to end under Xvfb (test/run-e2e.sh): a creation installed as an application.
- * A local web server stands in for the user's Sklubot server. HOME points to a temporary folder, so the Linux
+ * A local web server stands in for the user's Ollobu server. HOME points to a temporary folder, so the Linux
  * .desktop entry is written there and nowhere else.
  *
  * Checked: `sklubot://app/<token>` at launch opens ONLY that application's window (the main window stays closed), on
@@ -18,10 +18,10 @@ const path = require('node:path');
 const h = require('./helpers');
 const { execFileSync } = require('node:child_process');
 const key = (k) => execFileSync('xdotool', ['key', k]);
-/** Waits for the app's native question (a window titled « Sklubot »), brings it to the front, then presses a key. */
+/** Waits for the app's native question (a visible window titled « Ollobu »), brings it to the front, then presses a key. */
 async function answer(k) {
   const found = await until(() => {
-    try { return execFileSync('xdotool', ['search', '--name', '^Ollobu$']).toString().trim().split('\n').filter(Boolean).pop(); } catch { return null; }
+    try { return execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^Ollobu$']).toString().trim().split('\n').filter(Boolean).pop(); } catch { return null; }
   }, 20000, 'the native question');
   try { execFileSync('xdotool', ['windowactivate', '--sync', found]); } catch { /* no window manager: it already has the focus */ }
   await h.sleep(300);
@@ -52,7 +52,7 @@ async function server() {
       }
       if (req.url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return; }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><title>t</title><body style="background:#202020"><script>
+      res.end(`<!doctype html><title>Ollobu application test main</title><body style="background:#202020"><script>
 const report = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify({ k, v }) });
 const app = new URLSearchParams(location.search).get('app');
 const d = window.sklubotDesktop;
@@ -107,12 +107,15 @@ test(`installed applications (${MODE}): sklubot://app/<token> windows, install a
   await t.test('install from the main window: native question, .desktop entry, listed; uninstall defaults to Cancel', async () => {
     await h.stop(app);
     mine.action = 'install';
+    // Do not mistake the report from the earlier deep-link launch for the new window after installation.
+    delete mine.reports[`app:${TOKEN}`];
     app = h.launchRelay({ packaged, dataDir, env });
     await until(() => mine.reports.main, 30000, `main window\n${app.output}`);
     assert.deepEqual(mine.reports.main, { apps: true });
     // The native question is up: the person presses Enter on « Installer » (the default button).
     await h.sleep(800);
     h.screenshot(`apps-${MODE}-02-install-question.png`);
+    assert.equal(mine.reports.install, undefined, 'installation waits for the native answer');
     await answer('Return');
     const done = await until(() => mine.reports.install || (mine.reports.error && { error: mine.reports.error }), 20000, `install answered\n${app.output}`);
     assert.deepEqual(done, { ok: true, shortcut: true });
@@ -134,6 +137,7 @@ test(`installed applications (${MODE}): sklubot://app/<token> windows, install a
     await until(() => mine.reports.main, 30000, 'main window again');
     await h.sleep(800);
     h.screenshot(`apps-${MODE}-03-uninstall-question.png`);
+    assert.equal(mine.reports.uninstall, undefined, 'uninstall waits for the native answer');
     await answer('Return'); // the default is « Annuler »
     assert.deepEqual(await until(() => mine.reports.uninstall, 20000, 'uninstall answered'), { ok: false, reason: 'declined' });
     assert.ok(fs.existsSync(entry), 'Enter kept the application installed');

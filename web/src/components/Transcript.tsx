@@ -2,13 +2,13 @@ import { createContext, memo, useId, useContext, useEffect, useLayoutEffect, use
 import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
 import { ChatReportExport } from "./ReportExport";
 import { QueuedNotes } from "./QueuedNotes"; import { PlannedWaits } from "./PlannedWaits";
-import { RelayEventRow } from "./RelayEventRow"; import { ownWordsOf } from "../../../server/src/clientshared/newworkwords";
+import { ownWordsOf } from "../../../server/src/clientshared/newworkwords";
 import { api, enc, errText } from "../api";
 import { t, tn, useT, type Key } from "../i18n";
-import { useStore, type AppSection, type Thread } from "../store";
+import { useStore, type Thread } from "../store";
 import { REACTIONS, type ActivityKind, type Attachment, type Bot, type Live, type Origin, type Reaction, type ReactionEmoji, type Row, type RowBody } from "../types";
-import { isHumanSummary } from "../lib/callSummary"; import { planWork, senderKey, shown } from "../lib/workplan";
-import { callClock, clockTime, dividerLabel, elapsed, fileSize, liveDuration, workDuration } from "../lib/format";
+import { planWork, senderKey, shown } from "../lib/workplan";
+import { clockTime, dividerLabel, elapsed, fileSize, liveDuration, workDuration } from "../lib/format";
 import { accentStyle } from "../lib/colors";
 import { splitCharts } from "../lib/chartspec";
 import { ChatChart } from "./ChatChart";
@@ -21,16 +21,14 @@ import { GrantLine } from "./RulesAndNudges";
 import { Icon, Spinner } from "./Icon";
 import { ListenButton, ListenPlayer } from "./ListenControls";
 import { IconButton, useDialogFocus, useEscape, useTick } from "./ui";
-import { PlanNoticeActions } from "./Hosted";
-import { SubLimitNoticeActions } from "./SubLimit";
-import { RouteNoticeActions } from "./RoomRouting";
-import { ENGINE_BRAND } from "../lib/engines";
 import { ReportAction } from "./ReportMessage"; import { SourcePills } from "./SourcePills"; import { captureAnchor, restoreAnchor, type ScrollAnchor } from "../lib/scrollanchor";
-import { ReplyAction, useMessageEnhance } from "./ReplyAction"; import { SimplerAction } from "./PassageComment"; import { TurnDebugAction } from "./ChatExport"; import { stableMarkdown, useNewLineSeq, withNewLine } from "../lib/chatreading"; import { CopyMessage, MessageMore } from "./MessageMore"; import { LinkPreview } from "./ChatPlus"; import { TurnNoticeActions } from "./TurnCards"; import { requestSummary } from "../lib/requestSummary"; import { AudioAttachment } from "./AudioAttachment"; // L154
+import { ReplyAction, useMessageEnhance } from "./ReplyAction"; import { SimplerAction } from "./PassageComment"; import { TurnDebugAction } from "./ChatExport"; import { stableMarkdown, useNewLineSeq, withNewLine } from "../lib/chatreading"; import { CopyMessage, MessageMore } from "./MessageMore"; import { LinkPreview } from "./ChatPlus"; import { requestSummary } from "../lib/requestSummary"; import { AudioAttachment } from "./AudioAttachment"; // L154
+import { useSimpleMode } from "../lib/simplemode"; import { useLongPressActions } from "../lib/longpress"; // conversation épurée
+import { EventRow, NoticeRow } from "./AlertRows"; import { hiddenAlertSeqs } from "../../../server/src/clientshared/alerts"; // alertes épurées : une ligne discrète, dédupliquées
+import { groupBotStatus } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré : une ligne par tour, historique dépliant
 
 type MessageBody = Extract<RowBody, { kind: "message" }>;
 type StepBody = Extract<RowBody, { kind: "step" }>;
-type EventBody = Extract<RowBody, { kind: "event" }>;
 
 export type Item =
   | { t: "divider"; key: string; label: string }
@@ -372,6 +370,7 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
   const n = item.rows.length;
   const t = useT();
   const { mode } = useContext(RowContext);
+  const { actionsSeq, pressStart, pressEnd, pressMove } = useLongPressActions();
   return (
     <div className={`group ${item.mine ? "is-mine" : "is-theirs"}`}>
       {item.origin && <SenderLabel origin={item.origin} role={item.role} />}
@@ -379,7 +378,8 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
         const b = row.body as MessageBody;
         const pos = n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
         return (
-          <div key={row.seq} className={`msg is-${pos}${b.pinned ? " is-pinned" : ""}`} data-seq={row.seq}>
+          <div key={row.seq} className={`msg is-${pos}${b.pinned ? " is-pinned" : ""}${actionsSeq === row.seq ? " is-actions-open" : ""}`} data-seq={row.seq}
+            onPointerDown={pressStart(row.seq)} onPointerUp={pressEnd} onPointerLeave={pressEnd} onPointerCancel={pressEnd} onPointerMove={pressMove}>
             {b.attachments && b.attachments.length > 0 && <Attachments botId={row.botId} files={b.attachments} />}
             {b.deleted ? <p className="msg-deleted muted small">{t("c7.msg.deleted")}</p> : (b.text.trim() || b.streaming) && (
               <div className={`bubble ${b.streaming ? "is-streaming" : ""}`}>
@@ -437,6 +437,7 @@ const hasProblem = (rows: Row[]) => rows.some((r) => r.body.kind === "step" && (
 function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; waiting: boolean } }) {
   const [open, setOpen] = useState(false);
   const t = useT();
+  const simple = useSimpleMode((s) => s.simple);
   const problem = hasProblem(rows);
   const steps = rows.map((r) => r.body as StepBody);
   const last = steps[steps.length - 1];
@@ -459,7 +460,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
       <button type="button" className={`steps-toggle ${active?.waiting ? "steps-waiting" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
         <span>{tn("count.step", count)}</span>
-        {!open && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
+        {!open && !simple && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
         {active?.waiting && !open && <span className="dot-inline dot-waiting" title={t("thinking.waitingDot")} />}
         {problem && !open && !active?.waiting && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>
@@ -476,6 +477,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
 function WorkGroup({ item }: { item: Extract<Item, { t: "work" }> }) {
   const [open, setOpen] = useState(false);
   const t = useT();
+  const simple = useSimpleMode((s) => s.simple);
   const botId = item.rows[0].botId;
   // A search hit inside the folded rows opens the chip, so the message is on the page to scroll to.
   const jumpSeq = useStore((s) => (s.jump?.botId === botId ? s.jump.seq : null));
@@ -483,9 +485,10 @@ function WorkGroup({ item }: { item: Extract<Item, { t: "work" }> }) {
   const problem = hasProblem(item.rows);
   return (
     <div className="steps work">
-      <button type="button" className="steps-toggle work-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="steps-toggle work-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        title={simple ? t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) }) : undefined}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
-        <span>{t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) })}</span>
+        <span>{simple ? tn("count.step", item.steps) : t("work.summary", { time: workDuration(item.ms), steps: tn("count.step", item.steps) })}</span>
         {problem && !open && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>
       {open && (
@@ -510,195 +513,22 @@ function WorkGroup({ item }: { item: Extract<Item, { t: "work" }> }) {
   );
 }
 
-/* ---------- Events and notices ---------- */
-
-type NoticeBody = Extract<RowBody, { kind: "notice" }>;
-
-/** A server notice. One that says the bot stopped at its step limit carries a "Continue" button. */
-function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: string; seq: number; readOnly: boolean }) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const guest = useStore((s) => !!s.bots[botId]?.access);
-  const action = body.action;
-  return (
-    <div className={`notice is-${body.tone} ${action ? "has-action" : ""}`} data-seq={seq}>
-      <span>{body.text}</span>
-      {action?.kind === "continue" && (action.status === "pending" && !readOnly ? (
-        <button type="button" className="btn btn-small notice-action" disabled={busy} onClick={async () => {
-          setBusy(true);
-          setFailed(null);
-          try { await api("POST", `/bots/${botId}/rows/${seq}/continue`); } catch (e) { setFailed(errText(e)); setBusy(false); }
-        }}>
-          <Icon name="play" size={13} /> {t(busy ? "notice.continuing" : "notice.continue")}
-        </button>
-      ) : action.status === "done" ? <em className="notice-done">{t("notice.continued")}</em> : null)}
-      {action?.kind === "settings" && !readOnly && (
-        <button type="button" className="btn btn-small notice-action" onClick={() => useStore.getState().openAppSettings(action.section as AppSection)}>
-          {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : action.section === "pages" ? <><Icon name="shield" size={13} /> {t("claims.open")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
-        </button>
-      )}
-      {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} guest={guest} />}
-      {action?.kind === "watch" && <WatchNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
-      {action?.kind === "sublimit" && <SubLimitNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
-      {action?.kind === "route" && <RouteNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}{action && <TurnNoticeActions action={action} botId={botId} seq={seq} readOnly={readOnly} />}
-      {failed && <span className="notice-error" role="alert">{failed}</span>}
-    </div>
-  );
-}
-
-type WatchAction = Extract<NonNullable<NoticeBody["action"]>, { kind: "watch" }>;
-
-/**
- * The turn watch's notices (server agent/watch.ts). "Not answering yet": Wait, Switch AI for this message (when the bot has
- * a next model), Check the Claude / ChatGPT connection (a subscription bot: its settings, where the engine's sign-in is).
- * "Seems stuck": Keep waiting, Stop and resume. Once answered, or once the turn moved on, the notice only tells.
- */
-function WatchNoticeActions({ action, botId, seq, readOnly }: { action: WatchAction; botId: string; seq: number; readOnly: boolean }) {
-  const t = useT();
-  const [busy, setBusy] = useState<"wait" | "switch" | "stop" | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const open = action.status === "pending" || action.status === "waiting";
-  if (!open || readOnly) return null;
-  const choose = async (choice: "wait" | "switch" | "stop") => {
-    setBusy(choice);
-    setFailed(null);
-    try { await api("POST", `/bots/${botId}/rows/${seq}/watch`, { choice }); } catch (e) { setFailed(errText(e)); }
-    setBusy(null);
-  };
-  const checkEngine = () => {
-    useStore.getState().openBotSettings(botId, "general");
-    // The engine's box (sign-in state, Restart) sits under the brain picker: brought into view once the panel is open.
-    window.setTimeout(() => document.querySelector(".engine-box")?.scrollIntoView({ block: "center", behavior: "smooth" }), 250);
-  };
-  return (
-    <div className="notice-actions" role="group" aria-label={action.watch === "silent" ? t("watch.silentGroup") : t("watch.stalledGroup")}>
-      {action.status === "pending" && (
-        <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void choose("wait")}>
-          <Icon name="clock" size={13} /> {t(action.watch === "silent" ? "watch.wait" : "watch.keepWaiting")}
-        </button>
-      )}
-      {action.status === "waiting" && <em className="notice-done">{t("watch.waiting")}</em>}
-      {action.watch === "silent" && action.next && (
-        <button type="button" className="btn btn-small" disabled={busy !== null} title={t("watch.switchTitle", { next: action.next })} onClick={() => void choose("switch")}>
-          <Icon name="refresh" size={13} /> {t(busy === "switch" ? "common.working" : "watch.switch")}
-        </button>
-      )}
-      {action.watch === "silent" && action.engine && (
-        <button type="button" className="btn btn-small btn-ghost" disabled={busy !== null} onClick={checkEngine}>
-          <Icon name="key" size={13} /> {t("watch.checkEngine", { brand: ENGINE_BRAND[action.engine] })}
-        </button>
-      )}
-      {action.watch === "stalled" && (
-        <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void choose("stop")}>
-          <Icon name="play" size={13} /> {t(busy === "stop" ? "common.working" : "watch.stopResume")}
-        </button>
-      )}
-      {failed && <span className="notice-error" role="alert">{failed}</span>}
-    </div>
-  );
-}
-
-function EventRow({ body, botName, botId, seq, canUndo }: { body: EventBody; botName: string; botId: string; seq: number; canUndo: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const t = useT();
-  const call = body.call;
-  const lines = call?.transcript ?? [];
-  if (body.event === "progress") {
-    // An interim update the bot posted during long work: a light line, not its reply.
-    return (
-      <div className="event is-progress" data-seq={seq}>
-        <span className="event-line"><Icon name="clock" size={12} /> <span>{body.text}</span></span>
-      </div>
-    );
-  }
-  if (body.event === "selfupdate") {
-    // Only the owner can undo a self-update or an edit to SOUL.md.
-    return (
-      <div className="event is-selfupdate" data-seq={seq}>
-        <span className="event-line">
-          <Icon name="wrench" size={13} /> <span>{body.text}</span>
-          {canUndo && body.undo?.status === "available" && (
-            <button type="button" className="link" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try { await api("POST", `/bots/${botId}/rows/${seq}/undo`); }
-              catch (e) { setBusy(false); useStore.getState().showToast(errText(e)); }
-            }}>{t("event.undoSelf")}</button>
-          )}
-          {body.undo?.status === "undone" && <em className="muted">{t("event.undoneSelf")}</em>}
-        </span>
-      </div>
-    );
-  }
-  if (body.event === "cheer") {
-    // The bot celebrated a gem it found (its character went wild at the same moment).
-    return (
-      <div className="event is-cheer" data-seq={seq}>
-        <span className="event-line">
-          <span className="cheer-spark" aria-hidden="true">
-            <Icon name="star" size={13} />
-          </span>
-          <span className="cheer-text">{t("event.cheer", { reason: body.text })}</span>
-          {body.gem && <span className="cheer-score">{t(`gem.kind.${body.gem.kind}`)} · {body.gem.score}/100</span>}
-        </span>
-        {body.gem && (body.gem.why || body.gem.value) && (
-          <span className="cheer-why">
-            {body.gem.why}
-            {body.gem.value ? <b> · {body.gem.value}</b> : null}
-          </span>
-        )}
-      </div>
-    );
-  }
-  // Something happened on the user's own computer (Sklubot Relais): control, Stop, a refusal, a command and its output.
-  if (body.event === "relay") return <RelayEventRow text={body.text} warn={body.tone === "warn"} seq={seq} botId={botId} cmd={body.cmd} />;
-  if (body.event !== "call") {
-    return (
-      <div className="event" data-seq={seq}>
-        <span>{body.text}</span>
-      </div>
-    );
-  }
-  const ended = call?.phase === "ended" && typeof call.durationMs === "number";
-  return (
-    <div className="event is-call" data-seq={seq}>
-      <span className="event-line">
-        <Icon name="phone" size={13} />
-        <span>{ended ? callLine(body.text) : body.text}</span>
-        {ended && (
-          <span className="event-duration" title={t("event.callDuration")}>
-            <span className="sr-only">{t("event.callDuration")} </span>
-            {callClock(Math.round((call?.durationMs ?? 0) / 1000) * 1000)}
-          </span>
-        )}
-      </span>
-      {call?.summary && isHumanSummary(call.summary) && <span className="event-summary">{call.summary}</span>}
-      {lines.length > 0 && (
-        <>
-          <button type="button" className="link" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-            {t(open ? "event.hideTranscript" : "event.showTranscript")}
-          </button>
-          {open && (
-            <div className="event-transcript">
-              {lines.map((l, i) => (
-                <p key={i}>
-                  <b>{l.role === "user" ? t("common.you") : botName}</b> {l.text}
-                </p>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Audit 7: the ended line carries its duration once (the clock beside it), not « … · 35 s 0:34 ». */
-const callLine = (text: string) => text.replace(/ · (\d+ s|\d+:\d\d)(?= |$)/, "");
-
 /** The rows of a conversation, already grouped. `readOnly` is for earlier conversations: cards can't be answered. */
 export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items: Item[]; bot: Bot; readOnly?: boolean; mode?: "main" | "thread"; all?: Row[]; /** The open steps group of the running turn (the last item), with its live extras. */ openSteps?: { key: string; surplus: number; waiting: boolean } | null }) {
+  const simple = useSimpleMode((s) => s.simple);
+  // Alertes épurées : en Mode Simple, une même alerte ne se répète pas dans le fil
+  // (dernière occurrence gardée, réapparition après résolution, appel regroupé).
+  // Statut du bot épuré : silence/blocage/bascules d'un tour = une seule ligne
+  // discrète (l'ouverte si elle attend un choix), historique en détail dépliant.
+  const { hiddenAlerts, statusGroups } = useMemo(() => {
+    if (!simple) return { hiddenAlerts: new Set<number>(), statusGroups: null };
+    const flat = items.flatMap((item) => (item.t === "divider" ? [] : item.t === "row" ? [item.row] : item.rows));
+    const grouping = groupBotStatus(flat);
+    const hidden = hiddenAlertSeqs(flat);
+    for (const seq of grouping.hidden) hidden.add(seq);
+    for (const seq of grouping.groups.keys()) hidden.delete(seq); // la ligne de statut visible n'est jamais masquée par la déduplication
+    return { hiddenAlerts: hidden, statusGroups: grouping.groups };
+  }, [items, simple]);
   return (
     <RowContext.Provider value={{ mode: readOnly ? "readonly" : mode ?? "main", all }}>
       {items.map((item) => {
@@ -712,6 +542,7 @@ export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items
           case "work":
             return <WorkGroup key={item.key} item={item} />;
           case "row": {
+            if (hiddenAlerts.has(item.row.seq)) return null; // occurrence remplacée d'une alerte (alerts.ts)
             const b = item.row.body;
             if (b.kind === "card") {
               const card = <CardView key={item.key} card={b.card} botId={bot.id} seq={item.row.seq} />;
@@ -719,7 +550,7 @@ export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items
             }
             if (b.kind === "event" && b.quiet) return null; // a technical line (routine started, nothing new): never shown in the chat
             if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} canUndo={!readOnly && !bot.access} />;
-            if (b.kind === "notice") return <NoticeRow key={item.key} body={b} botId={bot.id} seq={item.row.seq} readOnly={!!readOnly} />;
+            if (b.kind === "notice") return <NoticeRow key={item.key} body={b} botId={bot.id} seq={item.row.seq} readOnly={!!readOnly} botName={bot.name} createdAt={item.row.createdAt} statusHistory={statusGroups?.get(item.row.seq)?.history} />;
             return null;
           }
         }
@@ -815,6 +646,7 @@ export function toolRowsSinceUser(rows: Row[]): number {
 export function ActivityLine({ bot, live, rows, stepsShownAbove = false }: { bot: Bot; live: Live; rows: Row[]; stepsShownAbove?: boolean }) {
   const now = useTick(1000);
   const t = useT();
+  const simple = useSimpleMode((s) => s.simple);
   const waiting = !!live.awaiting;
   const since = waiting ? live.awaiting!.since : live.startedAt ?? live.activity?.since ?? now;
   const asked = !live.steps && (!live.activity || live.activity.kind === "thinking") ? requestSummary(rows) : ""; // nod item 3
@@ -825,6 +657,27 @@ export function ActivityLine({ bot, live, rows, stepsShownAbove = false }: { bot
   const elapsedMs = Math.max(0, now - since);
   const showTime = waiting || elapsedMs >= 1000;
   const style = accentStyle(bot.color, bot.character.customColor);
+  // Statut épuré : un petit indicateur discret, pas le gros badge noir avec
+  // mascotte, ni les phrases rotatives, ni l'écho de la demande. Une ligne :
+  // point pulsant + « jiren réfléchit… » (ou la raison d'attente / le détail
+  // réel du travail), le temps seulement quand ça dure.
+  if (simple) {
+    const line = (live.awaiting?.reason || live.caption || `${bot.name} ${status}`).replace(/\s+/g, " ").trim();
+    const showElapsed = waiting || elapsedMs >= 15_000;
+    return (
+      <div className={`thinking is-minimal ${waiting ? "is-waiting" : ""}`} role="status" aria-live="polite">
+        <span className="thinking-dot" aria-hidden="true" />
+        <span className="thinking-caption truncate" title={line}>{line}{waiting ? "" : "…"}</span>
+        {(showElapsed || (!stepsShownAbove && steps > 0)) && (
+          <span className="thinking-meta">
+            {showElapsed && liveDuration(elapsedMs)}
+            {!stepsShownAbove && steps > 0 && <>{showElapsed ? " · " : ""}{tn("count.step", steps)}</>}
+          </span>
+        )}
+        {live.queued > 0 && <span className="chip thinking-queued">{tn("count.queued", live.queued)}</span>}
+      </div>
+    );
+  }
   return (
     <div className={`thinking ${waiting ? "is-waiting" : ""}`} role="status" aria-live="polite" style={style}>
       <div className="thinking-badge">
@@ -889,7 +742,12 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
   const streaming = lastBody?.kind === "message" && !!lastBody.streaming;
   // A turn answering in a thread shows its activity in the thread panel, not here.
   const inThread = !!live.thread;
-  const showActivity = !inThread && ((live.running && !streaming) || !!live.awaiting);
+  // Statut épuré : quand la ligne de statut du tour est ouverte (« ne répond pas
+  // encore », « semble bloqué »), elle dit déjà l'état — l'indicateur d'activité
+  // ne la doublonne pas en dessous.
+  const simple = useSimpleMode((s) => s.simple);
+  const liveStatus = useMemo(() => (simple ? groupBotStatus(mainRows).liveSeq : null), [simple, mainRows]);
+  const showActivity = !inThread && liveStatus === null && ((live.running && !streaming) || !!live.awaiting);
   // The running turn's steps group, when it is the last thing in the chat, carries the live count (B-7.4).
   const lastItem = items[items.length - 1];
   const turnOn = !inThread && (live.running || !!live.awaiting);

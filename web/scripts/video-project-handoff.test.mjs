@@ -92,3 +92,13 @@ test("active recording or pending action blocks handoff and cleanup removes only
  const replacement=registerVideoActivity("token",()=>({...state,recording:true}));off();assert.equal(activeVideoWork("token"),true);
  replacement();assert.equal(activeVideoWork(),false);
 });
+test("confirmation cannot discard a timeline that changed while the question was open",()=>{
+ let state={story:{frame:1},dirty:true,busy:false,recording:false};
+ const guard=createVideoLeaveGuard(()=>state,()=>"confirm");
+ assert.equal(guard.ask(),"confirm");
+ state={...state,story:{frame:2}}; // edits arrived before the confirmation was answered
+ guard.release();
+ assert.equal(guard.ask(),"confirm");
+ guard.release();
+ assert.equal(guard.ask(),null);
+});

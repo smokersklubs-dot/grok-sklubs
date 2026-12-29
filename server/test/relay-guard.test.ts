@@ -97,7 +97,7 @@ const GUARD_CAPS = ["window.active", "script.peek", "guard.set", "shell.start", 
 type Active = { app: string; bundle?: string; pid?: number; windowId?: string; title?: string; passwordField?: boolean | null; url?: string | null };
 const EDITOR: Active = { app: "gedit", bundle: "gedit", pid: 10, windowId: "0x1", title: "facture.txt - gedit", passwordField: false };
 
-/** A relay that answers like the Sklubot app; `active` is the window in front, changed by each test. */
+/** A relay that answers like the Ollobu app; `active` is the window in front, changed by each test. */
 class TestRelay {
   ws!: WebSocket;
   msgs: any[] = [];
@@ -180,7 +180,16 @@ test("the server and the relay hold the same lists and parse commands the same w
       assert.deepEqual(G.shortcutVerdict(G.parseKeys(keys), pf, { app: "explorer" }), C.shortcutVerdict(k, pf, { app: "explorer" }), `${keys} on ${pf}`);
     }
   }
-  for (const a of [{ app: "Terminal" }, { app: "1Password" }, { app: "firefox", title: "Sklubot" }, { app: "gedit" }]) assert.equal(G.deniedGroup(a), C.deniedGroup(a));
+  for (const a of [{ app: "Terminal" }, { app: "1Password" }, { app: "firefox", title: "Ollobu" }, { app: "gedit" }]) assert.equal(G.deniedGroup(a), C.deniedGroup(a));
+  // The legacy executable and bundle IDs remain denied, even before a window has a title (e.g. active app switch).
+  for (const app of ["Sklubot", "Sklubot Relais", "Ollobu", "Ollobu Relais", "fr.sklubot.desktop", "sklubot-desktop"]) {
+    for (const a of [{ app }, { bundle: app }]) {
+      assert.equal(G.deniedGroup(a), "self", app);
+      assert.equal(C.deniedGroup(a), "self", app);
+    }
+    assert.equal(G.deniedName(app), "self", app);
+    assert.equal(C.deniedName(app), "self", app);
+  }
   // The command floor (irreversible.ts list reused + the relay's additions), the "Always" prefix, the vault checks.
   assert.deepEqual(G.DESTRUCTIVE_COMMAND.map((r) => r.source), C.DESTRUCTIVE_COMMAND.map((r: RegExp) => r.source));
   assert.deepEqual(G.FLOOR_EXTRA.map((f) => [f.kind, f.re.source, f.re.flags]), C.FLOOR_EXTRA.map((f: { kind: string; re: RegExp }) => [f.kind, f.re.source, f.re.flags]));
@@ -220,7 +229,7 @@ test("the lists: refused apps, keep-out, password fields, the window identity, p
 
 // ── Through the real server ──
 test("setup: account, bot, a linked computer that receives the owner's rules when it connects", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
   relay = await new TestRelay().open(null);
   await until(() => relay.code, "pair code");
@@ -275,7 +284,7 @@ test("refused apps in front (password manager, settings, Sklubot itself): nothin
     relay.active = { ...a, pid: 20 };
     await run("call my_screen {}");
     const r = await run('call my_type {"text":"x"}');
-    assert.match(r.reply, /refused on the user's computer by Sklubot's safety rules/, a.app);
+    assert.match(r.reply, /refused on the user's computer by Ollobu's safety rules/, a.app);
     assert.ok(!r.ops.includes("keyboard.type"));
   }
   assert.ok((await relayLines(bot)).some((l) => /interdit/.test(l)));
@@ -473,7 +482,7 @@ test("vault fill: first use on a site asks (site, app, item — never the secret
 test("isolation: another account cannot see this computer's rules nor fill this vault item", async () => {
   const keep = cookie;
   cookie = "";
-  assert.equal((await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "password123" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "mot-de-passe-test" })).status, 200);
   assert.equal((await call("GET", `/relay/devices/${deviceId}/guard`)).status, 404);
   assert.equal((await call("PUT", `/relay/devices/${deviceId}/guard`, { allowTerminal: false })).status, 404);
   const other = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);

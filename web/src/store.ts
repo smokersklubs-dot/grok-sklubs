@@ -1,9 +1,14 @@
+import { readPrefs, writePrefs } from "./lib/chatPrefs";
+import type { VideoMediaSeed } from "./lib/videoMediaHandoff";
+import { accountIntegrationSignIn, loadAccountConnectors, loadAccountNative } from "./lib/accountIntegrations"; import { loadAccountToday } from "./lib/todayAccount";
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
+import type { WorkflowSelection } from "./lib/workflowEntry";
+import { mayLeaveDesign } from "./lib/designRoute";
 import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
 import { api, apiUpload, errText, SEND_TIMEOUT_MS, setUnauthorizedHandler, type Upload } from "./api";
-import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
+import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n"; import { useSimpleMode } from "./lib/simplemode";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
 import { applyTheme } from "./lib/theme";
@@ -17,7 +22,7 @@ export type Theme = "system" | "light" | "dark";
 export { applyTheme, forceDarkTheme } from "./lib/theme";
 export type ModalState =
   | null
-  | { kind: "videoStudio" }
+  | { kind: "videoStudio"; seed?: VideoMediaSeed }
   | { kind: "designStudio" }
   | { kind: "createBot" }
   | { kind: "createRoom" }
@@ -30,7 +35,7 @@ export type ModalState =
 export type BotSettingsTab = "general" | "skills" | "memories" | "identity" | "evolution" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
 export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "telephony" | "email" | "account" | "subscription" | "admin" | "doctor";
 /** Hosted mode (server/src/hosted.ts): only present when the server runs with HOSTED_MODE=1. */
-export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
+export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Ollobu credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
 
 /** A short message at the bottom of the window, optionally with one action (usually "Undo"). */
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void | Promise<void> } }
@@ -66,7 +71,7 @@ export interface CallState {
   /** When the user last cut the bot off (barge-in), for the indicator. */
   bargedAt?: number | null;
   /** The error means the browser's own speech cannot work here: the call bar offers Settings → Voice. */
-  voiceSettings?: boolean | "models"; // "models": no AI model to answer (audit 7), the button opens Réglages → Modèles
+  voiceSettings?: boolean | "models" | "ollobu-consent"; // "models": no AI model to answer (audit 7); "ollobu-consent": first Ollobu call, the bar asks the agreement
   /** Which speech services the server uses ("whisper-cpp · piper"). */
   providers?: string;
 }
@@ -77,35 +82,6 @@ export { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS };
 export const IDLE_LIVE: Live = { running: false, activity: null, awaiting: null, startedAt: null, queued: 0 };
 const PAGE = 200;
 const ME_TIMEOUT_MS = 15_000; // the first request: past this, the server is said not to answer and is asked again
-const PREF_KEY = "sklubot.prefs";
-
-interface Prefs { selectedId: string | null; detailsOpen: boolean; sidebarCollapsed: boolean; theme: Theme }
-
-function readPrefs(): Prefs {
-  const base: Prefs = { selectedId: null, detailsOpen: true, sidebarCollapsed: false, theme: "system" };
-  try {
-    const raw = localStorage.getItem(PREF_KEY);
-    if (!raw) return base;
-    const p = JSON.parse(raw) as Partial<Prefs>;
-    return {
-      selectedId: typeof p.selectedId === "string" ? p.selectedId : null,
-      detailsOpen: typeof p.detailsOpen === "boolean" ? p.detailsOpen : true,
-      sidebarCollapsed: typeof p.sidebarCollapsed === "boolean" ? p.sidebarCollapsed : false,
-      theme: p.theme === "light" || p.theme === "dark" ? p.theme : "system",
-    };
-  } catch {
-    return base;
-  }
-}
-
-function writePrefs(patch: Partial<Prefs>): void {
-  try {
-    localStorage.setItem(PREF_KEY, JSON.stringify({ ...readPrefs(), ...patch }));
-  } catch {
-    /* storage unavailable: preferences just won't persist */
-  }
-}
-
 /** Merge rows by seq; an incoming row replaces a stored one when its rev is higher or equal. */
 export function mergeRows(existing: Row[], incoming: Row[]): Row[] {
   if (incoming.length === 0) return existing;
@@ -160,7 +136,7 @@ interface Store {
   /** "Aujourd'hui": the last report loaded (the sidebar's badge counts its needs when it is today's). */
   today: TodayReport | null;
   computer: ComputerState | null;
-  /** The user's own computers linked with Sklubot Relais (null until loaded), and where to download the app. */
+  /** The user's own computers linked with Ollobu Relais (null until loaded), and where to download the app. */
   relay: RelayDevice[] | null;
   relayDownloads: RelayDownloads | null;
   /** The user's computer shown full size (live view), by device id. */
@@ -234,7 +210,7 @@ interface Store {
   toggleRoutine(routine: Routine, enabled: boolean): Promise<void>;
   loadTasks(): Promise<void>;
   /** Loads the Today page's report for `date` (YYYY-MM-DD, the user's day; default: today). Throws on failure. */
-  loadToday(date?: string): Promise<TodayReport>;
+  loadToday(date?: string, owner?: string, signal?: AbortSignal): Promise<TodayReport>;
   loadComputer(): Promise<void>;
   loadRelay(): Promise<void>;
   openRelayViewer(deviceId: string): void;
@@ -261,6 +237,11 @@ interface Store {
   removeUpload(botId: string, id: string): void;
   clearUploads(botId: string, ids: string[]): void;
   setTheme(theme: Theme): void;
+  workflowSelection: WorkflowSelection | null;
+  workflowDirty: boolean;
+  setWorkflowSelection(selection: WorkflowSelection | null): void;
+  setWorkflowDirty(dirty: boolean): void;
+  openWorkflowDraft(selection: WorkflowSelection): void;
   setView(view: NativeView): void;
   toggleDetails(open?: boolean): void;
   toggleSidebar(): void;
@@ -355,6 +336,8 @@ export const useStore = create<Store>((set, get) => ({
 
   selectedId: prefs.selectedId,
   view: "chat",
+  workflowSelection: null,
+  workflowDirty: false,
   detailsOpen: prefs.detailsOpen && !narrow,
   sidebarCollapsed: prefs.sidebarCollapsed,
   mobileNav: false,
@@ -394,7 +377,8 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async signedIn(user) {
-    set({ user });
+    set({ ...accountIntegrationSignIn(get().user, user), ...(get().user?.id !== user.id ? { workflowSelection: null, workflowDirty: false } : {}) });
+    useSimpleMode.getState().syncFromAccount(user.simpleMode); // the account's « Mode simple » wins over this device's
     // Once signed in, the account's language wins over the device's.
     if (isLocale(user.locale)) {
       applyLocale(user.locale);
@@ -451,8 +435,10 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async logout() {
+    if (get().view === "design" && !mayLeaveDesign(get().user?.id)) return;
     if (!mayLeaveAllArtifacts(() => void get().logout())) return;
-    set({artifact:null,artifactTabs:[]});
+    if (get().workflowDirty && !window.confirm(t("workflow.studio.discardConfirm"))) return;
+    set({artifact:null,artifactTabs:[],workflowSelection:null,workflowDirty:false});
     // ART-13 offline: the copies and queued changes of the creations stay on this device only while signed in.
     { const store = deviceStore(); if (store) forgetAll(store); }
     try {
@@ -486,10 +472,13 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   selectBot(id) {
+    if (get().view === "design" && !mayLeaveDesign(get().user?.id)) return;
     if (get().selectedId !== id && !mayLeaveAllArtifacts(() => get().selectBot(id))) return;
     if (get().selectedId !== id) set({artifact:[...get().artifactTabs].reverse().find(t=>t.botId===id)??null});
     const bot = get().bots[id];
     if (!bot) return;
+    if (get().view === "workflow" && get().workflowDirty && !window.confirm(t("workflow.studio.discardConfirm"))) return;
+    set({workflowDirty:false});
     writePrefs({ selectedId: id });
     set((st) => ({ selectedId: id, view: "chat", mobileNav: false, openThread: st.openThread?.botId === id ? st.openThread : null, find: st.find?.botId === id ? st.find : null }));
     void get().loadRows(id);
@@ -592,11 +581,7 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
-  async loadToday(date) {
-    const r = await api<TodayReport>("GET", `/today${date ? `?date=${encodeURIComponent(date)}` : ""}`);
-    set({ today: r });
-    return r;
-  },
+  async loadToday(date, owner, signal) { return loadAccountToday(get, set, date, owner, signal); },
   async loadTasks() {
     try {
       const r = await api<{ tasks: Task[] }>("GET", "/tasks");
@@ -631,13 +616,7 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
-  async loadNative() {
-    try {
-      set({ native: await api<NativeState>("GET", "/native") });
-    } catch {
-      /* keep the previous state */
-    }
-  },
+  async loadNative() { await loadAccountNative(get, set); },
 
   async loadPauses() {
     try {
@@ -688,14 +667,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ find: null });
   },
 
-  async loadConnectors() {
-    try {
-      const r = await api<{ connectors: Connector[] }>("GET", "/connectors");
-      set({ connectors: r.connectors, connectorsError: null });
-    } catch (e) {
-      set({ connectorsError: errText(e) });
-    }
-  },
+  async loadConnectors() { await loadAccountConnectors(get, set); },
 
   upsertBot(bot) {
     set((s) => ({ bots: { ...s.bots, [bot.id]: bot } }));
@@ -892,6 +864,7 @@ export const useStore = create<Store>((set, get) => ({
     try {
       const r = await api<{ user: User }>("PUT", "/prefs", { locale });
       set({ user: r.user });
+      useSimpleMode.getState().syncFromAccount(r.user.simpleMode); // changing language never resets « Mode simple »
     } catch (e) {
       if (get().locale === locale) {
         applyLocale(before);
@@ -947,10 +920,24 @@ export const useStore = create<Store>((set, get) => ({
     applyTheme(theme);
     set({ theme });
   },
+  setWorkflowSelection(selection) {
+    if (!selection || selection.accountId === get().user?.id) set({ workflowSelection: selection });
+  },
+  setWorkflowDirty(dirty) { set({ workflowDirty: dirty }); },
+  openWorkflowDraft(selection) {
+    if (selection.accountId !== get().user?.id || get().view !== "apps") return;
+    set({ workflowSelection: selection });
+    get().setView("workflow");
+  },
   setView(view) {
+    if (get().view === "workflow" && view !== "workflow" && get().workflowDirty) {
+      if (!window.confirm(t("workflow.studio.discardConfirm"))) return;
+      set({ workflowDirty: false });
+    }
+    if (get().view === "design" && view !== "design" && !mayLeaveDesign(get().user?.id)) return;
     if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
     // The video studio is a window over a page, not a page: changing page closes it (audit 16/12: it stayed over Social Studio).
-    set({ view, mobileNav: false, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });
+    set({ view, mobileNav: false, ...((get().modal?.kind === "videoStudio" || get().modal?.kind === "designStudio") ? { modal: null } : {}) });
     const s = get();
     if (view === "tasks") void s.loadTasks();
     else if (s.selectedId && s.bots[s.selectedId]?.unread) void s.markRead(s.selectedId);

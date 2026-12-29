@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { q } from "./db.js";
 import { bots } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * OPENMAUSBOT sweep « Groupes — consommation par groupe » (our own code): what a group chat costs. When a member is woken
@@ -55,7 +56,7 @@ export function roomUsage(roomId: string, at = Date.now()): RoomUsage {
 export function registerRoomUsageRoutes(api: Hono<any>) {
   api.get("/rooms/:id/usage", (c) => {
     const room = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!room || room.kind !== "room") return c.json({ error: "That group does not exist." }, 404);
+    if (!room || room.kind !== "room") return c.json({ error: refusalText(c, "That group does not exist.") }, 404);
     return c.json({ usage: roomUsage(room.id) });
   });
 }

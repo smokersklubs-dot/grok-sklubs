@@ -3,7 +3,7 @@ name: Stock and reordering
 description: Help a small shop or online store keep the right stock - sort products by value and predictability (ABC/XYZ), forecast simply, compute safety stock and reorder points with the real delivery delays, plan promotions and seasons without overstock, and decide when to mark down - with the calculations shown.
 ---
 
-> Adapted from ECC "inventory-demand-planning" (© 2026 Affaan Mustafa and ECC contributors; this skill is licensed Apache License 2.0 in its front matter, and the repository is under the MIT License). Modified for Sklubot (2026-11-22): condensed for small shops instead of multi-site retailers, worked through in a spreadsheet or a file with the owner's real figures, translated into French.
+> Adapted from ECC "inventory-demand-planning" (© 2026 Affaan Mustafa and ECC contributors; this skill is licensed Apache License 2.0 in its front matter, and the repository is under the MIT License). Modified for Ollobu (2026-11-22): condensed for small shops instead of multi-site retailers, worked through in a spreadsheet or a file with the owner's real figures, translated into French.
 
 # Stock and reordering
 

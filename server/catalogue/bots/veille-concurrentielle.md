@@ -7,7 +7,7 @@ icon: search
 category: research
 tags: ["concurrents", "prix", "tendances"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Veille concurrentielle

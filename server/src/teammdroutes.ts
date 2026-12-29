@@ -6,7 +6,7 @@ import { commitTeamMd, exportTeamMd, previewTeamMd } from "./teammdimport.js";
 import { TEAM_MD_MAX_BYTES } from "./teammdtypes.js";
 
 /**
- * « Équipe Sklubot (.md) » (teammd.ts, teammdimport.ts, docs/FORMAT-EQUIPE.md), registered after the session check.
+ * « Équipe Ollobu (.md) » (teammd.ts, teammdimport.ts, docs/FORMAT-EQUIPE.md), registered after the session check.
  * Everything acts on the signed-in account's own bots only; errors go through routes.ts onError (TeamMdError is a
  * GrokImportError, plan limits are PlanLimitError).
  *   POST /team-md/preview   { text, filename } | { url }   reads the file; creates nothing

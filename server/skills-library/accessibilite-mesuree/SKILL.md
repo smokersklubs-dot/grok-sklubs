@@ -3,7 +3,7 @@ name: Measured accessibility
 description: Audit a page the bot published (or the owner's site) for accessibility and fix it - an automatic audit when Lighthouse or axe is available on the bot's computer, then headings and landmarks, names of buttons, fields and images, keyboard and focus, tap targets, contrast, zoom and motion - with a short report of what fails, where, and the fix.
 ---
 
-> Adapted from chrome-devtools-mcp "a11y-debugging" (© 2025-2026 Google LLC, Apache License 2.0) and agent-skills "accessibility-engineering" with its accessibility checklist (© 2025 Addy Osmani, MIT). Modified for Sklubot (2026-11-22): the DevTools server tools replaced by Sklubot's browser tools (browser_open, element_snapshot, screen_key, screen_view) and an optional command-line audit on the bot's computer; installer script removed; translated into French. Updated 2026-11-25 (L115): the tools now come with the computer image (page_audit, sklubot-axe, mmdc).
+> Adapted from chrome-devtools-mcp "a11y-debugging" (© 2025-2026 Google LLC, Apache License 2.0) and agent-skills "accessibility-engineering" with its accessibility checklist (© 2025 Addy Osmani, MIT). Modified for Ollobu (2026-11-22): the DevTools server tools replaced by Ollobu's browser tools (browser_open, element_snapshot, screen_key, screen_view) and an optional command-line audit on the bot's computer; installer script removed; translated into French. Updated 2026-11-25 (L115): the tools now come with the computer image (page_audit, sklubot-axe, mmdc).
 
 # Measured accessibility
 

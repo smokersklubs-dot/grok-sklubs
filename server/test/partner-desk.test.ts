@@ -97,13 +97,38 @@ test("the bot's tools: auto needs no card, ask shows a card, never is refused; t
   assert.equal(share.gate!({ to: "Wei", subject: "marge", text: "40 %" }, ctx), null, "never: no card, run refuses");
 });
 
+
+test("inbox read receipts are explicit, exact, scoped and subject to strict owner approval",async()=>{
+ const {bots,policies}=await import("../src/store.js");const {judge}=await import("../src/agent/loop.js");
+ const inb=partnerTools.find(t=>t.spec.name==="partner_inbox")!;const bot=bots.create(wei.id,{name:"Reader"});
+ const context={bot,user:users.byId(wei.id)!} as any;
+ const make=(fromUser:string,toUser:string|null,text:string)=>send({workspaceId:ws.id,fromUser,toUser,subject:"commandes",text,approved:true}).id;
+ const selected=make(lea.id,wei.id,"Selected"),untouched=make(lea.id,wei.id,"Unselected"),broadcast=make(lea.id,null,"Broadcast"),foreign=make(wei.id,lea.id,"Not addressed to this owner");
+ const read=(id:string)=>q.get<{read_at:number|null}>("SELECT read_at FROM share_items WHERE id=?",id)!.read_at;
+ const opened=await inb.run({},context);assert.match(String(opened.content),new RegExp(selected));assert.equal(read(selected),null);assert.equal(read(untouched),null);assert.equal(inb.outside,true);
+ assert.equal(inb.gate!({}, {botId:bot.id,tainted:true}),null,"reading only never sends a receipt");
+ for(const args of [{mark_read:true},{mark_read:true,item_ids:[selected,foreign]},{mark_read:true,item_ids:[broadcast]}]){const rejectedCard=inb.gate!(args,{botId:bot.id,tainted:true});assert.ok(rejectedCard?.strict&&rejectedCard.once,"invalid IDs never bypass the gate");assert.equal((await inb.run(args,context)).isError,true);assert.equal(read(selected),null);}
+ const args={mark_read:true,item_ids:[selected]};assert.equal((await inb.run(args,{...context,user:users.byId(lea.id)!})).isError,true,"wrong caller cannot send receipts through another owner’s bot");const card=inb.gate!(args,{botId:bot.id,tainted:true});assert.ok(card?.strict&&card.once);
+ policies.set(wei.id,"partner_inbox","always_allow");
+ try {const verdict=judge({bot,user:users.byId(wei.id)!,builtin:new Map([["partner_inbox",inb]]),remote:new Map(),tainted:true} as any,{type:"tool_use",id:"receipt",name:"partner_inbox",input:args});assert.equal(verdict.kind,"ask");if(verdict.kind==="ask"){assert.equal(verdict.fixed,true);assert.equal(verdict.once,true);}}
+ finally{policies.remove(wei.id,"partner_inbox");}
+ assert.equal(read(selected),null,"approval card itself has no sender-visible effect");
+ const later=make(lea.id,wei.id,"New after approval");
+ const delivered=await inb.run(args,context);assert.ok(!delivered.isError, String(delivered.content));assert.ok(read(selected));assert.equal(read(untouched),null);assert.equal(read(later),null);assert.equal(read(broadcast),null);assert.equal(read(foreign),null);
+ const senderDesk=(await call("GET",`/workspaces/${ws.id}/desk`,lea)).json.items;
+ assert.equal(senderDesk.find((item:any)=>item.id===selected).read,true);assert.equal(senderDesk.find((item:any)=>item.id===untouched).read,false);
+});
+
 test("read receipts require an explicit one-time approval and rules count as outside input", async () => {
   const ib = partnerTools.find((t) => t.spec.name === "partner_inbox")!;
   const rules = partnerTools.find((t) => t.spec.name === "partner_rules")!;
   assert.equal(rules.outside, true);
   assert.equal(rules.parallel, true);
   assert.ok(!ib.parallel);
-  const bot = (await call("POST", "/bots", wei, { name: "Reader" })).json.bot;
+  const created = (await call("POST", "/bots", wei, { name: "Reader" })).json.bot;
+  const { bots } = await import("../src/store.js");
+  const bot = bots.byId(created.id)!;
+  assert.equal(bot.userId, wei.id);
   const ctx = { botId: bot.id, tainted: true };
   for (const input of [{}, { mark_read: false }, { mark_read: "true" }]) assert.equal(ib.gate!(input, ctx), null);
   const yes = ib.gate!({ mark_read: true }, ctx);
@@ -113,7 +138,8 @@ test("read receipts require an explicit one-time approval and rules count as out
   const receipt = () => q.get<{read_at: number | null}>("SELECT read_at FROM share_items WHERE id = ?", delivery.id)!.read_at;
   await ib.run({}, reader);
   assert.equal(receipt(), null);
-  await ib.run({ mark_read: true }, reader);
+  const result = await ib.run({ mark_read: true, item_ids: [delivery.id] }, reader);
+  assert.ok(!result.isError);
   assert.ok(receipt());
 });
 

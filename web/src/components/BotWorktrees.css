@@ -1,0 +1,9 @@
+.wt-review-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-block:10px; }
+.wt-review { min-inline-size:0; }
+.wt-review-commits { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px 12px; font-size:12px; }
+.wt-review-commits dd { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.wt-review-code { overflow:auto; max-inline-size:100%; max-block-size:320px; white-space:pre; }
+.wt-review-code:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.wt-review-untracked { border-block-start:1px solid var(--border); margin-block-start:12px; padding-block-start:8px; }
+.wt-review-untracked ul { max-block-size:180px; overflow:auto; padding-inline-start:20px; }
+.wt-review-untracked code { white-space:pre-wrap; overflow-wrap:anywhere; }

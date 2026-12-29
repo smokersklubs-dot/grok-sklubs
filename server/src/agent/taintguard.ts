@@ -37,6 +37,8 @@ import { outgoing } from "./shellsend.js";
 export const CARRIES_FURTHER: Record<string, string> = {
   page_publish: "publish a page", routine_create: "set up a routine", routine_update: "change a routine", skill_save: "save a skill",
   memory_save: "save a memory", bot_message: "message another bot", helper_start: "start a helper", task_start: "start a background task", helper_message: "message a helper", room_post: "post in a group chat", group_note_save: "save a note for a group", doc_live_edit: "write in a shared document",
+  // Local drafts and quote attachments can carry external text into later work. Editing a Social draft also revokes prior approval.
+  social_draft_create: "write a social draft", social_draft_revise: "revise a social draft", social_schedule_propose: "change a social publication time", client_quote_pdf: "create a client quote PDF",
 };
 /**
  * Their own card (gate) asks in the turn that read something: a page others can open (onlinewrites.ts), the bot's own
@@ -51,9 +53,12 @@ function ask(turn: Turn, key: string, title: string, reason: string, more: Parti
   if (p === "blocked") return { kind: "block" };
   return p === "always_allow" && !more.once ? null : { kind: "ask", policyKey: key, title, reason, source: tr(turn.user.locale, "Outside content"), ...more };
 }
+// These owner-visible creative records can carry untrusted material into publication or a client-facing file.
+// A model reviewer and a broad "Always" policy cannot settle the scope of a new draft after outside content.
+const EXACT_DRAFT_CARD = new Set(["social_draft_create","social_draft_revise","social_schedule_propose","client_quote_pdf"]);
 const carryAsk = (turn: Turn, name: string) => {
   const loc = turn.user.locale, action = tr(loc, CARRIES_FURTHER[name]);
-  return ask(turn, name, tr(loc, "{bot} has read outside content (a page, a search, an app). Allow it to {action}?", { bot: turn.bot.name, action }), action);
+  return ask(turn, name, tr(loc, "{bot} has read outside content (a page, a search, an app). Allow it to {action}?", { bot: turn.bot.name, action }), action, EXACT_DRAFT_CARD.has(name)?{fixed:true,once:true}:{});
 };
 /** A note about a site the bot neither opened nor was told about: every bot reads it on its next visit there. */
 function siteNoteAsk(turn: Turn, call: ToolUseBlock, hosts = turn.hosts): Verdict | null {

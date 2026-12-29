@@ -1,5 +1,5 @@
 /**
- * L50 — « Un seul serveur » on a data folder. Two Sklubot servers started by mistake on the same DATA_DIR would both
+ * L50 — « Un seul serveur » on a data folder. Two Ollobu servers started by mistake on the same DATA_DIR would both
  * run the bots' queues, the routines and the backups against one database: double turns, double mails, a damaged
  * workspace. The first server takes a lock file, `<DATA_DIR>/server.lock`; a second one refuses to start with a clear
  * French message (and the English one under it, for logs).
@@ -36,10 +36,10 @@ export class DataLockError extends Error {
   constructor(readonly holder: LockInfo, readonly dir: string) {
     const when = new Date(holder.startedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
     super(
-      `Un autre serveur Sklubot utilise déjà ce dossier de données (${dir}) : processus ${holder.pid} sur « ${holder.host} », lancé le ${when}.\n` +
+      `Un autre serveur Ollobu utilise déjà ce dossier de données (${dir}) : processus ${holder.pid} sur « ${holder.host} », lancé le ${when}.\n` +
       `Arrête ce serveur avant d'en lancer un deuxième, ou choisis un autre dossier avec DATA_DIR.\n` +
       `S'il s'est arrêté brutalement, relance dans une minute : le verrou sera repris tout seul.\n` +
-      `(Another Sklubot server already uses this data folder: process ${holder.pid} on "${holder.host}". Stop it first, or set another DATA_DIR.)`,
+      `(Another Ollobu server already uses this data folder: process ${holder.pid} on "${holder.host}". Stop it first, or set another DATA_DIR.)`,
     );
   }
 }

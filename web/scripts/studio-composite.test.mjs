@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 import { studioCanvasSource } from "../../server/src/studiocanvassource.ts";
 
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
 
 test("visual clips: preview and offline export agree, controls persist on phone and desktop", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000
 }, async t => {
   const { createServer } = await import("vite");
   const server = await createServer({ root: fileURLToPath(new URL("../", import.meta.url)), logLevel: "error", server: { port: 0, strictPort: false } });

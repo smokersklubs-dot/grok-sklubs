@@ -104,7 +104,7 @@ async function allowAll(bot: Bot) {
 const history = (botId: string) => q.all<{ content: string }>("SELECT content FROM history WHERE bot_id = ?", botId).map((r) => r.content).join("\n");
 
 test("setup: an account", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
 });
 

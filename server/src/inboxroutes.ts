@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { q } from "./db.js";
+import { decisionCardCurrent } from "./decisioncards.js";
 import type { Card } from "./shared.js";
 import { bots, type UserRecord } from "./store.js";
 
@@ -20,6 +21,7 @@ export const INBOX_MAX = 200;
  */
 export function inboxKind(card: Card): InboxItem["kind"] | null {
   if (card.type === "task") return card.state !== "waiting" ? null : card.approval ? "approval" : card.question ? "question" : null;
+  if (card.type === "goal") return card.status === "proposed" ? "other" : null;
   if (!("status" in card) || card.status !== "pending") return null;
   return card.type === "approval" ? "approval" : card.type === "question" ? "question" : "other";
 }
@@ -29,13 +31,13 @@ export function inboxOf(userId: string): InboxItem[] {
   const out: InboxItem[] = [];
   for (const b of bots.list(userId)) {
     // A pending card, or a background task's card that waits on an approval or a question (its own `state`, no `status`).
-    const found = q.all<{ seq: number; thread: number; body: string; created_at: number }>("SELECT seq, thread, body, created_at FROM rows WHERE bot_id = ? AND generation = ? AND kind = 'card' AND (body LIKE '%\"status\":\"pending\"%' OR body LIKE '%\"state\":\"waiting\"%') ORDER BY seq DESC LIMIT 50", b.id, b.generation);
+    const found = q.all<{ seq: number; thread: number; body: string; created_at: number }>("SELECT seq, thread, body, created_at FROM rows WHERE bot_id = ? AND generation = ? AND kind = 'card' AND (json_extract(body, '$.card.status') IN ('pending','proposed') OR json_extract(body, '$.card.state') = 'waiting') ORDER BY seq DESC LIMIT 50", b.id, b.generation);
     for (const r of found) {
       let card: Card | undefined;
       try { card = (JSON.parse(r.body) as { card?: Card }).card; } catch { continue; }
       if (!card) continue;
       const kind = inboxKind(card);
-      if (kind) out.push({ botId: b.id, botName: b.name, seq: r.seq, thread: r.thread ?? 0, createdAt: r.created_at, card, kind });
+      if (kind && decisionCardCurrent(b, r.seq, card)) out.push({ botId: b.id, botName: b.name, seq: r.seq, thread: r.thread ?? 0, createdAt: r.created_at, card, kind });
     }
   }
   return out.sort((a, b) => b.createdAt - a.createdAt).slice(0, INBOX_MAX);

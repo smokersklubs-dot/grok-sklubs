@@ -56,7 +56,7 @@ export function StudioExportDialog({ bot, story, editable, saving, canNarrate, n
           <div className="studio-export-chips">
             {[undefined, ...studioPlatforms].map(id => <button type="button" key={id ?? "free"} aria-pressed={story.platform === id}
               disabled={!editable || saving && story.platform !== id} onClick={() => pick(id)}>
-              {id === "portrait" ? tr("studio.format.vertical").replace("9:16", "4:5") : id ? tr(`studio.platform.${id}`) : tr("studio.exportDialog.file")}</button>)}
+              {id === "portrait" ? tr("studio.home.portrait") + " (4:5)" : id ? tr(`studio.platform.${id}`) : tr("studio.exportDialog.file")}</button>)}
           </div>
         </fieldset>
         <dl className="studio-export-facts">

@@ -41,7 +41,7 @@ test('ART-08: titles are one clean line; file names carry no path or dot', () =>
 });
 
 test('ART-08: Windows shortcut on the desktop, with its own taskbar identity and the app link only', () => {
-  const plan = apps.shortcutPlan({ platform: 'win32', token: TOKEN, title: 'Devis packaging', exe: 'C:\\Program Files\\Sklubot\\Sklubot.exe', desktopDir: 'C:\\Users\\a\\Desktop', appsDir: '', icon: 'C:\\icon.png' });
+  const plan = apps.shortcutPlan({ platform: 'win32', token: TOKEN, title: 'Devis packaging', exe: 'C:\\Program Files\\Ollobu\\Sklubot.exe', desktopDir: 'C:\\Users\\a\\Desktop', appsDir: '', icon: 'C:\\icon.png' });
   assert.equal(plan.kind, 'lnk');
   if (plan.kind !== 'lnk') return;
   assert.equal(plan.path, path.join('C:\\Users\\a\\Desktop', 'Devis packaging.lnk'));
@@ -62,7 +62,7 @@ test('ART-08: Linux .desktop entry is quoted, one line per key, and cannot run a
   assert.equal(lines.find((l) => l.startsWith('Exec=')), `Exec="/opt/Sklubot/sklubot \\"\\$(x)\\\`y\\\`%%u\\\\" sklubot://app/${TOKEN}`);
 });
 
-test('ART-08: macOS writes no shortcut (the app is opened from the Sklubot menu)', () => {
+test('ART-08: macOS writes no shortcut (the app is opened from the Ollobu menu)', () => {
   assert.deepEqual(apps.shortcutPlan({ platform: 'darwin', token: TOKEN, title: 'x', exe: 'x', desktopDir: '', appsDir: '', icon: '' }), { kind: 'none' });
   assert.throws(() => apps.shortcutPlan({ platform: 'linux', token: 'bad/token', title: 'x', exe: 'x', desktopDir: '', appsDir: '/a', icon: '' }));
 });

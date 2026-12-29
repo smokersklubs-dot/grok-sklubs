@@ -17,7 +17,7 @@ import { configureTwilioNumber, e164, findTwilioNumber, publicHttps, sendTwilioS
  * goes through Twilio's API on the server — never the phone's own SMS or call permissions.
  *
  *  - Connect (Bot settings → Channels → « SMS et appels (Twilio) »): the account must own the number (checked with Twilio,
- *    which also proves the key works); when this server has a public https address, Sklubot points the number's
+ *    which also proves the key works); when this server has a public https address, Ollobu points the number's
  *    webhooks at it, otherwise the screen shows the three addresses to paste in the Twilio console. A number serves one bot.
  *  - Someone texts the bot's number: like Telegram or Signal (channelrelay.ts), an unknown sender gets an access code and
  *    nothing reaches the bot until the owner approves them; then their texts reach the bot as an outside person's, in a

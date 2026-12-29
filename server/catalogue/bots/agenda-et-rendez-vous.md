@@ -7,7 +7,7 @@ icon: calendar
 category: personal
 tags: ["agenda", "rendez-vous", "rappels"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Agenda et rendez-vous

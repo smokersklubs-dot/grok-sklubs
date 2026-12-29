@@ -106,10 +106,15 @@ export function setCreditAlert(userId: string, raw: unknown): CreditAlertView {
   return creditAlertView(userId);
 }
 
+/** The stable identity of this alert in the chat (shared.ts `alert`, clientshared/alerts.ts). */
+export const CREDIT_ALERT = "openrouter-credit";
+
 /**
- * One look at an account's OpenRouter credit. Below the threshold: one notice on the owner's main bot (at most once a day),
- * with the link to top up. Returns what is left (null: OpenRouter does not tell, e.g. a key with no limit and no
- * management key) and whether the owner was told now.
+ * One look at an account's OpenRouter credit. Below the threshold: ONE notice on the owner's main bot, updated in
+ * place when the amount changes (alertes épurées, 28/12/2026 — never the same banner twice in the thread); back
+ * above the threshold, that same line turns into its resolved form, and the alert only reappears if it drops again
+ * after that. A brand-new occurrence is still at most once a day. Returns what is left (null: OpenRouter does not
+ * tell, e.g. a key with no limit and no management key) and whether a new alert line was posted now.
  */
 export async function checkOpenRouterCredit(userId: string, t = now()): Promise<{ leftUsd: number | null; alerted: boolean }> {
   const row = ownKeyRow(userId);
@@ -123,12 +128,28 @@ export async function checkOpenRouterCredit(userId: string, t = now()): Promise<
   } catch { /* OpenRouter not reachable: try again next time */ }
   q.run(`INSERT INTO openrouter_credit_alerts (user_id, threshold_usd, last_left, checked_at) VALUES (?, ?, ?, ?)
     ON CONFLICT (user_id) DO UPDATE SET last_left = excluded.last_left, checked_at = excluded.checked_at`, userId, view.thresholdUsd, left, t);
-  if (left === null || view.thresholdUsd <= 0 || left >= view.thresholdUsd) return { leftUsd: left, alerted: false };
-  if (view.alertedAt && t - view.alertedAt < ALERT_EVERY_MS) return { leftUsd: left, alerted: false };
+  if (left === null || view.thresholdUsd <= 0) return { leftUsd: left, alerted: false };
   const main = bots.primary(userId);
   if (!main) return { leftUsd: left, alerted: false };
   const loc = users.localeOf(userId);
-  rows.append(main, { kind: "notice", tone: "warn", text: tr(loc, "Your OpenRouter credit is low: {left} $ left (alert below {threshold} $). Top up on {url} so your bots do not stop.", { left: left.toFixed(2), threshold: String(view.thresholdUsd), url: OPENROUTER_PRESET.creditsUrl }), action: { kind: "settings", section: "models" } });
+  const existing = [...rows.list(main.id, main.generation, 500)].reverse()
+    .find((r) => r.body.kind === "notice" && r.body.alert === CREDIT_ALERT);
+  if (left >= view.thresholdUsd) {
+    // Resolved: the same line says so, discreetly; the daily clock resets so a later drop alerts again.
+    if (existing && existing.body.kind === "notice" && !existing.body.resolved) {
+      rows.rewrite(main, existing.generation, existing.seq, { kind: "notice", tone: "info", alert: CREDIT_ALERT, resolved: true, text: tr(loc, "Your OpenRouter credit is back above the alert level: {left} $ left.", { left: left.toFixed(2) }) });
+      q.run("UPDATE openrouter_credit_alerts SET alerted_at = NULL WHERE user_id = ?", userId);
+    }
+    return { leftUsd: left, alerted: false };
+  }
+  const text = tr(loc, "Your OpenRouter credit is low: {left} $ left (alert below {threshold} $). Top up on {url} so your bots do not stop.", { left: left.toFixed(2), threshold: String(view.thresholdUsd), url: OPENROUTER_PRESET.creditsUrl });
+  if (existing && existing.body.kind === "notice" && !existing.body.resolved) {
+    // Still low: update the one line in place when the amount moved, never a second banner.
+    if (existing.body.text !== text) rows.rewrite(main, existing.generation, existing.seq, { kind: "notice", tone: "warn", alert: CREDIT_ALERT, text, action: { kind: "settings", section: "models" } });
+    return { leftUsd: left, alerted: false };
+  }
+  if (view.alertedAt && t - view.alertedAt < ALERT_EVERY_MS) return { leftUsd: left, alerted: false };
+  rows.append(main, { kind: "notice", tone: "warn", alert: CREDIT_ALERT, text, action: { kind: "settings", section: "models" } });
   q.run("UPDATE openrouter_credit_alerts SET alerted_at = ? WHERE user_id = ?", t, userId);
   audit(userId, "system", `OpenRouter: credit low (${left.toFixed(2)} $)`);
   return { leftUsd: left, alerted: true };

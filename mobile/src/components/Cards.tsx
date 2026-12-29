@@ -469,6 +469,7 @@ function ApiConnector({ card, bot, seq }: { card: Of<"apiconnector">; bot: Bot; 
         ))}
       </View>
       <View style={styles.note}><Icon name="key" size={14} color={c.text3} /><Text style={{ color: c.text3, fontSize: 13, flex: 1 }}>{t("apiCard.secret", { secret: card.secret, host: card.host })}</Text></View>
+      {card.preset === "wordpress-read" && <View style={styles.note}><Text style={{ color: c.text3, fontSize: 13, flex: 1 }}>{t("apiCard.preset.wordpress-read")}</Text></View>}
       {card.status === "pending" ? (
         <>
           {!card.secretSaved ? <View style={{ flexDirection: "row" }}><SecretInput value={token} onChangeText={setToken} placeholder={t("apiCard.token")} label={t("apiCard.token")} /></View> : null}

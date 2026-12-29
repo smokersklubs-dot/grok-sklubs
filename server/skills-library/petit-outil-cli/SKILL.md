@@ -5,7 +5,7 @@ description: When a repeated task deserves a small tool on the bot's computer (r
 
 # Write a small command-line tool
 
-Original Sklubot skill. For a task the owner asks again and again, a small tool is safer than retyping commands.
+Original Ollobu skill. For a task the owner asks again and again, a small tool is safer than retyping commands.
 
 ## The shape
 

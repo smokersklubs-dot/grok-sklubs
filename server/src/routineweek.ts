@@ -22,7 +22,7 @@ export const MAX_SLOTS = 3000;
 const PER_ROUTINE = 700;
 const DAY = 86_400_000;
 
-export interface WeekSlot { routineId: string; botId: string; name: string; at: number; night: boolean }
+export interface WeekSlot { routineId: string; botId: string; name: string; at: number; night: boolean; /** the routine's own timezone: the week shows its time there, not the browser's (hard test 3: 9 h Paris read 08:00) */ timezone: string }
 export interface WeekEvent { routineId: string; botId: string; name: string; trigger: string; describe: string }
 export interface RoutineWeek { from: number; end: number; slots: WeekSlot[]; events: WeekEvent[]; cut: boolean }
 
@@ -39,7 +39,7 @@ export function routineWeek(user: Pick<UserRecord, "id" | "locale">, from: numbe
       if (!r.enabled) continue;
       if (r.trigger === "cron" || r.trigger === "once") {
         const night = heldAtNight(bot.id, r.id);
-        for (const at of runTimes(r, from - 1, end, PER_ROUTINE)) if (at >= from && at < end) slots.push({ routineId: r.id, botId: bot.id, name: r.name, at, night });
+        for (const at of runTimes(r, from - 1, end, PER_ROUTINE)) if (at >= from && at < end) slots.push({ routineId: r.id, botId: bot.id, name: r.name, at, night, timezone: r.timezone });
       } else events.push({ routineId: r.id, botId: bot.id, name: r.name, trigger: r.trigger, describe: describeRoutine(r, user.locale) });
     }
   }

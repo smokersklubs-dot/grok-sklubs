@@ -1,3 +1,4 @@
+import { activeDesignId, designIdFromAddress, designSearch, isDesignAddress } from "../src/lib/designRoute.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ const routeSource=stripTypeScriptTypes(readFileSync(new URL("../src/lib/useRoute
 
 function fixture(initial,path="/"){
  const listeners=new Set(),workListeners=new Set(),events={},queued=[];
- let search=initial,pathname=path;const loc={get search(){return search},get pathname(){return pathname},hash:""};
+ let search=initial,pathname=path;const loc={get href(){return "https://fixture.test"+pathname+search},get search(){return search},get pathname(){return pathname},hash:""};
  const history=[],write=(kind,url)=>{const u=new URL(url,"https://fixture.test");search=u.search;pathname=u.pathname;history.push([kind,pathname+search]);};
  const window={location:loc,history:{pushState:(_s,_t,u)=>write("push",u),replaceState:(_s,_t,u)=>write("replace",u)},addEventListener:(k,fn)=>events[k]=fn,removeEventListener:(k)=>delete events[k]};
  let state={view:"home",selectedId:null,user:{id:"a"},bots:{},sentinel:false,setView(view){set({view});},selectBot(id){set({selectedId:id,view:"chat"});}};
@@ -24,8 +25,8 @@ function fixture(initial,path="/"){
  const pathIntent=parseWorkPath(path);
  const openWorkPath=w=>{if(w.kind==="creation"){setWork({...NOTHING_OPEN,creation:w.creationId,version:w.versionId});set({view:"docs"});}else if(w.kind==="mission"){setWork({...NOTHING_OPEN,mission:w.missionId});set({view:"tasks"});}};
  let cleanup;
- const module=new Function("useEffect","useStore","useWorkRoute","INITIAL_WORK_PATH","openWorkPath","NOTHING_OPEN","searchFor","viewFromSearch","workFromSearch","historicalForNative","nativeForHistorical","nativeViewFromAddress","nativeSearchFor","routeWriteQueue","window","queueMicrotask",routeSource+"\nreturn {useRouteSync}")(
- fn=>cleanup=fn(),store,workStore,pathIntent,openWorkPath,NOTHING_OPEN,searchFor,viewFromSearch,workFromSearch,historicalForNative,nativeForHistorical,nativeViewFromAddress,nativeSearchFor,(write)=>routeWriteQueue(write,fn=>queued.push(fn)),window,fn=>queued.push(fn));
+ const module=new Function("useEffect","useStore","useWorkRoute","INITIAL_WORK_PATH","openWorkPath","NOTHING_OPEN","searchFor","viewFromSearch","workFromSearch","historicalForNative","nativeForHistorical","nativeViewFromAddress","nativeSearchFor","routeWriteQueue","activeDesignId","designIdFromAddress","designSearch","isDesignAddress","window","queueMicrotask",routeSource+"\nreturn {useRouteSync}")(
+ fn=>cleanup=fn(),store,workStore,pathIntent,openWorkPath,NOTHING_OPEN,searchFor,viewFromSearch,workFromSearch,historicalForNative,nativeForHistorical,nativeViewFromAddress,nativeSearchFor,(write)=>routeWriteQueue(write,fn=>queued.push(fn)),activeDesignId,designIdFromAddress,designSearch,isDesignAddress,window,fn=>queued.push(fn));
  module.useRouteSync();
  return {history,loc,set,setWork,get state(){return state},get work(){return work},flush(){while(queued.length)queued.shift()()},pop(url){const u=new URL(url,"https://fixture.test");search=u.search;pathname=u.pathname;events.popstate?.();},dispose(){cleanup?.();}};
 }
@@ -56,4 +57,12 @@ test("unknown and inherited aliases are not routes",()=>{for(const key of ["__pr
 test("legacy list-only links still open the native lists and canonical addresses",()=>{const f=fixture("?view=tasks");assert.equal(f.state.view,"tasks");assert.deepEqual(params(f),{view:"missions"});const g=fixture("?view=docs");assert.equal(g.state.view,"docs");assert.deepEqual(params(g),{view:"creations"});});
 test("keeping one pending route write does not replay a disposed shell",()=>{
  const f=fixture("?view=missions&mission=old");f.history.length=0;f.setWork({...NOTHING_OPEN,mission:"later"});f.dispose();f.flush();assert.deepEqual(f.history,[]);
+});
+
+test("a legacy studio deep link preserves only the validated design and unrelated settings",()=>{
+ const f=fixture("?studio=design&design=dsg_saved&mission=stale&dev=gallery");
+ assert.equal(f.state.view,"design");
+ assert.deepEqual(params(f),{view:"design",design:"dsg_saved",dev:"gallery"});
+ const invalid=fixture("?view=design&design=../admin&dev=gallery");
+ assert.deepEqual(params(invalid),{view:"design",dev:"gallery"});
 });

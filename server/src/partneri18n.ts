@@ -22,4 +22,5 @@ export const PARTNER_FR: Record<string, string> = {
   "This workspace already has as many sharing rules as it can keep.": "Cet espace a déjà autant de règles de partage qu'il peut en garder.",
   "Checking a quote": "Vérifie un devis",
   "Converting a time": "Convertit une heure",
+  "Making a client quote": "Prépare un devis client",
 };

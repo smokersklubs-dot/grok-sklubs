@@ -465,3 +465,67 @@ test("one request exports six playable MP4 files and retry reuses every result",
   assert.deepEqual(retry.json.jobs.map((j: any) => j.id), first.json.jobs.map((j: any) => j.id));
   assert.ok(retry.json.jobs.every((j: any) => j.state === "ready"));
 });
+
+test("portrait 4:5: actual 720p source clip, editable animated word captions, audio and reopened project survive real MP4 export", { skip: linuxOnly || mustRun("tools", renderMissing), timeout: 600_000 }, async () => {
+  // Synthetic media only: a dark 720p landscape with an original signal, never customer data or music.
+  const source = join(work, "portrait-rush.webm");
+  run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x203040:s=1280x720:r=30:d=2",
+    "-f", "lavfi", "-i", "sine=frequency=550:duration=2:sample_rate=48000", "-map", "0:v", "-map", "1:a",
+    "-c:v", "libvpx-vp9", "-deadline", "realtime", "-threads", "2", "-c:a", "libopus", "-t", "2", source]);
+  const inputVideo = probe(source).streams.find((s: any) => s.codec_type === "video");
+  assert.deepEqual([inputVideo.width, inputVideo.height], [1280, 720]);
+  const file = storeBytes(bot.id, "uploads", "portrait-rush.webm", readFileSync(source));
+  const projectKey = "0e2e0e2e-0000-4000-8000-000000000003";
+  const projectName = "artifact-video-" + projectKey;
+  // Timing is explicitly authored for this synthetic clip: this is not a recognition result.
+  const words = [{ start: 0.4, end: 0.9, text: "BONJOUR" }, { start: 1.1, end: 1.6, text: "OLLObu" }];
+  const draft = { title: "Test portrait animé", aspect: "portrait", platform: "portrait", audio: "", offset: 0, muted: false,
+    scenes: [{ text: "", media: file.path, seconds: 2, style: "draw" }],
+    clips: [{ id: "rush-audio", kind: "audio", name: "Original signal", path: file.path, start: 0, inPoint: 0, outPoint: 2, volume: 1 }],
+    words, wordStyle: { look: "highlight", perLine: 1, place: "middle", ink: "#ffffff", accent: "#ff00ff" },
+    captions: words.map(w => ({ ...w })) };
+  const path = "artifacts/" + projectName + ".html";
+  const saved = await call("POST", `/bots/${bot.id}/video-studio`, { key: projectKey, story: draft });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  const reopened = await call("POST", `/bots/${bot.id}/video-studio`, { key: projectKey });
+  assert.equal(reopened.status, 200);
+  assert.deepEqual(reopened.json, saved.json, "reopen the same project and saved revision");
+  const persisted = JSON.parse(pageFiles.get(bot.id, path, "studio.json")!);
+  assert.equal(persisted.aspect, "portrait");
+  assert.deepEqual(persisted.words, words);
+  assert.equal(persisted.wordStyle.look, "highlight");
+  const exported = await call("POST", `/bots/${bot.id}/studio-mp4`, { name: projectName, version: saved.json.version, narration: false });
+  assert.equal(exported.status, 202, JSON.stringify(exported.json));
+  const jobId = exported.json.id;
+  let job: any;
+  for (const end = Date.now() + 180_000; Date.now() < end;) {
+    job = (await call("GET", `/bots/${bot.id}/studio-mp4/${jobId}`)).json;
+    if (job.state !== "queued" && job.state !== "working") break;
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+  assert.equal(job.state, "ready", job.error ?? job.state);
+  assert.ok(attachmentAt(bot.id, job.file.path));
+  const output = join(work, "portrait-animated.mp4");
+  writeFileSync(output, readLibraryFile(bot.id, job.file.path));
+  const info = probe(output), video = info.streams.find((s: any) => s.codec_type === "video"), audio = info.streams.find((s: any) => s.codec_type === "audio");
+  assert.deepEqual([video.codec_name, video.width, video.height, video.r_frame_rate, Number(video.nb_frames)], ["h264", 1080, 1350, "30/1", 60]);
+  assert.deepEqual([audio.codec_name, audio.sample_rate, audio.channels], ["aac", "48000", 2]);
+  assert.ok(Math.abs(Number(info.format.duration) - 2) < 0.15);
+  assert.ok(Number.isFinite(Number(loudness(output).input_i)), "the original audio signal survives");
+  run("ffmpeg", ["-v", "error", "-xerror", "-i", output, "-f", "null", "-"]);
+  // The accent is impossible in the solid source. Verify actual decoded frame pixels: absent before the first
+  // caption, visible and different for each of the two authored words, rather than a static picture or empty render.
+  const frame = (t: string) => run("ffmpeg", ["-v", "error", "-ss", t, "-i", output, "-frames:v", "1",
+    "-vf", "crop=1080:360:0:495", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]).stdout;
+  const magenta = (rgb: Buffer) => {
+    let count = 0;
+    for (let i = 0; i < rgb.length; i += 3) if (rgb[i] > 140 && rgb[i + 1] < 105 && rgb[i + 2] > 140) count++;
+    return count;
+  };
+  const before = frame("0.1"), first = frame("0.6"), second = frame("1.3");
+  assert.equal(magenta(before), 0);
+  assert.ok(magenta(first) > 500 && magenta(second) > 500, "animated caption ink is present in the decoded export");
+  assert.notDeepEqual(first, second, "two words make different caption frames");
+  assert.deepEqual(JSON.parse(pageFiles.get(bot.id, path, "studio.json")!).words, words, "export cannot alter the saved project");
+  console.log(`[e2e] portrait animated proof ${output}: ${video.width}x${video.height}, ${video.nb_frames} frames, ${audio.channels} channels, ${info.format.duration} s, ${info.format.size} bytes, accent pixels ${magenta(before)}/${magenta(first)}/${magenta(second)}`);
+});

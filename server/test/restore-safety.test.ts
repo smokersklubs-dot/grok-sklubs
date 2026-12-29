@@ -19,7 +19,7 @@ const docker = (...args: string[]) => spawnSync("docker", args, { encoding: "utf
 const IMG = process.env.SKLUBOT_TEST_APP_IMAGE || "sklubot-server";
 const hasDocker = docker("info").status === 0;
 const hasImage = hasDocker && docker("image", "inspect", IMG).status === 0;
-const skip = !hasDocker ? "Docker is not available" : !hasImage ? `no Sklubot server image (${IMG})` : false;
+const skip = !hasDocker ? "Docker is not available" : !hasImage ? `no Ollobu server image (${IMG})` : false;
 
 const id = `t${Date.now().toString(36)}${process.pid}`;
 const VOL = `sklubot_test_rdata_${id}`;

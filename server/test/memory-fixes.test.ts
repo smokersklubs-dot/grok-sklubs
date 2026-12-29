@@ -87,7 +87,7 @@ const RECALLED = /Recalled for the user's new message/;
 let userId = "";
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "memfix@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "memfix@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("memfix@example.com")!.id;
 });
 
@@ -297,7 +297,7 @@ test("notes: the owner edits the text (kept in the history); « Oublier » then 
   assert.ok(!(await call("GET", `/bots/${b.id}/bundle`)).json.memories.some((x: any) => x.id === m.id));
   // Another account can neither restore it nor read its history.
   const other = { cookie: "" };
-  await call("POST", "/auth/signup", { email: "memfix-other@example.com", password: "password-2", locale: "fr" }, other);
+  await call("POST", "/auth/signup", { email: "memfix-other@example.com", password: "password-234", locale: "fr" }, other);
   assert.equal((await call("POST", `/memories/${m.id}/restore`, {}, other)).status, 404);
   assert.equal((await call("GET", `/memories/${m.id}/history`, undefined, other)).status, 404);
 

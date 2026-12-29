@@ -1,5 +1,5 @@
 /**
- * Settings → Security: « Connecter mon téléphone » (a QR code the Sklubot app scans: a one-time code valid 2 minutes,
+ * Settings → Security: « Connecter mon téléphone » (a QR code the Ollobu app scans: a one-time code valid 2 minutes,
  * never the password) with the phones signed in that way (sign one out), and « Code par e-mail » — a floor second factor
  * next to the two-factor app and passkeys. Server: server/src/qrsignin.ts, server/src/flooremail.ts.
  */

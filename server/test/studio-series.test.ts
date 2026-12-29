@@ -34,12 +34,12 @@ const ep: Episode = {
   ],
   music: { path, seconds: 30, bpm: 120 },
 };
-test("all ten directions and five platforms survive native story validation", () => {
+test("all ten directions and six platforms survive native story validation", () => {
   for (const direction of Object.keys(directions) as Episode["direction"][]) {
     const { drafts } = compileSeries([
-      { ...ep, direction, platforms: ["youtube", "square", "tiktok", "shorts", "reels"] },
+      { ...ep, direction, platforms: ["youtube", "square", "tiktok", "shorts", "reels", "portrait"] },
     ]);
-    assert.equal(drafts.length, 5);
+    assert.equal(drafts.length, 6);
     for (const d of drafts) assert.ok(storyFor(bot.id, d.story), direction);
   }
 });

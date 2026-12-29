@@ -1,5 +1,5 @@
 /**
- * L162: a bot's Slack, Discord, Matrix, Signal and IMAP connections. The tokens and the mailbox password the owner types in the Sklubot
+ * L162: a bot's Slack, Discord, Matrix, Signal and IMAP connections. The tokens and the mailbox password the owner types in the Ollobu
  * form are sealed with the data key (auth.ts seal → datakey.ts; the column ends in _enc, so data key rotation finds it)
  * and never written to a log, an audit line or an answer of the API. What is not secret (team name, bot user, the
  * owner's id on the service, the link code, the IMAP cursor) is plain JSON.

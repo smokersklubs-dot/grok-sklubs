@@ -2,7 +2,7 @@
 'use strict';
 /**
  * The Relais rules for the 1.10 window and clipboard operations (capabilities/windows-extra.js does the OS part).
- * Sklubot's own code. Whatever the server asks:
+ * Ollobu's own code. Whatever the server asks:
  *  - a window named by its id must be one window.list reports right now; its title then goes through the same rules
  *    as a title (refused apps, the owner's keep-out list) before it is brought forward or moved;
  *  - closing an app is asked here ("close"), unless the bot opened that app itself in this session; refused apps and

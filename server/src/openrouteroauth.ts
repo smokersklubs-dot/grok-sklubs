@@ -20,7 +20,7 @@ import { textDir } from "./clientshared/locales.js";
  *   1. POST /openrouter/oauth/start (session): a random code_verifier, sealed and kept here with a random `state`, bound
  *      to the caller's session, for 10 minutes; the answer is the documented address
  *      https://openrouter.ai/auth?callback_url=…&code_challenge=<base64url(sha256(verifier))>&code_challenge_method=S256
- *      &state=…&key_label=Sklubot ("Never put [the verifier] in a URL").
+ *      &state=…&key_label=Ollobu ("Never put [the verifier] in a URL").
  *   2. GET /openrouter/oauth/callback?code=…&state=… (PUBLIC: OpenRouter sends the browser back here): the state must be
  *      known, unused, under 10 minutes old and opened in the same session; it is spent at once (single use). Then
  *      POST https://openrouter.ai/api/v1/auth/keys { code, code_verifier, code_challenge_method: "S256" } → { key }.
@@ -257,7 +257,7 @@ export function registerOpenRouterOAuthRoutes(api: Hono<any>) {
     url.searchParams.set("code_challenge", challengeOf(verifier));
     url.searchParams.set("code_challenge_method", "S256");
     url.searchParams.set("state", state);
-    url.searchParams.set("key_label", "Sklubot");
+    url.searchParams.set("key_label", "Ollobu");
     return c.json({ url: url.toString(), expiresIn: TTL_MS / 1000 });
   });
 

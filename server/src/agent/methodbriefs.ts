@@ -460,8 +460,8 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
   },
   "packaging-france-chine": {
     keywords: "packaging emballage boîte fournisseur chinois chine usine échantillon supplier china factory sample",
-    fr: "Écris la fiche de commande et un cahier des charges bilingue. Dans le devis, dis si la marge porte sur le coût ou sur le prix de vente ; ne devine jamais le taux de douane. Fais valider l'échantillon avant la production. Aucun devis, e-mail ou paiement ne part sans l'accord du propriétaire.",
-    en: "Write the order brief and a bilingual specification. In the quote, say whether the margin applies to the cost or to the selling price; never guess the customs rate. Get the sample approved before production. No quote, e-mail or payment leaves without the owner's approval.",
+    fr: "Prépare la commande et le cahier des charges bilingue. Précise si la marge est sur le coût ou le prix de vente ; vérifie le taux de douane. Le PDF client (client_quote_pdf) ne contient que les prix de vente, jamais coûts ni marge. Fais valider l'échantillon avant production. Aucun devis, mail ni paiement sans accord du propriétaire.",
+    en: "Write the order brief and a bilingual specification. In the quote, say whether the margin applies to the cost or to the selling price; never guess the customs rate. The client quote PDF (client_quote_pdf) carries selling prices only, never costs or margin. Get the sample approved before production. No quote, e-mail or payment leaves without the owner's approval.",
   },
   "travail-partage-a-deux": {
     keywords: "partenaire associé collaboratrice partager espace commun partner colleague share shared",

@@ -30,6 +30,12 @@ test("the server's answers are checked: a wrong shape is an error, a half-read e
   assert.equal(parseAppsView(null), null);
   const v = parseAppsView({ apps: [gmail, { id: "bad id!", kind: "tool", name: "x" }, { id: "t", kind: "nope", name: "x" }], catalog: [{ id: "native-outlook", kind: "native", name: "Outlook", category: "Mail", description: "", capability: { id: "app:native-outlook", state: "needs_setup", reason: "appNotConnected", action: { kind: "connectors", catalogId: "native-outlook" } } }] });
   assert.deepEqual(v.apps.map((a) => a.id), ["nac_1"]);
+  assert.equal(v.marketplace,undefined,"old projection must not appear as an empty storefront");
+  const m={id:"native-gmail",kind:"native",name:"Gmail",category:"Mail",description:"Mail",method:"native",connectionIds:["nac_1"],capability:gmail.capability};
+  assert.equal(parseAppsView({apps:[gmail],catalog:[],marketplace:[m]}).marketplace.length,1);
+  assert.equal(parseAppsView({apps:[gmail],catalog:[],marketplace:[{...m,connectionIds:["foreign"]}]}).marketplace,undefined);
+  assert.equal(parseAppsView({apps:[],catalog:[],marketplace:[{...m,connectionIds:[]}]}).marketplace,undefined,"available without an actual linked account refused");
+  assert.equal(parseAppsView({apps:[],catalog:[],marketplace:[]}).marketplace,undefined);
   assert.equal(parseApp({ ...gmail, capability: { state: "available" } }).capability.state, "temporarily_unavailable", "a capability without an id is not believed");
   assert.equal(parseApp({ ...gmail, log: null }).log, null, "no journal kept: said, not shown as empty");
   assert.equal(parseSources({ nope: 1 }), null);

@@ -1,5 +1,6 @@
 /** Small fetch helper for the JSON API under /api. */
-import { t } from "./i18n";
+import { getLocale, t } from "./i18n";
+import { errorText } from "./lib/errtext";
 import { MAX_UPLOAD_BYTES } from "../../server/src/uploadlimits";
 import { sendFileParts } from "../../mobile/shared/uploadParts";
 import type { Attachment } from "./types";
@@ -34,7 +35,11 @@ export function setUnauthorizedHandler(fn: () => void): void {
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch("/api" + path, { credentials: "same-origin", ...init });
+    // The screen's language rides along: the server answers refusals in it
+    // (server/src/apierrors.ts), even before sign-in and even when the
+    // browser itself is in another language.
+    const headers = { ...(init.headers as Record<string, string> | undefined), "X-Sklubot-Locale": getLocale() };
+    res = await fetch("/api" + path, { credentials: "same-origin", ...init, headers });
   } catch {
     // A deadline (AbortSignal.timeout) is a lost connection for the user, not the browser's English DOMException.
     if (init.signal?.aborted && (init.signal.reason as { name?: unknown } | undefined)?.name !== "TimeoutError") throw init.signal.reason;
@@ -63,7 +68,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
         ? (data as { error: string }).error
         : null;
     // A wrong password on the account routes also answers 401; that is not a lost session.
-    if (res.status === 401 && !path.startsWith("/auth/") && !path.startsWith("/account") && path !== "/me") unauthorizedHandler?.();
+    if (res.status === 401 && !init.signal?.aborted && !path.startsWith("/auth/") && !path.startsWith("/account") && path !== "/me") unauthorizedHandler?.();
     const code = data && typeof data === "object" && "code" in data && typeof data.code === "string" ? data.code : undefined;
     throw new ApiError(serverMessage ?? t("api.failed", { status: res.status }), res.status, code, data);
   }
@@ -120,6 +125,7 @@ export function apiBlob<T = unknown>(path: string, blob: Blob): Promise<T> {
 /** Deadline of a request that must not hang on a dead connection (sending a message, loading a chat). */
 export const SEND_TIMEOUT_MS = 30_000;
 
-export const errText = (e: unknown): string => (e instanceof Error && e.message ? e.message : t("api.generic"));
+/** What an error says on screen: the server's sentence as it is, raw plumbing translated (lib/errtext.ts). */
+export const errText = (e: unknown): string => errorText(e, (key, vars) => t(key as never, vars));
 
 export const enc = encodeURIComponent;

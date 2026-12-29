@@ -159,7 +159,7 @@ class Store {
     this.save();
   }
 
-  /** Folders the user shared with Sklubot (protocol 1.1). Only the local UI changes this list. */
+  /** Folders the user shared with Ollobu (protocol 1.1). Only the local UI changes this list. */
   folders() { return this.s.folders; }
   /** @param {string} dir @param {string} name */
   addFolder(dir, name) {

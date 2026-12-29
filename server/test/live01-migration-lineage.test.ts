@@ -8,7 +8,7 @@ const upto=(n:number)=>MIGRATIONS.filter(m=>m.version<=n);
 const ddl=(db:DatabaseSync)=>db.prepare("SELECT type,name,sql FROM sqlite_master ORDER BY name").all();
 const stamp=(db:DatabaseSync)=>db.prepare("PRAGMA user_version").get()?.user_version;
 test("canonical main V48 remains Missions/Creations; LIVE01 V49, paddle V50, subscription V51 and telephony V52 are additive",()=>{
-  assert.equal(LATEST_VERSION,52);
+  assert.equal(LATEST_VERSION,54);
   assert.equal(MIGRATIONS.find(m=>m.version===48)?.name,"missions-creations");
   assert.equal(MIGRATIONS.find(m=>m.version===49)?.name,"native-push");
   assert.equal(MIGRATIONS.find(m=>m.version===50)?.name,"paddle-subscriptions");
@@ -20,7 +20,7 @@ test("canonical main V48 remains Missions/Creations; LIVE01 V49, paddle V50, sub
     db.exec("INSERT INTO missions(id,user_id,created_by,title,created_at,updated_at) VALUES('m','u','u','Keep mission',1,1)");
     db.exec("INSERT INTO work_events(object_kind,object_id,rev,actor_kind,actor_id,kind,at) VALUES('mission','m',1,'user','u','created',1)");
     const before=ddl(db), missions=db.prepare("SELECT * FROM missions").all(), events=db.prepare("SELECT * FROM work_events").all();
-    assert.deepEqual(migrate(db,":memory:").applied,["49-native-push","50-paddle-subscriptions","51-subscription-account-usage","52-telephony"]);
+    assert.deepEqual(migrate(db,":memory:").applied,["49-native-push","50-paddle-subscriptions","51-subscription-account-usage","52-telephony","53-private-design-systems","54-composio-auth"]);
     for(const entry of before){const expected={...entry};if(entry.name==="subscriptions")expected.sql=String(entry.sql).replace(/\)$/, ", operator_hold INTEGER NOT NULL DEFAULT 0 CHECK(operator_hold IN (0,1)))");assert.deepEqual({...db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name=?").get(String(entry.name))},expected);}
     assert.deepEqual(db.prepare("SELECT * FROM missions").all(),missions);
     assert.deepEqual(db.prepare("SELECT * FROM work_events").all(),events);
@@ -28,12 +28,12 @@ test("canonical main V48 remains Missions/Creations; LIVE01 V49, paddle V50, sub
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscription_account_usage").get()?.n,0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscription_bot_usage").get()?.n,0);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM phone_log").get()?.n,0);
-    assert.equal(stamp(db),52);
+    assert.equal(stamp(db),54);
     assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check,"ok");
     assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
-    assert.deepEqual(migrate(db,":memory:",upto(52)).applied,[]);
+    assert.deepEqual(migrate(db,":memory:",upto(54)).applied,[]);
     assert.deepEqual(migrate(db,":memory:").applied,[]);
-    assert.equal(stamp(db),52);
+    assert.equal(stamp(db),54);
     assert.deepEqual(db.prepare("SELECT * FROM missions").all(),missions);
     assert.deepEqual(db.prepare("SELECT * FROM work_events").all(),events);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM paddle_subscriptions").get()?.n,0);

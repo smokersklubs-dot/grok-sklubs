@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { cacheLayout, messageBreakpoints } from "./cachelayout.js";
+import { outputTokensFor } from "./outputlimits.js";
 import { isDeferred, namesIn, TOOL_SEARCH, toolSearchActive, withCatalog } from "./toolsearch.js";
 import { alternate, isContentFiltered, isContextTooLong, isTransientStatus, ProviderError, retryAfterOf, withRequestId, type Block, type ChatMessage, type LlmProvider, type StopReason, type TurnRequest, type TurnResult } from "./types.js";
 
@@ -103,7 +104,7 @@ export function buildParams(req: TurnRequest, keepReasoning = true): BetaParams 
   const deferred = search ? new Set(req.tools.filter((t) => isDeferred(t.name)).map((t) => t.name)) : undefined;
   const params: BetaParams = {
     model: req.model,
-    max_tokens: req.maxTokens ?? 64000,
+    max_tokens: outputTokensFor(req), // llm/outputlimits.ts: the length follows the thinking level
     stream: true,
     system: [{ type: "text", text: laid.system, cache_control: { type: "ephemeral" } }],
     messages: withBreakpoints(toApiMessages(laid.messages, keepReasoning, deferred)),

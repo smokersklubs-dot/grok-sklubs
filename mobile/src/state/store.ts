@@ -96,6 +96,7 @@ function makeClient(origin: string, token: string | null): ApiClient {
   const client = new ApiClient({
     origin,
     token,
+    locale: getLocale,
     onToken: (tok) => { if (useStore.getState().client === client) { void saveToken(origin, tok); liveSession(origin, tok); } },
     onUnauthorized: () => { if (useStore.getState().client === client) void sessionLost(); },
   });

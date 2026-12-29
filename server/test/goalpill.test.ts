@@ -19,8 +19,8 @@ const { bots, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { createGoal } = await import("../src/agent/goals.js");
 
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
-const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("mot-de-passe-test"), "fr");
 const cookieOf = (u: typeof owner) => `${SESSION_COOKIE}=${createSession(u.id).token}`;
 const bot = bots.byId(bots.create(owner.id, { name: "Plume" }).id)!;
 const goal = createGoal(bot, { objective: "Finir le site vitrine", thread: 0, origin: "user" });

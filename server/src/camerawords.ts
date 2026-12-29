@@ -3,7 +3,7 @@
  * commit 6f726e6539b06bb2f4288f20480c116e7173a06d), Copyright (c) 2026 Open Generative AI Contributors, MIT License:
  * src/lib/promptUtils.js (CAMERA_MAP, LENS_MAP, FOCAL_PERSPECTIVE, APERTURE_EFFECT, buildNanoBananaPrompt) and the
  * camera-movement names of the "Motion Controls" effect in packages/studio/src/models.js.
- * Modified for Sklubot: keys turned into short ids with French and English labels (the owner's interface is French);
+ * Modified for Ollobu: keys turned into short ids with French and English labels (the owner's interface is French);
  * movements kept to plain cinematography terms (gimmick entries dropped); the prompt builder only APPENDS words to the
  * bot's own description and adds no "8K / award-winning" quality tags; no picture of the original (public/assets/cinema)
  * is used.

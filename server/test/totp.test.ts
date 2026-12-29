@@ -47,8 +47,8 @@ const codeAt = (secret: string, at = Date.now()) => hotp(base32Decode(secret), M
 /** Forget which steps were used, so a test can sign in again within the same 30 seconds. */
 const forgetSteps = (userId: string) => q.run("UPDATE two_factor SET last_step = 0 WHERE user_id = ?", userId);
 
-const alice = await signup("alice@example.test", "alice-password-1");
-const bob = await signup("bob@example.test", "bob-password-1");
+const alice = await signup("alice@example.test", "riviere-calme-1");
+const bob = await signup("bob@example.test", "montagne-haute-1");
 let secret = "";
 let recovery: string[] = [];
 
@@ -81,8 +81,8 @@ test("set-up: a seed and an otpauth URI, confirmed by a code; 10 recovery codes;
   assert.match(secret, /^[A-Z2-7]{32}$/);
   const uri = new URL(s.json.uri);
   assert.equal(uri.protocol, "otpauth:"); assert.equal(uri.hostname, "totp");
-  assert.equal(decodeURIComponent(uri.pathname), "/Sklubot:alice@example.test");
-  assert.equal(uri.searchParams.get("secret"), secret); assert.equal(uri.searchParams.get("issuer"), "Sklubot");
+  assert.equal(decodeURIComponent(uri.pathname), "/Ollobu:alice@example.test");
+  assert.equal(uri.searchParams.get("secret"), secret); assert.equal(uri.searchParams.get("issuer"), "Ollobu");
   assert.equal(uri.searchParams.get("digits"), "6"); assert.equal(uri.searchParams.get("period"), "30"); assert.equal(uri.searchParams.get("algorithm"), "SHA1");
   // Not on yet: signing in still needs the password only.
   assert.equal(tf.twoFactorOn(alice.id), false);
@@ -107,7 +107,7 @@ test("set-up: a seed and an otpauth URI, confirmed by a code; 10 recovery codes;
 
 test("password sign-in: no session until the code; a wrong code costs an attempt; the right one opens the session", async () => {
   forgetSteps(alice.id);
-  const first = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } });
+  const first = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } });
   assert.equal(first.status, 200);
   assert.equal(first.session, null, "no session cookie yet");
   assert.equal(first.json.user, undefined, "the account is not sent before the second step");
@@ -124,12 +124,12 @@ test("password sign-in: no session until the code; a wrong code costs an attempt
   assert.ok(good.session && userForToken(good.session.split("=")[1])?.id === alice.id);
   // The challenge is single use; the same code is not accepted twice (RFC 6238 §5.2).
   assert.equal((await call("POST", "/auth/2fa", { body: { token: first.json.twoFactor.token, code: used } })).status, 410);
-  const again = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } });
+  const again = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } });
   const replay = await call("POST", "/auth/2fa", { body: { token: again.json.twoFactor.token, code: used } });
   assert.equal(replay.status, 400, "a code already used is refused");
   // The browser form: the token from the cookie, from our own pages only.
   forgetSteps(alice.id);
-  const web = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } });
+  const web = await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } });
   assert.equal((await call("POST", "/auth/2fa", { cookie: web.pending!, origin: "https://evil.example", body: { code: codeAt(secret) } })).status, 403);
   const viaCookie = await call("POST", "/auth/2fa", { cookie: web.pending!, body: { code: codeAt(secret) } });
   assert.equal(viaCookie.status, 200, viaCookie.text);
@@ -139,7 +139,7 @@ test("password sign-in: no session until the code; a wrong code costs an attempt
 });
 
 test("recovery codes: each works once, and the count goes down", async () => {
-  const login = async () => (await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } })).json.twoFactor.token as string;
+  const login = async () => (await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } })).json.twoFactor.token as string;
   const r1 = await call("POST", "/auth/2fa", { body: { token: await login(), code: recovery[0].toUpperCase() } });
   assert.equal(r1.status, 200, r1.text);
   assert.equal(r1.json.recoveryLeft, 9);
@@ -151,7 +151,7 @@ test("recovery codes: each works once, and the count goes down", async () => {
 });
 
 test("attempts are limited: 5 wrong codes end the pending sign-in; the account and the address are throttled", async () => {
-  const token = (await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } })).json.twoFactor.token;
+  const token = (await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } })).json.twoFactor.token;
   const statuses: number[] = [];
   for (let i = 0; i < 5; i++) statuses.push((await call("POST", "/auth/2fa", { body: { token, code: "000000" } })).status);
   assert.deepEqual(statuses, [400, 400, 400, 400, 410]);
@@ -160,7 +160,7 @@ test("attempts are limited: 5 wrong codes end the pending sign-in; the account a
   // Per account: past 10 tries in a quarter hour, even fresh challenges are refused for a while.
   let throttled = false;
   for (let i = 0; i < 12 && !throttled; i++) {
-    const t = (await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "alice-password-1" } })).json?.twoFactor?.token;
+    const t = (await call("POST", "/auth/login", { body: { email: "alice@example.test", password: "riviere-calme-1" } })).json?.twoFactor?.token;
     if (!t) break;
     throttled = (await call("POST", "/auth/2fa", { body: { token: t, code: "000000" } })).status === 429;
   }
@@ -174,7 +174,7 @@ test("attempts are limited: 5 wrong codes end the pending sign-in; the account a
 test("the e-mail password reset and the one-time link do not get past two-factor", async () => {
   // Fresh throttles for alice (the previous test filled them): the second step is checked, not the throttle.
   const { users: userStore } = await import("../src/store.js");
-  const carol = await signup("carol@example.test", "carol-password-1");
+  const carol = await signup("carol@example.test", "prairie-verte-1");
   const cs = (await call("POST", "/account/2fa/setup", { cookie: carol.cookie })).json.secret;
   assert.equal((await call("POST", "/account/2fa/confirm", { cookie: carol.cookie, body: { code: codeAt(cs) } })).status, 200);
   forgetSteps(carol.id);
@@ -198,7 +198,7 @@ test("the e-mail password reset and the one-time link do not get past two-factor
   forgetSteps(carol.id);
   assert.equal((await call("POST", "/auth/2fa", { cookie: l.pending!, body: { code: codeAt(cs) } })).status, 200);
   // An account without two-factor signs in as before (one step).
-  const b = await call("POST", "/auth/login", { body: { email: "bob@example.test", password: "bob-password-1" } });
+  const b = await call("POST", "/auth/login", { body: { email: "bob@example.test", password: "montagne-haute-1" } });
   assert.equal(b.status, 200); assert.ok(b.session); assert.equal(b.json.user.id, bob.id);
   assert.equal(userStore.byId(carol.id)?.email, "carol@example.test");
 });
@@ -209,14 +209,14 @@ test("isolation: another account's code or session cannot finish, change or turn
   forgetSteps(alice.id); forgetSteps(bob.id);
   q.run("DELETE FROM login_challenges");
   // Bob's valid code does not finish Erin's pending sign-in (Erin: a fresh account, Alice is throttled by now).
-  const erin = await signup("erin@example.test", "erin-password-1");
+  const erin = await signup("erin@example.test", "foret-calme-42");
   const es = (await call("POST", "/account/2fa/setup", { cookie: erin.cookie })).json.secret;
   assert.equal((await call("POST", "/account/2fa/confirm", { cookie: erin.cookie, body: { code: codeAt(es) } })).status, 200);
-  const t = (await call("POST", "/auth/login", { ip: "10.1.1.1", body: { email: "erin@example.test", password: "erin-password-1" } })).json?.twoFactor?.token;
+  const t = (await call("POST", "/auth/login", { ip: "10.1.1.1", body: { email: "erin@example.test", password: "foret-calme-42" } })).json?.twoFactor?.token;
   assert.ok(t, "erin gets a pending sign-in");
   assert.equal((await call("POST", "/auth/2fa", { ip: "10.1.1.2", body: { token: t, code: codeAt(bs) } })).status, 400);
   // Bob's routes only ever touch Bob: disabling with Alice's code fails, and Alice stays on.
-  const off = await call("POST", "/account/2fa/disable", { cookie: bob.cookie, body: { password: "bob-password-1", code: codeAt(secret) } });
+  const off = await call("POST", "/account/2fa/disable", { cookie: bob.cookie, body: { password: "montagne-haute-1", code: codeAt(secret) } });
   assert.equal(off.status, 400);
   assert.equal(tf.twoFactorOn(alice.id), true);
   assert.equal((await call("GET", "/account/2fa", { cookie: bob.cookie })).json.twoFactor.recoveryLeft, 10);
@@ -225,7 +225,7 @@ test("isolation: another account's code or session cannot finish, change or turn
     assert.equal((await call(m, u, {})).status, 401, `${m} ${u}`);
   }
   // From another site, with Bob's cookie: refused before anything happens.
-  assert.equal((await call("POST", "/account/2fa/disable", { cookie: bob.cookie, origin: "https://evil.example", body: { password: "bob-password-1", code: codeAt(bs) } })).status, 403);
+  assert.equal((await call("POST", "/account/2fa/disable", { cookie: bob.cookie, origin: "https://evil.example", body: { password: "montagne-haute-1", code: codeAt(bs) } })).status, 403);
   // The hosted administration route does not exist outside hosted mode.
   assert.equal((await call("POST", `/admin/customers/${alice.id}/sessions/revoke`, { cookie: alice.cookie })).status, 404);
 });
@@ -243,19 +243,19 @@ test("regenerate recovery codes (needs a code from the app), turn off (needs the
   assert.equal(tf.checkSecondFactor(alice.id, recovery[5]), null);
   // Turning off: wrong password, then wrong code, then right.
   assert.equal((await call("POST", "/account/2fa/disable", { cookie: alice.cookie, body: { password: "wrong-password", code: fresh[0] } })).status, 401);
-  assert.equal((await call("POST", "/account/2fa/disable", { cookie: alice.cookie, body: { password: "alice-password-1", code: "111111" } })).status, 400);
+  assert.equal((await call("POST", "/account/2fa/disable", { cookie: alice.cookie, body: { password: "riviere-calme-1", code: "111111" } })).status, 400);
   assert.equal(tf.twoFactorOn(alice.id), true);
-  const off = await call("POST", "/account/2fa/disable", { cookie: alice.cookie, body: { password: "alice-password-1", code: fresh[0] } });
+  const off = await call("POST", "/account/2fa/disable", { cookie: alice.cookie, body: { password: "riviere-calme-1", code: fresh[0] } });
   assert.equal(off.status, 200, off.text);
   assert.equal(off.json.twoFactor.enabled, false);
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM two_factor_recovery WHERE user_id = ?", alice.id)!.n, 0);
-  const plain = await call("POST", "/auth/login", { ip: "10.2.2.2", body: { email: "alice@example.test", password: "alice-password-1" } });
+  const plain = await call("POST", "/auth/login", { ip: "10.2.2.2", body: { email: "alice@example.test", password: "riviere-calme-1" } });
   assert.ok(plain.session, "one step again");
 });
 
 test("sign out of every other device; expired sessions and pending sign-ins are swept", async () => {
-  const other1 = (await call("POST", "/auth/login", { ip: "10.3.3.3", body: { email: "alice@example.test", password: "alice-password-1" } })).session!;
-  const other2 = (await call("POST", "/auth/login", { ip: "10.3.3.4", body: { email: "alice@example.test", password: "alice-password-1" } })).session!;
+  const other1 = (await call("POST", "/auth/login", { ip: "10.3.3.3", body: { email: "alice@example.test", password: "riviere-calme-1" } })).session!;
+  const other2 = (await call("POST", "/auth/login", { ip: "10.3.3.4", body: { email: "alice@example.test", password: "riviere-calme-1" } })).session!;
   const before = (await call("GET", "/account/2fa", { cookie: alice.cookie })).json.sessions;
   assert.ok(before >= 3);
   const r = await call("POST", "/account/sessions/revoke-others", { cookie: alice.cookie });
@@ -276,7 +276,7 @@ test("sign out of every other device; expired sessions and pending sign-ins are 
 test("hosted mode: an operator signs an account out of every device (logged); a customer cannot", async () => {
   process.env.HOSTED_MODE = "1";
   try {
-    const d = await signup("dave@example.test", "dave-password-1");
+    const d = await signup("dave@example.test", "colline-douce-1");
     // Bob is not an operator (Alice, the oldest account, is the owner): the route does not exist for him.
     assert.equal((await call("POST", `/admin/customers/${d.id}/sessions/revoke`, { cookie: bob.cookie })).status, 404);
     const r = await call("POST", `/admin/customers/${d.id}/sessions/revoke`, { cookie: alice.cookie });

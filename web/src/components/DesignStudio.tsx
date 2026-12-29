@@ -4,7 +4,11 @@ import Konva from "konva";
 import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
+import { openSocialMedia } from "../lib/socialProjectHandoff";
+import { openPreparedVideoMedia } from "../lib/videoMediaHandoff";
+import { registerDesignLeave, designSearch } from "../lib/designRoute";
 import { DesignLicences } from "./DesignLicences";
+import { DesignImageAnnotation } from "./DesignImageAnnotation";
 import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
 import { createDesignApi, emptyBrand, type AiStatus, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
@@ -14,6 +18,7 @@ import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magicl
 import { snapGraphic } from "../lib/creative-graphics/snap";
 import { useDesignSync, type SyncStatus } from "../lib/creative-graphics/useDesignSync";
 import "./DesignStudio.css";
+import { newUuid } from "../lib/uuid";
 
 const PALETTE = ["--bot-bleu-nuit", "--bot-violet", "--bot-rose", "--bot-orange", "--bot-jaune-soleil", "--bot-emeraude", "--bot-turquoise", "--bot-blanc-perle", "--bot-charbon"];
 const NAMES: Record<string, string> = { "--bot-bleu-nuit": "cvx.color.bleu_nuit", "--bot-violet": "cvx.color.violet", "--bot-rose": "cvx.color.rose", "--bot-orange": "cvx.color.orange", "--bot-jaune-soleil": "cvx.color.jaune_soleil", "--bot-emeraude": "cvx.color.emeraude", "--bot-turquoise": "cvx.color.turquoise", "--bot-blanc-perle": "cvx.color.blanc_perle", "--bot-charbon": "cvx.color.charbon" };
@@ -22,7 +27,7 @@ const Ic = ({ d, fill }: { d: string; fill?: boolean }) => <svg viewBox="0 0 24 
 const ICON = { text: "M5 6V4h14v2M12 4v16M9 20h6", rect: "M4 6h16v12H4z", ellipse: "M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z", spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01", undo: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3", redo: "M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z", eyeoff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0112 6c6 0 10 6 10 6a17 17 0 01-3.2 3.7M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6c1.6 0 3-.4 4.3-1", lock: "M6 11h12v9H6zM8 11V8a4 4 0 118 0v3", unlock: "M6 11h12v9H6zM8 11V8a4 4 0 017.5-2", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", download: "M12 4v11M7 11l5 5 5-5M5 20h14", open: "M4 8V5h6l2 2h8v12H4z", code: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" };
 const ERR: [RegExp, string][] = [[/layer bounds/, "cvx.err.bounds"], [/layer transform/, "cvx.err.transform"], [/image source/, "cvx.err.image"], [/too many layers/i, "cvx.err.layers"], [/schema/, "cvx.err.schema"], [/too large/, "cvx.err.large"], [/page size/, "cvx.err.page"], [/JSON|Unexpected|token/i, "cvx.err.json"], [/conflict/, "cvx.err.conflict"]];
 const STATUS: Record<SyncStatus, string> = { loading: "cvx.status.loading", local: "cvx.status.local", saving: "cvx.status.saving", saved: "cvx.status.saved", conflict: "cvx.status.conflict", offline: "cvx.status.offline" };
-const rid = () => "l" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+const rid = () => "l" + newUuid().replace(/-/g, "").slice(0, 12);
 // Konva paints real colours: resolve a brand token (var(--x)) to its computed value.
 const css = (v: string | undefined) => { const m = v?.match(/^var\((--[\w-]+)\)$/); return m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#888" : v ?? "#888"; };
 
@@ -32,20 +37,20 @@ function PlacedImage({ layer, common }: { layer: Layer; common: Record<string, u
   return <KImage {...common} image={img} width={layer.width} height={layer.height} />;
 }
 
-export function DesignStudio({ onClose }: { onClose: () => void }) {
+export function DesignStudio({ onClose, initialId }: { onClose: () => void; initialId?:string }) {
   const account = useStore((s) => s.user?.id);
   if (!account && !import.meta.env.DEV) return null;
   // Reset the canvas, undo history and pending timers together when the account changes.
-  return <AccountDesignStudio key={account} account={account} onClose={onClose} />;
+  return <AccountDesignStudio key={`${account??""}:${initialId??""}`} account={account} initialId={initialId} onClose={onClose} />;
 }
 
-function AccountDesignStudio({ account, onClose }: { account: string | undefined; onClose: () => void }) {
+function AccountDesignStudio({ account, onClose, initialId }: { account: string | undefined; onClose: () => void; initialId?:string }) {
   // Logout clears the offline namespace. Never assign the old, ownerless draft to a signed-in user.
   const draftKey = account ? `sklubot.offline.v1.canvix.user.${account}` : "sklubot.offline.v1.canvix.gallery";
   const { api, aiGenerate, aiStatus, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand } = useMemo(() => createDesignApi(account), [account]);
   const t = useT();
   const [h, setH] = useState<History>(() => {
-    try { const raw = localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
+    try { const raw = initialId ? null : localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
     return history(createDoc(1080, 1080, "var(--bot-blanc-perle)"));
   });
   const hr = useRef(h); hr.current = h;
@@ -67,9 +72,19 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     if (!st || st.width() < 8) return undefined;
     try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
   }, []);
-  const sync = useDesignSync(doc, load, api, getThumb);
+  const sync = useDesignSync(doc, load, api, getThumb, initialId);
+  const syncRef=useRef(sync);syncRef.current=sync;
+  const transferLock=useRef(false), transferMounted=useRef(true);
+  useEffect(()=>{transferMounted.current=true;return()=>{transferMounted.current=false;};},[]);
+  // The explicitly opened saved project must never overwrite the account-level offline draft.
+  const canLeave=()=>!sync.dirty || window.confirm(t("design.leave.confirm"));
+  useEffect(()=>initialId&&account?registerDesignLeave(account,sync.currentId||initialId,()=>!sync.dirty||window.confirm(t("design.leave.confirm"))):undefined,[account,initialId,sync.currentId,sync.dirty,t]);
+  useEffect(()=>{if(!initialId||!sync.dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};window.addEventListener("beforeunload",warn);return ()=>window.removeEventListener("beforeunload",warn);},[initialId,sync.dirty]);
+  useEffect(()=>{if(initialId&&sync.currentId&&sync.initialReady){ const url=new URL(location.href);url.search=designSearch(sync.currentId);window.history.replaceState(window.history.state,"",url);}},[initialId,sync.currentId,sync.initialReady]);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
+  const selectedBot=useStore(s=>s.selectedId);
+  const mediaBot=myBots.find(b=>b.id===selectedBot&&b.kind==="agent"&&!b.access)??myBots.find(b=>b.kind==="agent"&&!b.access);
   const info = sync.list.find((d) => d.id === sync.currentId);
   const granted = info?.bots ?? [];
   const botName = (id: string) => botMap[id]?.name ?? t("cvx.aCompanion");
@@ -78,17 +93,30 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
   const [error, setError] = useState("");
   const [zoneCount, setZoneCount] = useState(5), [magicBusy, setMagicBusy] = useState(false);
-  const [box, setBox] = useState({ w: 600, h: 600 });
+  const [box, setBox] = useState({ w: 552, h: 552 });
   const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team" | "history">("layers");
   const [versions, setVersions] = useState<VersionInfo[]>([]), [peek, setPeek] = useState<{ version: number; doc: GraphicDoc } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => {
-    if (!(el.clientWidth > 0 && el.clientHeight > 0)) return;
-    const bar = el.querySelector<HTMLElement>(".ds-zoom"); // on a phone the zoom bar has its own place under the drawing (DesignStudio.css)
-    setBox({ w: el.clientWidth, h: el.clientHeight - (bar && getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0) });
-  }); ro.observe(el); return () => ro.disconnect(); }, []);
-  const fit = Math.max(0.05, Math.min((box.w - 48) / P.width, (box.h - 48) / P.height));
+  useEffect(() => {
+    const el = wrap.current; if (!el) return;
+    const canvas = el.querySelector<HTMLElement>(".ds-canvas");
+    const bar = el.querySelector<HTMLElement>(".ds-zoom");
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const measure = () => {
+      if (!canvas || !(el.clientWidth > 0 && el.clientHeight > 0)) return;
+      // Respect the actual responsive margins (24 px desktop, 12 px phone) instead of reserving desktop padding twice.
+      const paper = getComputedStyle(canvas), controls = bar && getComputedStyle(bar);
+      // The sticky phone controls own a band below the paper; desktop controls remain an overlay.
+      const reserved = bar && controls?.position === "sticky" ? bar.offsetHeight + px(controls.marginTop) + px(controls.marginBottom) : 0;
+      const w = el.clientWidth - px(paper.marginLeft) - px(paper.marginRight);
+      const h = el.clientHeight - px(paper.marginTop) - px(paper.marginBottom) - reserved;
+      setBox(old => old.w === w && old.h === h ? old : { w, h });
+    };
+    const ro = new ResizeObserver(measure); ro.observe(el); if (bar) ro.observe(bar); measure();
+    return () => ro.disconnect();
+  }, []);
+  const fit = Math.max(0.05, Math.min(box.w / P.width, box.h / P.height));
   const scale = fit * zoom;
 
   // Validate BEFORE touching state: an invalid command must show a message, never throw during render.
@@ -101,11 +129,11 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   }, []);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 5000); return () => clearTimeout(t); }, [note]);
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(""), 7000); return () => clearTimeout(t); }, [error]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(draftKey, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc, draftKey]);
+  useEffect(() => { if(initialId)return;const t = setTimeout(() => { try { localStorage.setItem(draftKey, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc, draftKey, initialId]);
   useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !P.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input,textarea,select") || screen !== "editor") return;
+      if (!sync.initialReady || (e.target as HTMLElement).closest("input,textarea,select") || screen !== "editor") return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); setH((p) => (e.shiftKey ? redo(p) : undo(p))); }
       else if (e.key === "Delete" || e.key === "Backspace") { if (sel) { run({ op: "remove", id: sel }); setSel(null); } }
     };
@@ -203,6 +231,32 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
     finally { setPg(keep); await settle(); setBusy(false); }
   };
   const exportPng = () => void doExport("png", "page");
+  // The actual Konva raster stays a browser-rendered PNG; the server verifies saved input and output checksums and
+  // dimensions before persisting a private copy. Refuse an incomplete canvas instead of delivering a false preview.
+  const transferReady=!!account&&!!mediaBot&&!!sync.currentId&&sync.status==="saved"&&!sync.dirty&&!playing&&!busy;
+  const transfer=async(destination:"social"|"video")=>{
+    if(!transferReady||!account||!mediaBot||transferLock.current)return;
+    transferLock.current=true;setBusy(true);setError("");setSel(null);
+    const source=hr.current.present,id=sync.currentId,version=sync.version,page=pgR.current,botId=mediaBot.id;
+    const launch=useStore.getState(),current=()=>transferMounted.current&&useStore.getState().user?.id===account&&useStore.getState().view===launch.view&&useStore.getState().modal===launch.modal&&syncRef.current.currentId===id&&syncRef.current.version===version&&!syncRef.current.dirty&&hr.current.present===source&&pgR.current===page;
+    const digest=async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes).buffer))).map(n=>n.toString(16).padStart(2,"0")).join("");
+    try{
+      setScreen("editor");await settle();await Promise.race([document.fonts.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("font timeout")),3000))]);
+      const p=getPage(source,page);
+      const imagesReady=()=>p.layers.filter(l=>l.type==="image"&&l.visible).every(l=>{const node=stageRef.current?.findOne("#"+l.id);const im=node instanceof Konva.Image?node.image():null;return im instanceof HTMLImageElement&&im.complete&&im.naturalWidth>0;});
+      for(let attempt=0;attempt<15&&!imagesReady();attempt++)await new Promise(r=>setTimeout(r,100));
+      if(!current()||!stageRef.current||!imagesReady())throw Error("incomplete canvas");
+      const png=shot("image/png"),bytes=dataUrlBytes(png);
+      if(bytes.length>8*1024*1024)throw Error("snapshot too large");
+      const [inputSha256,outputSha256]=await Promise.all([digest(new TextEncoder().encode(serializeDoc(source))),digest(bytes)]);
+      if(!current())return;
+      const path=`/designs/${encodeURIComponent(id)}/media-snapshot`,payload={expected:version,page,botId,destination,png,inputSha256,outputSha256};
+      const ok=destination==="social"?await openSocialMedia(path,payload,sync.title,account,current)==="ready":await openPreparedVideoMedia(path,payload,botId,account,current,onClose);
+      if(!ok&&transferMounted.current&&current())throw Error("snapshot unavailable");
+    }catch{if(transferMounted.current){setError(t("design.err.export"));setScreen("export");}}
+    finally{transferLock.current=false;if(transferMounted.current)setBusy(false);}
+  };
+
   const importJson = async (f: File) => { try { const d = parseDoc(await f.text()); assertDoc(d); setH((p) => commit(p, d)); setSel(null); setError(""); } catch (e) { setError((e as Error).message); } };
 
   const layers = useMemo(() => [...P.layers].reverse(), [P.layers]);
@@ -271,8 +325,9 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const idx = cur ? P.layers.findIndex((l) => l.id === cur.id) : -1;
   const tool = (key: keyof typeof ICON, label: string, onClick: () => void) => <button className="ds-tool" onClick={onClick} aria-label={label}><Ic d={ICON[key]} /><span>{label}</span></button>;
   const icon = (key: keyof typeof ICON, label: string, onClick: () => void, o: { disabled?: boolean; pressed?: boolean } = {}) => <button className="ds-ico" onClick={onClick} aria-label={label} title={label} disabled={o.disabled} aria-pressed={o.pressed}><Ic d={ICON[key]} /></button>;
+  if(initialId&&!sync.initialReady)return <Modal title={t("cvx.sklubsDesignStudio")} onClose={onClose} size="xl" className="ds-modal"><div className="ds"><p role={sync.status==="offline"?"alert":"status"}>{t(sync.status==="offline"?"design.err.missing":"design.loading")}</p>{sync.status==="offline"&&<button className="btn" onClick={()=>void sync.open(initialId)}>{t("common.tryAgain")}</button>}<button className="btn" onClick={onClose}>{t("design.back")}</button></div></Modal>;
   return (
-    <Modal title={t("cvx.sklubsDesignStudio")} onClose={onClose} size="xl" className="ds-modal">
+    <Modal title={t("cvx.sklubsDesignStudio")} onClose={()=>{if(!initialId||canLeave())onClose();}} size="xl" className="ds-modal">
       <div className="ds" data-testid="design-studio">
         <div className="ds-top">
           <input className="ds-title" aria-label={t("cvx.designTitle")} placeholder={t("cvx.untitled")} maxLength={120} value={sync.title} onChange={(e) => sync.setTitle(e.target.value)} />
@@ -321,7 +376,12 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
           onUser={(id) => void sync.copy(id, "design").then(async (n) => { if (n) { await sync.open(n); setScreen("editor"); } })} onRemoveTemplate={(id) => void sync.removeById(id)} />}
         {screen === "generate" && <DesignGenerate status={ai} bots={myBots.map((b) => ({ id: b.id, name: b.name }))} onBack={() => setScreen("editor")} onGenerate={addAi} />}
         {screen === "brand" && <DesignBrand brand={brand} onError={setError} onSave={async (b) => { setBrand(await saveBrand(b)); }} />}
-        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
+        {screen === "export" && <><DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />
+          <section className="ds-screen" data-testid="graphic-media-handoff"><h3>{t("cvx.currentPage",{n:pgI+1})} · PNG</h3>
+            {sync.status!=="saved"||sync.dirty?<p className="ds-hint">{t("design.saveFirst")}</p>:!mediaBot?<p className="ds-hint">{t("social.handoff.noLibrary")}</p>:null}
+            <div className="ds-row"><button type="button" className="btn" disabled={!transferReady} onClick={()=>void transfer("social")}>{t("social.handoff.prepare")} · PNG</button>
+            <button type="button" className="btn" disabled={!transferReady} onClick={()=>void transfer("video")}>{t("design.video.use")}</button></div>
+          </section></>}
         <div className="ds-body" hidden={screen !== "editor"}>
           <nav className="ds-rail" role="toolbar" aria-label={t("cvx.tools")}>
             {tool("text", t("cvx.text"), addText)}
@@ -465,6 +525,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
                     <label><span className="ds-lbl">{t("cvx.animDelay")} · {cur.anim.delay} ms</span><input type="range" min={0} max={3000} step={50} value={cur.anim.delay} onChange={(e) => run({ op: "update", id: cur.id, patch: { anim: { ...cur.anim!, delay: Number(e.target.value) } } })} /></label>
                   </>}
                 </div>
+                {cur.type === "image" && cur.src && <DesignImageAnnotation key={`${pg}:${cur.id}`} src={cur.src} />}
                 {cur.type === "image" && (
                   <div className="ds-magic" data-testid="design-magic">
                     <span className="ds-lbl">{t("cvx.magicTitle")}</span>

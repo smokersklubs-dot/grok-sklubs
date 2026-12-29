@@ -1,10 +1,10 @@
 /*
- * Sklubot service worker: lets the installed app open without a network.
+ * Ollobu service worker: lets the installed app open without a network.
  * It caches the app shell only (the page, its scripts and styles, the icons).
  * Requests under /api/ are never handled here, so they always go straight to the network.
  */
-const CACHE = "sklubot-shell-v5";
-const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const CACHE = "sklubot-shell-v6";
+const SHELL = ["/", "/manifest.webmanifest", "/icon.svg?v=ollobu", "/icon-192.png?v=ollobu", "/icon-512.png?v=ollobu", "/apple-touch-icon.png?v=ollobu"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -43,6 +43,10 @@ self.addEventListener("fetch", (event) => {
   // An empty index can be temporary while the server opens the archive. Respect
   // its no-store policy and let the HTTP cache revalidate the animated WebPs.
   if (url.pathname === "/companions/animations.json" || url.pathname.startsWith("/companions/anim/")) return;
+  // Media is never cached: promo films and landing videos are megabytes each and the shell cache has no
+  // size cap, so one visit to the landing page used to fill the visitor's storage with video.
+  if (/\.(mp4|webm|mov|mp3|wav|ogg)$/i.test(url.pathname)) return;
+  if (url.pathname.startsWith("/promo/") || url.pathname.startsWith("/media/") || url.pathname.startsWith("/landing/video/")) return;
 
   // Opening the app: try the network for a fresh page, fall back to the cached shell when offline. Only the app's own
   // address is kept as the shell: the server's other pages (privacy, terms, prices) would open in its place offline.
@@ -91,8 +95,8 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       tag: data.tag || undefined,
       renotify: !!data.tag,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192.png?v=ollobu",
+      badge: "/icon-192.png?v=ollobu",
       requireInteraction: data.kind === "needs",
       data: { botId: data.botId || null, url: data.url || "/" },
     }),

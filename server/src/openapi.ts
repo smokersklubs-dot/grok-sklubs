@@ -1,9 +1,10 @@
 /**
- * L170 — the OpenAPI 3.1 description of Sklubot's public API (https://spec.openapis.org/oas/v3.1.0), served at
+ * L170 — the OpenAPI 3.1 description of Ollobu's public API (https://spec.openapis.org/oas/v3.1.0), served at
  * GET /api/v1/openapi.json and printed by the headless command (`node scripts/sklubot.mjs openapi`).
  *
  * It is generated from PUBLIC_ROUTES below, and test/open-api.test.ts checks that this table and the routes actually
- * registered under /api/v1 (Hono's `routes` list) are the same set: a route added without its description fails the tests.
+ * registered under /api/v1 (Hono's `routes` list) are the same set: private integration descriptions are kept internally
+ * for route coverage but never advertised by the anonymous public document.
  *
  * Deprecation: a route that will go away keeps working and gets `deprecated: true` in the file plus the response headers
  * `Deprecation: @<unix time>` (RFC 9745, https://www.rfc-editor.org/rfc/rfc9745) and `Sunset: <HTTP date>` (RFC 8594,
@@ -11,7 +12,7 @@
  * (docs/API.md): at least 6 months between the Deprecation date and the Sunset date. No route is deprecated today.
  */
 export interface Deprecation { since: string; sunset: string; replacement?: string }
-export interface PublicRoute { method: "GET" | "POST" | "DELETE"; path: string; summary: string; scopes: string[]; deprecated?: Deprecation; body?: Record<string, unknown>; query?: string[] }
+export interface PublicRoute { method: "GET" | "POST" | "DELETE"; path: string; summary: string; scopes: string[]; deprecated?: Deprecation; body?: Record<string, unknown>; query?: string[]; privateIntegration?: true }
 
 const msg = { type: "object", properties: { text: { type: "string", maxLength: 20000 }, thread: { type: "integer" } }, required: ["text"] };
 export const PUBLIC_ROUTES: PublicRoute[] = [
@@ -36,11 +37,11 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
   { method: "GET", path: "/v1/team/mcp", summary: "Not allowed (405): POST only", scopes: [] },
   { method: "DELETE", path: "/v1/team/mcp", summary: "Not allowed (405): POST only", scopes: [] },
   // SKLUBS CRM MCP server (sklubs-crm-mcp.ts): authenticated by the CRM connector token (sks_…) of the owner's or Charley's
-  // CRM account, not by a bot key; a browser Origin other than Sklubot's is refused (403). GET and DELETE are checked for
+  // CRM account, not by a bot key; a browser Origin other than Ollobu's is refused (403). GET and DELETE are checked for
   // the credential first, then answered 405 (stateless Streamable HTTP, https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
-  { method: "POST", path: "/v1/sklubs-crm/mcp", summary: "SKLUBS CRM MCP server (Streamable HTTP, stateless; CRM connector token sks_…)", scopes: [] },
-  { method: "GET", path: "/v1/sklubs-crm/mcp", summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
-  { method: "DELETE", path: "/v1/sklubs-crm/mcp", summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
+  { method: "POST", path: "/v1/sklubs-crm/mcp", privateIntegration: true, summary: "SKLUBS CRM MCP server (Streamable HTTP, stateless; CRM connector token sks_…)", scopes: [] },
+  { method: "GET", path: "/v1/sklubs-crm/mcp", privateIntegration: true, summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
+  { method: "DELETE", path: "/v1/sklubs-crm/mcp", privateIntegration: true, summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
   { method: "GET", path: "/v1/models", summary: "OpenAI-compatible: the one model, this bot", scopes: [] },
   { method: "POST", path: "/v1/chat/completions", summary: "OpenAI-compatible chat completion (last user message only)", scopes: ["read", "write"], body: { type: "object", properties: { model: { type: "string" }, messages: { type: "array" }, stream: { type: "boolean" } }, required: ["messages"] } },
 ];
@@ -52,7 +53,7 @@ export function deprecationHeaders(d: Deprecation): Record<string, string> {
   return h;
 }
 
-export function openApiDocument(routes: PublicRoute[] = PUBLIC_ROUTES) {
+export function openApiDocument(routes: PublicRoute[] = PUBLIC_ROUTES.filter((r) => !r.privateIntegration)) {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const r of routes) {
     const params = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }))
@@ -71,9 +72,9 @@ export function openApiDocument(routes: PublicRoute[] = PUBLIC_ROUTES) {
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Sklubot Bot API", version: "1", description: "One bot per key. Guide: docs/API-BOT.md and docs/API.md. Deprecated routes carry Deprecation and Sunset headers." },
+    info: { title: "Ollobu Bot API", version: "1", description: "One bot per key. Guide: docs/API-BOT.md and docs/API.md. Deprecated routes carry Deprecation and Sunset headers." },
     servers: [{ url: "/api" }],
-    components: { securitySchemes: { botKey: { type: "http", scheme: "bearer", description: "A bot API key (sk_bot_…), made in the bot's settings → Accès API." }, teamKey: { type: "http", scheme: "bearer", description: "A team MCP key (sk-team-…), docs/API-BOT.md." }, crmKey: { type: "http", scheme: "bearer", description: "A SKLUBS CRM connector token (sks_…), added by Sklubot when the owner connects the CRM MCP." } } },
+    components: { securitySchemes: { botKey: { type: "http", scheme: "bearer", description: "A bot API key (sk_bot_…), made in the bot's settings → Accès API." }, teamKey: { type: "http", scheme: "bearer", description: "A team MCP key (sk-team-…), docs/API-BOT.md." }, ...(routes.some((r) => r.privateIntegration) ? { crmKey: { type: "http", scheme: "bearer", description: "A SKLUBS CRM connector token (sks_…), added by Ollobu when the owner connects the CRM MCP." } } : {}) } },
     paths,
   };
 }

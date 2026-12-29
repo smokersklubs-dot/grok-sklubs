@@ -8,7 +8,7 @@ export type RunStep = { nodeId: string; label: string; kind: string; status: "ok
 export type WorkflowRun = { id: string; draftId: string; revision: number; source: "manual" | "schedule" | "webhook" | "event" | "test"; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null };
 
 /** `chantierOnly`: labels of the agent / human-approval blocks (workflow-draft.ts workflowExecutionMode), or null when the saved graph runs directly. */
-type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; blocks?: { id: string; label: string }[]; chantierOnly?: string[] | null; onPrepareChantier?: () => void; onRun: (run: WorkflowRun | null) => void };
+type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; blocks?: { id: string; label: string }[]; chantierOnly?: string[] | null; limitReason?: string; onPrepareChantier?: () => void; onRun: (run: WorkflowRun | null) => void };
 export const SOURCE_KEYS = { manual: "workflow.source.manual", schedule: "workflow.source.schedule", webhook: "workflow.source.webhook", event: "workflow.source.event" } as const satisfies Record<Exclude<WorkflowRun["source"], "test">, string>;
 const STEP = { ok: "workflow.status.ok", error: "workflow.status.error", skipped: "workflow.status.skipped", waiting: "workflow.status.waiting" } as const satisfies Record<RunStep["status"], string>;
 const RUN_LABEL = { ok: "workflow.status.ok", error: "workflow.status.error", running: "workflow.status.running", awaiting_approval: "workflow.status.awaitingApproval" } as const satisfies Record<WorkflowRun["status"], string>;
@@ -26,14 +26,14 @@ function StepLog({ run, t }: { run: WorkflowRun; t: typeof T }) {
 }
 
 /** « Exécuter maintenant » on the saved version, and the log of every run (manual, schedule, web address, event). */
-export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, blocks = [], chantierOnly = null, onPrepareChantier, onRun }: Props) {
+export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, blocks = [], chantierOnly = null, limitReason, onPrepareChantier, onRun }: Props) {
   const [until, setUntil] = useState("");
   const t = useT();
   const d = sideText("workflowTest", WORKFLOW_TEST_TEXT, useLocale());
   const [simulation, setSimulation] = useState<WorkflowRun | null>(null);
   const activeRun = useRef<AbortController | null>(null);
   useEffect(() => { setSimulation(null); return () => { activeRun.current?.abort(); }; }, [accountId, draftId, revision]);
-  const blocked = !!chantierOnly;
+  const blocked = !!chantierOnly || !!limitReason;
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
   const [open, setOpen] = useState<string>("");
   const [filter, setFilter] = useState<"all" | "error" | "awaiting_approval" | "ok">("all");
@@ -83,9 +83,10 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
       </div>
     </div>
     {blocked && <div className="wf-ndv-warn wf-mode-note" id="wf-run-blocked" role="note">
-      <p>{t("workflow.mode.explain")}</p>
+      {limitReason && <p>{limitReason}</p>}
+      {chantierOnly && <p>{t("workflow.mode.explain")}</p>}
       {!!chantierOnly?.length && <p>{t("workflow.mode.blocks", { list: chantierOnly.join(", ") })}</p>}
-      {onPrepareChantier && <button type="button" className="btn btn-primary btn-small" disabled={busy || disabled || dirty} onClick={onPrepareChantier}>{t("workflow.studio.prepare")}</button>}
+      {chantierOnly && onPrepareChantier && <button type="button" className="btn btn-primary btn-small" disabled={busy || disabled || dirty} onClick={onPrepareChantier}>{t("workflow.studio.prepare")}</button>}
     </div>}
     <p>{d.hint}</p>
     <p className="wf-http-note">{d.liveHint}</p>

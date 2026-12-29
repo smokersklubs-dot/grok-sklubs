@@ -4,7 +4,7 @@
  * Social Studio tools (server/src/social-agent-tools.ts); it can ask for approval, never approve or publish. The new
  * drafts appear here as they are written.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { useT } from "../../i18n";
@@ -29,7 +29,7 @@ function Working({ botId }: { botId: string }) {
   return <p className={`sx-agent-state${busy ? " is-busy" : ""}`} role="status">{busy ? t("social.agent.working") : t("social.agent.sent")}</p>;
 }
 
-export function SocialAgentWriter({ accounts, onClose, onDrafts }: { accounts: Account[]; onClose: () => void; onDrafts: () => void }) {
+export function SocialAgentWriter({ accounts, remoteEnabled, onClose, onDrafts }: { accounts: Account[]; remoteEnabled: boolean; onClose: () => void; onDrafts: () => void }) {
   const t = useT();
   const api=useSocialApi();
   const agents = useSocialAgents();
@@ -38,16 +38,18 @@ export function SocialAgentWriter({ accounts, onClose, onDrafts }: { accounts: A
   const [count, setCount] = useState(3);
   const [chosen, setChosen] = useState<string[]>(accounts.filter((a) => a.status === "connected").map((a) => a.id));
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false); const inFlight=useRef(false);
   const [error, setError] = useState("");
   useEffect(() => { if (!sent) return; const id = setInterval(onDrafts, 8000); return () => clearInterval(id); }, [sent, onDrafts]);
   const bot = agents.find((b) => b.id === botId);
   const send = async () => {
-    if (!bot || !brief.trim()) return;
+    if (!bot || !brief.trim() || inFlight.current) return;
+    inFlight.current=true; setBusy(true);
     setError("");
     const list = accounts.filter((a) => chosen.includes(a.id)).map((a) => `${a.id} (${a.network} ${a.handle})`).join(", ") || t("social.agent.noAccounts");
     // The instruction names the tools and the rule: drafts only, approval requested, never published by the agent.
-    const text = t("social.agent.prompt", { n: count, brief: brief.trim(), accounts: list });
-    try { await api("POST", `/bots/${encodeURIComponent(bot.id)}/messages`, { text }); setSent(true); } catch (e) { setError(errText(e)); }
+    const text = t(remoteEnabled ? "social.agent.prompt" : "social.agent.localPrompt", { n: count, brief: brief.trim(), accounts: list });
+    try { await api("POST", `/bots/${encodeURIComponent(bot.id)}/messages`, { text }); setSent(true); } catch (e) { setError(errText(e)); } finally { inFlight.current=false; setBusy(false); }
   };
   if (!agents.length) return (
     <div className="sx-agent">
@@ -99,9 +101,9 @@ export function SocialAgentWriter({ accounts, onClose, onDrafts }: { accounts: A
               ))}
             </fieldset>
           )}
-          <p className="dest-note"><Icon name="shield" size={14} />{t("social.agent.rule")}</p>
+          <p className="dest-note"><Icon name="shield" size={14} />{t(remoteEnabled ? "social.agent.rule" : "social.composer.localDraft")}</p>
           {error && <p className="sx-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={!brief.trim() || !bot}><Icon name="send" size={15} />{t("social.agent.send", { name: bot?.name ?? "" })}</button>
+          <button type="submit" className="btn btn-primary" disabled={!brief.trim() || !bot || busy}><Icon name="send" size={15} />{t("social.agent.send", { name: bot?.name ?? "" })}</button>
         </form>
       )}
     </div>

@@ -51,7 +51,7 @@ export const globalInstructions = {
 /* ---------- Rôles partagés ---------- */
 
 interface BuiltinRole { id: string; en: [string, string] }
-/** The product's roles. Their text follows Sklubot's updates as long as the owner has not edited it. */
+/** The product's roles. Their text follows Ollobu's updates as long as the owner has not edited it. */
 export const BUILTIN_ROLES: BuiltinRole[] = [
   { id: "relecteur", en: ["Reviewer", "You review the work you are given before it goes out: typos, figures, names, dates, tone. List each problem with its exact place and a proposed fix, the most serious first. Do not rewrite everything: say what is wrong and why. If everything is fine, say so in one sentence."] },
   { id: "chercheur", en: ["Researcher", "You look for reliable information. Cross at least two independent sources, note the date and address of each, keep facts apart from opinions and say plainly what remains uncertain. Never invent a figure or a quote."] },

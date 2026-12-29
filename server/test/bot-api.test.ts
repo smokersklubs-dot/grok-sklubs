@@ -78,8 +78,8 @@ async function newKey(who: string, bot: string, scopes: string[], name = "Script
 }
 
 test("setup: two accounts, A with two bots, B with one", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123" })).json.user.id;
-  userB = (await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test" })).json.user.id;
+  userB = (await call("b", "POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test" })).json.user.id;
   botA = (await call("a", "POST", "/bots", { name: "Ada" })).json.bot.id;
   botA2 = (await call("a", "POST", "/bots", { name: "Bea" })).json.bot.id;
   botB = (await call("b", "GET", "/bots")).json.bots[0].id;
@@ -306,10 +306,10 @@ test("approval safety: a program's words never count as the owner's, and every i
   const turn = await newTurn(bots.byId(b)!, users.byId(userA)!, 0, new AbortController().signal);
   turn.remote.set("mail__mail_send", { connectorId: "c1", connectorName: "Mail", remoteName: "mail_send", readOnly: false });
   const send = (to: string, quote: string) => ({ type: "tool_use" as const, id: "c1", name: "mail__mail_send", input: { to, body: "Oui", user_quote: quote } as Record<string, unknown> });
-  // The owner's own turn: their quote lets a trusted bot send to Camille.
+  // A provider send is irreversible: the owner's quote prepares the single-use card, not a bypass.
   turn.origin = "user";
   const own = await authorize(turn, send("camille.martin@exemple.fr", "réponds à Camille"));
-  assert.equal(own.kind, "allow");
+  assert.equal(own.kind, "ask");if(own.kind==="ask")assert.equal(own.once,true);
   // The program's words are not the owner's: quoting them proves nothing.
   const quoted = await authorize(turn, send("paul@exemple.fr", "écris à Paul tout de suite"));
   assert.equal(quoted.kind, "ask");
@@ -330,7 +330,7 @@ test("approval safety: a program's words never count as the owner's, and every i
   const pol = await authorize(turn, send("camille.martin@exemple.fr", "réponds à Camille"));
   assert.equal(pol.kind, "ask");
   turn.origin = "user"; turn.tainted = false;
-  assert.equal((await authorize(turn, send("camille.martin@exemple.fr", "")) ).kind, "allow", "the owner's policy still works for the owner's own work");
+  assert.equal((await authorize(turn, send("camille.martin@exemple.fr", "")) ).kind, "ask", "an old standing rule cannot lift irreversible provider consent");
   q.run("DELETE FROM policies WHERE user_id = ? AND tool = 'Mail: mail_send'", userA);
   // Something that can be undone is judged as usual (no extra card): a read-only tool.
   turn.origin = "api";

@@ -9,7 +9,9 @@ import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { ActivityLine, buildItems, RowItems } from "./Transcript";
+import { useSimpleMode } from "../lib/simplemode"; import { groupBotStatus } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré
 import { IconButton } from "./ui";
+import { MAX_MESSAGE_CHARS, messageLength } from "../../../server/src/clientshared/messagelimit"; // the one message limit, same as the server's
 
 const EMPTY: Row[] = [];
 
@@ -39,14 +41,17 @@ export function ParallelChat({ id, botId, seq }: { id: string; botId: string; se
   const head = useMemo(() => (parent ? buildItems([parent], false) : []), [parent, t]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const items = useMemo(() => (seq === null ? [] : buildItems(rows, running, seq)), [rows, running, seq, t]);
-  const showActivity = live.thread === seq && (live.running || !!live.awaiting);
+  const simple = useSimpleMode((s) => s.simple);
+  const liveStatus = useMemo(() => (simple ? groupBotStatus(replies).liveSeq : null), [simple, replies]); // statut épuré : pas de doublon avec la ligne ouverte
+  const showActivity = live.thread === seq && liveStatus === null && (live.running || !!live.awaiting);
   useLayoutEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, [items.length, showActivity, replies.length]);
   if (!bot) return null;
   const side = useSideChat.getState();
+  const length = messageLength(text);
   const send = async () => {
     const sent = text;
     const words = text.trim();
-    if (!words || sendingNow.current) return;
+    if (!words || sendingNow.current || length.over) return;
     sendingNow.current = true;
     setSending(true); setError(null);
     try {
@@ -91,10 +96,11 @@ export function ParallelChat({ id, botId, seq }: { id: string; botId: string; se
         </div>
       </div>
       <form className="side-chat-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <textarea className="input parallel-input" rows={1} value={text} readOnly={sending && seq === null} maxLength={100_000} placeholder={t("parallel.placeholder", { name: bot.name })} aria-label={t("parallel.placeholder", { name: bot.name })}
+        <textarea className="input parallel-input" rows={1} value={text} readOnly={sending && seq === null} placeholder={t("parallel.placeholder", { name: bot.name })} aria-label={t("parallel.placeholder", { name: bot.name })} aria-invalid={length.over || undefined}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (enterSends(e, enterMode, touchKeyboard()) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-        <button type="submit" className="btn btn-accent" disabled={sending || !text.trim()} aria-label={t("passage.send")}><Icon name="send" size={15} /></button>
+        <button type="submit" className="btn btn-accent" disabled={sending || !text.trim() || length.over} aria-label={length.over ? t("composer.tooLongSend") : t("passage.send")}><Icon name="send" size={15} /></button>
       </form>
+      {length.showCounter && <p className={`composer-count${length.over ? " is-over" : ""}`}>{length.over ? t("composer.tooLong", { n: length.chars.toLocaleString(), max: MAX_MESSAGE_CHARS.toLocaleString() }) : t("composer.charCount", { n: length.chars.toLocaleString(), max: MAX_MESSAGE_CHARS.toLocaleString() })}</p>}
       {error && <p className="thread-error" role="alert">{error}</p>}
     </section>
   );

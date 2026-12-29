@@ -13,7 +13,7 @@ const { users } = await import("../src/store.js");
 const { hashPassword } = await import("../src/auth.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("tpl-owner@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("tpl-owner@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 
 // Faux service local : aucune connexion réseau. Une réponse par famille d'adresse.
 const calls: { method: string; url: string }[] = [];

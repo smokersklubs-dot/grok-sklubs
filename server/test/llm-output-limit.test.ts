@@ -78,14 +78,18 @@ test("invalid output limits fail before any request is sent", async () => {
   assert.equal(sent.length, 0);
 });
 
-test("requests without maxTokens keep the existing optional body behavior", async () => {
+test("requests without maxTokens take the thinking level's limit, and extras cannot lift it", async () => {
+  // llm/outputlimits.ts: « Léger » (effort low, the request() default) is 8 192 on every provider.
   const bare = capturing();
   await bare.provider.runTurn(request());
-  assert.equal("max_tokens" in bare.sent[0], false);
+  assert.equal(bare.sent[0].max_tokens, 8192);
   assert.equal("max_completion_tokens" in bare.sent[0], false);
-  const custom = capturing({ extraBody: () => ({ max_tokens: 2048 }) });
+  const custom = capturing({ extraBody: () => ({ max_tokens: 999_999 }) });
   await custom.provider.runTurn(request());
-  assert.equal(custom.sent[0].max_tokens, 2048);
+  assert.equal(custom.sent[0].max_tokens, 8192);
+  const medium = capturing();
+  await medium.provider.runTurn(request({ effort: "medium" }));
+  assert.equal(medium.sent[0].max_tokens, 16384);
 });
 
 test("truncated or filtered tool calls retain the provider stop reason", async () => {

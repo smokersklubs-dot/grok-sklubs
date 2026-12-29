@@ -7,7 +7,7 @@ icon: book
 category: research
 tags: ["veille", "concurrence", "fournisseurs", "synthèse"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Veille et recherche

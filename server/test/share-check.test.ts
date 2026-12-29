@@ -28,7 +28,7 @@ import type { Row } from "../src/shared.js";
 
 const KEY = "sk-proj-fake-for-tests-abcdefghijklmnop0123";
 const IBAN = "FR76 3000 6000 0112 3456 7890 189";
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(owner.id).token}`;
 const bot = bots.create(owner.id, { name: "Plume" });
 const MEMORY = "Le code du portail de la maison de Léa est 4521 depuis mars";

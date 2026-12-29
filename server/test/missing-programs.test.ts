@@ -26,7 +26,7 @@ const { resolveInWorkspace } = await import("../src/computer.js");
 const { localConfig, DeliveryError } = await import("../src/workboardpr.js");
 const { dt } = await import("../src/workboardpri18n.js");
 
-const owner = users.create("lea@atelier-lea.example", "Léa", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.example", "Léa", hashPassword("mot-de-passe-test"), "fr");
 const bot = bots.create(owner.id, { name: "Plume" });
 const cookie = `${SESSION_COOKIE}=${createSession(owner.id).token}`;
 async function call(method: string, url: string, body?: unknown) {

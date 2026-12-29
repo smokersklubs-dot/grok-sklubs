@@ -1,7 +1,7 @@
 import type { Locale } from "./clientshared/locales.js";
 
 /**
- * The texts of the public account-deletion page (accountdeletion.ts), in every language of Sklubot. `{email}` and
+ * The texts of the public account-deletion page (accountdeletion.ts), in every language of Ollobu. `{email}` and
  * `{link}` are filled by the page. French and English first; the others follow the same keys.
  */
 export interface DeletionText {

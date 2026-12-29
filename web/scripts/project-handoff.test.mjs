@@ -6,7 +6,7 @@ import { projectHandoffCard, matchesHandoffRevision } from "../../server/src/cli
 import { createSocialHandoffInbox, resolveSocialHandoff } from "../src/lib/projectHandoff.ts";
 
 const ref={studio:"social",ownerId:"owner",projectId:"sp_test",version:{kind:"revision",value:2}};
-const post={id:"sp_test",revision:2,text:"existing draft"};
+const post={id:"sp_test",revision:2,text:"existing draft",media:[]};
 test("handoff card is a reference to exactly one existing project and version, not a document copy",()=>{
  const card=projectHandoffCard({...ref,token:"never",body:"never"});
  assert.deepEqual(card,{type:"project_handoff",project:ref});

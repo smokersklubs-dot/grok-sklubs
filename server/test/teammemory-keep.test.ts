@@ -42,9 +42,9 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
-await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("m", "POST", "/auth/signup", { email: "member@example.com", name: "Mia", password: "password-1", locale: "fr" });
-await call("x", "POST", "/auth/signup", { email: "stranger@example.com", name: "Xan", password: "password-1", locale: "en" });
+await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("m", "POST", "/auth/signup", { email: "member@example.com", name: "Mia", password: "password-123", locale: "fr" });
+await call("x", "POST", "/auth/signup", { email: "stranger@example.com", name: "Xan", password: "password-123", locale: "en" });
 const botA = (await call("a", "GET", "/bots")).json.bots[0];
 const userOf = (who: string) => q.get<{ id: string }>("SELECT id FROM users WHERE email = ?", `${who}@example.com`)!.id;
 const ws = (await call("a", "POST", "/workspaces", { name: "Atelier" })).json.workspace;

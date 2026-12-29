@@ -11,7 +11,16 @@ export function scrollTrap() {
     if (closed && !el.closest("summary")) return false;
     if (el.checkVisibility && !el.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true, opacityProperty: true })) return false;
     for (let n = el; n; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === "none" || cs.visibility === "hidden" || cs.position === "fixed") return false; }
-    const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2;
+    const r = el.getBoundingClientRect();
+    // Like a closed details element, an intentional fold can obscure its tail. Only recognize it when the real,
+    // visible adjacent toggle exists; the responsive audit also clicks that toggle and checks the expanded content.
+    const fold = el.closest(".md-folded[data-fold=closed]");
+    const toggle = fold?.nextElementSibling;
+    if (fold && toggle?.matches("button.md-fold[aria-expanded=false]") && shown(toggle)) {
+      const limit = fold.getBoundingClientRect();
+      if (r.bottom > limit.bottom + 1 || r.top < limit.top - 1) return false;
+    }
+    return r.width > 2 && r.height > 2;
   };
   const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : "");
   const leaves = [...document.querySelectorAll("body *")].filter((el) => {
@@ -20,7 +29,9 @@ export function scrollTrap() {
     return shown(el);
   });
   const out = [];
-  for (const el of leaves.slice(-3)) {
+  // A collapsed block's own control must be reachable even if it is not among the last three pieces of text.
+  const controls = [...document.querySelectorAll("button.md-fold[aria-expanded=false]")].filter(shown);
+  for (const el of new Set([...leaves.slice(-3), ...controls])) {
     const scrollables = [];
     for (let n = el.parentElement; n; n = n.parentElement) scrollables.push([n, n.scrollTop]);
     const docY = window.scrollY;

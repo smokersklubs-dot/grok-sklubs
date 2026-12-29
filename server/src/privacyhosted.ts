@@ -36,7 +36,7 @@ function aiCompanies(): { names: string[]; other: boolean } {
   if (freeLlmEnabled()) names.add("Kilo"); // its free model answers without a key (freellmapi.ts)
   for (const p of listProviders()) {
     if (p.id === "demo" || p.allowedFor || !p.available()) continue;
-    add(p.id === "anthropic" ? "Anthropic" : p.id === "xai" ? "xAI" : p.id === "openai" ? KNOWN.get(hostOf(process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1")) : undefined);
+    add(p.id === "anthropic" ? "Anthropic" : p.id === "xai" ? "xAI" : p.id === "meta" ? "Meta" : p.id === "openai" ? KNOWN.get(hostOf(process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1")) : undefined);
   }
   for (const r of q.all<{ user_id: string; base_url: string }>("SELECT user_id, base_url FROM user_providers WHERE shared_hosted = 1 AND key_enc IS NOT NULL")) if (isOperator(r.user_id)) add(KNOWN.get(hostOf(r.base_url)));
   return { names: [...names].sort(), other };

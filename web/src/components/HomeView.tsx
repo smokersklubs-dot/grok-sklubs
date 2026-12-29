@@ -4,7 +4,7 @@ import { tn, useT } from "../i18n";
 import { useStore } from "../store";
 import { buildHome, HOME_WORK_SHOWN, homeWork } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
-import { MissionCard } from "./MissionsView";
+import { MissionCard } from "./workCards";
 import { useCapabilities } from "../lib/capabilities";
 import { money, relTime } from "../lib/format";
 import { openCreation, openMission, openSource } from "../lib/workRoute";
@@ -13,8 +13,8 @@ import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
 import { useAnnouncements } from "../lib/announcements";
 import type { NativeView } from "../lib/nativeDestinations";
 import type { TodayLink } from "../types";
-import { useCommand } from "./CommandView";
-import { openLink } from "./TodayView";
+import { useCommand } from "./commandShared";
+import { openLink } from "./todayShared";
 import { CapabilityRow, StatusChip } from "./Capability";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
@@ -38,25 +38,27 @@ const DECISIONS_SHOWN = 4;
 
 export function HomeView() {
   const t = useT();
+  const owner = useStore((s) => s.user?.id);
   const report = useStore((s) => s.today);
   const online = useStore((s) => s.online);
   const sentinel = useStore((s) => s.sentinel);
   const { loadToday, setView } = useStore.getState();
   const { view, error: commandError, load: loadCommand } = useCommand();
-  const [todayError, setTodayError] = useState<string | null>(null);
-  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const [dayMeta, setDayMeta] = useState<{ owner: string; error: string | null; loadedAt: number | null } | null>(null);
+  const todayError = dayMeta?.owner === owner ? dayMeta?.error ?? null : null;
+  const loadedAt = dayMeta?.owner === owner ? dayMeta?.loadedAt ?? null : null;
   const caps = useCapabilities();
   const now = useTick(30_000);
   const [creatingMission, setCreatingMission] = useState(false);
 
-  const loadDay = () => loadToday().then(() => { setTodayError(null); setLoadedAt(Date.now()); }, (e: unknown) => setTodayError(errText(e)));
+  const loadDay = () => owner ? loadToday(undefined, owner).then(() => { if (useStore.getState().user?.id === owner) setDayMeta({ owner, error: null, loadedAt: Date.now() }); }, (e: unknown) => { if (useStore.getState().user?.id === owner && (e as Error).name !== "AbortError") setDayMeta({ owner, error: errText(e), loadedAt: null }); }) : Promise.resolve();
   useEffect(() => {
     void loadDay();
     const again = () => { if (document.visibilityState === "visible") void loadDay(); };
     const timer = window.setInterval(again, 60_000);
     document.addEventListener("visibilitychange", again);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", again); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const model = useMemo(() => buildHome(report, view?.cards ?? null), [report, view]);
   const openMissions = useMissionList({ open: true });

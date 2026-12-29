@@ -112,6 +112,20 @@
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .viewer .viewer-bar { padding: 4px 10px; }
   .viewer .viewer-foot { padding: 4px 8px; }
+  /* Sideways phones have width to spare: put the header and action row beside one another rather
+     than sacrificing another full row of the picture. Keep the footer scrollable and every control
+     (including Close and Hand back) at its original touch size. The relay has its own grid. */
+  .viewer:not(.relay-viewer) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "head foot" "picture picture" "touch touch" "status status";
+  }
+  .viewer:not(.relay-viewer) .viewer-bar { grid-area: head; min-width: 0; }
+  .viewer:not(.relay-viewer) .viewer-foot { grid-area: foot; min-width: 0; max-width: 60vw; }
+  .viewer:not(.relay-viewer) .viewer-stage { grid-area: picture; min-width: 0; }
+  .viewer:not(.relay-viewer) .viewer-touch { grid-area: touch; min-width: 0; }
+  .viewer:not(.relay-viewer) .viewer-control-bar { grid-area: status; }
   .viewer-touch { padding-bottom: 4px; }
   .ts-btn { min-height: 44px; flex-direction: row; gap: 6px; }
   .ts-bar > .ts-btn { max-width: 150px; }

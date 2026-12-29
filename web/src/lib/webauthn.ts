@@ -5,7 +5,7 @@
  * Portions adapted from MasterKale/SimpleWebAuthn (https://github.com/MasterKale/SimpleWebAuthn, @simplewebauthn/browser
  * 14.0.0, commit 83f87addc67b652ff5b84e681669451648216ef6), Copyright (c) 2020 Matthew Miller, MIT License —
  * startRegistration, startAuthentication, base64URLStringToBuffer, bufferToBase64URLString, browserSupportsWebAuthn.
- * Modified for Sklubot: TypeScript, no autofill (conditional mediation) and no abort service, errors reduced to
+ * Modified for Ollobu: TypeScript, no autofill (conditional mediation) and no abort service, errors reduced to
  * "cancelled" / "unsupported" / other. Notices: THIRD_PARTY_NOTICES.md.
  * API: W3C Web Authentication Level 3 (https://www.w3.org/TR/webauthn-3/), §5.1.3 create(), §5.1.4 get().
  */

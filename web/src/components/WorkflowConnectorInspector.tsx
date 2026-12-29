@@ -8,7 +8,7 @@ type Capability=ConnectorIdentity&{connectionName:string};
 type OperationContract={capability:Capability;fields:ConnectorField[];executionAuthorized:false};
 type Catalogue={operations:Capability[];executionAuthorized:false;truncated:boolean};
 type ActionStep={id:string;label:string};
-export function WorkflowConnectorInspector({accountId,agents,disabled,actions=[],onBind}:{accountId:string;agents:Agent[];disabled:boolean;actions?:ActionStep[];onBind?:(nodeId:string,config:Record<string,unknown>)=>void}){
+export function WorkflowConnectorInspector({accountId,agents,disabled,actions=[],preferredTarget="",onBind}:{accountId:string;agents:Agent[];disabled:boolean;actions?:ActionStep[];preferredTarget?:string;onBind?:(nodeId:string,config:Record<string,unknown>)=>void}){
  const t=useT();
  const d=sideText("workflowConnector",FORM_TEXT,useLocale());
  const [verified,setVerified]=useState<VerifiedConnector|null>(null);
@@ -20,7 +20,8 @@ export function WorkflowConnectorInspector({accountId,agents,disabled,actions=[]
  const currentScope=useRef("");
  const currentArgs=useRef("{}");
  const draftContext=useRef("");
- const [target,setTarget]=useState("");
+ const [target,setTarget]=useState(preferredTarget);
+ const fixedTarget=actions.length===1&&actions[0].id===preferredTarget?actions[0]:null;
  const [agent,setAgent]=useState("");
  const [catalogue,setCatalogue]=useState<Catalogue|null>(null);
  const [selected,setSelected]=useState("");
@@ -31,10 +32,10 @@ export function WorkflowConnectorInspector({accountId,agents,disabled,actions=[]
  const [epoch,refresh]=useState(0);
  useEffect(()=>{
   verifyRequest.current?.abort();verifyRequest.current=null;setBusy(false);
-  const context=JSON.stringify([accountId,agent]);
+  const context=JSON.stringify([accountId,agent,preferredTarget]);
   const changed=draftContext.current!==context;draftContext.current=context;
   setCatalogue(null);setError("");setNotice("");setVerified(null);setContract(null);setContractError("");
-  if(changed){setSelected("");setArgs("{}");setFieldDraft({});setFieldErrors({});setTarget("");}
+  if(changed){setSelected("");setArgs("{}");setFieldDraft({});setFieldErrors({});setTarget(preferredTarget);}
   if(!agent||!agents.some(a=>a.id===agent))return;
   const controller=new AbortController();
   api<Catalogue>("GET","/workflow-capabilities?botId="+encodeURIComponent(agent),undefined,controller.signal,accountId).then(r=>{
@@ -43,7 +44,7 @@ export function WorkflowConnectorInspector({accountId,agents,disabled,actions=[]
    setCatalogue(r);
   }).catch(e=>{if(!controller.signal.aborted)setError(errText(e));});
   return()=>controller.abort();
- },[accountId,agent,agents.map(a=>a.id).join("|"),epoch]);
+ },[accountId,agent,agents.map(a=>a.id).join("|"),epoch,preferredTarget]);
  const cap=catalogue?.operations.find(x=>x.id===selected);
  const scopeKey=connectorScope(accountId,agent,cap);
  currentScope.current=scopeKey;currentArgs.current=args;
@@ -122,12 +123,12 @@ export function WorkflowConnectorInspector({accountId,agents,disabled,actions=[]
   {cap&&bindingReady&&onBind&&<div className="wf-connections">
    <p>{t("workflow.connectors.readText")}</p>
    {!verifiedCurrent?<p>{t("workflow.connectors.verifyFirst")}</p>:null}
-   <label>{t("workflow.connectors.actionStep")}<select className="input" aria-label={t("workflow.connectors.actionStep")} value={target} disabled={disabled||busy||!actions.length} onChange={e=>setTarget(e.target.value)}><option value="">{t("workflow.common.choose")}</option>{actions.map(a=><option key={a.id} value={a.id}>{a.label||a.id}</option>)}</select></label>
+   {fixedTarget?<p>{t("workflow.connectors.actionStep")} : <strong>{fixedTarget.label||fixedTarget.id}</strong></p>:<label>{t("workflow.connectors.actionStep")}<select className="input" aria-label={t("workflow.connectors.actionStep")} value={target} disabled={disabled||busy||!actions.length} onChange={e=>setTarget(e.target.value)}><option value="">{t("workflow.common.choose")}</option>{actions.map(a=><option key={a.id} value={a.id}>{a.label||a.id}</option>)}</select></label>}
    {!actions.length&&<p>{t("workflow.connectors.addActionFirst")}</p>}
    <button type="button" className="btn btn-small" disabled={disabled||busy||!actions.some(a=>a.id===target)||!verifiedCurrent} onClick={()=>{
     if(!verified||!verifiedCurrent||!cap.schemaHash||currentScope.current!==scopeKey||!actions.some(a=>a.id===target))return;
     onBind(target,{operation:{kind:"connector_read",bot_id:agent,capability_id:cap.id,schema_hash:cap.schemaHash,input:JSON.parse(verified.args)}});
-    setNotice(t("workflow.connectors.pinned"));setTarget("");
+    setNotice(t("workflow.connectors.pinned"));setTarget(preferredTarget);
    }}>{t("workflow.connectors.pin")}</button>
   </div>}
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}

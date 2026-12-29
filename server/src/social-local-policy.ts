@@ -32,5 +32,7 @@ export function remoteSocialAllowed(method: string, path: string, env: Record<st
  const m = /^\/social\/(?:apps|connect)\/([^/]+)$/.exec(p);
  return m ? socialRemoteNetworkAllowed(m[1], env) : true;
 }
-/** Agents may read status, write/revise drafts and request approval (never approve or publish) when remote is on. */
-export const socialAgentToolsEnabled = (): boolean => socialRemoteEnabled();
+/** Creating and inspecting drafts is local, independent of provider qualification. */
+export const socialAgentToolsEnabled = (): boolean => true;
+/** Only the approval request needs the remote publishing mode. No agent can approve or publish. */
+export const socialAgentToolAllowed = (name: string): boolean => name !== "social_request_approval" || socialRemoteEnabled();

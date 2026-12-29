@@ -277,7 +277,7 @@ let perso = ""; let pro = ""; let outlook = ""; let slackAcc = ""; let cal = "";
 const mail = (owner: string, f: Partial<Mail> & { subject: string }) => { const x: Mail = { id: `m${g.mail.length + 1}x`, threadId: `t${g.mail.length + 1}`, at: Date.now(), from: "Client <client@acme.example>", to: owner, body: "Hello", owner, ...f }; g.mail.push(x); return x; };
 
 test("setup", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
 });

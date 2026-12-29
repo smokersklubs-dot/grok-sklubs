@@ -118,6 +118,7 @@ export const NOTHING_OPEN: WorkOpen = { mission: null, creation: null, version: 
 export function searchFor(view: View, search: string, botId: string | null, open: WorkOpen = NOTHING_OPEN): string {
   const p = new URLSearchParams(search);
   p.set("view", SLUG[view]);
+  p.delete("design"); if (p.get("studio") === "design") p.delete("studio");
   if (view === "chat" && botId) p.set("bot", botId); else p.delete("bot");
   if (view === "missions" && open.mission) p.set("mission", open.mission); else p.delete("mission");
   if (view === "missions" && !open.mission && open.agenda) p.set("agenda", "1"); else p.delete("agenda");

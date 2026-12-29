@@ -19,6 +19,8 @@ import { evaluateWorkflowData } from "./workflow-data.js";
 import { checkRunnableFor, LOCAL_OPS, runWorkflow, workflowRuns } from "./workflow-runner.js";
 import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
 import { writeApprovals, WriteApprovalError, type WriteStatus } from "./workflow-write-approvals.js";
+import { listWorkflowFileAgents,listWorkflowFiles,pinFileImport,WorkflowFileError } from "./workflow-file-import.js";
+import { refusalText } from "./apierrors.js";
 
 type E = { Variables: { user: UserRecord } };
 const store = createWorkflowDraftStore(db);
@@ -37,16 +39,19 @@ async function json(c: Context<E>, max = 100_000): Promise<Record<string, unknow
   return data as Record<string, unknown>;
 }
 function failure(c: Context<E>, e: unknown) {
-  if (e instanceof WriteApprovalError) return c.json({ error: e.message }, e.status as 404 | 409);
-  if (e instanceof WorkflowStorageError || e instanceof WorkflowCredentialError) return c.json({ error: e.message }, e.status);
+  if (e instanceof WriteApprovalError) return c.json({ error: refusalText(c, e.message) }, e.status as 404 | 409);
+  if (e instanceof WorkflowStorageError || e instanceof WorkflowCredentialError) return c.json({ error: refusalText(c, e.message) }, e.status);
   throw e;
 }
 
 const WRITE_STATUS = new Set(["pending", "sending", "done", "failed", "uncertain", "refused", "expired"]);
 export function registerWorkflowRunRoutes(api: Hono<E>) {
+  // Only metadata for this owner; the selected file is verified and pinned, never exposed by a URL.
+  api.get("/workflow-files",(c)=>{try {const ownerId=c.get("user").id;const botId=c.req.query("botId");return botId===undefined?c.json({agents:listWorkflowFileAgents(ownerId)}):c.json({files:listWorkflowFiles(ownerId,botId)});}catch(e){if(e instanceof WorkflowFileError)return c.json({error:refusalText(c,e.message)},e.status);throw e;}});
+  api.post("/workflow-files/reference",async c=>{try{return c.json({operation:pinFileImport(c.get("user").id,await json(c,2000))});}catch(e){if(e instanceof WorkflowFileError)return c.json({error:refusalText(c,e.message)},e.status);return failure(c,e);}});
   api.get("/workflow-approvals", (c) => {
     const status = c.req.query("status");
-    if (status !== undefined && !WRITE_STATUS.has(status)) return c.json({ error: "Statut inconnu." }, 400);
+    if (status !== undefined && !WRITE_STATUS.has(status)) return c.json({ error: refusalText(c, "Unknown status.") }, 400);
     return c.json({ approvals: writeApprovals.list(c.get("user").id, status as WriteStatus | undefined) });
   });
   api.post("/workflow-approvals/:id/decision", async (c) => {
@@ -65,10 +70,10 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
       if (body.expectedRevision !== undefined && body.expectedRevision !== item.revision)
         throw new WorkflowStorageError(409, "Le workflow a changé depuis ton dernier enregistrement : recharge-le avant de l'exécuter.");
       try { checkRunnableFor(item.draft, ownerId); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
-      if (running.has(ownerId)) return c.json({ error: "Une exécution est déjà en cours : attends qu'elle se termine." }, 409);
+      if (running.has(ownerId)) return c.json({ error: refusalText(c, "A run is already in progress: wait for it to finish.") }, 409);
       let until: string | undefined;
       if (body.until !== undefined) {
-        if (typeof body.until !== "string" || !item.draft.nodes.some((n) => n.id === body.until)) return c.json({ error: "Bloc introuvable dans ce workflow." }, 400);
+        if (typeof body.until !== "string" || !item.draft.nodes.some((n) => n.id === body.until)) return c.json({ error: refusalText(c, "Block not found in this workflow.") }, 400);
         until = body.until;
       }
       running.add(ownerId);
@@ -77,25 +82,6 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
         return c.json({ run });
       } finally { running.delete(ownerId); }
     } catch (e) { return failure(c, e); }
-  });
-  /** Test the saved graph with samples, never external calls or production history. Revision is mandatory. */
-  api.post("/workflow-drafts/:id/test", async (c) => {
-    const ownerId = c.get("user").id;
-    try {
-      const body = await json(c);
-      const item = store.get(ownerId,c.req.param("id"));
-      if (!item) throw new WorkflowStorageError(404,"Workflow introuvable.");
-      if (body.expectedRevision !== item.revision) throw new WorkflowStorageError(409,"Le workflow a changé : recharge-le avant de le tester.");
-      if (running.has(ownerId)) return c.json({ error:"Une exécution est déjà en cours : attends qu'elle se termine." },409);
-      const until = body.until;
-      if (until !== undefined && (typeof until !== "string" || !item.draft.nodes.some(n => n.id === until))) return c.json({error:"Bloc introuvable dans ce workflow."},400);
-      running.add(ownerId);
-      try {
-        const run = await runWorkflow(item.draft,ownerId,{source:"test",revision:item.revision,...(typeof until === "string" ? {until} : {}),...(body.input !== undefined ? {input:body.input} : {})});
-        return c.json({run});
-      } catch (e) { return c.json({error:(e as Error).message},400); }
-      finally { running.delete(ownerId); }
-    } catch (e) { return failure(c,e); }
   });
   /** Live preview of a local data block on a sample (the previous step's last output). Pure computation: no run is stored, nothing is sent, no connector or model is touched. */
   api.post("/workflow-ops/preview", async (c) => {
@@ -109,19 +95,39 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
         const text = JSON.stringify(value);
         if (Buffer.byteLength(text) > 100_000) return c.json({ ok: false, error: "Résultat trop long pour l'aperçu (il sera complet à l'exécution)." });
         return c.json({ ok: true, value });
-      } catch {
+      } catch (e) {
+        if ((op as Record<string,unknown>).kind === "join" && e instanceof Error && e.message.startsWith("Jointure :")) return c.json({ok:false,error:e.message});
         return c.json({ ok: false, error: "Cette opération ne s'applique pas à cet échantillon : champ absent, liste attendue ou paramètre incomplet." });
       }
     } catch (e) { return failure(c, e); }
   });
+  /** Test the saved graph with samples, never external calls or production history. Revision is mandatory. */
+  api.post("/workflow-drafts/:id/test", async (c) => {
+    const ownerId = c.get("user").id;
+    try {
+      const body = await json(c);
+      const item = store.get(ownerId,c.req.param("id"));
+      if (!item) throw new WorkflowStorageError(404,"Workflow introuvable.");
+      if (body.expectedRevision !== item.revision) throw new WorkflowStorageError(409,"Le workflow a changé : recharge-le avant de le tester.");
+      if (running.has(ownerId)) return c.json({ error:refusalText(c, "A run is already in progress: wait for it to finish.") },409);
+      const until = body.until;
+      if (until !== undefined && (typeof until !== "string" || !item.draft.nodes.some(n => n.id === until))) return c.json({error:refusalText(c, "Block not found in this workflow.")},400);
+      running.add(ownerId);
+      try {
+        const run = await runWorkflow(item.draft,ownerId,{source:"test",revision:item.revision,...(typeof until === "string" ? {until} : {}),...(body.input !== undefined ? {input:body.input} : {})});
+        return c.json({run});
+      } catch (e) { return c.json({error:(e as Error).message},400); }
+      finally { running.delete(ownerId); }
+    } catch (e) { return failure(c,e); }
+  });
   api.get("/workflow-drafts/:id/runs", (c) => {
     const ownerId = c.get("user").id;
-    if (!store.get(ownerId, c.req.param("id"))) return c.json({ error: "Workflow introuvable." }, 404);
+    if (!store.get(ownerId, c.req.param("id"))) return c.json({ error: refusalText(c, "Workflow not found.") }, 404);
     return c.json({ runs: workflowRuns.list(ownerId, c.req.param("id"), Number(c.req.query("limit") ?? 20) || 20) });
   });
   api.get("/workflow-runs/:id", (c) => {
     const run = workflowRuns.get(c.get("user").id, c.req.param("id"));
-    return run ? c.json({ run }) : c.json({ error: "Exécution introuvable." }, 404);
+    return run ? c.json({ run }) : c.json({ error: refusalText(c, "Run not found.") }, 404);
   });
 
   api.get("/workflow-credentials", (c) => c.json({ credentials: workflowCredentials.list(c.get("user").id) }));
@@ -140,7 +146,7 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
     try {
       const body = await json(c, 2_000);
       const t = WORKFLOW_TEMPLATES.find((x) => x.id === body.template);
-      if (!t) return c.json({ error: "Modèle introuvable." }, 404);
+      if (!t) return c.json({ error: refusalText(c, "Model not found.") }, 404);
       const item = store.create(ownerId, { id: newId("wf").replace(/[^a-zA-Z0-9_-]/g, ""), ownerId, version: 1, status: "draft", nodes: structuredClone(t.nodes), edges: structuredClone(t.edges) });
       return c.json({ item, template: { id: t.id, name: t.name } }, 201);
     } catch (e) { return failure(c, e); }

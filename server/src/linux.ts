@@ -20,9 +20,9 @@ import { INSTALL_LABEL, installId, OWNER_COLUMNS, ownerOf } from "./installowner
 
 export interface Exec { code: number | null; stdout: Buffer; stderr: string; timedOut: boolean }
 
-/** Whether a failed docker call's error is about Docker itself: refused by Sklubot's proxy, or Docker unreachable. */
+/** Whether a failed docker call's error is about Docker itself: refused by Ollobu's proxy, or Docker unreachable. */
 export function dockerTrouble(stderr: string): "proxy_refused" | "daemon_unreachable" | null {
-  if (/Refused by Sklubot's Docker proxy/.test(stderr)) return "proxy_refused";
+  if (/Refused by Ollobu's Docker proxy/.test(stderr)) return "proxy_refused";
   if (/Cannot connect to the Docker daemon|error during connect|spawn docker ENOENT/.test(stderr)) return "daemon_unreachable";
   return null;
 }
@@ -56,7 +56,7 @@ export function docker(args: string[], opts: { timeoutMs?: number; signal?: Abor
     const done = (code: number | null) => {
       clearTimeout(timer);
       opts.signal?.removeEventListener("abort", kill);
-      // The Sentinelle counts Docker calls refused by Sklubot's proxy or that cannot reach Docker at all (not a command's own failure).
+      // The Sentinelle counts Docker calls refused by Ollobu's proxy or that cannot reach Docker at all (not a command's own failure).
       if (code !== 0) { const cls = dockerTrouble(stderr); if (cls) noteSignal("docker_error", cls); }
       resolve({ code, stdout: Buffer.concat(chunks), stderr, timedOut });
     };
@@ -126,7 +126,7 @@ export async function linuxReady(): Promise<{ ok: boolean; reason: string }> {
 
 /**
  * How the bot's library folder reaches its computer. Normally it is a plain folder on this machine.
- * When Sklubot runs in a container, that folder only exists inside a Docker volume, so the same
+ * When Ollobu runs in a container, that folder only exists inside a Docker volume, so the same
  * sub-folder of that volume is mounted instead.
  */
 export function libraryMount(workspace: string, dst = "/root/files", readonly = false): string[] {
@@ -160,7 +160,7 @@ const startForwarder = (key: string) => config.botLink !== "socket" ? Promise.re
  * The computers' network in "socket" mode: a bridge whose containers cannot reach each other
  * (`com.docker.network.bridge.enable_icc=false`), with a fixed interface name so the optional host firewall rules of
  * deploy/install.sh can name it (`com.docker.network.bridge.name`) — both are documented bridge driver options:
- * https://docs.docker.com/engine/network/drivers/bridge/#options. Sklubot's server is not on it. Made if missing: at
+ * https://docs.docker.com/engine/network/drivers/bridge/#options. Ollobu's server is not on it. Made if missing: at
  * start-up, and when a computer finds it gone (wake). Callers at the same moment share one attempt.
  */
 let ensuringNetwork: Promise<string | null> | null = null;
@@ -175,7 +175,7 @@ async function makeBotsNetwork(): Promise<string | null> {
     let opts: Record<string, string> = {};
     try { opts = JSON.parse(r.stdout.toString("utf8")) ?? {}; } catch { /* unreadable */ }
     return opts["com.docker.network.bridge.enable_icc"] === "false" ? null
-      : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs: Sklubot makes it again, and puts each computer back on it at its next start, its files kept.`;
+      : `the network ${name} already exists without com.docker.network.bridge.enable_icc=false: the bots' computers can reach each other on it. Remove it (docker network rm ${name}) while no computer runs: Ollobu makes it again, and puts each computer back on it at its next start, its files kept.`;
   }
   const made = await docker(["network", "create", "--driver", "bridge", "-o", "com.docker.network.bridge.enable_icc=false", "-o", "com.docker.network.bridge.name=sklubot-bots", "--label", "sklubot=bots", name], { timeoutMs: 20_000 });
   if (made.code !== 0) throw new Error(`could not create the bots' network ${name}: ${made.stderr.trim().slice(0, 300)}`);
@@ -669,7 +669,7 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     "run", "-d", "--name", nameOf(key), "--hostname", "computer", "--init",
     // How the bot's subscription tools reach this server's tool endpoint: "socket" mode — the bots' own network, cut off
     // from this server's ports and from each other, plus the computer's own socket (see BOT_LINK_MOUNT); "network" mode
-    // — on Sklubot's Docker network when it runs in a container (ENGINE_BASE_URL=http://sklubot:3000), or, for a server
+    // — on Ollobu's Docker network when it runs in a container (ENGINE_BASE_URL=http://sklubot:3000), or, for a server
     // running directly on this machine (local development), a route to the host as host.docker.internal.
     ...(config.botLink === "socket" ? ["--network", config.botsNetwork] : config.desktopNetwork ? ["--network", config.desktopNetwork] : ["--add-host", "host.docker.internal:host-gateway"]),
     // L10: --memory-swap equal to --memory: no swap on top of the memory limit ("If --memory-swap is set to the same
@@ -736,7 +736,7 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
         // settings) and its library are kept; what was installed outside /root is not. A running computer keeps it until
         // it next starts. A computer made before this label existed counts as made without the team folder.
         const teamDiffers = power === "asleep" && (labels[TEAM_LABEL] === "1") !== !!team;
-        // Made with another way to this server (older computers on Sklubot's own network, H2), another runtime, or
+        // Made with another way to this server (older computers on Ollobu's own network, H2), another runtime, or
         // other libraries (a shared computer): made again the same way, even when on, as long as nothing runs in it.
         const specDiffers = (labels[SPEC_LABEL] ?? "") !== spec && (power === "asleep" || !(m && m.busy > 0));
         if (teamDiffers || specDiffers) {

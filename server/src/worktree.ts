@@ -100,23 +100,57 @@ async function worktreeDir(bot: BotRecord, folder: unknown, name: unknown): Prom
   return { dir, target };
 }
 
-export interface WorktreeDiff { name: string; branch: string; stat: string; diff: string; truncated: boolean; dirty: boolean }
+/** Current worktree vs HEAD remains the original contract; review adds merge-base vs working copy. */
+export interface WorktreeReview {
+  baseSha: string; headSha: string; targetSha: string; stat: string; diff: string; truncated: boolean;
+  untracked: string[]; untrackedTruncated: boolean;
+}
+export interface WorktreeDiff { name: string; branch: string; stat: string; diff: string; truncated: boolean; dirty: boolean; review: WorktreeReview }
+const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const MAX_UNTRACKED_NAMES = 200, MAX_UNTRACKED_CHARS = 16 * 1024;
+const boundedDiff = (text: string) => ({ diff: text.slice(0, MAX_DIFF_CHARS), truncated: text.length > MAX_DIFF_CHARS });
+/** The review never opens untracked files: only their Git paths, excluding ignored files. */
+function boundedUntracked(raw: string): Pick<WorktreeReview, "untracked" | "untrackedTruncated"> {
+  const untracked: string[] = []; let size = 0;
+  for (const name of raw.split("\0").filter(Boolean)) {
+    if (untracked.length >= MAX_UNTRACKED_NAMES || size + name.length > MAX_UNTRACKED_CHARS) return { untracked, untrackedTruncated: true };
+    untracked.push(name); size += name.length;
+  }
+  return { untracked, untrackedTruncated: false };
+}
 
 export async function worktreeDiff(bot: BotRecord, folder: unknown, name: unknown): Promise<WorktreeDiff> {
   const { dir, target } = await worktreeDir(bot, folder, name);
   await localConfig(dir);
-  const [status, stat, full, branch] = await Promise.all([
-    wtGit(dir, ["status", "--porcelain"], target),
-    wtGit(dir, ["diff", "--stat", "HEAD"], target).catch(() => ""),
-    wtGit(dir, ["diff", "HEAD"], target).catch(() => ""),
-    wtGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"], target).catch(() => ""),
-  ]);
-  const truncated = full.length > MAX_DIFF_CHARS;
-  return {
-    name: path.basename(target), branch: branch.trim(), stat: stat.trim(),
-    diff: truncated ? full.slice(0, MAX_DIFF_CHARS) : full, truncated,
-    dirty: status.trim().length > 0,
+  // Ref values are captured once, then only validated object IDs enter diff commands. No checkout/rebase.
+  const read = (a: string[], at = target) => wtGit(dir, ["--no-optional-locks", ...a], at);
+  const commit = async (at: string) => {
+    const sha = (await read(["rev-parse", "--verify", "HEAD^{commit}"], at)).trim();
+    if (!SHA.test(sha)) throw new DeliveryError(409, "The worktree review is unavailable. Check the repository or retry.");
+    return sha;
   };
+  try {
+    const [headSha, targetSha] = await Promise.all([commit(target), commit(dir)]);
+    const baseSha = (await read(["merge-base", "--all", targetSha, headSha])).trim();
+    if (!SHA.test(baseSha)) throw new Error("Review requires one unambiguous merge-base.");
+    const diffArgs = (sha: string, stat = false) => ["diff", "--no-ext-diff", "--no-textconv", ...(stat ? ["--stat"] : []), sha, "--"];
+    const status = await read(["status", "--porcelain"]);
+    const [stat, full, branch, reviewStat, reviewFull, untrackedRaw] = await Promise.all([
+      read(diffArgs(headSha, true)), read(diffArgs(headSha)), read(["rev-parse", "--abbrev-ref", "HEAD"]),
+      read(diffArgs(baseSha, true)), read(diffArgs(baseSha)), read(["ls-files", "--others", "--exclude-standard", "-z"]),
+    ]);
+    // Do not return an apparently valid snapshot from a changed branch/base or an obvious working-copy race.
+    if (await commit(target) !== headSha || await commit(dir) !== targetSha || await read(["status", "--porcelain"]) !== status) throw new Error("The worktree changed during review; retry.");
+    return {
+      name: path.basename(target), branch: branch.trim(), stat: stat.trim().slice(0, MAX_DIFF_CHARS),
+      ...boundedDiff(full), dirty: status.trim().length > 0,
+      review: { baseSha, headSha, targetSha, stat: reviewStat.trim().slice(0, MAX_DIFF_CHARS), ...boundedDiff(reviewFull), ...boundedUntracked(untrackedRaw) },
+    };
+  } catch (e) {
+    if (e instanceof DeliveryError) throw e;
+    // A Git failure or output cap is not an empty/clean review. Do not return subprocess diagnostics containing paths.
+    throw new DeliveryError(409, "The worktree review is unavailable. Check the repository or retry.");
+  }
 }
 
 export async function removeWorktree(bot: BotRecord, folder: unknown, name: unknown): Promise<{ removed: string; branchKept: string }> {

@@ -76,7 +76,7 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
   };
   const label = (ref: string) => { const m = ref.split(":").slice(1).join(":") || ref; return m === "default" ? t("c7.model.default") : prettyModel(m); };
   const current = chosen || bot.model;
-  const level = percent === null ? "unknown" : percent >= 85 ? "high" : percent >= 60 ? "mid" : "low";
+  const level = percent === null ? "unknown" : percent >= 80 ? "high" : percent >= 60 ? "mid" : "low";
   return (
     <div className="composer-meta">
       <div className="menu-wrap">

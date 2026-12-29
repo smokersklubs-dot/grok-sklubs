@@ -9,6 +9,16 @@ export function connectionCard(n: Network, overview: Pick<Overview, "accounts" |
   return { accounts, active, needsReauth, ready, directOAuth: ready && n.auth === "oauth2" };
 }
 
+export type ConnectionState = "local" | "unavailable" | "reauth" | "connected" | "ready";
+/** One honest status. Historical connected accounts do not imply the server can connect now. */
+export function connectionState(n: Network, overview: Pick<Overview, "accounts" | "remoteEnabled">): ConnectionState {
+  if (!overview.remoteEnabled) return "local";
+  const card = connectionCard(n, overview);
+  if (!card.ready) return "unavailable";
+  if (card.needsReauth) return "reauth";
+  return card.active ? "connected" : "ready";
+}
+
 type Response = { url?: string; accounts?: Account[] };
 type ConnectApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 export async function connectAccount(n: Network, remoteEnabled: boolean, owner: string | undefined, currentOwner: () => string | undefined, api: ConnectApi, fields: Record<string, string>, navigate: (url: string) => void): Promise<{ kind: "obsolete" | "redirect" } | { kind: "connected"; count: number }> {

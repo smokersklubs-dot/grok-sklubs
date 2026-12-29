@@ -44,8 +44,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
 }
 const wait = async (ok: () => boolean, ms = 5000) => { const t = Date.now(); while (!ok()) { if (Date.now() - t > ms) throw new Error("timeout"); await new Promise((r) => setTimeout(r, 10)); } };
 
-await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("b", "POST", "/auth/signup", { email: "stranger@example.com", name: "Other", password: "password-1", locale: "en" });
+await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("b", "POST", "/auth/signup", { email: "stranger@example.com", name: "Other", password: "password-123", locale: "en" });
 const main = (await call("a", "GET", "/bots")).json.bots[0];
 const strangerMain = (await call("b", "GET", "/bots")).json.bots[0];
 const userA = bots.byId(main.id)!.userId;

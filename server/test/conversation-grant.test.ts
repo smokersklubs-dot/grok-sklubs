@@ -112,10 +112,10 @@ const grantsOf = async (who: "owner" | "other" = "owner") => (await call(who, "G
 const stateOf = (id: string) => q.get<{ state: string; ended_reason: string | null; uses: number }>("SELECT state, ended_reason, uses FROM conversation_grants WHERE id = ?", id);
 
 test("setup: two accounts", async () => {
-  const a = await call("owner", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password123", locale: "fr" });
+  const a = await call("owner", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(a.status, 200, a.text);
   ownerId = a.json.user.id;
-  const b = await call("other", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password123", locale: "fr" });
+  const b = await call("other", "POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(b.status, 200, b.text);
   otherId = b.json.user.id;
   assert.notEqual(ownerId, otherId);
@@ -334,8 +334,13 @@ test("clearing the conversation ends it", async () => {
   const id = passes(await authorize(turn, contact()), "granted");
   assert.equal((await call("owner", "POST", `/bots/${b}/reset`)).status, 200);
   for (const s of SAID) rowStore.append(bots.byId(b)!, { kind: "message", role: "user", text: s });
-  asks(await authorize(await turnOf(b), contact()), "the new conversation");
-  asks(await authorize(turn, contact()), "a turn left over from the cleared conversation");
+  const fresh = await turnOf(b);
+  assert.notEqual(fresh.generation, turn.generation, "clearing advances the generation");
+  asks(await authorize(fresh, contact()), "the new conversation");
+  const pending = () => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM approvals WHERE bot_id = ? AND status = 'pending'", b)!.n;
+  const before = pending();
+  assert.equal((await authorize(turn, contact())).kind, "block", "a turn left over from the cleared conversation cannot use apps or ask again");
+  assert.equal(pending(), before, "a stale turn creates no new pending approval");
   assert.equal((await grantsOf()).some((g) => g.id === id), false);
   assert.equal(stateOf(id)!.ended_reason, "cleared");
   // Deleting the bot removes its grants with it.

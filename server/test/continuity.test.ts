@@ -34,7 +34,7 @@ async function signup(name: string) {
   const res = await call("", "POST", "/auth/signup", {
     name,
     email: name + "@example.com",
-    password: "password123",
+    password: "mot-de-passe-test",
     locale: "fr",
   });
   const user = users.byId(((await res.json()) as any).user.id)!;

@@ -27,8 +27,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   if (set) cookies[who] = set.split(";")[0];
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" }, "b");
 const me = q.get<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.com'")!.id;
 const them = q.get<{ id: string }>("SELECT id FROM users WHERE email = 'other@example.com'")!.id;
 const bot = (await call("GET", "/bots")).json.bots[0];

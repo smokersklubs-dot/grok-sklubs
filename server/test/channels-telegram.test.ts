@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 
 // L162 + OpenClaw I8 (channelaccess.ts, channelrelay.ts, telegram.ts): someone other than the owner who writes to a bot
 // gets an 8-character code valid 1 hour (at most 3 waiting per channel), the owner approves / refuses / revokes in
-// Sklubot, an approved person talks to the bot as a member (never the owner's words) in a thread of their own, and the
+// Ollobu, an approved person talks to the bot as a member (never the owner's words) in a thread of their own, and the
 // bot's reply goes back to their own chat. Approvals stay the owner's.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-channels-tg-"));
 process.env.SESSION_SECRET = "channels-tg-secret-channels-tg-secret";
@@ -76,7 +76,7 @@ async function until<T>(fn: () => T | Promise<T>, what: string, ms = 8000): Prom
 }
 after(() => { telegram.stopAll(); local.closeAllConnections(); local.close(); });
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 const status = await telegram.connect(bots.byId(botId)!, "123:abc");
 telegram.start();
@@ -105,7 +105,7 @@ test("pairing rules: 8-character code without ambiguous letters, same code when 
   assert.equal(access.list(bot.id).filter((c) => c.channel === "slack").length, 1);
 });
 
-test("a stranger on Telegram gets a code; the owner approves it in Sklubot; the stranger is told", async () => {
+test("a stranger on Telegram gets a code; the owner approves it in Ollobu; the stranger is told", async () => {
   push({ message: { message_id: 10, text: "Salut, tu es qui ?", chat: { id: 77, type: "private" }, from: { id: 77, first_name: "Camille", last_name: "Durand" } } });
   const m = await said(77, /code de demande : [A-Z2-9]{8}/);
   const code = /([A-Z2-9]{8})/.exec(m.body.text)![1];
@@ -205,7 +205,7 @@ test("the owner adds someone by id (allow-list); ids are checked per service; ot
   await said(555, /je transmets/);
   const mine = cookies.a;
   cookies.a = "";
-  await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2", locale: "en" });
+  await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-234", locale: "en" });
   assert.equal((await call("GET", `/bots/${botId}/channels`)).status, 404);
   assert.equal((await call("POST", `/bots/${botId}/contacts/approve`, { code: "AAAAAAAA" })).status, 404);
   cookies.a = mine;

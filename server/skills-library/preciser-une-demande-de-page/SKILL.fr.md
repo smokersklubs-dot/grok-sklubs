@@ -3,7 +3,7 @@ name: Préciser une demande de page
 description: Transformer une demande vague de page, d'écran ou de visuel (« une jolie page pour mon restaurant ») en cahier précis - but et ambiance en une ligne, l'appareil, des sections numérotées, des mots d'ambiance qui veulent dire quelque chose, les couleurs par rôle tirées de la charte - avant de la construire avec page_publish, artifact_create ou image_generate.
 ---
 
-> Adaptée de google-labs-code/stitch-skills « enhance-prompt » (© 2026 Google LLC, Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : réécrite comme un cahier pour les pages, artefacts et images Sklubot au lieu de consignes pour l'outil de design d'origine ; la charte remplace le fichier de design d'origine ; traduite en français.
+> Adaptée de google-labs-code/stitch-skills « enhance-prompt » (© 2026 Google LLC, Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : réécrite comme un cahier pour les pages, artefacts et images Ollobu au lieu de consignes pour l'outil de design d'origine ; la charte remplace le fichier de design d'origine ; traduite en français.
 
 # Préciser une demande de page
 

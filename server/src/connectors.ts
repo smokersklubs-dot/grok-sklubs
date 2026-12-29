@@ -1,3 +1,4 @@
+import { looksLikeRead, remoteNameRisk } from "./agent/remote-safety.js";
 import { mcpResult, type ConnectorToolResult } from "./connector-structured-result.js";
 import { beginGithubSetup, GITHUB_READ_URL, GITHUB_WRITE_URL } from "./githubapp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -33,14 +34,9 @@ const entries = new Map<string, Entry>();
 const authOf = (r: any): ConnectorAuth => (r.auth === "oauth" ? "oauth" : r.token_enc ? "token" : "none");
 const toRecord = (r: any): ConnectorRecord => ({ id: r.id, userId: r.user_id, name: r.name, url: r.url, tokenEnc: r.token_enc, auth: authOf(r) });
 
-const READ_WORDS = new Set(["get", "list", "search", "fetch", "find", "read", "retrieve", "query", "lookup", "check", "describe", "view", "count", "show"]);
-/** A tool is treated as read-only when the server says so, or when its name reads like a lookup. */
+/** Advisory classification only: a third-party positive hint never overrides a committing name. */
 export function looksReadOnly(name: string, hint?: boolean): boolean {
-  // Arbitrary code execution is not read-only, even if a remote tool claims it is.
-  if (/^execute_code$/i.test(name)) return false;
-  if (/^(?:make_(?:conversation_)?call|buy_number|send_message|COMPOSIO_(?:MULTI_EXECUTE_TOOL|REMOTE_(?:BASH_TOOL|WORKBENCH)|MANAGE_CONNECTIONS))$/i.test(name)) return false;
-  if (hint !== undefined) return hint;
-  return name.split(/[^a-zA-Z0-9]+|(?<=[a-z])(?=[A-Z])/).some((word) => READ_WORDS.has(word.toLowerCase()));
+  return !remoteNameRisk(name) && hint !== false && looksLikeRead(name);
 }
 
 /**
@@ -50,7 +46,7 @@ export function looksReadOnly(name: string, hint?: boolean): boolean {
  * "irreversible" warning on a card (agent/irreversible.ts), it never lets anything through.
  */
 export function destructiveHint(a: { readOnlyHint?: boolean; destructiveHint?: boolean } | undefined): boolean {
-  return a?.readOnlyHint !== true && a?.destructiveHint === true;
+  return a?.destructiveHint === true;
 }
 
 // ── OAuth ────────────────────────────────────────────────────────────────────
@@ -96,7 +92,7 @@ class ConnectorOAuth implements OAuthClientProvider {
   get redirectUrl() { return oauthRedirectUri(); }
   get clientMetadata(): OAuthClientMetadata {
     // RFC 7591 client metadata, used only for dynamic registration. A public client: PKCE, no secret.
-    return { client_name: "Sklubot", redirect_uris: [oauthRedirectUri()], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" };
+    return { client_name: "Ollobu", redirect_uris: [oauthRedirectUri()], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" };
   }
   state() { return this.mode.kind === "start" ? this.mode.state : randomToken(24); }
   clientInformation() { return loadOAuth(this.id).client; }
@@ -303,7 +299,7 @@ export async function githubWriteToken(owner: string, id: string) {
 export async function githubActionsRead(owner:string, connector:string|null, repo:string, suffix:string):Promise<unknown> {
   if(!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(repo) || repo.endsWith("/.") || repo.endsWith("/..") ||
     !/^runs(?:\?(?:per_page=1|status=failure&per_page=8)|\/\d+(?:\/attempts\/\d+\/jobs\?per_page=100)?)$/.test(suffix)) throw Error("Requête GitHub invalide.");
-  const headers:Record<string,string>={accept:"application/vnd.github+json","user-agent":"Sklubot"};
+  const headers:Record<string,string>={accept:"application/vnd.github+json","user-agent":"Ollobu"};
   if(connector!==null) {
     const rec=recordOf(owner,connector);
     if(!rec || rec.url!==GITHUB_READ_URL)throw Error("Reconnecte GitHub dans les applis.");
@@ -442,7 +438,7 @@ export const connectors = {
    */
   async finishSignIn(params: { state: string; code?: string; error?: string; iss?: string }, sessionUserId?: string): Promise<{ userId: string; connector: Connector; botId: string | null; seq: number | null; alreadyDone?: boolean }> {
     const row = params.state ? q.get<{ user_id: string; connector_id: string; verifier_enc: string; bot_id: string | null; seq: number | null; expires_at: number; used_at: number | null }>("SELECT * FROM oauth_pending WHERE state_hash = ?", sha256(params.state)) : undefined;
-    if (!row || row.expires_at < now()) throw new Error("This sign-in link has expired or was already used. Start again from Sklubot.");
+    if (!row || row.expires_at < now()) throw new Error("This sign-in link has expired or was already used. Start again from Ollobu.");
     if (sessionUserId && sessionUserId !== row.user_id) throw new Error("This sign-in was started from another account.");
     const record = recordOf(row.user_id, row.connector_id);
     if (!record) throw new Error("That connector does not exist any more.");
@@ -450,7 +446,7 @@ export const connectors = {
       // A second arrival of the same callback: nothing is exchanged again (the state stays single use); it only reports how the first one went.
       const connector = connectors.list(row.user_id).find((c) => c.id === record.id);
       if (connector && connector.oauth?.signedIn) return { userId: row.user_id, connector, botId: null, seq: null, alreadyDone: true };
-      throw new Error("This sign-in link has expired or was already used. Start again from Sklubot.");
+      throw new Error("This sign-in link has expired or was already used. Start again from Ollobu.");
     }
     // Consumed now; the row is kept until it expires only to recognise a duplicate arrival.
     q.run("UPDATE oauth_pending SET used_at = ? WHERE state_hash = ?", now(), sha256(params.state));
@@ -500,7 +496,7 @@ export const connectors = {
     }
     return out;
   },
-  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal): Promise<ConnectorToolResult> {
+  async call(connectorId: string, tool: string, args: Record<string, unknown>, botId?: string, signal?: AbortSignal, beforeDispatch?:()=>void): Promise<ConnectorToolResult> {
     if (!connectorAllowedFor(connectorId, botId)) throw new Error("this bot may not use this app: the owner unticked it in Settings → Apps"); // L159
     let found = entries.get(connectorId);
     // A tool offered from the saved list: (re)connect now, without the one-minute pause, and wait for it.
@@ -522,7 +518,10 @@ export const connectors = {
     const longAudio = voiceStudio && (tool === "generate_speech" || tool === "transcribe");
     let res;
     // MCP elicitation (mcpelicit.ts): the call waits while the app's question waits for the owner; its usual timeout (60 s, the SDK default; 5 min for long audio) counts outside that wait.
-    const once = () => callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout }));
+    const once = () => callWithElicitation(connectorId, botId, signal, longAudio ? 300_000 : 60_000, (s, timeout) => {
+      if(!connectorAllowedFor(connectorId,botId))throw new Error("This bot may no longer use this app.");
+      beforeDispatch?.();return live.client.callTool({ name: tool, arguments: args }, undefined, { signal: s, timeout });
+    });
     try {
       try { res = await once(); }
       catch (err) {

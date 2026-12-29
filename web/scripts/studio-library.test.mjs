@@ -1,4 +1,4 @@
-// The redesigned Studio (maquette « Studio vidéo Sklubot — refonte premium »): the rail's eight tools each open a real
+// The redesigned Studio (maquette « Studio vidéo Ollobu — refonte premium »): the rail's eight tools each open a real
 // panel, and every card does what it shows — a text style or a shape is put at the playhead, a badge is two layers,
 // a transition lands on the nearest cut, a look and a subtitle style change the film, a line of the subtitles leads to
 // its moment, « Partager » opens the page to its link. On a phone, Texte, Son and Effets open their sheets.
@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let playwright;
 try { playwright = await import("playwright"); } catch { /* optional outside CI */ }
-const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !playwright && "Playwright is not installed");
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
 async function open(t, device) {
   const { createServer } = await import("vite");
@@ -46,6 +46,22 @@ test("desktop: every rail tool opens its panel, and its cards change the film", 
   await rail("text");
   await page.locator('.studio-lib-style[data-style="title"]').click();
   await saved(page, () => window.__studioSaves.at(-1)?.story.layers?.some(l => l.kind === "text" && l.text === "Ton titre" && l.weight === 700));
+  // Native animated title library: hover previews its own rendered frames and click adds editable preset keyframes.
+  const titlePreset = page.getByRole("button", { name: "Ajouter « Titre qui monte » au film", exact: true });
+  const canvas = titlePreset.locator("canvas");
+  const still = await canvas.evaluate(c => c.toDataURL());
+  await titlePreset.hover();
+  await canvas.evaluate((c, image) => new Promise((resolve, reject) => {
+    const start = performance.now();
+    const check = () => c.toDataURL() !== image ? resolve() : performance.now() - start > 1000 ? reject(Error("Preset preview did not animate")) : requestAnimationFrame(check);
+    check();
+  }), still);
+  await titlePreset.click();
+  await saved(page, () => {
+    const layers = window.__studioSaves.at(-1)?.story.layers ?? [];
+    const preset = layers.find(l => l.preset?.id === "title-rise");
+    return preset && layers.some(l => l.parent === preset.id && l.keys?.length);
+  });
   // Éléments: a circle stays round in 9:16, a badge is a shape and its words.
   await rail("elements");
   await page.getByRole("button", { name: "Cercle", exact: true }).click();
@@ -69,8 +85,13 @@ test("desktop: every rail tool opens its panel, and its cards change the film", 
   await saved(page, () => window.__studioSaves.at(-1)?.story.look === "cine");
   // Légendes: a style card, then a line leads to its moment.
   await rail("captions");
+  assert.equal(await page.locator("[data-word-look]").count(), 6);
+  await page.locator('[data-word-look="karaoke"]').click();
+  await saved(page, () => window.__studioSaves.at(-1)?.story.wordStyle?.look === "karaoke");
+  assert.equal(await page.locator('[data-word-look="karaoke"]').getAttribute("aria-pressed"), "true");
+
   await page.locator(".studio-lib-style", { hasText: "Ambre" }).click();
-  await saved(page, () => window.__studioSaves.at(-1)?.story.captionStyle === "amber");
+  await saved(page, () => window.__studioSaves.at(-1)?.story.captionStyle === "amber" && !window.__studioSaves.at(-1)?.story.wordStyle && window.__studioSaves.at(-1)?.story.words?.length > 0);
   await page.locator(".studio-lib-lines button").nth(1).click();
   assert.match(await page.locator(".studio-timecode b").innerText(), /^0:03/);
 

@@ -1,7 +1,7 @@
 /*
  * Portions adapted from alibaba/open-code-review (https://github.com/alibaba/open-code-review, commit
  * e74f2c6bd4422bd1e12d257d1725bcce1d6b9ddd), Copyright 2026 alibaba/open-code-review Contributors, Apache-2.0;
- * modified for Sklubot: internal/agent/selection.go (one deterministic selection pass with a reason per excluded file)
+ * modified for Ollobu: internal/agent/selection.go (one deterministic selection pass with a reason per excluded file)
  * and internal/config/allowlist/{secret_path.go,default_secret_patterns.json,default_exclude_patterns.json} ported to
  * TypeScript with a small glob matcher; test files are NOT excluded here (the grid asks « test manquant ? », so the
  * reviewer must see them); files are packed into size-bounded lots by folder instead of OCR's LLM grouping.

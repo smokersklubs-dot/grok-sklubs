@@ -8,7 +8,7 @@ import { errText, useT, type Key } from "../i18n";
 import { clockTime, dayLabel, fileSize, isImage } from "../lib/format";
 import { shareLibraryFile } from "../lib/files";
 import { stepSummary } from "../state/items";
-import { requestSummary } from "../lib/requestSummary";
+import { groupBotStatus, type BotStatusHistoryEntry } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré
 import { useStore } from "../state/store";
 import { radius, useTheme } from "../theme";
 import { Icon } from "./Icon";
@@ -179,17 +179,25 @@ export function StepGroup({ rows, live }: { rows: Row[]; live: boolean }) {
   );
 }
 
-export function NoticeRow({ body, botId, seq }: { body: NoticeBody; botId: string; seq: number }) {
+/** Alertes et statut du bot épurés (comme le web) : une ligne discrète, point de ton, détail et historique des bascules au tap, action compacte. */
+export function NoticeRow({ body, botId, seq, statusHistory }: { body: NoticeBody; botId: string; seq: number; statusHistory?: BotStatusHistoryEntry[] }) {
   const { c } = useTheme();
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const tone = body.tone === "error" ? [c.dangerSoft, c.danger] : body.tone === "warn" ? [c.warnSoft, c.warn] : [c.infoSoft, c.info];
+  const [open, setOpen] = useState(body.tone === "error"); // critique : visible en entier
+  const dot = body.tone === "error" ? c.danger : body.tone === "warn" ? c.warn : c.text3;
   return (
-    <View style={[styles.notice, { backgroundColor: tone[0] }]}>
-      <Text style={{ color: tone[1], fontSize: 14, lineHeight: 20 }}>{body.text}</Text>
+    <View style={styles.notice}>
+      <View style={[styles.noticeDot, { backgroundColor: dot }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel={body.text} accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={{ flexShrink: 1 }}>
+        <Text numberOfLines={open ? undefined : 1} style={{ color: body.tone === "error" ? c.danger : c.text2, fontSize: 13, lineHeight: 18, fontWeight: body.tone === "error" ? "600" : "400" }}>{body.text}</Text>
+        {open && statusHistory?.map((h) => (
+          <Text key={h.seq} style={{ color: c.text3, fontSize: 12, lineHeight: 17 }}>{h.text}</Text>
+        ))}
+      </Pressable>
       {body.action?.kind === "continue" && body.action.status === "pending" && (
-        <Pressable accessibilityRole="button" disabled={busy} onPress={async () => { setBusy(true); try { await useStore.getState().continueRow(botId, seq); } catch (e) { Alert.alert("", errText(e)); } finally { setBusy(false); } }} style={[styles.noticeBtn, { borderColor: tone[1] }]}>
-          <Text style={{ color: tone[1], fontWeight: "600" }}>{t("card.notice.continue")}</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={async () => { setBusy(true); try { await useStore.getState().continueRow(botId, seq); } catch (e) { Alert.alert("", errText(e)); } finally { setBusy(false); } }} style={styles.noticeBtn}>
+          <Text style={{ color: c.text, fontWeight: "600", fontSize: 13, textDecorationLine: "underline" }}>{t("card.notice.continue")}</Text>
         </Pressable>
       )}
     </View>
@@ -198,7 +206,13 @@ export function NoticeRow({ body, botId, seq }: { body: NoticeBody; botId: strin
 
 export function EventRow({ body }: { body: EventBody }) {
   const { c } = useTheme();
-  return <Text style={[styles.event, { color: body.tone === "warn" ? c.warn : c.text3 }]}>{body.text}</Text>;
+  const [open, setOpen] = useState(false);
+  const summary = body.event === "call" ? body.call?.summary : undefined;
+  return (
+    <Pressable accessibilityRole={summary ? "button" : undefined} accessibilityState={{ expanded: open }} disabled={!summary} onPress={() => setOpen((v) => !v)}>
+      <Text numberOfLines={open ? undefined : 1} style={[styles.event, { color: body.tone === "warn" ? c.warn : c.text3 }]}>{body.text}{open && summary ? `\n${summary}` : ""}</Text>
+    </Pressable>
+  );
 }
 
 const ACTIVITY: Record<string, Key> = {
@@ -212,9 +226,11 @@ export function ActivityLine({ live, rows }: { live: Live | undefined; rows?: Ro
   const { c } = useTheme();
   const t = useT();
   if (!live?.running && !live?.awaiting) return null;
-  // nod item 3: at once, a one-line summary of the request, until the bot's first step or thought.
-  const asked = !live.steps && (!live.activity || live.activity.kind === "thinking") && rows ? requestSummary(rows) : "";
-  const phrase = live.awaiting ? t("activity.waiting") : live.caption || (asked ? t("activity.request", { text: asked }) : null) || (live.activity ? t(ACTIVITY[live.activity.kind] ?? "activity.working") : t("activity.working"));
+  // Statut épuré : la ligne de statut ouverte (« ne répond pas encore »…) dit
+  // déjà l'état, l'indicateur ne la doublonne pas. Plus d'écho de la demande :
+  // un petit indicateur discret, comme le web en Mode Simple.
+  if (rows && groupBotStatus(rows.filter((r) => !r.thread)).liveSeq !== null) return null;
+  const phrase = live.awaiting ? t("activity.waiting") : live.caption || (live.activity ? t(ACTIVITY[live.activity.kind] ?? "activity.working") : t("activity.working"));
   return (
     <View style={styles.activity} accessibilityLiveRegion="polite">
       {live.awaiting ? <Icon name="dot" size={14} color={c.warn} /> : <ActivityIndicator size="small" color={c.text3} />}
@@ -243,8 +259,9 @@ const styles = StyleSheet.create({
   steps: { paddingHorizontal: 12, marginTop: 8 },
   stepsHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, alignSelf: "flex-start", maxWidth: "92%" },
   stepDot: { width: 7, height: 7, borderRadius: 4, marginTop: 7 },
-  notice: { marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.md, gap: 8 },
-  noticeBtn: { alignSelf: "flex-start", borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 6 },
-  event: { textAlign: "center", fontSize: 13, marginVertical: 8, marginHorizontal: 24 },
+  notice: { flexDirection: "row", alignItems: "flex-start", marginHorizontal: 12, marginTop: 6, gap: 7 },
+  noticeDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
+  noticeBtn: { paddingHorizontal: 4, paddingVertical: 2 },
+  event: { fontSize: 13, marginVertical: 4, marginHorizontal: 12 },
   activity: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
 });

@@ -25,7 +25,7 @@ async function call(method: string, url: string, body?: unknown) {
   if (set) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-assert.equal((await call("POST", "/auth/signup", { email: "ola@example.com", name: "Ola", password: "motdepasse1" })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { email: "ola@example.com", name: "Ola", password: "motdepasse-test" })).status, 200);
 
 /** xAI's documented list (https://docs.x.ai/developers/rest-api-reference/inference/models): USD cents per 100M tokens. */
 const xaiList = (input: number) => ({ data: [
@@ -39,9 +39,9 @@ test("before any refresh: the built-in price, with its date, flagged as old past
   assert.equal(info.origin, "builtin");
   assert.deepEqual(info.prices, [2, 6, 0.5]);
   const f = priceFreshness("grok-4.7");
-  assert.equal(f.checkedOn, "2026-11-16");
-  assert.equal(f.stale, Date.now() - Date.parse("2026-11-16") > 7 * 86_400_000);
-  assert.equal(priceFreshness("claude-opus-5-5").checkedOn, "2026-11-16", "Anthropic has no price endpoint: built-in date");
+  assert.equal(f.checkedOn, "2026-12-28");
+  assert.equal(f.stale, Date.now() - Date.parse("2026-12-28") > 7 * 86_400_000);
+  assert.equal(priceFreshness("claude-opus-5-5").checkedOn, "2026-12-28", "Anthropic has no price endpoint: built-in date");
 });
 
 test("xAI's own list refreshes the price: read as USD per million, tiered, dated, and the change is shown", async () => {

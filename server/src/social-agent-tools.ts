@@ -5,7 +5,7 @@
  */
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { NETWORKS } from "./social-registry.js";
-import { createSocialDraft, social, socialStatus } from "./social-service.js";
+import { addLibraryMedia, createSocialDraft, requireSocialApprovalNetworks, social, socialStatus } from "./social-service.js";
 import { SocialError, type PostInput } from "./social-store.js";
 import { offerSocialHandoff } from "./social-handoff.js";
 import { socialIdentities,SOCIAL_ACCOUNT_STATUS,SOCIAL_STATUS_TOOL_SCHEMA } from "./social-account-capability.js";
@@ -17,13 +17,24 @@ const owner = (c: ToolContext) => c.bot.userId;
 const err = (e: unknown) => ({ isError: true, content: e instanceof SocialError ? `${e.message}${e.issues ? " " + JSON.stringify(e.issues) : ""}` : String((e as Error)?.message ?? e) });
 const brief = (p: ReturnType<typeof social.posts.view>) => p && ({
   id: p.id, revision: p.revision, title: p.title, status: p.status, scheduledAt: p.scheduledAt,
+  media: p.media.map(m=>({id:m.id,name:m.name,alt:m.alt})),
   deliveries: p.deliveries.map((d) => ({ accountId: d.accountId, network: d.network, handle: d.handle, status: d.status, url: d.externalUrl, problems: d.issues.filter((i) => i.blocking).map((i) => i.code) })),
 });
-const input = (a: Record<string, any>): PostInput => ({
+const input = (a: Record<string, any>,c:ToolContext): PostInput => {
+  // A render tool returns its bot's private library path. Resolve that exact file here rather than invent a URL or ID.
+  // This convenience is confined to the current bot's own PNG/MP4 files and never searches other bot libraries.
+  let media=a.media;
+  if(a.libraryMedia!==undefined){
+    if(!Array.isArray(a.libraryMedia)||a.libraryMedia.length>10||a.libraryMedia.some((m:unknown)=>!m||typeof m!=="object"||typeof (m as {path?:unknown}).path!=="string"))throw new SocialError(400,"Invalid library media.");
+    if(media!==undefined&&!Array.isArray(media))throw new SocialError(400,"Invalid Social media.");
+    media=[...(media??[]),...a.libraryMedia.map((m:{path:string;alt?:string})=>({id:addLibraryMedia(owner(c),c.bot.id,m.path,true).id,alt:m.alt??""}))];
+  }
+  return {
   title: a.title, text: a.text, link: a.link, firstComment: a.firstComment, scheduledAt: a.scheduledAt, campaignId: a.campaignId,
+  media,
   accounts: Array.isArray(a.accounts) ? a.accounts.map(String) : undefined,
   variants: a.variants && typeof a.variants === "object" ? a.variants : undefined,
-});
+};};
 const postProps = {
   title: { type: "string", description: "Title (YouTube, Reddit, blogs; optional elsewhere)." },
   text: { type: "string", description: "Post text." },
@@ -31,7 +42,9 @@ const postProps = {
   firstComment: { type: "string", description: "First comment, where the network allows it." },
   scheduledAt: { type: "string", description: "Proposed time, ISO 8601 with time zone, e.g. 2026-12-14T18:30:00+01:00." },
   accounts: { type: "array", items: { type: "string" }, description: "Account ids from social_status." },
-  variants: { type: "object", description: "Per account id: { text?, title?, options? } (options: subreddit, board_id, privacy_level…)." },
+  libraryMedia:{type:"array",items:{type:"object",properties:{path:{type:"string"},alt:{type:"string"}},required:["path"],additionalProperties:false},description:"Explicit PNG/MP4 library paths from your own completed studio exports (such as exports/film.mp4). Resolve to existing Social media. Omit to preserve on revision."},
+  media: { type:"array", items:{type:"object",properties:{id:{type:"string"},alt:{type:"string"}},required:["id"],additionalProperties:false}, description:"Existing owner Social media IDs; omit to preserve common media on revision. No URLs or foreign IDs." },
+  variants: { type: "object", description: "Per account id: { text?, title?, media?: [{id,alt}], options? }. Media IDs must already belong to this owner. An omitted media field inherits the common media; [] sends none." },
   campaignId: { type: "string" },
 };
 
@@ -62,14 +75,14 @@ export const socialAgentTools: BuiltinTool[] = [
     spec: { name: "social_draft_create", description: "Write a social post as a DRAFT in Social Studio (one variant per account if needed). Never publishes: the owner approves in Social Studio.", inputSchema: { type: "object", properties: postProps, required: ["text"] } },
     activity: "writing", label: "Rédiger une publication", audited: true,
     run: async (a, c) => {
-      try { const p = createSocialDraft(owner(c), input(a), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)), summary: `Brouillon ${p.title || p.text.slice(0, 40)}` }; } catch (e) { return err(e); }
+      try { const p = createSocialDraft(owner(c), input(a,c), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)), summary: `Brouillon ${p.title || p.text.slice(0, 40)}` }; } catch (e) { return err(e); }
     },
   },
   {
     spec: { name: "social_draft_revise", description: "Revise a draft (text, variants, accounts, time). Any change revokes a pending or given approval: the owner approves again.", inputSchema: { type: "object", properties: { postId: { type: "string" }, expectedRevision: { type: "number" }, ...postProps }, required: ["postId", "expectedRevision"] } },
     activity: "writing", label: "Réviser une publication", audited: true,
     run: async (a, c) => {
-      try { const p = social.posts.update(owner(c), String(a.postId), Number(a.expectedRevision), input(a), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)) }; } catch (e) { return err(e); }
+      try { const p = social.posts.update(owner(c), String(a.postId), Number(a.expectedRevision), input(a,c), by(c)); offerSocialHandoff(c, p); return { content: JSON.stringify(brief(p)) }; } catch (e) { return err(e); }
     },
   },
   {
@@ -83,7 +96,7 @@ export const socialAgentTools: BuiltinTool[] = [
     spec: { name: "social_request_approval", description: "Ask the owner to approve a draft as it is now (checked against each network's limits first). The owner approves or refuses in Social Studio; you cannot approve.", inputSchema: { type: "object", properties: { postId: { type: "string" } }, required: ["postId"] } },
     activity: "waiting", label: "Demander la validation", audited: true,
     run: async (a, c) => {
-      try { const p = social.posts.requestApproval(owner(c), String(a.postId), by(c)); return { content: JSON.stringify(brief(p)), summary: "Validation demandée" }; } catch (e) { return err(e); }
+      try { requireSocialApprovalNetworks(owner(c), String(a.postId), "request"); const p = social.posts.requestApproval(owner(c), String(a.postId), by(c)); return { content: JSON.stringify(brief(p)), summary: "Validation demandée" }; } catch (e) { return err(e); }
     },
   },
 ];

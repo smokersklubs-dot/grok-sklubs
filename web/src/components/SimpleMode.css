@@ -4,3 +4,189 @@
 @media (max-width: 720px) { .app-settings-nav .settings-simple { padding: 4px 6px; font-size: 13px; white-space: nowrap; } }
 /* « Mode Simple » for the whole interface (lib/simplemode.ts): the advanced bits marked .adv-only step aside. */
 html[data-simple="1"] .adv-only { display: none !important; }
+
+/* ---------- Conversation épurée (28/12/2026, lib/cleanchat.ts) ----------
+   Le Mode Simple couvre maintenant le fil, façon grands modèles : le texte d'abord,
+   le résolu replié en une ligne, les actions au survol / appui long, les métadonnées
+   à la demande, le chrome du composer discret. Rien n'est retiré : tout se déplie,
+   et le mode complet (Mode Simple éteint dans les Réglages) rend l'affichage d'avant. */
+
+/* Texte d'abord : la réponse du bot est du texte pleine largeur, sans bulle
+   (la bulle reste pour l'utilisateur, et partout quand un fond d'écran est actif). */
+html[data-simple="1"] .main.chat:not(.has-wallpaper) .group.is-theirs .msg { max-width: 100%; }
+html[data-simple="1"] .main.chat:not(.has-wallpaper) .group.is-theirs .bubble {
+  background: transparent; padding-inline: 2px; border-radius: 0;
+}
+
+/* Métadonnées à la demande : l'heure et les actions vivent au survol (desktop),
+   au focus clavier, ou à l'appui long (tactile, .is-actions-open, Transcript.tsx) —
+   jamais en permanence, y compris sur écran tactile. */
+html[data-simple="1"] .msg .msg-time { opacity: 0; }
+html[data-simple="1"] .msg .msg-actions { opacity: 0; }
+@media (hover: hover) {
+  html[data-simple="1"] .msg:hover .msg-time,
+  html[data-simple="1"] .msg:hover .msg-actions { opacity: 1; }
+}
+html[data-simple="1"] .msg:focus-within .msg-time,
+html[data-simple="1"] .msg.is-actions-open .msg-time,
+html[data-simple="1"] .msg .msg-actions:focus-within,
+html[data-simple="1"] .msg .msg-actions.is-open,
+html[data-simple="1"] .msg.is-actions-open .msg-actions { opacity: 1; }
+html[data-simple="1"] .replies-when { display: none; }
+html[data-simple="1"] .msg-edited { font-size: 11px; }
+
+/* Doublons et publicité de capacités : l'aperçu de lien (le lien et les sources
+   restent), les indices de l'écran vide, l'export de rapport (menu du message /
+   mode complet), la mention d'autorisation d'étape (détail d'étape). */
+html[data-simple="1"] .link-preview,
+html[data-simple="1"] .chat-empty-hint,
+html[data-simple="1"] .report-export,
+html[data-simple="1"] .step-grant { display: none; }
+
+/* Cartes résolues et sources repliées : une ligne discrète, dépliante (Cards.tsx, SourcePills.tsx). */
+.card-folded { align-self: flex-start; max-width: 100%; margin-top: 6px; }
+.card-folded-line, .sources-toggle {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 9px 4px 7px; border-radius: 8px;
+  font-size: 12.5px; font-weight: 550; color: var(--text-2); text-align: start;
+}
+.card-folded-line:hover, .sources-toggle:hover { background: var(--hover); color: var(--text); }
+.card-folded-line .icon:last-child, .sources-toggle .icon:last-child { color: var(--text-3); flex: none; }
+.card-folded .card { margin-top: 4px; }
+.sources-folded { margin: 1px 0 0; }
+
+/* Notices et événements système résolus : une ligne discrète, pas une pilule. */
+.notice.is-folded { padding: 2px 0; }
+.notice.is-folded span { padding: 0; background: none; font-size: 12px; color: var(--text-3); }
+.event.is-folded { padding: 2px 12px; font-size: 12px; }
+
+/* Alertes épurées (AlertRows.tsx, clientshared/alerts.ts) : une alerte ou un appel
+   = une ligne discrète dans le fil, plus de gros bandeau coloré. Point de ton
+   (ambre = avertissement, rouge = erreur critique, toujours visible), texte sur
+   une ligne (détail dépliant), action compacte en petit lien. Dédupliquées en
+   amont : une seule occurrence par alerte. */
+.notice.is-line {
+  justify-content: flex-start; align-items: baseline; gap: 7px;
+  padding: 3px 12px; font-size: 12.5px; color: var(--text-2); text-align: start;
+}
+.notice.is-line .notice-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-3); transform: translateY(-1px);
+}
+.notice.is-line.is-warn .notice-dot { background: var(--warn); }
+.notice.is-line.is-error .notice-dot { background: var(--danger); }
+.notice.is-line.is-error { color: var(--danger); font-weight: 550; }
+.notice.is-line > .notice-text {
+  padding: 0; background: none; border-radius: 0; font-size: 12.5px; text-align: start;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.notice.is-line > .notice-text.is-open { white-space: normal; overflow-wrap: anywhere; }
+.notice.is-line.has-action { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
+/* Action compacte : « Ouvrir clés et connexions », « Vérifier la connexion… » en
+   petit lien discret sur la même ligne, pas un gros bouton sous un bandeau. */
+.notice.is-line > .btn,
+.notice.is-line .notice-actions .btn,
+.notice.is-line .hosted-notice-actions .btn {
+  padding: 1px 4px; border: none; background: none; box-shadow: none;
+  font-size: 12.5px; font-weight: 600; color: var(--accent, var(--text));
+  text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;
+}
+.notice.is-line > .btn:hover,
+.notice.is-line .notice-actions .btn:hover,
+.notice.is-line .hosted-notice-actions .btn:hover { background: var(--hover); }
+.notice.is-line .notice-actions, .notice.is-line .hosted-notice-actions {
+  display: inline-flex; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 8px;
+}
+.notice-detail { flex: none; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.notice-detail:hover { color: var(--text); }
+/* Appel vocal commencé/terminé regroupé : une ligne, résumé/transcription dépliants. */
+.event.is-call.is-line, .event.is-selfupdate.is-line {
+  align-items: flex-start; padding: 3px 12px; font-size: 12.5px; color: var(--text-2); text-align: start;
+}
+.event.is-call.is-line .event-line, .event.is-selfupdate.is-line .event-line {
+  gap: 6px; justify-content: flex-start; padding: 0; background: none; font-weight: 400;
+}
+.event.is-call.is-line .event-summary, .event.is-call.is-line .event-transcript { font-size: 12.5px; }
+
+/* Pendant le travail : une seule ligne d'activité (la phrase + le temps).
+   L'avatar, le nom et le statut répètent l'en-tête ; le chip file d'attente
+   doublonne les notes en file juste en dessous. */
+html[data-simple="1"] .thinking { min-height: 0; margin-top: 8px; gap: 8px; }
+html[data-simple="1"] .thinking-badge,
+html[data-simple="1"] .thinking-queued { display: none; }
+html[data-simple="1"] .thinking-body { flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+html[data-simple="1"] .queued-notes-hint { display: none; }
+
+/* Autour du fil : le chrome permanent s'efface, les problèmes restent visibles.
+   WorkContext (modèle + appareil + connexion) ne revient qu'en cas de problème ;
+   fond d'écran et palette vivent dans le menu du bot / Ctrl+K ; l'état normal
+   (en veille, au travail) ne se répète pas dans l'en-tête. */
+html[data-simple="1"] .work-context:not([data-attention]),
+html[data-simple="1"] .chat-wallpaper-btn,
+html[data-simple="1"] .chat-palette-btn,
+html[data-simple="1"] .chat-head-state.is-idle,
+html[data-simple="1"] .chat-head-state.is-working { display: none; }
+html[data-simple="1"] .pinned-strip { max-height: 40px; overflow: hidden; font-size: 12px; }
+html[data-simple="1"] .mentioned-files { font-size: 12px; }
+
+/* Composer : jauge seulement quand elle compte (≥ 80 %, lib/cleanchat.ts),
+   compte d'abonnement dans les Réglages, modèle en petit texte discret,
+   pas de ligne « C'est noté » éphémère. Le menu « + » garde tout le reste. */
+html[data-simple="1"] .composer-meta .composer-gauge:not([data-level="high"]),
+html[data-simple="1"] .composer-meta .subscription-meta,
+html[data-simple="1"] .composer-meta .composer-model-tag,
+html[data-simple="1"] .composer-noted { display: none; }
+html[data-simple="1"] .composer-meta .composer-model {
+  border-color: transparent; background: transparent; font-size: 12px; color: var(--text-3);
+}
+html[data-simple="1"] .composer-meta .composer-model:hover { color: var(--text); background: var(--hover); }
+
+/* Statut du bot épuré (clientshared/botstatus.ts, AlertRows.tsx) : silence,
+   blocage et bascules d'un tour = une seule ligne discrète qui se met à jour
+   sur place, mention courte du secours, historique des bascules en détail
+   dépliant. La ligne ouverte pulse doucement ; les choix (Changer d'IA…)
+   sont des liens compacts sur la même ligne, seulement si ça dure. */
+.notice.is-line.is-status .notice-text { color: var(--text-3); }
+.notice.is-line.is-status.is-live .notice-dot { animation: thinking-pulse 1.6s ease-in-out infinite; }
+.notice.is-line.is-status.is-warn .notice-text { color: var(--text-2); }
+.status-history { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; padding: 2px 0 2px 14px; }
+.status-history-line { font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .notice.is-line.is-status.is-live .notice-dot, .thinking.is-minimal .thinking-dot { animation: none; }
+}
+
+/* Badge « réfléchit » minimal : point discret + une ligne, plus de gros badge
+   noir avec mascotte dans le fil (Transcript.tsx ActivityLine, mode épuré). */
+html[data-simple="1"] .thinking.is-minimal {
+  min-height: 0; margin-top: 8px; gap: 8px; align-items: baseline;
+  padding-inline: 12px; font-size: 13px;
+}
+.thinking.is-minimal .thinking-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-3); transform: translateY(-1px);
+  animation: thinking-pulse 1.6s ease-in-out infinite;
+}
+.thinking.is-minimal.is-waiting .thinking-dot { background: var(--warn); animation: none; }
+.thinking.is-minimal .thinking-caption { color: var(--text-3); animation: none; }
+
+/* Composer : « Mémoire active » est l'état normal, il ne s'affiche plus en
+   permanence en épuré ; mémoire réduite/coupée (anormal) reste visible.
+   La jauge Contexte reste masquée sous 80 % (règle ci-dessus) ; modèle et
+   niveau de réflexion vivent dans le composer, pas répétés dans le fil. */
+html[data-simple="1"] .composer-meta .composer-memory[data-state="on"] { display: none; }
+
+/* Séparateur NOUVEAU et dates discrets en épuré : petit texte gris, ligne
+   fine, plus de rouge criard. Les horodatages par message sont déjà au
+   survol / appui long seulement (règles ci-dessus). */
+html[data-simple="1"] .divider { padding: 10px 0 6px; }
+html[data-simple="1"] .divider span { font-size: 11px; font-weight: 500; color: var(--text-3); }
+html[data-simple="1"] .divider.is-new::before,
+html[data-simple="1"] .divider.is-new::after { background: var(--border); opacity: 1; }
+html[data-simple="1"] .divider.is-new span { color: var(--text-3); letter-spacing: 0.04em; }
+
+/* Carte d'autorisation épurée (audit UX 29/12/2026, Cards.tsx) : en mode épuré,
+   le nom technique de l'outil (code, ex. « mycomputer: command: … ») n'apparaît plus
+   dans le sous-titre de la carte — le titre dit l'action en langage clair, et le mode
+   complet (Mode Simple éteint) rend le détail technique. Rien n'est retiré d'autre :
+   motif, citation, avertissement d'irréversibilité et tous les boutons restent. */
+html[data-simple="1"] .card-sub .card-tool { display: none; }

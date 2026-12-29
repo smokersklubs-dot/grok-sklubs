@@ -55,7 +55,7 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
     {exportTo && <StudioMultiExport key={exportTo.name + "/" + exportTo.version} bot={bot} {...exportTo} story={story} player={player} time={time} />}
     {editable && <fieldset className="studio-panel-group" disabled={busy}>
       <StudioPresetPicker group="format" label={tr("studio.preset.format")} value={story.aspect} options={formats}
-        labelOf={id => id === "portrait" ? tr("studio.format.vertical").replace("9:16", "4:5") : tr(`studio.format.${id}`)} onChange={aspect => {
+        labelOf={id => id === "portrait" ? tr("studio.home.portrait") + " (4:5)" : tr(`studio.format.${id}`)} onChange={aspect => {
           if (!aspect) return;
           const { platform, ...rest } = story;
           onChange(platform && platformSpecs[platform].aspect !== aspect ? { ...rest, aspect } : { ...story, aspect });

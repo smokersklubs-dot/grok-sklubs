@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * ART-08 — a Sklubot creation (an artifact) installed as an application on this computer.
+ * ART-08 — an Ollobu creation (an artifact) installed as an application on this computer.
  *
  * An installed application is NOT a copy of the creation: it is a window of this same desktop app that opens the
  * creation's « app mode » page on the user's own server (`<server>/?app=<token>`, web/src/components/AppMode.tsx), in the
@@ -12,7 +12,7 @@
  *    its address): never a session, a server or a secret. The server still checks the signed-in account;
  *  - a shortcut (Windows: a .lnk on the desktop; Linux: a .desktop entry in the applications menu) is only written after
  *    the person says « Installer » in a native dialog of this app. macOS has no per-application shortcut here (an
- *    .app bundle would be a second application to sign): the app is opened from the Sklubot menu › Applications.
+ *    .app bundle would be a second application to sign): the app is opened from the Ollobu menu › Applications.
  * Pure logic, unit-tested in test/unit/installed-apps.test.js; app-window.js wires Electron.
  */
 const path = require('node:path');

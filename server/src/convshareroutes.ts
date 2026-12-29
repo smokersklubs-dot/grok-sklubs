@@ -10,6 +10,7 @@ import { tr } from "./i18n.js";
 import { pickLocale } from "./lang/index.js";
 import { bots, rows, type BotRecord, type UserRecord } from "./store.js";
 import { MAX_PARALLEL_TASKS, laneCap } from "./agent/lanes.js";
+import { MAX_MESSAGE_CHARS, MESSAGE_TOO_LONG } from "./clientshared/messagelimit.js";
 
 type E = { Variables: { user: UserRecord } };
 const guard = <T>(c: Context<E>, run: () => T): T => {
@@ -90,7 +91,7 @@ export function registerConvShareRoutes(api: Hono<E>, ownBot: (c: Context<E>) =>
     const screened = screenSecrets(String((await json(c)).text ?? "").trim(), user.locale);
     const text = screened.text;
     if (!text) fail(400, tr(user.locale, "Write a message first."));
-    if (text.length > 100_000) fail(413, tr(user.locale, "That message is too long."));
+    if (text.length > MAX_MESSAGE_CHARS) fail(413, tr(user.locale, MESSAGE_TOO_LONG));
     const row = rows.append(bot, { kind: "message", role: "user", text }, 0);
     if (screened.secrets.length) holdAndOffer(bot, user.id, screened.secrets, row.seq);
     submitUserMessage(bot, text, false, [], undefined, row.seq);

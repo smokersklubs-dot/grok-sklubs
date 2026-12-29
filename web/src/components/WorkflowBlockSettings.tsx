@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useT } from "../i18n";
-type Props = { config?: Record<string, unknown>; isHttp: boolean; disabled: boolean; lastOutput?: string; onChange: (config: Record<string, unknown>) => void };
+type Props = { config?: Record<string, unknown>; isHttp: boolean; canIgnore?: boolean; disabled: boolean; lastOutput?: string; onChange: (config: Record<string, unknown>) => void };
 /** Settings every processing block shares: what happens on an error, and (for a service call) one call per list item. Applied straight to the draft; saving stays explicit. */
-export function WorkflowBlockSettings({ config, isHttp, disabled, lastOutput, onChange }: Props) {
+export function WorkflowBlockSettings({ config, isHttp, canIgnore = true, disabled, lastOutput, onChange }: Props) {
   const t = useT();
   const pinned = config && Object.prototype.hasOwnProperty.call(config, "pinned") ? config.pinned : undefined;
   const [pinText, setPinText] = useState<string | null>(null);
@@ -25,7 +25,7 @@ export function WorkflowBlockSettings({ config, isHttp, disabled, lastOutput, on
       <label className="wf-ndv-field">{t("workflow.settings.onError")}
         <select className="input" value={onError} onChange={(e) => put({ onError: e.target.value === "continue" ? "continue" : undefined })}>
           <option value="stop">{t("workflow.settings.stop")}</option>
-          <option value="continue">{t("workflow.settings.continue")} {"{ error }"}</option>
+          <option value="continue" disabled={!canIgnore}>{t("workflow.settings.continue")} {"{ error }"}</option>
         </select>
       </label>
       {onError === "continue" && <p className="wf-ndv-hint">{t("workflow.settings.continueHint")}</p>}

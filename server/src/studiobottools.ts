@@ -1,3 +1,4 @@
+import { offerVideoHandoff } from "./video-handoff.js";
 /**
  * The bot's fine-grained control of an open studio timeline (F19): read the project, apply a list of operations as
  * one version (one undo step for the owner), look at a still of any frame, browse the catalogue of presets, effects
@@ -11,7 +12,6 @@ import { readFileSync } from "node:fs";
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { saveProject, storyFor, type StudioStory } from "./videostudio.js";
-import { offerVideoHandoff } from "./video-handoff.js";
 import { applyOps, describeStory, OpError, type StudioOp } from "./studioops.js";
 import { motionPresets, presetCategories, gridPlaces } from "./studiomotionpresets.js";
 import { effectControls, studioEffectIds } from "./studioeffects.js";

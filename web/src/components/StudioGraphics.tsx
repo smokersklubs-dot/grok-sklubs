@@ -30,7 +30,7 @@ function freshId(layers: StudioLayer[], stem: string) {
   for (let i = 1; ; i++) if (!used.has(stem + i)) return stem + i;
 }
 
-/** A still of a preset in the middle of its hold, drawn by the same code as the preview and the export. */
+/** Preview the real preset through the common renderer on hover/focus; otherwise show a still. */
 function PresetThumb({ preset, story }: { preset: MotionPreset; story: Story }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [w, h] = sizes[story.aspect];
@@ -42,8 +42,20 @@ function PresetThumb({ preset, story }: { preset: MotionPreset; story: Story }) 
     if ("error" in built) return;
     const W = canvas.width, H = canvas.height, g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, "#2b3240"); g.addColorStop(1, "#11151c");
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    drawLayers(ctx, built.layers, { brand, time: preset.enter + (preset.length - preset.enter - preset.exit) * 0.6 }, W, H);
+    const paint = (time: number) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      drawLayers(ctx, built.layers, { brand, time }, W, H);
+    };
+    const still = preset.enter + (preset.length - preset.enter - preset.exit) * 0.6;
+    paint(still);
+    let frame = 0, start = 0;
+    const preview = (now: number) => { if (!start) start = now; paint(((now - start) / 1000) % preset.length); frame = requestAnimationFrame(preview); };
+    const stop = () => { cancelAnimationFrame(frame); frame = 0; start = 0; paint(still); };
+    const begin = () => { if (!frame && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) frame = requestAnimationFrame(preview); };
+    const card = canvas.parentElement;
+    card?.addEventListener("pointerenter", begin); card?.addEventListener("pointerleave", stop);
+    card?.addEventListener("focus", begin); card?.addEventListener("blur", stop);
+    return () => { stop(); card?.removeEventListener("pointerenter", begin); card?.removeEventListener("pointerleave", stop); card?.removeEventListener("focus", begin); card?.removeEventListener("blur", stop); };
   }, [preset, brand, story.platform, w, h]);
   return <canvas ref={ref} className="studio-gfx-thumb" width={w * 2} height={h * 2} aria-hidden="true" />;
 }

@@ -1,6 +1,6 @@
 /**
  * Developer Studio starter projects (docs/cleanroom/16-bolt-developer-studio.md DV05): three small one-file pages drawn
- * by Sklubot — showcase site, shop, dashboard — written into the agent's library and pinned as version 1 of a new
+ * by Ollobu — showcase site, shop, dashboard — written into the agent's library and pinned as version 1 of a new
  * création, so the existing Atelier gives them their preview, code editor, versions, ZIP and publication. Our own
  * markup and styles; every figure and product is fictitious. Pure functions: no network, no store.
  */

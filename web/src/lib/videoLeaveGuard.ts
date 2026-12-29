@@ -1,14 +1,15 @@
 /** A confirmed discard applies to the exact visible Video editor state, not edits made during an asynchronous handoff. */
 type State={story:unknown;dirty:boolean;busy:boolean;recording:boolean};
 export function createVideoLeaveGuard(read:()=>State,question:()=>string){
- let released:State|null=null;
+ let released:State|null=null, asked:State|null=null;
  return {
   ask(){
    const current=read(),old=released;released=null;
    if(old&&old.story===current.story&&old.dirty===current.dirty&&old.busy===current.busy&&old.recording===current.recording)return null;
-   return current.dirty||current.busy||current.recording?question():null;
+   asked=current.dirty||current.busy||current.recording?{...current}:null;
+   return asked?question():null;
   },
-  release(){released={...read()};}
+  release(){released=asked;asked=null;}
  };
 }
 

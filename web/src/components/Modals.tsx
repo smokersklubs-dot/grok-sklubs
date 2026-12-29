@@ -3,6 +3,7 @@ import { matchesMarket } from "../lib/marketSearch";
 import { MarketRegistry } from "./MarketRegistry";
 import { ApiProvidersSection } from "./SecretsFilesProviders";
 import "./Market.css";
+import { useNewCompanionModelWords } from "./NewCompanionModel";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ConnectedSites, ConnectorBots } from "./AccessPanels";
 import { api, enc, errText } from "../api";
@@ -14,7 +15,7 @@ import type { Autonomy, AvatarColor, AvatarShape, Bot, BotMode, ModelOption, Cat
 import { botTitle, relTime } from "../lib/format";
 import { NEW_BOT_COLOR } from "../lib/colors";
 import { connectorError } from "../lib/connectorError";
-import { openSignInWindow, onSignInDone, startSignIn } from "../lib/oauth";
+import { connectorAccountRequest, openSignInWindow, onSignInDone, startSignIn } from "../lib/oauth";
 import { Avatar, BotAvatar } from "./Avatar";
 import { useCompanionChoice } from "./CompanionPicker";
 import { AccessoryChips, CharacterStage, EyeChips, JoyToggles, LookPicker, TypeCards } from "./CharacterEditor";
@@ -49,11 +50,13 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
   const [autonomy, setAutonomy] = useState<Autonomy>("balanced");
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelOption[]>([]);
+  const [newBotDefault, setNewBotDefault] = useState<{ selected: string; unavailable: boolean; options: ModelOption[] } | null>(null);
+  const [defaultTitle, , , defaultWarning] = useNewCompanionModelWords();
   const main = useStore((s) => Object.values(s.bots).find((b) => b.primary && !b.access));
   useEffect(() => {
     let active = true;
-    api<{ models: ModelOption[] }>("GET", "/models").then((r) => {
-      if (active) setModels(r.models);
+    api<{ models: ModelOption[]; newBotDefault?: { selected: string; unavailable: boolean; options: ModelOption[] } }>("GET", "/models").then((r) => {
+      if (active) { setModels(r.models); setNewBotDefault(r.newBotDefault ?? null); }
     }, (e) => { if (active) setError(errText(e)); });
     return () => { active = false; };
   }, []);
@@ -91,9 +94,10 @@ export function CreateBotModal({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span className="field-label">{t("createBot.model")}</span>
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="">{t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
+            <option value="">{newBotDefault?.selected && !newBotDefault.unavailable ? `${defaultTitle} · ${newBotDefault.options.find(m => m.ref === newBotDefault.selected)?.model ?? newBotDefault.selected}` : t("createBot.inherit") + (main?.model ? ` · ${main.model}` : "")}</option>
             <GroupedModelOptions models={models} label={(m) => `${m.provider} · ${m.model}`} />
           </select>
+          {newBotDefault?.unavailable && !model && <span className="muted small">{defaultWarning}</span>}
         </label>
         <div className="field">
           <span className="field-label">{t("look.type")}</span>
@@ -294,7 +298,7 @@ function OAuthClientFields({ redirectUri, clientId, setClientId, clientSecret, s
   );
 }
 
-function ConnectorRow({ c }: { c: Connector }) {
+function ConnectorRow({ c, accountId }: { c: Connector; accountId: string }) {
   const loadConnectors = useStore((s) => s.loadConnectors);
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -310,7 +314,7 @@ function ConnectorRow({ c }: { c: Connector }) {
   const rename = async () => {
     if (!renaming?.trim()) return;
     setError(null);
-    try { await api("PATCH", `/connectors/${c.id}`, { name: renaming.trim() }); setRenaming(null); await loadConnectors(); } catch (e) { setError(errText(e)); }
+    try { await connectorAccountRequest(accountId, "PATCH", `/connectors/${c.id}`, { name: renaming.trim() }); setRenaming(null); await loadConnectors(); } catch (e) { setError(errText(e)); }
   };
 
   useEffect(() => {
@@ -321,7 +325,7 @@ function ConnectorRow({ c }: { c: Connector }) {
     setBusy(true);
     setError(null);
     try {
-      await api("POST", `/connectors/${c.id}/refresh`);
+      await connectorAccountRequest(accountId, "POST", `/connectors/${c.id}/refresh`);
       await loadConnectors();
     } catch (e) {
       setError(errText(e));
@@ -332,7 +336,7 @@ function ConnectorRow({ c }: { c: Connector }) {
   const remove = async () => {
     setError(null);
     try {
-      await api("DELETE", `/connectors/${c.id}`);
+      await connectorAccountRequest(accountId, "DELETE", `/connectors/${c.id}`);
       await loadConnectors();
     } catch (e) {
       setError(errText(e));
@@ -344,7 +348,7 @@ function ConnectorRow({ c }: { c: Connector }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await startSignIn(c.id, win, clientForm !== null ? { clientId: clientId.trim(), clientSecret: clientSecret.trim() || undefined } : {});
+      const r = await startSignIn(accountId, c.id, win, clientForm !== null ? { clientId: clientId.trim(), clientSecret: clientSecret.trim() || undefined } : {});
       if (r.kind === "needsClientId") setClientForm(r.redirectUri);
       else {
         setClientForm(null);
@@ -360,7 +364,7 @@ function ConnectorRow({ c }: { c: Connector }) {
   const signOut = async () => {
     setError(null);
     try {
-      await api("POST", `/connectors/${c.id}/oauth/disconnect`);
+      await connectorAccountRequest(accountId, "POST", `/connectors/${c.id}/oauth/disconnect`);
       await loadConnectors();
     } catch (e) {
       setError(errText(e));
@@ -426,7 +430,7 @@ function ConnectorRow({ c }: { c: Connector }) {
 type Prefill = { name: string; botId: string; seq: number };
 
 /** One catalogue app: "Add" opens an inline form (token, client ID or nothing), then connects or opens the app's sign-in page. */
-function CatalogCard({ app, existing, redirectUri, open, onToggle, prefill, onAdded }: { app: CatalogApp; existing: Connector | undefined; redirectUri: string; open: boolean; onToggle: () => void; prefill?: Prefill; onAdded: (resolvedCard: boolean) => void }) {
+function CatalogCard({ accountId, app, existing, redirectUri, open, onToggle, prefill, onAdded }: { accountId: string; app: CatalogApp; existing: Connector | undefined; redirectUri: string; open: boolean; onToggle: () => void; prefill?: Prefill; onAdded: (resolvedCard: boolean) => void }) {
   const t = useT();
   const [endpoint, setEndpoint] = useState("");
   const [token, setToken] = useState("");
@@ -446,7 +450,7 @@ function CatalogCard({ app, existing, redirectUri, open, onToggle, prefill, onAd
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (blocked) return;
+    if (blocked || useStore.getState().user?.id !== accountId) return;
     // The sign-in window must open in the click itself, before any request.
     const win = oauth ? openSignInWindow() : null;
     setBusy(true);
@@ -455,7 +459,7 @@ function CatalogCard({ app, existing, redirectUri, open, onToggle, prefill, onAd
       const client = askClient && clientId.trim() ? { clientId: clientId.trim(), clientSecret: clientSecret.trim() || undefined } : {};
       let target = existing;
       if (!target) {
-        target = (await api<{ connector: Connector }>("POST", "/connectors", {
+        target = (await connectorAccountRequest<{ connector: Connector }>(accountId, "POST", "/connectors", {
           name: app.name,
           url: app.instanceUrl ? endpoint.trim() : app.url,
           ...(app.instanceUrl ? { catalogId: app.id } : {}),
@@ -470,7 +474,7 @@ function CatalogCard({ app, existing, redirectUri, open, onToggle, prefill, onAd
         return;
       }
       if (oauth) {
-        const r = await startSignIn(target.id, win, { ...client, ...card });
+        const r = await startSignIn(accountId, target.id, win, { ...client, ...card });
         if (r.kind === "needsClientId") {
           setAskClient(true);
           onAdded(false);
@@ -541,7 +545,7 @@ function CatalogCard({ app, existing, redirectUri, open, onToggle, prefill, onAd
   );
 }
 
-function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: string; connectors: Connector[] | null; prefill?: Prefill; onClose: () => void }) {
+function Catalog({ accountId, connectors, prefill, onClose, catalogId }: { accountId: string; catalogId?: string; connectors: Connector[] | null; prefill?: Prefill; onClose: () => void }) {
   const loadConnectors = useStore((s) => s.loadConnectors);
   const t = useT();
   const [apps, setApps] = useState<CatalogApp[] | null>(null);
@@ -552,18 +556,21 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
 
   useEffect(() => {
     let dead = false;
-    api<{ apps: CatalogApp[]; oauthRedirectUri?: string }>("GET", "/connectors/catalog").then(
+    connectorAccountRequest<{ apps: CatalogApp[]; oauthRedirectUri?: string }>(accountId, "GET", "/connectors/catalog").then(
       (r) => {
         if (dead) return;
-        setApps(Array.isArray(r?.apps) ? r.apps : []);
+        const rows=Array.isArray(r?.apps)?r.apps:[];
+        setApps(rows);
         setRedirectUri(r?.oauthRedirectUri ?? "");
+        const selected=rows.find(a=>a.id===catalogId);
+        if(selected)setQ(current=>current||selected.name); // direct card opens its existing form, not a long hidden list
       },
       () => !dead && setFailed(true),
     );
     return () => {
       dead = true;
     };
-  }, []);
+  }, [accountId,catalogId]);
 
   const [category,setCategory]=useState("");
   const [connectedOnly,setConnectedOnly]=useState(false);
@@ -612,6 +619,7 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
             ) : (
               <CatalogCard
                 key={app.id}
+                accountId={accountId}
                 app={app}
                 existing={connectors?.find((c) => app.instanceUrl ? c.name === app.name && c.status === "ready" : sameUrl(c.url, app.url) && (!(app.id === "github" || app.id === "github-code") || c.auth === app.auth))}
                 redirectUri={redirectUri}
@@ -632,7 +640,12 @@ function Catalog({ connectors, prefill, onClose, catalogId }: { catalogId?: stri
   );
 }
 
-export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: string; onClose: () => void; prefill?: Prefill }) {
+type ConnectorsModalProps = { catalogId?: string; onClose: () => void; prefill?: Prefill };
+export function ConnectorsModal(props: ConnectorsModalProps) {
+  const accountId = useStore(s => s.user?.id);
+  return accountId ? <AccountConnectorsModal key={accountId} accountId={accountId} {...props} /> : null;
+}
+function AccountConnectorsModal({ accountId, onClose, prefill, catalogId }: ConnectorsModalProps & { accountId: string }) {
   const connectors = useStore((s) => s.connectors);
   const loadError = useStore((s) => s.connectorsError);
   const loadConnectors = useStore((s) => s.loadConnectors);
@@ -660,17 +673,17 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
   }, [loadConnectors]);
   useEffect(() => {
     let active = true;
-    void api<{ available: boolean }>("GET", "/crm/mcp/status").then(r => { if (active) setCrmAvailable(r.available); }).catch(() => undefined);
+    void api<{ available: boolean }>("GET", "/crm/mcp/status", undefined, undefined, accountId).then(r => { if (active && useStore.getState().user?.id === accountId) setCrmAvailable(r.available); }).catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, [accountId]);
 
   const connectCrm = async () => {
-    if (busy) return;
+    if (busy || useStore.getState().user?.id !== accountId) return;
     setBusy(true);
     setError(null);
     try {
-      await api("POST", "/crm/mcp/connect", {});
-      await loadConnectors();
+      await api("POST", "/crm/mcp/connect", {}, undefined, accountId);
+      if (useStore.getState().user?.id === accountId) await loadConnectors();
     } catch (err) { setError(errText(err)); }
     finally { setBusy(false); }
   };
@@ -683,7 +696,7 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
     setBusy(true);
     setError(null);
     try {
-      const added = await api<{ connector: Connector }>("POST", "/connectors", {
+      const added = await connectorAccountRequest<{ connector: Connector }>(accountId, "POST", "/connectors", {
         name: name.trim(),
         url: url.trim(),
         ...(manualOauth ? {auth:"oauth"} : !fromRegistry && token.trim() ? { token: token.trim() } : {}),
@@ -746,7 +759,7 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
                 <NativeAccountRow key={a.id} acc={a} />
               ))}
               {connectors.map((c) => (
-                <ConnectorRow key={c.id} c={c} />
+                <ConnectorRow key={c.id} c={c} accountId={accountId} />
               ))}
             </ul>
           </section>
@@ -754,7 +767,7 @@ export function ConnectorsModal({ onClose, prefill, catalogId }: { catalogId?: s
         <ConnectedSites />{/* L159 verified sites (AccessPanels.tsx) */}
         {connectors && connectors.length + nativeAccounts.length === 0 && !prefill && <Empty icon="plug" title={t("connectors.emptyTitle")}>{t("connectors.emptyText")}</Empty>}
 
-        <Catalog catalogId={catalogId} connectors={connectors} prefill={prefill} onClose={onClose} />
+        <Catalog accountId={accountId} catalogId={catalogId} connectors={connectors} prefill={prefill} onClose={onClose} />
 
         <div className="disclosure">
           <button type="button" className="disclosure-toggle" aria-expanded={formOpen} aria-controls={ids.form} onClick={() => setFormOpen((v) => !v)}>

@@ -100,8 +100,8 @@ let mainBot = "";
 let otherBot = "";
 let providerId = "";
 test("setup", async () => {
-  assert.equal((await me("POST", "/auth/signup", { email: "or@example.com", password: "password-1", locale: "fr" })).status, 200);
-  assert.equal((await other("POST", "/auth/signup", { email: "or2@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await me("POST", "/auth/signup", { email: "or@example.com", password: "password-123", locale: "fr" })).status, 200);
+  assert.equal((await other("POST", "/auth/signup", { email: "or2@example.com", password: "password-123", locale: "en" })).status, 200);
   mainBot = (await me("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
   otherBot = (await other("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
 });
@@ -187,7 +187,7 @@ test("a bot on OpenRouter: the documented call (base URL, key, attribution heade
   assert.equal(call.method, "POST");
   assert.equal(call.headers.authorization, `Bearer ${KEY}`);
   assert.equal(call.headers["http-referer"], OPENROUTER_HEADERS["HTTP-Referer"]);
-  assert.equal(call.headers["x-openrouter-title"], "Sklubot");
+  assert.equal(call.headers["x-openrouter-title"], "Ollobu");
   assert.equal(call.body.model, "deepseek/deepseek-v4.1-flash");
   assert.equal(call.body.stream, true);
   assert.ok(Array.isArray(call.body.tools) && call.body.tools[0].type === "function" && call.body.tools[0].function.name);

@@ -2,10 +2,12 @@ import { q } from "./db.js"; import { intlOf } from "./lang/index.js";
 import { config } from "./config.js";
 import { describeCron, nextRun } from "./cron.js"; import { belowFloor, floorNote, nextFlooredRun } from "./routinefloor.js";
 import { defaultModelRef } from "./llm/index.js";
-import { costOf } from "./usage.js";
+import { costEstimate } from "./usage.js";
 import { newId, now, randomToken, users } from "./store.js";
 import { tr } from "./i18n.js";
 import { persistTerminalEvent } from "./routine-terminal-outbox.js";
+import { persistBlockedChainRuns } from "./routine-chain-blocks.js";
+import { emit } from "./bus.js";
 import { NATIVE_TRIGGERS, type Locale, type NativeTrigger, type Routine, type RoutineRun } from "./shared.js";
 
 /** Where a built-in app trigger's last check stopped: a time, Outlook's delta link, Slack's last ts per channel. */
@@ -34,8 +36,15 @@ function linkedWorkflow():string {
   return workflowTableKnown ? `EXISTS (SELECT 1 FROM workflow_runs w JOIN routines r ON r.id=routine_runs.routine_id
     JOIN bots b ON b.id=r.bot_id WHERE w.routine_run_id=routine_runs.id AND w.owner_id=b.user_id)` : "0";
 }
+const pausedRun = `(EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id
+ WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)
+ OR EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id
+ WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END))`;
+function parkedRun():string {
+ return q.all<{name:string}>("PRAGMA table_info(parked_approvals)").some(c=>c.name==="spend_key")?`EXISTS (SELECT 1 FROM parked_approvals p JOIN approvals a ON a.id=p.approval_id JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND p.spend_key='routine:'||routine_runs.id AND p.parked_at IS NOT NULL AND a.status IN ('pending','allowed','always') AND a.consumed_at IS NULL)`:"0";
+}
 function hasActiveRun(id: string): boolean {
-  return !!q.get(`SELECT 1 FROM routine_runs WHERE routine_id = ? AND status = 'running' AND (at > ? OR ${queuedRun} OR ${linkedWorkflow()})`, id, now() - STALE_RUN_MS);
+  return !!q.get(`SELECT 1 FROM routine_runs WHERE routine_id = ? AND status = 'running' AND (at > ? OR ${queuedRun} OR ${linkedWorkflow()} OR ${pausedRun} OR ${parkedRun()})`, id, now() - STALE_RUN_MS);
 }
 export const isNativeTrigger = (t: string): t is NativeTrigger => (NATIVE_TRIGGERS as readonly string[]).includes(t);
 const APP_NAMES: Record<string, string> = { gmail: "Gmail", gcalendar: "Google Calendar", gdrive: "Google Drive", outlook: "Outlook", slack: "Slack", searchconsole: "Search Console" };
@@ -110,10 +119,18 @@ function cronRunsPerMonth(schedule: string, timezone: string): number {
   monthCounts.set(key, { at: start, n: count });
   return count;
 }
-/** What one run of a bot costs, by default: a typical turn (8 000 tokens in, 600 out) at its model's price. */
+/**
+ * What one run of a bot costs, by default: a typical turn (8 000 tokens in, 600 out) at its model's price. A model
+ * without a known price counts at the conservative estimate (usage.ts UNKNOWN_ESTIMATE), never at a silent 0 $: the
+ * monthly projection of a routine on such a model must not read "free". A subscription tool keeps its whole
+ * reference ("claude-code:sonnet"), which costEstimate prices at 0 on purpose; every other reference is priced by
+ * its bare model name, as the usage table records it.
+ */
 export function typicalRunUsd(modelRef: string, userId?: string): number {
   const ref = modelRef || defaultModelRef();
-  return costOf(ref.includes(":") ? ref.slice(ref.indexOf(":") + 1) : ref, { inputTokens: 8000, outputTokens: 600, cachedTokens: 0 }, userId);
+  const model = /^(claude-code|codex|acp):/.test(ref) || !ref.includes(":") ? ref : ref.slice(ref.indexOf(":") + 1);
+  const e = costEstimate(model, { inputTokens: 8000, outputTokens: 600, cachedTokens: 0 }, userId);
+  return e.cost + e.estimate;
 }
 /** Projected monthly cost: the average of its recent runs (or a typical run) times how often it fires. */
 function projected(r: any): number | null {
@@ -239,15 +256,20 @@ export const runs = {
     const id = newId("run");
     q.run("INSERT INTO routine_runs (id, routine_id, at) VALUES (?, ?, ?)", id, routineId, now());
     // Keep the newest 30 per routine.
-    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT (status='running' AND ${linkedWorkflow()}) AND NOT EXISTS (SELECT 1 FROM routine_terminal_dispatches d WHERE d.run_id=routine_runs.id AND d.state IN ('pending','claimed')) AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
+    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT (status='running' AND (${linkedWorkflow()} OR ${parkedRun()})) AND NOT EXISTS (SELECT 1 FROM routine_terminal_dispatches d WHERE d.run_id=routine_runs.id AND d.state IN ('pending','claimed')) AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
     q.run("DELETE FROM routine_run_ends WHERE run_id NOT IN (SELECT id FROM routine_runs)");
     return id;
+  },
+  /** Waiting for an approval is non-terminal: no run-ended listener, no success trigger. */
+  waitingForApproval(id:string,note:string,finishWork:()=>void) {
+    q.tx(()=>{q.run("UPDATE routine_runs SET note=? WHERE id=? AND status='running'",note.slice(0,300),id);finishWork();});
   },
   /** `leftToOwner`: the run is over and only its owner decides what comes next (a restart cut it off in the middle of an action). */
   finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void, o: { leftToOwner?: boolean; onlyRunning?: boolean; durableAutomation?: {causedByTrigger:boolean} } = {}) {
     // Stopped by its owner (loop.ts closes such a run with "stopped"): neither a result nor a failure.
     if (status === "error" && note === "stopped") { status = "skipped"; note = tr(users.localeOf(q.get<{ u: string }>("SELECT b.user_id AS u FROM routine_runs x JOIN routines r ON r.id = x.routine_id JOIN bots b ON b.id = r.bot_id WHERE x.id = ?", id)?.u ?? ""), "Stopped at your request."); }
     let finished=false;
+    let blocked: ReturnType<typeof persistBlockedChainRuns> = [];
     q.tx(() => {
       const changed=q.run("UPDATE routine_runs SET status = ?, note = ? WHERE id = ?"+(o.onlyRunning?" AND status='running'":""), status, note.slice(0, 300), id);
       if(o.onlyRunning&&!Number(changed.changes))return;
@@ -256,8 +278,10 @@ export const runs = {
       finishWork?.();
       if(o.durableAutomation&&(status==="done"||status==="quiet"||status==="error"))
         persistTerminalEvent(id,status,o.durableAutomation.causedByTrigger,note,now());
+      if(status==="error"||status==="skipped")blocked=persistBlockedChainRuns(id,status,note,now());
     });
     if(!finished)return;
+    for(const child of blocked)emit(child.ownerId,{type:"routines",botId:child.botId});
     const r = q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", id);
     const routine = r ? routines.byId(r.routine_id) : null;
     if (routine) for (const fn of runListeners) { try { fn(routine, status, note, id, !!o.leftToOwner); } catch (err) { console.error("[routine run]", err); } }

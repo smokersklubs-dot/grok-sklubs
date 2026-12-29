@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { WebWorkspace } from "./WebWorkspace";
 import { ResearchPanel } from "./ResearchPanel";
 import { mayLeaveArtifact } from "../lib/reactArtifact";
+import { newUuid } from "../lib/uuid";
 
 type Tab = NonNullable<ReturnType<typeof useStore.getState>["artifact"]>;
 function Desktop({ bot, active, fr }: { bot: string; active: boolean; fr: boolean }) {
@@ -35,7 +36,7 @@ export function WorkspaceDock({ active }: { active: Tab }) {
   const open = (kind: "web" | "desktop") =>
     show({
       botId: active.botId,
-      token: kind === "web" ? crypto.randomUUID() : "desktop-" + active.botId,
+      token: kind === "web" ? newUuid() : "desktop-" + active.botId,
       title: kind === "web" ? "Web" : tr("webws.desktop"),
       kind,
     });

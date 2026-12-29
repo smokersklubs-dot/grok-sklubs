@@ -49,9 +49,9 @@ const until = async (ok: () => boolean | Promise<boolean>, what: string, ms = 80
 };
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "l161b@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l161b@example.com", password: "password-123", locale: "fr" })).status, 200);
   userId = users.byEmail("l161b@example.com")!.id;
-  assert.equal((await call("POST", "/auth/signup", { email: "l161b-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "l161b-other@example.com", password: "password-123", locale: "fr" }, other)).status, 200);
 });
 
 // ── 7. Team-folder write lock ──
@@ -284,7 +284,7 @@ test("failing disk: the real server entry point serves the safe-mode card, then 
     assert.equal(child.exitCode, null, "it does not stop (no restart loop)");
     // The disk comes back: the server starts on its own.
     rmSync(blocker); mkdirSync(blocker);
-    await until(() => /Sklubot is running at/.test(out), "the normal start", 90_000);
+    await until(() => /Ollobu is running at/.test(out), "the normal start", 90_000);
     assert.match(out, /The disk is fine again/);
     assert.ok(existsSync(path.join(dataDir, "sklubot.db")), "the database opens only now");
   } finally { child.kill("SIGKILL"); }

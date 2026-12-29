@@ -2,8 +2,8 @@
  * Portions adapted from milind-soni/OpenMausBot (https://github.com/milind-soni/OpenMausBot, commit
  * 6ef53dd808eecd0669edd5e639f151fca87b246c, files server/room-holds.ts and server/room-turn-timeout.ts),
  * Copyright 2026 Milind Soni and OpenMausBot contributors, Apache-2.0 (NOTICE kept in THIRD_PARTY_NOTICES.md);
- * modified for Sklubot: French stop / resume words, holds stored in SQLite per group (kept after a restart), a typed
- * « reprends @Bot » releases, quoted text never counts, the per-member time limit is a watchdog over Sklubot's live
+ * modified for Ollobu: French stop / resume words, holds stored in SQLite per group (kept after a restart), a typed
+ * « reprends @Bot » releases, quoted text never counts, the per-member time limit is a watchdog over Ollobu's live
  * state (bus.ts) instead of engine events, and every line the group shows is in the owner's language.
  */
 import { getLive } from "../bus.js"; import { localize } from "../lang/index.js";

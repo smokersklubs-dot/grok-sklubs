@@ -1,5 +1,5 @@
 'use strict';
-/* Shown in the Sklubot window when the server cannot be reached. "Réessayer" goes back to the server address. */
+/* Shown in the Ollobu window when the server cannot be reached. "Réessayer" goes back to the server address. */
 (() => {
   const q = new URLSearchParams(location.search);
   const T = {

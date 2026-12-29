@@ -88,7 +88,7 @@ async function propose(o: Record<string, unknown> = {}): Promise<Row> {
 }
 
 test("setup: two accounts; the main bot in a section", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   cookie = r.cookie;
   userId = r.json.user.id;
@@ -96,7 +96,7 @@ test("setup: two accounts; the main bot in a section", async () => {
   primary = (await call("PATCH", `/bots/${primary.id}`, { model: "script:script-1" })).json.bot;
   const sec = sections.create(userId, "Bureau");
   bots.patch(primary.id, { sectionId: sec.id });
-  const o = await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "password123", locale: "fr" });
+  const o = await call("POST", "/auth/signup", { email: "zoe@example.com", name: "Zoé", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(o.status, 200, o.text);
   other = o.cookie;
 });

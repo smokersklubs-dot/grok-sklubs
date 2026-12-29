@@ -6,13 +6,14 @@ import { readBodyWithinLimit } from "./hardening.js";
 import { assertPublicUrl } from "./net.js";
 import { bots, rows } from "./store.js";
 import { emit } from "./bus.js";
+import { refusalText } from "./apierrors.js";
 
 export function registerOpenApiImport(api: Hono<any>) {
   api.post("/connectors/openapi", async c => {
     c.header("Cache-Control", "no-store");
     const id = c.get("user")?.id;
-    if (!id) return c.json({error:"unauthorized"},401);
-    const invalid = () => c.json({error:"invalid_import"},400);
+    if (!id) return c.json({error:refusalText(c, "Please sign in."),code:"unauthorized"},401);
+    const invalid = () => c.json({error:refusalText(c, "Check the OpenAPI import: use a public HTTPS address, valid endpoints and explicit permission for write actions."),code:"invalid_import"},400);
     let data;
     try { data = JSON.parse(await readBodyWithinLimit(c.req.raw, 32768) ?? ""); }
     catch { return invalid(); }
@@ -33,8 +34,8 @@ export function registerOpenApiImport(api: Hono<any>) {
     const bot = owned();
     if (!bot || bot.kind !== "agent" || bot.disabledTools.includes("apps")) return c.notFound();
     const list = apiConnectors.list(id);
-    if (list.some(x => x.name.toLowerCase() === name.toLowerCase())) return c.json({error:"duplicate"},409);
-    if (list.filter(x => x.status === "pending").length >= 30) return c.json({error:"pending_limit"},429);
+    if (list.some(x => x.name.toLowerCase() === name.toLowerCase())) return c.json({error:refusalText(c, "A connector with this name already exists."),code:"duplicate"},409);
+    if (list.filter(x => x.status === "pending").length >= 30) return c.json({error:refusalText(c, "Review existing pending connectors before importing another."),code:"pending_limit"},429);
     const secret = "OPENAPI_" + randomUUID().replaceAll("-","").toUpperCase();
     const fields = {name,...base,secret,endpoints};
     const conn = apiConnectors.create(id, bot.id, fields);

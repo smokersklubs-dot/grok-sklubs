@@ -31,7 +31,7 @@ async function call(method: string, url: string, body?: unknown, cookie = "", o:
   return { status: res.status, json: (await res.json().catch(() => null)) as any, session };
 }
 
-const signup = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" });
+const signup = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" });
 assert.equal(signup.status, 200);
 const lea = signup.session!;
 const leaUser = users.byEmail("lea@example.com")!;
@@ -45,7 +45,7 @@ test("a QR code: a deep link with the server address and a random code, never th
   assert.equal(u.protocol, "sklubot:");
   assert.equal(u.searchParams.get("server"), ORIGIN);
   assert.match(u.searchParams.get("code")!, /^[A-Za-z0-9_-]{32}$/);
-  assert.ok(!r.json.link.includes("motdepasse1") && !r.json.link.includes("sklubot_session"));
+  assert.ok(!r.json.link.includes("motdepasse-test") && !r.json.link.includes("sklubot_session"));
   assert.match(r.json.svg, /^<svg [^>]*viewBox="0 0 \d+ \d+"/);
   assert.ok(Math.abs(r.json.expiresAt - Date.now() - QR_MS) < 5000);
   assert.equal(QR_MS, 120_000);

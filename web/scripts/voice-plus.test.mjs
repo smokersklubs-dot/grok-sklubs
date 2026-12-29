@@ -79,7 +79,7 @@ test("an empty or different account's flush cannot deliver old or unscoped voice
   assert.deepEqual(sent, [["bob", "Bob's recording"], ["alice", "Alice's recording"]]);
 });
 
-test("wake word: a greeting with the bot's name or « Ok Sklubot », as whole words; nothing else", () => {
+test("wake word: a greeting with the bot's name or « Ok Ollobu », as whole words; nothing else", () => {
   assert.equal(loose("Salut, Léa !"), "salut lea");
   assert.ok(heardWake("salut Léa", "Léa"));
   assert.ok(heardWake("Euh… hé Léa tu es là", "Léa"));

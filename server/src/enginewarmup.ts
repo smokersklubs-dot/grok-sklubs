@@ -1,7 +1,7 @@
 /**
  * L145 « tour de chauffe des moteurs après redémarrage » (idea: Nightly, Noah, OMB — our own code).
  *
- * After Sklubot restarts, the first message to a bot that runs on its owner's subscription (Claude Code, Codex: agent/
+ * After Ollobu restarts, the first message to a bot that runs on its owner's subscription (Claude Code, Codex: agent/
  * engine.ts) is slow: its Linux computer has to wake up and be dressed, and the engine's program is read from disk for
  * the first time. So, a little after start-up, the bots that were used in the last 3 days are primed one by one, at most
  * 8, a few seconds apart: their computer is woken (linux.ts computerReady, the same path a real turn takes) and the
@@ -25,6 +25,7 @@ import { gt } from "./guidei18n.js";
 import type { EngineWarmup } from "./guidetypes.js";
 import { computerReady, docker } from "./linux.js";
 import { bots, clip, users, type BotRecord, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 const RECENT_MS = 3 * 86_400_000;
 export const WARM_AT_START_MAX = 8;
@@ -102,13 +103,13 @@ export function registerEngineWarmupRoutes(api: Hono<{ Variables: { user: UserRe
   const owned = (user: UserRecord, id: string) => { const b = bots.owned(user.id, id); return b && b.kind === "agent" ? b : null; };
   api.get("/bots/:id/engine-warmup", (c) => {
     const bot = owned(c.get("user"), c.req.param("id") ?? "");
-    if (!bot) return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot) return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     return c.json({ warmup: warmupOf(bot.id) }, 200, { "cache-control": "no-store" });
   });
   api.post("/bots/:id/engine-warmup", (c) => {
     const user = c.get("user");
     const bot = owned(user, c.req.param("id") ?? "");
-    if (!bot) return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot) return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     if (!engineBot(bot)) return c.json({ error: gt(user.locale, "This bot does not run on a subscription engine.") }, 400);
     void warmBot(bot);
     return c.json({ warmup: warmupOf(bot.id) });

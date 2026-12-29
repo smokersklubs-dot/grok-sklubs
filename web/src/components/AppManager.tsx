@@ -5,7 +5,7 @@ import { useT, type Key } from "../i18n";
 import { listCreationCatalogue } from "../lib/workApi";
 import { desktopApp, type InstalledDesktopApp } from "../lib/desktop";
 import { appRows, appTab, appUrl, type AppRow, type AppSource, type SharedInput } from "../lib/appManager";
-import { mayLeaveAllArtifacts } from "../lib/reactArtifact";
+import { openWorkshop } from "./workCards";
 import { relTime } from "../lib/format";
 import { guestRoles } from "../lib/artifactCollaboration";
 import { useSharingText } from "./artifactSharingText";
@@ -13,14 +13,6 @@ import { Icon } from "./Icon";
 import { ErrorNote, Loading } from "./ui";
 
 /** Opens one of the person's own artifacts in the Atelier of its agent (as a Créations card does). */
-export function openWorkshop(item: { token: string; botId: string; title: string }, account: string | undefined): void {
-  const s = useStore.getState();
-  if (!account || s.user?.id !== account || !s.bots[item.botId]) return;
-  if (s.selectedId !== item.botId && !mayLeaveAllArtifacts(() => openWorkshop(item, account))) return;
-  s.selectBot(item.botId);
-  if (useStore.getState().selectedId === item.botId) s.showArtifact({ token: item.token, botId: item.botId, title: item.title });
-}
-
 /**
  * ART-12 — « Applications » in Créations: the creations the person can open as an application (lib/appManager.ts).
  * Created by them, shared with them, and — in the desktop app only — installed on this computer. Each row opens the

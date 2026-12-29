@@ -6,6 +6,7 @@ import { registerMemoryViewRoutes } from "./memoryviewroutes.js";
 import { registerMemoryBulk } from "./memorybulk.js"; import { registerMemorySearchRoutes } from "./memorysearchroutes.js"; import { registerPortableImportRoutes } from "./portableimportroutes.js";
 import { registerIdentityFileRoutes } from "./identityfiles.js";
 import type { UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * One memory note of the owner's (agent/memorybook.ts), registered after the session check. Only the owner of the note's
@@ -25,7 +26,7 @@ export function registerMemoryNoteRoutes(api: Hono<any>) {
   const handle = (fn: (c: Context, user: UserRecord, id: string) => Promise<Response> | Response) => async (c: Context) => {
     const user = c.get("user") as UserRecord;
     try { return await fn(c, user, c.req.param("id") ?? ""); } catch (err) {
-      if (err instanceof NoteError) return c.json({ error: err.message }, err.status);
+      if (err instanceof NoteError) return c.json({ error: refusalText(c, err.message) }, err.status);
       throw err;
     }
   };
@@ -34,6 +35,6 @@ export function registerMemoryNoteRoutes(api: Hono<any>) {
   api.post("/memories/:id/restore", handle((c, user, id) => c.json({ memory: restoreNote(user.id, id) })));
   api.get("/memories/:id/history", handle((c, user, id) => {
     const history = historyOf(user.id, id);
-    return history ? c.json({ history }) : c.json({ error: "That memory does not exist." }, 404);
+    return history ? c.json({ history }) : c.json({ error: refusalText(c, "That memory does not exist.") }, 404);
   }));
 }

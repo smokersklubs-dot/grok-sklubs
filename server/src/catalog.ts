@@ -44,7 +44,7 @@ export const CATALOG: CatalogApp[] = [
   {
     id: "github-repositories", name: "GitHub Repositories", category: "Development", url: "https://api.githubcopilot.com/mcp/readonly", auth: "oauth",
     description: "Search and read selected repositories, files, issues and pull requests with your GitHub account.",
-    tokenHelp: "Continue on GitHub and select the repositories your bots may read. On first setup, GitHub offers to create your private Sklubot app.",
+    tokenHelp: "Continue on GitHub and select the repositories your bots may read. On first setup, GitHub offers to create your private Ollobu app.",
   },
   {
     id: "github-code", name: "GitHub Code", category: "Development", url: "https://api.githubcopilot.com/mcp/", auth: "oauth",
@@ -180,7 +180,7 @@ export const CATALOG: CatalogApp[] = [
     // We only call the hosted service as a client; treg's own code is source-available and is not reused here.
     id: "treg", name: "Treg", category: "Tools", url: "https://treg.to/mcp/", auth: "oauth", oauthClient: "dynamic",
     description: "One account for thousands of paid tool APIs: SEO and backlinks, social media data, company and people search, page extraction, ads, image, video and voice generation. Bots find the right tool and call it through Treg.",
-    tokenHelp: "Needs a Treg account (treg.to). Calls are paid from your Treg balance, per call: ask your bots to tell you the price before expensive or repeated calls, and set a spending checkpoint in Sklubot.",
+    tokenHelp: "Needs a Treg account (treg.to). Calls are paid from your Treg balance, per call: ask your bots to tell you the price before expensive or repeated calls, and set a spending checkpoint in Ollobu.",
   },
   {
     // https://docs.slack.dev/ai/slack-mcp-server/ — Streamable HTTP at https://mcp.slack.com/mcp; no dynamic client registration;
@@ -190,6 +190,61 @@ export const CATALOG: CatalogApp[] = [
     id: "slack-mcp", name: "Slack (MCP)", category: "Communication", url: "https://mcp.slack.com/mcp", auth: "oauth", oauthClient: "manual",
     description: "Slack's own tool server: search messages and files, read channels and threads, send messages and manage canvases, as you. No triggers: for routines on new messages, use the built-in Slack app.",
     tokenHelp: "Create an app at api.slack.com/apps (From scratch, in your workspace; it stays an internal app — Slack refuses unlisted distributed apps). Under OAuth & Permissions, add the redirect URL shown below and the User Token Scopes for what the bots may do (e.g. search:read.public, channels:history, chat:write, users:read). Then copy the Client ID and Client Secret from Basic Information → App Credentials into the fields below. Your workspace admin may need to approve the app.",
+  },
+  // Official remote MCP services verified in vendor documentation on 2026-12-28. Live account authorization is not qualified.
+  {
+    // https://support.airtable.com/articles/9897799762-using-the-airtable-mcp-server
+    id: "airtable", name: "Airtable", category: "Productivity", url: "https://mcp.airtable.com/mcp", auth: "oauth", oauthClient: "dynamic",
+    description: "Read and organize records in your Airtable bases.",
+    tokenHelp: "Sign in and select only the bases you need. API rate limits and plan limits apply; review and approve changes before execution.",
+  },
+  {
+    // https://supabase.com/docs/guides/ai-tools/mcp
+    id: "supabase", name: "Supabase", category: "Development", url: "https://mcp.supabase.com/mcp?read_only=true&features=database,docs", auth: "oauth", oauthClient: "dynamic",
+    description: "Inspect development databases and documentation in read-only mode.",
+    tokenHelp: "Use your own development organization. For any production project use a separate project-scoped connection; do not share developer credentials with customers.",
+  },
+  {
+    // https://postiz.com/mcp
+    id: "postiz", name: "Postiz", category: "CRM & marketing", url: "https://mcp.postiz.com/mcp-oauth-dynamic", auth: "oauth", oauthClient: "dynamic",
+    description: "Read social channels and analytics, prepare and schedule posts.",
+    tokenHelp: "Choose your own Postiz account. Review and approve publishing, scheduling and paid media generation before execution; your Postiz plan and credits apply.",
+  },
+  {
+    // https://docs.gitlab.com/user/model_context_protocol/mcp_server/
+    id: "gitlab", name: "GitLab", category: "Development", url: "https://gitlab.com/api/v4/mcp", auth: "oauth", oauthClient: "dynamic",
+    description: "Read repositories, issues and merge requests in GitLab.",
+    tokenHelp: "Sign in to GitLab.com. Access depends on your namespace plan and administrator settings. Review and approve changes before execution.",
+  },
+  {
+    // https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/
+    id: "cloudflare-api", name: "Cloudflare API", category: "Development", url: "https://mcp.cloudflare.com/mcp", auth: "token",
+    description: "Inspect your Cloudflare resources through its official API tool server.",
+    tokenHelp: "Create a scoped Cloudflare API token limited to the required account and read permissions. Do not use a global API key. Review and approve resource changes and paid operations before execution.",
+  },
+  {
+    // https://docs.runpod.io/get-started/mcp-servers
+    id: "runpod", name: "RunPod", category: "Development", url: "https://mcp.runpod.io/", auth: "token",
+    description: "Inspect and manage your RunPod compute resources.",
+    tokenHelp: "Use a scoped RunPod API key. Starting or changing compute can incur charges; review and approve before execution. Prefer read-only permissions.",
+  },
+  {
+    // https://www.canva.dev/docs/apps/mcp/access/
+    id: "canva", name: "Canva", category: "Creation", url: "https://api.canva.com/connect/v1/mcp", auth: "oauth", oauthClient: "manual",
+    description: "Search, create and edit designs in your Canva account.",
+    tokenHelp: "Create your own app in the Canva Developer Portal, enable Canva MCP, register the redirect URL below and enter its client ID and secret. Feature availability depends on your Canva plan; approve changes before execution.",
+  },
+  {
+    // https://fal.ai/docs/documentation/setting-up/mcp
+    id: "fal-docs", name: "fal Docs", category: "AI", url: "https://fal.ai/docs/mcp", auth: "none",
+    description: "Search public fal model and API documentation. This connection does not generate media.",
+    tokenHelp: "",
+  },
+  {
+    // https://docs.runpod.io/get-started/mcp-servers
+    id: "runpod-docs", name: "RunPod Docs", category: "Development", url: "https://docs.runpod.io/mcp", auth: "none",
+    description: "Search public RunPod documentation without connecting a compute account.",
+    tokenHelp: "",
   },
   {
     id: "context7", name: "Context7", category: "Development", url: "https://mcp.context7.com/mcp", auth: "none",
@@ -216,6 +271,22 @@ const CATALOG_FR: Record<string, string> = {
   "Search public Microsoft and Azure documentation.": "Rechercher dans la documentation publique de Microsoft et Azure.",
   "Public documentation. Do not send secrets.": "Documentation publique. Ne transmettre aucun secret.",
   "Inspect projects and deployments. An accepted OAuth client may be required.": "Examiner les projets et déploiements. Vercel peut exiger un client OAuth reconnu.",
+  "Read and organize records in your Airtable bases.": "Lis et organise les enregistrements de tes bases Airtable.",
+  "Sign in and select only the bases you need. API rate limits and plan limits apply; review and approve changes before execution.": "Connecte-toi et sélectionne uniquement les bases nécessaires. Les limites de ton forfait et de l’API s’appliquent ; valide les modifications avant leur exécution.",
+  "Inspect development databases and documentation in read-only mode.": "Consulte les bases de développement et la documentation en lecture seule.",
+  "Use your own development organization. For any production project use a separate project-scoped connection; do not share developer credentials with customers.": "Utilise ta propre organisation de développement. Pour un projet de production, crée une connexion limitée à ce projet ; ne partage pas les accès développeur avec tes clients.",
+  "Read social channels and analytics, prepare and schedule posts.": "Consulte les canaux sociaux et les statistiques, prépare et planifie des publications.",
+  "Choose your own Postiz account. Review and approve publishing, scheduling and paid media generation before execution; your Postiz plan and credits apply.": "Choisis ton propre compte Postiz. Valide la publication, la planification et la génération payante de médias avant exécution ; ton forfait et tes crédits Postiz s’appliquent.",
+  "Read repositories, issues and merge requests in GitLab.": "Consulte les dépôts, tickets et demandes de fusion GitLab.",
+  "Sign in to GitLab.com. Access depends on your namespace plan and administrator settings. Review and approve changes before execution.": "Connecte-toi à GitLab.com. L’accès dépend de ton forfait et des réglages administrateur. Valide les modifications avant leur exécution.",
+  "Inspect your Cloudflare resources through its official API tool server.": "Consulte tes ressources Cloudflare via son serveur d’outils API officiel.",
+  "Create a scoped Cloudflare API token limited to the required account and read permissions. Do not use a global API key. Review and approve resource changes and paid operations before execution.": "Crée un jeton API Cloudflare restreint au compte et aux droits de lecture nécessaires. N’utilise pas de clé API globale. Valide les modifications et opérations payantes avant exécution.",
+  "Inspect and manage your RunPod compute resources.": "Consulte et gère tes ressources de calcul RunPod.",
+  "Use a scoped RunPod API key. Starting or changing compute can incur charges; review and approve before execution. Prefer read-only permissions.": "Utilise une clé API RunPod restreinte. Lancer ou modifier des ressources de calcul peut entraîner des frais ; valide avant exécution. Privilégie la lecture seule.",
+  "Search, create and edit designs in your Canva account.": "Recherche, crée et modifie des designs dans ton compte Canva.",
+  "Create your own app in the Canva Developer Portal, enable Canva MCP, register the redirect URL below and enter its client ID and secret. Feature availability depends on your Canva plan; approve changes before execution.": "Crée ta propre application dans le portail développeur Canva, active Canva MCP, enregistre l’URL de retour ci-dessous et saisis son identifiant et secret client. Les fonctions disponibles dépendent de ton forfait Canva ; valide les modifications avant leur exécution.",
+  "Search public fal model and API documentation. This connection does not generate media.": "Recherche dans la documentation publique des modèles et API fal. Cette connexion ne génère pas de médias.",
+  "Search public RunPod documentation without connecting a compute account.": "Recherche dans la documentation publique RunPod sans connecter de compte de calcul.",
   "Create and inspect editable design files, pages, layers, components and prototypes in Penpot.": "Crée et inspecte des fichiers de design éditables, des pages, des calques, des composants et des prototypes dans Penpot.",
   "Sign in to Penpot, then explicitly connect the selected design file in its MCP menu. Confirm the session, file and page before each change. Code execution can modify the selected file.": "Connecte-toi à Penpot, puis relie explicitement le fichier de design choisi dans son menu MCP. Confirme la session, le fichier et la page avant chaque modification. L’exécution de code peut modifier le fichier sélectionné.",
   "Choose a phone number, read incoming messages, send texts and place calls from your AgentPhone account.": "Choisis un numéro, consulte les messages reçus, envoie des SMS et passe des appels depuis ton compte AgentPhone.",
@@ -229,7 +300,7 @@ const CATALOG_FR: Record<string, string> = {
   "Use the HTTPS /mcp/ address of your VoiceStudio server behind an authenticated gateway, and its bearer token. A localhost address on your PC is only reachable from that PC.": "Saisis l’adresse HTTPS /mcp/ de ton instance VoiceStudio protégée par une passerelle et son jeton d’accès. Une adresse localhost sur ton PC est accessible uniquement depuis ce PC.",
   "Development": "Développement",
   "Search and read selected repositories, files, issues and pull requests with your GitHub account.": "Recherche et lecture des dépôts, fichiers, tickets et pull requests que tu autorises.",
-  "Continue on GitHub and select the repositories your bots may read. On first setup, GitHub offers to create your private Sklubot app.": "Continue sur GitHub et choisis les dépôts accessibles à tes bots. À la première connexion, GitHub te propose de créer ton application Sklubot privée.",
+  "Continue on GitHub and select the repositories your bots may read. On first setup, GitHub offers to create your private Ollobu app.": "Continue sur GitHub et choisis les dépôts accessibles à tes bots. À la première connexion, GitHub te propose de créer ton application Ollobu privée.",
   "Assign an issue, review the change, open a draft pull request and receive test results.": "Confie un ticket à un bot, relis le correctif et reçois les résultats de la pull request.",
   "Install your private GitHub App on selected repositories, then authorize it with your account.": "Installe ton application GitHub privée sur les dépôts de ton choix, puis autorise-la avec ton compte.",
   "Repositories, issues, pull requests, code search and actions.": "Dépôts, tickets, demandes de fusion, recherche de code et actions.",
@@ -269,7 +340,7 @@ const CATALOG_FR: Record<string, string> = {
   "Videos, images and sound with your Higgsfield account. Once connected, bots make their videos here. Every generation spends your Higgsfield credits.": "Vidéos, images et sons avec ton compte Higgsfield. Une fois connecté, les bots font leurs vidéos ici. Chaque génération utilise tes crédits Higgsfield.",
   "Needs a paid Higgsfield subscription. Each video or image a bot makes uses your Higgsfield credits, and Higgsfield sets no cap of its own: ask your bots to check with you before making several.": "Nécessite un abonnement Higgsfield payant. Chaque vidéo ou image créée par un bot utilise tes crédits Higgsfield, sans plafond côté Higgsfield : demande à tes bots de te consulter avant d'en faire plusieurs.",
   "One account for thousands of paid tool APIs: SEO and backlinks, social media data, company and people search, page extraction, ads, image, video and voice generation. Bots find the right tool and call it through Treg.": "Un seul compte pour des milliers d'API d'outils payants : SEO et liens entrants, données des réseaux sociaux, recherche d'entreprises et de personnes, extraction de pages, publicité, génération d'images, de vidéos et de voix. Les bots trouvent le bon outil et l'appellent via Treg.",
-  "Needs a Treg account (treg.to). Calls are paid from your Treg balance, per call: ask your bots to tell you the price before expensive or repeated calls, and set a spending checkpoint in Sklubot.": "Nécessite un compte Treg (treg.to). Les appels sont payés sur ton solde Treg, à l'appel : demande à tes bots de t'annoncer le prix avant les appels chers ou répétés, et règle un plafond de dépense dans Sklubot.",
+  "Needs a Treg account (treg.to). Calls are paid from your Treg balance, per call: ask your bots to tell you the price before expensive or repeated calls, and set a spending checkpoint in Ollobu.": "Nécessite un compte Treg (treg.to). Les appels sont payés sur ton solde Treg, à l'appel : demande à tes bots de t'annoncer le prix avant les appels chers ou répétés, et règle un plafond de dépense dans Ollobu.",
   "Slack's own tool server: search messages and files, read channels and threads, send messages and manage canvases, as you. No triggers: for routines on new messages, use the built-in Slack app.": "Le serveur d'outils de Slack : chercher des messages et fichiers, lire canaux et fils, envoyer des messages et gérer des canevas, en ton nom. Pas de déclencheurs : pour des routines sur les nouveaux messages, utilise l'app Slack intégrée.",
   "Create an app at api.slack.com/apps (From scratch, in your workspace; it stays an internal app — Slack refuses unlisted distributed apps). Under OAuth & Permissions, add the redirect URL shown below and the User Token Scopes for what the bots may do (e.g. search:read.public, channels:history, chat:write, users:read). Then copy the Client ID and Client Secret from Basic Information → App Credentials into the fields below. Your workspace admin may need to approve the app.": "Crée une app sur api.slack.com/apps (From scratch, dans ton espace ; elle reste une app interne — Slack refuse les apps distribuées non listées). Dans OAuth & Permissions, ajoute l'adresse de retour affichée ci-dessous et les User Token Scopes correspondant à ce que les bots pourront faire (par ex. search:read.public, channels:history, chat:write, users:read). Copie ensuite le Client ID et le Client Secret depuis Basic Information → App Credentials dans les champs ci-dessous. L'administrateur de ton espace devra peut-être approuver l'app.",
   "Up-to-date documentation and code examples for programming libraries.": "Documentation et exemples de code à jour pour les bibliothèques de programmation.",

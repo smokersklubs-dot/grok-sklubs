@@ -4,6 +4,10 @@
 
 const fr = {
   'app.name': 'Ollobu Relais',
+  'panel.loading': 'Chargement du Relais…',
+  'panel.failed': 'Le Relais n’a pas pu démarrer.',
+  'panel.failedHint': 'Réessaie ou relance l’application. Si le problème persiste, contacte l’assistance.',
+  'panel.retry': 'Réessayer',
   'setup.title': 'Relier cet ordinateur à Ollobu',
   'setup.intro': "Avec le Relais, tes bots Ollobu peuvent voir ton écran et utiliser ta souris et ton clavier — seulement quand tu l'acceptes ici, sur cet ordinateur.",
   'setup.label': 'Adresse de ton serveur Ollobu',
@@ -184,7 +188,7 @@ const fr = {
   'desk.update.none': 'Tu as la dernière version ({current}).',
   'desk.update.failed': 'Impossible de vérifier les mises à jour pour le moment.',
   'desk.update.menu': 'Mise à jour disponible : {version}',
-  // « Relier cet ordinateur » from the Sklubot window (auto-link.js): a native dialog, answered only here.
+  // « Relier cet ordinateur » from the Ollobu window (auto-link.js): a native dialog, answered only here.
   'link.title': 'Laisser tes bots utiliser cet ordinateur ?',
   'link.detail': "Cet ordinateur sera relié à ton compte Ollobu ({host}). Tes bots te demanderont toujours ton accord ici, sur cet ordinateur, avant de voir l'écran ou d'agir. Tu peux tout arrêter à tout moment avec {hotkey}.",
   'link.detailRelink': "Cet ordinateur est déjà relié à un autre compte ou à un autre serveur Ollobu. Il sera relié à ton compte ({host}) à la place. Tes bots te demanderont toujours ton accord ici avant d'agir. Tout arrêter : {hotkey}.",
@@ -195,6 +199,10 @@ const fr = {
 /** @type {Record<keyof typeof fr, string>} */
 const en = {
   'app.name': 'Ollobu Relay',
+  'panel.loading': 'Loading Relay…',
+  'panel.failed': 'Relay could not start.',
+  'panel.failedHint': 'Try again or reopen the application. If the problem persists, contact support.',
+  'panel.retry': 'Retry',
   'setup.title': 'Connect this computer to Ollobu',
   'setup.intro': 'With the Relay, your Ollobu bots can see your screen and use your mouse and keyboard — only when you accept it here, on this computer.',
   'setup.label': 'Your Ollobu server address',

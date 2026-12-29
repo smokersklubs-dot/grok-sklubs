@@ -48,6 +48,7 @@ import { registerBoardRoutes } from "./workboardroutes.js"; import { registerBoa
 import { registerNightShiftRoutes } from "./nightshiftroutes.js"; // night window settings (nightshift.ts)
 import { startBoard } from "./workboard.js";
 import { wt } from "./worki18n.js";
+import { refusalText } from "./apierrors.js";
 
 type Env = { Variables: { user: UserRecord } };
 const body = async (c: Context) => ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, any>;
@@ -82,7 +83,7 @@ export function registerWorkRoutes(api: Hono<Env>) {
   api.post("/flow-runs/:rid/stop", (c) => guard(c, () => c.json({ run: stopRun(uid(c), c.req.param("rid")) })));
   api.get("/flow-runs/:rid/shots/:n", (c) => {
     const img = flows.shot(uid(c), c.req.param("rid"), Number(c.req.param("n")));
-    return img ? new Response(new Uint8Array(img), { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } }) : c.json({ error: "Not found" }, 404);
+    return img ? new Response(new Uint8Array(img), { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } }) : c.json({ error: refusalText(c, "Not found") }, 404);
   });
 
   // ── Automations ──
@@ -205,15 +206,15 @@ export function registerTeamGuestPublic(api: Hono<any>, clientIp: (c: Context) =
     return false;
   };
   api.get("/team-guest/:token", (c) => {
-    if (slow(c)) return c.json({ error: "Too many attempts. Wait a few minutes and try again." }, 429);
+    if (slow(c)) return c.json({ error: refusalText(c, "Too many attempts. Wait a few minutes and try again.") }, 429);
     const v = guests.read(c.req.param("token"));
-    return v ? c.json(v) : c.json({ error: "This link does not work (unknown, expired or revoked)." }, 404);
+    return v ? c.json(v) : c.json({ error: refusalText(c, "This link does not work (unknown, expired or revoked).") }, 404);
   });
   api.post("/team-guest/:token", async (c) => {
-    if (slow(c)) return c.json({ error: "Too many attempts. Wait a few minutes and try again." }, 429);
+    if (slow(c)) return c.json({ error: refusalText(c, "Too many attempts. Wait a few minutes and try again.") }, 429);
     try {
       const n = guests.write(c.req.param("token"), ((await c.req.json().catch(() => ({}))) ?? {}).text);
-      return n ? c.json({ ok: true, pending: true }) : c.json({ error: "This link does not work (unknown, expired or revoked)." }, 404);
-    } catch (e) { if (e instanceof TeamMemoryError) return c.json({ error: e.message }, e.status); throw e; }
+      return n ? c.json({ ok: true, pending: true }) : c.json({ error: refusalText(c, "This link does not work (unknown, expired or revoked).") }, 404);
+    } catch (e) { if (e instanceof TeamMemoryError) return c.json({ error: refusalText(c, e.message) }, e.status); throw e; }
   });
 }

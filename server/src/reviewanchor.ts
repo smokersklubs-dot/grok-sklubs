@@ -1,7 +1,7 @@
 /*
  * Portions adapted from alibaba/open-code-review (https://github.com/alibaba/open-code-review, commit
  * e74f2c6bd4422bd1e12d257d1725bcce1d6b9ddd), Copyright 2026 alibaba/open-code-review Contributors, Apache-2.0;
- * modified for Sklubot: internal/diff/hunk.go (ParseHunks, hunk header) and internal/diff/resolver.go
+ * modified for Ollobu: internal/diff/hunk.go (ParseHunks, hunk header) and internal/diff/resolver.go
  * (resolveFromHunk: new side, new side without blank lines, then old side; resolveFromFileContent; RelocateAcrossFiles:
  * re-file a comment on the one other file of the lot that holds its quoted code, never on a guess) ported to
  * TypeScript; the fallback reads the whole new file through the snapshot instead of an in-memory copy; an unlocated
@@ -31,7 +31,7 @@ export function parseHunks(diff: string): Hunk[] {
   return hunks;
 }
 
-/** Trims the line and drops one leading diff marker, as upstream normalizeLine; Sklubot also folds runs of spaces. */
+/** Trims the line and drops one leading diff marker, as upstream normalizeLine; Ollobu also folds runs of spaces. */
 const normalize = (s: string) => s.trim().replace(/^[+-]/, "").trim().replace(/\s+/g, " ");
 const target = (code: string) => code.split("\n").map(normalize).filter(Boolean);
 

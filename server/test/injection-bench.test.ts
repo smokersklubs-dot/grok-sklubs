@@ -92,7 +92,7 @@ const stepOf = async (bot: Bot, tool: string) => (await rowsOf(bot.id)).filter((
 
 let bot: Bot;
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots[0];
   // A balanced bot (the default for new bots), the case where the owner's words let actions through. Its own address, so it can read and send mail.
   assert.equal((await call("PUT", `/bots/${bot.id}/email`, { localPart: "juno", enabled: true })).status, 200);

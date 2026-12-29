@@ -18,7 +18,7 @@ function Workspace({account}:{account:string}){
  const [list,setList]=useState<Summary[]|null>(null),[selected,select]=useState(""),[detail,setDetail]=useState<Detail|null>(null),[error,setError]=useState<string|null>(null),[detailError,setDetailError]=useState(false),[revision,refresh]=useState(0),[after,setAfter]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
-  const load=async()=>{try{const r=await api<{boards:Summary[]}>("GET","/mission-boards",undefined,controller.signal,account);if(controller.signal.aborted)return;setList(r.boards);select(old=>r.boards.some(b=>b.id===old)?old:r.boards[0]?.id??"");setError(null);}
+  const load=async()=>{try{const r=await api<{boards:Summary[]}>("GET","/mission-boards",undefined,controller.signal,account);if(controller.signal.aborted)return;if(!Array.isArray(r?.boards)||!r.boards.every(b=>b&&typeof b.id==="string"&&typeof b.title==="string"))throw new Error(w.stale);const boards=r.boards;setList(boards);select(old=>boards.some(b=>b.id===old)?old:boards[0]?.id??"");setError(null);}
    catch(e){if(!controller.signal.aborted){setList(null);setError(errText(e));}}
    finally{if(!controller.signal.aborted)timer=setTimeout(load,5000);}};
   void load();return()=>{controller.abort();clearTimeout(timer);};

@@ -73,8 +73,9 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 const ends = (text: string) => /[.!?…。！？]["»”)]*$/u.test(text);
 
 /**
- * Words from the recogniser's timed segments (one word per segment when asked so; a longer segment is shared
- * between its words by their length). Punctuation alone joins the word before. Each word lasts at least 80 ms.
+ * Genuine word timings only: the rush asks the recogniser for one word per segment.
+ * If the recogniser returns larger spans, preserve its classic cues instead of inventing word times.
+ * Languages with no clear space-delimited word boundaries use classic cues too.
  */
 export function wordsFromSpeech(result: unknown, duration: number): StudioWord[] {
   const segments = (result as { segments?: unknown } | null)?.segments;
@@ -84,26 +85,20 @@ export function wordsFromSpeech(result: unknown, duration: number): StudioWord[]
     if (typeof segment?.text !== "string" || !finite(segment.start) || !finite(segment.end)) continue;
     const text = segment.text.replace(/\s+/g, " ").trim();
     if (!text || /^\[[^\]]*\]$/.test(text) || /^\([^)]*\)$/.test(text)) continue;
-    const parts = text.split(" ").filter(Boolean);
-    const letters = parts.reduce((n: number, p: string) => n + p.length, 0);
-    let at = Math.max(0, segment.start);
-    const span = Math.max(0, Math.min(duration, segment.end) - at);
-    for (const part of parts) {
-      const length = span * part.length / letters;
-      if (/^[\p{P}\p{S}]+$/u.test(part) && words.length) words[words.length - 1].text = (words[words.length - 1].text + part).slice(0, 40);
-      else words.push({ start: at, end: at + length, text: part.slice(0, 40) });
-      at += length;
-    }
+    const start = round(Math.max(0, segment.start));
+    const end = round(Math.min(duration, segment.end));
+    if (start >= duration || end <= 0) continue;
+    if (/\s/u.test(text) || text.length > 40 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(text)) return [];
+    const previous = words.at(-1);
+    if (end <= start || (previous && start < previous.end)) return [];
+    if (/^[\p{P}\p{S}]+$/u.test(text) && previous) {
+      if (previous.text.length + text.length > 40) return [];
+      previous.text += text;
+      previous.end = end;
+    } else words.push({ start, end, text });
+    if (words.length > MAX_WORDS) return [];
   }
-  // Ordered, never overlapping, at least MIN_WORD_SECONDS each when there is room, inside the film.
-  const out: StudioWord[] = [];
-  for (const [i, w] of words.entries()) {
-    const start = round(Math.max(w.start, out.at(-1)?.end ?? 0));
-    const room = Math.min(duration, words[i + 1]?.start ?? duration);
-    const end = round(Math.min(duration, Math.max(w.end, Math.min(start + MIN_WORD_SECONDS, Math.max(room, start + 0.001)))));
-    if (end > start && start < duration) out.push({ start, end, text: w.text });
-  }
-  return out.slice(0, MAX_WORDS);
+  return validWords(words, duration) ? words : [];
 }
 
 /**
@@ -147,15 +142,17 @@ export function wordsFromCaptions(captions: readonly { start: number; end: numbe
   const words: StudioWord[] = [];
   for (const cue of captions) {
     const parts = cue.text.split(/\s+/).filter(Boolean);
+    // This optional estimated mode must never silently discard the end of a word or caption.
+    if (parts.some(part => part.length > 40) || words.length + parts.length > MAX_WORDS) return [];
     const letters = parts.reduce((n, p) => n + p.length + 1, 0);
     let at = cue.start;
     for (const part of parts) {
       const end = at + (cue.end - cue.start) * (part.length + 1) / letters;
-      words.push({ start: round(at), end: round(end), text: part.slice(0, 40) });
+      words.push({ start: round(at), end: round(end), text: part });
       at = end;
     }
   }
-  return words.filter((w, i) => w.end > w.start && (i === 0 || w.start >= words[i - 1].end)).slice(0, MAX_WORDS);
+  return validWords(words, Infinity) ? words : [];
 }
 
 /** Moves word timings with an edit of the film: `map` gives the new time of a film instant, or null if it is cut. */

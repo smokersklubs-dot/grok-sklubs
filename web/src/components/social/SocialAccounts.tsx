@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../../store";
-import { connectionCard, connectAccount } from "./connectionCard";
+import { connectionCard, connectionState, connectAccount } from "./connectionCard";
 import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { useT, type Key } from "../../i18n";
@@ -92,7 +92,7 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
   );
 }
 
-export function SocialAccounts({ overview, onChanged }: { overview: Overview; onChanged: (notice: string) => void }) {
+export function SocialAccounts({ overview, onChanged, onCompose }: { overview: Overview; onChanged: (notice: string) => void; onCompose?: () => void }) {
   const t = useT();
   const api=useSocialApi();
   const owner=useStore(s=>s.user?.id);
@@ -124,35 +124,34 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
   return (
     <section className="home-section" aria-labelledby="sx-acc-title">
       <div className="home-section-head"><h2 id="sx-acc-title"><Icon name="plug" size={18} />{t("social.accounts.title")}</h2></div>
-      <p className="dest-note"><Icon name="lock" size={14} />{t("social.accounts.rule")}</p>
+      {overview.remoteEnabled ? <p className="dest-note"><Icon name="lock" size={14} />{t("social.accounts.rule")}</p> : <div className="sx-row sx-local-account-note"><p className="muted">{t("social.accounts.localInfo")}</p>{onCompose && <button type="button" className="btn btn-small" onClick={onCompose}><Icon name="edit" size={14}/>{t("social.drafts.write")}</button>}</div>}
       {error && <p className="sx-error" role="alert">{error}</p>}
       <ul className="sx-net-grid">
         {overview.networks.map((n) => {
           const { accounts: accts, active, needsReauth, ready, directOAuth } = connectionCard(n, overview);
+          const state = connectionState(n, overview);
+          const chip = state === "local" ? "social.accounts.localState" : state === "unavailable" ? "social.accounts.notEnabled" : state === "reauth" ? "social.account.reauth" : state === "connected" ? "social.accounts.connected" : "social.accounts.ready";
           return (
-            <li key={n.id} className={`sx-net${overview.remoteEnabled && active && !needsReauth ? " is-connected" : ""}${open === n.id ? " is-open" : ""}`}>
+            <li key={n.id} className={`sx-net${state === "connected" ? " is-connected" : ""}${open === n.id ? " is-open" : ""}`}>
               <div className="sx-net-head">
                 <NetworkLogo id={n.id} size={36} />
                 <div className="sx-net-name"><strong>{n.label}</strong>
-                  <small>{!overview.remoteEnabled ? t("social.accounts.notEnabled") : active ? t("social.accounts.count", { n: active }) : needsReauth ? t("social.account.reauth") : ready ? t("social.accounts.ready") : t("social.accounts.notEnabled")}</small></div>
-                <span className={`status-chip ${!overview.remoteEnabled || needsReauth ? "is-warn" : active ? "is-ok" : ready ? "is-info" : "is-warn"}`}>
-                  {!overview.remoteEnabled ? t("social.accounts.notEnabled") : needsReauth ? t("social.account.reauth") : active ? t("social.accounts.connected") : ready ? t("social.accounts.notConnected") : t("social.accounts.notEnabled")}
-                </span>
+                  {overview.remoteEnabled && ready && active > 0 && <small>{t("social.accounts.count", { n: active })}</small>}</div>
+                <span className={`status-chip ${state === "connected" ? "is-ok" : state === "ready" ? "is-info" : "is-warn"}`}>{t(chip)}</span>
               </div>
               {accts.map((a) => (
                 <div key={a.id} className="sx-acct">
                   <span className="sx-acct-handle">{a.handle}</span>
-                  {a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
-                  <span className="sx-scopes">{a.scopes.slice(0, 4).map((s) => <code key={s}>{s}</code>)}</span>
-                  <button type="button" className="btn btn-small btn-ghost" disabled={!overview.remoteEnabled} onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>
+                  {overview.remoteEnabled && a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
+                  {overview.remoteEnabled && <button type="button" className="btn btn-small btn-ghost" onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>}
                 </div>
               ))}
               {directOAuth && <button type="button" className="btn btn-small btn-primary sx-net-toggle" disabled={connecting} onClick={() => void connectOAuth(n)}>
                 <Icon name="plug" size={14} />{needsReauth ? t("social.account.reauth") : active ? t("social.account.add") : t("social.account.signIn", { network: n.label })}
               </button>}
-              <button type="button" className="btn btn-small sx-net-toggle" disabled={!overview.remoteEnabled} aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
+              {overview.remoteEnabled && <button type="button" className="btn btn-small sx-net-toggle" aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
                 {directOAuth ? t("social.connect.details") : accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.connect.details")}<Icon name="chevronDown" size={14} />
-              </button>
+              </button>}
               {overview.remoteEnabled && open === n.id && <Setup n={n} overview={overview} onDone={(notice) => { onChanged(notice); }} />}
             </li>
           );

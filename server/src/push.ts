@@ -9,7 +9,7 @@ import { clip, newId, now } from "./store.js";
 import { nativeDevices, updateNativeDevice, removeNativeDevice, nativeDestinations, sendNativeDestinations } from "./nativepush.js";
 
 /**
- * Real push notifications (Web Push), so a phone or a desktop hears about a bot even when Sklubot is closed.
+ * Real push notifications (Web Push), so a phone or a desktop hears about a bot even when Ollobu is closed.
  * Implemented from the standards, with no third-party library:
  *  - RFC 8030 (Generic Event Delivery Using HTTP Push): a POST to the subscription's endpoint, with a TTL header
  *    (section 5.2) and an Urgency header (section 5.3); 201 means accepted, 404/410 mean the subscription is gone.

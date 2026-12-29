@@ -32,9 +32,9 @@ const call = async (token: string | null, method: string, route: string, payload
   return { status: res.status, text, json };
 };
 
-const hash = await hashPasswordAsync("alice-password-1");
+const hash = await hashPasswordAsync("riviere-calme-1");
 const alice = users.create("alice.cpt10@example.invalid", "Alice Fictive", hash);
-const bruno = users.create("bruno.cpt10@example.invalid", "Bruno Fictif", await hashPasswordAsync("bruno-password-1"));
+const bruno = users.create("bruno.cpt10@example.invalid", "Bruno Fictif", await hashPasswordAsync("rocher-haut-42"));
 const aBot = bots.create(alice.id, { name: "Aide Alice" });
 const bBot = bots.create(bruno.id, { name: "Aide Bruno" });
 const aToken = createSession(alice.id).token;
@@ -108,11 +108,11 @@ test("export: the caller's own data only, no secret; deletion: password required
   // The deletion asks for the password; a wrong or missing one changes nothing.
   assert.equal((await call(aToken, "DELETE", "/account", {})).status, 401);
   assert.equal((await call(aToken, "DELETE", "/account", { password: "wrong-password" })).status, 401);
-  assert.equal((await call(bToken, "DELETE", "/account", { password: "alice-password-1" })).status, 401, "Alice's password does not delete Bruno");
+  assert.equal((await call(bToken, "DELETE", "/account", { password: "riviere-calme-1" })).status, 401, "Alice's password does not delete Bruno");
   assert.ok(users.byId(alice.id)); assert.ok(bots.byId(aBot.id));
   const brunoBefore = lists.map(([t, c, kind]) => count(t, c, kind === "user" ? bruno.id : bBot.id));
 
-  const del = await call(aToken, "DELETE", "/account", { password: "alice-password-1" });
+  const del = await call(aToken, "DELETE", "/account", { password: "riviere-calme-1" });
   assert.equal(del.status, 200, del.text);
   assert.equal((await call(aToken, "GET", "/bots")).status, 401, "the session went with the account");
   assert.equal(users.byId(alice.id), null); assert.equal(bots.byId(aBot.id), null);

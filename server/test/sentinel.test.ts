@@ -68,8 +68,8 @@ const find = (list: Observation[], fp: string) => list.find((o) => o.fingerprint
 const runOne = async (name: string, now = Date.now()) => (await det.DETECTORS.find((d) => d.name === name)!.run({ now }));
 
 test("setup: A is the server's owner (oldest account), B another account", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password123" })).json.user.id;
-  userB = (await call("b", "POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "mot-de-passe-test" })).json.user.id;
+  userB = (await call("b", "POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "mot-de-passe-test" })).json.user.id;
   botA = bots.list(userA, true)[0].id;
   botB = bots.list(userB, true)[0].id;
   assert.ok(userA && userB && botA && botB);
@@ -231,7 +231,7 @@ test("disk_low and backup: free space thresholds; a failed or old backup", async
 test("docker: refused or unreachable Docker calls are classed (never a command's own failure)", async () => {
   clean();
   const { dockerTrouble } = await import("../src/linux.js");
-  assert.equal(dockerTrouble('Error response from daemon: {"message":"Refused by Sklubot\'s Docker proxy: POST /build is not allowed"}'), "proxy_refused");
+  assert.equal(dockerTrouble('Error response from daemon: {"message":"Refused by Ollobu\'s Docker proxy: POST /build is not allowed"}'), "proxy_refused");
   assert.equal(dockerTrouble("Cannot connect to the Docker daemon at tcp://docker-proxy:2375. Is the docker daemon running?"), "daemon_unreachable");
   assert.equal(dockerTrouble("curl: (7) Failed to connect to localhost port 80: Connection refused"), null);
   for (let i = 0; i < 4; i++) signals.noteSignal("docker_error", "proxy_refused");

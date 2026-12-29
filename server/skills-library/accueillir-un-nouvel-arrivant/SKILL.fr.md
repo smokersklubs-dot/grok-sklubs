@@ -5,7 +5,7 @@ description: Une première semaine préparée : accès, matériel, personnes à 
 
 # Accueillir un nouvel arrivant
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

@@ -69,7 +69,7 @@ const hello = (v: Visitor, auth: { deviceId: string; token: string } | null) => 
 const settled = (vs: Visitor[]) => until(() => vs.every((v) => v.types.length || v.closed), "an answer for everyone");
 const got = (vs: Visitor[], type: string) => vs.filter((v) => v.types.includes(type) && !v.closed).length;
 
-const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "password123" }) });
+const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "lea@example.com", name: "Léa", password: "mot-de-passe-test" }) });
 const userId = (await signup.json() as { user: { id: string } }).user.id;
 let made = 0;
 /** A computer linked earlier, with its token. */

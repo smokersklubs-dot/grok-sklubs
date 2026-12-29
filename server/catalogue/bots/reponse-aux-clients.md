@@ -7,7 +7,7 @@ icon: chat
 category: support
 tags: ["SAV", "e-mails", "FAQ"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Réponse aux clients

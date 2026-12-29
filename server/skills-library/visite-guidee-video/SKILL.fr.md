@@ -3,7 +3,7 @@ name: Visite guidée vidéo d'un site
 description: Transformer les pages d'un site ou d'une appli en courte vidéo de visite - capturer chaque écran dans le navigateur du bot, les ordonner comme une histoire, une diapo par écran avec des zooms doux, des transitions et des titres courts, produire un MP4 (horizontal ou vertical) sur l'ordinateur du bot, et vérifier images, durée et lisibilité avant de livrer.
 ---
 
-> Adaptée de google-labs-code/stitch-skills « remotion » avec sa liste de contrôle de composition (© 2026 Google LLC, Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : les écrans viennent du navigateur du bot au lieu de l'outil de design d'origine, le rendu passe par le studio vidéo de Sklubot, ffmpeg ou l'atelier d'animation figé déjà proposé par Sklubot, les modèles de composants React retirés, traduite en français.
+> Adaptée de google-labs-code/stitch-skills « remotion » avec sa liste de contrôle de composition (© 2026 Google LLC, Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : les écrans viennent du navigateur du bot au lieu de l'outil de design d'origine, le rendu passe par le studio vidéo de Ollobu, ffmpeg ou l'atelier d'animation figé déjà proposé par Ollobu, les modèles de composants React retirés, traduite en français.
 
 # Visite guidée vidéo d'un site
 
@@ -28,7 +28,7 @@ Une diapo par écran, 3 à 6 secondes chacune, 30 à 75 secondes en tout :
 ## 3. Produire
 
 Choisis le moyen le plus simple qui donne le résultat :
-- **Le studio vidéo de Sklubot** (video_studio_create, puis video_studio_render) : les images comme plans, les titres, musique et voix facultatives.
+- **Le studio vidéo de Ollobu** (video_studio_create, puis video_studio_render) : les images comme plans, les titres, musique et voix facultatives.
 - **ffmpeg sur ton ordinateur** (shell_run) : chaque image avec un zoom lent (`zoompan`), des fondus enchaînés (`xfade`), des titres (`drawtext`), en H.264 + AAC dans un MP4.
 - **L'atelier d'animation figé** (video_workflow « remotion ») quand le patron veut un motion design plus riche.
 

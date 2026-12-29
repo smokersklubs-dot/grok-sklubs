@@ -138,7 +138,7 @@ function fill(bot: Bot, pairs: number, chars: number) {
 }
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "w10c@example.com", password: "password-1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "w10c@example.com", password: "password-123", locale: "fr" })).status, 200);
 });
 
 test("past 80 % of the window, the turn summarises its older part (same prompt and tools, instruction last) and keeps the end", async () => {

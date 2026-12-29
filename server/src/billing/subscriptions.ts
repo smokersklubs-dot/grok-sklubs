@@ -11,6 +11,7 @@ import { newId, now, type UserRecord } from "../store.js";
 import { cancelUnpaidTransaction, subscriptionManagementLink, createTransaction, paddleKeys, PaddleError, refusedBy, subscriptionProductId, subscriptionsOn, transactionsCreatedBetween } from "./paddle.js";
 import type { Locale } from "../shared.js";
 import type { PaddleSubscriptionRecord, SubscriptionCheckout, SubscriptionPaymentsView } from "./subscription-types.js";
+import { refusalText } from "../apierrors.js";
 
 const FR: Record<string, string> = {
   "Online subscriptions are not available on this server.": "Les abonnements en ligne ne sont pas disponibles sur ce serveur.",
@@ -124,7 +125,7 @@ export async function startSubscriptionCheckout(user: UserRecord, input: Record<
   try {
     const txn = await createTransaction({
       items: [{ quantity: 1, price: {
-        product_id: productId, description: `Sklubot monthly plan ${plan.id}`, name: planName(plan, user.locale),
+        product_id: productId, description: `Ollobu monthly plan ${plan.id}`, name: planName(plan, user.locale),
         unit_price: { amount: String(amount), currency_code: "EUR" }, tax_mode: "internal",
         billing_cycle: { interval: "month", frequency: 1 }, trial_period: null, quantity: { minimum: 1, maximum: 1 },
       } }],
@@ -249,7 +250,7 @@ export async function checkSubscriptionCheckout(actor: { id: string; label: stri
  * They are still behind session, same-origin and verified-address middleware. No plan is granted by a browser return. */
 export function registerSubscriptionPrivate(api: Hono<any>) {
   const guard = (fn: (c: Context) => Promise<Response> | Response) => async (c: Context) => {
-    if (!hostedMode()) return c.json({ error: "No such endpoint." }, 404);
+    if (!hostedMode()) return c.json({ error: refusalText(c, "No such endpoint.") }, 404);
     try { return await fn(c); }
     catch (error) {
       if (error instanceof SubscriptionError) return c.json({ error: error.text((c.get("user") as UserRecord).locale), code: error.code }, error.status);

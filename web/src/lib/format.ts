@@ -44,15 +44,18 @@ export function dividerLabel(ts: number, now = Date.now()): string {
 
 /** "just now", "5 min. ago", "3 hr. ago", "2 days ago" (in the current language), or a date. */
 export function relTime(ts: number, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - ts) / 1000));
+  // Future dates count too (a workspace invitation expiring in 7 days read « expire à l'instant » — hard test 3):
+  // the sign carries past/future, « à l'instant » only within 45 s either way.
+  const diff = Math.round((ts - now) / 1000);
+  const s = Math.abs(diff), sign = diff < 0 ? -1 : 1;
   if (s < 45) return t("time.justNow");
   const rtf = new Intl.RelativeTimeFormat(intlLocale(), { style: "short", numeric: "always" });
   const m = Math.round(s / 60);
-  if (m < 60) return rtf.format(-m, "minute");
+  if (m < 60) return rtf.format(sign * m, "minute");
   const h = Math.round(m / 60);
-  if (h < 24) return rtf.format(-h, "hour");
+  if (h < 24) return rtf.format(sign * h, "hour");
   const d = Math.round(h / 24);
-  if (d < 14) return rtf.format(-d, "day");
+  if (d < 14) return rtf.format(sign * d, "day");
   return shortDate(ts);
 }
 

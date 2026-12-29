@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Sklubot desktop app — the main window that shows the user's Sklubot web app, the first-launch server screen,
+ * Ollobu desktop app — the main window that shows the user's Ollobu web app, the first-launch server screen,
  * the application menu, the unread badge and the "update available" check.
  *
  * Security (https://www.electronjs.org/docs/latest/tutorial/security):
@@ -158,7 +158,7 @@ function createAppShell(o) {
 
   // ───────────── main window ─────────────
   function show() {
-    // A normal client is never asked for an address: the first launch opens Sklubot's own server (or the server an
+    // A normal client is never asked for an address: the first launch opens Ollobu's own server (or the server an
     // older Relais of this computer was already using). « Changer de serveur » in the menu stays for self-hosting.
     if (!origin()) {
       let first = DEFAULT_SERVER;
@@ -272,7 +272,7 @@ function createAppShell(o) {
   /** @param {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} ev */
   const fromWeb = (ev) => !!webWin && !webWin.isDestroyed() && ev.sender.id === webWin.webContents.id && !!ev.senderFrame && ev.senderFrame === ev.sender.mainFrame && core.sameOrigin(ev.senderFrame.url, origin());
 
-  /** Is a Sklubot server answering at this origin? (GET /api/health, public). @param {string} base */
+  /** Is an Ollobu server answering at this origin? (GET /api/health, public). @param {string} base */
   async function reachable(base) {
     try {
       const ctl = new AbortController();
@@ -311,7 +311,7 @@ function createAppShell(o) {
         contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, partition: PARTITION, spellcheck: true,
       },
     });
-    // Windows groups this window with its own desktop shortcut (same AppUserModelID), not with the Sklubot window.
+    // Windows groups this window with its own desktop shortcut (same AppUserModelID), not with the Ollobu window.
     if (process.platform === 'win32') { try { win.setAppDetails({ appId: apps.appUserModelId(token), appIconPath: icon(), relaunchCommand: `"${process.execPath}" ${apps.appLink(token)}`, relaunchDisplayName: entry ? entry.title : 'Ollobu' }); } catch { /* older Windows */ } }
     const wc = win.webContents;
     lockToOrigin(wc);

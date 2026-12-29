@@ -158,7 +158,7 @@ const reset = async (autonomy = "balanced") => {
 };
 
 test("setup", async () => {
-  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" })).status, 200);
   bot = (await call("GET", "/bots")).json.bots[0];
   assert.equal((await call("PUT", `/bots/${bot.id}/email`, { localPart: "juno", enabled: true })).status, 200);
   const owner = bots.byId(bot.id)!.userId;

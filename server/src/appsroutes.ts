@@ -1,3 +1,4 @@
+import { appsAllowed } from "./agent/permission-presets.js";
 /**
  * Refonte, lot D — the Applications destination (docs/experience/MISE-EN-OEUVRE.md « Lot D »): one page per connected
  * app with its availability (the capability contract), the account(s) behind it and who connected them, what was
@@ -13,9 +14,9 @@
  * disconnecting stay with the existing screens and routes (ConnectorsModal, TelephonySettings, BotChannels, OAuth flows).
  */
 import type { Context, Hono } from "hono";
-import type { AppAgent, AppCatalogEntry, AppEntry, AppLogLine, AppScope, AppsView } from "./apptypes.js";
+import type { AppAgent, AppCatalogEntry, AppEntry, AppLogLine, AppScope, AppsView, MarketplaceEntry } from "./apptypes.js";
 import { appCapability, toolCapability, type Capability } from "./clientshared/capabilities.js";
-import { CATALOG } from "./catalog.js";
+import { CATALOG, catalogFor } from "./catalog.js";
 import { groups } from "./channelgroups.js";
 import { connectorAllowedFor } from "./connectorbots.js";
 import { connectors, slug } from "./connectors.js";
@@ -49,10 +50,18 @@ function journalFor(userId: string, prefixes: string[], names: Map<string, strin
 }
 
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent" && !b.hidden);
-const appsOn = (b: BotRecord) => !(b.disabledTools ?? []).includes("apps");
+const appsOn = appsAllowed;
 const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/(?<!\/)\/+$/, ""); } catch { return ""; } };
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return null; } };
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
+
+/** GitHub Code and GitHub token share an endpoint; auth resolves the variant when unambiguous. */
+export function catalogIdForConnector(c:{url:string;auth:string}):string|null {
+  const matches=CATALOG.filter(a=>originOf(a.url)&&originOf(a.url)===originOf(c.url));
+  const exact=matches.filter(a=>a.auth===c.auth);
+  // A custom/unknown endpoint remains in My apps; don't guess a marketplace connection by its name.
+  return (exact.length===1?exact[0]:matches.length===1?matches[0]:undefined)?.id??null;
+}
 
 /** Every connected app of the account. `withLog`: read the access lines too (one app's page). */
 export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog: (id: string) => boolean = () => false): AppEntry[] {
@@ -63,11 +72,11 @@ export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog
   const created = new Map(q.all<{ id: string; created_at: number }>("SELECT id, created_at FROM connectors WHERE user_id = ?", user.id).map((r) => [r.id, r.created_at]));
   const ownConnectors = connectors.list(user.id);
   for (const c of ownConnectors) {
-    const catalog = CATALOG.find((a) => originOf(a.url) && originOf(a.url) === originOf(c.url));
+    const catalogId = catalogIdForConnector(c);
     const scopes: AppScope[] = c.tools.map((t) => ({ name: t.name, readOnly: t.readOnly }));
     const agentRows: AppAgent[] = agents.map((b) => ({ botId: b.id, name: b.name, allowed: appsOn(b) && connectorAllowedFor(c.id, b.id), detail: null }));
     out.push({
-      id: c.id, kind: "tool", name: c.name, app: catalog?.id ?? null, capability: toolCapability(c),
+      id: c.id, kind: "tool", name: c.name, app: catalogId, capability: toolCapability(c),
       accounts: [{ label: c.name, identity: hostOf(c.url), connectedBy: owner, connectedAt: created.get(c.id) ?? null, status: c.status }],
       scopes, agents: agentRows, log: withLog(c.id) ? (ownConnectors.filter(x => slug(x.name) === slug(c.name)).length === 1 ? safe(() => journalFor(user.id, [`app_${slug(c.name)}__`], names), null) : null) : [],
     });
@@ -147,12 +156,23 @@ export function catalogOf(user: Pick<UserRecord, "id" | "locale">, connected: Ap
   return out;
 }
 
+/** All public cards from the same authoritative connect catalogue. A configured record is not a successful connection. */
+export function marketplaceOf(user: Pick<UserRecord, "locale">, connected: AppEntry[]): MarketplaceEntry[] {
+  return catalogFor(user.locale).map(a=>{
+    const current=connected.filter(c=>a.native?c.kind==="account"&&c.app===a.native:c.kind==="tool"&&c.app===a.id);
+    const best=current.find(c=>c.capability.state==="available")??current.find(c=>c.capability.state==="needs_setup")??current[0];
+    const capability:Capability=best?{...best.capability,action:{kind:"connectors",catalogId:a.id}}:{id:a.native?`app:${a.id}`:`tool:${a.id}`,state:"needs_setup",reason:"appNotConnected",action:{kind:"connectors",catalogId:a.id},params:{name:a.name}};
+    return { id:a.id, kind:a.native?"native":"catalog", name:a.name, category:a.category, description:a.description, capability,
+      method:a.native?"native":a.instanceUrl?"instance":a.auth==="oauth"&&a.oauthClient==="manual"?"manual_oauth":a.auth,
+      connectionIds:current.map(c=>c.id) };
+  });
+}
 export function registerAppsRoutes(api: Hono<Env>): void {
   const user = (c: Context<Env>) => c.get("user");
   api.get("/apps", (c) => {
     c.header("Cache-Control", "no-store");
     const apps = appsOf(user(c));
-    return c.json({ apps, catalog: catalogOf(user(c), apps) } satisfies AppsView);
+    return c.json({ apps, catalog: catalogOf(user(c), apps), marketplace: marketplaceOf(user(c),apps) } satisfies AppsView);
   });
   api.get("/apps/:appId", (c) => {
     c.header("Cache-Control", "no-store");

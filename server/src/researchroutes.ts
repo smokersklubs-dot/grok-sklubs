@@ -7,6 +7,7 @@ import { createReport, listReports, resumeReport, revisitGaps } from "./research
 import { bots, type UserRecord } from "./store.js";
 import { dropFeed, hasFeed, newFeedToken, searchPastReports, setWatch, watchOf, type WatchEvery } from "./researchwatch.js";
 import { hasPersonalX, setPersonalX, xSearchProvider } from "./xsearch.js";
+import { refusalText } from "./apierrors.js";
 const requests = new RateWindow(12, 60_000);
 export function registerResearch(api: Hono<any>) {
   api.use("/research/*", async (c, next) => {
@@ -19,12 +20,12 @@ export function registerResearch(api: Hono<any>) {
   });
   api.put("/research/x-account", async (c) => {
     const body = await c.req.json().catch(() => null);
-    if (typeof body?.token !== "string") return c.json({ error: "Jeton X invalide." }, 400);
+    if (typeof body?.token !== "string") return c.json({ error: refusalText(c, "Invalid X token.") }, 400);
     try {
       setPersonalX(c.get("user").id, body.token.trim());
       return c.json({ ok: true });
     } catch {
-      return c.json({ error: "Impossible d’enregistrer ce jeton." }, 400);
+      return c.json({ error: refusalText(c, "This token could not be saved.") }, 400);
     }
   });
   api.delete("/research/x-account", (c) => {
@@ -33,17 +34,17 @@ export function registerResearch(api: Hono<any>) {
   });
   api.get("/bots/:id/research", (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     c.header("Cache-Control", "private, no-store");
     return c.json({ reports: listReports(bot) });
   });
   api.post("/bots/:id/research", async (c) => {
     const user: UserRecord = c.get("user"),
       bot = bots.owned(user.id, c.req.param("id"));
-    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
-    if (requests.over(user.id)) return c.json({ error: "Réessaie dans une minute." }, 429);
+    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: refusalText(c, "Bot not found.") }, 404);
+    if (requests.over(user.id)) return c.json({ error: refusalText(c, "Try again in a minute.") }, 429);
     const body = await c.req.json().catch(() => null);
-    if (!body) return c.json({ error: "Demande invalide." }, 400);
+    if (!body) return c.json({ error: refusalText(c, "Invalid request.") }, 400);
     try {
       return c.json(
         createReport(bot, { ...body, locale: user.locale }, body.requestId ?? "", body.thread ?? 0),
@@ -58,20 +59,20 @@ export function registerResearch(api: Hono<any>) {
     const user = c.get("user");
     const body = await c.req.json().catch(() => null);
     const bot = bots.owned(user.id, c.req.param("id"));
-    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
-    if (bot.disabledTools.includes("web")) return c.json({ error: "La recherche web est désactivée." }, 403);
-    if (requests.over(user.id)) return c.json({ error: "Réessaie dans une minute." }, 429);
+    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: refusalText(c, "Bot not found.") }, 404);
+    if (bot.disabledTools.includes("web")) return c.json({ error: refusalText(c, "Web search is turned off.") }, 403);
+    if (requests.over(user.id)) return c.json({ error: refusalText(c, "Try again in a minute.") }, 429);
     if (!revisitGaps(bot, c.req.param("report"), body?.updated))
-      return c.json({ error: "Vérifie l’état du rapport, les sources et les recherches en cours." }, 409);
+      return c.json({ error: refusalText(c, "Check the report's state, its sources and the searches in progress.") }, 409);
     return c.json({ ok: true });
   });
   api.post("/bots/:id/research/:report/continue", (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     if (bot.disabledTools.includes("web"))
-      return c.json({ error: "La recherche web est désactivée." }, 403);
+      return c.json({ error: refusalText(c, "Web search is turned off.") }, 403);
     if (!resumeReport(bot, c.req.param("report")))
-      return c.json({ error: "Aucune recherche interrompue à reprendre." }, 409);
+      return c.json({ error: refusalText(c, "No interrupted search to resume.") }, 409);
     return c.json({ ok: true });
   });
 }
@@ -141,15 +142,15 @@ function registerResearchWatch(api: Hono<any>) {
   api.get("/research/search", (c) => c.json({ hits: searchPastReports(c.get("user").id, String(c.req.query("q") ?? "").slice(0, 300)) }));
   api.get("/bots/:id/research/:report/watch", (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!bot || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     const w = watchOf(c.req.param("report"), bot.id); // only a report of this bot (account isolation)
     return c.json({ every: w?.every ?? null, nextAt: w?.next_at ?? null });
   });
   api.put("/bots/:id/research/:report/watch", async (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
-    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     const every = (await c.req.json().catch(() => ({})))?.every;
-    if (every !== null && every !== "week" && every !== "month") return c.json({ error: "Choisis week, month ou null." }, 400);
+    if (every !== null && every !== "week" && every !== "month") return c.json({ error: refusalText(c, "Choose week, month or null.") }, 400);
     try { return c.json(setWatch(bot, c.req.param("report"), every as WatchEvery | null)); } catch (e) { return c.json({ error: (e as Error).message }, 404); }
   });
   api.get("/research/feed", (c) => c.json({ enabled: hasFeed(c.get("user").id) }));

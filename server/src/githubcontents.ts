@@ -16,7 +16,7 @@ export async function readPublicPath(name: string, args: Record<string, unknown>
   const url = new URL(`https://api.github.com/repos/${name}/contents${tail}`);
   if (typeof ref === "string") url.searchParams.set("ref", ref);
   const res = await fetch(url, {
-    headers: { accept: "application/vnd.github.object+json", "user-agent": "Sklubot" },
+    headers: { accept: "application/vnd.github.object+json", "user-agent": "Ollobu" },
     redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
   });
   if (!res.ok) return { content: `GitHub returned HTTP ${res.status}. Verify the path and ref. For private sources use the signed-in connector.`, isError: true };

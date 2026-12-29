@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * « Ouvrir l'appli Sklubot » from a web page: the link `sklubot://relier` (web/src/lib/linkMode.ts).
+ * « Ouvrir l'appli Ollobu » from a web page: the link `sklubot://relier` (web/src/lib/linkMode.ts).
  *
  * The page in a browser cannot link this computer itself: it only asks the system to open this app. The app then
  * does exactly what the menu item « Relier cet ordinateur… » does: it shows its window and, once someone is signed in

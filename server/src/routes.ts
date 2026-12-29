@@ -1,3 +1,4 @@
+import { newBotDefaultOf, newBotModelChoices, preferredNewBotModel } from "./newbotmodel.js";
 import { exportWork } from "./accountpurge.js"; import { removeAccountData } from "./account-removal.js";
 import { workshopScope, workshopRequest, workshopAppsAllowed } from "./artifacts/actions.js";
 import { isEngineRef } from "./agent/engine.js";
@@ -5,12 +6,11 @@ import { registerAppsRoutes } from "./appsroutes.js";
 import { registerKpiHistoryRoutes } from "./kpihistory.js";
 import { registerCapabilityRoutes } from "./capabilityprojection.js";
 import { registerMissionBoardRoutes } from "./mission-board-routes.js";
-import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
+import { body, fail, HttpError } from "./routeinput.js"; import { callerLocale, knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js"; import { MAX_MESSAGE_CHARS, MESSAGE_TOO_LONG } from "./clientshared/messagelimit.js"; // one message limit, box and server (messagelimit.ts)
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
-import { registerPartnerRoutes } from "./partnerroutes.js";
-import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { askBrandCopy } from "./brand-copy.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerDeveloperStudioRoutes } from "./developerstudio.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js"; import { captureAvailable } from "./pageextras.js";
+import { registerPartnerRoutes } from "./partnerroutes.js"; import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
+import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { askBrandCopy } from "./brand-copy.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js"; import { captureAvailable } from "./pageextras.js";
 import { createHash } from "node:crypto"; import { contentDisposition } from "./filenames.js";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js"; import { freeServiceNote, freeServicesFor, isFreeServiceChoice, setFreeService } from "./freeservice.js";
@@ -43,7 +43,7 @@ import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; import { skillPlus } from "./skillplus.js";
 import { retireBot } from "./agent/tools.js";
-import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, streamGuard, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
+import { dropSession, hashPasswordAsync, originAllowed, maybeRotateSessionCookie, passwordProblem, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, streamGuard, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
@@ -85,7 +85,7 @@ import { q } from "./db.js";
 import { connectors as connectorStore } from "./connectors.js";
 import type { Attachment } from "./shared.js";
 import { csv as usageCsv, ownerPrices, PRICE_SOURCES, priceInfo, spentThisMonth, summary as usageSummary, UNKNOWN_ESTIMATE } from "./usage.js";
-import { accounts as nativeAccounts, clients as nativeClients, disconnect as nativeDisconnect, finishSignIn as nativeFinish, publicAccount, startSignIn as nativeStart } from "./native/accounts.js";
+import { accounts as nativeAccounts, clients as nativeClients, createNativeSignIn, disconnect as nativeDisconnect, finishSignIn as nativeFinish, publicAccount, startSignIn as nativeStart } from "./native/accounts.js";
 import { appOf, appsFor, nativeRedirectUri, setupDocs, setupSteps, VENDOR_NAMES, VENDORS } from "./native/vendors.js";
 import { syncSlackSockets } from "./native/triggers.js";
 import { isNativeTrigger } from "./routines.js";
@@ -165,8 +165,8 @@ import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } f
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval, checkFloorLink, type FloorPass } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
-import { textDir } from "./clientshared/locales.js";
-export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
+import { textDir } from "./clientshared/locales.js"; import { currentRequestId, logError, registerClientErrors, requestIdMiddleware } from "./log.js";
+export const api = new Hono<Env>(); api.use("*", requestIdMiddleware); api.use("*", limitJsonDepth); // request id + structured log (log.ts); JSON depth (hardening.ts) // mission § 7: JSON nested too deeply is a 400 (hardening.ts)
 
 // Host allowlist (hardening, 2026-12-19): when a public URL is configured (or SKLUBOT_HOST_ALLOWLIST is set),
 // only loopback, private-IP literals, single-label internal names, the public host itself and the listed extras
@@ -193,7 +193,7 @@ api.use("*", async (c, next) => {
   if (!hostGuardOn) return next();
   const p = c.req.path;
   if (p.includes("/v1/bot") || p.includes("/v1/mcp")) return next();
-  if (!hostAllowed(hostNameOf(c.req.header("host")))) return c.json({ error: "Unknown host." }, 403);
+  if (!hostAllowed(hostNameOf(c.req.header("host")))) return c.json({ error: refusalText(c, "Unknown host.") }, 403);
   return next();
 });
 
@@ -201,11 +201,11 @@ api.use("*", async (c, next) => {
 api.onError((err, c) => {
   if (err instanceof HttpError) return c.json({ error: refusalText(c, err.message) }, err.status); // audit 3: in the caller's language (apierrors.ts)
   const known = knownErrorResponse(c, err); if (known) return known; // audit 5: a full disk, said clearly
-  if (err instanceof WorkspaceError) return c.json({ error: err.message }, err.status);
-  if (err instanceof MailError) return c.json({ error: err.message }, 400);
+  if (err instanceof WorkspaceError) return c.json({ error: refusalText(c, err.message) }, err.status);
+  if (err instanceof MailError) return c.json({ error: refusalText(c, err.message) }, 400);
   // Hosted mode: a plan limit or a refusal of the account's plan, in the caller's language, with what to do next.
   if (err instanceof HostedError || isPlanLimit(err)) {
-    const loc = (c.get("user") as UserRecord | undefined)?.locale ?? pickLocale(undefined, c.req.header("accept-language"));
+    const loc = callerLocale(c);
     return c.json({ error: err.text(loc), code: err instanceof HostedError ? err.code ?? "hosted" : "plan_limit", ...(isPlanLimit(err) ? { limit: err.kind } : {}) }, err instanceof HostedError ? err.status : 403);
   }
   // "Importer depuis Grok Bot" (grokimport.ts): a pasted reply that cannot be read, in the caller's language.
@@ -213,18 +213,18 @@ api.onError((err, c) => {
   // Usage caps (usagecaps.ts): a refusal in the caller's language.
   if (err instanceof CapError) return c.json({ error: err.text((c.get("user") as UserRecord | undefined)?.locale) }, err.status);
   // "Aujourd'hui" (today.ts): a date or a setting that cannot be read.
-  if (err instanceof TodayError) return c.json({ error: err.message }, err.status);
+  if (err instanceof TodayError) return c.json({ error: refusalText(c, err.message) }, err.status);
   // MAX_BOTS reached: a clear refusal, never a silent eviction.
   if (err instanceof TeamFullError) {
-    const loc = (c.get("user") as UserRecord | undefined)?.locale ?? pickLocale(undefined, c.req.header("accept-language"));
+    const loc = callerLocale(c);
     return c.json({ error: tr(loc, "The team is full: this installation holds at most {n} bots. Remove one to create another.", { n: err.max }) }, 409);
   }
-  console.error("[api]", err);
-  return c.json({ error: serverErrorText(c), code: "server_error" }, 500); // mission § 7: never confused with a refusal (which has its own code)
+  logError("api_error", { method: c.req.method, path: c.req.path, error: err });
+  return c.json({ error: serverErrorText(c), code: "server_error", requestId: currentRequestId() }, 500); // mission § 7: never confused with a refusal (which has its own code)
 });
 
 // accountFlags (publicsignup.ts): `emailUnverified` / `onboarding`, only present when true.
-const publicUser = (u: UserRecord) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, ...accountFlags(u.id), ...(askBrandCopy(u.id) ? { brandCopy: true as const } : {}) });
+const publicUser = (u: UserRecord) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, ...accountFlags(u.id), ...(askBrandCopy(u.id) ? { brandCopy: true as const } : {}), ...(settings.simpleMode(u.id) !== null ? { simpleMode: settings.simpleMode(u.id)! } : {}) });
 const ownBot = (c: Context<Env>, id = c.req.param("id")): BotRecord => bots.owned(c.get("user").id, id ?? "") ?? fail(404, "That bot does not exist.");
 const ownAgent = (c: Context<Env>): BotRecord => { const b = ownBot(c); return b.kind === "agent" ? b : fail(400, "A group chat cannot do that."); };
 /**
@@ -262,11 +262,11 @@ registerPageSite(site, { throttle, clientIp });
 site.get("/confidentialite", (c) => c.html(privacyPage("fr"), 200, { "cache-control": "public, max-age=3600, no-transform", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
 site.get("/privacy", (c) => c.html(privacyPage("en"), 200, { "cache-control": "public, max-age=3600, no-transform", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" })); registerLicences(site); // /licences: the third-party credits (licences.ts)
 
-/** Sklubot's tools for a bot running on a subscription tool; the caller proves it is that bot's computer. */
+/** Ollobu's tools for a bot running on a subscription tool; the caller proves it is that bot's computer. */
 const mcpRoute = async (c: Context) => {
   // Only the bots' computers call this, directly (their own socket, or the internal network). A request that went
   // through a reverse proxy came from the internet: it is refused (Caddy also blocks /mcp/ itself).
-  if (c.req.header("x-forwarded-for") || c.req.header("forwarded")) return c.json({ error: "not found" }, 404);
+  if (c.req.header("x-forwarded-for") || c.req.header("forwarded")) return c.json({ error: refusalText(c, "not found") }, 404);
   const env = c.env as { incoming?: IncomingMessage; outgoing?: ServerResponse } | undefined;
   if (!env?.incoming || !env.outgoing) return c.json({ error: "unavailable" }, 503);
   const parsed = await c.req.json().catch(() => undefined);
@@ -280,7 +280,7 @@ const mcpRoute = async (c: Context) => {
  */
 if (config.botLink === "network") {
   site.post("/mcp/:botId", mcpRoute);
-  site.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: "method not allowed" }, 405));
+  site.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: refusalText(c, "method not allowed") }, 405));
   /**
    * Wave 7 (spec 08 A1): the credential relay for programs on the bots' computers. Like /mcp/, only reached on the
    * internal network (Caddy answers 404 for /egress/ and requests that went through a proxy are refused).
@@ -294,13 +294,13 @@ if (config.botLink === "network") {
  */
 export function botLinkRoutes(allowed: (botId: string) => boolean): Hono {
   const link = new Hono();
-  link.use("/:kind/:botId/*", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: "not found" }, 404); await next(); });
-  link.use("/:kind/:botId", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: "not found" }, 404); await next(); });
+  link.use("/:kind/:botId/*", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: refusalText(c, "not found") }, 404); await next(); });
+  link.use("/:kind/:botId", async (c, next) => { if (!allowed(c.req.param("botId"))) return c.json({ error: refusalText(c, "not found") }, 404); await next(); });
   link.post("/mcp/:botId", mcpRoute);
   link.post("/personal-plan/:botId/v1/responses", personalResponses);
-  link.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: "method not allowed" }, 405));
+  link.on(["GET", "DELETE"], "/mcp/:botId", (c) => c.json({ error: refusalText(c, "method not allowed") }, 405));
   link.all("/egress/:botId/*", (c) => handleEgress(c));
-  link.all("*", (c) => c.json({ error: "not found" }, 404));
+  link.all("*", (c) => c.json({ error: refusalText(c, "not found") }, 404));
   return link;
 }
 /** Wave 7 (spec 08 A8): a temporary public link to one library file (GET, or HEAD for services that check first). */
@@ -308,7 +308,7 @@ site.on(["GET", "HEAD"], "/l/:token", (c) => servePublicLink(c));
 
 // ── Public routes ────────────────────────────────────────────────────────────
 // Monitoring (monitor.ts): fast and public, so it says only ok / degraded / down and the first problem's short code.
-// `ok: true` means "a Sklubot answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
+// `ok: true` means "an Ollobu answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
 // the database cannot be written or the disk is full ("down": 503), so Docker's / Coolify's healthcheck (curl -f) only
 // fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep. Plus the build (buildinfo.ts).
 api.get("/health", async (c) => {
@@ -371,6 +371,7 @@ export function firstBotIdentity(locale: Locale, name?: unknown, label?: unknown
 /** Signing in or up opens a session in this browser: only from our own pages (an app sends no Origin). */
 const ownPage = (c: Context) => { if (!originAllowed(c.req.header("origin"), c.req.header("host"))) fail(403, "Cross-site request refused."); };
 
+registerClientErrors(api, { ownPage, throttle, clientIp, body }); // display errors -> structured log (log.ts)
 api.post("/auth/signup", async (c) => {
   ownPage(c); const b = await body(c);
   // Wave 6: a workspace invitation lets its addressee create an account even when new accounts are closed.
@@ -384,7 +385,7 @@ api.post("/auth/signup", async (c) => {
   const email = String(b.email ?? "").trim();
   const password = String(b.password ?? "");
   if (!/^[^@\s]+@[^@\s]+$/.test(email)) fail(400, "Enter a valid email address.");
-  if (password.length < 8) fail(400, "Choose a password of at least 8 characters.");
+  const pwProblem = passwordProblem(password, email); if (pwProblem) fail(400, pwProblem);
   if (config.allowedEmails.length && !config.allowedEmails.includes(email.toLowerCase()) && !invited) fail(403, "This address is not allowed to create an account on this server.");
   const locale = pickLocale(b.locale, c.req.header("accept-language"));
   const firstAccount = users.count() === 0;
@@ -446,7 +447,7 @@ api.get("/auth/link", (c) => {
   if (!row || row.expires_at < Date.now() || !users.byId(row.user_id)) {
     const loc = pickLocale(undefined, c.req.header("accept-language"));
     const text = tr(loc, "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).");
-    return c.html(`<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Sklubot"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    return c.html(`<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Ollobu"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
   }
   if (startSession(c, row.user_id, "one-time link")) return c.redirect("/?second=1");
   audit(row.user_id, "account", "Signed in with a one-time link");
@@ -495,7 +496,7 @@ api.get("/connectors/oauth/callback", async (c) => {
 
 /** The page the browser lands on after an app's sign-in: says how it went, tells the app's other tabs, then closes. */
 function signInPage(c: Context, locale: Locale, ok: boolean, message: string) {
-  const back = tr(locale, "Back to Sklubot");
+  const back = tr(locale, "Back to Ollobu");
   // Tell the app (any open tab, via BroadcastChannel; the opener when it still exists), then close or go back to the app.
   const script = `try{new BroadcastChannel("sklubot-oauth").postMessage({ok:${ok}})}catch(e){}try{window.opener&&window.opener.postMessage({type:"sklubot-oauth",ok:${ok}},${JSON.stringify(config.publicUrl)})}catch(e){}${ok ? 'setTimeout(function(){window.close();setTimeout(function(){location.replace("/")},400)},1200)' : ""}`;
   const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title>
@@ -511,7 +512,7 @@ api.get("/native/:vendor/callback", async (c) => {
   const vendor = c.req.param("vendor") as NativeVendor;
   const session = userForToken(getCookie(c, SESSION_COOKIE));
   let locale = pickLocale(session?.locale, c.req.header("accept-language"));
-  if (!VENDORS.includes(vendor)) return c.json({ error: "No such endpoint." }, 404);
+  if (!VENDORS.includes(vendor)) return c.json({ error: refusalText(c, "No such endpoint.") }, 404);
   let ok = false;
   let message: string;
   try {
@@ -549,10 +550,10 @@ api.use("*", async (c, next) => {
   const user = userForToken(getCookie(c, SESSION_COOKIE));
   if (!user) return c.json({ error: refusalText(c, "Please sign in.") }, 401);
   const expectedAccount = c.req.header("x-sklubot-account");
-  if (expectedAccount && expectedAccount !== user.id) return c.json({ error: "The active account changed.", code: "account_changed" }, 409);
+  if (expectedAccount && expectedAccount !== user.id) return c.json({ error: refusalText(c, "The active account changed."), code: "account_changed" }, 409);
   // State-changing requests must come from our own pages, not from another site using the visitor's cookie.
   // An Origin that is not a URL of this site ("null" from a sandboxed page, garbage) is refused too.
-  if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
+  if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: refusalText(c, "Cross-site request refused.") }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
   // Hosted mode: a suspended account is read-only — it can still look, export, sign out, change its own sign-in details
   // and delete itself; nothing else that changes something.
   const settleSubscription = c.req.method === "POST" && /^(\/api)?\/billing\/subscription\/(checkout(?:\/cancel)?|portal)$/.test(c.req.path);
@@ -562,10 +563,10 @@ api.use("*", async (c, next) => {
   // change it, sign out, export or delete itself — every other route answers 403 { code: "email_unverified" }.
   if (emailGateBlocks(user.id) && !emailGateAllows(c.req.method, c.req.path)) return c.json(emailGateBody(user), 403);
   c.set("user", user);
-  await next();
+  await next(); maybeRotateSessionCookie(c); // a day-old session token is replaced, short grace for the old (auth.ts)
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
-registerHostedPrivate(api); registerPartnerRoutes(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
+registerPartnerRoutes(api); registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
 registerConnectorCatalog(api); registerContinuity(api); registerAvailability(api);
 registerAppsRoutes(api);
 registerKpiHistoryRoutes(api);
@@ -601,7 +602,7 @@ api.get("/events", (c) =>
 
 api.put("/prefs", async (c) => {
   const b = await body(c);
-  users.setPrefs(c.get("user").id, { locale: isLocale(b.locale) ? b.locale : undefined, name: typeof b.name === "string" ? b.name : undefined });
+  users.setPrefs(c.get("user").id, { locale: isLocale(b.locale) ? b.locale : undefined, name: typeof b.name === "string" ? b.name : undefined }); if (typeof b.simpleMode === "boolean") settings.saveSimpleMode(c.get("user").id, b.simpleMode); // « Mode simple » follows the account, not the device
   return c.json({ user: publicUser(users.byId(c.get("user").id)!) });
 });
 
@@ -624,7 +625,7 @@ registerCapabilityRoutes(api, async userId => (await availableModels(userId)).fi
 api.get("/models", async (c) => {
   const userId = c.get("user").id;
   await refreshFreePickerModels(userId);
-  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot"), c.get("user").locale), userId, c.get("user").locale), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
+  return c.json({ models: labelModels(await availableModels(userId, c.req.query("bot"), c.get("user").locale), userId, c.get("user").locale), newBotDefault: newBotDefaultOf(userId), defaultRef: defaultModelRef(), defaultLabel: effectiveDefaultLabel(userId, c.get("user").locale) }); // P7, P8 (modellabels.ts)
 });
 registerFreeLlmRoutes(api);
 
@@ -743,7 +744,7 @@ api.post("/bots", async (c) => {
   if (!String(b.name ?? "").trim()) fail(400, "Give the bot a name.");
   const userId = c.get("user").id;
   if (b.model !== undefined && (typeof b.model !== "string" || (b.model && !(await availableModels(userId)).some((m) => m.ref === b.model)))) fail(400, tr(c.get("user").locale, "Choose an available model."));
-  const bot = bots.create(userId, { model: b.model ?? undefined, name: b.name, label: b.label, description: b.description, instructions: b.instructions, shape: b.shape, color: b.color, mode: b.mode, primary: !!b.primary, character: b.character, autonomy: newBotAutonomy(b.autonomy) });
+  const bot = bots.create(userId, { model: b.model ?? preferredNewBotModel(userId), name: b.name, label: b.label, description: b.description, instructions: b.instructions, shape: b.shape, color: b.color, mode: b.mode, primary: !!b.primary, character: b.character, autonomy: newBotAutonomy(b.autonomy) });
   emit(bot.userId, { type: "roster" });
   return c.json({ bot: publicBot(bot) });
 });
@@ -822,7 +823,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerGraphicDocRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSiteRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerDeveloperStudioRoutes(api); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerGraphicDocRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSiteRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -870,7 +871,7 @@ async function memberMessage(c: Context<Env>, access: BotAccess, b: Record<strin
   // A secret pasted by a member is masked and dropped (the vault it could go in is the owner's, not theirs).
   const text = screenSecrets(String(b.text ?? "").trim(), user.locale).text;
   if (!text) fail(400, "Write a message first.");
-  if (text.length > 20_000) fail(413, "That message is too long.");
+  if (text.length > MAX_MESSAGE_CHARS) fail(413, MESSAGE_TOO_LONG);
   throttle(`member-msg:${user.id}:${bot.id}`, 60);
   const thread = privateViewOf(bot, user.id, false) !== null ? memberThread(bot, user) : threadParent(bot, b.thread); // EQU07: their own conversation (memberchats.ts)
   const voice = b.origin === "voice";
@@ -923,7 +924,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
     if (blockingCap(access.bot, true)) return c.json({ error:tr(c.get("user").locale, "Usage limit reached.") },429);
     throttle("atelier:"+c.get("user").id, 12);
   }
-  if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text)) {
+  if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text, c.get("user"))) {
     return c.json({ row: await executePrivateCrmCommand(c, access.bot.id, b.text, () => threadParent(access.bot, b.thread)) });
   }
   if (!access.owner) return memberMessage(c, access, b);
@@ -944,7 +945,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
     .map((p: unknown) => (typeof p === "string" && p.startsWith("uploads/") ? attachmentAt(bot.id, p) : null))
     .filter((a: Attachment | null): a is Attachment => !!a);
   if (!text && !attachments.length) fail(400, "Write a message first.");
-  if (text.length > 100_000) fail(413, "That message is too long.");
+  if (text.length > MAX_MESSAGE_CHARS) fail(413, MESSAGE_TOO_LONG); // attachments are not counted, and never refused for the text's length alone before this line
   const voice = b.origin === "voice";
   // `thread`: a reply in the thread on that message of the main chat.
   const thread = threadParent(bot, b.thread); reopenThread(bot, thread); // OBT-076: writing in an archived thread reopens it (threadmeta.ts)
@@ -1026,14 +1027,16 @@ api.post("/bots/:id/rows/:seq/undo", (c) => {
 });
 
 // ── Reliability (backup models, retries, continuations) and the shared profile ──
-const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId), freeServices: freeServicesFor(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
+const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), newBotDefault: newBotDefaultOf(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId), freeServices: freeServicesFor(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
 api.get("/reliability", (c) => c.json(reliabilityOf(c.get("user").id)));
 api.put("/reliability", async (c) => {
   const b = await body(c);
   const int = (v: unknown, max: number) => (v === undefined ? undefined : Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : fail(400, `Pick a number from 0 to ${max}.`));
   if (b.fallbackModels !== undefined && !Array.isArray(b.fallbackModels)) fail(400, "fallbackModels must be a list.");
   if (b.freeServiceAccepted !== undefined && !isFreeServiceChoice(b.freeServiceAccepted)) fail(400, "freeServiceAccepted must be true or false.");
+  if (b.newBotModel !== undefined && (typeof b.newBotModel !== "string" || b.newBotModel !== "" && !newBotModelChoices(c.get("user").id).some(m => m.ref === b.newBotModel))) fail(400, tr(c.get("user").locale, "Choose an available model."));
   settings.saveReliability(c.get("user").id, {
+    ...(b.newBotModel !== undefined ? { newBotModel: b.newBotModel } : {}),
     ...(b.fallbackModels !== undefined ? { fallbackModels: cleanModelList(b.fallbackModels) } : {}),
     ...(b.maxRetries !== undefined ? { maxRetries: int(b.maxRetries, RELIABILITY_LIMITS.maxRetries) } : {}),
     ...(b.maxContinuations !== undefined ? { maxContinuations: int(b.maxContinuations, RELIABILITY_LIMITS.maxContinuations) } : {}),
@@ -1406,7 +1409,7 @@ registerAnnouncementRoutes(api); registerModelHealthRoutes(api); registerEngineW
 registerNoticeRoutes(api); registerRoomRoutingRoutes(api); // « Qui répond » in group chats (agent/roomrouting.ts)
 registerFailureRoutes(api); registerConversationGrantRoutes(api); registerComputerShareRoutes(api); registerAndroidUsbRoutes(api); // « Coordinateur d'échecs » (agent/failures.ts) ; « Autoriser pour cette conversation »
 registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); registerModerationRoutes(api); registerAccountDeletionRoutes(api); registerAccountDeletionPages(site, { throttle, clientIp }); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
-registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Sklubot (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
+registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Ollobu (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
 registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerSecretMaskRoutes(api); startPriceRefresh(); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
 registerSkillsLibraryRoutes(api); registerSecurityRoutes(api); registerMediaRoutes(api); // « Bibliothèque de compétences » (skillsroutes.ts) ; Lot 1 security (securityroutes.ts)
 registerOpenRouterRoutes(api); registerOpenRouterOAuthRoutes(api); registerSubscriptionConnectRoutes(api); registerExtensionRoutes(api); registerMeetingBotRoutes(api); /* wave 7 (extroutes.ts); L177 meeting bot (meetingbot/routes.ts) */ // OpenRouter, « Connecter mon compte ChatGPT / Claude »
@@ -1415,7 +1418,7 @@ api.put("/account/password", async (c) => {
   const b = await body(c);
   throttle(`pw:${user.id}`);
   if (!(await verifyPasswordAsync(String(b.current ?? ""), user.passHash))) fail(401, "The current password is wrong.");
-  if (String(b.next ?? "").length < 8) fail(400, "Choose a password of at least 8 characters.");
+  const pwProblem = passwordProblem(String(b.next ?? ""), user.email); if (pwProblem) fail(400, pwProblem);
   account.setPassword(user.id, await hashPasswordAsync(String(b.next)));
   // Every other device is signed out; this one stays in.
   account.dropOtherSessions(user.id, sha256(getCookie(c, SESSION_COOKIE) ?? ""));
@@ -1475,7 +1478,7 @@ api.get("/export/team", (c) => {
 api.post("/import/team", async (c) => {
   const user = c.get("user");
   const b = await body(c);
-  if (b.sklubotTeam !== 1 || !Array.isArray(b.bots)) fail(400, "This is not a Sklubot team file.");
+  if (b.sklubotTeam !== 1 || !Array.isArray(b.bots)) fail(400, "This is not an Ollobu team file.");
   let created = 0;
   for (const t of b.bots.slice(0, 30)) {
     if (!t || typeof t.name !== "string" || !t.name.trim()) continue;
@@ -1538,7 +1541,7 @@ api.post("/templates/export", async (c) => {
 
 api.get("/usage.csv", (c) => download(c, "sklubot-usage.csv", "text/csv; charset=utf-8", usageCsv(c.get("user").id)));
 
-// ── The user's own computers (Sklubot Relais, docs/RELAIS-PROTOCOLE.md) ──────
+// ── The user's own computers (Ollobu Relais, docs/RELAIS-PROTOCOLE.md) ──────
 api.get("/relay/devices", (c) => c.json({ devices: listDevices(c.get("user").id), downloads: relayDownloads(undefined, releasedDesktopFiles()) }));
 /** Pairing: the user types the code their computer shows. A few tries per account and per address, then a pause. */
 const pairTries = new Map<string, number[]>();
@@ -1991,7 +1994,7 @@ api.post("/vault", async (c) => {
   const f = vaultFields(b);
   if (vault.byName(user.id, f.name)) fail(409, "A login with this name already exists.");
   const check = await verifyBeforeSave(b, f);
-  if (check && "refused" in check) return c.json({ error: "The provider refused this key.", health: check.refused }, 422);
+  if (check && "refused" in check) return c.json({ error: refusalText(c, "The provider refused this key."), health: check.refused }, 422);
   audit(user.id, "vault", `Vault item added (${f.kind}): ${f.name}`);
   emit(user.id, { type: "vault" });
   const item = vault.create(user.id, f);
@@ -2006,7 +2009,7 @@ api.patch("/vault/:id", async (c) => {
   const clash = vault.byName(user.id, f.name);
   if (clash && clash.id !== cur.id) fail(409, "A login with this name already exists.");
   const check = await verifyBeforeSave(b, f);
-  if (check && "refused" in check) return c.json({ error: "The provider refused this key.", health: check.refused }, 422);
+  if (check && "refused" in check) return c.json({ error: refusalText(c, "The provider refused this key."), health: check.refused }, 422);
   vault.update(cur.id, f);
   if (check) { recordHealth(user.id, "vault", cur.id, f.name, check, { quiet: true }); emit(user.id, { type: "health" }); }
   return c.json({ item: publicVault(vault.owned(user.id, cur.id)!), health: check ?? undefined });
@@ -2272,13 +2275,8 @@ api.delete("/native/clients/:vendor", (c) => {
 // A new labelled account ("Gmail — pro"): returns the vendor's sign-in page to open in a popup.
 api.post("/native/accounts", async (c) => {
   const user = c.get("user");
-  const b = await body(c);
-  const app = appOf(String(b.app ?? ""));
-  if (!app) return fail(400, "Unknown app.");
-  if (!nativeClients.get(user.id, app.vendor)) return fail(400, `Set up your ${VENDOR_NAMES[app.vendor]} OAuth client first.`);
-  let acc;
-  try { acc = nativeAccounts.create(user.id, app.id, String(b.label ?? "")); } catch (err) { return fail(400, (err as Error).message); }
-  return c.json({ account: publicAccount(acc), authorizeUrl: nativeStart(user.id, acc.id) });
+  try { return c.json(createNativeSignIn(user.id, await body(c))); }
+  catch (err) { return fail(400, (err as Error).message); }
 });
 // Sign in again (never a dead end): a new sign-in for the same account keeps its label, routines and permissions.
 api.post("/native/accounts/:id/signin", (c) => {

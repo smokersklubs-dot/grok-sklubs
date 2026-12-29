@@ -13,7 +13,7 @@ const { users } = await import("../src/store.js");
 const { hashPassword } = await import("../src/auth.js");
 import type { WorkflowDraft } from "../src/workflow-draft.js";
 
-const owner = users.create("q-owner@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+const owner = users.create("q-owner@example.test", "Owner", hashPassword("soleil-levant-1"), "fr");
 const KEY = "k_fictive/0123+456=";
 const seen: string[] = [];
 const fetcher = (async (url: string | URL) => { seen.push(String(url)); return new Response(JSON.stringify({ ok: true, echo: String(url) }), { status: 200, headers: { "content-type": "application/json" } }); }) as never;

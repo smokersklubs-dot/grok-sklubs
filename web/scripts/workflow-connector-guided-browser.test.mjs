@@ -15,9 +15,10 @@ test("browser: real inspector guides typed read binding, does not trust a stale 
   name:"workflow-connector-form-test",enforce:"pre",resolveId(id){if(id===entry)return "\0"+entry;},load(id){if(id!=="\0"+entry)return;return `
   import React,{useState} from "react";import {createRoot} from "react-dom/client";
   import {WorkflowConnectorInspector} from "/src/components/WorkflowConnectorInspector.tsx";import {localeReady} from "/src/i18n/index.ts";
-  function Demo(){const [acct,setAcct]=useState("a"),[bound,setBound]=useState(null);return React.createElement(React.Fragment,null,
+  function Demo(){const [acct,setAcct]=useState("a"),[bound,setBound]=useState(null),[fixed,setFixed]=useState(false);return React.createElement(React.Fragment,null,
   React.createElement("button",{onClick:()=>setAcct(x=>x==="a"?"b":"a")},"Switch account"),
-  React.createElement(WorkflowConnectorInspector,{accountId:acct,agents:[{id:"bot",name:"Agent"}],disabled:false,actions:[{id:"step",label:"Step"}],onBind:(id,config)=>setBound({account:acct,id,config})}),
+  React.createElement("button",{onClick:()=>setFixed(true)},"Fixed action"),
+  React.createElement(WorkflowConnectorInspector,{accountId:acct,agents:[{id:"bot",name:"Agent"}],disabled:false,actions:[{id:"step",label:"Step"}],preferredTarget:fixed?"step":"",onBind:(id,config)=>setBound({account:acct,id,config})}),
   React.createElement("pre",{id:"bound"},bound?JSON.stringify(bound):""));}
   localeReady.then(()=>createRoot(document.getElementById("root")).render(React.createElement(Demo)));
   `;},configureServer(server){server.middlewares.use("/__test_connector_form",async(_req,res)=>{res.setHeader("content-type","text/html");res.end(await server.transformIndexHtml("/__test_connector_form",`<div id="root"></div><script type="module" src="${entry}"></script>`));});}
@@ -58,6 +59,15 @@ test("browser: real inspector guides typed read binding, does not trust a stale 
   await page.getByRole("button",{name:"Switch account"}).click();release();hold=false;
   await cap.selectOption("read");await page.getByLabel("Étape Action").selectOption("step");
   assert.equal(await pin.isDisabled(),true,"old account's preflight cannot bind the same operation ID");
+  await page.getByRole("button",{name:"Fixed action"}).click();
+  await cap.selectOption("read");
+  await page.getByLabel(/limit/).fill("7");
+  await page.getByRole("button",{name:"Vérifier le contrat"}).click();
+  assert.equal(await page.getByLabel("Étape Action").count(),0,"fixed action does not ask to choose again");
+  await pin.click();
+  const fixedBound=JSON.parse(await page.locator("#bound").innerText());
+  assert.equal(fixedBound.account,"b");assert.equal(fixedBound.id,"step");
+  assert.deepEqual(fixedBound.config.operation.input,{limit:7});
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });

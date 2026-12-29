@@ -4,7 +4,7 @@
  * gives nothing else). Nothing is invented: below MIN_MEASURED measured publications in the window there is no
  * suggestion, and the calendar says so. Pure, so it is tested on its own (scripts/best-slots.test.mjs).
  */
-export interface SlotDelivery { status: string; publishedAt: number | null; metrics: Record<string, number> | null }
+export interface SlotDelivery { status: string; remoteStatus: string | null; publishedAt: number | null; metrics: Record<string, number> | null }
 export interface SlotPost { id?: string; scheduledAt: string | null; deliveries: SlotDelivery[] }
 export interface BestSlot { day: number; hour: number; score: number; count: number }
 export interface BestSlots { slots: BestSlot[]; measured: number; enough: boolean }
@@ -40,7 +40,7 @@ export function bestSlots(posts: SlotPost[], now = Date.now(), top = 3): BestSlo
     if (p.id && seen.has(p.id)) continue;
     const valid: { at: number; score: number }[] = [];
     for (const d of p.deliveries) {
-      if (d.status !== "published") continue;
+      if (d.status !== "published" || d.remoteStatus !== "published") continue;
       const at = d.publishedAt ?? (p.scheduledAt ? Date.parse(p.scheduledAt) : NaN);
       if (!Number.isFinite(at) || at > now || now - at > WINDOW_MS) continue;
       const score = scoreOf(d.metrics);

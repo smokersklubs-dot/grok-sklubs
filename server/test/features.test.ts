@@ -83,14 +83,16 @@ const replied = (bot: Bot, part: string) => until(async () => { const r = lastAs
 let bot: Bot;
 
 test("a French account gets French texts from the server and French-speaking bots", async () => {
-  const res = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse1", locale: "fr" });
+  const res = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "motdepasse-test", locale: "fr" });
   assert.equal(res.json.user.locale, "fr");
   bot = (await call("GET", "/bots")).json.bots[0];
   assert.equal(bot.label, "Bras droit");
   await say(bot, 'call routine_create {"name":"Point du matin","prompt":"Résume ma journée.","kind":"cron","schedule":"0 9 * * 1-5","timezone":"Europe/Paris"}');
   const routine = await until(async () => (await call("GET", `/bots/${bot.id}/routines`)).json.routines[0], "routine");
   assert.equal(routine.describe, "En semaine à 9 h 00");
-  assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "event" && r.body.text === "Routine créée : Point du matin — En semaine à 9 h 00"));
+  // Unknown model costs now use the conservative projection, also shown in the French event.
+  assert.ok(routine.projectedMonthlyUsd > 0);
+  assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "event" && r.body.text === `Routine créée : Point du matin — En semaine à 9 h 00 · environ ${routine.projectedMonthlyUsd.toFixed(2)} $ par mois`));
   assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "step" && r.body.label === "Prépare une routine"));
   assert.match(requests[requests.length - 1].system, /in the conversation's language: the language of the user's latest clear message \((now: French|none yet: use French)\)/); // nod item 12
   assert.equal((await call("PUT", "/prefs", { locale: "en" })).json.user.locale, "en");
@@ -139,7 +141,7 @@ test("a bot can send a file and create a picture", async () => {
   assert.equal((await call("GET", "/me")).json.imageGeneration, true);
 });
 
-test("the vault lets a bot type a password it never sees",{ skip: mustRun("browser", chromiumMissing()) },  { skip: mustRun("browser", !browserAvailable() && "no browser engine installed") }, async () => {
+test("the vault lets a bot type a password it never sees", { skip: mustRun("browser", chromiumMissing() || (!browserAvailable() && "no browser engine installed")) }, async () => {
   const SECRET = "Tr0ub4dor&3-very-secret";
   assert.equal((await call("POST", "/vault", { name: "", password: "x" })).status, 400);
   const made = await call("POST", "/vault", { name: "Banque", site: "http://127.0.0.1/login", username: "lea", password: SECRET });

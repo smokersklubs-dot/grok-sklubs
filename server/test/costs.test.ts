@@ -12,11 +12,12 @@ process.env.COMPUTER = "browser";
 process.env.OPEN_SIGNUP = "1";
 // Public servers verify e-mail addresses (publicsignup.ts); this file signs accounts up without an SMTP server.
 process.env.EMAIL_VERIFICATION = "0";
-for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "XAI_BASE_URL", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "DEFAULT_MODEL"]) delete process.env[k];
+for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "XAI_BASE_URL", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "META_BASE_URL", "DEFAULT_MODEL"]) delete process.env[k];
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { costOf, costEstimate, noteSubscription, priceInfo, summary, UNKNOWN_ESTIMATE } = await import("../src/usage.js");
+const { builtinModels, costOf, costEstimate, noteSubscription, priceInfo, summary, UNKNOWN_ESTIMATE } = await import("../src/usage.js");
+const { typicalRunUsd } = await import("../src/routines.js");
 const { q } = await import("../src/db.js");
 import type { LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, Row } from "../src/shared.js";
@@ -57,8 +58,8 @@ async function turn(model: string, text: string): Promise<void> {
 }
 
 test("set up two accounts (the first is the server's owner)", async () => {
-  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", password: "password123" })).json.user.id;
-  assert.equal((await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "password123" })).status, 200);
+  userA = (await call("a", "POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test" })).json.user.id;
+  assert.equal((await call("b", "POST", "/auth/signup", { email: "other@example.com", password: "mot-de-passe-test" })).status, 200);
   bot = (await call("a", "GET", "/bots")).json.bots[0];
 });
 
@@ -78,6 +79,49 @@ test("built-in prices come from the official pages, with their tiers", () => {
   delete process.env.OPENAI_BASE_URL;
   // Subscription tools are never "unknown".
   assert.deepEqual(costEstimate("claude-code:sonnet", { inputTokens: 5, outputTokens: 5, cachedTokens: 0 }), { cost: 0, status: "subscription", estimate: 0 });
+});
+
+test("every built-in model is priced above 0, successors and older Grok included (re-read 2026-12-28)", () => {
+  // 6 Claude + 7 Grok + 7 GPT + 2 verified Standard-mode Muse models.
+  assert.equal(builtinModels().length, 22);
+  for (const m of builtinModels()) {
+    const info = priceInfo(m);
+    assert.ok(info && info.origin === "builtin", m);
+    assert.ok(costOf(m, { inputTokens: 100_000, outputTokens: 10_000, cachedTokens: 0 }) > 0, m);
+  }
+  // Claude Opus/Sonnet 5.6 carry the 5.5 prices; grok-4.3 doubles from a 200k prompt, cache included in the count.
+  assert.deepEqual(priceInfo("claude-opus-5-6")!.prices, [4, 20, 0.2]);
+  assert.deepEqual(priceInfo("claude-sonnet-5-6")!.prices, [2, 10, 0.1]);
+  assert.equal(costOf("grok-4.3", { inputTokens: 100_000, outputTokens: 10_000, cachedTokens: 0 }), 0.125 + 0.025);
+  assert.equal(costOf("grok-4.3", { inputTokens: 200_000, outputTokens: 10_000, cachedTokens: 0 }), 0.5 + 0.05);
+  // OpenAI gpt-6.2-sol: $2 / $0.10 cached / $10 up to 272,000 prompt tokens; over, input doubles and output is x1.5.
+  assert.equal(costOf("gpt-6.2-sol", { inputTokens: 272_000, outputTokens: 10_000, cachedTokens: 0 }), 0.544 + 0.1);
+  assert.equal(costOf("gpt-6.2-sol", { inputTokens: 272_001, outputTokens: 10_000, cachedTokens: 0 }).toFixed(6), (272_001 * 4 / 1e6 + 0.15).toFixed(6));
+  // Meta Model API Standard mode, official pricing-rate-limits page (USD per million);
+  // no subscription or Contributor-mode price is inferred. Cached input is billed separately.
+  assert.deepEqual(priceInfo("muse-wonder-1.0")!.prices, [4, 20, 0.2]);
+  assert.deepEqual(priceInfo("muse-spark-1.3")!.prices, [1.25, 4.25, 0.15]);
+  assert.equal(priceInfo("muse-wonder-1.0")!.source, "https://dev.meta.ai/docs/pricing-rate-limits");
+  assert.equal(priceInfo("muse-spark-1.3")!.source, "https://dev.meta.ai/docs/pricing-rate-limits");
+  const museUsage = { inputTokens: 300_000, cachedTokens: 100_000, outputTokens: 20_000 };
+  assert.equal(costOf("muse-wonder-1.0", museUsage), (200_000*4 + 100_000*0.2 + 20_000*20) / 1e6);
+  assert.equal(costOf("muse-spark-1.3", museUsage), (200_000*1.25 + 100_000*0.15 + 20_000*4.25) / 1e6);
+  assert.equal(priceInfo("muse-spark-1.3-contributor"), null);
+  process.env.META_BASE_URL = "https://unrelated.example/v1";
+  try { assert.equal(priceInfo("muse-wonder-1.0"), null); assert.equal(priceInfo("muse-spark-1.3"), null); }
+  finally { delete process.env.META_BASE_URL; }
+  // The retired gpt-5 family keeps its last published price (old lines still count).
+  assert.deepEqual(priceInfo("gpt-5")!.prices, [1.25, 10, 0.125]);
+  // The unknown estimate is the dearest known tier (gpt-6.3-astra long context): never below a known price.
+  assert.deepEqual(UNKNOWN_ESTIMATE, [16, 60, 1]); // cached: grok-4.7 long-context tier
+});
+
+test("a routine projection never reads a silent 0 $ for an unpriced model", () => {
+  assert.ok(typicalRunUsd("fakemystery:mystery-1") > 0, "unknown price: conservative estimate, not free");
+  assert.equal(typicalRunUsd("fakemystery:mystery-1"), (8000 * UNKNOWN_ESTIMATE[0] + 600 * UNKNOWN_ESTIMATE[1]) / 1e6);
+  assert.ok(typicalRunUsd("xai:grok-4.7") > 0);
+  assert.equal(typicalRunUsd("claude-code:sonnet"), 0, "a subscription tool has no per-token charge");
+  assert.equal(typicalRunUsd("codex:default"), 0);
 });
 
 test("a turn on grok-4.7 is billed more than 0 $", async () => {

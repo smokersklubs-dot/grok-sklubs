@@ -1,4 +1,4 @@
-// The noVNC client ships without type declarations; this covers the part Sklubot uses.
+// The noVNC client ships without type declarations; this covers the part Ollobu uses.
 declare module "@novnc/novnc/lib/rfb.js" {
   export default class RFB extends EventTarget {
     // `url`: a ws(s):// address, or a raw channel with the WebSocket shape (docs/API.md: "urlOrChannel"; the dev gallery's fake screen).

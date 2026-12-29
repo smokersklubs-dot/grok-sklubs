@@ -7,6 +7,7 @@ import { CrmError, sklubsCrm } from "./sklubs-crm.js";
 import { privateCrmDraft } from "./sklubs-crm-operations.js";
 import { collectCrmNews, crmNewsCounts, crmNewsCursor, crmNewsFields } from "./sklubs-crm-events.js";
 import type { UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 type Env = { Variables: { user: UserRecord } };
 const path = "/api/v1/sklubs-crm/mcp";
@@ -58,7 +59,7 @@ const tools = [
       const receipt = await sklubsCrm.propose(user, id, demande, signal);
       return { statut: "en attente", reçu: deskLink(sklubsCrm.linkToVerifiedClient(user, id, receipt)), validation: deskLink("/api/crm/approvals") };
     }),
-  tool("crm_validations_ouvrir", "Ouvre dans Sklubot les demandes client en attente et leur validation humaine.", z.object({}).strict(), true,
+  tool("crm_validations_ouvrir", "Ouvre dans Ollobu les demandes client en attente et leur validation humaine.", z.object({}).strict(), true,
     async (_args, { user }) => { sklubsCrm.approvalsOrigin(user); return { lien_privé: deskLink("/api/crm/approvals") }; }),
   tool("crm_estimations_lister", "Liste les estimations de coût d’un projet existant. Utiliser uniquement approvedVersionId pour préparer un devis.",
     z.object({ projet: uuid }).strict(), true, async ({ projet }, { user, signal }) => {
@@ -130,7 +131,7 @@ const tools = [
           allocations: [{ projectId: args.projet, kind: args.nature, amount: args.montant, purpose: args.motif, reversesAllocationId: args.affectation_remboursée }] },
       }) };
     }),
-  tool("crm_totaux_lire", "Ouvre les totaux officiels du grand livre et, si demandé, ceux d’un projet ou d’un client. Les chiffres restent dans Sklubot.",
+  tool("crm_totaux_lire", "Ouvre les totaux officiels du grand livre et, si demandé, ceux d’un projet ou d’un client. Les chiffres restent dans Ollobu.",
     z.object({ projet: uuid.optional(), client: text(160).optional() }).strict(), true,
     async ({ projet, client }, { user, signal }) => {
       const ledger = z.object({
@@ -191,9 +192,9 @@ const refusal = (message: string) => ({ isError: true, content: [{ type: "text" 
 export function registerCrmMcpPublic(api: Hono<Env>) {
   api.on(["GET", "POST", "DELETE"], "/v1/sklubs-crm/mcp", async c => {
     const origin = c.req.header("origin");
-    if (origin && origin !== new URL(config.publicUrl).origin) return c.json({ error: "Origin refused" }, 403);
+    if (origin && origin !== new URL(config.publicUrl).origin) return c.json({ error: refusalText(c, "Origin refused") }, 403);
     const user = sklubsCrm.connectorUser(c.req.header("authorization"));
-    if (!user) return c.json({ error: "CRM credential required" }, 401, { "www-authenticate": "Bearer", "cache-control": "no-store" });
+    if (!user) return c.json({ error: refusalText(c, "CRM credential required") }, 401, { "www-authenticate": "Bearer", "cache-control": "no-store" });
     if (c.req.method !== "POST") return c.body(null, 405, { allow: "POST" });
     return serveControlMcp(c, "sklubs-crm", tools, async (name, args, signal) => {
       const selected = tools.find(item => item.name === name);
@@ -218,8 +219,8 @@ export function registerCrmMcpConnect(api: Hono<Env>) {
   api.post("/crm/mcp/connect", async c => {
     try { return c.json({ connector: await connectCrmMcp(c.get("user")) }); }
     catch (error) {
-      if (error instanceof CrmError) return c.json({ error: "Connecteur CRM indisponible pour ce compte." }, error.status);
-      return c.json({ error: "La connexion au MCP CRM a échoué." }, 502);
+      if (error instanceof CrmError) return c.json({ error: refusalText(c, "CRM connector unavailable for this account.") }, error.status);
+      return c.json({ error: refusalText(c, "The CRM MCP connection failed.") }, 502);
     }
   });
 }

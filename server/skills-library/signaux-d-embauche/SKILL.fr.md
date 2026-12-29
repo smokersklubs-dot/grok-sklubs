@@ -5,7 +5,7 @@ description: Pour comprendre ce que prépare une entreprise, un concurrent ou un
 
 # Signaux d'embauche
 
-Compétence originale de Sklubot. Les offres d'emploi sont publiques et en disent long : une entreprise qui recrute trois commerciaux en Allemagne ouvre ce marché.
+Compétence originale de Ollobu. Les offres d'emploi sont publiques et en disent long : une entreprise qui recrute trois commerciaux en Allemagne ouvre ce marché.
 
 ## Rassembler
 

@@ -222,6 +222,28 @@ Ce qui change : les liens des pages commencent par `https://pages.exemple.fr/p/�
 propriétaire), qui l'envoie à son adresse signée sur `pages.exemple.fr`. Sur `pages.exemple.fr` il n'y a que les pages
 et les bibliothèques de Sklubot (`/runtime/…`) : ni l'appli, ni `/api`. Sans la variable, tout reste comme avant.
 
+#### Préproduction Ollobu : domaines et animations privées
+
+Dans le service `sklubot-preprod` (volume `sklubot_preprod_data_v2`, jamais `sklubot_data`), configure
+`SKLUBOT_PUBLIC_URL=https://preprod.ollobu.com`. Autorise explicitement l'ancien hôte vérifié avec
+`SKLUBOT_HOST_ALLOWLIST` (noms d'hôtes seuls, pas de joker). Conserve les anciennes routes tant que la recette
+n'a pas réussi. L'alias ne garantit pas la continuité d'une session ou d'un flux OAuth : les cookies sont liés à
+l'hôte ; l'URI Google de préproduction est `https://preprod.ollobu.com/api/auth/google/callback`, avec sa paire
+d'identifiants dédiée.
+
+L'origine de pages, facultative, est commandée **uniquement** par `SKLUBOT_PREPROD_PAGES_ORIGIN`, à laisser vide
+avant la configuration de son DNS, HTTPS et routage vers ce même service. Utilise un hôte HTTPS distinct de
+l'application et de celui des pages de production. Vérifie que seuls `/p/…` et `/runtime/…` répondent sur
+cet hôte (l'accueil et `/api/health` doivent renvoyer 404).
+
+Pour le secours R2 des animations, utilise uniquement le compte/bucket des animations vérifiés et un jeton de
+lecture limité à ce bucket, distinct de la destination de sauvegarde. Si les ZIP sont sous clés plates, place
+le reçu d'intégrité complet produit à partir des originaux vérifiés dans un sous-dossier privé du volume de
+cette instance (par exemple `/data/.private/fin03-flat-proof.json`, dossier mode 0700, fichier régulier mode 0600
+sans lien symbolique et lisible par l'utilisateur du service). Fournis ce chemin à `COMPANIONS_R2_FLAT_PROOF_FILE`.
+Ne mets ni reçu ni jeton dans Git, le build ou les fichiers publics. Le chargeur refuse un reçu absent/invalide
+et vérifie les plages de ZIP à l'aide des empreintes des blocs ; l'inventaire des objets seul n'est pas une preuve.
+
 **Adresses signées** (pages privées, aperçus de versions) : elles durent maintenant **2 heures** (au plus 2 h 15 ;
 avant : 12 h). Chacune se révoque à part dans Réglages → Pages → *Adresses signées* ; « Nouveau lien » les arrête
 toutes.

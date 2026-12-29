@@ -35,7 +35,14 @@ import { writeZipAsync, type ZipFile } from "./zipwrite.js";
 export const EXPORT_LIMITS = { maxFiles: 2000, maxBytes: 50 * 1024 * 1024, maxDepth: 24 };
 const SKIPPED_DIRS = new Set([".git", "node_modules"]);
 const KEPT_HIDDEN = new Set([".gitignore", ".gitattributes", ".editorconfig", ".nvmrc", ".prettierrc"]);
-const skipExportDirectory = (name: string) => name.startsWith(".") || SKIPPED_DIRS.has(name.toLowerCase());
+// The selected root and every nested directory follow the same exclusion policy. Harmless hidden names are
+// allowed only for plain files, never for a directory containing additional undisclosed contents.
+const skipDirectory = (name: string) => name.startsWith(".") || SKIPPED_DIRS.has(name.toLowerCase());
+// zipwrite normalises backslashes to '/', so a literal Linux filename may turn into a different (or escaping)
+// archive path. Refuse the whole download instead of silently renaming or delivering an incomplete archive.
+const unsafeArchiveName = (name: string) => /[\\:\x00-\x1f]/.test(name) || /[. ]$/.test(name);
+const disallowedPath = () => new ExportError(400, "path", "That path is not allowed.");
+
 
 export class ExportError extends Error { constructor(readonly status: 400 | 404 | 413 | 429, readonly code: string, message: string) { super(message); } }
 
@@ -73,11 +80,12 @@ const readOpened = promisify<number, Buffer>(readFile);
 export async function exportFolder(botId: string, rawFolder: unknown): Promise<{ name: string; files: number; zip: Buffer }> {
   const folder = typeof rawFolder === "string" ? rawFolder.trim().replace(/^[/\\]+|[/\\]+$/g, "") : "";
   let root: string;
-  try { root = resolveInWorkspace(botId, folder); } catch { throw new ExportError(400, "path", "That path is not allowed."); }
-  // The explicitly selected folder must obey the same policy as every descendant.
-  const relative = path.relative(resolveInWorkspace(botId, ""), root);
-  if (relative.split(path.sep).some((name) => skipExportDirectory(name) || name.includes("\\")))
-    throw new ExportError(400, "path", "That path is not allowed.");
+  try {
+    root = resolveInWorkspace(botId, folder);
+    const workspace = resolveInWorkspace(botId, "");
+    const segments = path.relative(workspace, root).split(path.sep).filter(Boolean);
+    if (segments.some((name) => skipDirectory(name) || unsafeArchiveName(name))) throw disallowedPath();
+  } catch { throw disallowedPath(); }
   let st;
   try { st = lstatSync(root); } catch { throw new ExportError(404, "missing", "That folder does not exist."); }
   if (!st.isDirectory()) throw new ExportError(404, "missing", "That folder does not exist.");
@@ -88,13 +96,16 @@ export async function exportFolder(botId: string, rawFolder: unknown): Promise<{
     const dir = path.join(root, rel);
     for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (Date.now() - since > 10) { await breathe(); since = Date.now(); }
+      if (e.isDirectory() && skipDirectory(e.name)) continue;
       if (e.name.startsWith(".") && !KEPT_HIDDEN.has(e.name)) continue;
+      if (unsafeArchiveName(e.name)) throw disallowedPath();
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       const st2 = lstatSync(path.join(dir, e.name));
-      if (st2.isDirectory() && skipExportDirectory(e.name)) continue;
-      // ZIP normalizes backslashes to slashes. A literal backslash in a Unix filename could otherwise create traversal entries.
-      if ((st2.isDirectory() || st2.isFile()) && e.name.includes("\\")) throw new ExportError(400, "path", "That path is not allowed.");
-      if (st2.isDirectory()) { yield* walk(childRel, depth + 1); continue; }
+      if (st2.isDirectory()) {
+        // The entry can have changed since readdir's Dirent was obtained.
+        if (!skipDirectory(e.name)) yield* walk(childRel, depth + 1);
+        continue;
+      }
       if (!st2.isFile()) continue; // links, sockets, devices: never followed, never packed
       if (++files > EXPORT_LIMITS.maxFiles) throw new ExportError(413, "too_many", "Request too large.");
       weigh(st2.size);

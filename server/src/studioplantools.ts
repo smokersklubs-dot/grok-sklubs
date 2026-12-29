@@ -24,6 +24,7 @@ import { load } from "./studiobottools.js";
 import { imageCost } from "./mediacost.js";
 import { makePlan, missingShots, planCost, planPresenters, planReviewStates, planSources, reviseShot, storyFromPlan, WORDS_PER_SECOND, type PlanInput, type StudioPlan } from "./studioplan.js";
 import { platformSpecs, type StudioPlatform } from "./studioplatforms.js";
+import { refusalText } from "./apierrors.js";
 
 const money = (usd: number) => usd.toFixed(2) + " $";
 
@@ -163,17 +164,17 @@ export function registerStudioPlan(api: Hono<any>) {
   api.post("/bots/:id/video-studio/plan", async c => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     const b = await c.req.json().catch(() => null);
     if (!b || typeof b.key !== "string" || !/^[a-f0-9-]{36}$/.test(b.key) || !Number.isSafeInteger(b.version) ||
-      !["approve", "review", "restore"].includes(b.action)) return c.json({ error: "Demande invalide." }, 400);
+      !["approve", "review", "restore"].includes(b.action)) return c.json({ error: refusalText(c, "Invalid request.") }, 400);
     const name = "artifact-video-" + b.key, path = "artifacts/" + name + ".html";
     const page = pages.forPath(bot.id, path, config.publicUrl);
     const head = pageVersions.list(bot.id, path)[0];
-    if (!page || page.userId !== user.id || !head) return c.json({ error: "Projet introuvable." }, 404);
-    if (head.id !== b.version) return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
+    if (!page || page.userId !== user.id || !head) return c.json({ error: refusalText(c, "Project not found.") }, 404);
+    if (head.id !== b.version) return c.json({ error: refusalText(c, "Another version was saved. Reopen the edit.") }, 409);
     const story = storedStory(bot.id, path);
-    if (!story?.plan) return c.json({ error: "Ce montage n’a pas de plan." }, 400);
+    if (!story?.plan) return c.json({ error: refusalText(c, "This edit has no plan.") }, 400);
     const plan = story.plan;
     let next: StudioStory | { error: string };
     const shot = Number(b.shot) - 1;
@@ -183,7 +184,7 @@ export function registerStudioPlan(api: Hono<any>) {
       const state = b.state === null ? null : planReviewStates.find(s => s === b.state);
       const note = typeof b.note === "string" ? b.note.trim().slice(0, 500) : "";
       if (!Number.isInteger(shot) || !plan.shots[shot] || state === undefined || (state === "revise" && !note))
-        return c.json({ error: "Choisis une carte et une réponse (une note pour « À revoir »)." }, 400);
+        return c.json({ error: refusalText(c, "Choose a card and an answer (a note for “To review”).") }, 400);
       next = { ...story, plan: { ...plan, shots: plan.shots.map((s, i) => {
         if (i !== shot) return s;
         const { review: _old, ...rest } = s;
@@ -192,7 +193,7 @@ export function registerStudioPlan(api: Hono<any>) {
     }
     if ("error" in next) return c.json({ error: next.error }, 400);
     const checked = storyFor(bot.id, next);
-    if (!checked) return c.json({ error: "Ce changement ne rentre pas dans le montage." }, 400);
+    if (!checked) return c.json({ error: refusalText(c, "This change does not fit the edit.") }, 400);
     const published = saveProject(name, checked, { bot, user });
     if (published.isError) return c.json({ error: published.content }, 400);
     const version = pageVersions.list(bot.id, path)[0];

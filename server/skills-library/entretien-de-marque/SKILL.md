@@ -3,7 +3,7 @@ name: Brand interview
 description: Build a small business's brand identity with its owner over several short sessions - why it exists, positioning, customers, personality, voice, story - one question at a time, answers saved as you go, then a voice profile drawn from five real texts and a one-page brand sheet (charte.md) that every bot reads before writing or designing.
 ---
 
-> Adapted from ECC "brand-discovery" and "brand-voice" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Sklubot (2026-11-22): modules shortened for small businesses, saved as Sklubot files in the team folder, voice profile without social-network scraping, a single brand sheet read by "Brand design", translated into French.
+> Adapted from ECC "brand-discovery" and "brand-voice" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Ollobu (2026-11-22): modules shortened for small businesses, saved as Ollobu files in the team folder, voice profile without social-network scraping, a single brand sheet read by "Brand design", translated into French.
 
 # Brand interview
 

@@ -63,6 +63,7 @@ import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.j
 import { apkRedirect } from "./apkdownload.js";
 import { forgetStoredCvc } from "./agent/payments.js";
 import { registerCompanionAnimRoute } from "./companions-r2.js";
+import { refusalText } from "./apierrors.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
@@ -85,7 +86,7 @@ import { scoreWorker } from "./scoreworker.js";
 import { openRouterCatalog } from "./openrouter.js";
 app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
-app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
+app.all("/api/*", (c) => c.json({ error: refusalText(c, "No such endpoint.") }, 404));
 
 registerWebBotAuthDirectory(app);
 app.route("/", site);
@@ -172,7 +173,7 @@ startDiskWatchdog();
 if (!config.schedulerOff) void openRouterCatalog().catch(() => undefined);
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
-  console.log(`Sklubot is running at ${config.publicUrl}`);
+  console.log(`Ollobu is running at ${config.publicUrl}`);
   console.log(ready.length ? `Model providers: ${ready.join(", ")} (default ${defaultModelRef()})` : "No API key configured: bots can run on your Claude or ChatGPT subscription (bot settings → Brain), or add ANTHROPIC_API_KEY to .env.");
   console.log(computerNote);
   if (hostedMode()) { const s = hostedSettings.get(), missing = missingLegal(s.legal, sellsSomething(plans.list(), s.creditsForSale)); if (missing.length) console.warn(`[hosted] The legal pages are incomplete (${missing.join(", ")}): fill them in at Settings → Administration → Legal details.`); }

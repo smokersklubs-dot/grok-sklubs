@@ -1,2 +1,2 @@
-/** Public name used by the landing pages. Keep installation and protocol identifiers stable. */
+/** Final product display name. Historical package IDs, URLs, credentials and preferences stay unchanged. */
 export const BRAND = "Ollobu";

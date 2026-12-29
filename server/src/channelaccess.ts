@@ -1,9 +1,9 @@
 /*
  * Portions adapted from openclaw/openclaw (https://github.com/openclaw/openclaw, commit
- * 3c8c7bf781fbf3e2c614a446eee0ad3a87b400fd), Copyright (c) 2026 OpenClaw Foundation, MIT License; modified for Sklubot:
+ * 3c8c7bf781fbf3e2c614a446eee0ad3a87b400fd), Copyright (c) 2026 OpenClaw Foundation, MIT License; modified for Ollobu:
  * the pairing constants and code generator of src/pairing/pairing-store-model.ts (8 characters from an alphabet without
  * 0/O/1/I, 1 hour, 3 waiting) and the "a 4th request gets no code" rule of src/pairing/pairing-store.worker.ts, rewritten
- * on a SQLite table per bot and channel, approved from the owner's Sklubot screen instead of a command line, with a
+ * on a SQLite table per bot and channel, approved from the owner's Ollobu screen instead of a command line, with a
  * "blocked" state and a thread of the bot's chat per approved person.
  *
  * L162 + OpenClaw I8 — who besides the owner may talk to a bot on Telegram, Slack or Discord:

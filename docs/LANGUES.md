@@ -111,7 +111,7 @@ Outils pour ne pas en réécrire : `intlOf(locale)` et `colon(locale)` (`server/
 
 - `server/src/clientshared/locales.ts` — la liste, les noms, le repli, les pluriels sans `Intl`.
 - `server/src/lang/index.ts` — `localize()`, `localizeVars()`, `pickLocale()`, `byLocale()` ; `server/src/i18n.ts` (`tr()`) s'appuie dessus.
-- `web/src/i18n/index.ts` — `LOADERS`, `t()`, `tn()`, `useT()`, `sideText()`, `localeReady` (attendu par `main.tsx` avant le premier affichage).
+- `web/src/i18n/index.ts` — `LOADERS`, `t()`, `tn()`, `useT()`, `sideText()`, `localeReady` (attendu par `main.tsx` avant le premier affichage). **Toutes** les langues web, français et anglais compris, sont chargées à la demande : le premier chargement ne porte que la langue affichée (fr ou en seul, complet ; une autre langue charge aussi l'anglais, son repli clé par clé). `check:bundle` refuse tout dictionnaire dans le script d'entrée.
 - `mobile/src/i18n/index.ts`, `mobile/src/components/LanguageChoice.tsx`.
 - `scripts/i18n/dicts.mjs` (lecture des dictionnaires sans exécuter de code), `check-languages.mjs` (+ test), `chunks.mjs` (export / merge).
 - `web/src/styles/rtl.css` (droite à gauche), `web/src/styles/tokens.css` (polices par écriture).

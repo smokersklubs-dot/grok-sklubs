@@ -13,6 +13,7 @@ import { openLibraryFile, workspaceOf } from "./computer.js";
 import { studioDesktopReady, studioExec } from "./studioexec.js";
 import { enqueueStudioTask, registerStudioTaskRunner, StudioTaskError } from "./studiotasks.js";
 import { paceFrom, type PacingReport } from "./studiopacing.js";
+import { refusalText } from "./apierrors.js";
 
 const python = "/opt/sklubot/audio-tools/bin/python";
 const script = readFileSync(new URL("../templates/moneyprinter/pacing.py", import.meta.url), "utf8");
@@ -41,14 +42,14 @@ export function registerStudioPacing(api: Hono<any>) {
   api.post("/bots/:id/studio-pacing", async c => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Bot introuvable." }, 404);
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.json({ error: refusalText(c, "Bot not found.") }, 404);
     const b = await c.req.json().catch(() => null);
     const media = typeof b?.media === "string" ? b.media : "";
     if (/^https?:\/\//i.test(media))
-      return c.json({ error: "Télécharge d’abord la vidéo dans la bibliothèque du bot (seulement une vidéo que tu as le droit d’utiliser), puis choisis-la ici." }, 400);
-    if (!video.test(media)) return c.json({ error: "Choisis une vidéo de la bibliothèque du bot." }, 400);
-    try { closeSync(openLibraryFile(bot.id, media).fd); } catch { return c.json({ error: "Cette vidéo est introuvable dans la bibliothèque du bot." }, 404); }
-    if (!studioDesktopReady()) return c.json({ error: "La lecture du rythme a besoin du bureau Linux du bot.", code: "desktop" }, 409);
+      return c.json({ error: refusalText(c, "First download the video into the bot's library (only a video you have the right to use), then choose it here.") }, 400);
+    if (!video.test(media)) return c.json({ error: refusalText(c, "Choose a video from the bot's library.") }, 400);
+    try { closeSync(openLibraryFile(bot.id, media).fd); } catch { return c.json({ error: refusalText(c, "That video is not in the bot's library.") }, 404); }
+    if (!studioDesktopReady()) return c.json({ error: refusalText(c, "Reading the rhythm needs the bot's Linux desktop."), code: "desktop" }, 409);
     try {
       return c.json({ job: enqueueStudioTask(bot, user, "pacing", media, { media }, 40,
         "Une lecture de rythme est déjà en cours : attends qu’elle finisse.") }, 202);

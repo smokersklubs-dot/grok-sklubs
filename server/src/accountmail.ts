@@ -24,13 +24,13 @@
  *  - every change leaves an audit line on the account.
  *
  * Change of address and Google: a Google link is kept by Google's account id (`sub`, googlelogin.ts), not by address,
- * so changing the Sklubot address keeps "Continuer avec Google" working for the same Google account. Workspace members
+ * so changing the Ollobu address keeps "Continuer avec Google" working for the same Google account. Workspace members
  * are stored by account id; invitations are matched against the account's current address when they are accepted.
  */
 import net from "node:net"; import { localize, pickLocale } from "./lang/index.js"; import { byLocale } from "./lang/index.js";
 import type { Context, Hono } from "hono";
 import nodemailer from "nodemailer";
-import { hashPasswordAsync, originAllowed, seal, unseal, verifyPassword } from "./auth.js";
+import { hashPasswordAsync, originAllowed, passwordProblem, seal, unseal, verifyPasswordAsync } from "./auth.js";
 import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -96,7 +96,7 @@ export async function sendSystemMail(to: string, subject: string, text: string, 
 
 /** The HTML part of a link e-mail (mailhtml.ts), with the server's logo (web/public/icon-192.png). */
 export const linkMailHtml = (text: string, link: string, action: MailAction, locale: Locale) =>
-  mailHtml(text, link, action, locale, `${config.publicUrl}/icon-192.png`);
+  mailHtml(text, link, action, locale, `${config.publicUrl}/icon-192.png?v=ollobu`);
 
 /** Logs a failed background send without the recipient's link (the token is never logged). */
 const logFailure = (what: string) => (err: unknown) => console.error(`[account-mail] ${what} not sent: ${(err as Error).message}`);
@@ -106,7 +106,9 @@ const FR: Record<string, string> = {
   "Too many attempts. Wait a few minutes and try again.": "Trop d'essais. Attends quelques minutes puis réessaie.",
   "Cross-site request refused.": "Requête d'un autre site refusée.",
   "Enter a valid email address.": "Entre une adresse e-mail valide.",
-  "Choose a password of at least 8 characters.": "Choisis un mot de passe d'au moins 8 caractères.",
+  "Choose a password of at least 12 characters.": "Choisis un mot de passe d'au moins 12 caractères.",
+  "That password is too common. Choose a less predictable one.": "Ce mot de passe est trop courant. Choisis-en un moins prévisible.",
+  "Your password must not contain your email address or the product name.": "Ton mot de passe ne doit contenir ni ton adresse e-mail ni le nom du produit.",
   "This link has expired or was already used. Ask for a new one.": "Ce lien a expiré ou a déjà servi. Demande-en un nouveau.",
   "This server cannot send e-mails yet (no SMTP account).": "Ce serveur ne peut pas encore envoyer d'e-mails (aucun compte SMTP).",
   "The password is wrong.": "Le mot de passe est faux.",
@@ -173,7 +175,7 @@ const MAILS = {
     en: (link: string) => ({ subject: "Ollobu: your sign-in link", text: `Hello,\n\nHere is your link to sign in to Ollobu (valid 15 minutes, once):\n${link}\n\nIf you did not ask for it, ignore this e-mail: nobody can sign in without this link.\n\n— Ollobu (${config.publicUrl})` }),
     es: (link: string) => ({ subject: "Ollobu: tu enlace para iniciar sesión", text: `Hola:\n\nAquí tienes tu enlace para iniciar sesión en Ollobu (válido 15 minutos, una sola vez):\n${link}\n\nSi no has pedido nada, ignora este correo: nadie puede iniciar sesión sin este enlace.\n\n— Ollobu (${config.publicUrl})` }),
     de: (link: string) => ({ subject: "Ollobu: Dein Anmeldelink", text: `Hallo,\n\nhier ist dein Link, um dich bei Ollobu anzumelden (15 Minuten gültig, nur einmal):\n${link}\n\nWenn du nichts angefordert hast, ignoriere diese E-Mail: Ohne diesen Link kann sich niemand anmelden.\n\n— Ollobu (${config.publicUrl})` }),
-    it: (link: string) => ({ subject: "Ollobu: il tuo link di accesso", text: `Ciao,\n\necco il tuo link per accedere a Ollobu (valido 15 minuti, una sola volta):\n${link}\n\nSe non hai chiesto nulla, ignora questa email: nessuno può accedere senza questo link.\n\n— Ollobu (${config.publicUrl})` }),
+    it: (link: string) => ({ subject: "Ollobu: il tuo link di accesso", text: `Ciao,\n\necco il tuo link per accedere an Ollobu (valido 15 minuti, una sola volta):\n${link}\n\nSe non hai chiesto nulla, ignora questa email: nessuno può accedere senza questo link.\n\n— Ollobu (${config.publicUrl})` }),
     pt: (link: string) => ({ subject: "Ollobu: seu link de login", text: `Olá,\n\nAqui está seu link para entrar no Ollobu (válido por 15 minutos, uma vez só):\n${link}\n\nSe você não pediu nada, ignore este e-mail: ninguém consegue entrar sem este link.\n\n— Ollobu (${config.publicUrl})` }),
     zh: (link: string) => ({ subject: "Ollobu：你的登录链接", text: `你好，\n\n这是你登录 Ollobu 的链接（15 分钟内有效，只能用一次）：\n${link}\n\n如果你没有申请，请忽略这封邮件：没有这个链接，谁都无法登录。\n\n— Ollobu（${config.publicUrl}）` }),
     ja: (link: string) => ({ subject: "Ollobu：ログイン用リンク", text: `こんにちは。\n\nOllobu にログインするためのリンクです（15分間・1回だけ有効）：\n${link}\n\n心当たりがなければ、このメールは無視してください。このリンクがなければ誰もログインできません。\n\n— Ollobu（${config.publicUrl}）` }),
@@ -381,7 +383,7 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     deps.throttle(`reset-ip:${deps.clientIp(c)}`, 30);
     const password = String(b.password ?? "");
     // Checked before the link is used, so a too-short password does not burn it.
-    if (password.length < 8 || password.length > 1024) throw new AccountMailError(400, "Choose a password of at least 8 characters.");
+    const pwProblem = passwordProblem(password); if (pwProblem) throw new AccountMailError(400, pwProblem);
     const userId = takeReset(String(b.token ?? ""));
     const user = userId ? users.byId(userId) : null;
     if (!user) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
@@ -444,11 +446,11 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     return c.json({ email: user.email, pending: pendingChange(user.id), mail: mailConfigured(), hasPassword: hasPassword(user), twoFactor: twoFactorOn(user.id) });
   });
 
-  api.post("/account/email", handle(userLoc, (c, _locale, b) => {
+  api.post("/account/email", handle(userLoc, async (c, _locale, b) => {
     const user = c.get("user") as UserRecord;
     deps.throttle(`pw:${user.id}`);
     if (!hasPassword(user)) throw new AccountMailError(409, "Choose a password first (above): changing your address needs it.");
-    if (!verifyPassword(String(b.password ?? ""), user.passHash)) throw new AccountMailError(401, "The password is wrong.");
+    if (!(await verifyPasswordAsync(String(b.password ?? ""), user.passHash))) throw new AccountMailError(401, "The password is wrong."); // load fix 5: off the main thread, like sign-in
     // L37: with two-factor sign-in on, a new address also needs a current code (a stolen session plus the password is not enough).
     if (twoFactorOn(user.id) && !checkSecondFactor(user.id, String(b.code ?? ""))) throw new AccountMailError(401, "Type the current code of your two-factor app to change your address.");
     const email = cleanEmail(b.email);

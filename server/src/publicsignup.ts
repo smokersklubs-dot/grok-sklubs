@@ -58,6 +58,7 @@ import { audit, bots, now, randomToken, sha256, users, type BotRecord, type User
 import { noteBrowserTimezone } from "./agent/turnstamp.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { commitTeamFile, previewTeamFile, templateList } from "./teamfile.js";
+import { refusalText } from "./apierrors.js";
 
 /** How long an unverified account lives (UNVERIFIED_ACCOUNT_TTL_HOURS, default 5 h, between 1 h and 30 days). */
 export const unverifiedTtlMs = () => intEnv("UNVERIFIED_ACCOUNT_TTL_HOURS", 5, 1, 720) * 3_600_000;
@@ -93,7 +94,7 @@ const FR: Record<string, string> = {
   "The first run is already done.": "La première prise en main est déjà faite.",
   "Confirm your e-mail address first: open the link we sent to {email}. Your bots start working as soon as it is confirmed.":
     "Confirme d'abord ton adresse e-mail : ouvre le lien envoyé à {email}. Tes bots se mettent au travail dès qu'elle est confirmée.",
-  "Confirm your e-mail address to use Sklubot: open the link we sent to {email}.": "Confirme ton adresse e-mail pour utiliser Sklubot : ouvre le lien envoyé à {email}.",
+  "Confirm your e-mail address to use Ollobu: open the link we sent to {email}.": "Confirme ton adresse e-mail pour utiliser Ollobu : ouvre le lien envoyé à {email}.",
   "Sign-ups by e-mail are closed until this server's e-mails are set up — use “Continue with Google”.":
     "Les inscriptions par e-mail sont fermées tant que les e-mails du serveur ne sont pas réglés — utilise « Continuer avec Google ».",
   "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.":
@@ -231,7 +232,7 @@ const hoursLeft = (ms: number) => Math.max(1, Math.round(ms / 3_600_000));
 export const MAIL = {
   fr: (link: string, h: number) => ({ subject: "Ollobu : confirme ton adresse e-mail", text: `Bonjour,\n\nBienvenue sur Ollobu ! Pour confirmer ton adresse et pouvoir utiliser Ollobu, ouvre ce lien (une seule fois) :\n${link}\n\nSans confirmation ${h >= 2 ? `dans les ${h} heures` : "dans l'heure"}, le compte et ses données sont supprimés automatiquement.\nSi tu n'as pas créé de compte, ignore cet e-mail.\n\n— Ollobu (${config.publicUrl})` }),
   en: (link: string, h: number) => ({ subject: "Ollobu: confirm your e-mail address", text: `Hello,\n\nWelcome to Ollobu! To confirm your address and start using Ollobu, open this link (once):\n${link}\n\nWithout confirmation within ${h} ${h === 1 ? "hour" : "hours"}, the account and its data are deleted automatically.\nIf you did not create an account, ignore this e-mail.\n\n— Ollobu (${config.publicUrl})` }),
-  es: (link: string, h: number) => ({ subject: "Ollobu: confirma tu dirección de correo", text: `Hola:\n\n¡Te damos la bienvenida a Ollobu! Para confirmar tu dirección y empezar a usar Ollobu, abre este enlace (una sola vez):\n${link}\n\nSi no la confirmas en ${h} ${h === 1 ? "hora" : "horas"}, la cuenta y sus datos se borrarán automáticamente.\nSi no has creado ninguna cuenta, ignora este correo.\n\n— Ollobu (${config.publicUrl})` }),
+  es: (link: string, h: number) => ({ subject: "Ollobu: confirma tu dirección de correo", text: `Hola:\n\n¡Te damos la bienvenida an Ollobu! Para confirmar tu dirección y empezar a usar Ollobu, abre este enlace (una sola vez):\n${link}\n\nSi no la confirmas en ${h} ${h === 1 ? "hora" : "horas"}, la cuenta y sus datos se borrarán automáticamente.\nSi no has creado ninguna cuenta, ignora este correo.\n\n— Ollobu (${config.publicUrl})` }),
   de: (link: string, h: number) => ({ subject: "Ollobu: Bestätige deine E-Mail-Adresse", text: `Hallo,\n\nwillkommen bei Ollobu! Um deine Adresse zu bestätigen und Ollobu zu nutzen, öffne diesen Link (nur einmal):\n${link}\n\nOhne Bestätigung innerhalb von ${h} ${h === 1 ? "Stunde" : "Stunden"} werden das Konto und seine Daten automatisch gelöscht.\nWenn du kein Konto erstellt hast, ignoriere diese E-Mail.\n\n— Ollobu (${config.publicUrl})` }),
   it: (link: string, h: number) => ({ subject: "Ollobu: conferma il tuo indirizzo email", text: `Ciao,\n\nbenvenuto su Ollobu! Per confermare il tuo indirizzo e iniziare a usare Ollobu, apri questo link (una sola volta):\n${link}\n\nSenza conferma entro ${h} ${h === 1 ? "ora" : "ore"}, l'account e i suoi dati vengono eliminati automaticamente.\nSe non hai creato un account, ignora questa email.\n\n— Ollobu (${config.publicUrl})` }),
   pt: (link: string, h: number) => ({ subject: "Ollobu: confirme seu endereço de e-mail", text: `Olá,\n\nBoas-vindas ao Ollobu! Para confirmar seu endereço e começar a usar o Ollobu, abra este link (uma vez só):\n${link}\n\nSem confirmação em ${h} ${h >= 2 ? "horas" : "hora"}, a conta e os dados dela são excluídos automaticamente.\nSe você não criou nenhuma conta, ignore este e-mail.\n\n— Ollobu (${config.publicUrl})` }),
@@ -292,7 +293,7 @@ export function emailGateAllows(method: string, path: string): boolean {
 }
 /** The 403 answer of a held account. */
 export const emailGateBody = (user: Pick<UserRecord, "email" | "locale">) =>
-  ({ error: m(user.locale, "Confirm your e-mail address to use Sklubot: open the link we sent to {email}.", { email: user.email }), code: "email_unverified" as const });
+  ({ error: m(user.locale, "Confirm your e-mail address to use Ollobu: open the link we sent to {email}.", { email: user.email }), code: "email_unverified" as const });
 
 /** Extra fields of the signed-in person (present only when true, so nothing changes for anyone else). */
 export function accountFlags(userId: string): { emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; pushPrompt?: "later" } {
@@ -492,7 +493,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
     const user = c.get("user") as UserRecord;
     const b = await bodyOf(c);
     const status = b.status === "later" || b.status === "enabled" || b.status === "dismissed" ? b.status : null;
-    if (!status) return c.json({ error: "status: later, enabled or dismissed." }, 400);
+    if (!status) return c.json({ error: refusalText(c, "status: later, enabled or dismissed.") }, 400);
     // "later" never brings back a prompt the person already answered for good.
     q.run(status === "later" ? "UPDATE users SET push_prompt = 'later' WHERE id = ? AND push_prompt = ''" : "UPDATE users SET push_prompt = ? WHERE id = ?", ...(status === "later" ? [user.id] : [status, user.id]));
     return c.json({ ok: true });

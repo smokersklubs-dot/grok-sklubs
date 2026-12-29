@@ -92,7 +92,8 @@ interface CallScope {
 export async function startCall(botId: string): Promise<void> {
   const store = useStore.getState();
   const bot = store.bots[botId];
-  if (!bot || AppState.currentState !== "active") return;
+  // A stale control from an unmounted conversation must not request or replace a microphone.
+  if (!bot || store.openBotId !== botId || AppState.currentState !== "active") return;
   cancelActiveDictation();
   endCall();
   const attempt = callAttempt;
@@ -107,7 +108,8 @@ export async function startCall(botId: string): Promise<void> {
   const active = () => {
     if (attempt !== callAttempt || get()?.botId !== botId) return false;
     const open = useStore.getState().openBotId;
-    if (authorized() && (!open || open === botId)) return true;
+    // The controls live in Chat; leaving it must never leave a hidden microphone.
+    if (authorized() && open === botId && (Platform.OS !== "ios" || AppState.currentState !== "background")) return true;
     endCall();
     return false;
   };
@@ -115,6 +117,11 @@ export async function startCall(botId: string): Promise<void> {
   useCall.setState({ call: { botId, status: "connecting", error: null, blocked: false, muted: false, speaker: true, speaking: false, listening: false, hearing: false, lines: [], pipeline: null, providers: "", startedAt: null, bargedAt: null, note: null } });
   if (!active()) return;
   subs.push({ remove: useStore.subscribe(active) });
+  // The iOS native observer only exists after begin(). Also fence the pending permission/status
+  // phase, but do not invalidate the transient inactive state caused by the OS permission sheet.
+  if (Platform.OS === "ios") subs.push(AppState.addEventListener("change", state => {
+    if (state === "background" && attempt === callAttempt && get()?.botId === botId) endCall();
+  }));
   const native = voiceNative;
   if (!native || !callsAvailable) { fail(t("call.unavailable")); return; }
   // The native background observer/service only exists after begin(). Cover the

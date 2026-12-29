@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = "/settings-resilience-test.mjs";
@@ -24,7 +24,7 @@ const figures = { costUsd: 1.5, inputTokens: 1000, outputTokens: 500, turns: 3, 
 const usage = { month: "2026-12", totals: figures, byBot: [], unknownModels: [], budgetUsd: null, subscriptions: [], nearBudget: false };
 
 test("settings and automations survive one failing request or block", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 180_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 180_000,
 }, async (context) => {
   const { createServer } = await import("vite");
   const cacheDir = await mkdtemp(join(tmpdir(), "sklubot-settings-resilience-vite-"));

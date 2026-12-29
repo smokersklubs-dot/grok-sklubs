@@ -50,7 +50,7 @@ async function call(method: string, url: string, body?: unknown, who = "") {
   if (set && !who) cookie = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-assert.equal((await call("POST", "/auth/signup", { email: "mia@example.com", name: "Mia", password: "motdepasse1", locale: "en" })).status, 200);
+assert.equal((await call("POST", "/auth/signup", { email: "mia@example.com", name: "Mia", password: "motdepasse-test", locale: "en" })).status, 200);
 const user = users.byEmail("mia@example.com")!;
 const botId = (await call("GET", "/bots")).json.bots[0].id as string;
 vault.create(user.id, { kind: "secret", name: "Pw", site: "", username: "", passwordEnc: seal(VAULT_PW), note: "", hosts: ["acme.example"] } as any);
@@ -208,7 +208,7 @@ test("the masking routes are the caller's own: another account sees nothing and 
   const mine = await call("GET", "/secret-masking");
   await call("POST", "/secret-masking/rules", { hash: "0".repeat(32), action: "block", kind: "token", hint: "x" });
   const ruleId = (await call("GET", "/secret-masking")).json.rules[0].id;
-  const other = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "zed@example.com", name: "Zed", password: "motdepasse1", acceptTerms: true }) });
+  const other = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "zed@example.com", name: "Zed", password: "motdepasse-test", acceptTerms: true }) });
   const zed = other.headers.get("set-cookie")!.split(";")[0];
   const theirs = await call("GET", "/secret-masking", undefined, zed);
   assert.equal(theirs.status, 200);

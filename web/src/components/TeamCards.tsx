@@ -4,7 +4,7 @@ import { useStore } from "../store";
 import type { CommandCard, CommandState } from "../types";
 import { compactNumber, money } from "../lib/format";
 import { BotAvatar } from "./Avatar";
-import { nowLine, STATE_ICON } from "./CommandView";
+import { nowLine, STATE_ICON } from "./commandShared";
 import { capabilityName, CapabilityStateChip } from "./Capability";
 import { needsAttention, type Capability } from "../../../server/src/clientshared/capabilities";
 import { Icon } from "./Icon";

@@ -32,6 +32,7 @@ import { handleSubscriptionAdjustment, keepRenewalPayment } from "./billing/subs
 import { pickLocale } from "./i18n.js";
 import type { CreditEntry, CreditPack, CreditsView, Locale } from "./shared.js";
 import { bots, now, users, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 const FR: Record<string, string> = {
   "Credits are not sold on this service.": "Ce service ne vend pas de crédits.",
@@ -106,7 +107,7 @@ export const CUSTOM = { user: "sklubot_user", pack: "sklubot_pack" } as const;
 
 export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ url: string }> {
   if (isOperator(user.id)) throw new CreditsError(409, "Your account runs this service: it has no credits to buy.", "operator");
-  // Credits are sold only when the owner turned it on (Administration → Settings → "Sell Sklubot credits", off by default).
+  // Credits are sold only when the owner turned it on (Administration → Settings → "Sell Ollobu credits", off by default).
   if (!hostedSettings.get().creditsForSale) throw new CreditsError(404, "Credits are not sold on this service.", "payments_off");
   const keys = paddleKeys();
   if (!keys) throw paymentsOff();
@@ -123,7 +124,7 @@ export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ 
         quantity: 1,
         price: {
           product_id: keys.productId,
-          description: `Sklubot prepaid AI credits ${chosen.id}`,
+          description: `Ollobu prepaid AI credits ${chosen.id}`,
           name: tr(user.locale, "AI credits — €{amount}", { amount: chosen.amountEur }),
           unit_price: { amount: String(cents), currency_code: "EUR" },
           // The pack's price is what the person pays, tax included (Paddle works out the tax inside it).
@@ -257,9 +258,9 @@ async function paddleWebhook(c: Context): Promise<Response> {
   const why = verifyPaddleSignature(raw, c.req.header("paddle-signature"), keys.webhookSecret);
   if (why) { console.warn(`[credits] Paddle webhook refused: ${why}`); return c.json({ error: m(loc, "Invalid signature.") }, 400); }
   let event: any;
-  try { event = JSON.parse(raw); } catch { return c.json({ error: "Invalid JSON." }, 400); }
+  try { event = JSON.parse(raw); } catch { return c.json({ error: refusalText(c, "Invalid JSON.") }, 400); }
   const eventId = typeof event?.event_id === "string" ? event.event_id.slice(0, 200) : "";
-  if (!eventId) return c.json({ error: "Invalid event." }, 400);
+  if (!eventId) return c.json({ error: refusalText(c, "Invalid event.") }, 400);
   if (q.get("SELECT 1 AS x FROM billing_events WHERE provider = 'paddle' AND event_id = ?", eventId)) return c.json({ received: true, duplicate: true });
   const subscriptionResult = handleSubscriptionEvent(event);
   if (subscriptionResult === "retry") return c.json({ received: false, code: "subscription_reconciliation_required" }, 503);

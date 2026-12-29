@@ -155,7 +155,7 @@ const choose = (id: string, seq: number, choice: string) => call("POST", `/bots/
 
 let api1: Bot, lone: Bot, helper: Bot, eng: Bot, solo: Bot;
 test("setup: API bots (one with a backup model, one without) and subscription bots", async () => {
-  await call("POST", "/auth/signup", { email: "watch@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "watch@example.com", password: "password-123", locale: "fr" });
   api1 = (await call("POST", "/bots", { name: "Ada" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${api1.id}`, { model: "slow:m1", fallbackModels: ["back:b1"] })).status, 200);
   lone = (await call("POST", "/bots", { name: "Lou" })).json.bot;

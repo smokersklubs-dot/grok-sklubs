@@ -4,7 +4,7 @@
  * Styles: styles/public.css. Every motion has a calm fallback: under prefers-reduced-motion (or without
  * IntersectionObserver) everything is shown at once and nothing follows the pointer.
  */
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BRAND } from "../brand";
 import { LOCALES, useLocale, useT, type Locale } from "../i18n";
 import { Icon } from "./Icon";
@@ -55,21 +55,9 @@ function useScrolled(): boolean {
   return on;
 }
 
-/** The app icon's "S" mark (web/public/icon.svg). */
+/** The app icon (web/public/icon.svg): the Ollobu companion. */
 export function BrandMark({ size }: { size: number }) {
-  const gid = `pub-mark${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
-  return (
-    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="ln-mark">
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1d5bff" />
-          <stop offset="1" stopColor="#3ee6a0" />
-        </linearGradient>
-      </defs>
-      <rect x="24" y="24" width="464" height="464" rx="132" fill={`url(#${gid})`} />
-      <path fill="none" stroke="#fff" strokeWidth="46" strokeLinecap="round" strokeLinejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50" />
-    </svg>
-  );
+  return <img src="/icon.svg?v=ollobu" width={size} height={size} alt="" aria-hidden="true" className="ln-mark" />;
 }
 
 interface NavProps {

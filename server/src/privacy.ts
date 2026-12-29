@@ -1,5 +1,5 @@
 /**
- * The privacy policy of the Sklubot apps (phone app, website), served at /confidentialite (French) and /privacy
+ * The privacy policy of the Ollobu apps (phone app, website), served at /confidentialite (French) and /privacy
  * (English) without a session, so that app stores and visitors can read it. Plain HTML, no script.
  * Keep it in step with mobile/STORE.md (data safety answers): it describes what the code really does. In hosted mode the
  * page is the service's own (privacyhosted.ts), followed by the same description of the apps.

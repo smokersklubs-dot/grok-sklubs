@@ -80,8 +80,8 @@ const userTurn = { kind: "user", text: "bonjour" } as any;
 const routineTurn = { kind: "routine", runId: "r1" } as any;
 
 test("setup", async () => {
-  assert.equal((await me("POST", "/auth/signup", { email: "l150@example.com", password: "password-1", locale: "fr" })).status, 200);
-  assert.equal((await other("POST", "/auth/signup", { email: "l150b@example.com", password: "password-1", locale: "en" })).status, 200);
+  assert.equal((await me("POST", "/auth/signup", { email: "l150@example.com", password: "password-123", locale: "fr" })).status, 200);
+  assert.equal((await other("POST", "/auth/signup", { email: "l150b@example.com", password: "password-123", locale: "en" })).status, 200);
   const b = (await me("GET", "/bots")).json.bots.find((x: any) => x.primary);
   botId = b.id;
   userId = bots.byId(botId)!.userId;
@@ -184,9 +184,23 @@ test("OpenRouter low-credit alert: once a day under the threshold, on the main b
   const view = (await me("GET", "/openrouter/credit-alert")).json;
   assert.equal(view.lastLeftUsd, 7.5);
   assert.equal(view.hasOpenRouter, true);
-  // Above the threshold: no alert.
+  // Alertes épurées : still low with a new amount updates the ONE line in place, no second banner.
+  const creditRows = () => rows.list(main.id, main.generation).map((r: any) => r.body).filter((b: any) => b.kind === "notice" && b.alert === "openrouter-credit");
+  goodLeft = 6.25;
+  assert.equal((await checkOpenRouterCredit(userId)).alerted, false, "update, not a new alert");
+  assert.equal(creditRows().length, 1, "one occurrence in the thread");
+  assert.match(creditRows()[0].text, /il reste 6\.25 \$/, "amount updated in place");
+  // Above the threshold: the same line turns into its resolved form.
   await me("PUT", "/openrouter/credit-alert", { thresholdUsd: 5 });
   assert.equal((await checkOpenRouterCredit(userId)).alerted, false);
+  assert.equal(creditRows().length, 1);
+  assert.equal(creditRows()[0].resolved, true, "resolved on the same line");
+  assert.match(creditRows()[0].text, /repassé au-dessus/);
+  // Drops again after the resolution: the alert reappears as a new line.
+  await me("PUT", "/openrouter/credit-alert", { thresholdUsd: 10 });
+  goodLeft = 0.4;
+  assert.equal((await checkOpenRouterCredit(userId)).alerted, true, "reappears after resolution");
+  assert.equal(creditRows().length, 2, "resolved line + new occurrence");
   // Off.
   await me("PUT", "/openrouter/credit-alert", { thresholdUsd: 0 });
   goodLeft = 0.1;

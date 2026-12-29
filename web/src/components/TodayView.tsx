@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react"; import { GlobalRecapBlock } from "./GlobalRecap";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"; import { GlobalRecapBlock } from "./GlobalRecap";
 import { TodayFollow } from "./Continuity";
 import { PinnedDashboard } from "./ChatPlus"; import { BotCardsSection } from "./BotCards";
 import { FailureSummaryLine } from "./Incidents";
 import { PushPromptBanner } from "./PushPromptBanner";
-import { api, errText } from "../api";
+import { errText } from "../api";
+import { todayAccountRequest } from "../lib/todayAccount";
 import { intlLocale, tn, useT, type Key } from "../i18n";
 import { useStore, primaryBot } from "../store";
 import { compactNumber, money, relTime } from "../lib/format";
@@ -15,16 +16,13 @@ import { ErrorNote, IconButton, Loading, Toggle, useTick } from "./ui";
 import { SubLimitList } from "./SubLimit";
 import { TodayAnnouncements } from "./AnnouncementCard";
 import { HomeTabs } from "./HomeView";
+import { NEED_ICON, openLink } from "./todayShared";
 
 /**
  * "Aujourd'hui": one page for the day — what only you can fix, what the bots finished (by bot), the time it saved as an
  * estimate (with its formula) and what the day cost. Data: GET /api/today (server/src/today.ts).
  */
 
-export const NEED_ICON: Record<TodayNeed["kind"], IconName> = {
-  approval: "shield", question: "chat", cap: "chart", spend: "chart", paused: "pause", stalled: "clock", silent: "clock", continue: "play",
-  routine: "alert", connector: "plug", disk: "folder", takeover: "hand", secret: "key", uncertain: "alert", goal: "target", review: "eye", plan: "star", incident: "shield", failure: "alert",
-};
 const DONE_ICON: Record<TodayKind, IconName> = {
   task: "tasks", bgTask: "bolt", goal: "target", routine: "clock", job: "terminal", fileEdit: "file", emailSent: "mail",
   messagePosted: "chat", eventBooked: "calendar", pagePublished: "globe", research: "search",
@@ -42,23 +40,14 @@ function dayBefore(date: string): string {
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
-export function openLink(link: TodayLink | null) {
-  if (!link) return;
-  const s = useStore.getState();
-  if (link.kind === "settings") return s.openAppSettings(link.section);
-  if (link.kind === "surveillance") return s.setView("surveillance");
-  if (!s.bots[link.botId]) return;
-  if (link.kind === "botSettings") return s.openBotSettings(link.botId, link.tab);
-  if (link.kind === "bot") return s.selectBot(link.botId);
-  if (link.thread) {
-    s.jumpTo(link.botId, link.thread);
-    s.openThreadPanel(link.botId, link.thread);
-  } else s.jumpTo(link.botId, link.seq);
-}
-
 type Day = "today" | "yesterday";
 
 export function TodayView() {
+  const owner = useStore(s => s.user?.id);
+  return owner ? <AccountTodayView key={owner} owner={owner} /> : null;
+}
+
+function AccountTodayView({ owner }: { owner: string }) {
   const t = useT();
   const fmtMin = useMinutes();
   const bots = useStore((s) => s.bots);
@@ -69,29 +58,34 @@ export function TodayView() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const now = useTick(30_000);
+  const request = useRef<AbortController | null>(null);
 
   const load = useCallback(async (which: Day, known: string | null) => {
+    request.current?.abort();
+    const controller = new AbortController(); request.current = controller;
+    const current = () => request.current === controller && !controller.signal.aborted && useStore.getState().user?.id === owner;
+    if (!current()) return;
     setBusy(true);
     try {
       let r: TodayReport;
       if (which === "today") {
-        r = await loadToday();
-        setTodayDate(r.date);
+        r = await loadToday(undefined, owner, controller.signal);
+        if (current()) setTodayDate(r.date);
       } else {
-        const base = known ?? (await loadToday()).date;
+        const base = known ?? (await loadToday(undefined, owner, controller.signal)).date;
+        if (!current()) return;
         setTodayDate(base);
-        r = await api<TodayReport>("GET", `/today?date=${dayBefore(base)}`);
+        r = await todayAccountRequest<TodayReport>(useStore.getState, owner, "GET", `/today?date=${dayBefore(base)}`, undefined, controller.signal);
       }
-      setReport(r);
-      setError(null);
+      if (current()) { setReport(r); setError(null); }
     } catch (e) {
-      setError(errText(e));
+      if (current()) setError(errText(e));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
-  }, [loadToday]);
+  }, [loadToday, owner]);
 
-  useEffect(() => { void load(day, todayDate); }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(day, todayDate); return () => request.current?.abort(); }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   // Fresh while it is open: every minute, and when the window comes back.
   useEffect(() => {
     const again = () => { if (document.visibilityState === "visible") void load(day, todayDate); };
@@ -392,6 +386,10 @@ function CostBlock({ report, onMore }: { report: TodayReport; onMore: () => void
 
 // ── Settings → Aujourd'hui ──────────────────────────────────────────────────────────────────────────────────────
 export function TodaySettingsSection() {
+  const owner = useStore(s => s.user?.id);
+  return owner ? <AccountTodaySettings key={owner} owner={owner} /> : null;
+}
+function AccountTodaySettings({ owner }: { owner: string }) {
   const t = useT();
   const id = useId();
   const [view, setView] = useState<TodaySettingsView | null>(null);
@@ -403,7 +401,11 @@ export function TodaySettingsSection() {
     setView(v);
     setDraft(Object.fromEntries(TODAY_KINDS.map((k) => [k, String(v.overrides[k] ?? v.defaults[k])])));
   };
-  useEffect(() => { api<TodaySettingsView>("GET", "/today/settings").then(fill, (e: unknown) => setError(errText(e))); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    todayAccountRequest<TodaySettingsView>(useStore.getState, owner, "GET", "/today/settings", undefined, controller.signal).then(v => { if (!controller.signal.aborted && useStore.getState().user?.id === owner) fill(v); }, e => { if (!controller.signal.aborted && useStore.getState().user?.id === owner) setError(errText(e)); });
+    return () => controller.abort();
+  }, [owner]);
   useEffect(() => {
     if (!note) return;
     const timer = window.setTimeout(() => setNote(null), 2200);
@@ -413,10 +415,11 @@ export function TodaySettingsSection() {
   const put = async (body: { minutes?: Record<string, number | null>; digest?: Partial<TodaySettingsView["digest"]> }) => {
     setError(null);
     try {
-      fill(await api<TodaySettingsView>("PUT", "/today/settings", body));
-      setNote(t("common.saved"));
-      void useStore.getState().loadToday().catch(() => undefined);
-    } catch (e) { setError(errText(e)); }
+      const updated = await todayAccountRequest<TodaySettingsView>(useStore.getState, owner, "PUT", "/today/settings", body);
+      if (useStore.getState().user?.id !== owner) return;
+      fill(updated); setNote(t("common.saved"));
+      void useStore.getState().loadToday(undefined, owner).catch(() => undefined);
+    } catch (e) { if (useStore.getState().user?.id === owner && (e as Error).name !== "AbortError") setError(errText(e)); }
   };
   const saveMinutes = () => {
     const minutes: Record<string, number> = {};

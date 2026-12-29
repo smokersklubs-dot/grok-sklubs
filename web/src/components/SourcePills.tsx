@@ -5,6 +5,8 @@ import { useStore } from "../store";
 import type { Row } from "../types";
 import { Icon } from "./Icon";
 import { pageLinkIn } from "./PagePreview";
+import { sourcesFold } from "../lib/cleanchat"; import { useSimpleMode } from "../lib/simplemode";
+import { newUuid } from "../lib/uuid";
 
 /** The site's icon, from the server; a neutral globe when it has none (lib/sourcepills.ts, server favicon.ts). */
 function SiteIcon({ site }: { site: string }) {
@@ -17,6 +19,8 @@ function SiteIcon({ site }: { site: string }) {
 /** One pill per web address the answer relies on: its sources and every link in its text. */
 export function SourcePills({ row, text, sources, readOnly }: { row: Row; text: string; sources?: { url: string; title?: string }[]; readOnly: boolean }) {
   const t = useT();
+  const simple = useSimpleMode((s) => s.simple);
+  const [expanded, setExpanded] = useState(false);
   // An internal page already has a title, preview and Open button. Don't add
   // a bare hostname for it. Preserve explicitly cited sources, even local ones.
   const preview = text.includes("/p/") && pageLinkIn(text);
@@ -28,8 +32,19 @@ export function SourcePills({ row, text, sources, readOnly }: { row: Row; text: 
     // In the owner's own agent chat, a source opens in the bot's web workspace beside the chat (modifier keys: a new tab).
     if (readOnly || store.selectedId !== row.botId || bot?.kind !== "agent" || bot.access || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    store.showArtifact({ kind: "web", token: crypto.randomUUID(), botId: row.botId, url: p.url, title: p.site });
+    store.showArtifact({ kind: "web", token: newUuid(), botId: row.botId, url: p.url, title: p.site });
   };
+  // Conversation épurée : plusieurs sources = une ligne « Sources (n) » dépliante, pas un mur de pills.
+  if (sourcesFold(pills.length + more, simple) && !expanded) {
+    return (
+      <div className="sources sources-folded">
+        <button type="button" className="sources-toggle" aria-expanded={false} onClick={() => setExpanded(true)}>
+          <Icon name="globe" size={12} /> {t("sources.count", { n: pills.length + more })}
+          <Icon name="chevronRight" size={12} />
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="sources" aria-label={t("sources.label")}>
       {pills.map((p) => (

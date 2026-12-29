@@ -11,7 +11,7 @@
  * the list of interactive roles (crates/core/src/tree/roles.rs), the macOS AXRole / AXSubrole → role tables
  * (crates/macos/src/tree/roles.rs) and the Windows UI Automation ControlType → role table with its pattern refinements
  * (crates/windows/src/tree/roles.rs), and the rule that a reference belongs to its snapshot ("@<snapshot>:e<n>", a bare
- * "@e8" is refused, a changed control is a stale reference: take a new snapshot). Modified for Sklubot: rewritten in
+ * "@e8" is refused, a changed control is a stale reference: take a new snapshot). Modified for Ollobu: rewritten in
  * JavaScript; the tree is read by osascript (JXA, System Events) on macOS and PowerShell (System.Windows.Automation) on
  * Windows instead of the Rust adapters; no CLI, no telemetry; values of secure (password) fields are never read or
  * sent; every action goes through the Relais safety rules (guard.js) in relay-core.js before anything runs.

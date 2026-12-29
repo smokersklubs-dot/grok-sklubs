@@ -34,10 +34,10 @@ export function workflowUpstream(draft: WorkflowDraft, saved: WorkflowDraft, rev
   return parents.flatMap(id=>{
     const step = workflowRunStep(draft,saved,revision,id,run);
     if (!step || step.status!=="ok" || step.uncertain || !step.fields?.length) return [];
-    let value: unknown;
-    if (parents.length===1 && typeof step.output==="string") {
-      try { value=JSON.parse(step.output); } catch { /* prefixed or truncated output is not valid JSON */ }
+    let value: unknown,joinSample:unknown;
+    if (!step.partial && typeof step.output==="string") {
+      try { joinSample=JSON.parse(step.output); if(parents.length===1)value=joinSample; } catch { /* prefixed or truncated output is not valid JSON */ }
     }
-    return [{label:draft.nodes.find(n=>n.id===id)?.label ?? step.label,fields:step.fields,value,partial:step.partial}];
+    return [{nodeId:id,label:draft.nodes.find(n=>n.id===id)?.label ?? step.label,fields:step.fields,value,joinSample,partial:step.partial}];
   });
 }

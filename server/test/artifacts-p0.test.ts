@@ -72,8 +72,8 @@ let chromium: { launch(o: Record<string, unknown>): Promise<any> } | null = null
 try { chromium = (require("playwright") as { chromium: typeof chromium }).chromium; } catch { /* no browser */ }
 
 test("P0-1: the owner's whole flow, end to end", async () => {
-  const a = (await A.api("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "password123", locale: "fr", acceptTerms: true })).json.user.id;
-  await B.api("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "password123", acceptTerms: true });
+  const a = (await A.api("POST", "/auth/signup", { email: "a@example.com", name: "Alice", password: "mot-de-passe-test", locale: "fr", acceptTerms: true })).json.user.id;
+  await B.api("POST", "/auth/signup", { email: "b@example.com", name: "Bob", password: "mot-de-passe-test", acceptTerms: true });
   const bot = bots.list(a).find((x) => x.kind === "agent")!;
   // 1. The owner asks for an app; the model calls the creation tool.
   assert.equal((await A.api("POST", `/bots/${bot.id}/messages`, { text: "Fais-moi un compteur avec un bouton +1" })).status, 200);

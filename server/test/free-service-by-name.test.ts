@@ -44,9 +44,9 @@ const chain = (userId: string, model = "") => modelChain({ model, fallbackModels
 const answers = (userId: string) => { const { provider, model } = resolveModel(defaultModelRef(), userId); return `${provider.id}:${model}`; };
 
 test("setup: an owner and three accounts on the free plan", async () => {
-  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "fr" })).status, 200);
+  assert.equal((await owner("POST", "/auth/signup", { email: "owner@example.com", password: "mot-de-passe-test", locale: "fr" })).status, 200);
   for (const [name, who] of [["one", one], ["two", two], ["three", three]] as const) {
-    const r = await who("POST", "/auth/signup", { email: `${name}@example.com`, password: "password123", locale: "fr", acceptTerms: true });
+    const r = await who("POST", "/auth/signup", { email: `${name}@example.com`, password: "mot-de-passe-test", locale: "fr", acceptTerms: true });
     ids[name] = r.json.user.id;
     assert.equal((await owner("PUT", `/admin/customers/${ids[name]}/plan`, { planId: "free" })).status, 200);
   }

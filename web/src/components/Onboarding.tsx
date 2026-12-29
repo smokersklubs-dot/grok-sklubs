@@ -9,14 +9,15 @@
  *  - a team template from the real gallery, or "un seul assistant"; its name (and role); a first suggested task,
  *    written into the composer for the person to send. Skippable at every step. Careful bots, draft skills, paused routines.
  */
-import { useEffect, useId, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { mergeStarterDraft } from "../lib/starterDraft";
 import type { CreditsView, PushState, TaskIdea, TemplateSummary } from "../types";
 import { enablePush, pushActiveHere, pushSupport } from "../lib/push";
-import { AiAccountCards } from "./AiAccounts";
+// AiAccounts (and @novnc through its live screen) loads only when the first-run step shows it, not in the entry.
+const AiAccountCards = lazy(() => import("./AiAccounts").then((m) => ({ default: m.AiAccountCards })));
 import { Character } from "./Character";
 import { Icon, type IconName } from "./Icon";
 import { ModelHealthLine } from "./ModelHealth";
@@ -132,7 +133,7 @@ export function Onboarding() {
     else if (way === "key") s.openAppSettings("models");
     else if (way === "credits") s.openAppSettings("subscription");
   };
-  // Sklubot credits are offered only when the owner sells them (off by default): the own accounts come first.
+  // Ollobu credits are offered only when the owner sells them (off by default): the own accounts come first.
   const ways: { id: Way; icon: IconName; title: string; text: string; off?: boolean }[] = credits?.creditsForSale
     ? [{ id: "credits", icon: "bolt", title: t("onb.howCredits"), text: t("onb.howCreditsText"), off: !credits.operatorKeys }]
     : [];
@@ -147,7 +148,7 @@ export function Onboarding() {
           <>
             <h3 className="onb-title">{t("onb.howTitle")}</h3>
             <p className="muted">{t("onb.howHint")}</p>
-            <AiAccountCards onUseShared={!primary?.model || primary.model.startsWith("orfree:") ? next : undefined} onOtherKey={() => { setWay("key"); next(); }} />
+            <Suspense fallback={null}><AiAccountCards onUseShared={!primary?.model || primary.model.startsWith("orfree:") ? next : undefined} onOtherKey={() => { setWay("key"); next(); }} /></Suspense>
             {ways.length > 0 && <div className="onb-ways" role="radiogroup" aria-label={t("onb.howTitle")}>
               {ways.map((w) => (
                 <button key={w.id} type="button" role="radio" aria-checked={way === w.id} disabled={w.off} className={`onb-way ${way === w.id ? "is-selected" : ""}`} onClick={() => setWay(w.id)}>

@@ -1,0 +1,12 @@
+.ds-annotation{border:1px solid var(--border);border-radius:8px;padding:8px;max-width:100%;margin-block:8px}
+.ds-annotation summary{cursor:pointer;font-weight:600;min-height:36px;padding:5px 0}
+.ds-annotation-body{display:grid;gap:8px;min-width:0}
+.ds-annotation-body p{margin:0;overflow-wrap:anywhere}
+.ds-annotation-body textarea,.ds-annotation-fields input{width:100%;min-width:0;box-sizing:border-box}
+.ds-annotation-image{position:relative;touch-action:none;user-select:none;cursor:crosshair;max-width:100%;overflow:hidden;line-height:0;border-radius:4px}
+.ds-annotation-image img{display:block;width:100%;height:auto;pointer-events:none}
+.ds-annotation-rect{position:absolute;box-sizing:border-box;border:2px solid #fff;outline:1px solid #222;background:color-mix(in srgb,var(--bot-bleu-ciel) 25%,transparent);pointer-events:none}
+.ds-annotation-controls{display:flex;flex-wrap:wrap;gap:6px}
+.ds-annotation-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ds-annotation-body label{display:grid;min-width:0;gap:4px}
+.ds-annotation-body button{white-space:normal;min-height:44px}

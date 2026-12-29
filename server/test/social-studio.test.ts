@@ -10,6 +10,9 @@ import { test } from "node:test";
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-"));
 process.env.SESSION_SECRET ??= "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
+// The providers in this isolated test are the local sandbox or a fake Http supplied explicitly below.
+process.env.SOCIAL_SANDBOX = "1";
+process.env.SOCIAL_REMOTE_NETWORKS = "sandbox,medium,mastodon,x";
 const { socialStudio } = await import("../src/migrations/social-studio-candidate.js");
 const { createSocialStore, SocialError, sharedAppKeys, sharedAppEnvNames } = await import("../src/social-store.js");
 const { createPublisher, LEASE_MS } = await import("../src/social-publisher.js");

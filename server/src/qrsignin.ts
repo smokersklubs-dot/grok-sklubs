@@ -13,7 +13,7 @@ import { deviceFamily, familyText } from "./newdevice.js";
 /**
  * « Connecter mon téléphone » — the phone signs in by scanning a QR code shown by a browser that is already signed in.
  *
- * The QR code holds a deep link for the Sklubot app: sklubot://sign-in?server=<this server's address>&code=<code>. Never
+ * The QR code holds a deep link for the Ollobu app: sklubot://sign-in?server=<this server's address>&code=<code>. Never
  * the password, never a session: the code is random (24 bytes), works ONCE, for 2 minutes, and only its SHA-256 is kept.
  * Making a new code cancels the account's previous unused one. At most 5 codes per account per 10 minutes, and the
  * public exchange (POST /auth/qr-sign-in) is limited per address like the password sign-in. The app asks « Se connecter à
@@ -88,7 +88,7 @@ export function registerQrSignInPublic(api: Hono<any>, deps: QrDeps) {
     const family = deviceFamily(c.req.header("user-agent"));
     const got = redeemQrCode(b.code, family);
     const user = got ? users.byId(got.userId) : null;
-    if (!got || !user) return c.json({ error: tr(locale, "This QR code has expired or was already used. Show a new one in Sklubot (Settings → Security).") }, 410);
+    if (!got || !user) return c.json({ error: tr(locale, "This QR code has expired or was already used. Show a new one in Ollobu (Settings → Security).") }, 410);
     opening = got.id;
     try { openSession(c, user.id, "QR code"); } finally { opening = null; }
     audit(user.id, "account", `A phone signed in with a QR code (${familyText("en", family)})`);

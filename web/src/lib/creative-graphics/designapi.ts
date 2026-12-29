@@ -1,5 +1,6 @@
 import { api as nativeApi, ApiError } from "../../api";
 import type { GraphicDoc } from "./document";
+import { newUuid } from "../uuid";
 
 // The editor, history and brand kit must stay on the account that opened the studio.
 export interface VersionInfo { version: number; at: number; by: string; layers: number; pages: number }
@@ -29,7 +30,7 @@ export function createDesignApi(account: string | undefined) {
     try { const s = await api<AiStatus>("GET", "/design/image/status"); return s && typeof s.configured === "boolean" && s.cost && typeof s.cost.usd === "number" ? s : null; } catch { return null; }
   }
   async function aiGenerate(f: { prompt: string; botId: string; acceptUsd: number }): Promise<string> {
-    const r = await api<{ src?: string }>("POST", "/design/image", { prompt: f.prompt, botId: f.botId, confirm: true, acceptUsd: f.acceptUsd, nonce: crypto.randomUUID() });
+    const r = await api<{ src?: string }>("POST", "/design/image", { prompt: f.prompt, botId: f.botId, confirm: true, acceptUsd: f.acceptUsd, nonce: newUuid() });
     if (typeof r?.src !== "string" || !/^data:image\/(png|jpeg|webp);base64,/.test(r.src)) throw new Error("Unexpected reply");
     return r.src;
   }

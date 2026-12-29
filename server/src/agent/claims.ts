@@ -9,7 +9,7 @@
  *
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/claims.js and ds-bot/src/host/links.js (fileLinks, fileTarget), Copyright 2026 Fei2411 and the DS Bot
- * contributors, Apache License 2.0; modified for Sklubot: TypeScript, French phrases added (and the Chinese ones kept),
+ * contributors, Apache License 2.0; modified for Ollobu: TypeScript, French phrases added (and the Chinese ones kept),
  * existence checked on the bot's own computer through an injected function, home folder /root.
  */
 import { posix } from "node:path";

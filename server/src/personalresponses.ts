@@ -4,6 +4,7 @@ import { bots } from "./store.js";
 import { personalGrant, personalActive, personalModels, resource } from "./personalplan.js";
 import { noteAccountSubscription } from "./usage.js";
 import { MAX_VISION_INPUT, readVisionRequest, visionPayload } from "./visionpayload.js";
+import { refusalText } from "./apierrors.js";
 
 let preparing = 0;
 
@@ -20,13 +21,13 @@ function desktopInput(item: any): boolean {
 }
 
 /** Only registered on a bot's private Unix socket. The grant stays in the owner's
- * Sklubot process. The desktop presents the same revocable, per-turn proof as MCP. */
+ * Ollobu process. The desktop presents the same revocable, per-turn proof as MCP. */
 export async function personalResponses(c: Context) {
   const id = c.req.param("botId");
   const proof = c.req.header("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!id || !proof || !engineTokenValid(id, proof)) return c.json({ error: "Unauthorized" }, 401);
+  if (!id || !proof || !engineTokenValid(id, proof)) return c.json({ error: refusalText(c, "Unauthorized") }, 401);
   const bot = bots.byId(id);
-  if (!bot || !bot.model.startsWith("codex:") || !personalActive(bot.userId)) return c.json({ error: "Not found" }, 404);
+  if (!bot || !bot.model.startsWith("codex:") || !personalActive(bot.userId)) return c.json({ error: refusalText(c, "Not found") }, 404);
   const models = personalModels(bot.userId);
   const choice = bot.model.slice(6);
   const model = choice === "default" ? models[0] : choice;
@@ -59,7 +60,7 @@ export async function personalResponses(c: Context) {
   try {
     const upstream = await fetch(resource + "/responses", { method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: "Bearer " + grant.access, accept: "text/event-stream",
-        originator: "Sklubot", "user-agent": "Sklubot/0.1.0" },
+        originator: "Ollobu", "user-agent": "Sklubot/0.1.0" },
       body: payload, signal: c.req.raw.signal });
     if (!upstream.ok) {
       await upstream.body?.cancel();

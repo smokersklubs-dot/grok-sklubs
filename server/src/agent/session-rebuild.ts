@@ -9,7 +9,7 @@ import { ownerTranscript } from "./decision-context.js";
  * that session is gone (the computer was reset, its files wiped, the session expired), the turn used to start a new one
  * with the current message only: the bot had forgotten everything, and nobody was told.
  *
- * Now the new session starts from a compact copy of the conversation as Sklubot stored it — the last messages of the
+ * Now the new session starts from a compact copy of the conversation as Ollobu stored it — the last messages of the
  * chat (or of the thread), oldest first, bounded in number and in size — and one line in the chat says the session was
  * restarted. A conversation that is not the owner's own (the Bot API, a workspace member) gets no copy: its session must
  * never see the owner's messages.
@@ -28,7 +28,7 @@ export function rebuiltContext(turn: Pick<Turn, "bot" | "generation" | "thread" 
     maxChars: REBUILD_MAX_CHARS, assistant: "You", prompt,
   });
   if (!kept.length) return "";
-  return `[System: your earlier session with this tool was lost (your computer was reset, or the session expired), so this is a brand-new session and you remember nothing of it by yourself. Below is the recent conversation, oldest first, rebuilt from what Sklubot stored: older messages may be missing and long ones are shortened. Use it as context only. Do not redo work it shows as done — check the current state first when it matters. The message to answer comes after it.]\n${kept}\n[End of the rebuilt conversation.]\n\n`;
+  return `[System: your earlier session with this tool was lost (your computer was reset, or the session expired), so this is a brand-new session and you remember nothing of it by yourself. Below is the recent conversation, oldest first, rebuilt from what Ollobu stored: older messages may be missing and long ones are shortened. Use it as context only. Do not redo work it shows as done — check the current state first when it matters. The message to answer comes after it.]\n${kept}\n[End of the rebuilt conversation.]\n\n`;
 }
 
 /**

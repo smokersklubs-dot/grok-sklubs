@@ -72,8 +72,8 @@ const say = async (id: string, text: string) => { const n = seen.length; await c
 
 let bot: Bot; let userA = ""; let userB = "";
 test("setup", async () => {
-  userA = (await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-1", locale: "fr" })).json.user.id;
-  userB = (await call("POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" }, "b")).json.user.id;
+  userA = (await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-123", locale: "fr" })).json.user.id;
+  userB = (await call("POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" }, "b")).json.user.id;
   bot = (await call("POST", "/bots", { name: "Léa" })).json.bot;
   assert.ok(bot?.id && userA && userB);
 });

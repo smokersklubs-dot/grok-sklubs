@@ -17,6 +17,7 @@
 import { config } from "./config.js";
 import { suspended } from "./hosted.js";
 import { socialHttp } from "./social-http.js";
+import { socialRemoteNetworkAllowed } from "./social-local-policy.js";
 import { NETWORKS, rateOf } from "./social-registry.js";
 import { blocking } from "./social-text.js";
 import type { SocialStore } from "./social-store.js";
@@ -40,9 +41,29 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const owner = d.owner_id, target = `${d.post_id}/${d.account_id}`;
     const fail = (error: string, status: "failed" | "needs_check" | "draft" = "failed") => { pub.set(d, { status, lease_until: null, next_try_at: null, last_error: error }); pub.audit(owner, "publisher", `publish.${status}`, target, error); return status; };
 
-    // Nothing leaves a suspended account; the post waits as a draft rather than going out weeks later.
-    if (suspended(owner)) return fail("Not sent: the account was suspended at that time. Approve it again.", "draft");
-    if (!pub.approval(p, d)) return fail("No owner approval for this exact content, account and time: approve it again.", "draft");
+    // Read policy and permission immediately before each provider effect, including after an asynchronous lookup/refresh.
+    const unavailable = () => {
+      const row = store.accounts.row(owner, d.account_id);
+      if (!row || row.status !== "connected") return "The social account is disconnected or needs reauthorization.";
+      if (!socialRemoteNetworkAllowed(row.network)) return "This social network is not enabled. Approve it again after enabling it.";
+      if (suspended(owner)) return "Not sent: the account was suspended. Approve it again.";
+      const current = pub.delivery(d.post_id, d.account_id);
+      const project = pub.post(owner, d.post_id);
+      if (!current || current.status !== "publishing" || current.lease_until !== d.lease_until ||
+          !project || !pub.approval(project, current) || pub.hash(project, current) !== d.content_hash)
+        return "No owner approval for this exact content, account and time: approve it again.";
+      return null;
+    };
+    const stop = (reason: string) => pub.block(d, reason, !!d.reconcile);
+    const before = unavailable();
+    if (before) return stop(before);
+    // Modules can make multiple requests (upload, publish, first comment). Revalidate before each one.
+    // Revocation after any prior request is ambiguous, not permission to retry the partial operation.
+    const checkedHttp: Http = async request => {
+      const blocked = unavailable();
+      if (blocked) throw new AmbiguousError(blocked);
+      return http(request);
+    };
     let acct;
     try { acct = store.accounts.ctx(owner, d.account_id); } catch (e) { return fail(msg(e)); }
     const mod = NETWORKS[acct.network as NetworkId];
@@ -57,16 +78,19 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
       if (!mod.find) return fail("The network may have this post but cannot be asked: check on the network, then mark it published or send it again.", "needs_check");
       const a = pub.attemptStart(d, clock());
       try {
-        const found = await mod.find(http, acct, payload, since);
+        const found = await mod.find(checkedHttp, acct, payload, since);
         if (found) {
           pub.attemptEnd(a, "reconciled", { externalId: found.externalId });
           pub.set(d, { status: "published", external_id: found.externalId, external_url: found.url ?? null, remote_status: found.status, published_at: clock(), lease_until: null, reconcile: 0, last_error: null });
           pub.audit(owner, "publisher", "publish.reconciled", target, found.externalId);
           return "reconciled";
         }
-        pub.attemptEnd(a, "deferred", { error: "not found on the network: sending again" });
+        pub.attemptEnd(a, "deferred", { error: "not found on the network" });
+        const blocked = unavailable();
+        if (blocked) return stop(blocked);
       } catch (e) {
         pub.attemptEnd(a, "error", { error: `reconcile: ${msg(e)}` });
+        const blocked = unavailable(); if (blocked) return stop(blocked);
         const tries = d.attempts + 1;
         if (tries >= MAX_TRIES) return fail(`Could not ask the network whether the post exists (${msg(e)}).`, "needs_check");
         pub.set(d, { status: "scheduled", attempts: tries, next_try_at: later(tries), lease_until: null, last_error: `reconcile: ${msg(e)}` });
@@ -86,20 +110,23 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const row = store.accounts.row(owner, acct.id)!;
     if (mod.refresh && row.expires_at && row.expires_at < clock() + 5 * 60_000) {
       try {
-        const r = await mod.refresh(http, acct);
+        const r = await mod.refresh(checkedHttp, acct);
+        const blocked = unavailable(); if (blocked) return stop(blocked);
         store.accounts.setCreds(owner, acct.id, { ...acct.creds, ...r.creds }, r.expiresAt);
         acct = store.accounts.ctx(owner, acct.id);
       } catch (e) {
+        const blocked = unavailable(); if (blocked) return stop(blocked);
         store.accounts.mark(owner, acct.id, "needs_reauth", msg(e));
         return fail(`The account must be connected again (${msg(e)}).`);
       }
     }
 
     // 7. Send.
+    const blocked = unavailable(); if (blocked) return stop(blocked);
     const a = pub.attemptStart(d, clock());
     const tries = d.attempts + 1;
     try {
-      const res = await mod.publish(http, acct, payload, d.idem_key);
+      const res = await mod.publish(checkedHttp, acct, payload, d.idem_key);
       pub.attemptEnd(a, "ok", { externalId: res.externalId });
       pub.set(d, { status: "published", attempts: tries, external_id: res.externalId, external_url: res.url ?? null, remote_status: res.status, published_at: clock(), verified_at: res.status === "published" ? clock() : null, lease_until: null, reconcile: 0, last_error: null });
       pub.audit(owner, "publisher", "publish.ok", target, `${mod.id} ${res.externalId}`);
@@ -107,6 +134,7 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     } catch (e) {
       if (e instanceof ProviderError) {
         pub.attemptEnd(a, "error", { http: e.status, error: msg(e) });
+        const blocked = unavailable(); if (blocked) return stop(blocked);
         if (e.code === "auth") store.accounts.mark(owner, acct.id, "needs_reauth", msg(e));
         if (e.retryable && tries < MAX_TRIES) {
           pub.set(d, { status: "scheduled", attempts: tries, next_try_at: later(tries), lease_until: null, last_error: msg(e) });
@@ -118,6 +146,7 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
       }
       // Ambiguous (or an unexpected error after the request may have left): never resent blindly.
       pub.attemptEnd(a, "ambiguous", { error: msg(e) });
+      const blocked = unavailable(); if (blocked) { pub.set(d, { attempts: tries, reconcile: 1 }); return pub.block(d, blocked, true); }
       if (tries >= MAX_TRIES) { pub.set(d, { attempts: tries, reconcile: 1 }); return fail(`No clear answer from the network after ${tries} tries (${msg(e)}).`, "needs_check"); }
       pub.set(d, { status: "scheduled", attempts: tries, reconcile: 1, next_try_at: clock() + 60_000, lease_until: null, last_error: `${e instanceof AmbiguousError ? "ambiguous" : "error"}: ${msg(e)}` });
       pub.audit(owner, "publisher", "publish.ambiguous", target, msg(e));
@@ -141,6 +170,8 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
   async function verify(): Promise<void> {
     for (const d of pub.toVerify(clock())) {
       try {
+        const row = store.accounts.row(d.owner_id, d.account_id);
+        if (!row || row.status !== "connected" || !socialRemoteNetworkAllowed(row.network) || suspended(d.owner_id)) continue;
         const acct = store.accounts.ctx(d.owner_id, d.account_id);
         const mod = NETWORKS[acct.network];
         if (!mod?.status || !d.external_id) { pub.set(d, { remote_status: "unknown", verified_at: clock() }); continue; }
@@ -156,6 +187,8 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const out: Record<string, Record<string, number> | "unavailable" | { error: string }> = {};
     for (const d of view?.deliveries ?? []) {
       if (d.status !== "published" || !d.externalId) continue;
+      const row = store.accounts.row(ownerId, d.accountId);
+      if (!row || row.status !== "connected" || !socialRemoteNetworkAllowed(row.network) || suspended(ownerId)) { out[d.accountId] = "unavailable"; continue; }
       const acct = store.accounts.ctx(ownerId, d.accountId);
       const mod = NETWORKS[acct.network];
       if (!mod?.metrics || !mod.caps.metrics) { out[d.accountId] = "unavailable"; continue; }
@@ -171,6 +204,9 @@ export function createPublisher(store: SocialStore, http: Http = socialHttp, clo
     const view = store.posts.view(ownerId, postId);
     const d = view?.deliveries.find((x) => x.accountId === accountId);
     if (!d?.externalId || d.status !== "published") throw new ProviderError("Nothing published to delete.", 409, false);
+    const account = store.accounts.row(ownerId, accountId);
+    if (!account || account.status !== "connected" || !socialRemoteNetworkAllowed(account.network) || suspended(ownerId))
+      throw new ProviderError("This social network is not enabled or connected.", 403, false, "config");
     const acct = store.accounts.ctx(ownerId, accountId);
     const mod = NETWORKS[acct.network];
     if (!mod?.remove || !mod.caps.delete) throw new ProviderError("This network's API does not allow deleting a post.", 400, false, "unsupported");

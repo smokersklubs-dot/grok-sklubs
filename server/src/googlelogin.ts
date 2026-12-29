@@ -1,5 +1,5 @@
 /**
- * "Continuer avec Google": signing in to Sklubot with a Google account (OpenID Connect, authorization code flow).
+ * "Continuer avec Google": signing in to Ollobu with a Google account (OpenID Connect, authorization code flow).
  *
  * Sources (Google's official documentation):
  *  - OpenID Connect: https://developers.google.com/identity/openid-connect/openid-connect
@@ -31,7 +31,7 @@
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify as verifySignature, type KeyObject } from "node:crypto"; import { localize, pickLocale } from "./lang/index.js"; import { tr } from "./i18n.js";
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, unseal } from "./auth.js";
+import { hashPasswordAsync, originAllowed, passwordProblem, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, unseal } from "./auth.js";
 import { invalidateAudience } from "./bus.js";
 import { config } from "./config.js";
 import { db, q } from "./db.js";
@@ -45,6 +45,7 @@ import { mailConfigured, mailedTo, sendNoticeMail, sendPasswordLink } from "./ac
 import { accountOpened, claimAddress, publicSignupChecks } from "./publicsignup.js";
 import { accountCreated, HostedError, hm, hostedMode, planInviteOpens, signupChoice, type SignupChoice } from "./hosted.js";
 import { textDir } from "./clientshared/locales.js";
+import { refusalText } from "./apierrors.js";
 
 // ── Storage (additive) ──────────────────────────────────────────────────────
 db.exec(`
@@ -69,7 +70,7 @@ export const NO_PASSWORD_PREFIX = "google$";
 export const hasPassword = (u: UserRecord) => u.passHash.startsWith("scrypt$");
 export const callbackUrl = () => `${config.publicUrl}/api/auth/google/callback`;
 
-/** The server's owner: the earliest account (Sklubot has no separate admin role). */
+/** The server's owner: the earliest account (Ollobu has no separate admin role). */
 export function ownerId(): string | null {
   return q.get<{ id: string }>("SELECT id FROM users ORDER BY created_at ASC, rowid ASC LIMIT 1")?.id ?? null;
 }
@@ -103,19 +104,21 @@ const FR: Record<string, string> = {
   "This address is not allowed to create an account on this server.": "Cette adresse n'a pas le droit de créer un compte sur ce serveur.",
   "The setup code is missing or wrong. It was shown at the end of the installation, and is in the server's .env file (SKLUBOT_SETUP_CODE).": "Le code d'installation manque ou est faux. Il a été affiché à la fin de l'installation et se trouve dans le fichier .env du serveur (SKLUBOT_SETUP_CODE).",
   "The very first account of this server must be created on the website, with the setup code.": "Le tout premier compte de ce serveur doit être créé sur le site, avec le code d'installation.",
-  "This Google account is already linked to another Sklubot account.": "Ce compte Google est déjà lié à un autre compte Sklubot.",
-  "Your Sklubot account with this address is linked to another Google account.": "Ton compte Sklubot avec cette adresse est lié à un autre compte Google.",
+  "This Google account is already linked to another Ollobu account.": "Ce compte Google est déjà lié à un autre compte Ollobu.",
+  "Your Ollobu account with this address is linked to another Google account.": "Ton compte Ollobu avec cette adresse est lié à un autre compte Google.",
   "The team is full on this server: no new account can be created.": "L'équipe est complète sur ce serveur : aucun nouveau compte ne peut être créé.",
   "Too many attempts. Wait a few minutes and try again.": "Trop d'essais. Attends quelques minutes puis réessaie.",
   "Google sign-in did not finish": "La connexion avec Google n'a pas abouti",
-  "Back to Sklubot": "Retour à Sklubot",
+  "Back to Ollobu": "Retour à Ollobu",
   "Only the owner of this server can change this.": "Seule la personne qui gère ce serveur peut changer ça.",
   "Enter the client ID from Google Cloud Console (it ends in .apps.googleusercontent.com).": "Colle l'ID client de Google Cloud Console (il se termine par .apps.googleusercontent.com).",
   "Enter the client secret from Google Cloud Console.": "Colle le code secret du client de Google Cloud Console.",
   "These keys are set in the server's environment (GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET): change them there.": "Ces clés sont réglées dans l'environnement du serveur (GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET) : change-les là-bas.",
   "Choose a password first: without it, you could no longer sign in.": "Choisis d'abord un mot de passe : sans lui, tu ne pourrais plus te connecter.",
   "Your account already has a password. Change it with your current password.": "Ton compte a déjà un mot de passe. Change-le avec ton mot de passe actuel.",
-  "Choose a password of at least 8 characters.": "Choisis un mot de passe d'au moins 8 caractères.",
+  "Choose a password of at least 12 characters.": "Choisis un mot de passe d'au moins 12 caractères.",
+  "That password is too common. Choose a less predictable one.": "Ce mot de passe est trop courant. Choisis-en un moins prévisible.",
+  "Your password must not contain your email address or the product name.": "Ton mot de passe ne doit contenir ni ton adresse e-mail ni le nom du produit.",
   "This code is wrong, used or expired. Sign in again.": "Ce code est faux, déjà utilisé ou expiré. Reconnecte-toi.",
   "The app did not send a valid code_challenge (S256).": "L'application n'a pas envoyé de code_challenge valide (S256).",
 };
@@ -245,7 +248,7 @@ function escHtml(s: string) { return s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp
 
 function errorPage(c: Context, locale: Locale, message: string, status: 400 | 403 | 404 | 409 | 502, back = "/") {
   const title = m(locale, "Google sign-in did not finish");
-  return c.html(`<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:440px;text-align:center;line-height:1.5}h1{font-size:1.15rem}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151b;color:#ececf1}a{color:#a5b4fc}}</style></head><body><main><h1>${escHtml(title)}</h1><p>${escHtml(m(locale, message))}</p><p><a href="${escHtml(back)}">${escHtml(m(locale, "Back to Sklubot"))}</a></p></main></body></html>`,
+  return c.html(`<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:440px;text-align:center;line-height:1.5}h1{font-size:1.15rem}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151b;color:#ececf1}a{color:#a5b4fc}}</style></head><body><main><h1>${escHtml(title)}</h1><p>${escHtml(m(locale, message))}</p><p><a href="${escHtml(back)}">${escHtml(m(locale, "Back to Ollobu"))}</a></p></main></body></html>`,
     status, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
 }
 
@@ -286,7 +289,7 @@ async function exchange(code: string, flow: Flow): Promise<GoogleClaims> {
   return verifyIdToken(res.json.id_token, cred.clientId, flow.nonce);
 }
 
-/** Finds (or, when sign-ups allow it, creates) the Sklubot account for these Google claims. */
+/** Finds (or, when sign-ups allow it, creates) the Ollobu account for these Google claims. */
 function resolveAccount(c: Context, deps: GoogleDeps, flow: Flow, claims: GoogleClaims): { user: UserRecord; created: boolean } {
   const bySub = userOfSub(claims.sub);
   if (bySub) { const u = users.byId(bySub); if (u) return { user: u, created: false }; }
@@ -295,7 +298,7 @@ function resolveAccount(c: Context, deps: GoogleDeps, flow: Flow, claims: Google
     // Google says the address is verified (checked above): an account still waiting for its link starts from that proof.
     const claimed = claimAddress(existing.id, "Google");
     const linked = identityOf(existing.id);
-    if (linked && linked.sub !== claims.sub) throw new GoogleError(409, "Your Sklubot account with this address is linked to another Google account.");
+    if (linked && linked.sub !== claims.sub) throw new GoogleError(409, "Your Ollobu account with this address is linked to another Google account.");
     linkIdentity(existing.id, claims);
     // The first link of a confirmed account, made by its address alone: other devices sign in again, and it is said by e-mail.
     if (!linked && !claimed) {
@@ -344,7 +347,7 @@ export function registerGooglePublic(api: Hono<any>, deps: GoogleDeps) {
 
   // Web: POST (so the setup code never sits in an address). Body: { invite?, setupCode?, locale? }.
   api.post("/auth/google/start", async (c) => {
-    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403);
+    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: refusalText(c, "Cross-site request refused.") }, 403);
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const locale = pickLoc(b.locale, c.req.header("accept-language"));
     try {
@@ -404,7 +407,7 @@ export function registerGooglePublic(api: Hono<any>, deps: GoogleDeps) {
         if (!user) throw new GoogleError(400, "This Google sign-in has expired or was started in another browser. Try again.");
         locale = user.locale;
         const other = userOfSub(claims.sub);
-        if (other && other !== user.id) throw new GoogleError(409, "This Google account is already linked to another Sklubot account.");
+        if (other && other !== user.id) throw new GoogleError(409, "This Google account is already linked to another Ollobu account.");
         linkIdentity(user.id, claims);
         audit(user.id, "account", `Google account linked (${claims.email})`);
         return c.redirect("/?google=linked", 302);
@@ -446,7 +449,7 @@ export function registerGooglePublic(api: Hono<any>, deps: GoogleDeps) {
   api.post("/auth/google/pending", async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const locale = pickLoc(b.locale, c.req.header("accept-language"));
-    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403);
+    if (!originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: refusalText(c, "Cross-site request refused.") }, 403);
     deps.throttle(`ip:${deps.clientIp(c)}`, 30);
     const found = pendingOf(b.token);
     if (!found) return c.json({ error: m(locale, "This Google sign-in has expired or was started in another browser. Try again.") }, 400);
@@ -575,7 +578,7 @@ export function registerGooglePrivate(api: Hono<any>, deps: GoogleDeps) {
     }
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const next = String(b.next ?? "");
-    if (next.length < 8) throw new GoogleError(400, "Choose a password of at least 8 characters.");
+    const pwProblem = passwordProblem(next, user.email); if (pwProblem) throw new GoogleError(400, pwProblem);
     q.run("UPDATE users SET pass_hash = ? WHERE id = ?", await hashPasswordAsync(next), user.id); // load fix 5: off the main thread
     // Like a password change: every other device is signed out, this one stays in.
     q.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", user.id, sha256(getCookie(c, SESSION_COOKIE) ?? ""));

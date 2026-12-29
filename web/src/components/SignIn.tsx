@@ -36,7 +36,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export function AuthBrand() {
   return (
     <div className="signin-brand">
-      <img className="signin-logo" src="/icon.svg" width={48} height={48} alt="" />
+      <img className="signin-logo" src="/icon.svg?v=ollobu" width={48} height={48} alt="" />
       <span className="signin-wordmark">Ollobu</span>
     </div>
   );
@@ -142,7 +142,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
     e.preventDefault();
     if (busy) return;
     if (!EMAIL_RE.test(email.trim())) { setError(a("errEmail")); return; }
-    if (password.length < 8) { setError(t("signin.errShort")); return; }
+    if (password.length < 12) { setError(t("signin.errShort")); return; }
     if (setupCodeRequired && !setupCode.trim()) { setError(t("signin.errSetupCode")); return; }
     if (hostedSignup && !hostedForm.acceptTerms) { setTermsMissing(true); setError(a("termsNeeded")); termsRef.current?.querySelector("input")?.focus(); return; }
     if (needsTurnstile && !turnstileToken) { setError(t("signin.errTurnstile")); return; }

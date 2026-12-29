@@ -47,4 +47,10 @@ export interface AppEntry {
 /** An app that is not connected yet: what it is and what it takes (« à configurer »). */
 export interface AppCatalogEntry { id: string; kind: "native" | "catalog" | "channel" | "telephony"; name: string; category: string; description: string; capability: Capability }
 
-export interface AppsView { apps: AppEntry[]; catalog: AppCatalogEntry[] }
+/** The complete public catalogue, including the owner's already-configured entries. No credentials. */
+export interface MarketplaceEntry extends AppCatalogEntry {
+  kind: "native" | "catalog";
+  method: "native" | "oauth" | "manual_oauth" | "token" | "none" | "instance";
+  connectionIds: string[];
+}
+export interface AppsView { apps: AppEntry[]; catalog: AppCatalogEntry[]; marketplace?: MarketplaceEntry[] }

@@ -115,14 +115,14 @@ setEngineHost({
 test("B-9: the first bot's name comes from the sign-up form, else the server's setting; the role is translated", async () => {
   const me = await call("GET", "/me", undefined, { "accept-language": "fr-FR" });
   assert.deepEqual(me.json.firstBot, { name: "Atlas", label: "Bras droit" });
-  await call("POST", "/auth/signup", { email: "setting@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "setting@example.com", password: "password-123", locale: "fr" });
   let list = (await call("GET", "/bots")).json.bots as Bot[];
   const main = list.find((b) => b.primary)!;
   assert.equal(main.name, "Atlas");
   assert.equal(main.label, "Bras droit");
   await call("POST", "/auth/logout");
   cookie = "";
-  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-1", locale: "en", botName: "  Nova  Lee ", botLabel: "Partner" });
+  await call("POST", "/auth/signup", { email: "owner@example.com", password: "password-123", locale: "en", botName: "  Nova  Lee ", botLabel: "Partner" });
   list = (await call("GET", "/bots")).json.bots as Bot[];
   const mine = list.find((b) => b.primary)!;
   assert.equal(mine.name, "Nova Lee");
@@ -149,7 +149,7 @@ test("U-004: MAX_BOTS counts agent bots across every account; past it, a clear 4
     assert.equal((await call("POST", "/rooms", { name: "Room", botIds: [main.id, ok.json.bot.id] })).status, 200);
     // A new account would need a bot too: refused before anything is created.
     const saved = cookie; cookie = "";
-    const signup = await call("POST", "/auth/signup", { email: "late@example.com", password: "password-1" });
+    const signup = await call("POST", "/auth/signup", { email: "late@example.com", password: "password-123" });
     assert.equal(signup.status, 409);
     assert.equal(users.byEmail("late@example.com"), null);
     cookie = saved;

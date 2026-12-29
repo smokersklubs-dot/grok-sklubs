@@ -3,7 +3,7 @@ name: Guided video tour of a site
 description: Turn the pages of a site or an app into a short walkthrough video - capture each screen in the bot's browser, order them as a story, one slide per screen with gentle zooms, transitions and short titles, render an MP4 (wide or vertical) on the bot's computer, and check frames, timing and readability before delivering.
 ---
 
-> Adapted from google-labs-code/stitch-skills "remotion" with its composition checklist (© 2026 Google LLC, Apache License 2.0). Modified for Sklubot (2026-11-22): screens come from the bot's browser instead of the original design tool, rendering uses Sklubot's video studio, ffmpeg or the pinned animation workflow already offered by Sklubot, the React component templates removed, translated into French.
+> Adapted from google-labs-code/stitch-skills "remotion" with its composition checklist (© 2026 Google LLC, Apache License 2.0). Modified for Ollobu (2026-11-22): screens come from the bot's browser instead of the original design tool, rendering uses Ollobu's video studio, ffmpeg or the pinned animation workflow already offered by Ollobu, the React component templates removed, translated into French.
 
 # Guided video tour of a site
 
@@ -28,7 +28,7 @@ One slide per screen, 3 to 6 seconds each, 30 to 75 seconds in all:
 ## 3. Render
 
 Choose the simplest way that gives the result:
-- **Sklubot's video studio** (video_studio_create, then video_studio_render): images as shots, titles, optional music and voice.
+- **Ollobu's video studio** (video_studio_create, then video_studio_render): images as shots, titles, optional music and voice.
 - **ffmpeg on your computer** (shell_run): each image with a slow zoom (`zoompan`), crossfades (`xfade`), titles (`drawtext`), H.264 + AAC in MP4.
 - **The pinned animation workflow** (video_workflow "remotion") when the owner wants richer motion design.
 

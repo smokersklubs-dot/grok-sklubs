@@ -1,4 +1,4 @@
-/* « Équipe Sklubot (.md) » (TeamMarkdown.tsx): the review screen and the share window; the rest is GrokImport.css. */
+/* « Équipe Ollobu (.md) » (TeamMarkdown.tsx): the review screen and the share window; the rest is GrokImport.css. */
 .tmd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .tmd-h { margin: 6px 0 0; font-size: 14px; font-weight: 650; }
 .tmd-mode { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }

@@ -5,6 +5,7 @@ import { config } from "./config.js";
 import { checkFiles, FILE_EXT, pageFiles, PageFileError } from "./pagefiles.js";
 import { body } from "./routeinput.js";
 import { audit, bots, pages, type BotRecord, type PageRecord, type UserRecord } from "./store.js";
+import { refusalText, refusalVars } from "./apierrors.js";
 
 /**
  * Bot sites (v1): a bot publishes a folder of its library — `sites/<slug>/index.html` plus its text
@@ -40,7 +41,7 @@ export function registerSiteRoutes(api: Hono<any>) {
     const b = bots.owned(user(c).id, c.req.param("id") ?? "");
     return b && b.kind === "agent" ? b : null;
   };
-  const missing = (c: Context) => c.json({ error: "That bot does not exist." }, 404);
+  const missing = (c: Context) => c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
   const ownSite = (c: Context, b: BotRecord): PageRecord | null => {
     const page = pages.byToken(c.req.param("token") ?? "", config.publicUrl);
     return page && page.userId === user(c).id && page.botId === b.id && page.path.startsWith("sites/") ? page : null;
@@ -58,9 +59,9 @@ export function registerSiteRoutes(api: Hono<any>) {
     if (!b) return missing(c);
     const input = await body(c);
     const slug = String(input.slug ?? "").trim().toLowerCase();
-    if (!SLUG.test(slug)) return c.json({ error: "Give the site a short name (letters, digits, hyphens)." }, 400);
+    if (!SLUG.test(slug)) return c.json({ error: refusalText(c, "Give the site a short name (letters, digits, hyphens).") }, 400);
     const html = readLibraryText(b.id, `sites/${slug}/index.html`);
-    if (html === null) return c.json({ error: `No sites/${slug}/index.html in this bot's library yet — create it with the bot first.` }, 400);
+    if (html === null) return c.json({ error: refusalVars(c, "No sites/{slug}/index.html in this bot's library yet — create it with the bot first.", { slug }) }, 400);
     const siblings = listFiles(b.id, `sites/${slug}`)
       .filter((f) => !f.dir && f.name !== "index.html" && (f.name.split(".").pop()?.toLowerCase() ?? "") in FILE_EXT)
       .slice(0, 20)
@@ -88,9 +89,9 @@ export function registerSiteRoutes(api: Hono<any>) {
     const b = ownAgent(c);
     if (!b) return missing(c);
     const page = ownSite(c, b);
-    if (!page) return c.json({ error: "That site does not exist." }, 404);
+    if (!page) return c.json({ error: refusalText(c, "That site does not exist.") }, 404);
     const visibility = String((await body(c)).visibility ?? "");
-    if (visibility !== "link" && visibility !== "private") return c.json({ error: "visibility must be link or private." }, 400);
+    if (visibility !== "link" && visibility !== "private") return c.json({ error: refusalText(c, "visibility must be link or private.") }, 400);
     pages.setVisibility(page.token, visibility);
     return c.json({ site: view(pages.byToken(page.token, config.publicUrl)!) });
   });
@@ -99,7 +100,7 @@ export function registerSiteRoutes(api: Hono<any>) {
     const b = ownAgent(c);
     if (!b) return missing(c);
     const page = ownSite(c, b);
-    if (!page) return c.json({ error: "That site does not exist." }, 404);
+    if (!page) return c.json({ error: refusalText(c, "That site does not exist.") }, 404);
     pages.remove(user(c).id, page.token);
     audit(user(c).id, "account", `Site unpublished: ${page.title} (${b.name})`, b.id);
     return c.json({ ok: true });

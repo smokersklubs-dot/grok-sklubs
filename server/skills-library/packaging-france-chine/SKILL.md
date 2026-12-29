@@ -54,6 +54,7 @@ Lines: production (unit price × quantity), freight, customs duties, other fees,
 - **The customs base** and the rates depend on the product and the transport: ask the freight forwarder or the owner, do not guess.
 - Show the detail (production, freight, customs, total cost, advised price, price per piece) and redo every calculation.
 - A quote goes to the customer only with the owner's approval, on the exact content.
+- **The client quote** is generated with the `client_quote_pdf` tool: selling prices HT only, never the factory price, internal costs, freight, duty or margin. Check the arithmetic first with `quote_check`, then give `client_quote_pdf` only the final selling price. VAT is never guessed: without a rate from the owner, the quote says VAT is on top, rate to confirm.
 
 ## France / China time
 

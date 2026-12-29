@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createHash} from 'node:crypto';
+import {Hono} from 'hono';
+import {FLAT_BLOCK_BYTES,parseFlatProof,verifiedFlatRangeFetcher} from '../src/companions-r2-flat-proof.js';
+import {createCompanionAnimHandler} from '../src/companions-r2.js';
+const sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
+const scope={account:'a'.repeat(32),bucket:'sklubot-assets',token:'fake-read-only'};
+const webp=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(4),Buffer.from('WEBP'),Buffer.from('fixture')]);
+function zip(){const name=Buffer.from('96/boule-violet-idle.webp');const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50);h.writeUInt16LE(name.length,26);h.writeUInt32LE(webp.length,18);h.writeUInt32LE(webp.length,22);const prefix=Buffer.alloc(FLAT_BLOCK_BYTES-10,42);const off=prefix.length;const local=Buffer.concat([h,name,webp]);const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt32LE(webp.length,20);c.writeUInt32LE(webp.length,24);c.writeUInt16LE(name.length,28);c.writeUInt32LE(off,42);const central=Buffer.concat([c,name]);const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);end.writeUInt32LE(central.length,12);end.writeUInt32LE(off+local.length,16);return Buffer.concat([prefix,local,central,end]);}
+const bytes=zip();const name='1-fin03-original-fixture.zip';const key='originals/fin03/sha256/'+sha(bytes)+'/'+name;const flat='originals/fin03/'+name;const sizes={[key]:bytes.length};const receipt={schemaVersion:1,account:scope.account,bucket:scope.bucket,chunkBytes:FLAT_BLOCK_BYTES,archives:[{canonicalKey:key,flatKey:flat,sha256:sha(bytes),bytes:bytes.length,blocks:[sha(bytes.subarray(0,FLAT_BLOCK_BYTES)),sha(bytes.subarray(FLAT_BLOCK_BYTES))]}]};
+const proofs=parseFlatProof(receipt,scope,sizes);
+function mock(kind:'ok'|'tampered'|'whole'|'bad-range'='ok') {const calls:string[]=[];const fetcher=async(url:RequestInfo|URL,init?:RequestInit)=>{assert.ok(String(url).endsWith('/objects/'+flat));const range=new Headers(init?.headers).get('range')!;calls.push(range);const m=/bytes=(\d+)-(\d+)/.exec(range)!;const a=Number(m[1]),b=Number(m[2]);if(kind==='whole')return new Response(new Uint8Array(bytes),{status:200});const slice=Buffer.from(bytes.subarray(a,b+1));if(kind==='tampered')slice[0]^=1;return new Response(new Uint8Array(slice),{status:206,headers:{'content-range':kind==='bad-range'?'bytes 0-1/2':`bytes ${a}-${b}/${bytes.length}`}});};return {calls,fetcher:fetcher as typeof fetch};}
+test('proof requires all exact known keys, size, hash, account and immutable block count',()=>{for(const bad of [{...receipt,account:'b'.repeat(32)},{...receipt,bucket:'other'},{...receipt,archives:[]},{...receipt,archives:[{...receipt.archives[0],bytes:1}]},{...receipt,archives:[{...receipt.archives[0],flatKey:'other.zip'}]},{...receipt,archives:[{...receipt.archives[0],blocks:[]}]}])assert.throws(()=>parseFlatProof(bad,scope,sizes));});
+test('actual companion route extracts only SHA-verified ZIP ranges across block boundaries, no repeat for cached blocks',async()=>{const m=mock();const app=new Hono();app.get('/companions/anim/:px/:file',createCompanionAnimHandler({...scope,localRoots:[],archiveKeys:{'boule-violet':key},flatProofs:proofs,fetchImpl:m.fetcher}));const r=await app.request('/companions/anim/96/boule-violet-idle.webp');assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),webp);assert.equal(m.calls.length,2);const second=await app.request('/companions/anim/96/boule-violet-idle.webp');assert.equal(second.status,200);assert.equal(m.calls.length,2);});
+test('wrong content, unexpected 200, false content-range and missing proof fail closed',async()=>{for(const kind of ['tampered','whole','bad-range'] as const){const m=mock(kind);const get=verifiedFlatRangeFetcher(scope,proofs,m.fetcher);assert.equal(await get(key,'bytes=0-10'),null);assert.equal(m.calls.length,1);}const m=mock();assert.equal(await verifiedFlatRangeFetcher(scope,new Map(),m.fetcher)(key,'bytes=0-10'),null);assert.equal(m.calls.length,0);});
+
+test('route refuses corrupted verified flat entry, never falls back to arbitrary canonical bytes',async()=>{const m=mock('tampered');const app=new Hono();app.get('/companions/anim/:px/:file',createCompanionAnimHandler({...scope,localRoots:[],archiveKeys:{'boule-violet':key},flatProofs:proofs,fetchImpl:m.fetcher}));const r=await app.request('/companions/anim/96/boule-violet-idle.webp');assert.equal(r.status,404);assert.equal(r.headers.get('cache-control'),'no-store');assert.ok(m.calls.length>0);});
+test('without proof, existing canonical reader alone is used; flat never guessed',async()=>{let called='';const app=new Hono();app.get('/companions/anim/:px/:file',createCompanionAnimHandler({...scope,localRoots:[],archiveKeys:{'boule-violet':key},fetchImpl:(async(url)=>{called=String(url);return new Response(null,{status:404});}) as typeof fetch}));assert.equal((await app.request('/companions/anim/96/boule-violet-idle.webp')).status,404);assert.ok(called.endsWith('/objects/'+key));});
+
+test('bucket-scoped S3 mode serves a verified flat archive and rejects tampering or missing block proof without REST fallback',async()=>{
+ const s3scope={...scope,token:'',s3:{accessKeyId:'b'.repeat(32),secretAccessKey:'c'.repeat(64)}};
+ for(const mode of ['ok','tampered','no-proof'] as const){
+  const calls:string[]=[];
+  const app=new Hono();app.get('/companions/anim/:px/:file',createCompanionAnimHandler({...s3scope,localRoots:[],archiveKeys:{'boule-violet':key},flatProofs:mode==='no-proof'?new Map():proofs,fetchImpl:(async(url,init)=>{
+   const path=String(url);calls.push(path);assert.ok(path.startsWith(`https://${scope.account}.r2.cloudflarestorage.com/${scope.bucket}/`));assert.equal(init?.redirect,'error');const headers=new Headers(init?.headers);assert.match(headers.get('authorization')??'',/^AWS4-HMAC-SHA256 /);
+   if(mode==='no-proof'){assert.ok(path.endsWith('/'+key));return new Response(null,{status:404});}
+   assert.ok(path.endsWith('/'+flat));const [,a,b]=/^bytes=(\d+)-(\d+)$/.exec(headers.get('range')!)!;const data=Buffer.from(bytes.subarray(+a,+b+1));if(mode==='tampered')data[0]^=1;
+   return new Response(new Uint8Array(data),{status:206,headers:{'content-range':`bytes ${a}-${b}/${bytes.length}`}});
+  }) as typeof fetch}));
+  const r=await app.request('/companions/anim/96/boule-violet-idle.webp');assert.equal(r.status,mode==='ok'?200:404);if(mode==='ok')assert.deepEqual(Buffer.from(await r.arrayBuffer()),webp);else assert.equal(r.headers.get('cache-control'),'no-store');assert.ok(calls.length>0);
+ }
+});

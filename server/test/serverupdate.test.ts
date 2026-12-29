@@ -27,8 +27,8 @@ let other = "";
 const STATUS = path.join(DATA, "update-status.json"), REQUEST = path.join(DATA, "update-request.json");
 
 test("setup: the owner (first account) and a second account", async () => {
-  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse1" });
-  other = ((await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse1" }, "")).set ?? "").split(";")[0];
+  await call("POST", "/auth/signup", { email: "o@example.com", name: "O", password: "motdepasse-test" });
+  other = ((await call("POST", "/auth/signup", { email: "b@example.com", name: "B", password: "motdepasse-test" }, "")).set ?? "").split(";")[0];
 });
 
 test("not set up: instructions, no button; another account gets 403", async () => {

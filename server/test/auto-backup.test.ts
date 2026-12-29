@@ -50,11 +50,11 @@ async function call(method: string, url: string, cookie: string, body?: unknown)
 }
 
 // The owner (first account) and a second account.
-const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: "https://sklubot.example", host: "sklubot.example" }, body: JSON.stringify({ email: "owner@example.test", password: "owner-password-1", name: "Owner", locale: "fr", acceptTerms: true }) });
+const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: "https://sklubot.example", host: "sklubot.example" }, body: JSON.stringify({ email: "owner@example.test", password: "soleil-levant-1", name: "Owner", locale: "fr", acceptTerms: true }) });
 assert.equal(signup.status, 200, await signup.clone().text());
 const owner = users.byEmail("owner@example.test")!;
 const ownerCookie = `sklubot_session=${createSession(owner.id).token}`;
-const other = users.create("bob@example.test", "Bob", hashPassword("bob-password-1"), "en");
+const other = users.create("bob@example.test", "Bob", hashPassword("montagne-haute-1"), "en");
 const otherCookie = `sklubot_session=${createSession(other.id).token}`;
 
 // Data worth restoring: a vault value (sealed), a library file, a team file, a browser profile with a cache, a socket dir.
@@ -267,7 +267,7 @@ test("restore drill: restore-from-s3 into an empty data folder; database, files 
 const IMG = process.env.SKLUBOT_TEST_APP_IMAGE || "sklubot-server";
 const docker = (...a: string[]) => spawnSync("docker", a, { encoding: "utf8", timeout: 120_000 });
 const dockerSkip = docker("info").status !== 0 ? "Docker is not available"
-  : docker("image", "inspect", IMG).status !== 0 ? `no Sklubot server image (${IMG})`
+  : docker("image", "inspect", IMG).status !== 0 ? `no Ollobu server image (${IMG})`
   : docker("run", "--rm", "--network", "none", IMG, "grep", "-q", "restore-from-s3", "/app/server/dist/backupcheck.js").status !== 0 ? `the ${IMG} image predates the automatic backup: rebuild it` : false;
 test("deploy/restore-drill.sh accepts an archive of the automatic backup (isolated copy, health, counts, sealed value)", { skip: mustRun("docker", dockerSkip), timeout: 600_000 }, () => {
   const repo = path.resolve(import.meta.dirname, "..", "..");

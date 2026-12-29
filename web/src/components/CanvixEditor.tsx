@@ -5,6 +5,7 @@ import { loadCanvix, saveCanvix, type CanvixInput, type CanvixSave } from "../li
 import { MAX_PROJECT_BYTES } from "../lib/creative-graphics/project";
 import { canvixPng, paintCanvix } from "../lib/creative-graphics/render";
 import { saveCreationVersion } from "../lib/workApi";
+import { newUuid } from "../lib/uuid";
 import {
   addTextLayer,
   createDoc,
@@ -200,7 +201,7 @@ export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved
         botId,
         confirm: true,
         acceptUsd: cost.usd,
-        nonce: crypto.randomUUID(),
+        nonce: newUuid(),
       });
       const img = await loadImageEl(r.src);
       imgRef.current = img;

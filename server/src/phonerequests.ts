@@ -10,7 +10,7 @@ import { textDir } from "./clientshared/locales.js";
 /**
  * L177 — the owner's phone as a tool: a photo from its camera, or its position, for a bot that asks.
  *
- * Every request is approved ON THE PHONE by the owner, at the moment: the Sklubot app shows « {bot} voudrait une photo :
+ * Every request is approved ON THE PHONE by the owner, at the moment: the Ollobu app shows « {bot} voudrait une photo :
  * {raison} » with « Prendre la photo » / « Refuser » (or « Partager ma position » / « Refuser »). Nothing is ever taken in
  * the background: the app only answers when the owner taps, the camera is the system camera (expo-image-picker
  * launchCameraAsync) and the position is read by the phone's browser only after the owner taps « Partager ma position »

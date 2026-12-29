@@ -65,7 +65,7 @@ async function until(probe: () => unknown, label: string, tries = 600) {
   throw new Error(`timed out waiting for ${label}`);
 }
 const idle = (botId: string) => until(() => !isRunning(botId) && !botQueue.unfinished().some((r) => r.bot_id === botId), "the bot to be idle");
-await call("POST", "/auth/signup", { email: "carryon@example.com", name: "Lou", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "carryon@example.com", name: "Lou", password: "password-123", locale: "fr" });
 async function limited(name: string, announce: "thread" | "chat", steps: string[]) {
   const bot = (await call("POST", "/bots", { name })).json.bot;
   await call("PATCH", `/bots/${bot.id}`, { model: "claude-code:sonnet" });

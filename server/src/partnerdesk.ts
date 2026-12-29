@@ -174,3 +174,25 @@ export function inbox(userId: string, markRead = true, limit = 20): (SharedItem 
   if (markRead) for (const r of rows) if (r.to_user === userId && r.read_at === null) q.run("UPDATE share_items SET read_at = ? WHERE id = ?", now(), r.id);
   return out;
 }
+
+
+/** Only exact direct items addressed to this user can produce sender-visible read receipts. */
+export function inboxReceiptItems(userId: string, rawIds: unknown): { id:string; fromName:string }[] {
+  if (!Array.isArray(rawIds) || !rawIds.length || rawIds.length > 20 || rawIds.some(id=>typeof id!=="string"||!/^shr_[a-f0-9]{20}$/.test(id)) || new Set(rawIds).size!==rawIds.length)
+    throw new WorkspaceError(400,"Choose the exact direct messages from your inbox first.");
+  return rawIds.map(id=>{
+    const r=q.get<{id:string;from_user:string}>(`SELECT s.id,s.from_user FROM share_items s WHERE s.id=? AND s.status='shared' AND s.to_user=? AND s.from_user!=?
+      AND s.workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id=?)`,id,userId,userId,userId);
+    if (!r) throw new WorkspaceError(404,"That direct message is not available.");
+    return {id:r.id,fromName:users.byId(r.from_user)?.name||"?"};
+  });
+}
+/** Recheck the approved exact IDs in a transaction; new, foreign or indirect messages stay untouched. */
+export function markInboxReceipts(userId:string,rawIds:unknown):number {
+  return q.tx(()=>{
+    const selected=inboxReceiptItems(userId,rawIds);
+    let changed=0;
+    for (const row of selected) changed+=Number(q.run("UPDATE share_items SET read_at=? WHERE id=? AND to_user=? AND read_at IS NULL",now(),row.id,userId).changes);
+    return changed;
+  });
+}

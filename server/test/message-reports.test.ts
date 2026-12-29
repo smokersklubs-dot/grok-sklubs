@@ -28,8 +28,8 @@ async function call(method: string, url: string, body?: unknown, who: "owner" | 
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "member@example.com", name: "Member", password: "password-1", locale: "en" }, "member");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "member@example.com", name: "Member", password: "password-123", locale: "en" }, "member");
 const ownerBot = bots.byId((await call("GET", "/bots")).json.bots[0].id)!;
 const memberBot = bots.byId((await call("GET", "/bots", undefined, "member")).json.bots[0].id)!;
 

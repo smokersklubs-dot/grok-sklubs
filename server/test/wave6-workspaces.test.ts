@@ -59,7 +59,7 @@ async function until<T>(probe: () => Promise<T | undefined | false | null> | T |
 }
 /** An account made directly in the store (new accounts are closed on this server), with a session cookie. */
 function person(email: string, name: string) {
-  const u = users.create(email, name, hashPassword("password123"), "en");
+  const u = users.create(email, name, hashPassword("mot-de-passe-test"), "en");
   return { id: u.id, cookie: `${SESSION_COOKIE}=${createSession(u.id).token}` };
 }
 const cards = (list: Row[], type: Card["type"]) => list.filter((r) => r.body.kind === "card" && r.body.card.type === type).map((r) => (r.body as { card: Card }).card);
@@ -73,7 +73,7 @@ let dave = { id: "", cookie: "" };
 let mallory = { id: "", cookie: "" };
 
 test("personal mode is unchanged: one account sees its own bots, nothing shared", async () => {
-  const r = await call("POST", "/auth/signup", { email: "alice@example.com", name: "Alice", password: "password123" });
+  const r = await call("POST", "/auth/signup", { email: "alice@example.com", name: "Alice", password: "mot-de-passe-test" });
   assert.equal(r.status, 200, r.text);
   aliceCookie = r.cookie;
   alice = { id: r.json.user.id, cookie: aliceCookie };
@@ -85,7 +85,7 @@ test("personal mode is unchanged: one account sees its own bots, nothing shared"
   bot = (await call("PATCH", `/bots/${bot.id}`, { model: "script:script-1", autonomy: "trusted" })).json.bot;
   assert.deepEqual((await call("GET", "/workspaces")).json.workspaces, []);
   // New accounts are closed now (one account exists).
-  assert.equal((await call("POST", "/auth/signup", { email: "x@example.com", name: "X", password: "password123" }, "")).status, 403);
+  assert.equal((await call("POST", "/auth/signup", { email: "x@example.com", name: "X", password: "mot-de-passe-test" }, "")).status, 403);
 });
 
 test("invitations: email-bound, single use, expiring; sign-up through an invitation when sign-ups are closed", async () => {
@@ -98,12 +98,12 @@ test("invitations: email-bound, single use, expiring; sign-up through an invitat
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM workspace_invites WHERE token_hash = ?", token)!.n, 0);
   assert.equal((await call("GET", `/invites/${token}`, undefined, "")).json.invite.email, "bob@example.com");
   // Someone else cannot sign up with Bob's link (sign-ups stay closed for them).
-  assert.equal((await call("POST", "/auth/signup", { email: "eve@example.com", name: "Eve", password: "password123", invite: token }, "")).status, 403);
+  assert.equal((await call("POST", "/auth/signup", { email: "eve@example.com", name: "Eve", password: "mot-de-passe-test", invite: token }, "")).status, 403);
   // An existing account with another address cannot accept it.
   mallory = person("mallory@example.com", "Mallory");
   assert.equal((await call("POST", "/invites/accept", { token }, mallory.cookie)).status, 403);
   // Bob signs up with his link: the account is created and he joins as a member.
-  const r = await call("POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "password123", invite: token }, "");
+  const r = await call("POST", "/auth/signup", { email: "bob@example.com", name: "Bob", password: "mot-de-passe-test", invite: token }, "");
   assert.equal(r.status, 200, r.text);
   bob = { id: r.json.user.id, cookie: r.cookie };
   assert.equal((await call("GET", "/workspaces", undefined, bob.cookie)).json.workspaces[0].role, "member");

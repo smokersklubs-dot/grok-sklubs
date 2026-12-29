@@ -72,6 +72,8 @@ function ensureMedia() {
   media["uploads/ville.jpg"] = picture(1280, 853, night);
   media["uploads/appli.jpg"] = "/promo/poster.jpg";
   media["uploads/interview.mp4"] = "/gallery-media/interview.mp4";
+  media["uploads/home-video.webm"] = "/promo/h/hero-loop.webm";
+  media["uploads/home-broken.webm"] = "/gallery-media/missing.webm";
   // A soft drum-like pulse stands in for the music (and a murmur for the ambient sound), so the waveforms show.
   const song = (seconds: number, beat: (t: number) => number) => {
     const rate = 8000, n = rate * seconds, wav = new Uint8Array(44 + n * 2), v = new DataView(wav.buffer);
@@ -152,7 +154,7 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
     scenes: [
       { text: say("Un été au bord de l’eau", "A summer by the water"), seconds: 3, style: "capture", media: "uploads/coucher.jpg", camera: "ken-burns", textStyle: "words", focus: { x: 0.62, y: 0.55 } },
       { text: say("Partir tôt", "Leave early"), seconds: 2.5, style: "capture", media: "uploads/falaise.jpg", transition: "fade", camera: "push-in", textStyle: "mask" },
-      { text: say("Préparé avec Sklubot", "Made with Sklubot"), seconds: 3, style: "capture", media: "uploads/appli.jpg", transition: "slide", camera: "parallax", textStyle: "lower-third" },
+      { text: say("Préparé avec Ollobu", "Made with Ollobu"), seconds: 3, style: "capture", media: "uploads/appli.jpg", transition: "slide", camera: "parallax", textStyle: "lower-third" },
       { text: say("Le soir tombe", "Night falls"), seconds: 2.5, style: "capture", media: "uploads/ville.jpg", transition: "blur", camera: "ken-burns", textStyle: "letters" },
       { text: say("À bientôt", "See you soon"), seconds: 2, style: "editorial", media: "", transition: "fade-black", textStyle: "words" },
     ],
@@ -171,7 +173,7 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
 }
 
 /** Sample projects for the Studio's home (`home=1`): two exported, one without any picture. */
-function homeProjects(en: boolean) {
+function homeProjects(en: boolean, videos = false) {
   const hour = 3_600_000, now = Date.now();
   const p = (title: string, thumb: string | undefined, seconds: number, aspect: string, ago: number, exported: boolean, i: number) =>
     ({ token: "gallery-" + i, title, botId: "gallery-bot", thumb, seconds, aspect, updatedAt: now - ago, exported });
@@ -181,6 +183,10 @@ function homeProjects(en: boolean) {
     p(en ? "City by night" : "La ville la nuit", "uploads/ville.jpg", 12, "square", 4 * 24 * hour, true, 3),
     p(en ? "App launch" : "Lancement de l’appli", "uploads/appli.jpg", 20, "wide", 6 * 24 * hour, false, 4),
     p(en ? "Untitled test" : "Essai sans titre", undefined, 8, "wide", 9 * 24 * hour, false, 5),
+    ...(videos ? [
+      { ...p("Video fixture", undefined, 8, "portrait", 0, false, 6), thumbVideo: "uploads/home-video.webm" },
+      { ...p("Broken fixture", undefined, 8, "portrait", 0, false, 7), thumbVideo: "uploads/home-broken.webm" },
+    ] : []),
   ];
 }
 
@@ -226,7 +232,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
       if (!home && url.endsWith("/api/video-studio/projects")) return json({ projects: [{ token: "gallery-page", name: "artifact-video-00000000-0000-4000-8000-000000000000" }] });
       if (url.endsWith("/api/pages") && (!init?.method || init.method === "GET")) return json({ pages: [{ token: "gallery-page", url: "https://pages.exemple.test/p/gallery-page", visibility: sharing }] });
       if (url.endsWith("/api/pages/gallery-page") && init?.method === "PATCH") { sharing = JSON.parse(String(init.body)).visibility; return json({ ok: true }); }
-      if (home && url.endsWith("/api/video-studio/projects")) return json({ projects: home === "empty" ? [] : homeProjects(o.lang === "en") });
+      if (home && url.endsWith("/api/video-studio/projects")) return json({ projects: home === "empty" ? [] : homeProjects(o.lang === "en", home === "video") });
       if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
       if (exported && url.includes("/bots/gallery-bot/studio-mp4?"))

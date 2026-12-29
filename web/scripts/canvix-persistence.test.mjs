@@ -8,7 +8,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addTextLayer, createDoc, parseDoc, serializeDoc } from "../src/lib/creative-graphics/editor.ts";
 import { parseProject, projectFileFor, projectSource, serializeProject } from "../src/lib/creative-graphics/project.ts";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
+
+// Register all tests only after the optional browser import settles. Under Node 22's
+// --test-force-exit, registering a late test after already-started tests can cancel it.
+let chromium;
+try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 const source = { kind: "library", path: "uploads/one-source.png", name: "one-source.png", bytes: 42, digest: "1".repeat(64) };
 const preview = { ...source, path: "uploads/one-canvix.png", name: "one-canvix.png", digest: "2".repeat(64) };
@@ -48,13 +55,8 @@ test("imported Canvix documents reject ambiguous ids, malformed values and overs
   assert.deepEqual(parseDoc(serializeDoc(doc)), doc);
 });
 
-let chromium;
-try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const digest = bytes => createHash("sha256").update(bytes).digest("hex");
-
 test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second save, conflict and isolation", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), "sklubot-canvix-"));
   const env = { ...process.env, DATA_DIR: dir, DB_PATH: join(dir, "test.db"), SESSION_SECRET: "canvix-isolated-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", PUBLIC_URL: "http://127.0.0.1" };
@@ -137,7 +139,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   assert.equal(first.status, 201);
   const open = async (tab = page) => {
     await tab.goto(origin + `/__canvix-page?creation=${id}`);
-    await tab.getByRole("button", { name: "Modifier dans Canvix" }).click();
+    await tab.getByRole("button", { name: "Modifier dans Studio Design" }).click();
     await tab.locator(".canvix-canvas-wrap canvas").waitFor();
   };
   const latest = async () => { const r = await call("GET", `/creations/${id}`); return r.json.creation.versions[0]; };
@@ -211,7 +213,7 @@ test("Canvix: real authenticated uploads/versioning, clean PNG, reopen, second s
   const originalProject = readFileSync(projectPath), originalSource = readFileSync(sourcePath);
   const refused = async () => {
     await page.goto(origin + `/__canvix-page?creation=${id}`);
-    await page.getByRole("button", { name: "Modifier dans Canvix" }).click();
+    await page.getByRole("button", { name: "Modifier dans Studio Design" }).click();
     await page.getByRole("alert").filter({ hasText: "Impossible de charger" }).waitFor();
     assert.equal(await page.locator(".canvix-canvas-wrap canvas").count(), 0, "never silently fall back to flattened pixels on invalid project data");
     assert.equal(await page.getByRole("button", { name: "Enregistrer dans Ollobu" }).isDisabled(), true);

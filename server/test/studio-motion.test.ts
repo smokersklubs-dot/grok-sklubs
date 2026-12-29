@@ -10,7 +10,7 @@ process.env.DB_PATH = ":memory:";
 process.env.SESSION_SECRET = "motion-tests-local-secret-00000000";
 process.env.NO_SCHEDULER = "1";
 process.env.HOSTED_MODE = "0";
-const { users, bots } = await import("../src/store.js");
+const { users, bots, rows } = await import("../src/store.js");
 const { storeBytes } = await import("../src/computer.js");
 const { storyFor, videoStudioTool } = await import("../src/videostudio.js");
 const { pageFiles, pageVersions } = await import("../src/pagefiles.js");
@@ -355,4 +355,26 @@ test("grade phase 3: the bot reads a .cube file of the library, refuses bad ones
   const off = await edit([{ op: "effect_set", target: "film", index: 0, grade: { lut: null } }]);
   assert.ok(!off.isError, String(off.content));
   assert.equal(JSON.parse(pageFiles.get(bot.id, "artifacts/" + name + ".html", "studio.json")!).effects[0].grade, undefined);
+});
+
+
+test("chat creation and edit offer the same saved private project; stale edits offer no new card", async () => {
+  const cards=()=>rows.all(bot.id,bot.generation).flatMap(r=>r.body.kind==="card" && r.body.card.type==="project_handoff" && r.body.card.project.studio==="video" ? [r.body.card.project] : []);
+  const before=cards().length;
+  const created=await videoStudioTool.run({title:"Handoff exact",aspect:"portrait",scenes:[{text:"Test",seconds:3,style:"type"}]},context);
+  assert.equal(created.isError,undefined);
+  const name=String(created.content).match(/artifact-video-[a-f0-9-]{36}/)![0],path="artifacts/"+name+".html";
+  const first=cards().at(-1)!;
+  assert.equal(cards().length,before+1);
+  assert.equal(first.ownerId,owner.id);
+  assert.deepEqual(first.version,{kind:"revision",value:pageVersions.list(bot.id,path)[0]!.id});
+  const edited=await studioEditTool.run({name,version:pageVersions.list(bot.id,path)[0]!.id,operations:[{op:"film",set:{title:"Updated same montage"}}]},context);
+  assert.equal(edited.isError,undefined);
+  const second=cards().at(-1)!;
+  assert.equal(cards().length,before+2);
+  assert.equal(second.projectId,first.projectId,"no copy or new document token");
+  assert.deepEqual(second.version,{kind:"revision",value:pageVersions.list(bot.id,path)[0]!.id});
+  const stale=await studioEditTool.run({name,version:first.version.kind==="revision"?first.version.value:0,operations:[{op:"film",set:{title:"Wrong"}}]},context);
+  assert.ok(stale.isError);
+  assert.equal(cards().length,before+2);
 });

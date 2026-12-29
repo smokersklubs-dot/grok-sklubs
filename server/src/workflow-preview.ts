@@ -4,6 +4,7 @@
  * A preview cannot approve, queue, run or publish a workflow.
  */
 import { createHash } from "node:crypto";
+import { parseJoinOperation } from "./workflow-data.js";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNodeKind } from "./workflow-draft.js";
 
 export type PreviewStep = {
@@ -55,6 +56,8 @@ export function planWorkflowDraft(draft: WorkflowDraft, ownerId: string, created
   const steps = validation.order.map(id => {
     const node = byId.get(id)!;
     const dependsOn = [...new Set(parents.get(id)!)].sort();
+    const op = node.kind === "action" ? node.config?.operation as Record<string,unknown> | undefined : undefined;
+    if (op?.kind === "join") parseJoinOperation(op, parents.get(id)!);
     const wave = dependsOn.length ? 1 + Math.max(...dependsOn.map(parent => waveOf.get(parent)!)) : 0;
     waveOf.set(id, wave);
     (waves[wave] ??= []).push(id);

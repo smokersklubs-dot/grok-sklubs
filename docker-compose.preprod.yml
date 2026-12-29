@@ -25,13 +25,21 @@ services:
       # Facultatif : autres noms d'hôte acceptés par l'API en plus de PUBLIC_URL, sans « https:// », séparés par des virgules
       # (l'ancien domaine, avant d'en changer). Vide : seulement PUBLIC_URL, comme avant.
       SKLUBOT_HOST_ALLOWLIST: "${SKLUBOT_HOST_ALLOWLIST:-}"
+      # Origine des pages publiée optionnelle, dédiée à la préproduction (jamais celle de production).
+      PAGES_ORIGIN: "${SKLUBOT_PREPROD_PAGES_ORIGIN:-}"
       # Facultatif : téléphone entrant (SMS, appels) → message au bot routé ; éteint sans le secret (.env.example).
       AGENTPHONE_WEBHOOK_SECRET: "${AGENTPHONE_WEBHOOK_SECRET:-}"
       SKLUBOT_PHONE_ROUTES: "${SKLUBOT_PHONE_ROUTES:-}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
+      # Connexion Google de préproduction : paire OAuth propre, jamais les identifiants de production.
+      # PUBLIC_URL=https://preprod.ollobu.com => https://preprod.ollobu.com/api/auth/google/callback
+      # Si une valeur manque, le moteur conserve la configuration enregistrée de cette base isolée.
+      GOOGLE_LOGIN_CLIENT_ID: "${SKLUBOT_PREPROD_GOOGLE_LOGIN_CLIENT_ID:-}"
+      GOOGLE_LOGIN_CLIENT_SECRET: "${SKLUBOT_PREPROD_GOOGLE_LOGIN_CLIENT_SECRET:-}"
       # Facultatif : lecture des animations originales du coffre privé, uniquement par le serveur.
       COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
+      COMPANIONS_R2_FLAT_PROOF_FILE: "${COMPANIONS_R2_FLAT_PROOF_FILE:-}"
       CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
       CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       TRUST_PROXY: "1"
@@ -95,7 +103,7 @@ services:
       SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
     volumes:
       - sklubot_preprod_data_v2:/data
-      # Les animations livrées avec le site restent prioritaires sur ce miroir de recette.
+      # FIN03 • The web build keeps priority over these verified private loops.
       - sklubot_preprod_fin03:/app/web/public/companions:ro
     # Le serveur n'est pas le premier processus du conteneur : s'il se fige, son gardien (server/src/freezeguard.ts) peut
     # l'arrêter, et Docker le relance. Un conteneur seulement « unhealthy » n'est jamais relancé par Docker.

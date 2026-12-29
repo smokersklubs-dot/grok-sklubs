@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 
 let playwright;
 try { playwright = await import("playwright"); } catch { /* optional outside CI */ }
@@ -27,7 +27,7 @@ async function open(t, options) {
   await page.locator(".studio-timeline-content [data-seg]").first().waitFor({ timeout: 30_000 });
   return { page, errors };
 }
-const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", !playwright && "Playwright is not installed");
+const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
 test("phone: tracks visible under the preview, centre playhead, contextual bottom bar", { skip, timeout: 120_000 }, async (t) => {
   const { page, errors } = await open(t, { ...playwright.devices["iPhone 13"] });

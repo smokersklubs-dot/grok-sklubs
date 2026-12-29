@@ -5,7 +5,7 @@
  *    searchable, priced picker of the tool-capable models, with a short "Recommandés" group;
  *  - Mon compte ChatGPT / Mon compte Claude: one click wakes the bot's computer, opens the provider's own sign-in in the
  *    bot's browser and shows that screen live here (server subscriptionconnect.ts); the status is polled until signed in.
- * Passwords are typed on the provider's page only, never in Sklubot; keys are write-only (never shown again).
+ * Passwords are typed on the provider's page only, never in Ollobu; keys are write-only (never shown again).
  */
 import { CreditAlertField } from "./CreditAlertField"; // L150 OpenRouter credit alert
 import { OpenRouterFreePanel } from "./OpenRouterConnect"; // « Se connecter avec OpenRouter » (OAuth on the server)

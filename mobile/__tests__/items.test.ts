@@ -28,6 +28,33 @@ describe("buildItems", () => {
     const items = buildItems([row(1, { kind: "message", role: "user", text: "go" }), step(2, "Working", "running")], true);
     expect(items[items.length - 1]).toMatchObject({ t: "steps", live: true });
   });
+  it("alertes épurées : a repeated alert and a started/ended call each show once", () => {
+    const credit = (seq: number, left: string) => row(seq, { kind: "notice", tone: "warn", alert: "openrouter-credit", text: `Crédit OpenRouter : il reste ${left} $.`, action: { kind: "settings", section: "models" } });
+    const rows = [
+      credit(1, "-0.40"),
+      row(2, { kind: "message", role: "user", text: "et alors ?" }),
+      credit(3, "-0.55"),
+      row(4, { kind: "event", event: "call", text: "Appel vocal commencé", call: { id: "c1", phase: "started" } }),
+      row(5, { kind: "event", event: "call", text: "Appel vocal terminé", call: { id: "c1", phase: "ended", durationMs: 34000 } }),
+    ];
+    const seqs = buildItems(rows, false).filter((i) => i.t === "row").map((i) => (i as { row: Row }).row.seq);
+    expect(seqs).toEqual([3, 5]);
+  });
+  it("statut du bot épuré : silence, bascule et blocage d'un tour = une ligne, historique au tap", () => {
+    const rows = [
+      row(1, { kind: "message", role: "user", text: "récupère les données de mon pc" }),
+      row(2, { kind: "notice", tone: "info", text: "jiren ne répondait pas.", action: { kind: "watch", watch: "silent", status: "over" } }),
+      row(3, { kind: "notice", tone: "info", botStatus: "switch", text: "jiren continue sur NVIDIA Build : Qwen ne répond pas pour l'instant. Retour automatique dès que possible." }),
+      row(4, { kind: "notice", tone: "info", text: "jiren semblait bloqué depuis 5 min, puis a repris.", action: { kind: "watch", watch: "stalled", status: "settled", minutes: 5 } }),
+      row(5, { kind: "message", role: "assistant", text: "Voici." }),
+      row(6, { kind: "message", role: "user", text: "et ensuite ?" }),
+      row(7, { kind: "notice", tone: "info", text: "jiren a commencé à répondre.", action: { kind: "watch", watch: "silent", status: "settled" } }),
+      row(8, { kind: "message", role: "assistant", text: "Voilà." }),
+    ];
+    const items = buildItems(rows, false).filter((i) => i.t === "row") as { row: Row; statusHistory?: { seq: number }[] }[];
+    expect(items.map((i) => i.row.seq)).toEqual([4]);
+    expect(items[0].statusHistory?.map((h) => h.seq)).toEqual([2, 3]);
+  });
   it("on a shared bot, only the viewer's own messages are theirs", () => {
     const mine = row(1, { kind: "message", role: "user", text: "a", origin: { kind: "member", id: "me", name: "Me" } });
     const owner = row(2, { kind: "message", role: "user", text: "b" });

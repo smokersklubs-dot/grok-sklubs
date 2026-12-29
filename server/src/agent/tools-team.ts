@@ -8,7 +8,7 @@ import { defaultModelRef, modelAvailable, modelLabel, type ToolSpec } from "../l
 import { fetchProblem, guardedFetch } from "../net.js"; import { firstText } from "../textdecode.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, COMPANION_IDS, isCompanionId, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
-import { childBotAutonomy } from "../botdefaults.js";
+import { createGovernedSpecialist } from "./specialist-create.js";
 import { formatXResult, xSearch, xSearchProvider } from "../xsearch.js";
 import { engineModelsFor, isEngineRef } from "./engine.js";
 import { botNote } from "../skillscan.js";
@@ -58,7 +58,7 @@ export function cleanProfile(raw: Record<string, unknown>): { fields: Partial<Re
     if (typeof v !== "string") return { error: `${key} must be text.` };
     fields[key] = v.trim().slice(0, PROFILE_LIMITS[key]);
   }
-  if (fields.timezone && !isValidTimezone(fields.timezone)) return { error: `Unknown timezone "${fields.timezone}". Use an IANA name such as Europe/Paris.` };
+  if (fields.timezone && !isValidTimezone(fields.timezone)) return { error: "Unknown timezone. Use a name like Europe/Paris." }; // exact wording errorsi18n translates (the dynamic one stayed English in a French UI — hard test 3)
   return { fields };
 }
 
@@ -233,7 +233,7 @@ export const botTools: BuiltinTool[] = [
       const creator = bots.byId(ctx.botId);
       const model = String(a.model ?? "").trim() || creator?.model || defaultModelRef(); // what the new bot will run on (store.ts bots.create)
       return {
-        key: "bot_create", strict: ctx.tainted,
+        key: "bot_create", strict: true, once: true,
         title: ctx.tainted ? "{bot} has read outside content. Allow it to create a new bot, {name}?" : "Allow {bot} to create a new bot, {name}?",
         reason: "create a bot", source: "Team",
         vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: modelLabel(model, creator?.userId), n: String(config.botCreatePerDay) },
@@ -242,6 +242,7 @@ export const botTools: BuiltinTool[] = [
     },
     run: async (a, c) => {
       if (c.bot.parentId) return { content: "Helpers cannot create bots.", isError: true };
+      if(c.turn&&a.seen_specialist_access===undefined)return {content:"This specialist request was not bound to the creating agent. Ask the owner again.",isError:true};
       const name = clip(String(a.name ?? "").trim(), 60);
       if (!name) return { content: "Give the new bot a name.", isError: true };
       if (bots.byName(c.user.id, name)) return { content: `A bot called "${name}" already exists. Pick another name.`, isError: true };
@@ -250,12 +251,11 @@ export const botTools: BuiltinTool[] = [
       const model = String(a.model ?? "").trim();
       if (!await modelAllowed(model, c.user.id)) return { content: `"${model}" is not a model set up for this account. Leave model empty to use the account's default for new bots.`, isError: true };
       const look = lookPatch(a.look);
-      const created = bots.create(c.user.id, {
+      let created:BotRecord;try{created = createGovernedSpecialist(c.bot,c.user.id,{
         name, label: clip(String(a.role ?? "").trim(), 60), instructions: String(a.instructions ?? "").slice(0, 8000), model: model || undefined,
         shape: look.shape as BotRecord["shape"] | undefined, color: look.color as BotRecord["color"] | undefined,
-        character: look.character as BotRecord["character"] | undefined, createdBy: c.bot.id,
-        autonomy: childBotAutonomy(c.bot, { tainted: c.tainted }), // never more than its maker, balanced at most (botdefaults.ts)
-      });
+        character: look.character as BotRecord["character"] | undefined,
+      },a.seen_specialist_access,!!c.tainted);}catch(error){return {content:(error as Error).message,isError:true};}
       const loc = c.user.locale;
       rows.append(created, { kind: "event", event: "bot", text: tr(loc, "{bot} created this bot.", { bot: c.bot.name }) }, 0);
       rows.append(c.bot, { kind: "event", event: "bot", text: tr(loc, "{bot} created a new bot: {name} ({role}).", { bot: c.bot.name, name: created.name, role: created.label || "—" }) });

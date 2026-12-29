@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 // Subscription engines, read from their structured stream fields (L17, L24, L27). The engine's computer is a fake that
 // plays lines recorded from the real Claude Code 2.1.330 (2026-11-22: three turns of one session, an unknown model, an
 // unknown --resume id, an unreachable MCP server) and the real codex-cli 0.169.0 output when a required MCP server does
-// not start. Only the fields Sklubot reads are kept; values are the recorded ones.
+// not start. Only the fields Ollobu reads are kept; values are the recorded ones.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-es-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
@@ -84,7 +84,7 @@ const replies = (list: Row[]) => list.flatMap((r) => (r.body.kind === "message" 
 const cards = (list: Row[]) => list.flatMap((r) => (r.body.kind === "card" && r.body.card.type === "failure" ? [r.body.card] : []));
 
 test("setup: a French owner, a bot on Claude Code", async () => {
-  await call("POST", "/auth/signup", { email: "es@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "es@example.com", password: "password-123", locale: "fr" });
   bot = (await call("POST", "/bots", { name: "Es" })).json.bot;
   assert.equal((await call("PATCH", `/bots/${bot.id}`, { model: "claude-code:haiku" })).status, 200);
 });
@@ -108,7 +108,7 @@ test("L17: three turns of one resumed session count each invocation's own tokens
   assert.equal(total, m.inputTokens + m.cacheReadInputTokens + m.cacheCreationInputTokens);
 });
 
-test("L24: Sklubot's tool server failed in init → the tool is stopped at once, nothing it says is shown, one French notice and a server_fault card", async () => {
+test("L24: Ollobu's tool server failed in init → the tool is stopped at once, nothing it says is shown, one French notice and a server_fault card", async () => {
   execs.length = 0; reasons.length = 0;
   script = async (_args, emit, signal) => {
     emit(init([{ name: "sklubot", status: "failed", source: "dynamic" }]));

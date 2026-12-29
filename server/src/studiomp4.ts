@@ -29,6 +29,7 @@ import { clipLength, playable } from "./studioclips.js";
 import { platformNames, platformSpecs, type StudioPlatform } from "./studioplatforms.js";
 import { duckBreakpoints, speechSpans } from "./studioducking.js";
 import type { Hono } from "hono";
+import { refusalText } from "./apierrors.js";
 
 const namePattern = /^artifact-video-[a-f0-9-]{36}$/;
 const template = (name: string) =>
@@ -125,7 +126,7 @@ async function encode(
         untilDiskCheck -= chunk.length;
       } },
     );
-    // A legacy desktop renderer may return a valid MP4 while omitting its requested animation.
+    // Do not publish a valid-looking MP4 if the requested overlay was omitted by a legacy renderer.
     if (story.motion && /HYPERFRAMES_UNAVAILABLE/.test(rendered.stderr))
       throw Error(message(locale, "The animated strip of the video could not be prepared. Restart the bot's computer, then create the video again."));
     const {size} = await file.stat();
@@ -219,7 +220,7 @@ export function registerStudioMp4(api: Hono<any>, threadParent: (bot: BotRecord,
     if (!bot || bot.hidden || bot.kind !== "agent") return c.notFound();
     const body = await c.req.json().catch(() => null);
     if (!body || typeof body.name !== "string" || typeof body.version !== "number")
-      return c.json({ error: "Invalid project" }, 400);
+      return c.json({ error: refusalText(c, "Invalid project") }, 400);
     const thread = threadParent(bot, body.thread);
     try {
       return c.json(

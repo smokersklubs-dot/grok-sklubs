@@ -1,13 +1,13 @@
+import type { ProjectHandoff } from "../../../server/src/clientshared/projecthandoff.ts";
 import type { Row } from "../types";
-import type { ProjectHandoff } from "../../../server/src/clientshared/projecthandoff";
 export interface ArtifactTab {
   token: string;
-  handoff?: ProjectHandoff;
-  handoffRequest?: number;
   title: string;
   botId: string;
   thread?: number;
   readOnly?: boolean;
+  handoff?: ProjectHandoff;
+  handoffRequest?: number;
   url?: string;
   kind?: "web" | "desktop" | "research";
 }

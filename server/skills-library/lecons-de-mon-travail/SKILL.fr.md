@@ -3,7 +3,7 @@ name: Leçons de mon travail
 description: Après un travail (surtout après des erreurs ou des corrections), lister ce qu'on a appris et proposer où garder chaque leçon - une phrase de mémoire, une compétence, une règle validée par le patron - et, de temps en temps, ranger la mémoire : trouver doublons, contradictions et notes périmées, et proposer un nettoyage au patron.
 ---
 
-> Adaptée de Noodle « reflect » et « meditate » (© 2026 Lauren Tan, MIT). Modifiée pour Sklubot (22/11/2026) : le dossier de notes, les sous-agents, les scripts et les commits automatiques remplacés par la mémoire, les compétences et les règles de Sklubot, chaque changement proposé sur une carte ou dans une liste que le patron valide ; traduite en français.
+> Adaptée de Noodle « reflect » et « meditate » (© 2026 Lauren Tan, MIT). Modifiée pour Ollobu (22/11/2026) : le dossier de notes, les sous-agents, les scripts et les commits automatiques remplacés par la mémoire, les compétences et les règles de Ollobu, chaque changement proposé sur une carte ou dans une liste que le patron valide ; traduite en français.
 
 # Leçons de mon travail
 

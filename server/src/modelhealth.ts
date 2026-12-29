@@ -8,6 +8,7 @@ import { defaultModelRef, modelLabel, ProviderError, resolveModel } from "./llm/
 import { callHooks } from "./llm/timeouts.js";
 import { setKeysHook } from "./providerkeys.js";
 import { bots, rowScope, users, type BotRecord, type UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Model health (nod items 3 and 4, L59, L60). A tiny real request to a model tells, before anyone sends a message,
@@ -177,14 +178,14 @@ export function registerModelHealthRoutes(api: Hono<Env>) {
   api.get("/bots/:id/model-health", async (c) => {
     const user = c.get("user");
     const bot = bots.owned(user.id, c.req.param("id") ?? "");
-    if (!bot || bot.kind !== "agent") return c.json({ error: "That bot does not exist." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     return c.json({ health: await botHealth(bot, user, c.req.query("fresh") === "1") });
   });
   api.post("/models/check", async (c) => {
     const user = c.get("user");
     const body = await json(c);
     const bot = typeof body.botId === "string" ? bots.owned(user.id, body.botId) : null;
-    if (typeof body.botId === "string" && !bot) return c.json({ error: "That bot does not exist." }, 404);
+    if (typeof body.botId === "string" && !bot) return c.json({ error: refusalText(c, "That bot does not exist.") }, 404);
     const ref = typeof body.ref === "string" && body.ref.trim() ? body.ref.trim().slice(0, 200) : bot ? botModelRef(bot) : defaultModelRef();
     return c.json({ health: await checkModel(user, ref) });
   });

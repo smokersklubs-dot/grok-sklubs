@@ -3,7 +3,7 @@ name: Relecture de code
 description: Relire un changement de code comme celui qu'on appelle quand ça casse - lire le diff et le code autour, couvrir chaque fichier modifié, chercher dans l'ordre bogues, risques, montée en charge, tests manquants, lenteurs et code en trop, ne garder que les constats avec un cas concret, expliquer chacun en mots simples, et signaler les changements de comportement.
 ---
 
-> Adaptée de DietrichGebert/ponytail « ponytail-review » (© 2026 DietrichGebert, MIT) et alibaba/open-code-review « open-code-review-delegate » (© 2026 alibaba/open-code-review Contributors, Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : réunies ; l'outil de relecture en ligne de commande et son service de règles retirés, commandes git simples gardées ; écrite pour les bots Sklubot qui relisent sur leur ordinateur ou le travail d'un coéquipier ; les noms des produits d'origine ne servent pas de titres ; traduite en français.
+> Adaptée de DietrichGebert/ponytail « ponytail-review » (© 2026 DietrichGebert, MIT) et alibaba/open-code-review « open-code-review-delegate » (© 2026 alibaba/open-code-review Contributors, Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : réunies ; l'outil de relecture en ligne de commande et son service de règles retirés, commandes git simples gardées ; écrite pour les bots Ollobu qui relisent sur leur ordinateur ou le travail d'un coéquipier ; les noms des produits d'origine ne servent pas de titres ; traduite en français.
 
 # Relecture de code
 

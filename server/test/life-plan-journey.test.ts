@@ -103,7 +103,7 @@ type Rec = { id: string; title: string; due: number | null; start: number | null
 const tasksNow = async (): Promise<Rec[]> => (await call("GET", "/continuity")).json.items;
 
 test("étudiant + musique: planned from the chat, corrected, the owner's change kept, found again after a restart", async () => {
-  await call("POST", "/auth/signup", { email: "etudiant@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "etudiant@example.com", password: "password-123", locale: "fr" });
   const bot = (await call("POST", "/bots", { name: "Organisation" })).json.bot;
 
   // 1–3. The request in the ordinary chat: real tasks, due dates and slots.

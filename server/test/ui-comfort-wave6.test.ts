@@ -25,8 +25,8 @@ async function call(who: string, method: string, url: string, body?: unknown) {
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
-const a = await call("a", "POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password-1", locale: "fr" });
-await call("b", "POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password-1", locale: "fr" });
+const a = await call("a", "POST", "/auth/signup", { email: "ana@example.com", name: "Ana", password: "password-123", locale: "fr" });
+await call("b", "POST", "/auth/signup", { email: "ben@example.com", name: "Ben", password: "password-123", locale: "fr" });
 assert.equal(a.status, 200, JSON.stringify(a.json));
 
 test("stop causes: one chip per bot that stopped, gone once it answers; never another account's bots", async () => {
@@ -77,7 +77,7 @@ test("doctor: the owner gets the installation lines, another account only its ow
 });
 
 test("doctor paste text and permission rules (adapted from OpenClaw)", () => {
-  const text = pasteText([{ checkId: "x.y", severity: "warn", title: "t", detail: "", scope: "account" }], { app: "Sklubot", node: "v22.13.0", words: (k) => (k === "t" ? "Voir /home/ana/sklubot/data et https://moi.example.com ana@example.com sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" : k) });
+  const text = pasteText([{ checkId: "x.y", severity: "warn", title: "t", detail: "", scope: "account" }], { app: "Ollobu", node: "v22.13.0", words: (k) => (k === "t" ? "Voir /home/ana/sklubot/data et https://moi.example.com ana@example.com sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" : k) });
   assert.doesNotMatch(text, /\/home\/ana|example\.com|sk-proj/);
   assert.match(text, /\[WARN\] x\.y/);
   assert.equal(scrub("C:\\Users\\ana\\AppData\\x"), "<chemin>");

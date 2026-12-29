@@ -1,3 +1,5 @@
+import type { Row } from "../types";
+
 /** The character's expressions, shared by the renderer and the activity adapter. */
 export const CHARACTER_STATES = ["idle", "thinking", "working", "waiting", "speaking", "happy", "sleeping", "listening", "euphoric"] as const;
 export type CharacterState = (typeof CHARACTER_STATES)[number];

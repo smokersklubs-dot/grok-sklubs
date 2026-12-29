@@ -4,12 +4,14 @@
  */
 import type { MessageBody, Row } from "../api/types";
 import { isBlockedRow } from "../lib/report";
+import { hiddenAlertSeqs } from "../../../server/src/clientshared/alerts"; // alertes épurées : dédupliquées comme sur le web
+import { groupBotStatus, type BotStatusHistoryEntry } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré : une ligne par tour
 
 export type Item =
   | { t: "day"; key: string; at: number }
   | { t: "msg"; key: string; row: Row; body: MessageBody; mine: boolean; first: boolean }
   | { t: "steps"; key: string; rows: Row[]; live: boolean }
-  | { t: "row"; key: string; row: Row };
+  | { t: "row"; key: string; row: Row; statusHistory?: BotStatusHistoryEntry[] };
 
 const sameDay = (a: number, b: number) => {
   const x = new Date(a);
@@ -33,7 +35,14 @@ function visible(row: Row): boolean {
 /** `hidden`: people this account blocked (server moderation.ts): their messages in a shared chat are left out. */
 export function buildItems(rows: Row[], running: boolean, viewer?: string, hidden?: ReadonlySet<string>): Item[] {
   const items: Item[] = [];
-  const shown = rows.filter((r) => visible(r) && !isBlockedRow(r, hidden));
+  const visibleRows = rows.filter((r) => visible(r) && !isBlockedRow(r, hidden));
+  const hiddenAlerts = hiddenAlertSeqs(visibleRows);
+  // Statut du bot épuré (comme le web en Mode Simple) : silence/blocage/bascules
+  // d'un tour = une seule ligne, historique des bascules au tap sur la ligne.
+  const grouping = groupBotStatus(visibleRows);
+  for (const seq of grouping.hidden) hiddenAlerts.add(seq);
+  for (const seq of grouping.groups.keys()) hiddenAlerts.delete(seq);
+  const shown = visibleRows.filter((r) => !hiddenAlerts.has(r.seq));
   let lastAt = 0;
   let prevSender = "";
   for (let i = 0; i < shown.length; i++) {
@@ -58,7 +67,7 @@ export function buildItems(rows: Row[], running: boolean, viewer?: string, hidde
       prevSender = sender;
       continue;
     }
-    items.push({ t: "row", key: `r${row.seq}`, row });
+    items.push({ t: "row", key: `r${row.seq}`, row, statusHistory: grouping.groups.get(row.seq)?.history });
     prevSender = "";
   }
   return items;

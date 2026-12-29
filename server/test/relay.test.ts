@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { WebSocket } from "ws";
 
 /**
- * Sklubot Relais, server side (docs/RELAIS-PROTOCOLE.md), driven through the real protocol: a small relay written
+ * Ollobu Relais, server side (docs/RELAIS-PROTOCOLE.md), driven through the real protocol: a small relay written
  * here (the inverse of companion/test/fake-server.js) connects to a real HTTP server running the real API and the
  * real upgrade handler, and plays the user's computer. A scripted model plays the bot.
  */
@@ -173,7 +173,7 @@ let userId = "";
 let relay: TestRelay;
 
 test("setup: account and bot", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
   bot = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
@@ -520,7 +520,7 @@ test("Stop in the web app ends the session on the computer and holds the bot bac
   // A routine-like turn (not a message from the user) tries to look again.
   const { enqueue } = await import("../src/agent/loop.js");
   enqueue(bot.id, { kind: "system", text: "call my_screen {}" });
-  await replied(bot, /stopped your control of this computer from Sklubot/);
+  await replied(bot, /stopped your control of this computer from Ollobu/);
   await idle(bot);
   assert.equal(relay.reqs.slice(from).filter((r) => r.op === "session.start").length, 0);
   // Writing to the bot lifts the hold.
@@ -619,7 +619,7 @@ test("pairing attempts are limited per account", async () => {
   // A second account, so the first one's devices are untouched.
   const keep = cookie;
   cookie = "";
-  await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "password123" });
+  await call("POST", "/auth/signup", { email: "mallory@example.com", name: "M", password: "mot-de-passe-test" });
   const statuses: number[] = [];
   for (let i = 0; i < 6; i++) statuses.push((await call("POST", "/relay/pairings", { code: `ZZZZ-ZZZ${i + 2}` })).status);
   assert.deepEqual(statuses, [400, 400, 400, 400, 400, 429]);

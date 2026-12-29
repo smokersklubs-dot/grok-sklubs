@@ -14,7 +14,7 @@ const mockServer = { start: jest.fn(() => true), stop: jest.fn(), mute: jest.fn(
 const mockDevice = { start: jest.fn(), stop: jest.fn(), mute: jest.fn(), bargeIn: jest.fn() };
 const mockWatchers = new Set<() => void>();
 const mockStore = {
-  boot: "ready", user: { id: "Alice" }, openBotId: "bot",
+  boot: "ready", user: { id: "Alice" }, openBotId: "bot" as string | null,
   bots: { bot: { id: "bot", name: "Léa", kind: "agent", access: { canTalk: true } } },
   client: { hasSession: true, authHeaders: () => ({}), postBytes: jest.fn(), post: jest.fn() }, origin: "https://sklubot.example",
   loadRows: jest.fn(), call: jest.fn(),
@@ -358,5 +358,48 @@ it("discards an Android microphone grant received in the background", async () =
   await controls.startCall("bot");
   expect(mockStore.call).not.toHaveBeenCalled();
   expect(mockNative.begin).not.toHaveBeenCalled();
+  expect(controls.useCall.getState().call).toBeNull();
+});
+
+
+it("does not grant a microphone after leaving the conversation while permission waits", async () => {
+  const mic = permission(); mockNative.requestMicrophonePermission.mockReturnValueOnce(mic.promise);
+  const pending = controls.startCall("bot");
+  mockStore.openBotId = null; mockWatchers.forEach(fn=>fn());
+  mic.resolve("granted"); await pending;
+  expect(mockNative.begin).not.toHaveBeenCalled();
+  expect(mockServer.start).not.toHaveBeenCalled();
+  expect(controls.useCall.getState().call).toBeNull();
+});
+it("leaving the visible chat closes its live microphone instead of leaving a hidden call", async () => {
+  await controls.startCall("bot");
+  mockStore.openBotId = null; mockWatchers.forEach(fn=>fn());
+  expect(mockServer.stop).toHaveBeenCalledTimes(1);
+  expect(mockWatchers.size).toBe(0);
+  expect(controls.useCall.getState().call).toBeNull();
+});
+it("iOS background during pending permission cannot start the foreground-only microphone", async () => {
+  const { AppState }=jest.requireMock("react-native");
+  const mic=permission();mockNative.requestMicrophonePermission.mockReturnValueOnce(mic.promise);
+  const pending=controls.startCall("bot");AppState.currentState="background";
+  for(const entry of AppState.addEventListener.mock.calls)entry[1]("background");
+  mic.resolve("granted"); await pending;
+  expect(mockNative.begin).not.toHaveBeenCalled();
+  expect(mockServer.start).not.toHaveBeenCalled();
+  expect(controls.useCall.getState().call).toBeNull();
+});
+it("a stale call button outside the conversation does not request the microphone", async () => {
+  mockStore.openBotId=null;await controls.startCall("bot");
+  expect(mockNative.requestMicrophonePermission).not.toHaveBeenCalled();
+  expect(mockNative.begin).not.toHaveBeenCalled();
+  expect(controls.useCall.getState().call).toBeNull();
+});
+
+it("iOS live call is also closed on background, independent of the native hang-up callback", async () => {
+  const { AppState }=jest.requireMock("react-native");
+  await controls.startCall("bot");
+  AppState.currentState="background";
+  AppState.addEventListener.mock.calls[0][1]("background");
+  expect(mockServer.stop).toHaveBeenCalledTimes(1);
   expect(controls.useCall.getState().call).toBeNull();
 });

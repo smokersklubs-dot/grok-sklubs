@@ -1,6 +1,6 @@
 /*
  * L118: direct, free access to two scholarly indexes, as research sources and as the bot tool `scholar_search`.
- * Sklubot's own code (no upstream code reused).
+ * Ollobu's own code (no upstream code reused).
  *
  *  - OpenAlex works, https://api.openalex.org/works — « Basic use is free … no account needed »
  *    (https://help.openalex.org/how-to-use-the-api/api-overview). Parameters used: `search` (full-text search of works,

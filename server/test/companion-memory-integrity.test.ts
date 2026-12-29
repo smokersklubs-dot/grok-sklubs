@@ -255,7 +255,7 @@ test("the 501st withdrawal never evicts the first, even after trash cleanup", as
 test("an obsolete memory card cannot revive a deleted memory, even with owner authentication", async () => {
   const headers = { "content-type": "application/json" };
   const sign = await api.request("/auth/signup", { method: "POST", headers,
-    body: JSON.stringify({ email: "decision@example.com", locale: "fr", password: "password-1" }) });
+    body: JSON.stringify({ email: "decision@example.com", locale: "fr", password: "password-123" }) });
   assert.equal(sign.status, 200);
   const cookie = sign.headers.get("set-cookie")!.split(";")[0];
   const user = users.byEmail("decision@example.com")!;

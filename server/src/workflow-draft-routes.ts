@@ -9,6 +9,7 @@ import { db, q } from "./db.js";
 import { chantiers, tasks } from "./chantiers.js";
 import { projectWorkflowRuntime, type WorkflowRuntimeStatus, type TransferRow } from "./workflow-runtime-status.js";
 import { structuredMixedProposal, MIXED_LOCAL_OPS } from "./workflow-mixed-contract.js";
+import { workflowHasStableMappings } from "./workflow-reference.js";
 import { workflowChantierProposal } from "./workflow-chantier-proposal.js";
 import { bots, type UserRecord } from "./store.js";
 import { universalCapabilities, universalCapabilitySources } from "./universal-capability-source.js";
@@ -20,6 +21,7 @@ import { isPrivateBot } from "./agent/privatebots.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
 import { planWorkflowDraft } from "./workflow-preview.js";
 import { eligibleDraftAgents, validateWorkflowDraft, type WorkflowDraft } from "./workflow-draft.js";
+import { refusalText } from "./apierrors.js";
 
 type E = { Variables: { user: UserRecord } };
 const store = createWorkflowDraftStore(db);
@@ -39,9 +41,9 @@ q.run(`CREATE TABLE IF NOT EXISTS workflow_transfer_receipts (
  files INTEGER NOT NULL, bytes INTEGER NOT NULL, manifest_hash TEXT NOT NULL, verified_at INTEGER NOT NULL,
  PRIMARY KEY(chantier_id,task_key,attempt,batch_id,upstream_key))`);
 function error(c: Context<E>, e: unknown) {
-  if (e instanceof WorkflowStorageError) return c.json({ error: e.message }, e.status);
+  if (e instanceof WorkflowStorageError) return c.json({ error: refusalText(c, e.message) }, e.status);
   if (e instanceof Error && (e.message.includes("Workflow") || e.message.includes("trigger") || e.message.includes("node")))
-    return c.json({ error: e.message }, 400);
+    return c.json({ error: refusalText(c, e.message) }, 400);
   throw e;
 }
 async function requestJson(c: Context<E>): Promise<Record<string, unknown>> {
@@ -75,32 +77,32 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   api.post("/workflow-data/evaluate",async c=>{
     c.header("Cache-Control","private, no-store");
     try{const body=await boundedRequest(c);return c.json({result:evaluateWorkflowData(body.input,body.operation),externalExecution:false});}
-    catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Invalid or unsupported workflow data operation."},400);}
+    catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({ error: refusalText(c, "Invalid or unsupported workflow data operation.")},400);}
   });
   api.post("/workflow-capabilities/openapi-inspect",async c=>{
     c.header("Cache-Control","private, no-store");
     try{const body=await boundedRequest(c);return c.json(inspectOpenApi(body.document));}
-    catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Invalid or unsupported OpenAPI JSON document."},400);}
+    catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({ error: refusalText(c, "Invalid or unsupported OpenAPI JSON document.")},400);}
   });
   api.get("/universal-capabilities/:id/contract",c=>{
     const ownerId=c.get("user").id,botId=c.req.query("botId")??"";
-    if(!eligibleAgent(ownerId,botId))return c.json({error:"Agent not available."},404);
+    if(!eligibleAgent(ownerId,botId))return c.json({ error: refusalText(c, "Agent not available.")},404);
     c.header("Cache-Control","private, no-store");
     try{return c.json(describeOperation(universalCapabilitySources(ownerId,botId),c.req.param("id")));}
-    catch{return c.json({error:"Operation contract unavailable or unsupported."},400);}
+    catch{return c.json({ error: refusalText(c, "Operation contract unavailable or unsupported.")},400);}
   });
   api.post("/universal-capabilities/:id/preflight",async c=>{
     c.header("Cache-Control","private, no-store");
     try{
       const body=await boundedRequest(c),ownerId=c.get("user").id;
-      if(typeof body.botId!=="string"||!eligibleAgent(ownerId,body.botId))return c.json({error:"Agent not available."},404);
-      if(typeof body.schemaHash!=="string")return c.json({error:"Expected schema hash required."},400);
+      if(typeof body.botId!=="string"||!eligibleAgent(ownerId,body.botId))return c.json({ error: refusalText(c, "Agent not available.")},404);
+      if(typeof body.schemaHash!=="string")return c.json({ error: refusalText(c, "Expected schema hash required.")},400);
       return c.json(preflightOperation(universalCapabilitySources(ownerId,body.botId),c.req.param("id"),body.schemaHash,body.args));
-    }catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Operation contract or arguments unavailable or invalid."},400);}
+    }catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({ error: refusalText(c, "Operation contract or arguments unavailable or invalid.")},400);}
   });
   api.get("/workflow-capabilities",c=>{
     const ownerId=c.get("user").id,botId=c.req.query("botId")??"";
-    if(!eligibleAgent(ownerId,botId))return c.json({error:"Agent not available."},404);
+    if(!eligibleAgent(ownerId,botId))return c.json({ error: refusalText(c, "Agent not available.")},404);
     c.header("Cache-Control","private, no-store");
     return c.json(universalCapabilities(ownerId,botId));
   });
@@ -111,7 +113,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   api.get("/workflow-drafts", c => c.json({ drafts: store.list(c.get("user").id) }));
   api.get("/workflow-drafts/:id", c => {
     const found = store.get(c.get("user").id, c.req.param("id"));
-    return found ? c.json({ item: found }) : c.json({ error: "Workflow not found." }, 404);
+    return found ? c.json({ item: found }) : c.json({ error: refusalText(c, "Workflow not found.") }, 404);
   });
   api.post("/workflow-drafts", async c => {
     try {
@@ -149,7 +151,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   api.get("/workflow-drafts/:id/history", c => {
     const ownerId = c.get("user").id;
     const id = c.req.param("id");
-    if (!store.get(ownerId, id)) return c.json({ error: "Workflow not found." }, 404);
+    if (!store.get(ownerId, id)) return c.json({ error: refusalText(c, "Workflow not found.") }, 404);
     return c.json({ history: store.history(ownerId, id) });
   });
   // Owner-only result history; a changed or inaccessible graph cannot expose the old result.
@@ -166,7 +168,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   }
   api.get("/workflow-drafts/:id/tool-results",c=>{
     c.header("Cache-Control","private, no-store");
-    const scope=resultProject(c);if(!scope)return c.json({error:"Workflow results unavailable."},404);
+    const scope=resultProject(c);if(!scope)return c.json({ error: refusalText(c, "Workflow results unavailable.")},404);
     return c.json({captureEnabled:workflowResults.policy(scope.owner,scope.project.id),receipts:workflowResults.history(scope.owner,scope.project.id,Date.now())});
   });
   api.put("/workflow-drafts/:id/tool-results/policy",async c=>{
@@ -174,36 +176,36 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
     try{
       const owner=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
       const knownLink=q.get<{chantier_id:string}>("SELECT chantier_id FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",owner,id,revision);
-      if(!knownLink||!chantiers.owned(owner,knownLink.chantier_id))return c.json({error:"Workflow results unavailable."},404);
+      if(!knownLink||!chantiers.owned(owner,knownLink.chantier_id))return c.json({ error: refusalText(c, "Workflow results unavailable.")},404);
       const body=await boundedRequest(c);
-      if(typeof body.enabled!=="boolean")return c.json({error:"Explicit capture preference required."},400);
+      if(typeof body.enabled!=="boolean")return c.json({ error: refusalText(c, "Explicit capture preference required.")},400);
       // Revocation remains possible for an owner even if the workflow revision or plan changed.
       if(!body.enabled){
         const owner=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
-        if(!Number.isSafeInteger(revision)||revision<1)return c.json({error:"Expected revision required."},400);
+        if(!Number.isSafeInteger(revision)||revision<1)return c.json({ error: refusalText(c, "Expected revision required.")},400);
         const link=q.get<{chantier_id:string}>("SELECT chantier_id FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",owner,id,revision);
-        if(!link||!workflowResults.setPolicy(owner,link.chantier_id,false))return c.json({error:"Workflow results unavailable."},404);
+        if(!link||!workflowResults.setPolicy(owner,link.chantier_id,false))return c.json({ error: refusalText(c, "Workflow results unavailable.")},404);
         return c.json({captureEnabled:false});
       }
       const scope=resultProject(c);
-      if(!scope)return c.json({error:"Workflow results unavailable."},404);
-      if(body.enabled&&scope.project.status!=="proposed")return c.json({error:"Enable result capture before native approval."},409);
+      if(!scope)return c.json({ error: refusalText(c, "Workflow results unavailable.")},404);
+      if(body.enabled&&scope.project.status!=="proposed")return c.json({ error: refusalText(c, "Enable result capture before native approval.")},409);
       workflowResults.setPolicy(scope.owner,scope.project.id,body.enabled);
       return c.json({captureEnabled:body.enabled});
-    }catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({error:"Result policy unavailable."},400);}
+    }catch(e){if(e instanceof WorkflowStorageError)return error(c,e);return c.json({ error: refusalText(c, "Result policy unavailable.")},400);}
   });
   api.get("/workflow-drafts/:id/tool-results/:receipt",c=>{
     c.header("Cache-Control","private, no-store");
-    const scope=resultProject(c);if(!scope)return c.json({error:"Workflow result unavailable."},404);
+    const scope=resultProject(c);if(!scope)return c.json({ error: refusalText(c, "Workflow result unavailable.")},404);
     const result=workflowResults.read(scope.owner,scope.project.id,c.req.param("receipt"),Date.now());
-    return result?c.json({result}):c.json({error:"Workflow result unavailable."},404);
+    return result?c.json({result}):c.json({ error: refusalText(c, "Workflow result unavailable.")},404);
   });
   api.get("/workflow-drafts/:id/runtime",c=>{
     const ownerId=c.get("user").id,id=c.req.param("id"),revision=Number(c.req.query("revision"));
     const item=store.get(ownerId,id);
-    if(!item)return c.json({error:"Workflow not found."},404);
-    if(!Number.isSafeInteger(revision)||revision<1)return c.json({error:"Expected revision required."},400);
-    if(item.revision!==revision)return c.json({error:"Workflow changed; reload before monitoring."},409);
+    if(!item)return c.json({ error: refusalText(c, "Workflow not found.")},404);
+    if(!Number.isSafeInteger(revision)||revision<1)return c.json({ error: refusalText(c, "Expected revision required.")},400);
+    if(item.revision!==revision)return c.json({ error: refusalText(c, "Workflow changed; reload before monitoring.")},409);
     const link=q.get<{chantier_id:string;fingerprint:string}>("SELECT chantier_id,fingerprint FROM workflow_chantier_links WHERE owner_id=? AND draft_id=? AND revision=?",ownerId,id,revision);
     c.header("Cache-Control","private, no-store");
     const base={workflowId:id,revision,observedAt:Date.now(),chantierId:null,chantierStatus:null,nodes:[],transfers:[]};
@@ -223,6 +225,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
         const item=store.get(ownerId,id);
         if(!item)throw new WorkflowStorageError(404,"Workflow not found.");
         if(item.revision!==body.expectedRevision)throw new WorkflowStorageError(409,"Workflow changed; reload before preparing.");
+        if(workflowHasStableMappings(item.draft.nodes))throw new WorkflowStorageError(400,"Les références de blocs sont actuellement exécutables uniquement dans un workflow direct ; aucun chantier n’a été créé.");
         const mixed=item.draft.nodes.some(n=>n.kind==="agent")&&item.draft.nodes.some(n=>n.kind==="action"&&MIXED_LOCAL_OPS.some(k=>k===(n.config?.operation as {kind?:unknown}|undefined)?.kind));
         const p=mixed ? structuredMixedProposal(item.draft,ownerId,agent=>eligibleAgent(ownerId,agent)) : workflowChantierProposal(item.draft,ownerId,agent=>eligibleAgent(ownerId,agent));
         const fingerprint=planWorkflowDraft(item.draft,ownerId).fingerprint;
@@ -246,7 +249,7 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
   api.post("/workflow-drafts/:id/preview", c => {
     try {
       const item = store.get(c.get("user").id, c.req.param("id"));
-      if (!item) return c.json({ error: "Workflow not found." }, 404);
+      if (!item) return c.json({ error: refusalText(c, "Workflow not found.") }, 404);
       checkReferences(c.get("user").id,item.draft);
       const preview = planWorkflowDraft(item.draft as WorkflowDraft, c.get("user").id);
       return c.json({ preview, revision: item.revision });

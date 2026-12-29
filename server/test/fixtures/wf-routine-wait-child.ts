@@ -21,7 +21,7 @@ onInternalEvent(e=>{if(e.type==="routine.run_ok"||e.type==="routine.run_failed")
 const wait=async(pred:()=>boolean)=>{for(let i=0;i<200;i++){if(pred())return;await new Promise(r=>setTimeout(r,20));}throw Error("fixture timed out");};
 if(mode==="setup"){
  const response=await api.request("/auth/signup",{method:"POST",headers:{"content-type":"application/json",origin:"http://localhost",host:"localhost"},
-   body:JSON.stringify({email:"workflow-"+scenario+"@example.test",name:"R",password:"password-1",locale:"en"})});
+   body:JSON.stringify({email:"workflow-"+scenario+"@example.test",name:"R",password:"password-123",locale:"en"})});
  if(response.status!==200&&response.status!==201)throw Error("signup "+response.status+" "+await response.text());
  const owner=users.byEmail("workflow-"+scenario+"@example.test")!;
  const bot=bots.primary(owner.id)!;ownerId=owner.id;
@@ -52,7 +52,7 @@ if(mode==="setup"){
  if(mode==="approve")await writeApprovals.decide(ownerId,approvalId,"approve");
  if(mode==="refuse")await writeApprovals.decide(ownerId,approvalId,"refuse");
  if(mode==="foreign"){
-  const foreign=users.create("foreign-link-"+scenario+"@example.test","Other",hashPassword("password-2"),"en");
+  const foreign=users.create("foreign-link-"+scenario+"@example.test","Other",hashPassword("password-234"),"en");
   q.run("INSERT INTO workflow_runs (id,owner_id,draft_id,revision,source,status,started_at,ended_at,routine_run_id) VALUES (?,?,?,1,'schedule','ok',?,?,?)",
     "foreign-"+scenario,foreign.id,"foreign-draft",Date.now(),Date.now(),nativeRunId);
  }

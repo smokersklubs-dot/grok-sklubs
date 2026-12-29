@@ -11,7 +11,7 @@
 .md .md-copy:hover { color: var(--text); background: var(--surface-2); }
 .md .md-copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .md pre.md-copyable { padding-inline-end: 40px; }
-@media (hover: none) { .md .md-copy { opacity: 1; position: static; display: block; margin-block: 6px 0; margin-inline: auto 0; } .md pre.md-copyable { padding-inline-end: 13px; } }
+@media (hover: none) { .md .md-copy { opacity: 1; position: static; display: block; min-height: 44px; margin-block: 6px; margin-inline: auto 6px; } .md pre.md-copyable { padding-inline-end: 13px; } }
 .md blockquote:not(.md-callout) { cursor: pointer; }
 .msg.is-quoted-target > .bubble { outline: 2px solid var(--focus); outline-offset: 2px; transition: outline-color 0.4s; }
 /* L136: a long code block or table folds; « Tout afficher » / « Replier » under it. */

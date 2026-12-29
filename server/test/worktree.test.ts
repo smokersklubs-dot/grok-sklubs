@@ -23,8 +23,8 @@ const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/aut
 const { resolveInWorkspace } = await import("../src/computer.js");
 const { annotationsText } = await import("../src/annotations.js");
 
-const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
-const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
+const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("mot-de-passe-test"), "fr");
+const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("mot-de-passe-test"), "fr");
 const cookieOf = (u: typeof owner) => `${SESSION_COOKIE}=${createSession(u.id).token}`;
 const bot = bots.create(owner.id, { name: "Plume" });
 
@@ -121,4 +121,61 @@ test("the settings git uses are the clone's checked ones, whatever the files of 
   assert.equal(existsSync(mark), false, "nothing else runs");
   assert.equal(diff.status, 200, diff.text);
   assert.match(diff.json.diff.diff, /\+modif relu/);
+});
+
+test("review diff includes already committed changes and current edits; untracked paths only, scoped to owner and anchored to merge-base", async () => {
+  const baseSha = git(cloneDir, "rev-parse", "HEAD").trim();
+  const created = await call("POST", `/bots/${bot.id}/worktrees`, owner, { folder: "projet-test", name: "review" });
+  assert.equal(created.status, 200, created.text);
+  const wt = wtPath("review");
+  writeFileSync(path.join(wt, "a.txt"), "first committed\n");
+  git(wt, "add", "a.txt"); git(wt, "commit", "-qm", "first");
+  writeFileSync(path.join(wt, "b.txt"), "second committed\n");
+  git(wt, "add", "b.txt"); git(wt, "commit", "-qm", "second");
+  const headSha = git(wt, "rev-parse", "HEAD").trim();
+  writeFileSync(path.join(wt, "b.txt"), "second committed\ncurrent edit\n");
+  writeFileSync(path.join(wt, "untracked.txt"), "untracked contents must never be shown\n");
+  git(wt, "rm", "a.txt");
+  // Advance original clone independently, without changing the worker's comparison base.
+  writeFileSync(path.join(cloneDir, "main-only.txt"), "not part of worker\n");
+  git(cloneDir, "add", "main-only.txt"); git(cloneDir, "commit", "-qm", "original advance");
+  const targetSha = git(cloneDir, "rev-parse", "HEAD").trim();
+  const url = `/bots/${bot.id}/worktrees/review/diff?folder=projet-test`;
+  const result = await call("GET", url, owner);
+  assert.equal(result.status, 200, result.text);
+  const d = result.json.diff;
+  assert.equal(d.dirty, true);
+  assert.match(d.diff, /\+current edit/); // original compatibility: HEAD versus working copy
+  assert.doesNotMatch(d.diff, /\+second committed/);
+  assert.equal(d.review.baseSha, baseSha);
+  assert.equal(d.review.headSha, headSha);
+  assert.equal(d.review.targetSha, targetSha);
+  assert.equal(d.review.diff, git(wt, "diff", "--no-ext-diff", "--no-textconv", baseSha, "--"));
+  assert.match(d.review.diff, /\+second committed/);
+  assert.match(d.review.diff, /\-base/);
+  assert.match(d.review.diff, /\+current edit/);
+  assert.doesNotMatch(d.review.diff, /main-only|untracked contents/);
+  assert.deepEqual(d.review.untracked, ["untracked.txt"]);
+  assert.equal(d.review.untrackedTruncated, false);
+  assert.equal((await call("GET", url, stranger)).status, 404);
+  assert.equal((await call("GET", url, null)).status, 401);
+  assert.equal(git(wt, "rev-parse", "HEAD").trim(), headSha, "read-only review");
+});
+
+test("review remains bounded and does not read ignored or untracked file contents", async () => {
+  const created = await call("POST", `/bots/${bot.id}/worktrees`, owner, { folder: "projet-test", name: "review-limits" });
+  assert.equal(created.status, 200, created.text);
+  const wt = wtPath("review-limits");
+  writeFileSync(path.join(wt, ".gitignore"), ".env\n");
+  writeFileSync(path.join(wt, ".env"), "not return secret fixture\n");
+  for (let i = 0; i < 205; i++) writeFileSync(path.join(wt, `untracked-${i.toString().padStart(3,"0")}.txt`), "untracked content sentinel\n");
+  writeFileSync(path.join(wt, "a.txt"), "row\n".repeat(60_000));
+  const r = await call("GET", `/bots/${bot.id}/worktrees/review-limits/diff?folder=projet-test`, owner);
+  assert.equal(r.status, 200, r.text.slice(0,200));
+  assert.equal(r.json.diff.review.truncated, true);
+  assert.equal(r.json.diff.review.diff.length, 192 * 1024);
+  assert.equal(r.json.diff.review.untrackedTruncated, true);
+  assert.equal(r.json.diff.review.untracked.length, 200);
+  assert.ok(!r.json.diff.review.untracked.includes(".env"));
+  assert.doesNotMatch(r.text, /untracked content sentinel|not return secret fixture/);
 });

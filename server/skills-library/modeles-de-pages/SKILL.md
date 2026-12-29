@@ -3,7 +3,7 @@ name: Page recipes
 description: Proven structures for the pages people ask for most - dashboard, finance or activity report, product spec, meeting minutes, OKR tracker, runbook, task board, documentation page, pricing page, landing page, invoice, keep-updated page - each with its sections, charts and self-check, to build with page_publish.
 ---
 
-> modeles-de-pages — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Sklubot: the structures of thirteen OpenDesign design templates were condensed into one list of recipes for Sklubot pages; "believable invented numbers" were replaced by real data or "to be completed"; OpenDesign's artifact tags, comment ids and viewer were removed; translated into French.
+> modeles-de-pages — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Ollobu: the structures of thirteen OpenDesign design templates were condensed into one list of recipes for Ollobu pages; "believable invented numbers" were replaced by real data or "to be completed"; OpenDesign's artifact tags, comment ids and viewer were removed; translated into French.
 
 # Page recipes
 

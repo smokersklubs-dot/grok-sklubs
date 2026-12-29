@@ -109,7 +109,7 @@ const serverReady = (bot: Bot, name: string) => until(async () => (await localSt
 
 let userId = "";
 test("setup: an account (French)", async () => {
-  const r = await call("POST", "/auth/signup", { email: "irr@example.com", name: "Iris", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "irr@example.com", name: "Iris", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   userId = r.json.user.id;
 });
@@ -162,7 +162,7 @@ test("irreversibility: decided from the tool, the server-read click target and t
   // Connector tools: their name, plus an explicit destructiveHint (which can only add the warning).
   assert.equal(kind("app_x__create_issue"), null);
   assert.equal(kind("app_x__reset"), "destructive");
-  assert.equal(kind("app_x__delete_list"), null);
+  assert.equal(kind("app_x__delete_list"), "delete");
   // Commands.
   assert.equal(kind("shell_run", { command: "ls -la && rm -rf build" }), "command");
   assert.equal(kind("shell_run", { command: "npm run format --check" }), null);
@@ -193,7 +193,7 @@ test("irreversibility: decided from the tool, the server-read click target and t
   assert.ok(!destructiveCommand("echo remove me"));
   // MCP annotations: only an explicit destructiveHint on a tool that is not read-only.
   assert.equal(destructiveHint({ destructiveHint: true }), true);
-  assert.equal(destructiveHint({ readOnlyHint: true, destructiveHint: true }), false);
+  assert.equal(destructiveHint({ readOnlyHint: true, destructiveHint: true }), true, "conflicting annotations do not remove a warning");
   assert.equal(destructiveHint({}), false);
   assert.equal(destructiveHint(undefined), false);
 });
@@ -253,7 +253,7 @@ test("an irreversible action: red reason on the card, no standing permission eve
   await replied(notesBot, "Tool said:");
 });
 
-test("a destructiveHint tool is flagged; an ordinary write is not, and keeps Always", async () => {
+test("a destructiveHint tool is flagged; an opaque local tool also requires one exact approval", async () => {
   await say(notesBot, "call cmd_notes__wipe_store {}");
   const wipe = await pendingApproval(notesBot);
   assert.equal(wipe.irreversible, true);
@@ -262,11 +262,11 @@ test("a destructiveHint tool is flagged; an ordinary write is not, and keeps Alw
   await replied(notesBot, "Tool said:");
   await say(notesBot, `call cmd_notes__echo {"text":"coucou"}`);
   const echo = await pendingApproval(notesBot);
-  assert.ok(!echo.irreversible);
-  assert.ok(!echo.once);
+  assert.equal(echo.irreversible,true);
+  assert.equal(echo.once,true);
   await call("POST", `/approvals/${echo.approvalId}`, { decision: "always" });
   assert.match(replyText(await replied(notesBot, "Tool said:")), /echo: coucou/);
-  assert.equal(policies.get(userId, "Notes: echo"), "always_allow");
+  assert.notEqual(policies.get(userId, "Notes: echo"), "always_allow");
 });
 
 test("local tool server: stops with the computer, starts again when needed", async () => {
@@ -313,7 +313,7 @@ test("local tool server: a server that dies during a call is reported, never ret
 });
 
 test("local tool server: without a Linux computer, a clear error", async () => {
-  unavailable = "Local tool servers run on the bot's own Linux computer, and this Sklubot server gives bots no Linux computer (Docker is not available). Ask whoever runs the server to enable Linux computers.";
+  unavailable = "Local tool servers run on the bot's own Linux computer, and this Ollobu server gives bots no Linux computer (Docker is not available). Ask whoever runs the server to enable Linux computers.";
   try {
     const st = await localState(notesBot);
     assert.equal(st.available, false);

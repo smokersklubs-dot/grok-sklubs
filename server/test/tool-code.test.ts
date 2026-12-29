@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-// L174 (RESTE 23/11): run_code — a Python script on the bot's own computer calls Sklubot tools through the bot's tool
+// L174 (RESTE 23/11): run_code — a Python script on the bot's own computer calls Ollobu tools through the bot's tool
 // endpoint (/mcp/<bot>), each call through the same gate as a call of the turn. The tests have no Linux computer: the
 // script runs here with the real python3, the real client (SKLUBOT_PY) and the real MCP endpoint (handleMcp on a local
 // port, as the computer would reach it); only the "write a file / run a command on the computer" step is replaced.
@@ -86,7 +86,7 @@ async function until<T>(fn: () => T | Promise<T>, what: string, ms = 30_000): Pr
   const end = Date.now() + ms;
   for (;;) { const v = await fn(); if (v) return v as NonNullable<T>; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await new Promise((r) => setTimeout(r, 25)); }
 }
-await call("POST", "/auth/signup", { email: "code@example.com", password: "password-1", locale: "en" });
+await call("POST", "/auth/signup", { email: "code@example.com", password: "password-123", locale: "en" });
 const botId = (await call("POST", "/bots", { name: "Coder" })).json.bot.id as string;
 memories.add(botId, "The owner drinks green tea every morning.", "chat");
 
@@ -98,14 +98,14 @@ test("L174: tokens are per run, per bot, and dead once the run is over", () => {
   assert.match(SKLUBOT_PY, /ProxyHandler\(\{\}\)/, "the client never goes through a proxy");
 });
 
-test("L174: a script lists and calls Sklubot tools through the gated endpoint; forbidden and unknown tools are refused", { skip: process.platform === "win32" ? "Windows host: run_code's box runs sh and python3 with POSIX paths" : false }, async () => {
+test("L174: a script lists and calls Ollobu tools through the gated endpoint; forbidden and unknown tools are refused", { skip: process.platform === "win32" ? "Windows host: run_code's box runs sh and python3 with POSIX paths" : false }, async () => {
   await call("POST", `/bots/${botId}/messages`, { text: "CODEJOB find what I drink" });
   const out = await until(() => results.find((r) => /LISTED/.test(r)), "the run_code result");
   assert.match(out, /LISTED True False False/, "run_code and ask_user are not offered to scripts");
   assert.match(out, /FOUND .*green tea/);
   assert.match(out, /REFUSED run_steps run_steps cannot be called from a script/);
   assert.match(out, /REFUSED nope_tool Unknown tool/);
-  assert.match(out, /Sklubot tool calls in this run: 1 \(memory_search\)/, "refused calls are not counted");
+  assert.match(out, /Ollobu tool calls in this run: 1 \(memory_search\)/, "refused calls are not counted");
   assert.match(out, /^Exit code 0\./);
   assert.equal(openRuns(), 0, "the token is revoked after the run");
   assert.match(ran[0], /rm -f .*run-[0-9a-f]+\.json/, "config and script removed after the run");

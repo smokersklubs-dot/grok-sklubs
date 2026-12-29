@@ -182,7 +182,7 @@ const idle = async (ids: string[]) => { const live = (await call("GET", "/bots")
 
 test("end to end: two bots ping-ponging in a room are stopped by the breaker; a human message lets them go again", async () => {
   postBudget.reset(DEFAULT_LIMITS);
-  await call("POST", "/auth/signup", { email: "loop@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "loop@example.com", password: "password-123", locale: "fr" });
   const ping = (await call("POST", "/bots", { name: "Ping" })).json.bot as Bot;
   const pong = (await call("POST", "/bots", { name: "Pong" })).json.bot as Bot;
   const created = await call("POST", "/rooms", { name: "Loop", botIds: [ping.id, pong.id] });

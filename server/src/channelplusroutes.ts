@@ -9,6 +9,7 @@ import type { Context, Hono } from "hono";
 import { resend, ResendRefused } from "./channelresend.js";
 import { testSlack } from "./slacktest.js";
 import type { BotRecord, UserRecord } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 export function registerChannelPlusRoutes(api: Hono<any>, ownAgent: (c: Context) => BotRecord) {
   const loc = (c: Context) => (c.get("user") as UserRecord | undefined)?.locale;
@@ -16,7 +17,7 @@ export function registerChannelPlusRoutes(api: Hono<any>, ownAgent: (c: Context)
   api.post("/bots/:id/resend/:rid", async (c) => {
     const bot = ownAgent(c);
     try { await resend(bot, c.req.param("rid") ?? ""); return c.json({ ok: true }); } catch (err) {
-      if (err instanceof ResendRefused) return c.json({ error: err.message }, 409);
+      if (err instanceof ResendRefused) return c.json({ error: refusalText(c, err.message) }, 409);
       throw err;
     }
   });

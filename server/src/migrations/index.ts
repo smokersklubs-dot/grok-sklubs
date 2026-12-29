@@ -53,6 +53,8 @@ import { nativePushSchema } from "./049-native-push.js";
 import { paddleSubscriptions } from "./050-paddle-subscriptions.js";
 import { subscriptionAccountUsage } from "./051-subscription-account-usage.js";
 import { telephony } from "./052-telephony.js";
+import { composioAuthSchema } from "./054-composio-auth.js";
+import { privateDesignSystemsSchema } from "./053-private-design-systems.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 import { rollback } from "../sqltx.js";
 
@@ -122,12 +124,14 @@ export const MIGRATIONS: Migration[] = [
   // Renumbered 50 -> 51 at merge: both branches claimed version 50; neither had shipped.
   { version: 51, name: "subscription-account-usage", up: subscriptionAccountUsage },
   { version: 52, name: "telephony", up: telephony },
+  { version: 53, name: "private-design-systems", up: privateDesignSystemsSchema },
+  { version: 54, name: "composio-auth", up: composioAuthSchema },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
 export class NewerDatabaseError extends Error {
   constructor(public found: number, public supported: number) {
-    super(`The database is at version ${found}, newer than this Sklubot understands (${supported}). It was opened by a more recent version: update Sklubot again, or restore the backup taken before that update (deploy/restore.sh). Nothing was changed.`);
+    super(`The database is at version ${found}, newer than this Ollobu understands (${supported}). It was opened by a more recent version: update Ollobu again, or restore the backup taken before that update (deploy/restore.sh). Nothing was changed.`);
   }
 }
 

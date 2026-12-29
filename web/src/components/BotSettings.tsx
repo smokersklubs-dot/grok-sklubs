@@ -229,6 +229,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
           <div className="field">
             <span className="field-label">{t("bot.thinking")}</span>
             <ChoiceList label={t("bot.thinking")} value={form.effort} options={efforts} onChange={(v) => set("effort", v)} />
+            <p className="field-hint">{t("bot.thinkingHint")}</p>
           </div>
           <div className="field">
             <span className="field-label">{t("bot.autonomy")}</span>

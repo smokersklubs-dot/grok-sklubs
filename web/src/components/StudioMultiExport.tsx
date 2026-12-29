@@ -53,7 +53,7 @@ export function StudioMultiExport({ bot, name, version, thread, dirty, story, pl
     for (const job of jobs) if (!latest.has(job.variant)) latest.set(job.variant, job);
     return ["", ...studioPlatforms].flatMap(variant => latest.get(variant) ?? []);
   }, [jobs]);
-  const label = (variant: string) => variant === "portrait" ? tr("studio.format.vertical").replace("9:16", "4:5") : variant ? tr(`studio.platform.${variant as Exclude<StudioPlatform, "portrait">}`) : tr("studio.multi.projectFormat");
+  const label = (variant: string) => variant === "portrait" ? tr("studio.home.portrait") + " (4:5)" : variant ? tr(`studio.platform.${variant as Exclude<StudioPlatform, "portrait">}`) : tr("studio.multi.projectFormat");
   const send = async (platforms: StudioPlatform[]) => {
     setSending(true); setError("");
     try {
@@ -93,7 +93,7 @@ export function StudioMultiExport({ bot, name, version, thread, dirty, story, pl
         return <li key={platform}>
           <label className="studio-multi-choice">
             <input type="checkbox" checked={chosen.has(platform)} disabled={sending} onChange={() => toggle(platform)} />
-            <b>{platform === "portrait" ? tr("studio.format.vertical").replace("9:16", "4:5") : tr(`studio.platform.${platform}`)}</b>
+            <b>{platform === "portrait" ? tr("studio.home.portrait") + " (4:5)" : tr(`studio.platform.${platform}`)}</b>
             <small className={framing === "strong" ? "is-strong" : ""}>
               {spec.width} × {spec.height}{framing === "same" ? "" : " · " + tr(framing === "strong"
                 ? ((story.aspect === "vertical" || story.aspect === "portrait") ? "studio.multi.strongTopBottom" : "studio.multi.strongSides") : "studio.multi.reframe")}

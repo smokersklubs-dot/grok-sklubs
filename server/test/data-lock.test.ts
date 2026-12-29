@@ -30,7 +30,7 @@ test("a second server on the same data folder is refused, with the holder named 
   writeLock(dir, { pid: other.pid, host: hostname(), startedAt: Date.now(), heartbeatAt: Date.now(), token: "theirs", procStart: procStartOf(other.pid!) });
   assert.throws(() => acquireDataLock(dir), (err: unknown) => {
     assert.ok(err instanceof DataLockError);
-    assert.match((err as Error).message, /Un autre serveur Sklubot utilise déjà ce dossier de données/);
+    assert.match((err as Error).message, /Un autre serveur Ollobu utilise déjà ce dossier de données/);
     assert.match((err as Error).message, new RegExp(`processus ${other.pid}`));
     assert.match((err as Error).message, /DATA_DIR/);
     return true;
@@ -43,7 +43,7 @@ test("a second server on the same data folder is refused, with the holder named 
     env: { ...process.env, DATA_DIR: dir, SESSION_SECRET: "lock-secret-lock-secret-lock-secret-0", NO_SCHEDULER: "1", COMPUTER: "browser", PORT: "0" },
   });
   assert.equal(run.status, 1, run.stderr);
-  assert.match(run.stderr, /Cannot start: Un autre serveur Sklubot utilise déjà ce dossier de données/);
+  assert.match(run.stderr, /Cannot start: Un autre serveur Ollobu utilise déjà ce dossier de données/);
   assert.ok(!existsSync(path.join(dir, "sklubot.db")), "the database was never opened");
 
   // The holder crashes: its lock is taken over by itself.

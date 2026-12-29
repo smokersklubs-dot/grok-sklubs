@@ -1,5 +1,5 @@
 /*
- * Sklubot voice capture (wave 6). Runs in the AudioWorklet: takes the microphone at the context's rate (often 48 kHz),
+ * Ollobu voice capture (wave 6). Runs in the AudioWorklet: takes the microphone at the context's rate (often 48 kHz),
  * low-passed by the page, resamples it to 16 kHz mono (linear interpolation), converts it to 16-bit PCM and posts 20 ms frames (320 samples) to the page, with the
  * frame's level so the page can duck the bot's voice the instant the user speaks.
  * AudioWorkletProcessor: https://developer.mozilla.org/docs/Web/API/AudioWorkletProcessor

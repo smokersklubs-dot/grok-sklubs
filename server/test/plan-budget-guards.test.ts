@@ -33,7 +33,7 @@ const owner = users.create("owner@example.invalid", "Owner", "fixture-hash");
 const actor = { id: owner.id, label: owner.email };
 async function signUp(email: string, plan: string): Promise<string> {
   const r = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: process.env.PUBLIC_URL!, host: "bots.example.test" },
-    body: JSON.stringify({ email, password: "password123", locale: "fr", plan, acceptTerms: true }) });
+    body: JSON.stringify({ email, password: "mot-de-passe-test", locale: "fr", plan, acceptTerms: true }) });
   const j = await r.json() as any;
   assert.equal(r.status, 200, JSON.stringify(j));
   return j.user.id;

@@ -11,7 +11,7 @@ export async function openVideoHandoff(project:ProjectHandoff):Promise<"ready"|"
  if(checked.kind!=="ready")return checked.kind;
  const s=useStore.getState(),bot=checked.saved.botId;
  if(!s.bots[bot]||s.bots[bot].access||owner()!==project.ownerId)return "obsolete";
- if(activeVideoWork(s.selectedId!==bot?undefined:project.projectId))return "busy";
+ if(activeVideoWork())return "busy";
  // If permission is needed to discard an open dirty editor, the accepted retry re-reads this exact version.
  const retry=()=>void openVideoHandoff(project);
  // selectBot already owns the all-tab guard for cross-bot navigation. A deferred selection cannot open this card.

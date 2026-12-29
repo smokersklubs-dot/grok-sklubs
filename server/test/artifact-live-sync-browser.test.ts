@@ -45,7 +45,7 @@ function frameBundle(guest: boolean) {
     plugins: [{ name: "account-fixture", setup(ctx) {
       ctx.onResolve({ filter: /^(\.\.\/store|\.\.?\/i18n)$/ }, a => ({ path: a.path, namespace: "fixture" }));
       ctx.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.path.includes("i18n")
-        ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"'
+        ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"; export const getLocale=()=>"en"'
         : `const state={user:{id:"${guest ? "guest" : "owner"}"},locale:"en",threads:{b:{rows:[]}},addRows(){}};
            export const useStore=Object.assign(fn=>fn(state),{getState:()=>state});` }));
     } }] });

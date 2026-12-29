@@ -8,7 +8,7 @@ import { bestSlots, nextBestTime, scoreOf, MIN_MEASURED } from "../src/component
 
 const NOW = new Date(2026, 11, 18, 11, 0).getTime(); // Friday 18 Dec 2026, 11:00 local
 const at = (daysAgo, hour) => { const d = new Date(NOW); d.setDate(d.getDate() - daysAgo); d.setHours(hour, 0, 0, 0); return d.getTime(); };
-const post = (when, metrics, status = "published") => ({ scheduledAt: null, deliveries: [{ status, publishedAt: when, metrics }] });
+const post = (when, metrics, status = "published") => ({ scheduledAt: null, deliveries: [{ status, remoteStatus: status === "published" ? "published" : null, publishedAt: when, metrics }] });
 
 test("score counts actions people took, audience only as a fallback", () => {
   assert.equal(scoreOf({ likes: 10, comments: 2, impressions: 5000 }), 12);
@@ -65,7 +65,7 @@ test("two multi-network posts do not fabricate five measured publications",()=>{
 });
 
 test("one publication is one sample, independent of platform count and retry time",()=>{
- const strong=post(at(1,17),{likes:60});strong.deliveries.push({status:"published",publishedAt:at(1,17)+5*60000,metrics:{likes:40}},{status:"published",publishedAt:at(1,20),metrics:{likes:1000}});
+ const strong=post(at(1,17),{likes:60});strong.deliveries.push({status:"published",remoteStatus:"published",publishedAt:at(1,17)+5*60000,metrics:{likes:40}},{status:"published",remoteStatus:"published",publishedAt:at(1,20),metrics:{likes:1000}});
  const rest=Array.from({length:MIN_MEASURED-1},(_,i)=>post(at(i+2,9),{likes:10}));
  const r=bestSlots([strong,...rest],NOW);assert.equal(r.measured,MIN_MEASURED);assert.equal(r.enough,true);
  assert.deepEqual(r.slots,[{day:3,hour:17,score:50,count:1}]);

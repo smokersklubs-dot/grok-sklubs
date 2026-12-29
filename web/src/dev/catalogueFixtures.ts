@@ -66,7 +66,7 @@ export function catalogueFixture(o: FixtureOptions, empty = false): CatalogueBot
 export function starterSkillsFixture(o: FixtureOptions): LibrarySkill[] {
   const fr = o.lang === "fr";
   const L = (a: string, b: string) => (fr ? a : b);
-  const base = { origin: "sklubot" as const, licence: "MIT", source: "", botCount: 3, addedTo: 0, body: "# …\n\n1. …", notice: L("une compétence originale de Sklubot (MIT).", "an original Sklubot skill (MIT)."), scan: { worst: "ok" as const, findings: [], truncated: false }, language: o.lang, starter: true };
+  const base = { origin: "sklubot" as const, licence: "MIT", source: "", botCount: 3, addedTo: 0, body: "# …\n\n1. …", notice: L("une compétence originale de Ollobu (MIT).", "an original Ollobu skill (MIT)."), scan: { worst: "ok" as const, findings: [], truncated: false }, language: o.lang, starter: true };
   return [
     { ...base, id: "relancer-une-facture", category: "business", title: L("Relancer une facture", "Chase an unpaid invoice"), summary: L("Des relances polies puis fermes, au bon moment, sans abîmer la relation client.", "Polite then firm reminders, at the right time, without hurting the relationship."), needs: ["Gmail"] },
     { ...base, id: "carte-du-tableau-de-bord", category: "tools", title: L("Tenir une carte du tableau de bord", "Keep a dashboard card"), summary: L("Un chiffre clé toujours à jour sur ton tableau de bord, avec sa tendance et son petit graphique.", "A key figure always up to date on your dashboard, with its trend and small chart."), addedTo: 1 },

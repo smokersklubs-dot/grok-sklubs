@@ -86,7 +86,7 @@ const xml = (s: string) => s.replace(/[<>&'"]/g, (ch) => ({ "<": "&lt;", ">": "&
 export function reminderTwiml(botName: string, message: string, locale: Locale): string {
   const lang = intlOf(locale, "en-US");
   // <Say language> takes these tags (es-ES, de-DE, it-IT, pt-BR, zh-CN…): https://www.twilio.com/docs/voice/twiml/say#attributes-language
-  const intro = tr(locale, "Hello, this is {bot} from Sklubot. A reminder:", { bot: botName });
+  const intro = tr(locale, "Hello, this is {bot} from Ollobu. A reminder:", { bot: botName });
   const again = tr(locale, "Once more:");
   return `<Response><Say language="${lang}">${xml(intro)} ${xml(message)}</Say><Pause length="1"/><Say language="${lang}">${xml(again)} ${xml(message)}</Say></Response>`;
 }

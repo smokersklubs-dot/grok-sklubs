@@ -58,7 +58,7 @@ export function toAppHost(c: Context): string {
   return `${config.publicUrl}${u.pathname}${u.search}`;
 }
 
-/** On the pages host, only pages and Sklubot's own libraries: everything else is not found (index.ts, first). */
+/** On the pages host, only pages and Ollobu's own libraries: everything else is not found (index.ts, first). */
 export const pagesHostGuard: MiddlewareHandler = async (c, next) => {
   if (!onPagesHost(c) || /^\/(p|runtime)\//.test(c.req.path)) return next();
   return c.text("Not found.", 404, { "cache-control": "no-store", "x-robots-tag": "noindex", "content-security-policy": "default-src 'none'; frame-ancestors 'none'" });

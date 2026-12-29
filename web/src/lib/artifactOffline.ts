@@ -5,7 +5,7 @@
  * with the changes still waiting applied on top. Writes: approved as usual, then kept in an outbox and sent in order
  * when the server answers again. Nothing is overwritten on the way back: every write carries the revision it was
  * based on, so a change someone made meanwhile turns the queued one into a conflict, reported to the person.
- * Storage is this device's browser storage (Sklubot's origin), keyed by account; logging out forgets it all.
+ * Storage is this device's browser storage (Ollobu's origin), keyed by account; logging out forgets it all.
  * Pure functions with an injected storage, so the rules are testable without a browser.
  */
 export type Scope = "personal" | "shared";

@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { intlLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
+import { postDisplay } from "./deliveryState";
+import { deviceZone, zonedTimeToIso } from "./planningTime";
 import { NetworkLogo, StatusPill } from "./SocialBits";
 import { weekday, type BestSlots } from "./bestSlots";
 import type { Account, Campaign, NetworkInfo, Post } from "./socialApi";
@@ -15,7 +17,15 @@ export const POST_DRAG = "text/x-social-post";
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const startOfWeek = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-const at = (day: Date, hour: number, minute = 0) => { const d = new Date(day); d.setHours(hour, minute, 0, 0); return d; };
+const pad = (n: number) => String(n).padStart(2, "0");
+const at = (day: Date, hour: number, minute = 0): Date | null => {
+  const d = new Date(day); d.setHours(hour, minute, 0, 0);
+  const start = new Date(day); start.setHours(0,0,0,0);
+  const end = new Date(day); end.setHours(23,59,59,0);
+  if(start.getTimezoneOffset() === end.getTimezoneOffset() && d.getHours() === hour && d.getMinutes() === minute)return d;
+  const result=zonedTimeToIso(`${day.getFullYear()}-${pad(day.getMonth()+1)}-${pad(day.getDate())}T${pad(hour)}:${pad(minute)}`,deviceZone());
+  return result.kind === "ok" && result.iso ? new Date(result.iso) : null;
+};
 type Mode = "day" | "week" | "month";
 
 export function SocialCalendar({ posts: allPosts, campaigns, accounts, networks, best, onOpen, onMove, onNew }: {
@@ -48,27 +58,27 @@ export function SocialCalendar({ posts: allPosts, campaigns, accounts, networks,
     : mode === "week" ? `${days[0].toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })}`
     : anchor.toLocaleDateString(loc, { month: "long", year: "numeric" });
   const colorOf = (p: Post) => campaigns.find((c) => c.id === p.campaignId)?.color;
-  const dropOn = (e: DragEvent, to: (p: Post) => Date) => {
+  const dropOn = (e: DragEvent, to: (p: Post) => Date | null) => {
     e.preventDefault(); setOver(null);
     const p = allPosts.find((x) => x.id === e.dataTransfer.getData(POST_DRAG));
     if (!p) return;
     const target = to(p);
-    if (!p.scheduledAt || new Date(p.scheduledAt).getTime() !== target.getTime()) onMove(p, target);
+    if (target && (!p.scheduledAt || new Date(p.scheduledAt).getTime() !== target.getTime())) onMove(p, target);
   };
-  const dragProps = (key: string, to: (p: Post) => Date) => ({
+  const dragProps = (key: string, to: (p: Post) => Date | null) => ({
     onDragOver: (e: DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(key); },
     onDragLeave: () => setOver((o) => (o === key ? null : o)),
     onDrop: (e: DragEvent) => dropOn(e, to),
   });
   const chip = (p: Post, compact: boolean) => (
     <button key={p.id} type="button" draggable={p.status !== "published" && p.status !== "publishing"}
-      className={`sx-cal-post is-${p.status}${colorOf(p) ? ` sx-camp-${colorOf(p)}` : ""}`}
+      className={`sx-cal-post is-${postDisplay(p)}${colorOf(p) ? ` sx-camp-${colorOf(p)}` : ""}`}
       onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData(POST_DRAG, p.id); e.dataTransfer.effectAllowed = "move"; }}
       onClick={(e) => { e.stopPropagation(); onOpen(p); }}>
       <span className="sx-cal-time">{new Date(p.scheduledAt!).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}</span>
       <span className="sx-cal-logos">{[...new Set(p.deliveries.map((x) => x.network))].slice(0, 4).map((n) => n && <NetworkLogo key={n} id={n} size={16} />)}</span>
       <span className="sx-cal-title">{p.title || p.text || t("social.drafts.untitled")}</span>
-      {!compact && <StatusPill status={p.status} />}
+      {!compact && <StatusPill status={postDisplay(p)} />}
     </button>
   );
   const dayLabel = (d: Date) => d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" });
@@ -105,7 +115,7 @@ export function SocialCalendar({ posts: allPosts, campaigns, accounts, networks,
         </div>
         </div>
       </div>
-      <p className="dest-note sx-cal-hint"><Icon name="info" size={14} />{t("social.cal.slotHint")}</p>
+      <p className="dest-note sx-cal-hint"><Icon name="info" size={14} />{t("social.cal.slotHint")} · {t("social.cal.deviceZone", {zone:deviceZone()})}</p>
       <p className="dest-note sx-cal-best">
         <span className="sx-best-swatch" aria-hidden="true" />
         {best.enough ? (best.slots.length ? t("social.cal.bestOn", { n: best.measured }) : t("social.cal.bestFlat", { n: best.measured }))
@@ -140,7 +150,7 @@ export function SocialCalendar({ posts: allPosts, campaigns, accounts, networks,
                 {...dragProps(key, (p) => { const f = p.scheduledAt ? new Date(p.scheduledAt) : null; return at(d, f ? f.getHours() : 10, f ? f.getMinutes() : 0); })}>
                 <div className="sx-cal-date">
                   <span>{d.getDate()}</span>
-                  <button type="button" className="sx-cal-add" onClick={() => onNew(at(d, 10))} aria-label={t("social.cal.addOn", { date: d.toLocaleDateString(loc, { day: "numeric", month: "long" }) })}><Icon name="plus" size={13} /></button>
+                  <button type="button" className="sx-cal-add" onClick={() => {const target=at(d,10);if(target)onNew(target);}} aria-label={t("social.cal.addOn", { date: d.toLocaleDateString(loc, { day: "numeric", month: "long" }) })}><Icon name="plus" size={13} /></button>
                 </div>
                 {items.slice(0, 4).map((p) => chip(p, true))}
                 {items.length > 4 && <button type="button" className="sx-cal-more" onClick={() => { setAnchor(d); setMode("day"); }}>{t("social.cal.more", { n: items.length - 4 })}</button>}
@@ -161,21 +171,22 @@ export function SocialCalendar({ posts: allPosts, campaigns, accounts, networks,
           <div className="sx-cal-hours-body" ref={scroller}>
             {HOURS.map((h) => (
               <div key={h} className="sx-cal-hour-row">
-                <span className="sx-cal-gutter">{at(now, h).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="sx-cal-gutter">{new Date(Date.UTC(2027,0,15,h)).toLocaleTimeString(loc, {hour:"2-digit",minute:"2-digit",timeZone:"UTC"})}</span>
                 {days.map((d) => {
                   const slot = at(d, h);
                   const key = `${d.toDateString()}-${h}`;
                   const items = planned.filter((p) => { const s = new Date(p.scheduledAt!); return sameDay(s, d) && s.getHours() === h; }).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!));
-                  const past = slot.getTime() + 3600_000 <= now.getTime();
+                  const past = !slot || slot.getTime() + 3600_000 <= now.getTime();
+                  const slotLabel=new Date(Date.UTC(2027,0,15,h)).toLocaleTimeString(loc,{hour:"2-digit",minute:"2-digit",timeZone:"UTC"});
                   const isNow = sameDay(d, now) && now.getHours() === h;
                   return (
-                    <div key={key} role="group" aria-label={`${dayLabel(d)}, ${slot.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}${!past && isBest(d, h) ? ` · ${t("social.cal.bestSlot")}` : ""}`}
+                    <div key={key} role="group" aria-label={`${dayLabel(d)}, ${slotLabel}${!past && isBest(d, h) ? ` · ${t("social.cal.bestSlot")}` : ""}`}
                       className={`sx-cal-slot${past ? " is-past" : ""}${isNow ? " is-now" : ""}${!past && isBest(d, h) ? " is-best" : ""}${over === key ? " is-over" : ""}`}
-                      onClick={() => { if (!past) onNew(slot); }}
-                      {...dragProps(key, (p) => { const f = p.scheduledAt ? new Date(p.scheduledAt) : null; return at(d, h, f && f.getHours() === h ? f.getMinutes() : 0); })}>
+                      onClick={() => { if (!past && slot) onNew(slot); }}
+                      {...(slot ? dragProps(key, (p) => { const f = p.scheduledAt ? new Date(p.scheduledAt) : null; return at(d, h, f && f.getHours() === h ? f.getMinutes() : 0); }) : {})}>
                       {items.map((p) => chip(p, mode === "week"))}
-                      {!past && <button type="button" className="sx-cal-slot-add" onClick={(e) => { e.stopPropagation(); onNew(slot); }}
-                        aria-label={t("social.cal.addAt", { date: dayLabel(d), time: slot.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" }) })}><Icon name="plus" size={13} /></button>}
+                      {!past && slot && <button type="button" className="sx-cal-slot-add" onClick={(e) => { e.stopPropagation(); onNew(slot); }}
+                        aria-label={t("social.cal.addAt", { date: dayLabel(d), time: slotLabel })}><Icon name="plus" size={13} /></button>}
                     </div>
                   );
                 })}

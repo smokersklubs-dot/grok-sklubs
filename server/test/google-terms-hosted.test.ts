@@ -99,7 +99,7 @@ async function viaGoogle(claims: Record<string, unknown>, opts: { start?: { meth
 process.env.GOOGLE_LOGIN_CLIENT_ID = CLIENT_ID;
 process.env.GOOGLE_LOGIN_CLIENT_SECRET = CLIENT_SECRET;
 const hosted = await import("../src/hosted.js");
-const owner = await call("POST", "/auth/signup", { body: { email: "owner@example.com", password: "owner-password-1" } });
+const owner = await call("POST", "/auth/signup", { body: { email: "owner@example.com", password: "soleil-levant-1" } });
 assert.equal(owner.status, 200);
 const post = (url: string, body: unknown) => api.request(url, { method: "POST", headers: { "content-type": "application/json", origin: "https://sklubot.example", host: "sklubot.example" }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null), cookie: r.headers.getSetCookie().map((s) => s.split(";")[0]).find((s) => s.startsWith("sklubot_session=") && s.length > 20) ?? "" }));
 

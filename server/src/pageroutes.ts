@@ -41,7 +41,7 @@ import { PAGE_COMMENT_PARAM, withCommentLayer } from "./clientshared/pagecomment
  *   GET /p/:token/s/:sig/[<file>]  a private page and its files under a signed address (2 hours, pagefiles.ts)
  *   GET /p/:token/v/:id/:sig/…     a version's preview under a signed address (2 hours)
  *   GET, POST /p/:token/~report    « Signaler » (hosted mode, pagepublic.ts)
- *   GET /runtime/<lib>@<v>/<file>  Sklubot's own libraries for pages (runtimelibs.ts)
+ *   GET /runtime/<lib>@<v>/<file>  Ollobu's own libraries for pages (runtimelibs.ts)
  * With PAGES_ORIGIN (pagesorigin.ts) these are served on the pages host only; on the app's host they redirect there.
  * The HTML served is the latest stored version (pagestore.ts), never the bot's library copy.
  * Owner side (signed in; only their own pages):
@@ -80,7 +80,7 @@ function documentHeaders(page: PageRow, directory: string, raw?: string) {
   if (!isArtifact(page)) return pageHeaders({}, { legacy: !!legacyPages.get(page.botId, page.path) });
   const assets = new URL(directory, pagesBase()).href;
   const wasm = page.visibility === "private" && verifiedRapierDocument(raw) ? " 'wasm-unsafe-eval'" : "";
-  const runtime = `${pagesBase()}/runtime/`; // Sklubot's own libraries (runtimelibs.ts), never a CDN
+  const runtime = `${pagesBase()}/runtime/`; // Ollobu's own libraries (runtimelibs.ts), never a CDN
   return pageHeaders({ "content-security-policy": [
     "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src 'unsafe-inline'${wasm} ${assets} ${runtime}`,
     `style-src 'unsafe-inline' ${assets}`, `img-src data: blob: ${assets}`,
@@ -113,8 +113,8 @@ export function registerPageSite(site: Hono<any>, deps: PagePublicDeps) {
     // The pages host never sees the session cookie: a private page's owner is recognised on the app's host.
     if (page.visibility === "private" && onPagesHost(c)) return c.redirect(toAppHost(c), 302);
     if (away(c) && page.visibility !== "private") return c.redirect(toPagesHost(c), 302);
-    // A private page is only for its owner, signed in to this Sklubot (the session cookie); anyone else gets a 404.
-    if (page.visibility === "private" && !owns(c, page)) return gone(c, "This page is private. Sign in to Sklubot as its owner to open it.", { "cache-control": "no-store", "x-robots-tag": "noindex" });
+    // A private page is only for its owner, signed in to this Ollobu (the session cookie); anyone else gets a 404.
+    if (page.visibility === "private" && !owns(c, page)) return gone(c, "This page is private. Sign in to Ollobu as its owner to open it.", { "cache-control": "no-store", "x-robots-tag": "noindex" });
     const hasFiles = pageFiles.names(page.botId, page.path).length > 0;
     const keep = commenting(c) ? `?${PAGE_COMMENT_PARAM}=1` : "";
     if ((hasFiles || away(c)) && page.visibility === "private") return c.redirect(`${away(c) ? pagesOrigin() : ""}/p/${page.token}/s/${signPage(page.token, undefined, page.userId)}/${keep}`, 302);
@@ -155,7 +155,7 @@ export function registerPageSite(site: Hono<any>, deps: PagePublicDeps) {
   site.get("/p/:token/s/:sig/*", (c) => {
     if (away(c)) return c.redirect(toPagesHost(c), 302);
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
-    if (!page || !verifySigned(page.token, c.req.param("sig")!)) return gone(c, "This address has expired. Open the page again from Sklubot.");
+    if (!page || !verifySigned(page.token, c.req.param("sig")!)) return gone(c, "This address has expired. Open the page again from Ollobu.");
     const rest = decodeURIComponent(c.req.path.split("/").slice(5).join("/"));
     if (!rest) { const body = readHtml(page); return body === null ? gone(c, NOT_SHARED) : html(c, page, body); }
     return serveFile(c, page, rest);

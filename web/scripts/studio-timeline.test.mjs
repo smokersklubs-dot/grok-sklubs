@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mustRun } from "./require-env.mjs";
+import { browserWhy, mustRun } from "./require-env.mjs";
 import {
   FRAME, beatTimes, cutPoints, emptyHistory, moveItem, moveShot, record, redo, removeItem, snap, snapTargets, span,
   splitAt, trimItem, trimShot, undo,
@@ -130,7 +130,7 @@ test("delete keeps one shot, and undo/redo walk back and forth through the edits
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* optional outside CI */ }
 test("in the editor, S splits the selected shot, Ctrl+Z / Ctrl+Shift+Z undo and redo, arrows step one frame, touch selects", {
-  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
+  skip: mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(chromium)), timeout: 120_000,
 }, async (t) => {
   const { createServer } = await import("vite");
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");

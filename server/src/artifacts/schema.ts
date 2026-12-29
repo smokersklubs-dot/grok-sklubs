@@ -13,7 +13,7 @@ export interface Schema {
   enum?: readonly unknown[]; const?: unknown; items?: Schema; minItems?: number; maxItems?: number;
   minLength?: number; maxLength?: number; pattern?: string; minimum?: number; maximum?: number;
 }
-/** Top-level arguments Sklubot itself adds to some tools (grounding.ts QUOTE_ARG), always accepted. */
+/** Top-level arguments Ollobu itself adds to some tools (grounding.ts QUOTE_ARG), always accepted. */
 const ALWAYS = new Set(["user_quote"]);
 const kind = (v: unknown) => (v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v);
 const fits = (t: Schema["type"], v: unknown) => t === undefined || (t === "number" ? typeof v === "number" && Number.isFinite(v) : t === "integer" ? Number.isInteger(v) : kind(v) === t);

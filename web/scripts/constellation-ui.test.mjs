@@ -128,3 +128,39 @@ test("the focused bot's card and announcement name its model", { skip, timeout: 
     assert.match(await page.locator(".cst-stage [role=status]").last().textContent(), /modèle : /);
   } finally { await ctx.close(); }
 });
+
+// Regression: the command header and wrapped filters must not clip the map's controls on a small phone.
+test("small phones: 60 bots, reachable map controls and all legend entries in French and English", { skip, timeout: 90_000 }, async () => {
+  for (const query of ["", "&theme=dark&lang=en"]) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: "fr-FR", isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const errors = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.goto(`${base}?dev=gallery&embed=1&section=constellation&n=60${query}`, { waitUntil: "networkidle" });
+      await page.waitForSelector(".cst-stage canvas");
+      const legend = page.locator(".cst-legend-btn"), zoom = page.locator(".cst-zoom");
+      const geometry = await page.evaluate(() => {
+        const main = document.querySelector(".command-view").getBoundingClientRect();
+        const stage = document.querySelector(".cst-stage").getBoundingClientRect();
+        const legend = document.querySelector(".cst-legend-btn").getBoundingClientRect(), zoom = document.querySelector(".cst-zoom").getBoundingClientRect();
+        return { stage: stage.height, bottom: Math.min(main.bottom, innerHeight), legend: legend.bottom, zoom: zoom.bottom };
+      });
+      assert.ok(geometry.stage >= 200, "the canvas keeps a usable height");
+      assert.ok(geometry.legend <= geometry.bottom + 1 && geometry.zoom <= geometry.bottom + 1, JSON.stringify(geometry));
+      await legend.tap();
+      assert.equal(await legend.getAttribute("aria-expanded"), "true");
+      const list = page.locator(".cst-legend-list");
+      assert.equal(await list.locator("li").count(), 11, "all legend entries remain available");
+      await list.locator("li").last().scrollIntoViewIfNeeded();
+      const inside = await list.evaluate(el => {
+        const list = el.getBoundingClientRect(), stage = el.closest(".cst-stage").getBoundingClientRect(), last = el.lastElementChild.getBoundingClientRect();
+        return getComputedStyle(el).overflowY === "auto" && last.top >= list.top - 1 && last.bottom <= list.bottom + 1 && list.top >= stage.top - 1 && list.bottom <= stage.bottom + 1;
+      });
+      assert.ok(inside, "the last item can be reached by scrolling the legend itself, not a clipped parent");
+      await legend.tap();
+      assert.equal(await legend.getAttribute("aria-expanded"), "false");
+      await zoom.getByRole("button").first().tap();
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  }
+});

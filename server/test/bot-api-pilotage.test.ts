@@ -88,7 +88,7 @@ let readSecret = "";
 
 test("setup: account, two bots, a full key and a read-only key", async () => {
   resetLimits();
-  userA = (await call("a", "POST", "/auth/signup", { email: "a@pilot.example", name: "Alice", password: "password123" })).json.user.id;
+  userA = (await call("a", "POST", "/auth/signup", { email: "a@pilot.example", name: "Alice", password: "mot-de-passe-test" })).json.user.id;
   botId = (await call("a", "POST", "/bots", { name: "Pilote" })).json.bot.id;
   otherBotId = (await call("a", "POST", "/bots", { name: "Autre" })).json.bot.id;
   assert.ok(botId && otherBotId);

@@ -50,31 +50,65 @@ function fixture(t, { native = false, name = "sample.preprod-v50-copy.sqlite", e
 const snapshot = dir => readdirSync(dir).sort().map(name => [name, sha(join(dir, name))]);
 const usage = db => ["subscription_account_usage", "subscription_bot_usage"].map(table =>
   db.prepare("SELECT * FROM " + table + " ORDER BY user_id").all());
+const owners = db => ["users", "bots"].map(table => db.prepare("SELECT * FROM " + table + " ORDER BY id").all());
+const holds = db => db.prepare("SELECT user_id,plan_id,status,operator_hold FROM subscriptions ORDER BY user_id").all().map(row => Object.values(row));
+const newTables = ["phone_rules", "phone_dnc", "phone_optouts", "phone_log", "approval_calls", "whatsapp_cloud_windows", "design_private_systems", "composio_auth_attempts"];
+
 
 test("detached usage V50 fails native preflight, converts to a restartable V51 and preserves both owners", t => {
   const { source, destination, dir } = fixture(t);
   const digest = sha(source);
   const before = open(source, db => {
     assert.throws(() => migrate(db, source), /lineage mismatch at version 50.*subscription account schema/i);
-    return usage(db);
+    return { usage: usage(db), owners: owners(db) };
   });
   assert.equal(sha(source), digest);
   const result = recoverPreprod(source, digest);
   assert.equal(result.destination, destination);
   assert.equal(result.sourceVersion, 50);
   assert.equal(result.targetVersion, 51);
+  // VACUUM INTO creates a compact standalone copy, not byte-identical SQLite pages.
+  const logical = db => {
+    const schema = db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name").all();
+    const tables = schema.filter(row => row.type === "table");
+    return { schema, rows: tables.map(({name}) => [name, db.prepare('SELECT * FROM "' + name.replaceAll('"', '""') + '"').all().map(row => JSON.stringify(row)).sort()]) };
+  };
+  const candidateContents = open(destination, logical);
+  const expectedHolds = [["alice","plan1","suspended",1], ["bob","plan2","active",0]];
   open(destination, db => {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 51);
-    // The restartable V51 candidate is then upgraded by the ordinary startup path (V52 telephony).
+    assert.deepEqual(owners(db), before.owners);
+    assert.deepEqual(usage(db), before.usage);
+    assert.deepEqual(holds(db), expectedHolds);
+    // The restartable V51 candidate is upgraded by the ordinary startup path through all three additive migrations.
     const upgraded = migrate(db, destination);
-    assert.deepEqual({ from: upgraded.from, to: upgraded.to, applied: upgraded.applied }, { from: 51, to: 52, applied: ["52-telephony"] });
-    assert.match(upgraded.backup, /sample\.preprod-v51-candidate\.sqlite\.pre-v51-to-v52-\d{8}T\d{6}\.bak$/);
-    assert.deepEqual(migrate(db, destination), { from: 52, to: 52, applied: [], backup: null });
-    const holds = db.prepare("SELECT user_id,plan_id,status,operator_hold FROM subscriptions ORDER BY user_id").all();
-    assert.deepEqual(holds.map(row => Object.values(row)), [
-      ["alice","plan1","suspended",1], ["bob","plan2","active",0],
-    ]);
-    assert.deepEqual(usage(db), before);
+    assert.deepEqual({ from: upgraded.from, to: upgraded.to, applied: upgraded.applied }, { from: 51, to: 54, applied: ["52-telephony", "53-private-design-systems", "54-composio-auth"] });
+    assert.match(upgraded.backup, /sample\.preprod-v51-candidate\.sqlite\.pre-v51-to-v54-\d{8}T\d{6}\.bak$/);
+    open(upgraded.backup, backup => {
+      assert.equal(backup.prepare("PRAGMA user_version").get().user_version, 51);
+      assert.deepEqual(logical(backup), candidateContents, "backup retains the entire V51 schema and every row");
+      assert.equal(backup.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+      assert.deepEqual(owners(backup), before.owners);
+      assert.deepEqual(usage(backup), before.usage);
+      assert.deepEqual(holds(backup), expectedHolds);
+    });
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 54);
+  });
+  // Close the migrated file and reopen it as an actual restart; no migration is reapplied or backup recreated.
+  open(destination, db => {
+    assert.deepEqual(migrate(db, destination), { from: 54, to: 54, applied: [], backup: null });
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 54);
+    assert.deepEqual(holds(db), expectedHolds);
+    assert.deepEqual(owners(db), before.owners);
+    assert.deepEqual(usage(db), before.usage);
+    for (const table of newTables) assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, `${table} exists without fabricated records`);
+    // Both new private schemas enforce the owning account at the SQLite boundary.
+    assert.throws(() => db.exec(`INSERT INTO design_private_systems(id,user_id,name,design,tokens,provenance,ignored,fingerprint,created_at)
+      VALUES('x','unknown','fixture','{}','{}','{}',0,'digest',1)`), /FOREIGN KEY constraint failed/);
+    assert.throws(() => db.exec(`INSERT INTO composio_auth_attempts(id,user_id,toolkit,config_hash,provider_user,auth_config,status,created_at,expires_at)
+      VALUES('x','unknown','fixture','hash','remote','config','pending',1,2)`), /FOREIGN KEY constraint failed/);
+    assert.throws(() => db.exec(`INSERT INTO composio_auth_attempts(id,user_id,toolkit,config_hash,provider_user,auth_config,status,created_at,expires_at)
+      VALUES('x','alice','fixture','hash','remote','config','fabricated',1,2)`), /CHECK constraint failed/);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   });

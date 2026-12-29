@@ -2,21 +2,21 @@
 'use strict';
 /**
  * Android phones by USB (protocol 1.9, docs/RELAIS-PROTOCOLE.md §20, A-FAIRE L177): the rules the Relais imposes,
- * whatever Sklubot asks. The phone itself must first have accepted this computer (its « Autoriser le débogage USB »
+ * whatever Ollobu asks. The phone itself must first have accepted this computer (its « Autoriser le débogage USB »
  * dialog): a phone that did not is listed as `unauthorized`, without model, and nothing can be sent to it.
  *
  *  - Asked HERE, on the computer, the first time each bot uses each phone (askGuard kind "phone"); the yes lasts
  *    until Stop or until the Relais closes. Listing the phones asks nothing (no screen, no touch).
  *  - One bot at a time per phone: another bot gets `busy` (with `holder`) until the first one has been idle 20 s.
- *    « {phone} utilisé par {bot} » is shown on the computer (banner + window) and sent to Sklubot (events
+ *    « {phone} utilisé par {bot} » is shown on the computer (banner + window) and sent to Ollobu (events
  *    `phone.started` / `phone.ended`).
  *  - Stop (banner, tray, hotkey) wins: it ends every phone use, aborts the adb commands under way, forgets every yes
  *    and locks the Relais (`locked` for everything, as for the computer).
- *  - Never in Sklubot's own app, the system installer (nothing gets installed from here: there is no install
+ *  - Never in Ollobu's own app, the system installer (nothing gets installed from here: there is no install
  *    operation at all) or the system settings, nor in an app of the owner's keep-out list (`guard.set keepApps`):
  *    `blocked_app` / `keep_out` for screenshots, the UI tree, touches, typing and keys. The app in front is re-read
  *    right before each action; unreadable → `foreground_unknown` (fail closed).
- *  - Typing: the focused field is re-read first; a password field is refused (`password_field`) unless Sklubot sends
+ *  - Typing: the focused field is re-read first; a password field is refused (`password_field`) unless Ollobu sends
  *    `force` (the owner approved that exact action on a card) AND the owner allows it again here (kind "phone_password").
  *    The text is never written to the local log (its length only).
  */
@@ -27,7 +27,7 @@ const HANDOVER_IDLE_MS = 20_000;
 const USE_IDLE_MS = 120_000;
 /** Apps the Relais never reads or touches on a phone (package prefixes). */
 const DENIED_PACKAGES = [
-  { group: 'Sklubot', test: (/** @type {string} */ p) => /sklubot/i.test(p) },
+  { group: 'Ollobu', test: (/** @type {string} */ p) => /sklubot/i.test(p) },
   { group: 'system installer', test: (/** @type {string} */ p) => /^com\.(google\.)?android\.packageinstaller$/.test(p) || p === 'com.android.permissioncontroller' || p === 'com.google.android.permissioncontroller' },
   { group: 'system settings', test: (/** @type {string} */ p) => p === 'com.android.settings' },
 ];
@@ -189,7 +189,7 @@ class PhoneUsb {
     try { ui = await this.caps.androidUi({ serial, maxNodes: 400, signal }); } catch { ui = null; }
     if (!ui) return { code: ERR.FOREGROUND_UNKNOWN, message: 'cannot read the field that has the focus: nothing was typed' };
     if (!ui.focusedPassword) return null;
-    if (!args.force) return { code: ERR.PASSWORD_FIELD, message: 'a password field has the focus: the owner types passwords, or approves this exact action in Sklubot' };
+    if (!args.force) return { code: ERR.PASSWORD_FIELD, message: 'a password field has the focus: the owner types passwords, or approves this exact action in Ollobu' };
     if (this.core.d.autoConfirm) return null;
     const field = ui.focusedEdit && ui.focusedEdit.id ? ui.focusedEdit.id : 'password';
     const answer = await this.core.askGuard(bot, /** @type {any} */ ('phone_password'), `${ui.package} · ${field} · ${args.text.length} ${args.text.length === 1 ? 'character' : 'characters'}`);
@@ -225,7 +225,7 @@ class PhoneUsb {
     this.changed();
   }
 
-  /** A bot (or Sklubot's Stop, bot "sklubot") releases a phone. Sklubot's own release also forgets every yes for it. @param {Bot} bot @param {string|undefined} serial */
+  /** A bot (or Ollobu's Stop, bot "sklubot") releases a phone. Ollobu's own release also forgets every yes for it. @param {Bot} bot @param {string|undefined} serial */
   release(bot, serial) {
     let n = 0;
     for (const u of [...this.uses.values()]) {

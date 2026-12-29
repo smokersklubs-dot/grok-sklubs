@@ -9,7 +9,7 @@ import type { Card, Locale, Row } from "./shared.js";
 import type { PeerReviewResult } from "./peerreviewtypes.js";
 
 /**
- * L77, the rest of « Relecture entre bots » (Sklubot's own code; ideas from the open-code-review, Plannotator and ECC
+ * L77, the rest of « Relecture entre bots » (Ollobu's own code; ideas from the open-code-review, Plannotator and ECC
  * audits, no code reused here):
  *  - « Relecteur d'un autre fournisseur »: the list of possible reviewers says which ones run on another provider than
  *    the author (a model from another company does not share the author's blind spots); they come first.

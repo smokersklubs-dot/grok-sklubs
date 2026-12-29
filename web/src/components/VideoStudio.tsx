@@ -10,6 +10,8 @@ import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { jobActive, useStudioJob } from "../lib/studioJobs";
 import { StudioJobProgress } from "./StudioJobProgress";
 import { StudioHome } from "./StudioHome";
+import type { VideoMediaSeed } from "../lib/videoMediaHandoff";
+import { newUuid } from "../lib/uuid";
 
 type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
@@ -44,13 +46,17 @@ function StudioCollection() {
   </section>;
 }
 
-export function VideoStudio({ onClose }: { onClose: () => void }) {
+export function VideoStudio({ onClose,seed }: { onClose: () => void;seed?:VideoMediaSeed }) {
+  const account=useStore(s=>s.user?.id);
+  const [pickedSeed,setPickedSeed]=useState(()=>seed?.ownerId===account?seed:undefined);
+  const media=pickedSeed?.ownerId===account?pickedSeed:undefined;
+  useEffect(()=>{if(seed&&seed.ownerId!==account)onClose();},[account,seed,onClose]);
   const bots = useStore((s) => s.bots),
     selected = useStore((s) => s.selectedId),
     fr = useStore((s) => s.locale === "fr");
   const choices = Object.values(bots).filter((b) => b.kind === "agent" && !b.access);
-  const [bot, setBot] = useState(() => choices.find((b) => b.id === selected)?.id ?? choices[0]?.id ?? "");
-  const [title, setTitle] = useState(""),
+  const [bot, setBot] = useState(() => media?.botId ?? choices.find((b) => b.id === selected)?.id ?? choices[0]?.id ?? "");
+  const [title, setTitle] = useState(media?.title??""),
     [lines, setLines] = useState(""),
     [aspect, setAspect] = useState<Story["aspect"]>("wide");
   const [files, setFiles] = useState<File[]>([]),
@@ -58,16 +64,16 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(""),
     [error, setError] = useState("");
-  const key = useRef(crypto.randomUUID()),
+  const key = useRef(newUuid()),
     pending = useRef(false),
     uploaded = useRef(new WeakMap<File, { bot: string; path: string }>());
   const [libraryAudio, setLibraryAudio] = useState("");
   const [subtitleRush, setSubtitleRush] = useState(false);
-  const singleRush = files.length === 1 && /\.(mp4|mov|webm)$/i.test(files[0].name);
+  const singleRush = !media && files.length === 1 && /\.(mp4|mov|webm)$/i.test(files[0].name);
   const usingRush = singleRush && subtitleRush;
   const songInput = useRef<HTMLInputElement>(null);
   // The home (« Commencer » and « Mes montages ») comes first; the form below starts a new film.
-  const [stage, setStage] = useState<"home" | "form">(() => new URLSearchParams(location.search).get("collection") === "1" ? "form" : "home");
+  const [stage, setStage] = useState<"home" | "form">(() => media||new URLSearchParams(location.search).get("collection") === "1" ? "form" : "home");
   const open = (target: string, result: Opened) => {
     const s = useStore.getState();
     s.selectBot(target);
@@ -76,7 +82,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   };
   // A rush is read by Whisper on the bot's desktop (up to 5 minutes of speech): a background job. The window can be
   // closed meanwhile; reopening it shows the job again, and its project opens when it is ready.
-  const rush = useStudioJob<Opened>(bot, "rush", undefined, done => {
+  const rush = useStudioJob<Opened>(bot, "rush", media?null:undefined, done => {
     if (done.result) open(bot, done.result);
     return true;
   });
@@ -99,13 +105,15 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   }
   async function create() {
     if (!title.trim() || !bot || pending.current) return;
+    if (subtitleRush && !singleRush) { setError(tr("studio.home.rushChoose")); return; }
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      if (files.length > 60 || [...files, ...(song ? [song] : [])].some((f) => f.size > MAX_UPLOAD_BYTES))
+      if (files.length+(media?1:0) > 60 || [...files, ...(song ? [song] : [])].some((f) => f.size > MAX_UPLOAD_BYTES))
         throw Error(tr("studio.upShotsGbPer"));
-      const paths: string[] = [];
+      if(media&&(media.ownerId!==useStore.getState().user?.id||media.botId!==bot))throw Error(tr("social.handoff.unavailableMedia"));
+      const paths: string[] = media?[media.path]:[];
       for (const f of files) paths.push(await upload(f));
       const story: Story | undefined = usingRush ? undefined : {
         title: title.trim(),
@@ -119,11 +127,14 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         throw Error(
           tr("studio.checkTimingsUseSeconds"),
         );
-      const result = await rush.start<Opened>("/bots/" + bot + "/video-studio", {
+      const payload={
         key: key.current,
+        ...(media?{designSeed:{path:media.path,sha256:media.sha256}}:{}),
         ...(story ? { story } : { rush: { file: paths[0], title: title.trim(), aspect, rough_cut: true } }),
-      });
-      if (result) open(bot, result);
+      };
+      const result=media?await api<Opened>("POST","/bots/"+bot+"/video-studio",payload,undefined,media.ownerId):await rush.start<Opened>("/bots/"+bot+"/video-studio",payload);
+      const latest=useStore.getState();
+      if (result&&(!media||(latest.user?.id===media.ownerId&&latest.view==="design"&&latest.modal?.kind==="videoStudio"&&latest.modal.seed?.path===media.path))) open(bot, result);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -134,7 +145,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   if (stage === "home") return (
     <Modal title={tr("studio.videoStudio")} className="xfield-video-modal is-home" onClose={onClose} size="xl">
       <StudioHome
-        onStart={start => { if (start.aspect) setAspect(start.aspect); setStage("form"); }}
+        onStart={start => { if (start.aspect) setAspect(start.aspect); setSubtitleRush(!!start.rush); setError(""); setStage("form"); }}
         onOpen={project => open(project.botId, { token: project.token, title: project.title, botId: project.botId })} />
     </Modal>
   );
@@ -154,7 +165,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
           void create();
         }}
       >
-        {!busy && !jobActive(rush.job) && <button type="button" className="btn btn-small studio-home-back" onClick={() => setStage("home")}>
+        {!busy && !jobActive(rush.job) && <button type="button" className="btn btn-small studio-home-back" onClick={() => {setPickedSeed(undefined);setStage("home");}}>
           <Icon name="arrowLeft" size={15} />{tr("studio.home.back")}</button>}
         <StudioCollection />
         <label>
@@ -172,7 +183,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         <div className="studio-pair">
           <label>
             {tr("studio.botWorkspace")}
-            <select className="input" value={bot} onChange={(e) => { setBot(e.target.value); setLibraryAudio(""); }}>
+            <select className="input" value={bot} disabled={!!media} onChange={(e) => { setBot(e.target.value); setLibraryAudio(""); }}>
               {choices.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -185,12 +196,13 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             <select className="input" value={aspect} onChange={(e) => setAspect(e.target.value as Story["aspect"])}>
               <option value="wide">{tr("studio.format.wide")}</option>
               <option value="vertical">{tr("studio.format.vertical")}</option>
+              <option value="portrait">{tr("studio.home.portrait")} (4:5)</option>
               <option value="square">{tr("studio.format.square")}</option>
               <option value="portrait">{tr("studio.format.vertical").replace("9:16", "4:5")}</option>
             </select>
           </label>
         </div>
-        {!usingRush && <label>
+        {!subtitleRush && <label>
           {tr("studio.shotCaptions")}
           <textarea
             className="input"
@@ -203,17 +215,19 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             }
           />
         </label>}
+        {media&&<div className="studio-job" data-testid="design-video-seed"><p>{tr("design.video.attached",{title:media.title})}</p><button type="button" className="btn btn-small" onClick={()=>setPickedSeed(undefined)}>{tr("design.video.remove")}</button></div>}
         <div className="studio-pair">
           <label>
             {tr("studio.imagesClips")}
             <input
               type="file"
-              multiple
-              accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov"
+              multiple={!subtitleRush}
+              accept={subtitleRush ? ".mp4,.webm,.mov" : ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov"}
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             />
+            {!!files.length && <small>{files.map(f => f.name).join(", ")}</small>}
           </label>
-          {!usingRush && <label>
+          {!subtitleRush && <label>
             {tr("studio.soundtrack")}
             <input
               type="file"
@@ -223,9 +237,10 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             />
           </label>}
         </div>
-        {singleRush && <label className="studio-rush-option"><input type="checkbox" checked={subtitleRush}
+        {(singleRush || subtitleRush) && <label className="studio-rush-option"><input type="checkbox" checked={subtitleRush}
           onChange={event => setSubtitleRush(event.target.checked)} /> {tr("studio.rushSubtitle")}</label>}
-        {!usingRush && <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
+        {subtitleRush && !singleRush && <p role="status">{tr("studio.home.rushChoose")}</p>}
+        {!subtitleRush && <StudioLibraryAudio key={bot} bot={bot} value={libraryAudio} fr={fr} onPick={path => {
           setLibraryAudio(path); setSong(null); if (songInput.current) songInput.current.value = "";
         }} />}
         <ErrorNote>{error}</ErrorNote>
@@ -243,7 +258,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             <button type="button" className="btn btn-small" onClick={rush.forget}>{tr("studio.job.close")}</button>
           </div>
         </div>}
-        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !bot} aria-disabled={!title.trim() ? true : undefined}
+        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !bot || (subtitleRush && !singleRush)} aria-disabled={!title.trim() ? true : undefined}
           onClick={event => { if (!title.trim()) { event.preventDefault(); setError(tr("studio.needTitle")); } }}>
           {busy ? progress || (tr("studio.preparing")) : tr("studio.openTimeline")}
         </button>

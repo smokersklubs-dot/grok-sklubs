@@ -23,8 +23,8 @@ import { record } from "./usage.js";
  *
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/web-search.js (readResponses, sourceOf, dedupe, the DeepSeek entry of SEARCH_APIS, the skip-after-refusal
- * idea), Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0; modified for Sklubot: TypeScript, only
- * the three documented features above, keys used inside the provider object (postOwn), Sklubot's provider chain.
+ * idea), Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0; modified for Ollobu: TypeScript, only
+ * the three documented features above, keys used inside the provider object (postOwn), Ollobu's provider chain.
  */
 
 /** A provider whose own documented search can be called (OpenAiCompatProvider). */

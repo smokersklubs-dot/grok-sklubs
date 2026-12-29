@@ -1,6 +1,6 @@
 export * from "./failuretypes.js"; export type * from "./facttypes.js"; export type * from "./downloadtypes.js"; export type * from "./recruittypes.js"; export type * from "./roomroutingtypes.js"; // « Coordinateur d'échecs », « Bot recruteur », « Qui répond »
 /**
- * Wire contract between the Sklubot server and web app.
+ * Wire contract between the Ollobu server and web app.
  * Type-only: the web app imports this file with `import type`.
  */
 import type { TodayKind } from "./todayminutes.js"; import type { RecruitCard } from "./recruittypes.js"; import type { RouteNoticeAction } from "./roomroutingtypes.js"; import type { ResendNoticeAction } from "./channeltypes.js"; import type { SecretFound } from "./shared-secrets.js"; import type { PeerReviewResult } from "./peerreviewtypes.js"; import type { ViewCard } from "./viewtypes.js"; import type { TrajectoryCard } from "./creationtypes.js"; import type { CodeCard } from "./codecardtypes.js"; import type { PollCard } from "./polltypes.js"; import type { BatchCard } from "./batchtypes.js"; import type { PageLossCard } from "./pagekeeptypes.js"; export type * from "./pagekeeptypes.js"; import type { AudienceNoticeAction, RedactionOffer } from "./sharechecktypes.js"; export type * from "./sharechecktypes.js";
@@ -160,7 +160,7 @@ import type { Locale } from "./clientshared/locales.js"; export type { Locale };
  * `emailUnverified` / `onboarding` (publicsignup.ts): only present, and true, on a new public account that has them pending.
  * `emailVerifyDeadline`: with `emailUnverified`, when the account is deleted if its address is still not confirmed (ms).
  */
-export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later"; /** the account's brand may be copied into its projects: asked once (brand-copy.ts) */ brandCopy?: true }
+export interface User { id: string; email: string; name: string; locale: Locale; emailUnverified?: true; emailVerifyDeadline?: number; onboarding?: true; /** skipped "Active les notifications": Today asks once more */ pushPrompt?: "later"; /** the account's brand may be copied into its projects: asked once (brand-copy.ts) */ brandCopy?: true; /** « Mode simple » chosen on the account (hard test 3: it was per-device and language changes seemed to reset it); absent = never chosen, the default applies */ simpleMode?: boolean }
 
 /** A file shown in the chat. `path` is relative to the bot's library; fetch it with GET /bots/:id/files/view?path=. */
 export interface Attachment { name: string; path: string; mime: string; size: number }
@@ -217,7 +217,7 @@ export interface Bot {
   createdBy: string | null;
   /**
    * Wave 7 (spec 08 A1): programs on this bot's Linux computer may call APIs with the user's vault secrets through
-   * Sklubot's credential relay (the key is added outside the computer and never enters it). Off by default.
+   * Ollobu's credential relay (the key is added outside the computer and never enters it). Off by default.
    */
   relayEnabled: boolean;
   /**
@@ -323,7 +323,7 @@ export type RowBody =
   /** `grant`: what allowed this state-changing action (the user's quote, the reviewer's reason, a card). */
   | { kind: "step"; callId: string; tool: string; label: string; status: "running" | "done" | "error" | "waiting" | "denied"; args: Record<string, unknown>; summary?: string; grant?: Grant }
   | { kind: "card"; card: Card }
-  /** `relay`: something happened on one of the user's own computers (Sklubot Relais): a control session started or ended, Stop was pressed, a request was refused there. */
+  /** `relay`: something happened on one of the user's own computers (Ollobu Relais): a control session started or ended, Stop was pressed, a request was refused there. */
   /**
    * `progress`: a short interim update the bot posted during long work (progress_update); a light line, not its reply.
    * `selfupdate`: the bot changed its own settings (self_update); `undo` offers to put them back.
@@ -335,7 +335,7 @@ export type RowBody =
    * pick the work back up; `reason: "gone"`, the subscription tool's process ended without finishing the turn.
    * "watch": the turn watch (agent/watch.ts), see WatchNoticeAction.
    */
-  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } | /** OBT-183 native/sendhold.ts */ { kind: "hold"; holdId: string; status: "pending" | "cancelled" | "sent"; expiresAt: number } | /** V1-062 audiencecheck.ts */ AudienceNoticeAction };
+  | { kind: "notice"; tone: "info" | "warn" | "error"; text: string; /** Alertes épurées (28/12/2026) : identité stable d'une alerte récurrente (« openrouter-credit »…) — une seule occurrence dans le fil, mise à jour sur place quand le montant/l'état change (clientshared/alerts.ts) ; `resolved` : l'alerte est terminée, elle ne réapparaît que si elle revient après cette résolution. */ alert?: string; resolved?: true; /** Statut du bot épuré (28/12/2026) : bascule sur le modèle de secours (« switch », primaryrest.ts), retour au modèle habituel (« back »), abonnement à sa limite passé en secours (« limit », sublimit.ts) — regroupées avec les notices watch du même tour en une seule ligne discrète, historique dépliant (clientshared/botstatus.ts). */ botStatus?: "switch" | "back" | "limit"; action?: { kind: "continue"; status: "pending" | "done"; reason?: "timeout" | "busy" | "gone" | "restart"; /** L72: "continue on my own until done" is offered too */ auto?: boolean } | { kind: "settings"; section: string } | HostedNoticeAction | WatchNoticeAction | SubLimitNoticeAction | RouteNoticeAction | ResendNoticeAction | /** L94 */ { kind: "note"; noteId: number; status: "pending" | "done" } | /** L98 */ { kind: "undo"; undoId: string; status: "pending" | "done" | "expired"; expiresAt: number } | /** OBT-183 native/sendhold.ts */ { kind: "hold"; holdId: string; status: "pending" | "cancelled" | "sent"; expiresAt: number } | /** V1-062 audiencecheck.ts */ AudienceNoticeAction };
 
 /**
  * The turn watch's notice (agent/watch.ts), at most one of each per turn. `watch`: "silent" — the AI has sent nothing yet
@@ -517,7 +517,7 @@ export interface Profile { name: string; timezone: string; company: string; pref
  * the next model. `maxContinuations`: automatic continuations of a reply cut off by the output limit.
  * `envFallbacks`: backups set by the server's admin (FALLBACK_MODELS), used when the account sets none. `mutualAid`: « Entraide entre bots » (agent/failures.ts, on by default).
  */
-export interface ReliabilitySettings { fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
+export interface ReliabilitySettings { /** An explicit choice for future human-created companions, never existing bots. */ newBotModel?: string; newBotDefault?: { selected: string; unavailable: boolean; options: ModelOption[] }; fallbackModels: string[]; maxRetries: number; maxContinuations: number; envFallbacks: string[]; mutualAid: boolean; freeRelay: boolean; /** The free models used as backups when nothing is chosen anywhere (free relay on). */ freeDefaults?: string[];
   /** When the account agreed to each external free service, which may keep and reuse messages, by its name (freeservice.ts); absent: never, or taken back. */ freeServicesAccepted: Record<string, number>; /** The external free services this server offers to the account. */ freeServices?: string[] }
 export const RELIABILITY_LIMITS = { maxRetries: 6, maxContinuations: 5, fallbackModels: 5 } as const;
 
@@ -566,7 +566,7 @@ export interface AuditEntry { id: number; at: number; botId: string | null; kind
 export interface TelegramStatus { connected: boolean; username: string | null; linked: boolean; linkCode: string | null }
 
 /** A page a bot published at a public address. */
-/** `visibility`: "link" — anyone with the address; "private" — only the owner, signed in to this Sklubot. */
+/** `visibility`: "link" — anyone with the address; "private" — only the owner, signed in to this Ollobu. */
 export interface SharedPage { token: string; botId: string; title: string; url: string; createdAt: number; visibility: "link" | "private"; /** Made in the workshop (artifacts/…): it opens there. */ artifact?: boolean; /** This server has a browser to picture it (pageextras.ts). */ capture?: boolean }
 
 export interface SearchHit { botId: string; botName: string; generation: number; current: boolean; seq: number; at: number; role: "user" | "assistant"; snippet: string; /** A thread reply: the seq of the message the thread hangs on. */ thread?: number }
@@ -588,7 +588,7 @@ export interface Connector {
 }
 /**
  * A local tool server: an MCP server the owner starts with a command (e.g. `npx -y some-mcp-server`) on ONE bot's own
- * Linux computer, spoken to over its standard input and output. Never run on the Sklubot server itself.
+ * Linux computer, spoken to over its standard input and output. Never run on the Ollobu server itself.
  * "stopped": not running (started when the bot needs its tools; it stops when the computer sleeps). "error": the last
  * start failed or it stopped on its own (`retryInSec`: when it may start again). "unavailable": this server gives bots no
  * Linux computer. `error` is in the user's language; `detail`: the last line the program wrote to its error output.
@@ -604,9 +604,12 @@ export interface LocalToolsState { available: boolean; reason: string | null; se
 // ── Built-in apps ("native" integrations through the vendors' own REST APIs) ──────────────────────────
 /** Who issues the OAuth client the user creates in their own console. */
 export type NativeVendor = "google" | "microsoft" | "slack";
-export type NativeAppId = "gmail" | "gcalendar" | "gdrive" | "outlook" | "slack" | "searchconsole";
+export type NativeAppId = "gmail" | "gcalendar" | "gdrive" | "gsheets" | "outlook" | "slack" | "searchconsole";
 /** What a built-in app offers, and how to create the OAuth client it needs (steps verified against the vendor's docs). */
+export type NativeOAuthMode = "byo" | "managed";
 export interface NativeApp {
+  /** True only when the server has a qualified registration for this app. */
+  managed?: boolean;
   id: NativeAppId; vendor: NativeVendor; name: string; category: string; description: string;
   /** Exact OAuth scopes requested (Slack: bot scopes). */
   scopes: string[];
@@ -630,6 +633,7 @@ export interface NativeVendorSetup {
 }
 /** One signed-in account of a built-in app, e.g. "Gmail — perso". Tokens never leave the server. */
 export interface NativeAccount {
+  oauthMode?: NativeOAuthMode;
   id: string; app: NativeAppId; label: string;
   /** "<App> — <label>": how bots, approvals and routines name it. */
   name: string;
@@ -846,16 +850,16 @@ export interface Recording {
   draft: SkillDraft | null;
 }
 
-// ── Sklubot Relais: the user's own computers (docs/RELAIS-PROTOCOLE.md) ─────────────
+// ── Ollobu Relais: the user's own computers (docs/RELAIS-PROTOCOLE.md) ─────────────
 /**
- * One of the user's own computers, linked through the Sklubot Relais app. The device token is stored only as a hash
+ * One of the user's own computers, linked through the Ollobu Relais app. The device token is stored only as a hash
  * and never leaves the server. Live fields (status, locked, session, asking, screen) come from its open connection.
  */
 export interface RelayDevice {
   id: string; name: string;
   /** From the relay's hello: "darwin" | "win32" | "linux" | "android"…, the CPU, the OS release and the relay's version. */
   platform: string; arch: string; osRelease: string; appVersion: string;
-  /** "phone": the Sklubot Android app (protocol 1.2, taps instead of a mouse, no commands); "computer": Sklubot Relais. */
+  /** "phone": the Ollobu Android app (protocol 1.2, taps instead of a mouse, no commands); "computer": Ollobu Relais. */
   kind: "computer" | "phone";
   /** "paused": the user paused the relay on that computer (it said bye); "offline": no connection. */
   status: "online" | "offline" | "paused";
@@ -922,6 +926,12 @@ export interface VoiceSettings {
   bargeIn: { enabled: boolean; minSpeechMs: number };
   /** Fish Audio (voice/fish.ts) and ElevenLabs (voice/elevenlabs.ts): one key each (sealed, never returned). */
   fish?: { hasKey: boolean }; elevenlabs?: { hasKey: boolean };
+  /**
+   * Voix Ollobu (voice/ollobu.ts) : le moteur vocal natif et gratuit, parcours par défaut quand il est
+   * configuré et consenti. `url` : l'adresse du serveur vocal ; le jeton est scellé, jamais renvoyé
+   * (`hasToken` seulement) ; `consent` : l'accord révocable d'envoyer la voix au serveur vocal.
+   */
+  ollobu?: { url: string; hasToken: boolean; consent: boolean; configured: boolean; source: "compte" | "serveur" | "" };
 }
 /**
  * A bot's own voice (voice/botvoice.ts), chosen in its settings: from Fish Audio's library (`voiceId` = the voice's public
@@ -940,7 +950,7 @@ export interface PocketVoice { id: string; name: string; language: string; gende
 export interface FishVoice { id: string; title: string; description: string; languages: string[]; tags: string[]; likes: number; uses: number; author: string; licensed: boolean; visibility: string; state: string }
 /** What a call will use: "server" when speech-to-text and text-to-speech are both reachable, else "browser". */
 /** `dictation`: the server can transcribe a recorded clip (POST /voice/transcribe), whatever the call mode. */
-export interface VoiceStatus { mode: "server" | "browser"; stt: string | null; tts: string | null; reason: string; dictation?: boolean; /** with a bot: the voice's name */ voice?: string }
+export interface VoiceStatus { mode: "server" | "browser"; stt: string | null; tts: string | null; reason: string; dictation?: boolean; /** with a bot: the voice's name */ voice?: string; /** Voix Ollobu : configurée ? consentie ? (l'écran demande l'accord avant le premier envoi audio) */ ollobu?: { configured: boolean; consent: boolean } }
 
 /** Server → browser events on GET /api/events (one JSON object per SSE message). */
 export type ServerEvent =
@@ -1032,7 +1042,7 @@ export interface ImportReport { created: string[]; updated: string[]; skipped: s
 /**
  * The user asks the assistant they use elsewhere to describe its bots with the prompt below, then pastes its reply here.
  * The reply must hold one ```json block: { "format": "sklubot-bots", "version": 1, "bots": [...] }. The prompt and the
- * format are Sklubot's own (docs/IMPORT-GROK.md documents every field).
+ * format are Ollobu's own (docs/IMPORT-GROK.md documents every field).
  */
 export const GROK_EXPORT_FORMAT = "sklubot-bots";
 export const GROK_EXPORT_VERSION = 1;
@@ -1138,7 +1148,7 @@ export type TemplateIcon = (typeof TEMPLATE_ICONS)[number];
 /** Gallery filters. */
 export const TEMPLATE_CATEGORIES = ["commerce", "marketing", "sales", "admin", "finance", "support", "personal", "research"] as const;
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
-/** A bot's look as a file carries it: null shape or colour lets Sklubot pick one. */
+/** A bot's look as a file carries it: null shape or colour lets Ollobu pick one. */
 export interface TeamFileLook { shape: AvatarShape | null; color: AvatarColor | null; character: Character }
 export interface TeamFileMeta {
   title: string; description: string; icon: TemplateIcon; category: TemplateCategory | null; tags: string[]; language: string; author: string; /** V1-076 */ categories: TemplateCategory[]; limits: string; featured: boolean; /** V1-075: the author's setup steps */ setup: string[];

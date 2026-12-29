@@ -58,10 +58,12 @@ test("authenticated test endpoint checks saved revision and ownership, never rec
  const {createWorkflowDraftStore}=await import("../src/workflow-draft-store.js");
  const d=chain([http({n:12}),report]);
  createWorkflowDraftStore(db).create(owner.id,d);
- const call=async(userId:string,body:unknown)=>api.request("/workflow-drafts/"+d.id+"/test",{method:"POST",headers:{"content-type":"application/json",cookie:"sklubot_session="+createSession(userId).token,"x-forwarded-for":"198.51.100.18"},body:JSON.stringify(body)});
+ const call=async(userId:string,body:unknown,locale="fr")=>api.request("/workflow-drafts/"+d.id+"/test",{method:"POST",headers:{"content-type":"application/json",cookie:"sklubot_session="+createSession(userId).token,"x-forwarded-for":"198.51.100.18","x-sklubot-locale":locale},body:JSON.stringify(body)});
  assert.equal((await call(other.id,{expectedRevision:1})).status,404);
  assert.equal((await call(owner.id,{expectedRevision:2})).status,409);
- assert.equal((await call(owner.id,{expectedRevision:1,until:"missing"})).status,400);
+ for(const [locale,error] of [["fr","Bloc introuvable dans ce workflow."],["en","Block not found in this workflow."]]){
+ const refusal=await call(owner.id,{expectedRevision:1,until:"missing"},locale);assert.equal(refusal.status,400);assert.equal((await refusal.json() as {error:string}).error,error);
+ }
  const res=await call(owner.id,{expectedRevision:1,input:{n:2}});
  assert.equal(res.status,200);const payload=await res.json() as {run:Awaited<ReturnType<typeof debug>>};
  assert.equal(payload.run.source,"test");assert.equal(payload.run.status,"ok");noEffects(d,payload.run.id);

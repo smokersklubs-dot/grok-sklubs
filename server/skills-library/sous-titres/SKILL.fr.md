@@ -3,7 +3,7 @@ name: Sous-titres
 description: Ajouter des sous-titres à une vidéo pour les réseaux - obtenir une transcription (les sous-titres de la vidéo, un service de reconnaissance vocale choisi par le patron, ou un texte validé), la corriger et la caler en fichier SRT, traduire si demandé, l'incruster dans l'image ou la garder en fichier séparé avec ffmpeg, et vérifier une image d'aperçu avant le rendu final.
 ---
 
-> Adaptée de CLI-Anything « cli-anything-videocaptioner » (© 2026 HKUDS CLI-Anything Team, Apache License 2.0) : sa méthode transcrire, corriger, traduire, incruster et relire avant d'incruster. Modifiée pour Sklubot (22/11/2026) : l'outil Python et ses services tiers gratuits de reconnaissance vocale et de traduction retirés ; les transcriptions viennent des outils transcribe et de réunion de Sklubot ou d'un texte validé ; sous-titres incrustés avec ffmpeg sur l'ordinateur du bot ; traduite en français.
+> Adaptée de CLI-Anything « cli-anything-videocaptioner » (© 2026 HKUDS CLI-Anything Team, Apache License 2.0) : sa méthode transcrire, corriger, traduire, incruster et relire avant d'incruster. Modifiée pour Ollobu (22/11/2026) : l'outil Python et ses services tiers gratuits de reconnaissance vocale et de traduction retirés ; les transcriptions viennent des outils transcribe et de réunion de Ollobu ou d'un texte validé ; sous-titres incrustés avec ffmpeg sur l'ordinateur du bot ; traduite en français.
 
 # Sous-titres
 

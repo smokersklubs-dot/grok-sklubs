@@ -1,5 +1,5 @@
 {
- "about": "L180 — banc de relecture de PR : diffs annotés à la main (où est le vrai problème, et sa catégorie) et la réponse enregistrée d'un relecteur, rejouée en CI à travers toute la chaîne Sklubot (sélection, lots, ancrage aux lignes, passe de vérification, verdict). Mesure : précision, rappel, ancrage. Code fictif.",
+ "about": "L180 — banc de relecture de PR : diffs annotés à la main (où est le vrai problème, et sa catégorie) et la réponse enregistrée d'un relecteur, rejouée en CI à travers toute la chaîne Ollobu (sélection, lots, ancrage aux lignes, passe de vérification, verdict). Mesure : précision, rappel, ancrage. Code fictif.",
  "cases": [
   {
    "name": "pagination off-by-one",

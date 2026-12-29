@@ -54,6 +54,7 @@ Lignes : production (prix unitaire × quantité), transport, droits de douane, a
 - **La base des droits de douane** et les taux dépendent du produit et du transport : demande-les au transitaire ou au patron, ne les devine pas.
 - Montre le détail (production, transport, douane, coût total, prix conseillé, prix par pièce) et refais chaque calcul.
 - Un devis ne part chez le client qu'avec l'accord du patron, sur le contenu exact.
+- **Le devis client** se génère avec l'outil `client_quote_pdf` : prix de vente HT seulement, jamais le prix usine, les coûts internes, le transport, la douane ni la marge. Vérifie d'abord l'arithmétique avec `quote_check`, puis ne donne à `client_quote_pdf` que le prix de vente final. La TVA ne se devine pas : sans taux donné par le patron, le devis indique « TVA en sus, taux à confirmer ».
 
 ## Heure France / Chine
 

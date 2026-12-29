@@ -106,12 +106,12 @@ let bot: Bot, helperTarget: Bot, botB: Bot;
 test("a fresh install only accepts its first account with the setup code", async () => {
   const me = await call("GET", "/me");
   assert.equal(me.json.setupCodeRequired, true);
-  const missing = await call("POST", "/auth/signup", { email: "max@example.com", password: "password123" });
+  const missing = await call("POST", "/auth/signup", { email: "max@example.com", password: "mot-de-passe-test" });
   assert.equal(missing.status, 403);
   assert.match(missing.json.error, /setup code/);
-  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", password: "password123", setupCode: "abcd-1234-ffff" })).status, 403);
+  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", password: "mot-de-passe-test", setupCode: "abcd-1234-ffff" })).status, 403);
   assert.equal(users.count(), 0);
-  const ok = await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "password123", setupCode: " ABCD 1234 EF56 " });
+  const ok = await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "mot-de-passe-test", setupCode: " ABCD 1234 EF56 " });
   assert.equal(ok.status, 200);
   // 10. The session cookie is marked Secure when the public address is https.
   assert.match(ok.headers.get("set-cookie")!, /;\s*Secure/i);
@@ -122,7 +122,7 @@ test("a fresh install only accepts its first account with the setup code", async
   await call("PATCH", `/bots/${helperTarget.id}`, { autonomy: "trusted" });
   // Once an account exists the code is useless: with sign-ups open, the next account needs nothing.
   who = "b";
-  assert.equal((await call("POST", "/auth/signup", { email: "eve@example.com", password: "password123" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "eve@example.com", password: "mot-de-passe-test" })).status, 200);
   botB = (await call("GET", "/bots")).json.bots[0];
   who = "a";
 });
@@ -368,14 +368,14 @@ test("sign-in attempts are limited per client address, which a client cannot spo
     const r = await call("POST", "/auth/login", { email: `nobody${i}@example.com`, password: "wrong-password" }, { "x-forwarded-for": `10.0.0.${i}, 198.51.100.7` });
     assert.equal(r.status, 401);
   }
-  const blocked = await call("POST", "/auth/login", { email: "max@example.com", password: "password123" }, { "x-forwarded-for": "198.51.100.7" });
+  const blocked = await call("POST", "/auth/login", { email: "max@example.com", password: "mot-de-passe-test" }, { "x-forwarded-for": "198.51.100.7" });
   assert.equal(blocked.status, 403);
   assert.match(blocked.json.error, /Too many attempts/);
-  const elsewhere = await call("POST", "/auth/login", { email: "max@example.com", password: "password123" }, { "x-forwarded-for": "198.51.100.8" });
+  const elsewhere = await call("POST", "/auth/login", { email: "max@example.com", password: "mot-de-passe-test" }, { "x-forwarded-for": "198.51.100.8" });
   assert.equal(elsewhere.status, 200);
   // Sign-ups are limited per address too.
   let last = 0;
-  for (let i = 0; i < 25 && last !== 403; i++) last = (await call("POST", "/auth/signup", { email: `new${i}@example.com`, password: "password123" }, { "x-forwarded-for": "198.51.100.9" })).status;
+  for (let i = 0; i < 25 && last !== 403; i++) last = (await call("POST", "/auth/signup", { email: `new${i}@example.com`, password: "mot-de-passe-test" }, { "x-forwarded-for": "198.51.100.9" })).status;
   assert.equal(last, 403);
 });
 
@@ -386,8 +386,8 @@ test("sign-in failures from one address do not lock the account for another addr
     const r = await call("POST", "/auth/login", { email: "max@example.com", password: "wrong-password" }, { "x-forwarded-for": "198.51.100.30" });
     assert.equal(r.status, 401);
   }
-  const throttled = await call("POST", "/auth/login", { email: "max@example.com", password: "password123" }, { "x-forwarded-for": "198.51.100.30" });
+  const throttled = await call("POST", "/auth/login", { email: "max@example.com", password: "mot-de-passe-test" }, { "x-forwarded-for": "198.51.100.30" });
   assert.equal(throttled.status, 403, "the failing address stays throttled, even with the right password");
-  const elsewhere = await call("POST", "/auth/login", { email: "max@example.com", password: "password123" }, { "x-forwarded-for": "198.51.100.31" });
+  const elsewhere = await call("POST", "/auth/login", { email: "max@example.com", password: "mot-de-passe-test" }, { "x-forwarded-for": "198.51.100.31" });
   assert.equal(elsewhere.status, 200, "the owner signs in from another address");
 });

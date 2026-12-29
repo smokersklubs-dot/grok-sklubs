@@ -78,7 +78,7 @@ const idle = (botId: string) => until(async () => !(await call("GET", "/bots")).
 
 let bot: Bot;
 test("setup", async () => {
-  await call("POST", "/auth/signup", { email: "pace@example.com", password: "password-1", locale: "fr" });
+  await call("POST", "/auth/signup", { email: "pace@example.com", password: "password-123", locale: "fr" });
   bot = (await call("POST", "/bots", { name: "Pace" })).json.bot;
   assert.ok(bot?.id);
 });

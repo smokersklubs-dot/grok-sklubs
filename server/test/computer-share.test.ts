@@ -9,7 +9,7 @@ import { WebSocket } from "ws";
 
 /**
  * « Un ordinateur pour tous mes bots » (computershare.ts, agent/computerqueue.ts, relay.ts hand-over): the account
- * yes « pour tous mes bots » on the control card, the hand-over of an idle computer (older relay: Sklubot ends the
+ * yes « pour tous mes bots » on the control card, the hand-over of an idle computer (older relay: Ollobu ends the
  * idle session; relay 1.7: the relay does it), the line in the chat of a bot that waits, Stop winning everything,
  * « Ordinateur de ce bot », and account isolation. Real API, real upgrade handler, a small relay played here.
  */
@@ -157,7 +157,7 @@ const deviceId = () => relay.deviceId;
 const sessionOf = async () => (await call("GET", "/relay/devices")).json.devices.find((d: any) => d.id === deviceId())?.session?.botName ?? null;
 
 test("setup: one account, two bots, one linked computer", async () => {
-  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "password123", locale: "fr" });
+  const r = await call("POST", "/auth/signup", { email: "lea@example.com", name: "Léa", password: "mot-de-passe-test", locale: "fr" });
   assert.equal(r.status, 200, r.text);
   leaId = r.json.user.id;
   alice = (await call("GET", "/bots")).json.bots.find((b: Bot) => b.primary);
@@ -197,7 +197,7 @@ test("busy holder: Bob gets no card, waits in line and says so in his chat; goes
   assert.equal(waitingFor(deviceId()).length, 0);
 });
 
-test("idle holder through an older relay: Sklubot ends Bob's session for Alice", async () => {
+test("idle holder through an older relay: Ollobu ends Bob's session for Alice", async () => {
   await idle(bob);
   HANDOVER.idleMs = 150;
   await until(() => (holderIdleMs(deviceId()) ?? 0) >= 150, "Bob idle");
@@ -216,7 +216,7 @@ test("idle holder through an older relay: Sklubot ends Bob's session for Alice",
   assert.equal(await sessionOf(), "Alice", "stale session.ended for the same bot must be ignored");
 });
 
-test("relay 1.7 (session.handover): Sklubot does not end the session itself; the relay hands over, the chat says who", async () => {
+test("relay 1.7 (session.handover): Ollobu does not end the session itself; the relay hands over, the chat says who", async () => {
   await idle(alice);
   relay.close();
   const auth = { deviceId: relay.deviceId, token: relay.token };
@@ -236,7 +236,7 @@ test("relay 1.7 (session.handover): Sklubot does not end the session itself; the
   assert.ok((await relayLines(alice)).includes("Alice ne faisait plus rien sur portable-lea (Linux) : il a laissé la main à Bob."));
 });
 
-test("Stop in Sklubot wins: the bot waiting in line stops waiting too", async () => {
+test("Stop in Ollobu wins: the bot waiting in line stops waiting too", async () => {
   await idle(bob);
   HANDOVER.idleMs = 60_000;
   // Bob is busy (a request under way would also count): make him active now.
@@ -287,7 +287,7 @@ test("« Ordinateur de ce bot »: the choice, an offline choice said clearly, ba
 
 test("isolation: another account never sees nor sets this account's bots, computers or policy", async () => {
   who = "max";
-  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "password123", locale: "en" })).status, 200);
+  assert.equal((await call("POST", "/auth/signup", { email: "max@example.com", name: "Max", password: "mot-de-passe-test", locale: "en" })).status, 200);
   assert.equal((await call("GET", `/bots/${alice.id}/computer`)).status, 404);
   assert.equal((await call("PUT", `/bots/${alice.id}/computer`, { deviceId: null })).status, 404);
   const mine = (await call("GET", "/bots")).json.bots[0] as Bot;

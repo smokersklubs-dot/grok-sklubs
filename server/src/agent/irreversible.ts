@@ -1,3 +1,4 @@
+import { remoteExactRisk } from "./remote-safety.js";
 import { committingKind, seenTarget } from "./bind.js";
 import { apiAction } from "./apiaction.js";
 import { actionKind, normalize } from "./grounding.js";
@@ -101,10 +102,9 @@ export function irreversibility(turn: Pick<Turn, "builtin" | "remote"> & Partial
   const remote = turn.remote.get(name);
   if (remote) {
     if (remote.native) return remote.native.risk === "read" ? null : byName(remote.remoteName);
-    if (/^execute_code$/i.test(remote.remoteName)) return {kind:"destructive",reason:"this remote code tool can modify the selected file or workspace."};
+    const exact = remoteExactRisk(remote);
+    if(exact) return /^make_(?:conversation_)?call$/i.test(remote.remoteName)?{kind:"send",reason:"placing this phone call contacts the recipient and may incur a charge."}:of(exact);
     if (remote.readOnly) return null;
-    if (/^make_(?:conversation_)?call$/i.test(remote.remoteName)) return { kind: "send", reason: "placing this phone call contacts the recipient and may incur a charge." };
-    if (/^COMPOSIO_(?:MULTI_EXECUTE_TOOL|REMOTE_(?:BASH_TOOL|WORKBENCH))$/i.test(remote.remoteName)) return { kind: "destructive", reason: "this tool can run actions in your connected accounts." };
     return byName(remote.remoteName) ?? (remote.destructive ? of("destructive") : null);
   }
   if (!turn.builtin.has(name)) return null;

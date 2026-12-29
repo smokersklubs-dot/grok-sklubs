@@ -12,6 +12,8 @@ import "./styles/today.css";
 import "./styles/signature.css";
 import "./styles/xfield-unified.css";
 import "./styles/adaptive.css";
+// Mode Simple / conversation épurée : chargé toujours, après adaptive.css pour gagner sur le tactile permanent.
+import "./components/SimpleMode.css";
 import "./styles/phone-bar.css";
 // The finished Pixel Close destination styling ships in every build (App.tsx mounts those screens).
 import "./styles/destinations.css";
@@ -28,7 +30,7 @@ import { AppMode, appModeToken } from "./components/AppMode";
 // L161: the colour theme the owner applied from a bot's proposal (lib/customtheme.ts).
 startCustomTheme();
 
-// The browser's offer to install the web app, kept for the « Installer Sklubot sur ton téléphone » button (AndroidInstall.tsx).
+// The browser's offer to install the web app, kept for the « Installer Ollobu sur ton téléphone » button (AndroidInstall.tsx).
 listenForInstallPrompt();
 
 // The service worker only makes the app shell launch offline; it never touches /api/ requests.

@@ -1,5 +1,5 @@
 /**
- * Backup checks (SK-P0-04), run inside a Sklubot container by deploy/restore-drill.sh (and usable by hand):
+ * Backup checks (SK-P0-04), run inside an Ollobu container by deploy/restore-drill.sh (and usable by hand):
  *
  *   node server/dist/backupcheck.js            → JSON: integrity_check, row counts, and whether one sealed value
  *                                                 (vault, connector token…) opens with this server's SESSION_SECRET
@@ -21,7 +21,7 @@
  *                                         → restores the data folder into DATA_DIR (data files, then the database at
  *                                           its dbPath), manifest.json and secrets.env into DIR (default: next to the
  *                                           archive, mode 600; never inside DATA_DIR). Run on an EMPTY data folder
- *                                           (refused otherwise, unless --force), with Sklubot stopped.
+ *                                           (refused otherwise, unless --force), with Ollobu stopped.
  *   node server/dist/backupcheck.js backup --recipient age1… [--out DIR|FILE|-]
  *                                         → MANUAL backup, run once by hand (no S3, no schedule, nothing saved in the
  *                                           settings): the same encrypted archive as the in-app backup, for the owner's

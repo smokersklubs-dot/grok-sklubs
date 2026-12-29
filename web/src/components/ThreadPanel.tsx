@@ -6,10 +6,12 @@ import type { Row } from "../types";
 import { accentStyle } from "../lib/colors";
 import { Icon } from "./Icon";
 import { ActivityLine, buildItems, RowItems } from "./Transcript";
+import { useSimpleMode } from "../lib/simplemode"; import { groupBotStatus } from "../../../server/src/clientshared/botstatus"; // statut du bot épuré
 import { IconButton } from "./ui";
 import { ThreadTools } from "./ThreadTools"; // rename / archive / delete this thread, and the other threads (server threadmeta.ts)
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { SIDE_MIN_WIDTH, useSideChat } from "../lib/sidechat"; // « Ouvrir à côté »: this thread as a second conversation beside the chat
+import { MAX_MESSAGE_CHARS, messageLength } from "../../../server/src/clientshared/messagelimit"; // the one message limit, same as the server's
 
 const EMPTY: Row[] = [];
 
@@ -40,7 +42,9 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
   const items = useMemo(() => buildItems(rows, running, seq), [rows, running, seq, t]);
   const last = replies[replies.length - 1]?.body;
   const streaming = last?.kind === "message" && !!last.streaming;
-  const showActivity = here && ((live.running && !streaming) || !!live.awaiting);
+  const simple = useSimpleMode((s) => s.simple);
+  const liveStatus = useMemo(() => (simple ? groupBotStatus(replies).liveSeq : null), [simple, replies]); // statut épuré : pas de doublon avec la ligne ouverte
+  const showActivity = here && liveStatus === null && ((live.running && !streaming) || !!live.awaiting);
 
   useEffect(() => {
     input.current?.focus();
@@ -57,9 +61,10 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
 
   if (!bot) return null;
 
+  const length = messageLength(text);
   const send = async () => {
     const words = text.trim();
-    if (!words || sending) return;
+    if (!words || sending || length.over) return;
     setSending(true);
     setError(null);
     try {
@@ -121,10 +126,11 @@ export function ThreadPanel({ botId, seq }: { botId: string; seq: number }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
         />
-        <button type="submit" className="btn btn-primary btn-icon" disabled={!text.trim() || sending} aria-label={t("thread.send")} title={t("thread.send")}>
+        <button type="submit" className="btn btn-primary btn-icon" disabled={!text.trim() || sending || length.over} aria-label={length.over ? t("composer.tooLongSend") : t("thread.send")} title={length.over ? t("composer.tooLongSend") : t("thread.send")}>
           <Icon name="send" size={16} />
         </button>
       </form>
+      {length.showCounter && <p className={`composer-count${length.over ? " is-over" : ""}`}>{length.over ? t("composer.tooLong", { n: length.chars.toLocaleString(), max: MAX_MESSAGE_CHARS.toLocaleString() }) : t("composer.charCount", { n: length.chars.toLocaleString(), max: MAX_MESSAGE_CHARS.toLocaleString() })}</p>}
       {error && <p className="thread-error" role="alert">{error}</p>}
     </aside>
   );

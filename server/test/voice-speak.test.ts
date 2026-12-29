@@ -67,11 +67,11 @@ registerProvider({
   },
 });
 
-const lea = users.create("lea@example.com", "Léa", hashPassword("password123"), "fr");
+const lea = users.create("lea@example.com", "Léa", hashPassword("mot-de-passe-test"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(lea.id).token}`;
-const max = users.create("max@example.com", "Max", hashPassword("password123"), "en");
+const max = users.create("max@example.com", "Max", hashPassword("mot-de-passe-test"), "en");
 const maxCookie = `${SESSION_COOKIE}=${createSession(max.id).token}`;
-const vera = users.create("vera@example.com", "Vera", hashPassword("password123"), "fr");
+const vera = users.create("vera@example.com", "Vera", hashPassword("mot-de-passe-test"), "fr");
 const veraCookie = `${SESSION_COOKIE}=${createSession(vera.id).token}`;
 async function call(method: string, url: string, body?: unknown, as = cookie) {
   const res = await api.request(url, { method, headers: { "content-type": "application/json", cookie: as }, body: body === undefined || method === "GET" ? undefined : JSON.stringify(body) });

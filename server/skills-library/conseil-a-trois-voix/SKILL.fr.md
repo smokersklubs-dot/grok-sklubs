@@ -3,7 +3,7 @@ name: Conseil à trois voix
 description: Pour une décision difficile avec plusieurs chemins crédibles (embaucher ou non, lancer maintenant ou attendre, augmenter les prix, choisir un fournisseur), réunir trois avis indépendants à rôles fixes - sceptique, pragmatique, critique - qui ne se voient pas, puis donner une décision avec ses risques et le désaccord le plus fort.
 ---
 
-> Adaptée de ECC « council » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Sklubot (22/11/2026) : les trois voix sont des aides Sklubot (helper_start) qui ne reçoivent que la question, le résultat est une courte fiche de décision pour un patron, exemples de code retirés, traduite en français.
+> Adaptée de ECC « council » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Ollobu (22/11/2026) : les trois voix sont des aides Ollobu (helper_start) qui ne reçoivent que la question, le résultat est une courte fiche de décision pour un patron, exemples de code retirés, traduite en français.
 
 # Conseil à trois voix
 

@@ -10,7 +10,7 @@ class FakeCaps : PhoneCaps {
     var front = listOf("com.example.notes")
     var locked = false
     val calls = CopyOnWriteArrayList<String>()
-    val apps = mapOf("com.example.notes" to "Notes", "com.bank.app" to "Ma Banque", "app.sklubot.android" to "Sklubot")
+    val apps = mapOf("com.example.notes" to "Notes", "com.bank.app" to "Ma Banque", "app.sklubot.android" to "Ollobu")
     override fun ready() = ready
     override fun screenInfo(): JSONObject = JSONObject().put("width", 1080).put("height", 2400).put("platform", "android")
     override fun capture(a: Args.Capture): Capture { calls.add("capture ${a.maxWidth}"); return Capture("jpeg", 540, 1200, 1080, 2400, "QUJDRA==") }

@@ -37,6 +37,9 @@ export function botVoiceStatus(botId: string): Promise<VoiceStatus | null> {
   return status;
 }
 
+/** Après un accord Ollobu donné à l'écran, le statut en cache ne doit pas redemander. */
+export function clearBotVoiceStatus(botId: string): void { statusCache.delete(botId); }
+
 /** The browser's recognition failed in a way recording gets around: remembered for the rest of the visit. */
 let browserBroken = false;
 
@@ -133,7 +136,7 @@ const TICK_MS = 100;
  * button ends it; `onDone(heard)` then lets the composer send by itself when the user turned that on. `onUnavailable`:
  * neither way works here (the composer shows the message with a button to Settings → Voice).
  */
-export function useDictation(botId: string, lang: string, onText: (text: string, partial?: boolean) => void, onError: (message: string) => void, onUnavailable: () => void, onDone?: (heard: boolean) => void) {
+export function useDictation(botId: string, lang: string, onText: (text: string, partial?: boolean) => void, onError: (message: string) => void, onUnavailable: () => void, onDone?: (heard: boolean) => void, onConsentNeeded?: () => void) {
   const [state, setState] = useState<DictationState>("idle");
   const rec = useRef<Recognition | null>(null);
   const clip = useRef<Clip | null>(null);
@@ -146,9 +149,9 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   const browserStopped = useRef(false);
   const autoStop = useRef(0);
   const status = useRef<VoiceStatus | null>(null);
-  const cb = useRef({ onText, onError, onUnavailable, onDone });
+  const cb = useRef({ onText, onError, onUnavailable, onDone, onConsentNeeded });
   useEffect(() => {
-    cb.current = { onText, onError, onUnavailable, onDone };
+    cb.current = { onText, onError, onUnavailable, onDone, onConsentNeeded };
   });
   const generation = useRef(0); // invalidates all callbacks from an abandoned draft or previous conversation
   const queue = useRef<Promise<boolean>>(Promise.resolve(false));
@@ -308,6 +311,22 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
 
   const start = useCallback(() => {
     if (rec.current || clip.current || starting.current) return;
+    // Voix Ollobu configurée mais pas encore consentie : aucun audio ne part avant l'accord explicite à l'écran.
+    const needsConsent = (st: VoiceStatus | null) => !!st?.ollobu?.configured && !st.ollobu.consent;
+    if (needsConsent(status.current) && cb.current.onConsentNeeded) { cb.current.onConsentNeeded(); return; }
+    if (status.current === null && cb.current.onConsentNeeded) {
+      const pending = { stopAsked: false, cancelled: false };
+      starting.current = pending;
+      void botVoiceStatus(botId).then((st) => {
+        if (starting.current !== pending) return;
+        starting.current = null;
+        status.current = st;
+        if (pending.cancelled || pending.stopAsked) return;
+        if (needsConsent(st)) { cb.current.onConsentNeeded?.(); return; }
+        start();
+      });
+      return;
+    }
     const token = ++generation.current;
     const go = () => {
       if (token !== generation.current) return;

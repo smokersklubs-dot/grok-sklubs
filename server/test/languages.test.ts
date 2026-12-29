@@ -126,7 +126,7 @@ async function call(method: string, url: string, o: { body?: unknown; cookie?: s
 }
 
 test("the account language accepts Spanish (and the other languages), refuses unknown values, and survives a reload", async () => {
-  const su = await call("POST", "/auth/signup", { body: { email: "ana@example.test", password: "ana-password-1", name: "Ana", locale: "es" } });
+  const su = await call("POST", "/auth/signup", { body: { email: "ana@example.test", password: "plage-douce-42", name: "Ana", locale: "es" } });
   assert.equal(su.status, 200, su.text);
   assert.equal(su.json.user.locale, "es");
   const id = su.json.user.id as string;

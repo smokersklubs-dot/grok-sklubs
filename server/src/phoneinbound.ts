@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { submitUserMessage } from "./agent/loop.js";
 import { audit, bots, rows } from "./store.js";
+import { refusalText } from "./apierrors.js";
 
 /**
  * Inbound phone triggers (SMS / call → a bot turn), dormant until configured — the OpenMan idea,
@@ -40,21 +41,21 @@ function signatureOk(raw: string, given: string, secret: string): boolean {
 export function registerPhoneInboundRoutes(api: Hono<any>) {
   api.post("/webhooks/agentphone", async (c: Context) => {
     const secret = (process.env.AGENTPHONE_WEBHOOK_SECRET ?? "").trim();
-    if (!secret) return c.json({ error: "Phone webhook is not configured." }, 501);
+    if (!secret) return c.json({ error: refusalText(c, "Phone webhook is not configured.") }, 501);
     const raw = await c.req.raw.clone().text();
-    if (raw.length > 65_536) return c.json({ error: "Payload too large." }, 413);
+    if (raw.length > 65_536) return c.json({ error: refusalText(c, "Payload too large.") }, 413);
     const sig = c.req.header("x-sklubot-signature") || c.req.header("x-agentphone-signature") || c.req.header("x-hub-signature-256") || "";
-    if (!sig || !signatureOk(raw, sig, secret)) return c.json({ error: "Invalid signature." }, 401);
+    if (!sig || !signatureOk(raw, sig, secret)) return c.json({ error: refusalText(c, "Invalid signature.") }, 401);
     let payload: Record<string, unknown>;
-    try { payload = JSON.parse(raw) as Record<string, unknown>; } catch { return c.json({ error: "Invalid JSON." }, 400); }
+    try { payload = JSON.parse(raw) as Record<string, unknown>; } catch { return c.json({ error: refusalText(c, "Invalid JSON.") }, 400); }
     const from = String(payload.from ?? "").trim().slice(0, 40);
     const to = String(payload.to ?? "").trim().slice(0, 40);
     const type = payload.type === "call" || (payload.type !== "sms" && (payload.transcript ?? payload.text) && payload.transcript) ? "call" : "sms";
     const content = String((type === "call" ? payload.transcript ?? payload.text : payload.text) ?? "").trim().slice(0, 10_000);
-    if (!from || !to || !content) return c.json({ error: "from, to and text (or transcript) are required." }, 400);
+    if (!from || !to || !content) return c.json({ error: refusalText(c, "from, to and text (or transcript) are required.") }, 400);
     const botId = phoneRoutes()[to];
     const bot = botId ? bots.byId(botId) : null;
-    if (!bot || bot.kind !== "agent") return c.json({ error: "Unknown number." }, 404);
+    if (!bot || bot.kind !== "agent") return c.json({ error: refusalText(c, "Unknown number.") }, 404);
     const deliveryId = typeof payload.id === "string" && payload.id ? payload.id.slice(0, 120) : null;
     if (deliveryId) {
       if (seen.has(deliveryId)) return c.json({ ok: true, deduped: true, botId: bot.id });

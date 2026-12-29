@@ -80,13 +80,17 @@ jobs:
           node --test scripts/ios-build-dependencies.test.mjs
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
-          xcodebuild -workspace ios/Ollobu.xcworkspace -scheme Ollobu -configuration Release \
+          # Expo display name changes its generated project, not the registered app ID.
+          WORKSPACES=(ios/*.xcworkspace)
+          test "${#WORKSPACES[@]}" = 1 && test -d "${WORKSPACES[0]}"
+          SCHEME="$(basename "${WORKSPACES[0]}" .xcworkspace)"
+          xcodebuild -workspace "${WORKSPACES[0]}" -scheme "$SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/sklubot-build" CODE_SIGNING_ALLOWED=NO >"$RUNNER_TEMP/xcode.log" 2>&1 || {
               tail -n 120 "$RUNNER_TEMP/xcode.log"
               exit 1
             }
-          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Ollobu.app"
+          APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/$SCHEME.app"
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
           test "$(plutil -extract CFBundleDisplayName raw "$APP/Info.plist")" = "Ollobu"
           test "$(plutil -extract NSSupportsLiveActivities raw "$APP/Info.plist")" = true

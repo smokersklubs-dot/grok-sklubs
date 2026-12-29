@@ -3,7 +3,7 @@ name: Salons partagés avec des clients
 description: Les règles d'un bot présent dans un salon ou un canal partagé avec des clients, fournisseurs ou partenaires - qui est là, m'a-t-on demandé quelque chose, ai-je le droit d'envoyer ; se taire si on ne s'adresse pas à lui ; ne jamais montrer de traces internes ; et un tri des messages entrants en quatre niveaux (ignorer, pour info, à traiter, urgent) avec des réponses préparées pour le patron.
 ---
 
-> Adaptée de ECC « counterparty-channel-discipline » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT) ; le tri en quatre niveaux est un texte propre à Sklubot. Modifiée pour Sklubot (22/11/2026) : détails techniques d'exécution retirés, réécrite en règles simples pour un bot Sklubot dans un espace partagé, un canal Slack ou un groupe, traduite en français.
+> Adaptée de ECC « counterparty-channel-discipline » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT) ; le tri en quatre niveaux est un texte propre à Ollobu. Modifiée pour Ollobu (22/11/2026) : détails techniques d'exécution retirés, réécrite en règles simples pour un bot Ollobu dans un espace partagé, un canal Slack ou un groupe, traduite en français.
 
 # Salons partagés avec des clients
 

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { t as tr } from "../i18n";
 import { registerArtifactChangeGuard } from "../lib/reactArtifact";
 import { createVideoLeaveGuard,registerVideoActivity } from "../lib/videoLeaveGuard";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { t as tr } from "../i18n";
 import { apiUpload, errText } from "../api";
 import { duration, fitWords, locate, validStory, type Scene, type Story } from "../lib/studioStory";
 import { emptyHistory, FRAME, record, redo, span, splitAt, trimItem, undo, type History, type Selection } from "../lib/studioTimelineOps";
@@ -27,6 +27,7 @@ import { sourceSeconds, StudioClips } from "./StudioClips";
 import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, type StudioClip } from "../../../server/src/studioclips";
 import { validCaptions } from "../../../server/src/studiocaptions";
 import { StudioSubtitles } from "./StudioSubtitles";
+import { StudioCaptionTranslation } from "./StudioCaptionTranslation";
 import { StudioMotionEditor } from "./StudioMotionEditor";
 import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
@@ -53,6 +54,7 @@ import "./StudioRoom.css";
 import "./StudioControls.css";
 
 type Tab = "plan" | "media" | "cuts" | "shot" | "text" | "layers" | "graphics" | "film";
+import { newUuid } from "../lib/uuid";
 const tabKey = { plan: "studio.panel.plan", media: "studio.panel.media", cuts: "studio.panel.cuts", shot: "studio.panel.shot", text: "studio.panel.text", layers: "studio.panel.layers", graphics: "studio.panel.graphics", film: "studio.panel.film" } as const;
 const AUDIO = ".mp3,.wav,.m4a,.aac,.ogg,.flac,.opus", PICTURES = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov";
 const stored = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
@@ -285,7 +287,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   };
   async function upload(file: File, use: (path: string) => void) {
     // Each file shows in the bin while it is sent (« Envoi · 64 % », then « Préparation… »); the editor stays usable.
-    const id = crypto.randomUUID();
+    const id = newUuid();
     setUploads(list => [...list, { id, name: file.name, percent: 0 }]);
     setError("");
     try {
@@ -316,7 +318,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         return;
       }
       const start = rounded(Math.min(at, MAX_PROJECT_SECONDS - 0.04));
-      const clip: StudioClip = { id: crypto.randomUUID(), kind: kind === "sound" ? "audio" : "visual", name: path.split("/").pop()!.slice(0, 100), path,
+      const clip: StudioClip = { id: newUuid(), kind: kind === "sound" ? "audio" : "visual", name: path.split("/").pop()!.slice(0, 100), path,
         start, inPoint: 0, outPoint: rounded(Math.max(0.04, Math.min(seconds, MAX_PROJECT_SECONDS - start))) };
       const clips = [...(model.clips ?? []), clip];
       if (clips.length > MAX_CLIPS || !validClips(clips)) { setError(tr("studio.bin.noRoom")); return; }
@@ -435,7 +437,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const textPane = <div className="studio-panel">
       <StudioSubtitles story={model} onSeek={previewAt}
         onStyle={editable && !busy ? captionStyle => update({ ...model, captionStyle }) : undefined}
-        onEdit={editable && !busy ? captions => update({ ...model, captions }, "captions") : undefined} />
+        onEdit={editable && !busy ? captions => { const {words: _words, wordStyle: _wordStyle, ...rest} = model; update({...rest, captions}, "captions"); } : undefined} />
+      {editable && mp4 && !!model.captions?.length && <StudioCaptionTranslation bot={bot} project={name.slice("artifact-video-".length)} version={savedVersion} dirty={dirty || busy} captions={model.captions} duration={total} onApply={captions => { const {words: _words, wordStyle: _wordStyle, ...rest} = model; update({...rest, captions}, "caption-translation"); }} />}
       <StudioWordCaptions story={model} time={time} editable={editable && !busy} onSeek={previewAt} onChange={(next, tag) => update(next, tag)} />
       {mp4 && <StudioMotionEditor motion={model.motion} length={total} time={time} onSeek={previewAt}
         onEdit={editable && !busy ? motion => update(motion ? { ...model, motion } : (({ motion: _m, ...rest }) => rest)(model), "motion") : undefined} />}

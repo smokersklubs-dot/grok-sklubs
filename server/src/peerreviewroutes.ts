@@ -4,6 +4,7 @@ import { fileDiff, listedPathOk } from "./snapshots.js";
 import { bots, type BotRecord } from "./store.js";
 import { fixByAuthor, panelStatus, reviewCandidates, ReviewPlusError, rulesOf, setRules, startPanel } from "./reviewplus.js";
 import type { Card, Row } from "./shared.js";
+import { refusalText } from "./apierrors.js";
 export function registerPeerReview(
   api: Hono<any>,
   filesCard: (c: Context<any>) => { bot: BotRecord; row: Row; card: Extract<Card, { type: "files" }> },
@@ -13,10 +14,10 @@ export function registerPeerReview(
     const { bot, card } = filesCard(c);
     const path = c.req.query("path") ?? "";
     const f = card.files.find((x) => x.path === path);
-    if (!f || !listedPathOk(path)) return c.json({ error: "That file is not on this card." }, 400);
+    if (!f || !listedPathOk(path)) return c.json({ error: refusalText(c, "That file is not on this card.") }, 400);
     if (f!.binary) return c.json({ diff: "", truncated: false, binary: true });
     const d = await fileDiff(bot, card, path);
-    if (!d) return c.json({ error: "The snapshot of this turn is no longer kept." }, 409);
+    if (!d) return c.json({ error: refusalText(c, "The snapshot of this turn is no longer kept.") }, 409);
     return c.json({ ...d, binary: false });
   });
   api.get("/bots/:id/cards/:seq/files/review", (c) => {
@@ -24,7 +25,7 @@ export function registerPeerReview(
     return c.json(peerReviewStatus(bot, row.seq), 200, { "cache-control": "no-store" });
   });
   // L77 (reviewplus.ts): reviewers of another provider first, several reviewers, project rules, « faire corriger par l'auteur »
-  const plusErr = (c: Context<any>, e: unknown) => e instanceof ReviewPlusError ? c.json({ error: e.message }, e.status) : Promise.reject(e);
+  const plusErr = (c: Context<any>, e: unknown) => e instanceof ReviewPlusError ? c.json({ error: refusalText(c, e.message) }, e.status) : Promise.reject(e);
   api.get("/bots/:id/review-candidates", (c) => { const b = bots.owned(c.get("user").id, c.req.param("id") ?? ""); return b && b.kind === "agent" ? c.json({ candidates: reviewCandidates(b) }) : c.notFound(); });
   api.get("/bots/:id/cards/:seq/files/review-panel", (c) => { const { bot, row } = filesCard(c); return c.json(panelStatus(bot, row.seq), 200, { "cache-control": "no-store" }); });
   api.post("/bots/:id/cards/:seq/files/review-panel", async (c) => {

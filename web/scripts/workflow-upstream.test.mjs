@@ -7,6 +7,8 @@ const run={id:"run",draftId:"workflow",revision:2,steps:[{nodeId:"source",label:
 const input=(draft=saved,last=run)=>workflowUpstream(draft,saved,2,"target",last);
 test("workflow mapping samples are scoped to saved run and unchanged upstream dependencies",()=>{
   assert.deepEqual(input()[0].value,{x:1});
+  assert.equal(input()[0].nodeId,"source");
+  assert.deepEqual(input()[0].joinSample,{x:1});
   assert.equal(input(saved,{...run,draftId:"foreign"}).length,0);
   assert.equal(input(saved,{...run,revision:1}).length,0);
   assert.equal(input({...saved,id:"foreign"}).length,0);
@@ -18,10 +20,12 @@ test("workflow mapping samples are scoped to saved run and unchanged upstream de
 test("multiple or invalid outputs never become a fabricated single input",()=>{
   const draft=structuredClone(saved); draft.edges.push({id:"d",source:"other",target:"target"});
   assert.deepEqual(input(draft).map(x=>[x.label,x.value]),[["Source",undefined],["Other",undefined]]);
+  assert.deepEqual(input(draft).map(x=>[x.nodeId,x.joinSample]),[["source",{x:1}],["other",{x:2}]]);
   for(const status of ["error","waiting","skipped"]) assert.equal(input(saved,{...run,steps:[{...run.steps[0],status}]}).length,0);
   assert.equal(input(saved,{...run,steps:[{...run.steps[0],uncertain:true}]}).length,0);
   assert.equal(input(saved,{...run,steps:[{...run.steps[0],output:"Pinned · {\"x\":1}"}]})[0].value,undefined);
   assert.equal(input(saved,{...run,steps:[{...run.steps[0],output:"[1,2]",partial:true}]})[0].partial,true,"valid partial sample stays explicitly identified");
+  assert.equal(input(saved,{...run,steps:[{...run.steps[0],partial:true}]})[0].joinSample,undefined);
 });
 
 import { mkdtemp, rm } from "node:fs/promises";

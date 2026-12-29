@@ -17,6 +17,8 @@ export interface RecruitRoutine { name: string; schedule: string; /** How the sc
 export interface RecruitSkill { id: string; title: string }
 export type RecruitLimit = "plan" | "daily" | "team";
 export type RecruitStatus = "pending" | "created" | "declined";
+/** Server-captured ceiling for a proposed specialist. Older cards are rechecked against current access. */
+export interface SpecialistAccessSnapshot { makerId:string;generation:number;disabledGroups:string[];allowedConnectorIds:string[];autonomy:"careful"|"balanced" }
 export interface RecruitCard {
   type: "recruit"; name: string; role: string; why: string; instructions: string;
   skills: RecruitSkill[]; routines: RecruitRoutine[]; brain: "same" | "default"; brainLabel: string; task: string;
@@ -26,4 +28,5 @@ export interface RecruitCard {
   boardRole?: import("./workboardtypes.js").TaskKind;
   /** The proposing turn had read outside content: the bot it creates starts careful (botdefaults.ts childBotAutonomy). */
   tainted?: boolean;
+  makerAccess?: SpecialistAccessSnapshot;
 }

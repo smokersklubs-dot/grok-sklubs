@@ -53,8 +53,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   if (set) cookies[who] = set.split(";")[0];
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "stranger@example.com", password: "password-123", locale: "en" }, "b");
 
 test("which failures fall back to HTTP+SSE: 4xx except 401 / 403", () => {
   assert.equal(shouldFallBack({ code: 405 }), true);
@@ -100,6 +100,6 @@ test("what counts as the user's own network; public addresses and link-local are
 test("hosted mode never accepts a private address, even typed", async () => {
   process.env.HOSTED_MODE = "1";
   try {
-    assert.throws(() => checkPrivateConnectorUrl("http://192.168.1.2/mcp"), /only possible on a Sklubot you host yourself/);
+    assert.throws(() => checkPrivateConnectorUrl("http://192.168.1.2/mcp"), /only possible on an Ollobu you host yourself/);
   } finally { delete process.env.HOSTED_MODE; }
 });

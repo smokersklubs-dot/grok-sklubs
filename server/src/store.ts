@@ -1,4 +1,4 @@
-import { socialHandoffWords, videoHandoffWords } from "./clientshared/projecthandoffwords.js";
+import { socialHandoffWords,videoHandoffWords } from "./clientshared/projecthandoffwords.js";
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -53,7 +53,7 @@ function previewOf(body: RowBody, locale: Locale): string {
   if (body.kind === "event") return body.text;
   if (body.kind === "card") {
     const c = body.card;
-    if (c.type === "project_handoff") return (c.project.studio === "video" ? videoHandoffWords(locale) : socialHandoffWords(locale)).saved;
+    if(c.type==="project_handoff")return (c.project.studio==="video"?videoHandoffWords(locale):socialHandoffWords(locale)).saved;
     if (c.type === "approval") return tr(locale, "Waiting for you: {title}", { title: c.title });
     if (c.type === "question") return c.question;
     if (c.type === "takeover") return tr(locale, "Needs you on its screen"); if (c.type === "code") return tr(locale, "Needs a code from you"); // L91
@@ -741,7 +741,7 @@ export const paused = {
  * wait for the [start, end) window in the account's timezone instead of running outside it. */
 export interface NightShiftState { enabled: boolean; heavy: boolean; botIds: string[]; start: string; end: string }
 export const NIGHT_SHIFT_DEFAULT: NightShiftState = { enabled: false, heavy: false, botIds: [], start: "23:00", end: "07:00" };
-export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number; night?: NightShiftState }
+export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number; night?: NightShiftState; /** « Mode simple » on the account (absent = never chosen) */ simpleMode?: boolean }
 const CHECKIN_DEFAULT: CheckinState = { enabled: false, times: ["09:00", "16:30"], timezone: "UTC", lastSlot: "", quietStreak: 0 };
 export const settings = {
   checkins(userId: string): CheckinState {
@@ -764,12 +764,15 @@ export const settings = {
     settings.saveCheckins(userId, { ...cur, night });
     return night;
   },
+  /** « Mode simple » of the account, or null when never chosen (the client default then applies). Kept in the checkins JSON, like the night shift. */
+  simpleMode(userId: string): boolean | null { const v = settings.checkins(userId).simpleMode; return typeof v === "boolean" ? v : null; },
+  saveSimpleMode(userId: string, on: boolean) { settings.saveCheckins(userId, { ...settings.checkins(userId), simpleMode: on }); },
   budgetWarned: (userId: string) => q.get<{ budget_warned: string }>("SELECT budget_warned FROM settings WHERE user_id = ?", userId)?.budget_warned ?? "",
   setBudgetWarned: (userId: string, month: string) => q.run("UPDATE settings SET budget_warned = ? WHERE user_id = ?", month, userId),
   reliability(userId: string): Omit<ReliabilitySettings, "envFallbacks"> {
     const raw = (safeJson(q.get<{ reliability: string }>("SELECT reliability FROM settings WHERE user_id = ?", userId)?.reliability ?? "{}") ?? {}) as Record<string, unknown>;
     const int = (v: unknown, max: number, fallback: number) => (Number.isInteger(v) ? Math.min(max, Math.max(0, v as number)) : fallback);
-    return { fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false, freeServicesAccepted: Object.fromEntries(Object.entries(raw.freeServicesAccepted ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) };
+    return { ...(typeof raw.newBotModel === "string" && raw.newBotModel.length <= 200 ? { newBotModel: raw.newBotModel } : {}), fallbackModels: cleanModelList(raw.fallbackModels), maxRetries: int(raw.maxRetries, RELIABILITY_LIMITS.maxRetries, 3), maxContinuations: int(raw.maxContinuations, RELIABILITY_LIMITS.maxContinuations, 3), mutualAid: raw.mutualAid !== false, freeRelay: raw.freeRelay !== false, freeServicesAccepted: Object.fromEntries(Object.entries(raw.freeServicesAccepted ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) };
   },
   saveReliability(userId: string, f: Partial<Omit<ReliabilitySettings, "envFallbacks">>) {
     const cur = settings.reliability(userId);

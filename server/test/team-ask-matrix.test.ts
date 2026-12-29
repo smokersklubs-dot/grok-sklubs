@@ -27,8 +27,8 @@ async function call(method: string, url: string, body?: unknown, who: "a" | "b" 
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
-await call("POST", "/auth/signup", { email: "other@example.com", password: "password-1", locale: "en" }, "b");
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
+await call("POST", "/auth/signup", { email: "other@example.com", password: "password-123", locale: "en" }, "b");
 const main = (await call("GET", "/bots")).json.bots.find((b: { primary: boolean }) => b.primary);
 const make = async (name: string) => (await call("POST", "/bots", { name })).json.bot as { id: string; name: string };
 const ventes = (await call("POST", "/sections", { name: "Ventes" })).json.section;

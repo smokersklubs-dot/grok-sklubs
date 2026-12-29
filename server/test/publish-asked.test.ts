@@ -22,7 +22,7 @@ const { builtinTools } = await import("../src/agent/tools.js");
 
 const tools = new Map<string, any>(builtinTools({}).map((b) => [b.spec.name, b]));
 type Level = "trusted" | "balanced";
-const user = users.create("pages@example.test", "Léa", hashPassword("motdepasse1"), "fr");
+const user = users.create("pages@example.test", "Léa", hashPassword("motdepasse-test"), "fr");
 let count = 0;
 /** What the server answers to this call after this message: the bot has two pages, « accueil » (online) and « salaires » (private). */
 async function answer(words: string | string[], name: string, input: Record<string, unknown>, o: { level?: Level; read?: boolean; secret?: { name: string; title: string } } = {}): Promise<string> {

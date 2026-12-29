@@ -1,12 +1,12 @@
 /*
  * Portions adapted from openclaw/openclaw (https://github.com/openclaw/openclaw, commit 3c8c7bf781fbf3e2c614a446eee0ad3a87b400fd),
- * Copyright (c) 2026 OpenClaw Foundation, MIT License; modified for Sklubot: the finding shape and severity scale of
+ * Copyright (c) 2026 OpenClaw Foundation, MIT License; modified for Ollobu: the finding shape and severity scale of
  * src/security/audit.types.ts (SecurityAuditFinding: checkId, severity info/warn/critical, title, detail, remediation)
  * and the filesystem permission classification of src/security/audit.ts collectFilesystemFindings (state dir:
  * world-writable → critical, group-writable → warn, readable by others → warn; config file: writable by others or
- * world-readable → critical, group-readable → warn; a symlink is an extra trust boundary) kept, applied to Sklubot's data
+ * world-readable → critical, group-readable → warn; a symlink is an extra trust boundary) kept, applied to Ollobu's data
  * folder, database file and .env, with mode bits read by our caller (no icacls on Windows); the titles are French/English
- * keys of Sklubot's dictionaries; OpenClaw's gateway, channel and plugin checks are left out (Sklubot has none of those).
+ * keys of Ollobu's dictionaries; OpenClaw's gateway, channel and plugin checks are left out (Ollobu has none of those).
  *
  * L153 « Docteur »: a read-only check of this installation and of the caller's account, each line « OK » or « À corriger »
  * with what to do, plus a summary to paste in a help request that carries no path, address, e-mail or secret. Nothing is

@@ -5,7 +5,7 @@ description: Une fiche de poste claire et une annonce inclusive, prêtes à publ
 
 # Fiche de poste et annonce
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

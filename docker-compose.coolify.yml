@@ -47,6 +47,7 @@ services:
       # Coffre privé des animations originales : lecture côté serveur seulement, jamais au build ni au proxy Docker.
       # Compte/jeton vides : secours R2 désactivé. Utiliser un jeton de lecture limité au bucket existant.
       COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
+      COMPANIONS_R2_FLAT_PROOF_FILE: "${COMPANIONS_R2_FLAT_PROOF_FILE:-}"
       CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
       CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       # Code à donner pour créer le premier compte. Mets une valeur au hasard avant la première mise en ligne.

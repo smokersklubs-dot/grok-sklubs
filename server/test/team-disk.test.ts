@@ -51,7 +51,7 @@ else {
 
   let userId = "", a = "", b = "", old = "", stranger = "";
   test("setup: an account with three bots, another account with one", async () => {
-    await call("POST", "/auth/signup", { email: "team@example.com", password: "password-1", locale: "en" });
+    await call("POST", "/auth/signup", { email: "team@example.com", password: "password-123", locale: "en" });
     userId = (await call("GET", "/me")).json.user.id;
     old = (await call("POST", "/bots", { name: "Old" })).json.bot.id;
     a = (await call("POST", "/bots", { name: "Ann" })).json.bot.id;

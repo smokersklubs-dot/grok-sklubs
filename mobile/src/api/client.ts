@@ -1,5 +1,5 @@
 /**
- * HTTP client for the Sklubot server's JSON API under /api (server/src/routes.ts).
+ * HTTP client for the Ollobu server's JSON API under /api (server/src/routes.ts).
  *
  * - Every request goes to the one configured origin; nothing else ever gets the session.
  * - `credentials: "omit"`: the app keeps the session itself (secure storage) and sends it as a Cookie header, so no
@@ -41,6 +41,8 @@ export interface ClientOptions {
   /** Called when a request that needs a session gets a 401 (the session expired or was revoked). */
   onUnauthorized?: () => void;
   timeoutMs?: number;
+  /** The screen's language, read per request: the server answers refusals in it (X-Sklubot-Locale). */
+  locale?: () => string;
 }
 
 const enc = encodeURIComponent;
@@ -89,6 +91,7 @@ export class ApiClient {
   async request<T>(method: string, path: string, body?: unknown, extra?: { raw?: { body: Uint8Array | Blob; contentType: string; filename?: string }; timeoutMs?: number }): Promise<T> {
     const version = this.sessionVersion;
     const headers: Record<string, string> = { Accept: "application/json", ...this.authHeaders() };
+    const locale = this.opts.locale?.(); if (locale) headers["X-Sklubot-Locale"] = locale;
     let payload: unknown;
     if (extra?.raw) {
       payload = extra.raw.body;
@@ -242,7 +245,7 @@ export function serverBuildOf(data: unknown): ServerBuild | undefined {
 /** « 0.1.0 · 40b4f2a »: the server's version and short commit, for the Settings « À propos » card. */
 export const serverBuildLabel = (b: ServerBuild) => (b.commit === "unknown" ? b.version : `${b.version} · ${b.commit.slice(0, 7)}`);
 
-/** GET /api/health without a session: is there a Sklubot server at this address? (and which build, when it says) */
+/** GET /api/health without a session: is there an Ollobu server at this address? (and which build, when it says) */
 export async function checkHealth(origin: string, fetchImpl?: FetchLike, timeoutMs = 10_000): Promise<{ ok: true; build?: ServerBuild } | { ok: false; reason: "unreachable" | "notSklubot" }> {
   const f = fetchImpl ?? ((url, init) => (globalThis.fetch as unknown as FetchLike)(url, init));
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;

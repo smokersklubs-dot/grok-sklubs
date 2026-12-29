@@ -9,6 +9,7 @@ import { useSocialApi } from "./socialApi";
 import { intlLocale, useLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState, NetworkLogo, StatusPill, when } from "./SocialBits";
+import { confirmedPublication, deliveryDisplay } from "./deliveryState";
 import type { Delivery, Overview, Post } from "./socialApi";
 
 type Row = { p: Post; d: Delivery };
@@ -33,7 +34,7 @@ function Line({ r, children }: { r: Row; children?: React.ReactNode }) {
         </span>
         {d.lastError && d.status !== "published" && <span className="sx-q-error">{d.lastError}</span>}
       </div>
-      <StatusPill status={d.status} />
+      <StatusPill status={deliveryDisplay(d)} />
       {d.externalUrl && <a className="btn btn-small btn-ghost" href={d.externalUrl} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} />{t("social.queue.view")}</a>}
       {children}
     </li>
@@ -46,7 +47,8 @@ export function SocialQueue({ posts, onChanged, onOpen, remoteEnabled }: { posts
   const [error, setError] = useState("");
   const [url, setUrl] = useState<Record<string, string>>({});
   const upcoming = rowsOf(posts, (d) => d.status === "scheduled" || d.status === "publishing");
-  const done = rowsOf(posts, (d) => d.status === "published").sort((a, b) => (b.d.publishedAt ?? 0) - (a.d.publishedAt ?? 0));
+  const receipts = rowsOf(posts, d => d.status === "published" && !confirmedPublication(d));
+  const done = rowsOf(posts, confirmedPublication).sort((a, b) => (b.d.publishedAt ?? 0) - (a.d.publishedAt ?? 0));
   const bad = rowsOf(posts, (d) => d.status === "failed" || d.status === "needs_check");
   const check = async (r: Row, found: boolean) => {
     setError("");
@@ -82,6 +84,7 @@ export function SocialQueue({ posts, onChanged, onOpen, remoteEnabled }: { posts
           ))}</ul>
         ) : <p className="muted">{t("social.queue.noProblems")}</p>}
       </section>
+      {receipts.length > 0 && <section className="home-section" aria-labelledby="sx-q-receipts"><div className="home-section-head"><h2 id="sx-q-receipts"><Icon name="clock" size={18}/>{t("social.queue.receipts")}<span className="home-count">{receipts.length}</span></h2></div><p className="dest-note">{t("social.queue.receiptsHint")}</p><ul className="sx-q-list">{receipts.map(r=><Line key={r.p.id+r.d.accountId} r={r}/>)}</ul></section>}
       <section className="home-section" aria-labelledby="sx-q-done">
         <div className="home-section-head"><h2 id="sx-q-done"><Icon name="check" size={18} />{t("social.queue.published")}<span className="home-count">{done.length}</span></h2></div>
         {done.length ? <ul className="sx-q-list">{done.slice(0, 60).map((r) => <Line key={r.p.id + r.d.accountId} r={r}>{r.d.remoteStatus !== "deleted" && <button type="button" className="btn btn-small btn-ghost" disabled={!remoteEnabled} onClick={() => void del(r)} title={t("social.queue.deleteRemote")} aria-label={t("social.queue.deleteRemote")}><Icon name="trash" size={14} /></button>}</Line>)}</ul>
@@ -109,7 +112,7 @@ export function SocialAnalytics({ posts, overview }: { posts: Post[]; overview: 
   const [m, setM] = useState<Record<string, Record<string, Record<string, number> | "unavailable" | { error: string }>>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [refreshErrors, setRefreshErrors] = useState<Record<string, boolean>>({});
-  const done = posts.filter((p) => p.deliveries.some((d) => d.status === "published"));
+  const done = posts.filter(p => p.deliveries.some(confirmedPublication));
   const refresh = async (p: Post) => {
     setBusy(x => ({ ...x, [p.id]: true })); setRefreshErrors(x => ({ ...x, [p.id]: false }));
     try {
@@ -131,7 +134,7 @@ export function SocialAnalytics({ posts, overview }: { posts: Post[]; overview: 
               <button type="button" className="btn btn-small" disabled={!overview.remoteEnabled || busy[p.id]} onClick={() => void refresh(p)}><Icon name="refresh" size={14} />{t("social.analytics.refresh")}</button></div>
             {refreshErrors[p.id] && <p className="sx-error" role="alert">{REFRESH_FAILED[locale] ?? REFRESH_FAILED.en}</p>}
             <ul className="sx-an-rows">
-              {p.deliveries.filter((d) => d.status === "published").map((d) => {
+              {p.deliveries.filter(confirmedPublication).map((d) => {
                 const got = m[p.id]?.[d.accountId] ?? d.metrics;
                 const net = overview.networks.find((n) => n.id === d.network);
                 return (

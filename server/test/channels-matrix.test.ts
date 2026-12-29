@@ -130,7 +130,7 @@ const sent = (room: string, re: RegExp) => until(() => sends(room).find((c) => r
 const say = (room: string, sender: string, body: string, extra: Record<string, unknown> = {}) => push(room, { type: "m.room.message", sender, content: { msgtype: "m.text", body, ...extra } });
 
 channels.start();
-await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-1", locale: "fr" });
+await call("POST", "/auth/signup", { email: "owner@example.com", name: "Owner", password: "password-123", locale: "fr" });
 const botId = (await call("GET", "/bots")).json.bots[0].id;
 
 test("connect: the token is checked with whoami and sealed, never returned; the sync starts", async () => {
