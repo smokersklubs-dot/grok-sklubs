@@ -30,7 +30,7 @@
 import net from "node:net"; import { localize, pickLocale } from "./lang/index.js"; import { byLocale } from "./lang/index.js";
 import type { Context, Hono } from "hono";
 import nodemailer from "nodemailer";
-import { hashPasswordAsync, originAllowed, passwordProblem, seal, unseal, verifyPassword } from "./auth.js";
+import { hashPasswordAsync, originAllowed, passwordProblem, seal, unseal, verifyPasswordAsync } from "./auth.js";
 import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -446,11 +446,11 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     return c.json({ email: user.email, pending: pendingChange(user.id), mail: mailConfigured(), hasPassword: hasPassword(user), twoFactor: twoFactorOn(user.id) });
   });
 
-  api.post("/account/email", handle(userLoc, (c, _locale, b) => {
+  api.post("/account/email", handle(userLoc, async (c, _locale, b) => {
     const user = c.get("user") as UserRecord;
     deps.throttle(`pw:${user.id}`);
     if (!hasPassword(user)) throw new AccountMailError(409, "Choose a password first (above): changing your address needs it.");
-    if (!verifyPassword(String(b.password ?? ""), user.passHash)) throw new AccountMailError(401, "The password is wrong.");
+    if (!(await verifyPasswordAsync(String(b.password ?? ""), user.passHash))) throw new AccountMailError(401, "The password is wrong."); // load fix 5: off the main thread, like sign-in
     // L37: with two-factor sign-in on, a new address also needs a current code (a stolen session plus the password is not enough).
     if (twoFactorOn(user.id) && !checkSecondFactor(user.id, String(b.code ?? ""))) throw new AccountMailError(401, "Type the current code of your two-factor app to change your address.");
     const email = cleanEmail(b.email);

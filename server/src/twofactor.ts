@@ -25,7 +25,7 @@
 import { randomBytes } from "node:crypto"; import { localize } from "./lang/index.js";
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { createSession, originAllowed, seal, SESSION_COOKIE, unseal, verifyPassword } from "./auth.js";
+import { createSession, originAllowed, seal, SESSION_COOKIE, unseal, verifyPasswordAsync } from "./auth.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { adminLog, hostedMode, isOperator } from "./hosted.js";
@@ -135,9 +135,9 @@ export function checkSecondFactor(userId: string, code: string, at = Date.now())
 }
 
 /** Turning it off needs the password (when the account has one) and a code: a stolen session alone cannot. */
-export function disableTwoFactor(user: UserRecord, password: string, code: string): void {
+export async function disableTwoFactor(user: UserRecord, password: string, code: string): Promise<void> {
   if (!twoFactorOn(user.id)) throw new TwoFactorError(409, "Two-factor sign-in is not on.");
-  if (user.passHash.startsWith("scrypt$") && !verifyPassword(password, user.passHash)) throw new TwoFactorError(401, "The password is wrong.");
+  if (user.passHash.startsWith("scrypt$") && !(await verifyPasswordAsync(password, user.passHash))) throw new TwoFactorError(401, "The password is wrong."); // load fix 5: off the main thread, like sign-in
   if (!checkSecondFactor(user.id, code)) throw new TwoFactorError(400, "That code is not right. Check the time on your phone and try again.");
   removeTwoFactor(user.id);
   audit(user.id, "account", "Two-factor sign-in turned off");
@@ -301,9 +301,9 @@ export function registerTwoFactorPrivate(api: Hono<any>, deps: TwoFactorDeps) {
     const r = confirmSetup(userOf(c), str(b.code));
     return c.json({ ...r, twoFactor: twoFactorStatus(userOf(c)) });
   }));
-  api.post("/account/2fa/disable", handle((c, _l, b) => {
+  api.post("/account/2fa/disable", handle(async (c, _l, b) => {
     deps.throttle(`2fa-set:${userOf(c).id}`, 10);
-    disableTwoFactor(userOf(c), str(b.password), str(b.code));
+    await disableTwoFactor(userOf(c), str(b.password), str(b.code));
     return c.json({ twoFactor: twoFactorStatus(userOf(c)) });
   }));
   api.post("/account/2fa/recovery", handle((c, _l, b) => {

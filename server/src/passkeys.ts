@@ -30,7 +30,7 @@
  */
 import type { Context, Hono } from "hono"; import { localize } from "./lang/index.js";
 import { getCookie } from "hono/cookie";
-import { originAllowed, SESSION_COOKIE, verifyPassword } from "./auth.js";
+import { originAllowed, SESSION_COOKIE, verifyPasswordAsync } from "./auth.js";
 import { config } from "./config.js";
 import { db, q } from "./db.js";
 import { pickLocale } from "./i18n.js";
@@ -308,10 +308,10 @@ export function registerPasskeyPublic(api: Hono<any>, deps: PasskeyDeps) {
 }
 
 /** Whether this session may add a passkey: the password, or a session opened less than 15 minutes ago (no password). */
-function checkReauth(c: Context, user: UserRecord, password: unknown, what: "add" | "remove" = "add") {
+async function checkReauth(c: Context, user: UserRecord, password: unknown, what: "add" | "remove" = "add") {
   if (user.passHash.startsWith("scrypt$")) {
     if (typeof password !== "string" || !password) throw new PasskeyError(401, what === "add" ? "Type your password to add a passkey." : "Type your password to remove a passkey.");
-    if (!verifyPassword(password, user.passHash)) throw new PasskeyError(401, "The password is wrong.");
+    if (!(await verifyPasswordAsync(password, user.passHash))) throw new PasskeyError(401, "The password is wrong."); // load fix 5: off the main thread, like sign-in
     return;
   }
   const s = q.get<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", sha256(getCookie(c, SESSION_COOKIE) ?? ""));
@@ -324,10 +324,10 @@ export function registerPasskeyPrivate(api: Hono<any>, deps: PasskeyDeps) {
     const rp = relyingParty();
     return c.json({ available: rp.available, passkeys: listPasskeys(user.id), max: MAX_PASSKEYS, needsPassword: user.passHash.startsWith("scrypt$") });
   }));
-  api.post("/account/passkeys/options", handle((c, b) => {
+  api.post("/account/passkeys/options", handle(async (c, b) => {
     const user = userOf(c);
     deps.throttle(`pk-add:${user.id}`, 20);
-    checkReauth(c, user, b.password);
+    await checkReauth(c, user, b.password);
     return c.json(registrationOptions(user));
   }));
   api.post("/account/passkeys", handle((c, b) => {
@@ -336,12 +336,12 @@ export function registerPasskeyPrivate(api: Hono<any>, deps: PasskeyDeps) {
     return c.json({ passkey: registrationVerify(user, b.flow, b.response, b.name, c.req.header("origin")), passkeys: listPasskeys(user.id) });
   }));
   api.patch("/account/passkeys/:pkId", handle((c, b) => c.json({ passkey: renamePasskey(userOf(c).id, c.req.param("pkId") ?? "", b.name) })));
-  api.delete("/account/passkeys/:pkId", handle((c, b) => {
+  api.delete("/account/passkeys/:pkId", handle(async (c, b) => {
     const user = userOf(c);
     deps.throttle(`pk-remove:${user.id}`, 20);
     // Same proof as adding one: otherwise a stolen session could remove the passkey that guards the floor, then turn it off.
     if (!q.get("SELECT 1 FROM passkeys WHERE id = ? AND user_id = ?", c.req.param("pkId") ?? "", user.id)) throw new PasskeyError(404, "That passkey does not exist.");
-    checkReauth(c, user, b.password, "remove");
+    await checkReauth(c, user, b.password, "remove");
     removePasskey(user.id, c.req.param("pkId") ?? "");
     return c.json({ passkeys: listPasskeys(userOf(c).id) });
   }));
