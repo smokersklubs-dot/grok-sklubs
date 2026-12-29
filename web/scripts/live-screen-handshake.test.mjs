@@ -99,7 +99,11 @@ for (const mode of ["silent", "recover", "refused", "throw", "dispose"]) {
           expected.push("close");
           if (attempt === 3) expected.push("fallback");
           await waitFor(expected);
-          await page.clock.fastForward(4000);
+          // A successful retry has a chain of short RFB timers. Run them in
+          // chronological order rather than coalescing them into one clock jump.
+          // Otherwise a loaded CI runner can time out waiting on the synthetic peer.
+          if (mode === "recover") await page.clock.runFor(4000);
+          else await page.clock.fastForward(4000);
           if (mode === "recover") {
             await waitFor([...expected, "open", "connect"]);
             await page.clock.fastForward(20000);
