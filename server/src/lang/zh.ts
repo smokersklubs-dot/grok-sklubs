@@ -2078,6 +2078,7 @@ export const zh: Record<string, string> = {
   "It joins as a guest named « {name} », announces itself in the meeting chat, stays muted, never signs in, and leaves on any refusal or after {minutes} min. Paid transcription is allowed for this meeting. Local laws may require everyone's consent before recording: tell the participants.": "它以名为 « {name} » 的访客身份加入，在会议聊天里说明自己，保持静音，从不登录，遇到任何拒绝或 {minutes} 分钟后离开。本次会议允许付费转写。当地法律可能要求录音前征得所有人同意：请告诉参会者。",
   "Joining a meeting": "正在加入会议",
   "Leaving the meeting": "正在离开会议",
+  "Choose a reasoning level: auto, light, normal, deep or maximum.": "请选择推理级别（自动、轻量、中等、深入或最高）。",
   "Choose a reasoning level: light, normal, deep or maximum.": "请选择推理级别：light、normal、deep 或 maximum。",
   "This key has no credit left: top it up on the provider's site, then paste it again.": "这个密钥没有额度了：请在服务商网站充值，然后重新粘贴。",
   "Your OpenRouter credit is low: {left} $ left (alert below {threshold} $). Top up on {url} so your bots do not stop.": "你的 OpenRouter 额度不足：剩余 {left} $（低于 {threshold} $ 时提醒）。请在 {url} 充值，免得你的机器人停下。",

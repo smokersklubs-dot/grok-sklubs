@@ -1,6 +1,7 @@
 /** French texts of L150 (reasoning per conversation, presets per project, credit checks) and L154 (voice), merged into i18n.ts FR. */
 export const MODELVOICE_FR: Record<string, string> = {
   // L150 convs.ts, projectpresets.ts, providercredit.ts, modelplusroutes.ts
+  "Choose a reasoning level: auto, light, normal, deep or maximum.": "Choisis un niveau de réflexion parmi les options Auto, Léger, Moyen, Poussé et Maximum.",
   "Choose a reasoning level: light, normal, deep or maximum.": "Choisis un niveau de réflexion : légère, normale, poussée ou maximale.",
   "This key has no credit left: top it up on the provider's site, then paste it again.": "Cette clé n'a plus de crédit : recharge-la sur le site du fournisseur, puis colle-la de nouveau.",
   "Your OpenRouter credit is low: {left} $ left (alert below {threshold} $). Top up on {url} so your bots do not stop.": "Ton crédit OpenRouter baisse : il reste {left} $ (alerte sous {threshold} $). Recharge sur {url} pour que tes bots ne s'arrêtent pas.",

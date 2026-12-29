@@ -92,6 +92,7 @@ test("reasoning per conversation: saved, listed, used for the owner's turns only
   const bad = await me("PATCH", `/bots/${botId}/conversations/${gen}`, { effort: "turbo" });
   assert.equal(bad.status, 400);
   assert.match(bad.json.error, /niveau de réflexion/);
+  assert.match(bad.json.error, /\bauto\b/i, "the conversation error lists the automatic level too");
   const ok = await me("PATCH", `/bots/${botId}/conversations/${gen}`, { effort: "xhigh" });
   assert.equal(ok.status, 200, ok.text);
   assert.equal(ok.json.conversations.find((c: any) => c.current).effort, "xhigh");
