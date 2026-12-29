@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
@@ -32,6 +32,10 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
   // The header (WorkContext) shows the model this conversation really uses, not only the bot's default (audit 16/12:
   // the header said « NVIDIA Nemotron » while the conversation ran on the private Qwen and never answered).
   const setChosen = (ref: string) => { setChosenState(ref); window.dispatchEvent(new CustomEvent(CONVERSATION_MODEL_EVENT, { detail: { botId: bot.id, ref } })); };
+  // ComposerMeta is keyed by account bot and conversation generation.
+  const alive = useRef(false);
+  const modelSaved = useRef(false);
+  const writes = useRef(Promise.resolve());
   const [percent, setPercent] = useState<number | null>(null);
   const [learn, setLearn] = useState<{ noLearn: boolean; autoLearn: boolean } | null>(null);
   const [menu, setMenu] = useState(false);
@@ -41,9 +45,12 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
   const running = live.running;
   useEffect(() => {
     let dead = false;
+    alive.current = true;
     api<{ conversations: { generation: number; model: string; current: boolean }[] }>("GET", `/bots/${enc(bot.id)}/conversations`)
-      .then((r) => !dead && setChosen(r.conversations.find((c) => c.current)?.model ?? ""), () => !dead && setChosen(""));
-    return () => { dead = true; };
+      .then((r) => {
+        if (!dead && !modelSaved.current) setChosen(r?.conversations?.find((c) => c.current)?.model ?? "");
+      }, () => { if (!dead && !modelSaved.current) setChosen(""); });
+    return () => { dead = true; alive.current = false; };
   }, [bot.id, bot.generation]);
   useEffect(() => {
     if (running) return;
@@ -66,13 +73,20 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
     window.addEventListener(OPEN_MODEL_MENU, on);
     return () => window.removeEventListener(OPEN_MODEL_MENU, on);
   }, [bot.id]);
-  const pick = async (ref: string) => {
+  const pick = (ref: string) => {
     setMenu(false);
-    try {
-      await api("PATCH", `/bots/${enc(bot.id)}/conversations/${bot.generation}`, { model: ref });
-      setChosen(ref);
-      useStore.getState().showToast(ref ? t("c7.model.set", { model: ref === "auto" ? t("modes.auto") : prettyModel(ref.split(":").slice(1).join(":")) }) : t("c7.model.reset"));
-    } catch (e) { useStore.getState().showToast(errText(e)); }
+    // Serialize the actual PATCH requests. Filtering stale responses alone
+    // would still let the server persist the earlier selection last.
+    writes.current = writes.current.then(async () => {
+      if (!alive.current) return;
+      try {
+        await api("PATCH", `/bots/${enc(bot.id)}/conversations/${bot.generation}`, { model: ref });
+        if (!alive.current) return;
+        modelSaved.current = true;
+        setChosen(ref);
+        useStore.getState().showToast(ref ? t("c7.model.set", { model: ref === "auto" ? t("modes.auto") : prettyModel(ref.split(":").slice(1).join(":")) }) : t("c7.model.reset"));
+      } catch (e) { if (alive.current) useStore.getState().showToast(errText(e)); }
+    });
   };
   const label = (ref: string) => { if (ref === "auto") return t("modes.auto"); const m = ref.split(":").slice(1).join(":") || ref; return m === "default" ? t("c7.model.default") : prettyModel(m); };
   const current = chosen || bot.model;

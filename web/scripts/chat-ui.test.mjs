@@ -378,3 +378,41 @@ test("cards: drawn from events; an approval's buttons call its route with the de
   assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
   await ctx.close();
 });
+
+test("rapid model picks persist in order and the latest one stays in the header", { skip }, async () => {
+  const { page, ctx, errors } = await openChat();
+  try {
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.__modelWrites = [];
+      window.fetch = async (input, init) => {
+        const path = new URL(typeof input === "string" ? input : input.url, location.href).pathname;
+        if (path === "/api/models") return Response.json({ models: [
+          { ref: "fixture:second", model: "second", provider: "Fixture", kind: "api" },
+        ] });
+        if (path.includes("/conversations/") && init?.method === "PATCH") {
+          const model = JSON.parse(String(init.body)).model;
+          window.__modelWrites.push(model);
+          if (model === "auto") await new Promise(resolve => { window.__finishFirst = resolve; });
+          window.__storedModel = model;
+          return Response.json({ ok: true });
+        }
+        return original(input, init);
+      };
+    });
+    const opener = page.getByRole("button", { name: "Modèle de cette conversation" });
+    const dialog = page.getByRole("dialog", { name: "Modèle de cette conversation" });
+    await opener.click();
+    await dialog.getByRole("button", { name: "Auto", exact: true }).click();
+    await page.waitForFunction(() => !!window.__finishFirst);
+    await opener.click();
+    await dialog.getByRole("button", { name: /^second/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(await page.evaluate(() => window.__modelWrites), ["auto"]);
+    await page.evaluate(() => window.__finishFirst());
+    await page.waitForFunction(() => window.__storedModel === "fixture:second");
+    await page.waitForFunction(() => document.querySelector(".work-model")?.textContent?.toLowerCase().includes("second"));
+    assert.deepEqual(await page.evaluate(() => window.__modelWrites), ["auto", "fixture:second"]);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});

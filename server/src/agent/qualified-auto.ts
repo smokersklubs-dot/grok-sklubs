@@ -21,11 +21,18 @@ export function chooseQualifiedModel(available: readonly string[], raw: unknown,
   if (!Array.isArray(raw)) return null;
   const level = difficultyOf(text);
   const runs = new Map<string, Map<string, Row[]>>();
+  const invalidAt = new Map<string, number>();
   for (const v of raw) {
-    if (!v || typeof v !== "object" || v.suite !== AUTO_BENCH_SUITE || v.method !== "conversation" || !["easy","normal","hard"].includes(v.level) ||
-        typeof v.model !== "string" || !available.includes(v.model) || typeof v.run !== "string" || typeof v.mission !== "string" ||
-        typeof v.status !== "string" ||
-        !finite(v.ts) || v.ts > nowSeconds + 60 || nowSeconds - v.ts > MAX_AGE_SECONDS) continue;
+    if (!v || typeof v !== "object" || v.suite !== AUTO_BENCH_SUITE || v.method !== "conversation" ||
+        typeof v.model !== "string" || !available.includes(v.model)) continue;
+    if (finite(v.ts) && nowSeconds - v.ts > MAX_AGE_SECONDS) continue;
+    // Dropping a malformed recent row could promote an older successful run.
+    // Invalidate only the affected alias until a newer complete run supersedes it.
+    if (!finite(v.ts) || v.ts > nowSeconds + 60 || !["easy","normal","hard"].includes(v.level) ||
+        typeof v.run !== "string" || !v.run.trim() || typeof v.mission !== "string" || typeof v.status !== "string") {
+      invalidAt.set(v.model, Math.max(invalidAt.get(v.model) ?? -Infinity, finite(v.ts) ? v.ts : Infinity));
+      continue;
+    }
     const groups = runs.get(v.model) ?? new Map<string, Row[]>();
     const rows = groups.get(v.run) ?? [];
     rows.push({ ...v, exact: v.exact === true, seconds: finite(v.seconds) && v.seconds > 0 ? v.seconds : Infinity } as Row); groups.set(v.run, rows); runs.set(v.model, groups);
@@ -35,6 +42,7 @@ export function chooseQualifiedModel(available: readonly string[], raw: unknown,
     // A tie between two run timestamps is ambiguous; do not cherry-pick either.
     if (sorted.length > 1 && Math.max(...sorted[0]!.map(r=>r.ts)) === Math.max(...sorted[1]!.map(r=>r.ts))) return [];
     const campaign = sorted[0]!;
+    if ((invalidAt.get(model) ?? -Infinity) >= Math.max(...campaign.map(r => r.ts))) return [];
     const expected = Object.values(AUTO_CASE_IDS).flat() as readonly string[];
     if (campaign.length !== expected.length || new Set(campaign.map(r=>r.mission)).size !== expected.length ||
         campaign.some(r=>!(AUTO_CASE_IDS[r.level] as readonly string[]).includes(r.mission))) return [];

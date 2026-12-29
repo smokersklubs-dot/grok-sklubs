@@ -34,3 +34,13 @@ test("new partial campaign invalidates every difficulty; legacy case IDs cannot 
   assert.equal(chooseQualifiedModel(["fast"],[...row("fast"),...partial],"Bonjour",now),null);
   assert.equal(chooseQualifiedModel(["fast"],row("fast").map((x,i)=>({...x,mission:"easy-"+i})),"Bonjour",now),null);
 });
+
+test("an invalid newer result never revives a previous pass or blocks another model", () => {
+  const prior = row("fast","easy","old",1);
+  for (const bad of [{ status: null }, { level: "bad" }, { mission: null }, { run: null }]) {
+    const broken = { ...row("fast","easy","new",1,now-1)[0], ...bad };
+    assert.equal(chooseQualifiedModel(["fast"], [...prior, broken], "Bonjour", now), null);
+    assert.equal(chooseQualifiedModel(["fast","slow"], [...prior, broken, ...row("slow")], "Bonjour", now), "slow");
+    assert.equal(chooseQualifiedModel(["fast"], [...prior, { ...broken, ts: now-40 }], "Bonjour", now), "fast");
+  }
+});

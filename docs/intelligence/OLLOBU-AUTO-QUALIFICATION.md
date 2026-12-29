@@ -26,3 +26,11 @@ The exact observed alias `venus` is now recognized as a private model candidate 
 ## Revised qualification manifest
 
 The original arithmetic-only set is superseded by an exact manifest of 15 synthetic cases (five per difficulty), covering extraction, classification, structured data, code tracing, reconciliation, permissions, dependencies and scheduling. The registry suite name remains stable for existing read permissions; revised case IDs end in `-v2`. Old arithmetic-only rows cannot qualify. A started incomplete run is recorded only with its actually executed results and blocks older qualifications for that alias; no fabricated results for unexecuted cases. The revised tests still evaluate deterministic text tasks, not broad real-world model quality or native GPU performance.
+
+## Interrupted campaigns and concurrent model selections
+
+- The private qualification script requires an array of exact aliases and an idle engine at every inventory probe. An inventory outage after the first result stops the run. With `--record`, it submits only measured cases and checks the receipt. An incomplete report exits with status 2. A registry write failure exits with status 1 and must be investigated before relying on the registry.
+- A malformed recent result for the requested suite and method invalidates that alias instead of revealing an older pass. Other aliases remain eligible. A valid newer run can supersede an invalid dated result. A result without a valid timestamp remains unorderable and blocks the alias while present.
+- The owner web composer serializes model selections on the existing generation-scoped conversation PATCH endpoint. A late initial GET cannot overwrite a confirmed choice. A closed conversation cannot update another conversation's header.
+
+No schema, credential or deployment changes. Reverting this change restores the prior selection and qualification behavior. Local regression fixtures exercise interrupted inventory and concurrent saves without making model calls. Physical devices, VPS inventory, GPU and live inference still require independent evidence.

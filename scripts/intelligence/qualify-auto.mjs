@@ -24,14 +24,23 @@ export function autoCases() {
   ];
 }
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const available = (caps, model) => Array.isArray(caps?.models) && caps.models.includes(model)
+  && caps.active === 0 && caps.queued === 0;
 export async function qualify({get,post,model,record=false,pause=sleep,timeout=180000}) {
   const caps=await get("/v1/capabilities");
-  if (!caps.models?.includes(model) || caps.active !== 0 || caps.queued !== 0) throw Error("model not advertised or engine occupied");
+  if (!available(caps, model)) throw Error("model not advertised or engine occupied");
   if (!["qwen4-35b-a3b","deepseek-9b","kimi-k3-9b","venus"].includes(model)) throw Error("model not recognized by the Ollobu private gateway");
   const results=[];
   for(const c of autoCases()) {
-    const current=await get("/v1/capabilities");
-    if (!current.models?.includes(model) || current.active !== 0 || current.queued !== 0) break;
+    // A later probe can fail after completed jobs. Keep their evidence so an
+    // interrupted campaign cannot silently leave the older pass in force.
+    let current;
+    try { current = await get("/v1/capabilities"); }
+    catch (error) {
+      if (!results.length) throw error;
+      break;
+    }
+    if (!available(current, model)) break;
     const start=performance.now(); let id=null, done=false;
     const row={mission:c.mission,level:c.level,model,method:"conversation",status:"error",exact:false,seconds:null,tokens:null};
     try {
@@ -81,6 +90,8 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
       if(!r.ok)throw Error("Orchestrator HTTP "+r.status);
       return r.json();
     };
-    console.log(JSON.stringify(await qualify({get:p=>call("GET",p),post:(p,b)=>call("POST",p,b),model,record:args.includes("--record")}),null,2));
+    const report = await qualify({get:p=>call("GET",p),post:(p,b)=>call("POST",p,b),model,record:args.includes("--record")});
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.complete) process.exitCode = 2;
   }catch(e){console.error(e.message);process.exitCode=1;}
 }

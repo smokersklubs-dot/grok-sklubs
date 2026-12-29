@@ -29,3 +29,37 @@ test("the benchmark and Auto selector use precisely the same manifest",()=>{
     assert.deepEqual(autoCases().filter(c=>c.level===level).map(c=>c.mission),ids);
   }
 });
+
+test("do not launch a job for a substring of a malformed inventory", async () => {
+  let posts = 0;
+  await assert.rejects(qualify({
+    model, get: async () => ({ models: "not-venus", active: 0, queued: 0 }),
+    post: async () => { posts++; throw Error("unexpected job"); },
+  }), /not advertised/);
+  assert.equal(posts, 0);
+});
+
+test("losing the next inventory read preserves only completed cases in the registry", async () => {
+  let record;
+  let jobs = 0;
+  const report = await qualify({
+    model, record: true,
+    get: async path => {
+      if (path !== "/v1/capabilities") return { status: "succeeded", result: { answer: "16" } };
+      if (jobs) throw Error("inventory timeout");
+      return { models: [model], active: 0, queued: 0 };
+    },
+    post: async (path, body) => {
+      if (path === "/v1/jobs") { jobs++; return { id: "c".repeat(32) }; }
+      assert.equal(path, "/v1/bench/results");
+      record = body;
+      return { recorded: body.results.length };
+    },
+  });
+  assert.equal(jobs, 1);
+  assert.equal(report.complete, false);
+  assert.equal(report.recorded, true);
+  assert.equal(record.results.length, 1);
+  assert.equal(record.results[0].mission, autoCases()[0].mission);
+  assert.equal(record.results[0].exact, true);
+});
