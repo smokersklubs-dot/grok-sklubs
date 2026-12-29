@@ -167,6 +167,37 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   assert.equal(await fr.page.getByText(/^Programmation indisponible/).count(), 0);
   assert.deepEqual(fr.errors, []);
 
+  // Real mounted studio with simulated API: the selected graph block, not a row buried below the run history.
+  const inspector = fr.page.getByTestId("wf-node-inspector");
+  const picker = inspector.locator("select.wf-node-picker");
+  await inspector.waitFor();
+  assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
+  assert.equal(await picker.inputValue(), "start");
+  await fr.page.locator('.react-flow__node[data-id="f"]').click();
+  await fr.page.waitForFunction(() => document.querySelector(".wf-node-picker")?.value === "f");
+  assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
+  assert.equal(await inspector.getByRole("textbox", { name: "Nom de l’étape 2" }).inputValue(), "Filtrer");
+  assert.ok(await inspector.evaluate(el => !!(el.compareDocumentPosition(document.querySelector(".wf-run")) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    "editing the selected block comes before the run log");
+  // Add after selected block, keep pending local HTTP input when navigating and editing a different node.
+  await fr.page.locator(".wf-add").getByRole("button", { name: "Appel à un service", exact: true }).click();
+  const httpId = await picker.inputValue();
+  assert.notEqual(httpId, "f");
+  const address = inspector.getByLabel("Adresse du service");
+  await address.fill("https://example.test/keep-pending");
+  await picker.selectOption("start");
+  await inspector.getByRole("textbox", { name: "Nom de l’étape 1" }).fill("Commandes du jour");
+  await picker.selectOption(httpId);
+  assert.equal(await address.inputValue(), "https://example.test/keep-pending", "unapplied HTTP text survives unrelated graph edits");
+  await fr.page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
+  assert.equal(await address.isVisible(), true);
+  await picker.selectOption("f");
+  assert.equal(await inspector.getByRole("textbox", { name: "Nom de l’étape 2" }).isVisible(), true);
+  assert.equal(await address.isVisible(), false, "hidden forms do not clutter the narrow inspector");
+  assert.deepEqual(fr.errors, []);
+  assert.deepEqual(fr.runs, [], "editing and switching never launches a workflow");
+
   // English: same state, translated texts, dates follow the language (no hard-coded fr-FR).
   const en = await open("en-US");
   await en.page.getByRole("button", { name: /Veille agent/ }).click();
