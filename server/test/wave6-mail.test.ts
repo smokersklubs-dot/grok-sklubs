@@ -145,6 +145,16 @@ test("a signed mail from an aligned domain is delivered: SPF, DKIM and DMARC pas
   assert.ok(!seen.some((s) => s.includes("Devis")));
 });
 
+test("a signed HTML-only mail preserves text, links and authentication without executing markup", async () => {
+  await sendIn({ from: "html@sender.example", to: "juno@bots.example.test", subject: "Devis HTML", text: "", html: '<h1>Devis</h1><p>500 unités &amp; livraison.</p><a href="https://example.invalid/devis">Consulter</a><script>alert(1)</script><style>body{color:red}</style>', sign: true });
+  const m = await until(async () => (await mails(bot.id)).find((x) => x.subject === "Devis HTML"), "html-only mail stored");
+  assert.deepEqual(m.auth, { spf: "pass", dkim: "pass", dmarc: "pass" });
+  assert.equal(m.status, "delivered");
+  assert.match(m.text, /500 unités & livraison/);
+  assert.match(m.text, /https:\/\/example\.invalid\/devis/);
+  assert.doesNotMatch(m.text, /alert\(1\)|color:red|<script>/);
+});
+
 test("refused at the door: unknown address, too big, too many from one sender", async () => {
   await assert.rejects(sendIn({ from: "alice@sender.example", to: "nobody@bots.example.test", subject: "x", text: "x" }), (e: any) => e.responseCode === 550);
   await assert.rejects(sendIn({ from: "alice@sender.example", to: "juno@elsewhere.example", subject: "x", text: "x" }), (e: any) => e.responseCode === 550);
