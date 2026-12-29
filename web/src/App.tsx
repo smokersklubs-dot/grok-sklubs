@@ -1,4 +1,5 @@
 import { BootScreen } from "./components/BootScreen";
+import { ViewSkeleton } from "./components/ViewSkeleton";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
 import { BrandCopyPrompt } from "./components/BrandCopy";
@@ -66,8 +67,37 @@ const TodayView = lazy(() => import("./components/TodayView").then((m) => ({ def
 const CommandView = lazy(() => import("./components/CommandView").then((m) => ({ default: m.CommandView })));
 const SurveillanceView = lazy(() => import("./components/SurveillanceView").then((m) => ({ default: m.SurveillanceView })));
 const AnnouncementsView = lazy(() => import("./components/AnnouncementsView").then((m) => ({ default: m.AnnouncementsView })));
-/** A lazy view while its chunk arrives: the same empty busy screen as the Pixel views. */
-const ViewFallback = <div className="boot" aria-busy="true" />;
+/** A lazy view while its chunk arrives: the shape of a page (ViewSkeleton), never an empty panel. */
+const ViewFallback = <ViewSkeleton />;
+
+/**
+ * After the first screen is up, warm the chunks of the main destinations while the browser idles
+ * (audit UX/UI 29/12/2026) : opening « À valider », « Aujourd'hui » or Missions then shows content, not a
+ * skeleton. One at a time, and never on a data-saver connection — the service worker keeps them afterwards.
+ */
+let viewsWarmed = false;
+export function warmMainViews(): void {
+  if (viewsWarmed) return;
+  viewsWarmed = true;
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (nav.connection?.saveData) return;
+  const loads = [
+    () => import("./components/InboxView"),
+    () => import("./components/TodayView"),
+    () => import("./components/MissionsView"),
+    () => import("./components/KnowledgeView"),
+    () => import("./components/AppsView"),
+    () => import("./components/AgentsView"),
+    () => import("./components/CreationsView"),
+  ];
+  let i = 0;
+  const step = (): void => {
+    const load = loads[i++];
+    if (!load) return;
+    void load().catch(() => undefined).then(step);
+  };
+  step();
+}
 
 type Entry = "landing" | "login" | "signup";
 /** Where a signed-out visitor starts: ?auth=login|signup, or a link that needs the form (invitation, plan, expired link). */
@@ -206,7 +236,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <Suspense fallback={ViewFallback}><DeveloperStudio /></Suspense> : view === "design" ? <Suspense fallback={ViewFallback}><DesignStudio /></Suspense> : view === "social" ? <Suspense fallback={ViewFallback}><SocialStudio /></Suspense> : view === "workflow" ? <Suspense fallback={ViewFallback}><WorkflowStudio /></Suspense> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <Suspense fallback={ViewFallback}><InboxView /></Suspense> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <Suspense fallback={ViewFallback}><CreationsView /></Suspense>) : view === "today" ? <Suspense fallback={ViewFallback}><TodayView /></Suspense> : view === "command" ? <Suspense fallback={ViewFallback}><CommandView /></Suspense> : view === "surveillance" && sentinel ? <Suspense fallback={ViewFallback}><SurveillanceView /></Suspense> : view === "announcements" && author ? <Suspense fallback={ViewFallback}><AnnouncementsView /></Suspense> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <Suspense fallback={ViewFallback}><DeveloperStudio /></Suspense> : view === "design" ? <Suspense fallback={ViewFallback}><DesignStudio /></Suspense> : view === "social" ? <Suspense fallback={ViewFallback}><SocialStudio /></Suspense> : view === "workflow" ? <Suspense fallback={ViewFallback}><WorkflowStudio /></Suspense> : view === "knowledge" ? <Suspense fallback={ViewFallback}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={ViewFallback}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={ViewFallback}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={ViewFallback}><PixelMissionsView /></Suspense> : view === "inbox" ? <Suspense fallback={ViewFallback}><InboxView /></Suspense> : view === "docs" ? (openCreationId ? <Suspense fallback={ViewFallback}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <Suspense fallback={ViewFallback}><CreationsView /></Suspense>) : view === "today" ? <Suspense fallback={ViewFallback}><TodayView /></Suspense> : view === "command" ? <Suspense fallback={ViewFallback}><CommandView /></Suspense> : view === "surveillance" && sentinel ? <Suspense fallback={ViewFallback}><SurveillanceView /></Suspense> : view === "announcements" && author ? <Suspense fallback={ViewFallback}><AnnouncementsView /></Suspense> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <ErrorBoundary area="videoStudio" onClose={close}><Suspense fallback={null}><VideoStudio onClose={close} seed={modal.seed}/></Suspense></ErrorBoundary>}
       {modal?.kind === "designStudio" && <ErrorBoundary area="designStudio" onClose={close}><Suspense fallback={null}><CanvixStudio onClose={close}/></Suspense></ErrorBoundary>}
@@ -284,6 +314,17 @@ function MainApp() {
   useEffect(() => {
     void init();
   }, [init]);
+  // Once the shell is up, warm the main views' chunks on idle (warmMainViews above) so their first opening is fast.
+  useEffect(() => {
+    if (boot !== "ready") return;
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => warmMainViews(), { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(warmMainViews, 2500);
+    return () => window.clearTimeout(id);
+  }, [boot]);
   useEffect(() => {
     const url = new URL(location.href);
     const connect = url.searchParams.get("connect");

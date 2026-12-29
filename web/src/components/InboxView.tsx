@@ -14,6 +14,7 @@ import { OwnerKpis, OwnerPanel } from "./OwnerOverview";
 import { HomeTabs } from "./HomeView";
 import "./OwnerPages.css";
 import { inboxTitle, useInbox, type InboxEntry } from "./inboxShared";
+import { inboxSummary } from "../lib/inboxSummary";
 
 type Item = InboxEntry;
 type Tab = "all" | "approval" | "question" | "other";
@@ -52,6 +53,9 @@ function InboxItem({ i, onDone, accountId }: { i: Item; onDone: () => Promise<vo
   const skip = () => send(signal => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/dismiss`, undefined, signal, accountId ?? undefined));
   const open = () => { if (!sameAccount()) return; const s = useStore.getState(); s.selectBot(i.botId); if (i.thread) s.openThreadPanel(i.botId, i.thread); };
   const keys = useCardKeys(c, { accept: quick ? () => void decide("allow") : undefined, refuse: quick ? () => void decide("deny") : options ? () => void skip() : undefined, option: (n) => void answer(n) }, { disabled: busy || (!quick && !options), label: `${i.botName} · ${inboxTitle(c) || t("inbox.untitled")}` });
+  // What the card is about, in its own words (lib/inboxSummary.ts): a card without a title is no longer a
+  // mystery line — and a titled one says why it waits, without opening the chat.
+  const summary = inboxSummary(c as unknown as Record<string, unknown>);
   // Pixel Close V1 (mockups-claude-design/08-decisions.png): the agent at the left, the question and its choices in the
   // middle, the answers stacked at the right. Same routes and rules as before (drafts and irreversible actions: in the chat).
   return (
@@ -60,6 +64,7 @@ function InboxItem({ i, onDone, accountId }: { i: Item; onDone: () => Promise<vo
       <div className="inbox-body">
         <p className="card-title inbox-item-title">{inboxTitle(c) || t("inbox.untitled")}</p>
         <p className="inbox-item-head muted">{t("inbox.asked", { when: relTime(i.createdAt) })} · {t(`inbox.kind.${i.kind}`)}</p>
+        {summary && <p className="inbox-summary muted">{summary}</p>}
         {approval?.irreversible && <p className="approval-irreversible"><Icon name="alert" size={14} /><span><strong>{t("approval.irreversible")}</strong></span></p>}
         {c.type === "approval" && <CardCountdown until={c.expiresAt ?? (c.parked ? undefined : c.parksAt)} parks={!c.expiresAt} />}
         {"expiresAt" in c && c.type !== "approval" && typeof c.expiresAt === "number" && <CardCountdown until={c.expiresAt} />}
@@ -82,7 +87,7 @@ function InboxItem({ i, onDone, accountId }: { i: Item; onDone: () => Promise<vo
           </>
         )}
         {options && <button type="button" className="btn btn-small" disabled={busy} onClick={() => void skip()} aria-label={t("question.skip")}><Icon name="close" size={14} />{t("inbox.skipShort")}</button>}
-        <button type="button" className={"btn btn-small" + (quick || options ? " btn-ghost" : "")} onClick={open}>{t(quick || options ? "inbox.openShort" : "inbox.open")}</button>
+        <button type="button" className="btn btn-small" onClick={open}>{t(quick || options ? "inbox.openShort" : "inbox.open")}</button>
       </div>
       {(quick || options) && <CardKeyHint card={c} disabled={busy} />}
     </li>

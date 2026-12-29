@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { api, enc, errText } from "../api";
 import { tn, useT, type Key } from "../i18n";
 import { clockTime, relTime } from "../lib/format";
+import { groupIncidents } from "../lib/incidentGroups";
 import { useStore } from "../store";
 import type { Bot, Card, FailureClass, FailureRemedy, FailureSummary as Summary, FailureTry, FailureView } from "../types";
 import { Icon, type IconName } from "./Icon";
@@ -118,7 +119,7 @@ export function IncidentsSection({ bot }: { bot: Bot }) {
   const rowsCount = useStore((s) => s.threads[bot.id]?.rows.length ?? 0);
   const load = () => api<{ failures: FailureView[] }>("GET", `/bots/${enc(bot.id)}/failures`).then((r) => { setList(r.failures); setError(null); }, (e) => setError(errText(e)));
   useEffect(() => { void load(); }, [bot.id, rowsCount]);
-  const shown = list ? (all ? list : list.slice(0, 5)) : [];
+  const shown = groupIncidents(list ? (all ? list : list.slice(0, 5)) : []);
   return (
     <section className="section incidents">
       <div className="section-head">
@@ -130,11 +131,11 @@ export function IncidentsSection({ bot }: { bot: Bot }) {
       {list && list.length === 0 && <p className="muted small">{t("incidents.empty")}</p>}
       {list && list.length > 0 && (
         <ul className="list incident-list">
-          {shown.map((x) => (
+          {shown.map(({ row: x, total }) => (
             <li key={x.id} className={`incident-row is-${RESULT_TONE[x.status]}`}>
               <span className="incident-icon" aria-hidden="true"><Icon name={CLASS_ICON[x.cls]} size={15} /></span>
               <div className="incident-text">
-                <span className="incident-title">{t(`failure.class.${kindOf(x)}` as Key, { tool: x.tool, brand: x.provider === "codex" ? "ChatGPT" : "Claude" })}{x.count > 1 && <span className="muted"> ×{x.count}</span>}</span>
+                <span className="incident-title">{t(`failure.class.${kindOf(x)}` as Key, { tool: x.tool, brand: x.provider === "codex" ? "ChatGPT" : "Claude" })}{total > 1 && <span className="muted"> ×{total}</span>}</span>
                 <span className="incident-sub">
                   {relTime(x.lastAt)} · {x.tried.length ? x.tried.map((y) => t(`failure.auto.${y.action}` as Key, { note: y.note ?? "" })).join(", ") : t("incidents.nothingTried")}
                 </span>

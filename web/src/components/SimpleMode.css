@@ -183,3 +183,10 @@ html[data-simple="1"] .divider span { font-size: 11px; font-weight: 500; color: 
 html[data-simple="1"] .divider.is-new::before,
 html[data-simple="1"] .divider.is-new::after { background: var(--border); opacity: 1; }
 html[data-simple="1"] .divider.is-new span { color: var(--text-3); letter-spacing: 0.04em; }
+
+/* Carte d'autorisation épurée (audit UX 29/12/2026, Cards.tsx) : en mode épuré,
+   le nom technique de l'outil (code, ex. « mycomputer: command: … ») n'apparaît plus
+   dans le sous-titre de la carte — le titre dit l'action en langage clair, et le mode
+   complet (Mode Simple éteint) rend le détail technique. Rien n'est retiré d'autre :
+   motif, citation, avertissement d'irréversibilité et tous les boutons restent. */
+html[data-simple="1"] .card-sub .card-tool { display: none; }

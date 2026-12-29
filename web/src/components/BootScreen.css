@@ -1,3 +1,9 @@
 /* The box and the logo are styled in index.html: they show before any style sheet of the app. */
 .first-screen-title { margin-top: 18px; font-size: 17px; text-align: center; color: var(--text); }
 .first-screen-text { margin: 6px 0 0; max-width: 44ch; text-align: center; text-wrap: balance; color: var(--text-2); }
+/* The same progress bar index.html draws before this code arrives (.first-screen-bar), so the first screen does
+   not change when the app takes over: fixed to the top, the logo stays centred and wordless. */
+.boot-progress { position: fixed; top: 0; inset-inline: 0; height: 3px; overflow: hidden; z-index: 60; }
+.boot-progress span { position: absolute; top: 0; bottom: 0; width: 40%; background: var(--accent); animation: boot-progress-slide 1.15s ease-in-out infinite; }
+@keyframes boot-progress-slide { 0% { inset-inline-start: -40%; } 100% { inset-inline-start: 100%; } }
+@media (prefers-reduced-motion: reduce) { .boot-progress span { animation: none; inset-inline-start: 0; width: 100%; opacity: 0.45; } }

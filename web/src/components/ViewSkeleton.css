@@ -1,0 +1,10 @@
+/* The loading shape of a view (ViewSkeleton.tsx) : same margins as a destination page, bars in the theme's
+   muted surfaces, one slow shimmer. No animation at all when the user asks for reduced motion. */
+.view-skeleton { display: flex; flex-direction: column; gap: 12px; padding: 24px 20px; max-width: 820px; }
+.view-skeleton .sk-bar { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: sk-shimmer 1.4s ease-in-out infinite; }
+.view-skeleton .sk-title { width: 220px; height: 22px; border-radius: 9px; }
+.view-skeleton .sk-line { width: 100%; }
+.view-skeleton .sk-line.is-short { width: 55%; }
+.view-skeleton .sk-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); }
+@keyframes sk-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .view-skeleton .sk-bar { animation: none; } }

@@ -1,7 +1,7 @@
 import { ProjectHandoffCardView } from "./ProjectHandoffCard";
 import { useState } from "react";
 import { CapCardView } from "./UsageCaps";
-import { useTick } from "./ui"; import { FloorCodeField, useFloorCode } from "./SecurityLot1";
+import { Menu, useTick } from "./ui"; import { FloorCodeField, useFloorCode } from "./SecurityLot1";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { cardDetail } from "../lib/carddetail";
@@ -18,7 +18,7 @@ import { FailureCardView } from "./Incidents"; import { ElicitCardView } from ".
 import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { MeetingActionsCardView } from "./MeetingActions"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox"; import { ClaimsCardView } from "./ValidatedFacts";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
 import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards";
-import { cardFolds, cardFoldTitle } from "../lib/cleanchat"; import { useSimpleMode } from "../lib/simplemode"; import { CardKeyHint, useCardKeys } from "./CardKeys"; import { RedactionPanel } from "./ShareCheck";
+import { cardFolds, cardFoldTitle } from "../lib/cleanchat"; import { useSimpleMode } from "../lib/simplemode"; import { approvalScopes, type ApprovalScope } from "../lib/approvalScopes"; import { CardKeyHint, useCardKeys } from "./CardKeys"; import { RedactionPanel } from "./ShareCheck";
 
 type ApprovalCard = Extract<Card, { type: "approval" }>;
 type QuestionCard = Extract<Card, { type: "question" }>;
@@ -41,7 +41,13 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
   const floorCode = useFloorCode(card); const [code, setCode] = useState(""); // L44 (option): the approver's two-factor code on a floor card
   const [draft, setDraft] = useState<Record<string, string>>(() => card.draft ?? {}); const edited = !!card.draft && Object.keys(draft).some((k) => draft[k] !== card.draft![k]); // L83 (TurnCards.tsx)
   const [redacted, setRedacted] = useState(false); // V1-063 (ShareCheck.tsx): the « version expurgée » chosen, attachments included
+  // P1-a/P1-b (audit UX/UI 29/12/2026, validés par Bernard) : en mode épuré, la citation et les notes secondaires
+  // vivent dans un « Détails » fermé par défaut ; les portées durables vivent dans le menu « Autoriser ▾ ».
+  const simple = useSimpleMode((s) => s.simple);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [scopeOpen, setScopeOpen] = useState(false);
   const decide = async (decision: "allow" | "always" | "conversation" | "allbots" | "deny") => {
+    setScopeOpen(false);
     setBusy(decision);
     setError(null);
     try {
@@ -70,14 +76,21 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
   const vault = card.source === "Vault";
   // The user's own computer (Ollobu Relais): tool "mycomputer: control|command|url: <bot>".
   const relay = card.tool.startsWith("mycomputer:");
-  // « Autoriser pour cette conversation » (server agent/conversationgrants.ts): offered by the server, to the owner only.
-  const scoped = !!card.conversation && !card.once && !access;
-  // « Pour tous mes bots » (server computershare.ts): on the card that asks to take control of a computer, owner only.
-  const allBots = card.tool.startsWith("mycomputer: control: ") && !card.once && !access;
+  // The lasting scopes of this card (« pour cette conversation », « toujours », « pour tous mes bots »), under the
+  // card's own security rules (lib/approvalScopes.ts) : they render in the « Autoriser ▾ » menu, never as extra rows.
+  const scopes = approvalScopes({ once: card.once, guest: !!access, conversationOffered: !!card.conversation, computerControl: card.tool.startsWith("mycomputer: control: ") });
+  const scopeText: Record<ApprovalScope, { label: string; desc: string; busyLabel: string }> = {
+    conversation: { label: t("approval.conversationBtn"), desc: t("approval.conversationTitle"), busyLabel: t("approval.allowing") },
+    always: { label: t("approval.alwaysBtn"), desc: t("approval.alwaysTitle"), busyLabel: t("common.saving") },
+    allbots: { label: t("approval.allBotsBtn"), desc: t("approval.allBotsTitle"), busyLabel: t("approval.allowing") },
+  };
+  // P1-a : what the « Détails » fold holds in simple mode (the quote, the « asked every time » note, the parked note).
+  const foldedNotes = simple && card.status === "pending" && (card.once || card.parked);
+  const hasDetails = simple && (!!card.quote || foldedNotes);
   // « À valider »: Entrée allows once, Échap refuses, when the card has the focus (lib/cardKeys.ts: never what cannot be undone).
   const keysOff = busy !== null || !canDecide || card.status !== "pending";
   return (
-    <div className="card" {...useCardKeys(card, { accept: () => void decide("allow"), refuse: () => void decide("deny") }, { needsCode: floorCode, disabled: keysOff, label: card.title })}>
+    <div className={scopeOpen ? "card is-menu-open" : "card"} {...useCardKeys(card, { accept: () => void decide("allow"), refuse: () => void decide("deny") }, { needsCode: floorCode, disabled: keysOff, label: card.title })}>
       <div className="card-head">
         {relay ? (
           <span className="logo-tile is-relay" aria-hidden="true">
@@ -92,7 +105,7 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
         )}
         <div className="card-head-text">
           <p className="card-title">{card.title}</p>
-          <p className="card-sub">{vault ? t("settings.section.vault") : source}{card.tool && card.tool !== source ? <> · <code>{card.tool}</code></> : null}</p>
+          <p className="card-sub">{vault ? t("settings.section.vault") : source}{card.tool && card.tool !== source ? <span className="card-tool"> · <code>{card.tool}</code></span> : null}</p>
         </div>
       </div>
       {card.detail && !(card.draft && card.status === "pending" && canDecide && !access) && <pre className="card-detail">{cardDetail(card.detail, card.tool, t)}</pre>}
@@ -100,9 +113,9 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
       {card.redaction && card.status === "pending" && canDecide && <RedactionPanel offer={card.redaction} canEdit={!!card.draft && !access} using={redacted} onUse={() => { setDraft({ ...(card.draft ?? {}), ...card.redaction!.redacted }); setRedacted(true); }} onOriginal={() => { setDraft(card.draft ?? {}); setRedacted(false); }} />}
       {card.edited && card.status !== "pending" && <p className="card-note"><Icon name="edit" size={13} /> {t("draft.edited")}</p>}
       {card.status === "pending" && <CardCountdown until={card.expiresAt ?? (card.parked ? undefined : card.parksAt)} parks={!card.expiresAt} />}
-      {(card.why || card.quote) && (
+      {(card.why || (card.quote && !simple)) && (
         <div className="approval-why">
-          {card.quote && <p className="approval-quote"><Icon name="chat" size={13} /> <span>{t("approval.quote", { quote: card.quote })}</span></p>}
+          {card.quote && !simple && <p className="approval-quote"><Icon name="chat" size={13} /> <span>{t("approval.quote", { quote: card.quote })}</span></p>}
           {card.why && <p className="approval-reason"><Icon name="info" size={13} /> <span>{t("approval.why", { why: card.why })}</span></p>}
         </div>
       )}
@@ -112,8 +125,22 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
           <span><strong>{t("approval.irreversible")}</strong> {card.irreversibleReason ?? ""}</span>
         </p>
       )}
-      {card.once && card.status === "pending" && <p className="card-note">{t(card.irreversible ? "approval.irreversibleOnce" : "approval.onceOnly")}</p>}
-      {card.parked && card.status === "pending" && <p className="card-note"><Icon name="clock" size={13} /> {t("approval.parked")}</p>}
+      {hasDetails && (
+        <div className="approval-details">
+          <button type="button" className="approval-details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((v) => !v)}>
+            <Icon name="chevronRight" size={13} className={detailsOpen ? "is-rotated" : ""} /> {t("approval.details")}
+          </button>
+          {detailsOpen && (
+            <div className="approval-details-body">
+              {card.quote && <p className="approval-quote"><Icon name="chat" size={13} /> <span>{t("approval.quote", { quote: card.quote })}</span></p>}
+              {card.once && card.status === "pending" && <p className="card-note">{t(card.irreversible ? "approval.irreversibleOnce" : "approval.onceOnly")}</p>}
+              {card.parked && card.status === "pending" && <p className="card-note"><Icon name="clock" size={13} /> {t("approval.parked")}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {!simple && card.once && card.status === "pending" && <p className="card-note">{t(card.irreversible ? "approval.irreversibleOnce" : "approval.onceOnly")}</p>}
+      {!simple && card.parked && card.status === "pending" && <p className="card-note"><Icon name="clock" size={13} /> {t("approval.parked")}</p>}
       {card.status === "pending" && !canDecide ? (
         <p className="card-note"><Icon name="users" size={13} /> {t("ws.approvalOwner", { name: access?.ownerName ?? "" })}</p>
       ) : card.status === "pending" ? (
@@ -123,33 +150,28 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
               {t(busy === "deny" ? "approval.denying" : "approval.deny")}
             </button>
             <span className="spacer" />
-            {!card.once && !access && !scoped && (
-              <button type="button" className="btn" disabled={busy !== null} onClick={() => void decide("always")} title={t("approval.alwaysTitle")}>
-                {t(busy === "always" ? "common.saving" : "approval.alwaysBtn")}
-              </button>
-            )}
             <button type="button" className="btn btn-accent" disabled={busy !== null} onClick={() => void decide("allow")}>
               {t(busy === "allow" ? "approval.allowing" : "approval.allow")}
             </button>
+            {scopes.length > 0 && (
+              <span className="menu-wrap approval-scope-wrap">
+                <button type="button" className="btn approval-scope-btn" disabled={busy !== null} aria-haspopup="menu" aria-expanded={scopeOpen} aria-label={t("approval.moreWays")} title={t("approval.moreWays")} onClick={() => setScopeOpen((v) => !v)}>
+                  <Icon name="chevronDown" size={15} />
+                </button>
+                <Menu open={scopeOpen} onClose={() => setScopeOpen(false)} align="right" side="top" label={t("approval.moreWays")}>
+                  {scopes.map((scope) => (
+                    <button key={scope} type="button" role="menuitem" className="menu-item approval-scope-item" disabled={busy !== null} onClick={() => void decide(scope)}>
+                      {scope === "allbots" && <Icon name="users" size={15} />}
+                      <span className="approval-scope-text">
+                        <span className="approval-scope-label">{busy === scope ? scopeText[scope].busyLabel : scopeText[scope].label}</span>
+                        <span className="approval-scope-desc">{scopeText[scope].desc}</span>
+                      </span>
+                    </button>
+                  ))}
+                </Menu>
+              </span>
+            )}
           </div>
-          {scoped && (
-            // Three ways to say yes: the two that spare the next card sit on their own line, under "once".
-            <div className="card-actions is-more">
-              <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void decide("conversation")} title={t("approval.conversationTitle")}>
-                {t(busy === "conversation" ? "approval.allowing" : "approval.conversationBtn")}
-              </button>
-              <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void decide("always")} title={t("approval.alwaysTitle")}>
-                {t(busy === "always" ? "common.saving" : "approval.alwaysBtn")}
-              </button>
-            </div>
-          )}
-          {allBots && (
-            <div className="card-actions is-more">
-              <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void decide("allbots")} title={t("approval.allBotsTitle")}>
-                <Icon name="users" size={14} /> {t(busy === "allbots" ? "approval.allowing" : "approval.allBotsBtn")}
-              </button>
-            </div>
-          )}
           <CardKeyHint card={card} needsCode={floorCode} disabled={keysOff} />
           {error && <p className="card-error" role="alert">{error}</p>}
         </>
