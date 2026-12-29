@@ -240,8 +240,12 @@ export async function ollobuAppel(userId: string, input: { texte?: string; audio
   };
 }
 
-/** La voix de la réponse pour un texte (parcours TTS de l'appel) : l'audio d'Ollobu, ou null s'il n'en fournit pas. */
+/** Audio for reading existing companion text: only an exact reported answer, never a new answer or transcript. */
 export async function ollobuSpeak(userId: string, text: string, lang = "", signal?: AbortSignal): Promise<Buffer | null> {
   const r = await ollobuAppel(userId, { texte: text, lang }, signal);
-  return r.audio && r.audio.length ? r.audio : null;
+  // A transcript merely describes the input, not what the returned audio says.
+  // Normalise Unicode and spacing only; preserving punctuation also preserves numbers and meaning.
+  const norm = (s: string) => s.normalize("NFC").replace(/\s+/gu, " ").trim();
+  const expected = norm(text);
+  return r.audio?.length && expected && norm(r.reponse) === expected ? r.audio : null;
 }

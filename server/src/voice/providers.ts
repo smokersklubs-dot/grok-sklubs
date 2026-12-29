@@ -7,7 +7,7 @@ import { bots, users } from "../store.js";
 import { recordServiceCost } from "../usage.js";
 import { turnAttended } from "../usagecaps.js";
 import { assertVoiceBudget } from "./budget.js";
-import { OllobuError, ollobuAppel, ollobuDictee, ollobuReady, ollobuView, saveOllobuSettings } from "./ollobu.js";
+import { OllobuError, ollobuSpeak, ollobuDictee, ollobuReady, ollobuView, saveOllobuSettings } from "./ollobu.js";
 import { inSttLine } from "./sttqueue.js";
 import { whisperFields, whisperText } from "./whisper-context.js";
 import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, type SttProvider, type TtsProvider, type VoiceSettings, type VoiceStatus } from "../shared.js";
@@ -402,16 +402,13 @@ export interface TtsFor {
  */
 export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
   if (ollobuReady(userId) && !opts.voiceId) {
-    const s = voiceSettings(userId);
-    const botVoice = botVoiceFor(userId, opts.botId);
-    const freeLegacy = ["piper", "kokoro", "pocket", "omnivoice"].includes(s.tts.provider) || (botVoice !== null && botVoice.provider !== "fish");
-    const legacy = freeLegacy ? legacyTtsFor(userId, opts) : null;
-    const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    // Resolve the actual voice with a free-only guard, not just the account default:
+    // a bot may have a paid Fish voice even when its account defaults to Piper.
+    const legacy = legacyTtsFor(userId, opts, true);
     const synth: Tts = async (text, signal) => {
       try {
-        const r = await ollobuAppel(userId, { texte: text, lang: "" }, signal);
-        const spoken = r.reponse || r.texte;
-        if (r.audio && r.audio.length && (!spoken || norm(spoken) === norm(text) || norm(spoken).startsWith(norm(text).slice(0, 60)))) return r.audio;
+        const audio = await ollobuSpeak(userId, text, "", signal);
+        if (audio) return audio;
         if (legacy) return legacy(text, signal);
         throw new OllobuError("non_disponible", "The Ollobu voice returned no audio for this sentence. Written conversation continues.", 501);
       } catch (x) {
@@ -425,8 +422,8 @@ export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
 }
 
 /** Text-to-speech for the account (and, with `botId`, in that bot's own voice when it has one). */
-function legacyTtsFor(userId: string, opts: TtsFor = {}): Tts | null {
-  const synth = rawTtsFor(userId, opts);
+function legacyTtsFor(userId: string, opts: TtsFor = {}, freeOnly = false): Tts | null {
+  const synth = rawTtsFor(userId, opts, freeOnly);
   if (!synth) return null;
   const check = () => assertVoiceBudget(userId, opts.botId, opts.attended ?? (opts.botId ? turnAttended(opts.botId) : true));
   const wrapped: Tts = async (text, signal) => { check(); return synth(text, signal); };
@@ -436,7 +433,7 @@ function legacyTtsFor(userId: string, opts: TtsFor = {}): Tts | null {
   };
   return wrapped;
 }
-function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
+function rawTtsFor(userId: string, opts: TtsFor, freeOnly = false): Tts | null {
   const s = voiceSettings(userId);
   const bot = opts.botId ? bots.byId(opts.botId) : null;
   const botLang = bot?.voice.lang && bot.voice.lang !== "auto" ? bot.voice.lang : "";
@@ -464,6 +461,7 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
   const own = opts.voiceId ? { provider: opts.provider ?? "fish", voiceId: opts.voiceId, language: "" }
     : selected?.provider === "pocket" || selected?.provider === "omnivoice" ? selected : botVoiceFor(userId, opts.botId);
   if (own) {
+    if (freeOnly && own.provider === "fish") return null;
     if (own.provider === "kokoro") { const e = kokoroEndpoint(userId); return e ? kokoro(e, own.voiceId) : null; }
     if (own.provider === "omnivoice") {
       const e = omnivoiceEndpoint(userId);
@@ -484,6 +482,7 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     // The pace variant (voice/piper.ts PIPER_VARIANTS) as Kokoro's speed: a longer phoneme is a slower voice.
     if (e) return kokoro(e, auto.voice.id, speed / PIPER_VARIANTS[auto.variant][0]);
   } else if (auto) { const e = piperEndpoint(userId); if (e) return piper(e, auto.voice.id, auto.variant); }
+  if (freeOnly && !["piper", "kokoro", "pocket", "omnivoice"].includes(s.tts.provider)) return null;
   const e = endpoint(userId, "tts");
   if (!e) {
     // Internal engine (no client setup, no external key): the bundled Pocket sidecar, in the bot's language.
