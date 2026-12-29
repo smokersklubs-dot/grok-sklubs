@@ -8136,6 +8136,8 @@ export const pt: PartialDict = {
   "computerShare.botDeviceChosen": "{name} sempre usa {device}.",
   "computerShare.botDeviceOffline": "{name} usa {device}, que não está conectado agora: ele vai te avisar em vez de pegar outro.",
   "approval.allBotsBtn": "Para todos os meus bots",
+  "approval.details": "Detalhes",
+  "approval.moreWays": "Outras formas de autorizar",
   "approval.allBotsTitle": "Sim agora, e todos os seus bots podem assumir o controle dos seus computadores sem um novo cartão (os comandos continuam sendo perguntados). Você pode remover isso em Configurações → Meus aparelhos vinculados.",
   "autoscreen.toast": "{name} está usando o navegador dele.",
   "autoscreen.watch": "Assistir à tela",
