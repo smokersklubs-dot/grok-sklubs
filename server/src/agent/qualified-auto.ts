@@ -3,7 +3,12 @@ import { difficultyOf } from "./requestdifficulty.js";
 /** Only measurements from the dedicated, deterministic conversation qualification campaign. */
 export const AUTO_BENCH_SUITE = "ollobu-auto-v1";
 export const AUTO_MODEL = "auto";
-const MIN_CASES = 5;
+// Exact manifest: legacy arithmetic-only runs cannot qualify the revised benchmark.
+export const AUTO_CASE_IDS = {
+  easy: ["easy-arithmetic-v2", "easy-extraction-v2", "easy-format-v2", "easy-classify-v2", "easy-sort-v2"],
+  normal: ["normal-inventory-v2", "normal-transform-v2", "normal-schedule-v2", "normal-code-v2", "normal-constraints-v2"],
+  hard: ["hard-dependencies-v2", "hard-debug-v2", "hard-reconcile-v2", "hard-permissions-v2", "hard-resource-v2"],
+} as const;
 const MAX_AGE_SECONDS = 7 * 86400;
 type Bucket = "easy" | "normal" | "hard";
 type Row = { model: string; run: string; mission: string; level: Bucket; status: string; exact: boolean; seconds: number; ts: number };
@@ -17,7 +22,7 @@ export function chooseQualifiedModel(available: readonly string[], raw: unknown,
   const level = difficultyOf(text);
   const runs = new Map<string, Map<string, Row[]>>();
   for (const v of raw) {
-    if (!v || typeof v !== "object" || v.suite !== AUTO_BENCH_SUITE || v.method !== "conversation" || v.level !== level ||
+    if (!v || typeof v !== "object" || v.suite !== AUTO_BENCH_SUITE || v.method !== "conversation" || !["easy","normal","hard"].includes(v.level) ||
         typeof v.model !== "string" || !available.includes(v.model) || typeof v.run !== "string" || typeof v.mission !== "string" ||
         typeof v.status !== "string" ||
         !finite(v.ts) || v.ts > nowSeconds + 60 || nowSeconds - v.ts > MAX_AGE_SECONDS) continue;
@@ -26,8 +31,15 @@ export function chooseQualifiedModel(available: readonly string[], raw: unknown,
     rows.push({ ...v, exact: v.exact === true, seconds: finite(v.seconds) && v.seconds > 0 ? v.seconds : Infinity } as Row); groups.set(v.run, rows); runs.set(v.model, groups);
   }
   const scores = [...runs].flatMap(([model, groups]) => {
-    const latest = [...groups.values()].sort((a,b) => Math.max(...b.map(r=>r.ts))-Math.max(...a.map(r=>r.ts)))[0]!;
-    if ((latest.length < MIN_CASES || new Set(latest.map(r=>r.mission)).size !== latest.length) || latest.some(r=>r.status !== "succeeded" || !Number.isFinite(r.seconds))) return [];
+    const sorted = [...groups.values()].sort((a,b) => Math.max(...b.map(r=>r.ts))-Math.max(...a.map(r=>r.ts)));
+    // A tie between two run timestamps is ambiguous; do not cherry-pick either.
+    if (sorted.length > 1 && Math.max(...sorted[0]!.map(r=>r.ts)) === Math.max(...sorted[1]!.map(r=>r.ts))) return [];
+    const campaign = sorted[0]!;
+    const expected = Object.values(AUTO_CASE_IDS).flat() as readonly string[];
+    if (campaign.length !== expected.length || new Set(campaign.map(r=>r.mission)).size !== expected.length ||
+        campaign.some(r=>!(AUTO_CASE_IDS[r.level] as readonly string[]).includes(r.mission))) return [];
+    const latest = campaign.filter(r => r.level === level);
+    if (latest.some(r=>r.status !== "succeeded" || !Number.isFinite(r.seconds))) return [];
     const exact = latest.filter(r=>r.exact).length / latest.length;
     if (exact < (level === "easy" ? 1 : .9)) return [];
     const times = latest.map(r=>r.seconds).sort((a,b)=>a-b);

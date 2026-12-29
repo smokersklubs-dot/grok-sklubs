@@ -4,13 +4,24 @@ import { isDeepStrictEqual } from "node:util";
 
 export const suite = "ollobu-auto-v1";
 export function autoCases() {
-  const cases = [];
-  for (let i=1;i<=5;i++) {
-    cases.push({mission:"easy-"+i,level:"easy",mode:"FAST",prompt:`Return only a JSON number: ${i}+7.`,expected:i+7});
-    cases.push({mission:"normal-"+i,level:"normal",mode:"THINK",prompt:`A synthetic order has ${i+12} boxes. Seven boxes were returned. Give only the current quantity as a JSON number, without explanation.`,expected:i+5});
-    cases.push({mission:"hard-"+i,level:"hard",mode:"THINK",prompt:`Analyse the synthetic stock reconciliation: opening stock ${i+20}, receipt 11, cancelled receipt 2, dispatch 7, and accepted return 3. Count only the net accepted movements. Return only a JSON number for the final stock.`,expected:i+25});
-  }
-  return cases;
+  // Fixed, diverse synthetic tasks, with deterministic JSON answers. No private data.
+  return [
+    {mission:"easy-arithmetic-v2",level:"easy",mode:"FAST",prompt:"Return only a JSON number: 9 + 7.",expected:16},
+    {mission:"easy-extraction-v2",level:"easy",mode:"FAST",prompt:"Le ticket fictif porte la référence AB-57. Renvoyer uniquement cette référence en chaîne JSON.",expected:"AB-57"},
+    {mission:"easy-format-v2",level:"easy",mode:"FAST",prompt:"Return only a JSON array containing the strings blue and green in that order.",expected:["blue","green"]},
+    {mission:"easy-classify-v2",level:"easy",mode:"FAST",prompt:"Classify 'When will my parcel arrive?' as one of shipping, invoice, or design. Return only one JSON string.",expected:"shipping"},
+    {mission:"easy-sort-v2",level:"easy",mode:"FAST",prompt:"Sort 7, 2, 4 ascending. Return only a JSON array of numbers.",expected:[2,4,7]},
+    {mission:"normal-inventory-v2",level:"normal",mode:"THINK",prompt:"Stock 28 boxes; receive 9; reject two from that receipt; ship 6. Return only the final stock as a JSON number.",expected:29},
+    {mission:"normal-transform-v2",level:"normal",mode:"THINK",prompt:"Convert A:2, B:6, C:4 into a JSON object mapping only keys with values greater than 3 to their doubled values.",expected:{B:12,C:8}},
+    {mission:"normal-schedule-v2",level:"normal",mode:"THINK",prompt:"A task starts at 09:20, runs 35 minutes, pauses 10 minutes, then runs 25 minutes. Return only the finish time as a JSON string HH:MM.",expected:"10:30"},
+    {mission:"normal-code-v2",level:"normal",mode:"THINK",prompt:"Python: values=[1,2,3,4]; result=[x*x for x in values if x%2==0]. Return only result as a JSON array.",expected:[4,16]},
+    {mission:"normal-constraints-v2",level:"normal",mode:"THINK",prompt:"Select only orders with paid=true and qty>=3: A (true,2), B (false,9), C (true,3), D (true,5). Return only a JSON array of matching IDs in alphabetical order.",expected:["C","D"]},
+    {mission:"hard-dependencies-v2",level:"hard",mode:"THINK",prompt:"Tasks A and B have no prerequisites; C needs B; D needs A and C; E needs C. At each step choose the alphabetically first available unfinished task. Return the execution order as a JSON array of IDs.",expected:["A","B","C","D","E"]},
+    {mission:"hard-debug-v2",level:"hard",mode:"THINK",prompt:"Trace Python: a=[1,2]; b=a; a.append(3); a=a+[4]; b[0]=9. Return only JSON object with final a and b arrays.",expected:{a:[1,2,3,4],b:[9,2,3]}},
+    {mission:"hard-reconcile-v2",level:"hard",mode:"THINK",prompt:"Reconcile synthetic ledger starting 120: incoming 30 (entry R1), duplicate R1 ignored, outgoing 45, pending incoming 20 ignored, accepted return 7, correction -2. Return JSON object with balance and number of accepted movements (excluding opening).",expected:{balance:110,movements:4}},
+    {mission:"hard-permissions-v2",level:"hard",mode:"THINK",prompt:"Rules: explicit deny overrides allow; read is allowed to editors and viewers, write only editors; delete only admins; record X has explicit deny for editor write. For editor E on X and viewer V on Y, return JSON object with arrays E and V containing allowed actions from [read,write,delete] in that order.",expected:{E:["read"],V:["read"]}},
+    {mission:"hard-resource-v2",level:"hard",mode:"THINK",prompt:"One GPU slot and one CPU slot are empty. Queue in order: A CPU background, B GPU interactive, C CPU interactive, D GPU background. Interactive has priority within each lane; slots are independent. Return JSON object with keys gpu and cpu mapping to the job IDs that start now.",expected:{gpu:"B",cpu:"C"}},
+  ];
 }
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 export async function qualify({get,post,model,record=false,pause=sleep,timeout=180000}) {
@@ -20,7 +31,7 @@ export async function qualify({get,post,model,record=false,pause=sleep,timeout=1
   const results=[];
   for(const c of autoCases()) {
     const current=await get("/v1/capabilities");
-    if (!current.models?.includes(model) || current.active !== 0 || current.queued !== 0) throw Error("engine became occupied or model unavailable; incomplete run not recorded");
+    if (!current.models?.includes(model) || current.active !== 0 || current.queued !== 0) break;
     const start=performance.now(); let id=null, done=false;
     const row={mission:c.mission,level:c.level,model,method:"conversation",status:"error",exact:false,seconds:null,tokens:null};
     try {
@@ -47,8 +58,15 @@ export async function qualify({get,post,model,record=false,pause=sleep,timeout=1
     if(!done)break;
   }
   const run=randomUUID();
-  if(record && results.length===autoCases().length)await post("/v1/bench/results",{suite,run,results});
-  return {suite,run,model,complete:results.length===autoCases().length,recorded:record&&results.length===autoCases().length,results};
+  // A started but incomplete qualification must invalidate older passes, rather
+  // than silently disappearing from the registry. Never record invented outcomes.
+  let recorded=false;
+  if(record && results.length) {
+    const receipt=await post("/v1/bench/results",{suite,run,results});
+    if(receipt?.recorded!==results.length)throw Error("benchmark receipt does not match submitted results");
+    recorded=true;
+  }
+  return {suite,run,model,complete:results.length===autoCases().length,recorded,results};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   try {
