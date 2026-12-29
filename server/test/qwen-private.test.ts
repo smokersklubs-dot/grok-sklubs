@@ -21,7 +21,7 @@ const TOKEN = "t".repeat(40);
 type Seen = { path: string; auth: string; body: any };
 
 /** A fake gateway with the real one's contract (smokersklubs-dot/contabo gateway/server.py): no network leaves this machine. */
-async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ server: Server; port: number; seen: Seen[] }> {
+async function fakeGateway(mode: "ok" | "busy" | "deny" | "inventory-busy" = "ok", models = ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"]): Promise<{ server: Server; port: number; seen: Seen[] }> {
   const seen: Seen[] = [];
   const server = createServer((req: IncomingMessage, res) => {
     let raw = "";
@@ -31,7 +31,11 @@ async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ serve
       seen.push({ path: req.url ?? "", auth, body: raw ? JSON.parse(raw) : null });
       if (req.url === "/healthz") { res.writeHead(200, { "content-type": "application/json" }); res.end('{"status":"gateway alive"}'); return; }
       if (mode === "deny" || auth !== `Bearer ${TOKEN}`) { res.writeHead(401, { "content-type": "application/json" }); res.end('{"error":"unauthorized"}'); return; }
-      if (req.url === "/v1/models") { const b = '{"data":[{"id":"deepseek-9b"},{"id":"kimi-k3-9b"},{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
+      if (req.url === "/v1/models") {
+        if (mode === "inventory-busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"inventory busy"}'); return; }
+        const b = JSON.stringify({ data: models.map(id => ({ id })) });
+        res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return;
+      }
       if (mode === "busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"pilot busy; retry later"}'); return; }
       res.writeHead(200, { "content-type": "text/event-stream" });
       const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
@@ -116,6 +120,31 @@ test("picker entries: one per model the engine serves, ready with no developer n
   assert.equal(down[0]?.unavailable, true);
   assert.match(down[0]!.note!, /Indisponible pour le moment.*modèle de secours/);
   qp._setQwenEnv(null);
+});
+
+test("a cold inference never invents model inventory; a subsequent picker reads the single served alias", async () => {
+  for (const mode of ["ok", "busy"] as const) {
+    const g = await fakeGateway(mode, ["deepseek-9b"]);
+    try {
+      useGateway(g.port);
+      const turn = qp.qwenProvider.runTurn({ model: "deepseek-9b", system: "", effort: "low", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "Bonjour" }] }] });
+      if (mode === "busy") await assert.rejects(turn, (e: unknown) => e instanceof ProviderError && e.status === 429);
+      else await turn;
+      const choices = await qp.qwenModelChoices(owner.id, "fr");
+      assert.deepEqual(choices.map(m => m.ref), ["qwenprive:deepseek-9b"]);
+      assert.equal(choices[0].unavailable, undefined);
+      assert.ok(g.seen.some(r => r.path === "/v1/models"));
+    } finally { g.server.close(); qp._setQwenEnv(null); }
+  }
+});
+
+test("busy inventory without a confirmed alias never makes speculative models selectable", async () => {
+  const g = await fakeGateway("inventory-busy");
+  try {
+    useGateway(g.port);
+    const choices = await qp.qwenModelChoices(owner.id, "fr");
+    assert.ok(choices.every(m => m.unavailable === true));
+  } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
 test("a bot's turn: tools declared as text (the gateway takes no native tools), streamed, usage at 0 $ with tokens, reasoning share and time", async () => {

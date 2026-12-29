@@ -116,8 +116,16 @@ export interface QwenStatus { state: QwenState; model: string | null; models: st
 let last: QwenStatus | null = null;
 let checking: Promise<QwenStatus> | null = null;
 export const resetQwenStatus = () => { last = null; checking = null; };
-/** A call just showed the gateway down or back (the next status check is not waited for). */
-const note = (state: QwenState) => { last = { state, model: last?.model ?? null, models: last?.models ?? [], checkedAt: Date.now() }; };
+/** Inference success/busy proves reachability, not the current model inventory. Never refresh the
+ * inventory's TTL on inference; if no successful inventory exists, the next picker must query it. */
+const note = (state: QwenState) => {
+  if (state === "ready" || state === "busy") {
+    if (!last || !last.models.length || (last.state !== "ready" && last.state !== "busy")) { last = null; return; }
+    last = { ...last, state };
+    return;
+  }
+  last = { state, model: last?.model ?? null, models: last?.models ?? [], checkedAt: Date.now() };
+};
 
 /** GET /healthz, the only route the gateway serves without its token ("gateway alive"): to detect it before the token is set. */
 function healthz(host: string, port: number, timeoutMs: number): Promise<boolean> {
@@ -216,7 +224,7 @@ export async function qwenModelChoices(userId: string, locale: string) {
     free: false, costPerMessage: 0, privateServer: true as const,
     // Ready: no note, the entry reads like the others (model, then "Qwen (serveur privé)"); otherwise the reason.
     ...(status.state === "ready" ? {} : { note: qwenNote(status.state, locale) }),
-    ...(qwenUsable(status) ? {} : { unavailable: true as const }),
+    ...(qwenUsable(status) && status.models.includes(m.id) ? {} : { unavailable: true as const }),
   }));
 }
 
