@@ -9615,6 +9615,8 @@ export const fr: Dict = {
   "computerShare.botDeviceChosen": "{name} utilise toujours {device}.",
   "computerShare.botDeviceOffline": "{name} utilise {device}, qui n'est pas connecté en ce moment : il te le dira au lieu d'en prendre un autre.",
   "approval.allBotsBtn": "Pour tous mes bots",
+  "approval.details": "Détails",
+  "approval.moreWays": "Autres façons d’autoriser",
   "approval.allBotsTitle": "Oui maintenant, et tous tes bots pourront prendre le contrôle de tes ordinateurs sans nouvelle carte (les commandes restent demandées). Tu peux le retirer dans Réglages → Mes appareils reliés.",
   // L64 écran ouvert tout seul, L99 lots en parallèle
   "autoscreen.toast": "{name} utilise son navigateur.",
