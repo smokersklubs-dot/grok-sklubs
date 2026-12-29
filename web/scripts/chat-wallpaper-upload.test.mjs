@@ -10,6 +10,16 @@ import { browserWhy, mustRun } from "./require-env.mjs";
 const playwright = await import("playwright").catch(() => null);
 const skip = mustRun("SKLUBOT_REQUIRE_BROWSER", browserWhy(playwright));
 
+// Simple mode intentionally moves Appearance into the accessible conversation menu.
+async function openWallpaper(page) {
+  const direct = page.locator(".main.chat .chat-wallpaper-btn");
+  if (await direct.isVisible()) await direct.click();
+  else {
+    await page.locator(".main.chat .bot-pill").click();
+    await page.getByRole("menuitem", { name: "Apparence du chat" }).click();
+  }
+}
+
 async function open(t, device) {
   const { createServer } = await import("vite");
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,7 +32,7 @@ async function open(t, device) {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(`${base}?dev=gallery&embed=1&section=chat&test=1&lang=fr`, { waitUntil: "networkidle" });
-  await page.locator(".main.chat .chat-wallpaper-btn").waitFor({ timeout: 30_000 });
+  await page.locator(".main.chat .bot-pill").waitFor({ timeout: 30_000 });
   return { page, errors };
 }
 const saved = page => page.evaluate(() => new Promise(res => {
@@ -47,7 +57,7 @@ test("desktop: a long video is cut to 10 s, made lighter, loops, pauses and surv
   // Recorded on a blank page of its own: a dev-server reload of the app cannot interrupt it.
   const blank = await page.context().newPage(); await blank.setContent("<!doctype html><title>clip</title>");
   const bytes = Buffer.from(await makeVideo(blank), "base64"); await blank.close();
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-tile.is-add").click(); // opens the file picker
   await page.locator(".wallpaper-settings input[type=file]").setInputFiles({ name: "clip.webm", mimeType: "video/webm", buffer: bytes });
   await page.locator(".wallpaper-tile.is-custom").waitFor({ timeout: 60_000 });
@@ -74,7 +84,7 @@ test("desktop: a long video is cut to 10 s, made lighter, loops, pauses and surv
 test("phone: a large photo is scaled down, removed with « Retirer », and 44 px controls", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t, playwright.devices["iPhone 13"]);
   const png = await page.evaluate(() => { const c = Object.assign(document.createElement("canvas"), { width: 3600, height: 2400 }); const x = c.getContext("2d"); const g = x.createLinearGradient(0, 0, 3600, 2400); g.addColorStop(0, "#1b2f5c"); g.addColorStop(1, "#f6cd58"); x.fillStyle = g; x.fillRect(0, 0, 3600, 2400); return c.toDataURL("image/png").split(",")[1]; });
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-settings input[type=file]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await page.locator(".wallpaper-tile.is-custom").waitFor({ timeout: 30_000 });
   const [p] = await saved(page);
@@ -89,7 +99,7 @@ test("phone: a large photo is scaled down, removed with « Retirer », and 44 px
 
 test("a file that is not a picture or a video is refused with a clear message", { skip, timeout: 120_000 }, async t => {
   const { page } = await open(t);
-  await page.locator(".main.chat .chat-wallpaper-btn").click();
+  await openWallpaper(page);
   await page.locator(".wallpaper-settings input[type=file]").setInputFiles({ name: "notes.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });
   await page.locator(".wallpaper-error").waitFor({ timeout: 30_000 });
   assert.match(await page.locator(".wallpaper-error").textContent(), /ne peut pas être lu/);
