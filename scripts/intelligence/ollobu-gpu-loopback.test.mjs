@@ -15,6 +15,8 @@ async function lab(t, mode="normal", model="qwen4-35b-a3b") {
     const call={path:req.url,method:req.method,authorized:req.headers.authorization==="Bearer "+token};
     calls.push(call);
     if (!call.authorized || mode==="denied") return res.writeHead(401).end();
+    if (mode==="starting" && calls.length===1 || mode==="busy") return res.writeHead(503).end();
+    if (mode==="postfailed" && req.method==="POST") return res.writeHead(503).end();
     if (mode==="redirect") return res.writeHead(302,{location:"/forbidden"}).end();
     if (mode==="oversized") return res.end(JSON.stringify({data:[{id:model}]}).padEnd(10_000_000)+"invalid");
     if (req.url==="/v1/models") return res.end(JSON.stringify({data:[{id:mode==="wrong"?"other":model}]}));
@@ -74,4 +76,25 @@ for(const mode of ["normal","short","interrupted"]) test("synthetic Qwen JSON SS
   assert.equal(calls[1].body.response_format.type,"json_object");
   assert.equal(r.status,mode==="normal"?200:503);
   assert.equal((await r.json()).outcome,mode==="normal"?"passed":"failed");
+});
+
+test("transient discovery failure recovers with a single generation", async t=>{
+  const {post,calls}=await lab(t,"starting");
+  assert.equal((await post("/text","arithmetic-v1")).status,200);
+  assert.deepEqual(calls.map(x=>x.method),["GET","GET","POST"]);
+});
+for (const [mode,code,count] of [["busy","worker_not_ready",3],["wrong","worker_model_missing",1],["denied","worker_access_denied",1],["offline","worker_offline",0]]) {
+  test("discovery diagnosis "+mode,async t=>{
+    const {post,close,calls}=await lab(t,mode);
+    if(mode==="offline")await close();
+    const res=await post();
+    assert.equal(res.status,503);
+    assert.deepEqual(await res.json(),{outcome:"failed",code,qualificationComplete:false});
+    assert.equal(calls.length,count);
+  });
+}
+test("a failed generation cannot be replayed",async t=>{
+  const {post,calls}=await lab(t,"postfailed");
+  assert.equal((await post("/text","arithmetic-v1")).status,503);
+  assert.deepEqual(calls.map(x=>x.method),["GET","POST"]);
 });

@@ -1,3 +1,4 @@
+import { GpuDiscoveryError } from "./local-gpu-lab-client.js";
 import type { Context, Hono } from "hono";
 import type { TurnRequest, TurnResult } from "./llm/types.js";
 import { localGpuConfig } from "./local-gpu-policy.js";
@@ -59,7 +60,7 @@ export function registerLocalGpuLabRoutes<E extends LabEnv>(
     return {env,userId:user.id};
   }
   function failed(c: Context<E>, e: unknown) {
-    const err = e instanceof LabError ? e : new LabError("worker_unavailable_or_failed",503);
+    const err = e instanceof LabError ? e : new LabError(e instanceof GpuDiscoveryError ? e.reason : "worker_unavailable_or_failed",503);
     return c.json({outcome:"failed",code:err.code,qualificationComplete:false},err.status);
   }
   api.get(GPU_LAB_BASE+"/status", c => {
