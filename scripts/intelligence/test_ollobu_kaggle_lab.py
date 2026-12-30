@@ -32,6 +32,24 @@ class LabPolicyTest(unittest.TestCase):
         with self.assertRaises(SystemExit): llm.select_devices(inv,(0,1),6144)
         with self.assertRaises(SystemExit): llm.select_devices(inv,(0,2),6144)
         self.assertEqual(llm.select_devices(inv,(0,1),4000),[("GPU-a",16384),("GPU-b",4000)])
+    def test_single_gpu_explicit_and_conservative_vram(self):
+        inv={0:("GPU-a",40960),1:("GPU-b",16384)}
+        self.assertEqual(llm.select_devices(inv,(0,),13312,single=True),[("GPU-a",40960)])
+        for indexes in ((1,), (0,1), (2,)):
+            with self.assertRaises(SystemExit): llm.select_devices(inv,indexes,13312,single=True)
+        with self.assertRaises(SystemExit): llm.select_devices(inv,(0,),13312)
+    def test_single_gpu_command_and_runtime(self):
+        p=llm.MODELS["qwen4-35b-a3b"]
+        args=llm.build_args("llama-server","qwen4-35b-a3b",p,p["files"],18081,"key",single=True)
+        self.assertEqual(args[args.index("--device")+1],"CUDA0")
+        self.assertEqual(args[args.index("--split-mode")+1],"none")
+        self.assertNotIn("--tensor-split",args)
+        self.assertIn("--api-key-file",args)
+        r=lambda out:type("Proc",(),{"stdout":out,"stderr":""})()
+        with patch.object(llm.subprocess,"run",side_effect=[r("version: 13710"),r("CUDA0: NVIDIA A100")]):
+            llm.validate_runtime("llama-server",13710,{},single=True)
+        with patch.object(llm.subprocess,"run",side_effect=[r("version: 13710"),r("CPU only")]):
+            with self.assertRaises(SystemExit): llm.validate_runtime("llama-server",13710,{},single=True)
     def test_exact_hashes_for_all_shards_and_draft(self):
         profile=llm.MODELS["qwen4-35b-a3b"]
         with tempfile.TemporaryDirectory() as d:
@@ -126,3 +144,4 @@ class LabPolicyTest(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
