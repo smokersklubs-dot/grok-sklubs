@@ -7,7 +7,7 @@ import {runLocalGpuMedia} from "../../server/src/local-gpu-media-worker.ts";
 
 // Synthetic subprocess report, not a model or CUDA test. The real archived MP4
 // is used as input so the envelope has real container bytes.
-async function fixture(t, claimedPrecision, claimedQuality=false) {
+async function fixture(t, claimedPrecision, claimedQuality=false, product=false) {
   const root=await mkdtemp(join(tmpdir(),"ollobu-media-precision-test-"));
   t.after(()=>rm(root,{recursive:true,force:true}));
   const script=join(root,"worker.mjs");
@@ -17,11 +17,13 @@ async function fixture(t, claimedPrecision, claimedQuality=false) {
     import {createHash} from "node:crypto";
     if(process.env.UNAUTHORIZED_PAID_KEY) process.exit(2);
     if(process.env.HF_HUB_OFFLINE!=="1" || process.argv[process.argv.indexOf("--wan-precision")+1]!=="bf16") process.exit(3);
+    if (${product} && process.argv[process.argv.indexOf("--wan-profile")+1]!=="product-wide") process.exit(4);
     const bytes=readFileSync(${JSON.stringify(artifact)});
     writeFileSync(process.argv[process.argv.indexOf("--output")+1],bytes);
     console.log(JSON.stringify({model:"wan22-ti2v-5b",mode:"text-to-video",mime:"video/mp4",
       sha256:createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length,local_only:true,
       peak_gpu_mib:1024,seconds:1,width:448,height:256,frames:17,fps:16,time_projection_calls:1,
+      wan_profile:${product}?"product-wide":"baseline",denoising_steps:${product}?40:24,
       precision:${JSON.stringify(claimedPrecision)},visual_quality_qualified:${JSON.stringify(claimedQuality)}}));
   `);
   return {OLLOBU_GPU_QUALIFICATION_ENABLED:"1",OLLOBU_GPU_ISOLATED_LAB:"1",OLLOBU_GPU_MEDIA_LAB:"1",
@@ -40,4 +42,18 @@ test("reject worker precision mismatch, and visual self-certification",async t=>
 test("reject unspecified automatic precision profile",async t=>{
   const env=await fixture(t,"bf16");env.OLLOBU_GPU_WAN_PRECISION="auto";
   await assert.rejects(runLocalGpuMedia(env,"wan-text",AbortSignal.timeout(10000)),/Invalid Wan precision/);
+});
+
+test("product-wide requires a matching 40-step worker report and stays unqualified",async t=>{
+  const env=await fixture(t,"bf16",false,true);
+  env.OLLOBU_GPU_WAN_T2V_PROFILE="product-wide";
+  const result=await runLocalGpuMedia(env,"wan-text",AbortSignal.timeout(10000));
+  assert.equal(result.denoisingSteps,40);
+  assert.equal(result.wanProfile,"product-wide");
+  assert.equal(result.visualInspectionComplete,false);
+  const old=await fixture(t,"bf16");
+  old.OLLOBU_GPU_WAN_T2V_PROFILE="product-wide";
+  await assert.rejects(runLocalGpuMedia(old,"wan-text",AbortSignal.timeout(10000)),/profile verification failed/);
+  old.OLLOBU_GPU_WAN_T2V_PROFILE="unknown";
+  await assert.rejects(runLocalGpuMedia(old,"wan-text",AbortSignal.timeout(10000)),/Invalid Wan T2V/);
 });

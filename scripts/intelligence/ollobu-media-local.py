@@ -112,6 +112,19 @@ def save_mp4(frames, target):
     finally:
         Path(filename).unlink(missing_ok=True)
 
+def wan_settings(model, mode, profile, prompt):
+    negative = "black screen, blank frames, blur, distortion, flicker, artifacts"
+    if profile == "baseline":
+        return prompt, negative, 24
+    if profile != "product-wide" or model != WAN or mode != "text-to-video":
+        raise ValueError("Product framing is restricted to Wan text-to-video.")
+    return ("Locked wide studio shot. One upright matte navy blue unbranded paper pouch, "
+            "fully visible from sealed top to base, centered with generous empty space on every side. "
+            "Pale gray seamless backdrop. Stable soft light. The pouch turns slightly in place. "
+            "Fixed camera distance, unchanged rectangular silhouette and uniform navy color.",
+            negative + ", close-up, zoom, cropped edges, color shifts, morphing, duplicate products, lettering", 40)
+
+
 def render_wan(args, snapshot, output):
     import torch
     from PIL import Image, ImageOps
@@ -137,7 +150,8 @@ def render_wan(args, snapshot, output):
         if not torch.isfinite(result).all():
             raise ValueError("Non-finite Wan text embeddings.")
         return result
-    positive,negative = embed(args.prompt),embed("black screen, blank frames, blur, distortion, flicker, artifacts")
+    prompt,negative_prompt,steps = wan_settings(args.model,args.mode,args.wan_profile,args.prompt)
+    positive,negative = embed(prompt),embed(negative_prompt)
     del encoder,tokenizer
     gc.collect()
     encode_seconds = time.monotonic()-started
@@ -189,7 +203,7 @@ def render_wan(args, snapshot, output):
     try:
         with torch.inference_mode():
             frames = pipe(prompt_embeds=positive,negative_prompt_embeds=negative,height=256,width=448,
-                          num_frames=17,num_inference_steps=24,guidance_scale=3.0,
+                          num_frames=17,num_inference_steps=steps,guidance_scale=3.0,
                           generator=torch.Generator(device=device).manual_seed(args.seed),output_type="np",**params).frames[0]
         torch.cuda.synchronize(device)
     finally:
@@ -209,7 +223,7 @@ def render_wan(args, snapshot, output):
                       "sha256":digest,"bytes":output.stat().st_size,"seconds":time.monotonic()-inference_start,
                       "encode_seconds":encode_seconds,"peak_gpu_mib":peak,"gpu":str(device),
                       "time_projection_calls":calls[0],"mean_frame_difference":motion,"precision":precision,
-                      "visual_quality_qualified":False,"local_only":True}))
+                      "wan_profile":args.wan_profile,"denoising_steps":steps,"visual_quality_qualified":False,"local_only":True}))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -224,7 +238,10 @@ def main():
     parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--seed", type=int, default=123)
     parser.add_argument("--wan-precision", choices=("fp16","bf16"), default="fp16")
+    parser.add_argument("--wan-profile", choices=("baseline","product-wide"), default="baseline")
     args = parser.parse_args()
+    if args.wan_profile != "baseline":
+        wan_settings(args.model,args.mode,args.wan_profile,args.prompt)
     if args.action == "describe":
         print(json.dumps({"model":args.model,"profile":CATALOG[args.model],"network":"none"}))
         return

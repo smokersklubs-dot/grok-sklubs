@@ -18,6 +18,20 @@ llm = load("ollobu-gpu-launch.py")
 media = load("ollobu-media-local.py")
 
 class LabPolicyTest(unittest.TestCase):
+    def test_product_framing_is_opt_in(self):
+        baseline=media.wan_settings(media.WAN,"text-to-video","baseline","original")
+        self.assertEqual((baseline[0],baseline[2]),("original",24))
+        prompt,negative,steps=media.wan_settings(media.WAN,"text-to-video","product-wide","original")
+        self.assertIn("fully visible",prompt)
+        self.assertIn("cropped edges",negative)
+        self.assertEqual(steps,40)
+
+    def test_product_framing_rejects_other_modes(self):
+        for model,mode,profile in [(media.WAN,"image-to-video","product-wide"),
+                                   ("flux","text-to-video","product-wide"),(media.WAN,"text-to-video","unknown")]:
+            with self.assertRaises(ValueError):
+                media.wan_settings(model,mode,profile,"fixture")
+
     def test_selected_exactly_three(self):
         self.assertEqual(set(llm.MODELS),{"minicpm5-15b","muse-glimmer-30b","qwen4-35b-a3b"})
     def test_opt_in_required(self):
