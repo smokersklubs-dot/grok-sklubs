@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstat, mkdtemp, readFile, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
@@ -20,12 +21,28 @@ const absolute = (value: string|undefined) => {
   if (!value || !isAbsolute(value)) throw new Error("Trusted local lab path required.");
   return value;
 };
-async function boundedFile(path:string) {
-  const stat=await lstat(path);
-  if (!stat.isFile() || stat.size<=0 || stat.size>LIMIT) throw new Error("Invalid local artifact size or type.");
-  const data=await readFile(path);
-  if(data.length!==stat.size)throw new Error("Artifact size changed.");
-  return data;
+// Bound allocation even if a concurrent writer changes the file; inspect and read
+// the same descriptor, reject final-component symlinks and never block on a FIFO.
+// Parent directories are still trusted operator paths or our private temp directory.
+export async function readBoundedGpuArtifact(path:string) {
+  if (typeof constants.O_NOFOLLOW !== "number" || typeof constants.O_NONBLOCK !== "number")
+    throw new Error("Safe local artifact open unavailable.");
+  const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try {
+    const stat=await file.stat();
+    if (!stat.isFile() || stat.size<=0 || stat.size>LIMIT) throw new Error("Invalid local artifact size or type.");
+    const data=Buffer.alloc(stat.size+1);
+    let offset=0;
+    while(offset<data.length) {
+      const {bytesRead}=await file.read(data,offset,data.length-offset,offset);
+      if(bytesRead===0)break;
+      offset+=bytesRead;
+    }
+    const after=await file.stat();
+    if(offset!==stat.size || after.size!==stat.size || after.mtimeMs!==stat.mtimeMs || after.ctimeMs!==stat.ctimeMs)
+      throw new Error("Artifact changed during read.");
+    return data.subarray(0,offset);
+  } finally {await file.close();}
 }
 /** Native isolated media adapter. Only operator-controlled local paths; no caller URLs or prompts.
  * PYTHON and SCRIPT are absolute paths to a trusted local virtualenv and checked-out worker.
@@ -51,7 +68,7 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
       "--sha256-manifest",manifest,"--prompt",prompt,"--output",artifact,"--gpu",gpu];
     if(video)argv.push("--wan-precision",precision);
     if(testCase==="flux-edit"||testCase==="wan-image"){
-      const source=await boundedFile(absolute(env.OLLOBU_GPU_MEDIA_SOURCE));
+      const source=await readBoundedGpuArtifact(absolute(env.OLLOBU_GPU_MEDIA_SOURCE));
       const hash=env.OLLOBU_GPU_MEDIA_SOURCE_SHA256;
       if(!hash || !/^[a-fA-F0-9]{64}$/.test(hash) || digest(source)!==hash.toLowerCase())throw new Error("Source hash mismatch.");
       if(!source.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw new Error("Expected source PNG.");
@@ -67,7 +84,7 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
     if(env.CUDA_VISIBLE_DEVICES)childEnv.CUDA_VISIBLE_DEVICES=env.CUDA_VISIBLE_DEVICES;
     const {stdout}=await run(python,argv,{env:childEnv,signal,timeout:video?10800000:900000,maxBuffer:1024*1024,killSignal:"SIGKILL"});
     const report=JSON.parse(stdout.trim().split("\n").at(-1)??"");
-    const bytes=await boundedFile(artifact);
+    const bytes=await readBoundedGpuArtifact(artifact);
     const sha256=digest(bytes);
     const mime=video?"video/mp4":"image/png";
     const magic=video?bytes.subarray(4,8).toString()==="ftyp":bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));

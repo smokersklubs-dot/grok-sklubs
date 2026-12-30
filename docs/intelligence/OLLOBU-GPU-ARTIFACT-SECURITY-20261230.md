@@ -1,0 +1,9 @@
+# Ollobu — sécurité des artefacts média · 30 décembre 2026
+
+Base épinglée : `e88cbd4686a43a868d231bc5ff63ce91743772d6`, PR brouillon #489. Vérification hors Contabo, sans GPU. Aucun changement de production.
+
+## Correctif
+Le lecteur de fichiers média faisait un contrôle lstat puis une lecture via le chemin : un fichier pouvait être remplacé entre les opérations et la consommation de mémoire de readFile n'était pas plafonnée en cas de croissance concurrente. Le nouveau lecteur ouvre avec O_NOFOLLOW et O_NONBLOCK, vérifie le type et la taille sur le même descripteur, lit au maximum 16 Mio + 1 octet, vérifie la taille et les métadonnées après lecture et ferme le descripteur même en cas d'erreur. Il refuse les liens symboliques finaux, les FIFO, répertoires, fichiers vides et trop volumineux. Les répertoires parents restent des chemins locaux de confiance ; ce n'est pas une isolation globale du système de fichiers. Ce durcissement est pour le lab Linux ; si les drapeaux nécessaires ne sont pas disponibles, il échoue fermé.
+
+## Preuves
+Commande sur sources épinglées corrigées (Node v24.24.0, CPU) : `node --experimental-strip-types --test scripts/intelligence/ollobu-gpu-artifact-security.test.mjs` : **3/3 tests**, zéro échec. Contrôles : données exactes, frontière 16 Mio, dépassement d'un octet, lien symbolique, chemin absent, fichier vide, répertoire, FIFO, et appel réel de l'adaptateur avec un processus synthétique produisant un lien symbolique. Aucune inférence ni vidéo réelle dans cette nouvelle suite. Compilation intégrale, audit Python/CUDA, audit auxiliaire et validation native des cinq modèles restent à effectuer sur le candidat final. Le dernier déploiement CRM reste non confirmé : aucune installation ni relance GPU. Aucun paiement, fusion ou déclenchement CI volontaire.
