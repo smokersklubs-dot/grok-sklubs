@@ -71,7 +71,15 @@
           "Tesla T4, 8745 MiB",
           "Tesla T4, 9505 MiB"
         ],
-        "pid_gpu_compute_proven": true
+        "pid_gpu_compute_proven": true,
+        "cold_first_content_ms": 22631,
+        "gpu_process_mib": [
+          8594,
+          9354
+        ],
+        "json_passed": 2,
+        "json_total": 2,
+        "native_route_qualified": false
       },
       "qualified_scope": "basic text only",
       "activation": "lab-only; disabled by default",
@@ -128,7 +136,15 @@
           "Tesla T4, 11161 MiB",
           "Tesla T4, 12189 MiB"
         ],
-        "pid_gpu_compute_proven": true
+        "pid_gpu_compute_proven": true,
+        "cold_first_content_ms": 105735,
+        "gpu_process_mib": [
+          11010,
+          12038
+        ],
+        "json_passed": 2,
+        "json_total": 2,
+        "native_route_qualified": false
       },
       "qualified_scope": "basic text only",
       "activation": "lab-only; disabled by default",
@@ -282,5 +298,33 @@
     "mistral5nano": "separate MaaS commercial license must be qualified",
     "quokka": "insufficient speed on tested GPUs",
     "gpt-oss-120b": "not tested in this campaign"
+  },
+  "zerogpu_evidence": {
+    "source": "Private @mexrt ZeroGPU Spaces, manual smoke tests reported 2026-12-30; not interchangeable with GGUF Kaggle evidence",
+    "quota_last_observed_minutes": {
+      "used": 4.3,
+      "limit": 5
+    },
+    "qwen_fp8": {
+      "repo": "Qwen/Qwen4-35B-A3B-FP8",
+      "gpu_requested_gb": 96,
+      "peak_allocated_gib": 55.466,
+      "first_generated_token_ms": 38632,
+      "wall_ms": 38645,
+      "generated_tokens": 1,
+      "passed": false,
+      "corrective_commit": "044495b015bbbd4c556e972143260c45c5e4df3b",
+      "retested": false
+    },
+    "z_image_turbo": {
+      "repo": "Tongyi-MAI/Z-Image-Turbo",
+      "gpu_requested_gb": 48,
+      "wall_ms": 1989,
+      "peak_allocated_gib": 19.895,
+      "width": 512,
+      "height": 512,
+      "qualification": "generation smoke test only; commercial license and native adapter not qualified",
+      "native_enabled": false
+    }
   }
 }
