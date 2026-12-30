@@ -2,11 +2,11 @@ import type { Context, Hono } from "hono";
 import type { TurnRequest, TurnResult } from "./llm/types.js";
 import { localGpuConfig } from "./local-gpu-policy.js";
 import { normalizeLabJson } from "./local-gpu-json.js";
+import { TEXT_CASES, TEXT_CASE_DEFS, isTextCase, checkTextCase, localGpuQualificationPlan } from "./local-gpu-lab-cases.js";
 
 type LabEnv = { Variables: { user: { id: string } } };
 type Environment = Record<string, string | undefined>;
 export const GPU_LAB_BASE = "/qualification/local-gpu";
-import { TEXT_CASES, TEXT_CASE_DEFS, isTextCase, checkTextCase } from "./local-gpu-lab-cases.js";
 export const MEDIA_CASES = ["flux-text", "flux-edit", "wan-text", "wan-image"] as const;
 export type MediaCase = typeof MEDIA_CASES[number];
 type RunText = (req: TurnRequest, jsonObject: boolean) => Promise<TurnResult>;
@@ -66,7 +66,8 @@ export function registerLocalGpuLabRoutes<E extends LabEnv>(
     try {
       const {env} = authorize(c);
       return c.json({state:busy?"busy":"configured_unverified",model:localGpuConfig(env)?.model??null,
-        textCases:TEXT_CASES,mediaCases:MEDIA_CASES,networkChecked:false,gpuUsageVerified:false,qualificationComplete:false});
+        textCases:TEXT_CASES,mediaCases:MEDIA_CASES,networkChecked:false,gpuUsageVerified:false,qualificationComplete:false,
+        qualificationPlan:localGpuQualificationPlan()});
     } catch (e) {return failed(c,e);}
   });
   api.post(GPU_LAB_BASE+"/text", async c => {

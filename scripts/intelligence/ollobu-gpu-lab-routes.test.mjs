@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Hono } from "hono";
 import { registerLocalGpuLabRoutes,GPU_LAB_BASE } from "../../server/src/local-gpu-lab-routes.ts";
+import { KAGGLE_TEXT_CASES, TEXT_CASE_DEFS } from "../../server/src/local-gpu-lab-cases.ts";
 const enabled={OLLOBU_GPU_QUALIFICATION_ENABLED:"1",OLLOBU_GPU_ENABLED:"1",OLLOBU_GPU_ISOLATED_LAB:"1",
   OLLOBU_GPU_MODEL:"qwen4-35b-a3b",OLLOBU_GPU_TOKEN:"a".repeat(32),OLLOBU_GPU_MEDIA_LAB:"1"};
 const fixture=(text="372", stopReason="end")=>({model:"qwen4-35b-a3b",content:[{type:"text",text}],stopReason,usage:{inputTokens:1,outputTokens:1,cachedTokens:0,costUsd:0}});
@@ -67,15 +68,56 @@ test("Wan media requires separate opt-in and exact fixed case",async()=>{
   assert.equal(r.status,200);assert.equal((await r.json()).qualificationComplete,false);assert.equal(calls,1);
 });
 
-test("six cases available; all new text cases are fixed and strictly scored", async()=>{
-  const answers={"coding-v1":"s[::-1]","french-v1":"Paris","classification-v1":"delivered","reasoning-v1":"13"};
-  const status=await app().request(GPU_LAB_BASE+"/status");
-  assert.equal((await status.json()).textCases.length,6);
-  for(const [testCase,answer] of Object.entries(answers)) {
+const benchmarkFixtures={
+  "kaggle-arithmetic":"391", "json-v1":"{\"status\":\"ok\",\"count\":3}",
+  "kaggle-code":"def add(a, b):\n    \"\"\"Return the sum of a and b.\"\"\"\n    return a + b",
+  "kaggle-french":"Le colis est prêt.", "kaggle-classification":"delivered", "kaggle-reasoning":"13",
+};
+for(const model of ["minicpm5-15b","muse-glimmer-30b","qwen4-35b-a3b"]){
+  test(`fixed Kaggle suite: ${model}, 12 HTTP requests with fixtures only`,async()=>{
     let calls=0;
-    const valid=app({run:async(req,json)=>{calls++;assert.equal(json,false);assert.equal(req.webSearch,false);assert.deepEqual(req.tools,[]);return fixture(answer);}});
-    assert.equal((await post(valid,"/text",{case:testCase})).status,200);
+    let selected;
+    const api=app({env:{...enabled,OLLOBU_GPU_MODEL:model},run:async(req,json)=>{
+      calls++;assert.equal(req.model,model);assert.equal(req.messages[0].content[0].text,TEXT_CASE_DEFS[selected].prompt);
+      assert.deepEqual(req.tools,[]);assert.equal(req.webSearch,false);assert.equal(req.singleAttempt,true);
+      assert.equal(json,selected==="json-v1");
+      return {...fixture(benchmarkFixtures[selected]),model};
+    }});
+    for(let i=0;i<2;i++)for(const c of KAGGLE_TEXT_CASES){
+      selected=c;const r=await post(api,"/text",{case:c});assert.equal(r.status,200);
+      const body=await r.json();assert.equal(body.outcome,"passed");assert.equal(body.gpuUsageVerified,false);assert.equal(body.qualificationComplete,false);
+    }
+    assert.equal(calls,12);
+  });
+}
+test("static code scorer never executes code and rejects incorrect, fenced or extra statements",async()=>{
+  for(const code of ["def add(a,b):\n    return a-b", "```python\ndef add(a,b):\n    return a+b\n```", "def add(a,b):\n    return a+b\nprint(1)", "def add(a,b):\n    import os\n    return a+b"]){
+    const r=await post(app({run:async()=>fixture(code)}),"/text",{case:"kaggle-code"});assert.equal(r.status,422);
+  }
+});
+test("reject wrong arithmetic, reasoning, negated translation and classification",async()=>{
+  for(const [name,value] of [["kaggle-arithmetic","392"],["kaggle-reasoning","12"],["kaggle-french","Le colis n'est pas prêt."],["kaggle-classification","pending"]]){
+    assert.equal((await post(app({run:async()=>fixture(value)}),"/text",{case:name})).status,422);
+  }
+});
+test("qualification recommendations are read-only and cannot enable ordinary routing",async()=>{
+  let calls=0;const api=app({run:async()=>{calls++;return fixture();}});
+  const response=await api.request(GPU_LAB_BASE+"/status");const body=await response.json();const plan=body.qualificationPlan;
+  assert.equal(plan.dispatchEnabled,false);assert.equal(plan.ordinarySelectorEnabled,false);assert.equal(plan.nativeInferenceVerified,false);
+  assert.equal(plan.retainedModelCases,36);assert.equal(plan.repetitionsPerKaggleCase,2);
+  assert.ok(plan.candidates.every(x=>x.nativeQualified===false));assert.deepEqual(plan.unsupported,["agent","tools","voice","vision-input"]);
+  assert.equal((await post(api,"/text",{case:"fast-text"})).status,400);assert.equal(calls,0);
+  assert.equal((await app({user:"other"}).request(GPU_LAB_BASE+"/status")).status,403);
+});
+test("existing additional native cases are mounted without executing model code",async()=>{
+  const status=await app().request(GPU_LAB_BASE+"/status");
+  assert.equal((await status.json()).textCases.length,11);
+  for(const [name,value] of [["coding-v1","s[::-1]"],["french-v1","Paris"],["classification-v1","delivered"],["reasoning-v1","13"]]){
+    let calls=0;
+    const r=await post(app({run:async(req,json)=>{calls++;assert.equal(json,false);assert.equal(req.webSearch,false);assert.deepEqual(req.tools,[]);assert.equal(req.messages[0].content[0].text,TEXT_CASE_DEFS[name].prompt);return fixture(value);}}),"/text",{case:name});
+    assert.equal(r.status,200);assert.equal((await r.json()).gpuUsageVerified,false);
     assert.equal(calls,1);
-    assert.equal((await post(app({run:async()=>fixture(answer+" extra")}),"/text",{case:testCase})).status,422);
+    assert.equal((await post(app({run:async()=>fixture("wrong")}),"/text",{case:name})).status,422);
+    assert.equal((await post(app({run:async()=>fixture(value+" extra")}),"/text",{case:name})).status,422);
   }
 });
