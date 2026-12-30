@@ -66,3 +66,16 @@ test("Wan media requires separate opt-in and exact fixed case",async()=>{
   const r=await post(app({env:{...enabled,OLLOBU_GPU_WAN_LAB:"1"},media:fn}),"/media",{case:"wan-text"});
   assert.equal(r.status,200);assert.equal((await r.json()).qualificationComplete,false);assert.equal(calls,1);
 });
+
+test("six cases available; all new text cases are fixed and strictly scored", async()=>{
+  const answers={"coding-v1":"s[::-1]","french-v1":"Paris","classification-v1":"delivered","reasoning-v1":"13"};
+  const status=await app().request(GPU_LAB_BASE+"/status");
+  assert.equal((await status.json()).textCases.length,6);
+  for(const [testCase,answer] of Object.entries(answers)) {
+    let calls=0;
+    const valid=app({run:async(req,json)=>{calls++;assert.equal(json,false);assert.equal(req.webSearch,false);assert.deepEqual(req.tools,[]);return fixture(answer);}});
+    assert.equal((await post(valid,"/text",{case:testCase})).status,200);
+    assert.equal(calls,1);
+    assert.equal((await post(app({run:async()=>fixture(answer+" extra")}),"/text",{case:testCase})).status,422);
+  }
+});
