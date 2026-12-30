@@ -1,16 +1,75 @@
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { promisify } from "node:util";
 import type { MediaCase } from "./local-gpu-lab-routes.js";
 
-const run = promisify(execFile);
 const digest = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 const LIMIT = 16*1024*1024;
 type Environment = Record<string,string|undefined>;
+const MAX_RUNTIME_MS = 15 * 60 * 1000;
+const MAX_OUTPUT = 1024 * 1024;
+
+/** The policy is deliberately capped even when operator configuration is malformed.
+ * This bounds the local Linux worker, not a remote Kaggle session or its billing. */
+export function gpuMediaRuntimeMs(env: Environment): number {
+  const raw = env.OLLOBU_GPU_MEDIA_RUNTIME_SECONDS ?? "900";
+  if (!/^[1-9]\d{0,2}$/.test(raw) || Number(raw)>900)
+    throw new Error("Media lab runtime must be 1–900 seconds.");
+  return Number(raw)*1000;
+}
+
+/** One bounded local process group, no shell, no retry. The trusted worker must
+ * not daemonize or escape its process group. Linux only, fail closed elsewhere. */
+export async function runBoundedGpuJob(binary:string, argv:string[], env:NodeJS.ProcessEnv,
+  signal:AbortSignal, timeoutMs:number):Promise<string> {
+  if(process.platform!=="linux" || !Number.isInteger(timeoutMs) || timeoutMs<1 || timeoutMs>MAX_RUNTIME_MS)
+    throw new Error("Supported bounded Linux media execution required.");
+  if(signal.aborted)throw new Error("GPU job cancelled before execution.");
+  return new Promise((resolve,reject)=>{
+    const child=spawn(binary,argv,{env,detached:true,stdio:["ignore","pipe","pipe"],shell:false});
+    let failure:Error|undefined;
+    let size=0;
+    const stdout:Buffer[]=[];
+    const killGroup=()=>{
+      if(child.pid===undefined)return;
+      try{process.kill(-child.pid,"SIGKILL");}
+      catch(e){
+        if((e as NodeJS.ErrnoException).code!=="ESRCH"){
+          failure??=new Error("Could not confirm process group stop.");
+          child.kill("SIGKILL");
+        }
+      }
+    };
+    const stop=(message:string)=>{failure??=new Error(message);killGroup();};
+    const cancel=()=>stop("GPU job cancelled.");
+    const timer=setTimeout(()=>stop("GPU job runtime limit exceeded."),timeoutMs);
+    signal.addEventListener("abort",cancel,{once:true});
+    // Cover a cancellation between the initial check and listener installation.
+    if(signal.aborted)cancel();
+    child.on("error",()=>{failure??=new Error("GPU worker process failed.");});
+    function read(chunk:Buffer,save:boolean){
+      size+=chunk.length;
+      if(size>MAX_OUTPUT){stop("GPU job output limit exceeded.");return;}
+      if(save&&!failure)stdout.push(chunk);
+    }
+    child.stdout.on("data",(chunk:Buffer)=>read(chunk,true));
+    child.stderr.on("data",(chunk:Buffer)=>read(chunk,false));
+    child.once("close",(code)=>{
+      clearTimeout(timer);
+      signal.removeEventListener("abort",cancel);
+      // Also remove any same-group child which closed its inherited pipes.
+      killGroup();
+      if(failure)reject(failure);
+      else if(code!==0)reject(new Error("GPU worker exited unsuccessfully."));
+      else resolve(Buffer.concat(stdout).toString("utf8"));
+    });
+  });
+}
+
+
 const CASES = {
   "flux-text":["flux2-klein-4b","text-to-image","A blue unbranded paper pouch on a neutral studio backdrop."],
   "flux-edit":["flux2-klein-4b","image-edit","Change the background to pale gray, preserve the product shape."],
@@ -64,6 +123,7 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
   const wide=testCase==="wan-text" && env.OLLOBU_GPU_WAN_T2V_PROFILE==="product-wide";
   if(testCase==="wan-text" && !["baseline","product-wide"].includes(env.OLLOBU_GPU_WAN_T2V_PROFILE??"baseline"))
     throw new Error("Invalid Wan T2V profile.");
+  const timeoutMs=gpuMediaRuntimeMs(env);
   const root=await mkdtemp(join(tmpdir(),"ollobu-media-lab-"));
   try {
     const artifact=join(root,video?"result.mp4":"result.png");
@@ -86,7 +146,7 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
       HF_HUB_OFFLINE:"1",TRANSFORMERS_OFFLINE:"1",HF_HUB_DISABLE_TELEMETRY:"1",
       OLLOBU_GPU_ISOLATED_LAB:"1",OLLOBU_GPU_MEDIA_LAB:"1",OLLOBU_GPU_WAN_LAB:video?"1":"0",PYTHONNOUSERSITE:"1"};
     if(env.CUDA_VISIBLE_DEVICES)childEnv.CUDA_VISIBLE_DEVICES=env.CUDA_VISIBLE_DEVICES;
-    const {stdout}=await run(python,argv,{env:childEnv,signal,timeout:video?10800000:900000,maxBuffer:1024*1024,killSignal:"SIGKILL"});
+    const stdout=await runBoundedGpuJob(python,argv,childEnv,signal,timeoutMs);
     const report=JSON.parse(stdout.trim().split("\n").at(-1)??"");
     const bytes=await readBoundedGpuArtifact(artifact);
     const sha256=digest(bytes);
@@ -103,3 +163,4 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
       artifactBase64:bytes.toString("base64"),visualInspectionComplete:false};
   } finally {await rm(root,{recursive:true,force:true});}
 }
+
