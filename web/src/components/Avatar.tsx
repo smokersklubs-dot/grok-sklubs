@@ -1,8 +1,10 @@
+import { useCallback } from "react";
 import type { Bot, Character as CharacterLook } from "../types";
 import { useStore } from "../store";
 import { useBotPresence, type CharacterState } from "../lib/botState";
 import type { CharacterMissionState } from "../lib/characterState";
 import { getVoiceLevel } from "../lib/voiceLevel";
+import { currentCallViseme } from "../lib/voice";
 import { Character } from "./Character";
 import { useT } from "../i18n";
 
@@ -49,12 +51,14 @@ export function BotAvatar({ bot, size, badge = false, className, interactive = f
   const blocked = work === "error";
   const text = blocked ? t("command.state.error") : t(`character.state.${state}`);
   const inCall = useStore((s) => !!bot.id && s.call?.botId === bot.id);
+  const visemeSource = useCallback(() => bot.id ? currentCallViseme(bot.id) : null, [bot.id]);
   return (
     <Character
       bot={bot}
       size={size}
       state={state}
       levelSource={state === "speaking" && inCall ? getVoiceLevel : undefined}
+      visemeSource={state === "speaking" && inCall ? visemeSource : undefined}
       badge={badge && bot.primary}
       ring={selected}
       className={blocked ? `is-blocked ${className ?? ""}` : className}

@@ -44,7 +44,7 @@ function aiCompanies(): { names: string[]; other: boolean } {
 
 const TEXT = {
   fr: {
-    title: "Politique de confidentialité de Ollobu", updated: "Dernière mise à jour : 21 décembre 2026.", scope: (site: string) => `Service Ollobu en ligne (${site}) et applis Ollobu (Android, iPhone).`,
+    title: "Politique de confidentialité d’Ollobu", updated: "Dernière mise à jour : 21 décembre 2026.", scope: (site: string) => `Service Ollobu en ligne (${site}) et applis Ollobu (Android, iPhone).`,
     brief: "En bref", briefText: "Ton compte, tes conversations, tes fichiers et tes accès sont gardés sur les serveurs de ce service. Tes mots de passe d'applis et tes clés sont chiffrés dans un coffre. Pour te répondre, tes bots envoient le texte utile à un fournisseur de modèle d'IA. Il n'y a ni publicité, ni mesure d'audience, ni traceur publicitaire, et tes données ne sont pas vendues.",
     who: "Qui est responsable de tes données", whoIs: (n: string, a: string) => `${n}${a ? `, ${a}` : ""}, qui édite ce service.`, whoMissing: "L'éditeur de ce service. Son nom n'est pas encore publié ici.", write: "Pour toute question ou demande sur tes données, écris à", noContact: "L'adresse où écrire à l'éditeur n'est pas encore publiée ici.",
     keeps: "Ce que le service garde, et pourquoi",

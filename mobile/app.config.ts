@@ -27,7 +27,7 @@ const ANDROID_PACKAGE = process.env.SKLUBOT_ANDROID_PACKAGE?.trim() || "fr.sklub
 const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env.EAS_BUILD_PROJECT_ID?.trim() || "91e11f6f-22c3-48e0-aa53-abfd1b4d13d6";
 /**
  * L177 iPhone Live Activity (a bot's running task on the Lock Screen / Dynamic Island): OFF by default. With
- * SKLUBOT_LIVE_ACTIVITY=1 (and `npx expo install @bacons/apple-targets@5.0.0`, MIT, https://github.com/EvanBacon/expo-apple-targets)
+ * SKLUBOT_LIVE_ACTIVITY=1 (and `npm ci`, MIT, https://github.com/EvanBacon/expo-apple-targets)
  * the build adds the widget target in targets/sklubot-live, `NSSupportsLiveActivities`
  * (https://developer.apple.com/documentation/bundleresources/information-property-list/nssupportsliveactivities) and the
  * Push Notifications entitlement ActivityKit push tokens need (`aps-environment`:
@@ -42,7 +42,7 @@ const GOOGLE_SERVICES_FILE = process.env.SKLUBOT_GOOGLE_SERVICES_FILE?.trim();
 if (NATIVE_FCM && !GOOGLE_SERVICES_FILE) throw new Error("SKLUBOT_NATIVE_FCM=1 requires SKLUBOT_GOOGLE_SERVICES_FILE.");
 if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
-  catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
+  catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npm ci » dans mobile/ (docs/BOUTIQUES.md)."); }
 }
 /**
  * Prices and buy buttons (Apple 3.1.1, Google Play Payments; src/lib/storeRules.ts, docs/STORES.md « Achats »): never in

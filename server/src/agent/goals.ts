@@ -16,6 +16,7 @@ import { fileRefs } from "./claims.js";
 import { missionBrief } from "../missionbrief.js";
 import { currentMission, decisionContext, decisionVersion } from "./decision-context.js";
 import { memoryKeep } from "./memorykeep.js";
+import { missionGoalEvidenceCurrent } from "./mission-goal-proof.js";
 import { TRANSIENT, type failures } from "./failures.js";
 
 /**
@@ -376,6 +377,8 @@ export function goalAction(bot: BotRecord, goalId: string, action: "pause" | "re
         const stale = review.version !== null && review.version !== decisionVersion(g, true);
         if (stale && action === "accept")
           throw new GoalError(409, "This result predates a change. Resume the goal to check the revised request before approval.");
+        if (action === "accept" && !missionGoalEvidenceCurrent(g))
+          throw new GoalError(409, "The mission result is no longer verified. Resume the goal to check its evidence before approval.");
         if (stale) {
           // Keep the criteria themselves. Only the observations and approval belong to the previous input.
           q.run("UPDATE goal_criteria SET evidence='' WHERE goal_id=?", g.id);
@@ -454,6 +457,8 @@ export const goalTools: BuiltinTool[] = [
           if (proof.formatUnverified?.length)
             return { content: "File format could not be verified within the bounded check: " + proof.formatUnverified.join(", ") + ". Completion remains unconfirmed.", isError: true };
         }
+        if (g.origin === "mission" && (c.signal.aborted || !missionGoalEvidenceCurrent(g)))
+          return { content: "The linked mission has no current verified completion. Use mission_update to mark it done with actual proof and all promised checks first. If earlier evidence is missing, verify it before retrying any action; reopen the mission if needed. Do not mark the goal complete from a report alone.", isError: true };
         if (!evidence && !criteriaOf(g.id).length) return { content: "To mark the goal complete, give the evidence: what you checked and what it showed. If you have not verified it yet, verify it first.", isError: true };
         // L89: with success criteria, evidence for each one, then « attend ton accord » instead of closing on its own.
         const missing = recordEvidence(g.id, a.criteria_evidence);

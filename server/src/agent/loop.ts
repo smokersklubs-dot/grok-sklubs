@@ -1,3 +1,7 @@
+import { cardDetail, describeArgs, redact } from "./tool-argument-display.js";
+export { describeArgs };
+import { roomScopeAllowed,legacyRoomWake } from "./room-wake-scope.js";
+import type { RoomTurnScope } from "./turn-request.js";
 import { pausedRoutineRun, approvalNotes, parkedRoutineWait, parkedRoutineResume, parkedApprovalSucceeded, retireUnverifiedParkedApproval } from "./routine-approval-state.js";
 import { judgeNative, judgeExactRemote, exactRemoteFence, exactRemoteGrantCurrent, hasExactRemote } from "./remote-authorization.js";
 import { parallelSafe } from "./parallel-safe.js";
@@ -103,6 +107,7 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 export interface PausedTurn {
+  roomContext?: RoomTurnScope;
   workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
   memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
@@ -147,6 +152,7 @@ export interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  roomContext?: RoomTurnScope;
   /** Internal single-use workflow connector approval, never supplied by a model or client. */
   workflowNativeWrite?: import("../workflow-connector-write.js").NativeWorkflowGuard;
   workshop?: WorkshopScope;
@@ -268,6 +274,15 @@ const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if(isCancelledJob(id))return;
+  const scope=trigger.roomContext??(trigger.kind==="resume"?paused.get<PausedTurn>(laneKey(botId,trigger.thread??0))?.roomContext:undefined);
+  if((scope&&!roomScopeAllowed(botId,scope))||legacyRoomWake(trigger)){
+    const bot=bots.byId(botId);
+    if (bot && (!scope || scope.ownerId === bot.userId)) {
+      rows.append(bot, { kind: "notice", tone: "warn", text: tr(users.localeOf(bot.userId), "Group work did not resume because the conversation or recipient changed. Ask again in the group.") }, trigger.thread ?? 0);
+    }
+    if(trigger.kind==="resume")paused.clear(laneKey(botId,trigger.thread??0));
+    if(id!==null){botQueue.done(id);liveJobs.delete(id);}return;
+  }
   // Fence delayed/recovered managed cycles and automatic continuations (mission-turn-fence.ts).
   if (missionRunFenced(botId, trigger)) { if (id !== null) { botQueue.done(id); liveJobs.delete(id); } return; }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
@@ -483,7 +498,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     : spec;
   const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user, bot.id) : "";
   return {
-    bot, user, depth, signal, generation: bot.generation, methodBrief, outside,
+    bot, user, depth, signal, generation: bot.generation, methodBrief, outside, roomContext:trigger?.roomContext,
     system: buildSystemPrompt(bot, user, { outside, methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
     // Sorted so the tool list is byte-identical from call to call, which keeps provider caches warm.
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
@@ -666,7 +681,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
-      turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer; turn.routineApprovalFailed = held.routineApprovalFailed;
+      turn.roomContext=held.roomContext; if(turn.roomContext&&!roomScopeAllowed(botId,turn.roomContext))return; turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer; turn.routineApprovalFailed = held.routineApprovalFailed;
       if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
@@ -678,6 +693,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (isEngineRef(bot.model)) {
         const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
         turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
+        if(turn.roomContext&&!roomScopeAllowed(botId,turn.roomContext))return;
         turn.thread = thread;
         if (goalRound) turn.goalId = goalRound.id;
         turn.origin = originOf(trigger); turn.spendKey = spendKeyOf(bot, trigger, thread); // which routine run it is: its due time (sendguard.ts), « read and prepare only »
@@ -757,6 +773,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (!thread) await compactIfNeeded(bot).catch((err) => console.error("[compaction]", err));
       const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
       turn = await newTurn(bot, user, depth, controller.signal, false, trigger);
+      if(turn.roomContext&&!roomScopeAllowed(botId,turn.roomContext))return;
       turn.thread = thread;
       if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
       turn.tainted = startsTainted(trigger);
@@ -1231,7 +1248,7 @@ function stepLimitReached(turn: Turn) {
   const auto = takeAuto(bot.id, turn.thread, { calls: autoObservations(turn), loopStopped: !!turn.loopStop }); markAtLimit(turn);
   if (auto.go) {
     rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "I reached {n} steps and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { n: config.maxSteps, left: auto.left }) });
-    return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
+    return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, roomContext:turn.roomContext, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
   }
   rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, auto.why === "progress" ? "I stopped after {n} steps: the last stretch was not moving forward, so I did not carry on by myself. Tell me how to go on, or press Continue." : "I stopped after {n} steps to avoid running away with this. Tell me to continue if it is worth it.", { n: config.maxSteps }), action: { kind: "continue", status: "pending", auto: true } });
 }
@@ -1269,13 +1286,6 @@ export function continueAfterStepLimit(bot: BotRecord, seq: number): boolean {
 function closeCalls(turn: Turn, calls: ToolUseBlock[], reason: string) {
   if (!calls.length) return;
   history.append(turn.bot.id, turn.generation, { role: "user", content: calls.map((c): ToolResultBlock => ({ type: "tool_result", toolUseId: c.id, isError: true, content: [text(reason)] })) }, turn.thread);
-}
-
-/** Long arguments are shortened in the transcript; the model's own copy is untouched. */
-function redact(input: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(input)) out[k] = typeof v === "string" ? clip(v, 400) : v;
-  return out;
 }
 
 // ── Tool execution, permissions, approvals ───────────────────────────────────
@@ -1325,13 +1335,6 @@ export function judge(turn: Turn, call: ToolUseBlock): Verdict {
   return remote!.readOnly || (bot.autonomy === "trusted" && !turn.tainted) ? { kind: "allow" } : ask;
 }
 
-const cardDetail = (call: ToolUseBlock, verdict: Extract<Verdict, { kind: "ask" }>) => clip([describeArgs(withoutQuote(call.input)), verdict.note ?? ""].filter(Boolean).join("\n\n"), 9000); // 9000: a script card (relayguard.ts) shows 40 lines
-
-export function describeArgs(input: Record<string, unknown>): string {
-  const lines = Object.entries(input).filter(([, v]) => v === null || typeof v !== "object").slice(0, 6).map(([k, v]) => `${k}: ${clip(String(v), 160).replace(/[\r\n\u2028\u2029]+/g, "\n    ")}`); // a value's own lines are set back: none can pass for another argument
-  return clip(lines.join("\n"), 1200);
-}
-
 function setStep(turn: Turn, st: PausedTurn, call: ToolUseBlock, status: "running" | "done" | "error" | "waiting" | "denied", summary?: string, grant?: Grant) {
   const seq = st.stepSeq[call.id];
   const row = seq ? rows.get(turn.bot.id, st.generation, seq) : null;
@@ -1366,6 +1369,7 @@ export async function execute(turn: Turn, raw: ToolUseBlock, executionId = "", a
   return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call, approvedHash), executionId, turn.signal, turn.spendKey);
 }
 async function dispatch(turn: Turn, call: ToolUseBlock, approvedHash=""): Promise<ToolOutput> {
+  if(turn.roomContext&&!roomScopeAllowed(turn.bot.id,turn.roomContext))return {content:"Group context changed; ask in the group again. No action performed.",isError:true};
   const builtin = turn.builtin.get(call.name);
   if (builtin) {
     const problem = validateToolInput(builtin.spec, call.input);
@@ -1456,7 +1460,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       st.approvalId = approvalId;
       st.remoteApprovalBound=!!(hasExactRemote(turn,call.name));
       st.memoryRequest = turn.memoryRequest; st.askedPeer = turn.askedPeer;
-      st.tainted = turn.tainted; st.workshop = turn.workshop;
+      st.tainted = turn.tainted; st.workshop = turn.workshop; st.roomContext=turn.roomContext;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
       st.thread = turn.thread;

@@ -704,6 +704,8 @@ const memoryTools: BuiltinTool[] = [
         return { content: "Not kept: the owner marked this message as private.", isError: true, summary: "not kept" };
       const source = last?.body.kind === "message" && (!c.tainted || isEngineRef(c.bot.model))
         ? findMemoryQuote(text, [{ seq: last.seq, text: last.body.text, at: last.createdAt }]) : null;
+      if (memoryKeep.superseded(c.bot.id, text, asked && source ? source.at : 0))
+        return { content: "Not kept: this note was replaced or archived. Ask the owner to confirm it in their own new words before remembering it again.", isError: true, summary: "not kept" };
       const removed = memoryKeep.buried(c.bot.id, text);
       if (removed && !(asked && source)) return { content: "Not kept: the user removed this from your memory before. It is kept again only if they ask you to remember it, in their own words.", isError: true, summary: "not kept" };
       const dup = duplicateOf(c.bot.id, text, similar);

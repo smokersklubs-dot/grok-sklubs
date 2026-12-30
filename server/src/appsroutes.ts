@@ -31,6 +31,10 @@ import { whatsapp } from "./whatsapp.js";
 import { imessage } from "./imessage.js";
 import { twilioLink } from "./telephony/twiliochannel.js"; import { whatsappCloud } from "./telephony/whatsappcloud.js";
 import { bots, users, type BotRecord, type UserRecord } from "./store.js";
+import { social } from "./social-service.js";
+import { socialIdentities,socialIdentityApps } from "./social-account-capability.js";
+import { socialRemoteNetworkAllowed } from "./social-local-policy.js";
+import { isPrivateBot } from "./agent/privatebots.js";
 
 type Env = { Variables: { user: UserRecord } };
 const LOG_LINES = 30;
@@ -87,6 +91,8 @@ export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog
       log: withLog(a.id) ? journalFor(user.id, [`${a.app}_${labelKey(a.label) || "main"}__`.replace(/[^a-zA-Z0-9_-]/g, "_")], names) : [],
     });
   }
+  out.push(...socialIdentityApps(socialIdentities(social.accounts.list(user.id),socialRemoteNetworkAllowed),owner,
+    agents.map(b=>({botId:b.id,name:b.name,allowed:appsOn(b)&&!b.parentId&&!b.listHidden&&!isPrivateBot(b.id),detail:null}))));
   // WhatsApp, iMessage and the telephony channels (Twilio, WhatsApp Business) are bot channels below, never invented accounts.
   // The agents' own channels: one page per kind of channel, the agents connected to it and where they answer.
   const channels: { id: string; name: string; on: (b: BotRecord) => { identity: string | null; ok: boolean } | null; service: string }[] = [

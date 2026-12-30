@@ -1,5 +1,8 @@
 name: FIN03 companion release inventory
+# Also test the isolated #391 head. This cannot qualify a merge with main.
 on:
+  push:
+    branches: ['codex/ollobu-fin-01-13-20261227']
   pull_request:
     paths:
       - 'scripts/companions/**'
@@ -20,11 +23,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
       - run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Check offline restoration and private archive receipts with synthetic fixtures
+        run: python3 -B -m unittest discover -s scripts/companions -p 'test_*.py'
       - name: Inventory actual portrait and animation files
         run: node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --report="$RUNNER_TEMP/fin03-companion-inventory.json"
       - uses: actions/upload-artifact@v4

@@ -39,21 +39,27 @@
     "typescript": "~6.0.3",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.14",
-    "@types/jest": "30.0.0"
+    "@types/jest": "30.0.0",
+    "@bacons/apple-targets": "5.0.0",
+    "sharp": "0.35.5"
   },
   "overrides": {
     "@expo/fingerprint": {
-      "minimatch": "11.0.13"
+      "minimatch": "11.0.25"
     },
     "glob": "14.0.6",
     "test-exclude": {
       ".": "7.0.2",
-      "minimatch": "11.0.13"
+      "minimatch": "11.0.25"
+    },
+    "react-native-svg@15.16.0": {
+      "css-select": "7.0.0"
     },
     "plist": "5.0.1",
     "parse5": "8.1.1",
-    "react-native-svg@15.16.0": {
-      "css-select": "7.0.0"
+    "@bacons/xcode@1.0.0-alpha.32": {
+      "@xmldom/xmldom": "0.8.15",
+      "uuid": "11.1.1"
     }
   },
   "scripts": {
@@ -61,7 +67,7 @@
     "android": "expo run:android",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "qa": "tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs && node --experimental-strip-types --test scripts/widget-summary.test.mjs scripts/team-activity.test.mjs && node --test scripts/live-companion-assets.test.cjs",
+    "qa": "tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs scripts/session-loads.test.mjs scripts/native-work.test.mjs && node --experimental-strip-types --test scripts/widget-summary.test.mjs scripts/team-activity.test.mjs && node --test scripts/live-companion-assets.test.cjs scripts/ios-build-dependencies.test.mjs",
     "store:check": "node scripts/store-check.mjs",
     "store:shots": "node scripts/store-shots.mjs",
     "store:rules": "node scripts/store-rules-watch.mjs",
@@ -74,12 +80,12 @@
     "testMatch": [
       "**/__tests__/**/*.test.ts"
     ],
+    "modulePaths": [
+      "<rootDir>/node_modules"
+    ],
     "modulePathIgnorePatterns": [
       "<rootDir>/android",
       "<rootDir>/modules"
-    ],
-    "modulePaths": [
-      "<rootDir>/node_modules"
     ]
   }
 }

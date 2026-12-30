@@ -13,6 +13,8 @@ export interface KeyStore { getItem(k: string): string | null; setItem(k: string
 export interface Op {
   id: string; at: number; method: "POST" | "PUT" | "DELETE"; path: string; body?: unknown;
   scope: Scope; collection?: string; recordId?: string;
+  // A generation unknown to the offline client is represented only inside the outbox.
+  provisionalRevision?: number;
 }
 export interface FlushResult { sent: Op[]; conflicts: Op[]; refused: Op[]; offline: boolean }
 
@@ -21,6 +23,40 @@ export const CACHE_MAX_BYTES = 512 * 1024;
 export const OUTBOX_MAX_OPS = 200;
 export const OUTBOX_MAX_BYTES = 1024 * 1024;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const PROVISIONAL_REVISION_MIN = 2 ** 52;
+const PROVISIONAL_SPAN = 1024; // larger than the maximum number of queued follow-up edits
+const isProvisional = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= PROVISIONAL_REVISION_MIN;
+
+function requestRevision(op: Op): number | undefined {
+  if (op.method === "PUT") return (op.body as { revision?: number } | undefined)?.revision;
+  if (op.method === "DELETE") {
+    const v = new URLSearchParams(op.path.split("?")[1]).get("revision");
+    return v === null ? undefined : Number(v);
+  }
+  return undefined;
+}
+
+function withRequestRevision(op: Op, revision: number): Op {
+  if (op.method === "PUT") return { ...op, body: { ...(op.body as object), revision } };
+  const [base, query] = op.path.split("?");
+  const p = new URLSearchParams(query);
+  p.set("revision", String(revision));
+  return { ...op, path: base + "?" + p.toString() };
+}
+
+/** A local synthetic revision is accepted only for an exact pending create and its uninterrupted edit chain. */
+export function hasProvisionalTarget(store: KeyStore, account: string, token: string, op: Op): boolean {
+  const requested = requestRevision(op);
+  if (!isProvisional(requested)) return false;
+  let revision: number | undefined;
+  for (const prior of pending(store, account, token)) {
+    if (!sameTarget(op, prior)) continue;
+    if (prior.method === "POST") revision = prior.provisionalRevision;
+    else if (revision !== undefined && requestRevision(prior) === revision) revision = prior.method === "DELETE" ? undefined : revision + 1;
+    else revision = undefined;
+  }
+  return revision === requested;
+}
 
 /** The version a request was made for does not matter to its copy: an update of the code keeps the data. */
 export function stripVersion(path: string): string {
@@ -54,7 +90,16 @@ export function pending(store: KeyStore, account: string, token: string): Op[] {
 
 /** Adds an approved write to the outbox. False when the outbox is full (the person is told; nothing is lost silently). */
 export function enqueue(store: KeyStore, account: string, token: string, op: Op): boolean {
-  const list = [...pending(store, account, token), op];
+  const before = pending(store, account, token);
+  if (op.collection && op.method === "POST" && !op.provisionalRevision) {
+    // The slot cannot collide with another pending create in this outbox. The server never uses this range.
+    const occupied = new Set(before.map(o => o.provisionalRevision));
+    let next = PROVISIONAL_REVISION_MIN + Math.floor(Math.random() * 2 ** 32) * PROVISIONAL_SPAN;
+    while (occupied.has(next)) next += PROVISIONAL_SPAN;
+    op.provisionalRevision = next;
+  }
+  if (op.collection && isProvisional(requestRevision(op)) && !hasProvisionalTarget(store, account, token, op)) return false;
+  const list = [...before, op];
   if (list.length > OUTBOX_MAX_OPS || JSON.stringify(list).length > OUTBOX_MAX_BYTES) return false;
   return write(store, outboxKey(account, token), list);
 }
@@ -99,7 +144,7 @@ export function recall(store: KeyStore, account: string, path: string): unknown 
 function applied(rec: Rec | undefined, o: Op): Rec | undefined {
   const b = o.body as { value?: unknown; revision?: number } | undefined;
   if (o.method === "DELETE") return undefined;
-  if (o.method === "POST") return rec ?? { id: o.recordId!, revision: 1, value: b?.value, createdAt: o.at, updatedAt: o.at };
+  if (o.method === "POST") return rec ?? { id: o.recordId!, revision: o.provisionalRevision ?? 1, value: b?.value, createdAt: o.at, updatedAt: o.at };
   return { ...(rec ?? { id: o.recordId!, createdAt: o.at }), revision: (b?.revision ?? 0) + 1, value: b?.value, updatedAt: o.at };
 }
 
@@ -108,7 +153,7 @@ export function queuedAnswer(op: Op): unknown {
   const b = op.body as { value?: unknown; revision?: number } | undefined;
   if (op.method === "DELETE") return { ok: true, queued: true };
   if (!op.collection) return { revision: (b?.revision ?? 0) + 1, value: b?.value, queued: true };
-  return { id: op.recordId, revision: op.method === "POST" ? 1 : (b?.revision ?? 0) + 1, value: b?.value, queued: true };
+  return { id: op.recordId, revision: op.method === "POST" ? op.provisionalRevision ?? 1 : (b?.revision ?? 0) + 1, value: b?.value, queued: true };
 }
 
 /** An id for a record created offline, so the app can refer to it before the server has seen it. */
@@ -145,7 +190,10 @@ async function sendPending(store: KeyStore, account: string, token: string, send
     const [op] = pending(store, account, token);
     if (!op) break;
     let failed: Op[] | undefined;
-    try { await send(op); out.sent.push(op); }
+    let receipt: unknown;
+    // A provisional edit that survived a damaged/legacy outbox cannot ever be sent to the server.
+    if (op.collection && isProvisional(requestRevision(op))) { failed = out.conflicts; failed.push(op); }
+    else try { receipt = await send(op); out.sent.push(op); }
     catch (e) {
       const status = (e as { status?: number })?.status;
       // Preserve FIFO on connection loss, throttling or a temporary server failure.
@@ -160,11 +208,28 @@ async function sendPending(store: KeyStore, account: string, token: string, send
     if (current[0]?.id !== op.id) break; // signed out, or the queue changed while waiting
     // A later optimistic revision might accidentally match someone else's new server revision.
     // Remove the rejected chain in one storage update, even if a different entry later goes offline.
-    const rest = current.slice(1).filter((next) => {
-      if (!failed || !sameTarget(op, next)) return true;
-      failed.push(next);
-      return false;
-    });
+    // Only a confirmed create of this exact id may translate the following synthetic revisions.
+    // Never rebase a normal/stale revision or a legacy create whose generation is ambiguous.
+    const created = receipt as { id?: unknown; revision?: unknown } | undefined;
+    const validReceipt = op.collection && op.method === "POST" && typeof op.recordId === "string" && created?.id === op.recordId &&
+      typeof created.revision === "number" && Number.isSafeInteger(created.revision) && created.revision >= 1 && created.revision < PROVISIONAL_REVISION_MIN;
+    let provisional = !failed && validReceipt ? op.provisionalRevision : undefined;
+    let actual = validReceipt ? created!.revision as number : undefined;
+    const rest: Op[] = [];
+    for (const next of current.slice(1)) {
+      if (!sameTarget(op, next)) { rest.push(next); continue; }
+      if (failed) { failed.push(next); continue; }
+      if (provisional !== undefined && actual !== undefined && next.method !== "POST" && requestRevision(next) === provisional) {
+        rest.push(withRequestRevision(next, actual));
+        if (next.method === "DELETE") { provisional = undefined; actual = undefined; }
+        else { provisional++; actual++; }
+        continue;
+      }
+      // A new create starts another generation. A different stale revision is left unchanged;
+      // it must conflict at its original revision, not be silently promoted to the acknowledged one.
+      provisional = undefined; actual = undefined;
+      rest.push(next);
+    }
     try {
       if (rest.length) {
         if (!write(store, key, rest)) break; // never spin on a failed acknowledgement

@@ -1,6 +1,8 @@
 /** French texts of the shared desk (partnerdesk.ts, agent/tools-partner.ts), merged into i18n.ts FR. */
 export const PARTNER_FR: Record<string, string> = {
   "Sharing with a teammate": "Partage avec un coéquipier",
+  "Allow {bot} to mark direct messages as read for their senders?": "Autoriser {bot} à marquer les messages directs comme lus auprès de leurs expéditeurs ?",
+  "send read receipts": "envoyer des accusés de lecture",
   "Reading the shared desk": "Lit le bureau partagé",
   "Reading the sharing rules": "Lit les règles de partage",
   "Allow {bot} to share \"{subject}\" with {who}?": "Autoriser {bot} à partager « {subject} » avec {who} ?",
@@ -19,6 +21,6 @@ export const PARTNER_FR: Record<string, string> = {
   "That is a lot of items for one day: wait a little.": "Cela fait beaucoup d'éléments pour une journée : attends un peu.",
   "This workspace already has as many sharing rules as it can keep.": "Cet espace a déjà autant de règles de partage qu'il peut en garder.",
   "Checking a quote": "Vérifie un devis",
-  "Making a client quote": "Prépare un devis client",
   "Converting a time": "Convertit une heure",
+  "Making a client quote": "Prépare un devis client",
 };

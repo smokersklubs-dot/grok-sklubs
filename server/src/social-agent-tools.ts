@@ -57,7 +57,7 @@ export const socialAgentTools: BuiltinTool[] = [
       if(!entry||entry.status!=="connected")return {isError:true,content:"Social account unavailable."};
       const {id,network,handle,displayName,status,remoteVerified}=entry;
       const value={id,network,handle,displayName,status,remoteVerified};
-      return {content:JSON.stringify(value),structured:structuredResult("native-text",{text:JSON.stringify(value),summary:""})};
+      return {content:JSON.stringify(value),structured:structuredResult("social-local",value)};
     },
   },
   {

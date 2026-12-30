@@ -11,7 +11,7 @@
 - Node 22 : node --test mobile/scripts/live-companion-assets.test.cjs
 - Mobile : cd mobile && npm ci && npm run typecheck && npm test -- --runInBand
 - Serveur : tests existants server/test/liveactivity.test.ts, dont transport APNs simulé, et typecheck.
-- macOS/Xcode : installer le plugin déjà documenté par L177 @bacons/apple-targets@5.0.0, SKLUBOT_LIVE_ACTIVITY=1 npx expo prebuild -p ios --clean, compiler l'app et l'extension. Contrôler le bundle, la transparence et les tailles, les portraits des 177 identifiants, les états d'attente et le redémarrage. Vérifier APNs en sandbox et sur iPhone physique avant activation. La CI historique avec le flag désactivé ne vaut pas preuve de cette compilation.
+- macOS/Xcode : installer les versions verrouillées avec `npm ci` dans `mobile/`, SKLUBOT_LIVE_ACTIVITY=1 npx expo prebuild -p ios --clean, compiler l'app et l'extension. Contrôler le bundle, la transparence et les tailles, les portraits des 177 identifiants, les états d'attente et le redémarrage. Vérifier APNs en sandbox et sur iPhone physique avant activation. La CI historique avec le flag désactivé ne vaut pas preuve de cette compilation.
 - L'ensemble de ces validations doit être rapporté avec des preuves. Cette note n'est pas une certification.
 
 ## Lots suivants

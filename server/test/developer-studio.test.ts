@@ -182,3 +182,55 @@ test("the ZIP made without blocking is the same, byte for byte, as writeZip's", 
   assert.ok((await writeZipAsync(files)).equals(writeZip(files)));
   assert.ok((await writeZipAsync([])).equals(writeZip([])));
 });
+
+test("terminal native routes are mounted after auth and are private even when disabled", async () => {
+  const base = "/bots/" + bot + "/terminals";
+  assert.equal((await api.request(base)).status,401);
+  const own = await call("GET",base);
+  assert.equal(own.status,200);
+  assert.match(own.headers.get("cache-control") ?? "",/no-store/);
+  assert.deepEqual(await own.json(),{enabled:false,online:false,sessions:[],off:"setting"});
+  assert.equal((await call("GET",base,other)).status,404);
+  assert.equal((await call("POST",base,other)).status,404);
+  assert.equal((await call("GET",base+"/pty-"+"a".repeat(32),other)).status,404);
+  assert.equal((await call("DELETE",base+"/pty-"+"a".repeat(32),other)).status,404);
+  assert.equal((await call("POST",base+"/pty-"+"a".repeat(32)+"/input",other)).status,404);
+  const profiles = "/bots/"+bot+"/terminal-ssh-profiles";
+  assert.deepEqual(await (await call("GET",profiles)).json(),{profiles:[]});
+  assert.equal((await call("GET",profiles,other)).status,404);
+  assert.equal((await call("POST",base)).status,404);
+  assert.equal((await call("POST",base+"/ssh",other)).status,404);
+  assert.equal((await call("POST",base+"/launch",other)).status,404);
+  assert.equal((await call("GET",`/bots/${bot}/jobs/j0123456789/output`,other)).status,404);
+  assert.equal((await call("GET",`/bots/${bot}/jobs/j0123456789/output`)).status,404);
+});
+
+test("export policy applies to explicitly chosen roots and all descendants", async () => {
+  const exportPath = (name: string) => "/bots/" + bot + "/developer/export?path=" + encodeURIComponent(name);
+  for (const dir of [".git", ".ssh", ".env.d", "node_modules", "NODE_MODULES", ".editorconfig"]) {
+    mkdirSync(lib("policy-check/" + dir), { recursive: true });
+    writeFileSync(lib("policy-check/" + dir + "/fixture.txt"), "not a real credential");
+  }
+  writeFileSync(lib("policy-check/.gitignore"), "node_modules\n");
+  writeFileSync(lib("policy-check/hello.js"), "console.log('demo');");
+  for (const dir of [".git", ".ssh", ".env.d", "node_modules", "NODE_MODULES", ".editorconfig", "../policy-check/.git"]) {
+    const response = await call("GET", exportPath("policy-check/" + dir));
+    assert.equal(response.status, 400, dir + " cannot be exported by directly choosing it");
+    assert.equal(((await response.json()) as any).code, "path");
+  }
+  const ordinary = await call("GET", exportPath("policy-check"));
+  assert.equal(ordinary.status, 200);
+  assert.deepEqual([...unzip(Buffer.from(await ordinary.arrayBuffer())).keys()].sort(), [".gitignore", "hello.js"]);
+  assert.equal((await call("GET", exportPath("policy-check/.git"), other)).status, 404);
+});
+
+test("export rejects an archive whose Unix filename would become a traversal entry", { skip: process.platform === "win32" }, async () => {
+  mkdirSync(lib("unsafe-name"), { recursive: true });
+  const malicious = lib("unsafe-name/safe\\..\\..\\escape.txt");
+  writeFileSync(malicious, "fictitious file");
+  try {
+    const response = await call("GET", "/bots/" + bot + "/developer/export?path=unsafe-name");
+    assert.equal(response.status, 400);
+    assert.equal(((await response.json()) as any).code, "path");
+  } finally { rmSync(malicious); }
+});

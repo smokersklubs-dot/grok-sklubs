@@ -66,12 +66,7 @@ async function until(probe, label, timeout = 20_000) {
 test('Windows packaged Relay | local one-time grant, target input, Stop and lock', { timeout: 220_000 }, async t => {
   // A misconfigured step must fail before spawning or importing desktop components.
   assert.equal(process.env.SKLUBOT_WINDOWS_RELAY_TEST, '1');
-  assert.equal(process.platform, 'win32');
-  assert.equal(process.env.GITHUB_ACTIONS, 'true');
-  assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
-  assert.equal(process.env.GITHUB_EVENT_NAME, 'pull_request');
-  const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  assert.equal(event.pull_request.head.repo.full_name, process.env.GITHUB_REPOSITORY);
+  await require('./packaged-event').assertPackagedEvent();
   const { FakeServer } = require('./fake-server');
   const server = new FakeServer();
   const marker = 'Atlas' + randomBytes(5).toString('hex');

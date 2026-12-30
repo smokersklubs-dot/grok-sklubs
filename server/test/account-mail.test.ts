@@ -161,7 +161,7 @@ test("SMTP settings: owner only, the password is sealed and never returned, the 
   assert.ok(mail, "test e-mail received");
   assert.equal(mail.user, "mailer@example.test");
   assert.equal(mail.from, "mailer@example.test");
-  assert.match(mail.subject, /e-mail de test/);
+  assert.match(mail.subject, /^Ollobu : e-mail de test$/);
   assert.deepEqual((await call("GET", "/auth/password/status")).json, { mail: true });
 });
 
@@ -191,7 +191,7 @@ test("forgot password: the same answer whether the account exists or not; only a
   await settle();
   assert.equal(inbox.slice(before).filter((m) => m.to.includes("nobody@example.test")).length, 0);
   // The account's language (Alice: English), and the link.
-  assert.match(mail.subject, /choose a new password/);
+  assert.match(mail.subject, /^Ollobu: choose a new password$/);
   const token = linkIn(mail.text, "reset");
   assert.ok(token.length >= 40, mail.text);
   assert.ok(/valid 30 minutes/.test(mail.text));

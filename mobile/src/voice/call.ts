@@ -12,6 +12,8 @@ import { useStore } from "../state/store";
 import { DeviceCall } from "./deviceCall";
 import { voiceCallAvailable } from "./availability";
 import { voiceNative } from "./native";
+import { cancelActiveDictation, dictationActive } from "./dictation";
+import { playbackMotion } from "./playbackMotion";
 import { ServerCall, type CallPatch, type CallStatus, type WsLike } from "./serverCall";
 import { recognitionLang, type CallLine } from "./text";
 
@@ -24,6 +26,8 @@ export interface CallState {
   muted: boolean;
   speaker: boolean;
   speaking: boolean;
+  /** Null = legacy native/device TTS without a playback meter. */
+  outputAudible?: boolean | null;
   listening: boolean;
   hearing: boolean;
   lines: CallLine[];
@@ -39,6 +43,7 @@ export const useCall = create<{ call: CallState | null }>(() => ({ call: null })
 
 export const callsAvailable = voiceCallAvailable(Platform.OS, voiceNative);
 
+export { currentNativeViseme } from "./playbackMotion";
 let session: ServerCall | DeviceCall | null = null;
 let subs: { remove(): void }[] = [];
 let callAttempt = 0;
@@ -56,6 +61,7 @@ function fail(message: string, blocked = false) {
 }
 
 function stopSession() {
+  playbackMotion.clear();
   const s = session;
   session = null;
   for (const sub of subs) sub.remove();
@@ -64,10 +70,11 @@ function stopSession() {
 }
 
 /** RECORD_AUDIO at the first call (https://reactnative.dev/docs/permissionsandroid). */
-async function micPermission(): Promise<"granted" | "denied" | "blocked"> {
+async function micPermission(beforeAndroidPrompt: () => boolean): Promise<"granted" | "denied" | "blocked"> {
   if (Platform.OS === "ios") return voiceNative?.requestMicrophonePermission?.() ?? "denied";
   const perm = PermissionsAndroid.PERMISSIONS.RECORD_AUDIO;
   if (await PermissionsAndroid.check(perm)) return "granted";
+  if (!beforeAndroidPrompt()) return "denied";
   const r = await PermissionsAndroid.request(perm);
   return r === PermissionsAndroid.RESULTS.GRANTED ? "granted" : r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ? "blocked" : "denied";
 }
@@ -86,7 +93,8 @@ export async function startCall(botId: string): Promise<void> {
   const store = useStore.getState();
   const bot = store.bots[botId];
   // A stale control from an unmounted conversation must not request or replace a microphone.
-  if (!bot || store.openBotId !== botId || AppState.currentState === "background") return;
+  if (!bot || store.openBotId !== botId || AppState.currentState !== "active") return;
+  cancelActiveDictation();
   endCall();
   const attempt = callAttempt;
   const { client, origin } = store;
@@ -116,8 +124,26 @@ export async function startCall(botId: string): Promise<void> {
   }));
   const native = voiceNative;
   if (!native || !callsAvailable) { fail(t("call.unavailable")); return; }
-  const mic = await micPermission().catch(() => "denied" as const);
+  // The native background observer/service only exists after begin(). Cover the
+  // permission prompt and voice lookup too, even if the app comes back before they resolve.
+  let starting = true;
+  let androidPrompt = false;
+  let foregroundOnly = Platform.OS === "ios";
+  subs.push(AppState.addEventListener("change", (state) => {
+    // ReactActivityDelegate may pause for Android's permission dialog and
+    // returns its result on resume. iOS goes inactive, not into the background.
+    if (androidPrompt) return;
+    const left = state === "background" || (Platform.OS === "android" && foregroundOnly && state !== "active");
+    if (left && (starting || foregroundOnly) && active()) endCall();
+  }));
+  const mic = await micPermission(() => {
+    // The user can hang up while PermissionsAndroid.check is still pending.
+    androidPrompt = active() && AppState.currentState === "active";
+    return androidPrompt;
+  }).catch(() => "denied" as const);
+  androidPrompt = false;
   if (!active()) return;
+  if (Platform.OS === "android" && AppState.currentState !== "active") { endCall(); return; }
   if (mic !== "granted") { fail(t(mic === "blocked" ? "call.micBlocked" : "call.micDenied"), mic === "blocked"); return; }
   void store.loadRows(botId);
   let mode: "server" | "browser";
@@ -125,7 +151,7 @@ export async function startCall(botId: string): Promise<void> {
   catch { if (active()) fail(t("call.serverUnavailable")); return; }
   if (!active()) return;
   if (mode !== "server" && !(Platform.OS === "android" && mode === "browser")) { fail(t("call.serverUnavailable")); return; }
-  let foregroundOnly = false;
+  if (AppState.currentState !== "active") { endCall(); return; }
   subs.push(native.addListener("onHangUp", () => { if (active()) endCall(); }));
   subs.push(native.addListener("onFocus", ({ state }) => {
     // A phone call (or another app) took the audio: the microphone is muted until the user unmutes.
@@ -137,9 +163,6 @@ export async function startCall(botId: string): Promise<void> {
     if (where === "service" && Platform.OS === "android") {
       // Without the microphone service/notification Android permits this call only in the foreground.
       if (AppState.currentState !== "active") { endCall(); return; }
-      if (!foregroundOnly) subs.push(AppState.addEventListener("change", (state) => {
-        if (state !== "active" && active()) endCall();
-      }));
       foregroundOnly = true;
     }
     if (where === "capture" || (Platform.OS === "ios" && where === "playback")) fail(t("call.ended"));
@@ -148,6 +171,7 @@ export async function startCall(botId: string): Promise<void> {
     native.begin(true, t("call.title", { name: bot.name }), t("call.connecting"), t("call.hangUp"));
   } catch (e) { if (active()) fail(errText(e)); return; }
   if (!active()) return;
+  starting = false;
   if (mode === "server") startServer(scope);
   else startDevice(scope);
 }
@@ -158,8 +182,11 @@ function startServer(scope: CallScope) {
   const { client, origin, bots } = useStore.getState();
   if (!client || !origin) { fail(t("api.unreachable")); return; }
   patch({ pipeline: "server" });
+  const outputLevel = native.playbackLevelAvailable === true ? playbackMotion.begin(botId) : undefined;
   const s = new ServerCall({
     active,
+    outputLevel,
+    outputViseme: native.playbackLevelAvailable === true ? playbackMotion.visemes.begin(botId) : undefined,
     // React Native's WebSocket: (url, protocols, { headers }) — the session cookie goes in the headers.
     connect: () => new (WebSocket as unknown as new (u: string, p: undefined, o: { headers: Record<string, string> }) => WsLike)(wsUrl(origin, botId), undefined, { headers: client.authHeaders() }),
     audio: {
@@ -170,6 +197,11 @@ function startServer(scope: CallScope) {
       setVolume: (v) => native.setVolume(v),
       onPcm: (fn) => { const sub = native.addListener("onPcm", (e) => fn(e.data, e.level)); return () => sub.remove(); },
       onPlayed: (fn) => { const sub = native.addListener("onPlayed", (e) => fn(e.id)); return () => sub.remove(); },
+      onPlaybackFailed: native.playbackFailureAvailable === true
+        ? (fn) => { const sub = native.addListener("onPlaybackFailed", (e) => fn(e.id)); return () => sub.remove(); } : undefined,
+      onPlaybackLevel: native.playbackLevelAvailable === true
+        ? (fn) => { const sub = native.addListener("onPlaybackLevel", (e) => fn(e.id, e.level, e.positionMs)); return () => sub.remove(); }
+        : undefined,
     },
     lang: recognitionLang(bots[botId]?.voice, getLocale()),
     patch: (p) => { fromSession(p); if (p.status === "live" && !get()?.startedAt) patch({ startedAt: Date.now() }); },
@@ -179,9 +211,10 @@ function startServer(scope: CallScope) {
     failed: (reason) => {
       if (!active() || session !== s) return;
       session = null;
+      playbackMotion.clear();
       if (reason === "unavailable" && Platform.OS === "android" && voiceNative?.recognitionAvailable()) { startDevice(scope); return; }
       if (reason === "session") { fail(t("api.unreachable")); return; }
-      fail(t(reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
+      fail(t(reason === "playback" ? "call.playbackFailed" : reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
     },
   });
   session = s;
@@ -195,7 +228,7 @@ function startDevice({ botId, active, authorized }: CallScope) {
   const { client, bots } = useStore.getState();
   if (Platform.OS !== "android" || !client || !native.recognitionAvailable()) { fail(t("call.noSpeech")); return; }
   const bot = bots[botId];
-  patch({ pipeline: "device", status: "connecting" });
+  patch({ pipeline: "device", status: "connecting", outputAudible: null });
   const enc = encodeURIComponent(botId);
   let revoked = false;
   const d = new DeviceCall({
@@ -264,7 +297,7 @@ export function bargeIn() {
 export function endCall() {
   callAttempt++; // Invalidate a pending permission/status request, including a new call to the same bot.
   stopSession();
-  try { voiceNative?.end(); } catch { /* not started */ }
+  if (!dictationActive()) { try { voiceNative?.end(); } catch { /* not started */ } }
   if (get()) useCall.setState({ call: null });
 }
 

@@ -51,6 +51,10 @@ export const reportLanguageFor = (kind: string, bot: Pick<BotRecord, "id" | "gen
 const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien à signaler|rien a signaler|inchangée?s?(?!\p{L})|rien d'autres? à faire|no changes?(?!\p{L})|nothing new|nothing to report|nothing (?:else )?to do|unchanged|no news|keine (?:änderung|veränderung|neuigkeiten)|nichts neues|unverändert|sin cambios|ningún cambio|nada nuevo|nada que (?:informar|reportar)|nessun cambiamento|nessuna modifica|niente di nuovo|nulla di nuovo|invariat[oaie]|nulla da segnalare|sem (?:alterações|mudanças|novidades)|nenhuma (?:alteração|mudança)|nada de novo|nada a relatar|没有变化|无变化|暂无变化|没有新|无新)/u;
 /** Words that mean the report carries something after all: an exception, a problem, a question. */
 const SOMETHING = /(\?|？|(?<!\p{L})(?:sauf|cependant|toutefois|attention|urgent|erreur|échec|bloqué|except|however|warning|error|failed|blocked|außer|jedoch|fehler|excepto|sin embargo|tranne|tuttavia|errore|exceto|porém|erro)(?!\p{L})|除了|错误|失败)/iu;
+/** An explicit request or deadline is work for the owner, even when the watched source is unchanged. Check before
+ * dropping an unconfirmed trailer; these common markers are conservative (a redundant notification is safer than
+ * silently losing an approval). */
+const OWNER_ACTION = /(?<!\p{L})(?:merci de|veuillez|il faut|tu dois|vous devez|à valider|à confirmer|à signer|à régler|à envoyer|à faire avant|please|action required|approval required|confirmation required|must|need to|deadline|bitte|müssen|por favor|debes?|hay que|scadenza|per favore|precisa|necessário|prazo)(?!\p{L})|(?:^|[.!;:。；]\s*)(?:valider|validez|confirmer|confirmez|approuver|approuvez|signer|signez|approve|confirm|sign|bestätigen|freigeben|confirmar|aprobar|confermare|approvare|aprovar)(?!\p{L})|请(?:确认|批准|回复|签署|支付|检查)|(?:需要|必须)(?:确认|批准|回复|签署|支付)|截止(?:日期|时间)|待(?:确认|批准)|(?:avant|before|by|bis|antes de|entro|até)\s+\d{1,2}(?::\d{2}|\s*h\b)/iu;
 const QUIET_REPORT_MAX = 700;
 /** The check itself could not be made (tool absent, state not verifiable now) — the run's own limit, every run alike. */
 const UNVERIFIABLE = /(je ne peux pas (?:vérifier|confirmer|exécuter)|impossible de (?:vérifier|confirmer)|n['’]a pas pu être vérifi\w*|état réel (?:actuel )?(?:inconnu|non vérifi\w*)|introuvable|n['’]existe pas dans (?:mes|nos) outils|ne soit pas (?:une commande|disponible)|pas une commande disponible|outils?[^.]{0,60}(?:absents?|indisponibles?|inexistants?)|there is no tool called|no tool called|tool (?:not available|unavailable|missing|absent)|cannot (?:verify|check|confirm)|can(?:not|'t) (?:verify|check)|unable to (?:verify|check|confirm)|not confirmed|non confirmé|无法确认|工具不可用|工具不存在|herramienta no disponible|strumento non disponibile|werkzeug nicht verfügbar)/iu;
@@ -67,6 +71,19 @@ export function saysNothingNew(text: string): boolean {
   const cleaned = stripLeakedReasoning(text);
   let t = cleaned.trim().toLowerCase().replace(/[.!…\s]+$/u, "").replace(/\s+/g, " ");
   if (!t) return text.trim().length > 0;
+  // Negative-only approval summaries are not requests. Avoid suppressing real work in all other cases.
+  const actionText = t.replace(/(?<!\p{L})(?:rien à (?:valider|confirmer|signer|régler|envoyer)|nothing to (?:approve|confirm|sign))(?!\p{L})/gu, "");
+  // Ignore only a single transition from a failed check to an explicitly unchanged historical reading.
+  // Earlier "no change" text cannot silence an exception, and a second contrast still alerts the owner.
+  const transition = /(?<!\p{L})(?:cependant|toutefois|however)\s*,?\s+(?=(?:en consultant|after consulting|selon|le dernier|la dernière|the last|according to)\b)/u.exec(t);
+  let alertText = t;
+  if (transition && UNVERIFIABLE.test(t.slice(0, transition.index))) {
+    const reading = t.slice(transition.index + transition[0].length);
+    if (RECORDED_STATE.test(reading) && (NO_CHANGE.test(reading) || /\breste identique\b/u.test(reading))) {
+      alertText = t.slice(0, transition.index) + " " + reading;
+    }
+  }
+  if (OWNER_ACTION.test(actionText) || SOMETHING.test(alertText) || NEW_EVENT.test(t)) return false;
   t = t.replace(NOT_CONFIRMED_LINE, " ").replace(/\s+/g, " ").trim();
   if (!t) return true;
   if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;

@@ -69,14 +69,19 @@ class AppSettings {
   putApp(a) {
     const rest = this.s.apps.filter((x) => x.token !== a.token);
     if (rest.length >= MAX_APPS) return false;
+    const previous = this.s.apps;
     this.s.apps = cleanApps([...rest, a]);
-    this.save();
+    try { this.save(); } catch (e) { this.s.apps = previous; throw e; }
     return true;
   }
   /** @param {string} token @returns {import('./installed-apps').InstalledApp | null} the removed entry */
   removeApp(token) {
     const gone = this.s.apps.find((x) => x.token === token) || null;
-    if (gone) { this.s.apps = this.s.apps.filter((x) => x.token !== token); this.save(); }
+    if (gone) {
+      const previous = this.s.apps;
+      this.s.apps = previous.filter((x) => x.token !== token);
+      try { this.save(); } catch (e) { this.s.apps = previous; throw e; }
+    }
     return gone;
   }
 }

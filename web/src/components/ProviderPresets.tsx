@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { matchesMarket } from "../lib/marketSearch";
+import "./Market.css";
 import { useT } from "../i18n";
 import type { ApiProviderModel } from "../types";
 import { Icon } from "./Icon";
@@ -24,11 +27,26 @@ const host = (u: string) => { try { return new URL(u).host; } catch { return u; 
 export function PresetTiles({ presets, taken, onPick }: { presets: Presets; taken: Set<string>; onPick: (p: PresetInfo) => void }) {
   const t = useT();
   // Free tiers first (modelpresets.ts `free`), the rest in the server's order.
-  const list = Object.values(presets).filter(TILE).sort((a, b) => Number(!!b.free) - Number(!!a.free));
-  if (!list.length) return null;
+  const [search, setSearch]=useState("");
+  const [filter, setFilter]=useState("all");
+  const tiles = Object.values(presets).filter(TILE);
+  const list = tiles.filter(p=>matchesMarket(search,p.preset,p.name,host(p.baseUrl),...p.models.map(m=>m.id),...(p.modelIds??[]))
+    && (filter==="all" || (filter==="free" && p.free) || (filter==="local" && p.local) || (filter==="added" && taken.has(p.preset)))).sort((a, b) => Number(!!b.free) - Number(!!a.free));
+  if (!tiles.length) return null;
   return (
     <>
       <p className="field-label preset-heading">{t("presets.heading")}</p>
+      <div className="market-bar">
+        <input type="search" className="input" aria-label={t("presets.heading")} placeholder={t("catalog.search")} value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select className="input" aria-label={t("providers.heading")} value={filter} onChange={e=>setFilter(e.target.value)}>
+          <option value="all">{t("presets.heading")}</option>
+          <option value="free">{t("presets.free")}</option>
+          <option value="local">{t("presets.local")}</option>
+          <option value="added">{t("presets.added")}</option>
+        </select>
+        <output>{list.length} / {tiles.length}</output>
+      </div>
+      {!list.length && <p role="status">{t("catalog.none",{q:search.trim()})}</p>}
       <ul className="preset-grid" aria-label={t("presets.heading")}>
         {list.map((p) => (
           <li key={p.preset} className="preset-tile">

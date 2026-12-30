@@ -16,7 +16,7 @@ import { desk, inbox, send, shareRules } from "./partnerdesk.js";
 export function registerPartnerRoutes<E extends { Variables: { user: UserRecord } }>(api: Hono<E>) {
   api.get("/workspaces/:wid/share-rules", (c) => c.json(shareRules.list(c.get("user").id, c.req.param("wid"))));
   api.put("/workspaces/:wid/share-rules", async (c) => { const b = await body(c); return c.json({ rule: shareRules.set(c.get("user").id, c.req.param("wid"), b.subject, b.rule) }); });
-  api.delete("/workspaces/:wid/share-rules/:subject", (c) => { shareRules.clear(c.get("user").id, c.req.param("wid"), decodeURIComponent(c.req.param("subject"))); return c.json({ ok: true }); });
+  api.delete("/workspaces/:wid/share-rules/:subject", (c) => { shareRules.clear(c.get("user").id, c.req.param("wid"), c.req.param("subject")); return c.json({ ok: true }); });
   api.get("/workspaces/:wid/desk", (c) => c.json({ items: desk(c.get("user").id, c.req.param("wid")) }));
   api.post("/workspaces/:wid/desk", async (c) => {
     const b = await body(c);

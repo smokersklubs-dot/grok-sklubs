@@ -12,6 +12,7 @@ import { createAudioLevelSource } from "./audioLevel";
 import { createReplyGate, type ReplyGate } from "./replyGate";
 import { createOrderedAudioQueue, type OrderedAudioQueue } from "./orderedAudio";
 import { voiceMark } from "./voiceDiagnostics";
+import { parseVisemeTrack, visemeAt, type Viseme, type VisemeTrack } from "../../../server/src/clientshared/companionVisemes";
 import { micConstraints, setPreferredMic, watchMic } from "./micchoice"; // L154 choice of microphone, reconnection
 
 /** The call's own notices (server voice/callwatch.ts, voice/session.ts): a translated key, never raw server text. */
@@ -27,12 +28,14 @@ interface Conn {
   gain: GainNode;
   outputMeter: AnalyserNode;
   outputLevel: () => number;
-  sources: Map<number, AudioBufferSourceNode>;
+  sources: Map<number, { src: AudioBufferSourceNode; at: number; text: string; ticket: number }>;
+  captionTimer?: ReturnType<typeof setTimeout>;
+  visemes: Map<number, { at: number; track: VisemeTrack }>;
   /** Stale replies (sent before an interruption was confirmed, or cut while decoding) are never played. */
   gate: ReplyGate;
-  audioQueue: OrderedAudioQueue<{ id: number; data: ArrayBuffer; ticket: number; text: string }>;
+  audioQueue: OrderedAudioQueue<{ id: number; data: ArrayBuffer; ticket: number; text: string; visemes: unknown }>;
   /** The next audio header waiting for its binary WAV. */
-  expect: { id: number; text: string } | null;
+  expect: { id: number; text: string; visemes: unknown } | null;
   playAt: number;
   loudFrames: number;
   quietFrames: number;
@@ -108,12 +111,25 @@ function setLines(fn: (lines: CallLine[]) => CallLine[]): void {
 
 export const serverCallActive = () => !!conn && !conn.closed;
 
+/** Read the exact current shape only when its decoded WAV is playing on the actual audio context clock. */
+export function currentCallViseme(botId: string): Viseme | null {
+  const c = conn;
+  if (!c || c.closed || c.botId !== botId || c.ctx.state !== "running") return null;
+  for (const { at, track } of c.visemes.values()) {
+    const ms = (c.ctx.currentTime - at) * 1000;
+    if (ms >= 0 && ms < track.durationMs) return visemeAt(track, ms);
+  }
+  return null;
+}
+
 function stopAll(c: Conn): void {
   c.audioQueue.clear();
-  for (const s of c.sources.values()) {
-    try { s.stop(); } catch { /* already ended */ }
+  clearTimeout(c.captionTimer);
+  for (const { src } of c.sources.values()) {
+    try { src.stop(); } catch { /* already ended */ }
   }
   c.sources.clear();
+  c.visemes.clear();
   c.gate.stopped();
   c.playAt = 0;
   c.gain.gain.setValueAtTime(1, c.ctx.currentTime);
@@ -173,37 +189,49 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   }
   if (opening !== attempt) return true;
   opening = null;
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${proto}//${location.host}/api/voice/${encodeURIComponent(botId)}`);
-  ws.binaryType = "arraybuffer";
-  const source = ctx.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(ctx, "sklubot-capture");
-  const gain = ctx.createGain();
-  // Louder voice: iPhone lowers page audio while the microphone is open (echo cancellation). A pre-gain lifts the
-  // voice and a limiter (DynamicsCompressorNode, Web Audio API) keeps the peaks from clipping.
-  const loud = loudStage(ctx);
-  gain.connect(loud.input);
-  loud.output.connect(ctx.destination);
-  const outputMeter = ctx.createAnalyser();
-  outputMeter.fftSize = 1024;
-  // A parallel analysis branch preserves the playback path and measures what goes to the speaker (the mouth follows it).
-  loud.output.connect(outputMeter);
-  // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
-  // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
-  const lp1 = ctx.createBiquadFilter();
-  const lp2 = ctx.createBiquadFilter();
-  for (const f of [lp1, lp2]) { f.type = "lowpass"; f.frequency.value = 7000; f.Q.value = 0.707; }
-  source.connect(lp1);
-  lp1.connect(lp2);
-  lp2.connect(node);
-  // Some engines (WebKit) only run a node that leads to the speakers: the capture node gets a silent path there.
-  const sink = ctx.createGain();
-  sink.gain.value = 0;
-  node.connect(sink);
-  sink.connect(ctx.destination);
-  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), gate: createReplyGate(),
-    audioQueue: createOrderedAudioQueue(({ id, data, ticket, text }) => play(c, id, data, ticket, text), { onError: () => failAudio(c) }),
-    expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  let c: Conn;
+  let socket: WebSocket | undefined;
+  try {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = socket = new WebSocket(`${proto}//${location.host}/api/voice/${encodeURIComponent(botId)}`);
+    ws.binaryType = "arraybuffer";
+    const source = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, "sklubot-capture");
+    const gain = ctx.createGain();
+    // Louder voice: iPhone lowers page audio while the microphone is open (echo cancellation). A pre-gain lifts the
+    // voice and a limiter (DynamicsCompressorNode, Web Audio API) keeps the peaks from clipping.
+    const loud = loudStage(ctx);
+    gain.connect(loud.input);
+    loud.output.connect(ctx.destination);
+    const outputMeter = ctx.createAnalyser();
+    outputMeter.fftSize = 1024;
+    // A parallel analysis branch preserves the playback path and measures what goes to the speaker (the mouth follows it).
+    loud.output.connect(outputMeter);
+    // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
+    // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
+    const lp1 = ctx.createBiquadFilter();
+    const lp2 = ctx.createBiquadFilter();
+    for (const f of [lp1, lp2]) { f.type = "lowpass"; f.frequency.value = 7000; f.Q.value = 0.707; }
+    source.connect(lp1);
+    lp1.connect(lp2);
+    lp2.connect(node);
+    // Some engines (WebKit) only run a node that leads to the speakers: the capture node gets a silent path there.
+    const sink = ctx.createGain();
+    sink.gain.value = 0;
+    node.connect(sink);
+    sink.connect(ctx.destination);
+    c = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), visemes: new Map(), gate: createReplyGate(),
+      audioQueue: createOrderedAudioQueue(({ id, data, ticket, text, visemes }) => play(c, id, data, ticket, text, visemes), { onError: () => failAudio(c) }),
+      expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  } catch {
+    // A worklet may fail even after addModule succeeds (notably mobile audio interruptions).
+    // No call owns these resources yet; release them before allowing the browser fallback.
+    try { socket?.close(); } catch { /* socket construction or close failed */ }
+    stream.getTracks().forEach(track => track.stop());
+    if (ctx.state !== "closed") void ctx.close().catch(() => undefined);
+    return false;
+  }
+  const { ws, node } = c;
   conn = c;
   voiceMark("call-started");
   // iPhone: after a notification, Siri or the lock screen, Safari may refuse the resume() of onstatechange (no gesture)
@@ -211,10 +239,13 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   // again, resumes it.
   const wake = () => { if (!c.closed && c.ctx.state !== "running" && c.ctx.state !== "closed") void c.ctx.resume().catch(() => undefined); };
   const onVisible = () => { if (document.visibilityState === "visible") wake(); };
+  const onClockChange = () => syncCaption(c);
+  ctx.addEventListener?.("statechange", onClockChange);
   document.addEventListener("pointerdown", wake, true);
   document.addEventListener("touchend", wake, true);
   document.addEventListener("visibilitychange", onVisible);
   c.unwake = () => {
+    ctx.removeEventListener?.("statechange", onClockChange);
     document.removeEventListener("pointerdown", wake, true);
     document.removeEventListener("touchend", wake, true);
     document.removeEventListener("visibilitychange", onVisible);
@@ -237,6 +268,8 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   };
 
   let ready = false;
+  let capturePending = false;
+  const showListening = () => patch({ status: "live", listening: !getCall()?.muted, startedAt: getCall()?.startedAt ?? Date.now() });
   ws.onopen = () => {
     if (c.closed || conn !== c) { ws.close(); return; }
     ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang }));
@@ -250,18 +283,26 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       const ticket = head ? c.gate.ticket() : null;
       if (head && ticket !== null) {
         voiceMark("chunk-received", { audioId: head.id });
-        if (!c.audioQueue.enqueue({ id: head.id, data: e.data as ArrayBuffer, ticket, text: head.text })) failAudio(c);
+        if (!c.audioQueue.enqueue({ id: head.id, data: e.data as ArrayBuffer, ticket, text: head.text, visemes: head.visemes })) failAudio(c);
       }
       return;
     }
     const m = JSON.parse(e.data) as Record<string, any>;
-    if (m.type === "ready") { ready = true; patch({ status: "live", listening: true, startedAt: getCall()?.startedAt ?? Date.now(), providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` }); }
+    if (m.type === "ready" && !ready) {
+      ready = true;
+      capturePending = m.captureAck === true;
+      patch({ providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` });
+      if (!capturePending) showListening(); // older servers do not send a capture receipt
+    } else if (m.type === "capture_ready" && capturePending) {
+      capturePending = false;
+      showListening();
+    }
     else if (m.type === "vad") { voiceMark(m.speaking ? "vad-start-received" : "vad-end-received"); patch({ hearing: !!m.speaking }); }
     else if (m.type === "partial") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: false }]);
     else if (m.type === "final") { voiceMark("transcript-final-received"); setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]); }
     else if (m.type === "audio") {
       // The caption is shown when its sound starts (play), not now: the server may be up to 12 chunks ahead.
-      c.expect = { id: Number(m.id), text: String(m.text ?? "") };
+      c.expect = { id: Number(m.id), text: String(m.text ?? ""), visemes: m.visemes };
     } else if (m.type === "barge_in") {
       voiceMark("barge-in-confirmed");
       c.gate.confirmed();
@@ -298,6 +339,23 @@ function caption(text: string): void {
   });
 }
 
+// A timer is only a wake-up. The same playback clock as the visemes decides when
+// the first outstanding source can be captioned. A suspended clock waits for resume.
+function syncCaption(c: Conn): void {
+  clearTimeout(c.captionTimer);
+  if (c.closed || conn !== c || c.ctx.state !== "running") return;
+  const first = c.sources.values().next().value;
+  if (!first?.text || !c.gate.valid(first.ticket)) return;
+  const remaining = first.at - c.ctx.currentTime;
+  if (remaining > 0) {
+    c.captionTimer = setTimeout(() => syncCaption(c), Math.max(4, Math.ceil(remaining * 1000)));
+    return;
+  }
+  const text = first.text;
+  first.text = "";
+  caption(text);
+}
+
 /** Why the server ended the call, in words (close codes: server/src/voice/session.ts). */
 export function closeReason(code: number, ready: boolean): Key {
   if (code === 1006 && ready) return "call.connectionLost"; // the network dropped during the call: not a setting to change
@@ -306,7 +364,7 @@ export function closeReason(code: number, ready: boolean): Key {
   return reasons[code] ?? "call.ended";
 }
 
-async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text = ""): Promise<void> {
+async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text = "", rawVisemes?: unknown): Promise<void> {
   if (c.closed || conn !== c || !c.gate.valid(ticket)) return;
   let buf: AudioBuffer;
   try {
@@ -323,13 +381,20 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text
   // A reply's first chunk starts 0.1 s ahead: a little margin so a slightly late next chunk follows without a gap.
   const at = Math.max(c.ctx.currentTime + 0.1, c.playAt);
   c.playAt = at + buf.duration;
-  c.sources.set(id, src);
+  const source = { src, at, text, ticket };
+  c.sources.set(id, source);
+  const track = parseVisemeTrack(rawVisemes, buf.duration * 1000);
+  if (track) c.visemes.set(id, { at, track });
   src.onended = () => {
     src.disconnect();
     c.sources.delete(id);
+    c.visemes.delete(id);
     if (c.closed || conn !== c) return;
     voiceMark("chunk-ended", { audioId: id });
     if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
+    // A very short source may finish before the timer runs. An interrupted one lost its ticket.
+    if (source.text && c.gate.valid(ticket)) caption(source.text);
+    syncCaption(c);
     // Held 350 ms: the next chunk, a little late, keeps « Parle » and the Interrupt button instead of making them blink.
     if (!c.sources.size) {
       clearTimeout(c.idleTimer);
@@ -338,10 +403,9 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number, text
   };
   clearTimeout(c.idleTimer);
   src.start(at);
-  // The caption appears with its sound; dropped if the reply is cut before (words never heard are never shown).
-  setTimeout(() => { if (!c.closed && conn === c && c.gate.valid(ticket)) caption(text); }, Math.max(0, at - c.ctx.currentTime) * 1000);
+  if (c.sources.size === 1) syncCaption(c);
   voiceMark("chunk-scheduled", { audioId: id, startsInMs: Math.max(0, at - c.ctx.currentTime) * 1000 });
-  voiceAudioStarted(c.outputLevel);
+  voiceAudioStarted(() => c.ctx.state === "running" ? c.outputLevel() : 0);
   patch({ speaking: true });
 }
 

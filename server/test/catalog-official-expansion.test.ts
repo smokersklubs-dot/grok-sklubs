@@ -3,6 +3,11 @@ import { test } from "node:test";
 import { CATALOG, catalogFor } from "../src/catalog.js";
 
 const expected = [
+  ["figma", "https://mcp.figma.com/mcp", "oauth", "dynamic"],
+  ["atlassian", "https://mcp.atlassian.com/v2/mcp", "oauth", "dynamic"],
+  ["expo", "https://mcp.expo.dev/mcp", "oauth", "dynamic"],
+  ["microsoft-learn", "https://learn.microsoft.com/api/mcp", "none", undefined],
+  ["vercel", "https://mcp.vercel.com", "oauth", "dynamic"],
   ["airtable", "https://mcp.airtable.com/mcp", "oauth", "dynamic"],
   ["supabase", "https://mcp.supabase.com/mcp?read_only=true&features=database,docs", "oauth", "dynamic"],
   ["postiz", "https://mcp.postiz.com/mcp-oauth-dynamic", "oauth", "dynamic"],
@@ -37,7 +42,7 @@ test("official catalogue additions have exact public HTTPS addresses and documen
   assert.equal(new URL(all.find(a => a.id === "supabase")!.url).searchParams.get("read_only"), "true");
   assert.equal(new URL(all.find(a => a.id === "supabase")!.url).searchParams.get("features"), "database,docs");
   assert.match(all.find(a => a.id === "fal-docs")!.description, /ne génère pas/);
-  for (const id of ["figma", "vercel", "shopify", "dropbox", "fal", "make", "trello", "elevenlabs"]) assert.ok(!CATALOG.some(a => a.id === id), `${id} not falsely advertised as qualified`);
+  for (const id of ["shopify", "dropbox", "fal", "make", "trello", "elevenlabs"]) assert.ok(!CATALOG.some(a => a.id === id), `${id} not falsely advertised as qualified`);
 });
 
 test("every official catalogue addition has a real description and connection guidance in all supported languages", () => {

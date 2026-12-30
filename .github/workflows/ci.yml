@@ -4,9 +4,10 @@
 # web-browser; not set on 2026-11-30, exact steps: docs/DEPLOIEMENT.md). What CI does not cover: docs/RECETTE.md.
 name: ci
 
+# Also test the isolated #391 head. This cannot qualify a merge with main.
 on:
   push:
-    branches: [main, 'claude/**', 'release/**', 'feature/cm07-distributed-compute', 'feature/c01-c04-competitor-integration']
+    branches: [main, 'claude/**', 'release/**', 'feature/cm07-distributed-compute', 'feature/c01-c04-competitor-integration', 'codex/ollobu-fin-01-13-20261227']
   pull_request:
   workflow_dispatch:
 
@@ -18,6 +19,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  terminal-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: bash scripts/ci/docker-hub-mirror.sh
+      - run: npm ci
+      - name: Build the native personal desktop
+        run: |
+          npm run computer:build || { sleep 30; npm run computer:build; } || {
+            docker build -t sklubot-desktop --build-arg BASE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim docker/desktop
+          }
+      - name: Verify the installed OpenCode CLI and its actual ACP transport offline
+        run: |
+          docker run --rm --network none --entrypoint sh sklubot-desktop -c 'test "$(opencode --version)" = 1.19.6'
+          docker run --rm --network none -i --entrypoint node sklubot-desktop --input-type=module < scripts/ci/opencode-acp.mjs
+      - name: Real API, personal Docker, tmux and owner isolation; no skips
+        working-directory: server
+        env:
+          SKLUBOT_REQUIRE_DOCKER: '1'
+        run: npx --no-install tsx --test --test-timeout=180000 test/native-terminal*.test.ts test/terminal*.test.ts test/developer-studio.test.ts
+      - name: Web reconnect never replays input
+        run: node --test web/scripts/native-terminal-stream.test.mjs
+
   security-audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -35,6 +66,8 @@ jobs:
           npm ci --ignore-scripts --no-audit --fund=false
           npm ls mailauth fast-xml-parser --all
           node -e 'const p=require("./package-lock.json");const a=require("node:assert/strict");a.equal(p.packages["node_modules/mailauth"].version,"8.0.6");a.equal(p.packages["node_modules/fast-xml-parser"].version,"5.12.1");a.ok(Object.entries(p.packages).filter(([k])=>k.endsWith("/fast-xml-parser")).every(([,v])=>v.version==="5.12.1"));'
+      - name: Verify private FIN03 restoration without external credentials
+        run: python3 -m unittest discover -s scripts/companions -p test_install_fin03_private_r2.py
       # The mobile, desktop and bot tools have independent locks. A clean root audit says nothing about them.
       - name: Audit every committed full and production dependency tree
         shell: bash

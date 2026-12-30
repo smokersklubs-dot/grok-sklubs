@@ -38,6 +38,7 @@ function write(k,v){
 function scopeOf(s){if(s!=="personal"&&s!=="shared")throw new Error("invalid");return s}
 function rev(r){if(typeof r!=="number"||!Number.isSafeInteger(r)||r<0)throw new Error("invalid");return r}
 function run(f){try{return Promise.resolve(f())}catch(e){return Promise.reject(e instanceof Error?e:new Error("invalid"))}}
+function epoch(sc){var t=store().getItem(P+"epoch/"+sc);if(t===null)return 1;var r;try{r=JSON.parse(t)}catch(e){throw new Error("storage-unavailable")}if(!Number.isSafeInteger(r)||r<1)throw new Error("storage-unavailable");return r}
 function keys(prefix){var s=store(),out=[];for(var i=0;i<s.length;i++){var k=s.key(i);if(k&&k.indexOf(P+prefix)===0)out.push(k.slice(P.length))}return out}
 function entry(k,r){return{id:k.slice(k.lastIndexOf("/")+1),revision:r.revision,value:r.value,createdAt:r.createdAt,updatedAt:r.updatedAt}}
 function norm(v){return typeof v==="boolean"?(v?1:0):v}
@@ -77,8 +78,8 @@ function records(collection,scope){
    var t=text(value),k=x===undefined||x===null?newId():id(x);
    if(read(base+k))throw new Error("conflict");
    if(keys("r/"+sc+"/").length>=PER_APP)throw new Error("quota");
-   var now=Date.now();write(base+k,{revision:1,value:JSON.parse(t),createdAt:now,updatedAt:now});
-   return{id:k,revision:1,value:JSON.parse(t)};
+   var now=Date.now(),next=epoch(sc);write(base+k,{revision:next,value:JSON.parse(t),createdAt:now,updatedAt:now});
+   return{id:k,revision:next,value:JSON.parse(t)};
   })},
   update:function(x,value,revision){return run(function(){
    var k=id(x),t=text(value),r=rev(revision),old=read(base+k);
@@ -91,12 +92,16 @@ function records(collection,scope){
    var k=id(x),r=rev(revision),old=read(base+k);
    if(!old)throw new Error("missing");
    if(old.revision!==r)throw new Error("conflict");
+   // Persist the floor before deleting the row. If storage is full, keep the old record.
+   var next=Math.max(epoch(sc),old.revision+1);
+   if(!Number.isSafeInteger(next))throw new Error("quota");
+   write("epoch/"+sc,next);
    store().removeItem(P+base+k);return{ok:true};
   })}
  });
 }
 function exportData(){return run(function(){
- var out={format:"sklubot-standalone-1",exportedAt:new Date().toISOString(),values:{},collections:{personal:{},shared:{}}};
+ var out={format:"sklubot-standalone-1",exportedAt:new Date().toISOString(),values:{},collections:{personal:Object.create(null),shared:Object.create(null)}};
  ["personal","shared"].forEach(function(sc){
   var v=read("v/"+sc);if(v)out.values[sc]={revision:v.revision,value:v.value};
   keys("r/"+sc+"/").sort().forEach(function(k){var r=read(k);if(!r)return;var name=k.split("/")[2];(out.collections[sc][name]=out.collections[sc][name]||[]).push(entry(k,r))});
@@ -106,8 +111,8 @@ function exportData(){return run(function(){
 /* Adds what does not exist yet (a value only where none is saved, an entry only for a new id), all or nothing.
    Reads this format or an Ollobu records backup ({format:"sklubot-records-1",scope,collections}). */
 function importData(data){return run(function(){
- if(!data||typeof data!=="object")throw new Error("invalid");
- var cols=data.format==="sklubot-records-1"?{}:data.collections||{},writes=[],added=0,skipped=0;
+ if(!data||typeof data!=="object"||(data.format!=="sklubot-standalone-1"&&data.format!=="sklubot-records-1"))throw new Error("invalid");
+ var cols=data.format==="sklubot-records-1"?Object.create(null):data.collections||{},writes=[],added=0,skipped=0,seen=new Set(),counts={personal:keys("r/personal/").length,shared:keys("r/shared/").length};
  if(data.format==="sklubot-records-1")cols[scopeOf(data.scope||"personal")]=data.collections||{};
  Object.keys(data.values||{}).forEach(function(sc){
   var v=data.values[sc],k="v/"+scopeOf(sc),old=read(k);
@@ -120,9 +125,11 @@ function importData(data){return run(function(){
   cols[sc][name].forEach(function(e){
    if(!e||typeof e.id!=="string"||!ID.test(e.id))throw new Error("invalid");
    var k="r/"+sc+"/"+name+"/"+e.id;
-   if(read(k)){skipped++;return}
+   if(read(k)||seen.has(k)){skipped++;return}
+   if(counts[sc]>=PER_APP)throw new Error("quota");
+   counts[sc]++;seen.add(k);
    var now=Date.now(),c=typeof e.createdAt==="number"?e.createdAt:now;
-   writes.push([k,{revision:1,value:JSON.parse(text(e.value)),createdAt:c,updatedAt:typeof e.updatedAt==="number"?e.updatedAt:c}]);added++;
+   writes.push([k,{revision:epoch(sc),value:JSON.parse(text(e.value)),createdAt:c,updatedAt:typeof e.updatedAt==="number"?e.updatedAt:c}]);added++;
   });
  })});
  var done=[];

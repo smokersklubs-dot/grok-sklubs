@@ -27,7 +27,7 @@ export function registerGithubApp(api: Hono<any>, connectors: typeof connectorSt
   api.get(prefix + "/register", c => {
     const key = c.req.query("state") ?? "";
     const item = find(key, c.get("user").id);
-    if (!item) return c.text("Connexion expirée. Rouvre GitHub dans les applis de Ollobu.", 400);
+    if (!item) return c.text("Connexion expirée. Rouvre GitHub dans les applis d’Ollobu.", 400);
     const connector = connectors.list(item.userId).find(r => r.id === item.connectorId);
     if (!connector || ![GITHUB_READ_URL,GITHUB_WRITE_URL].includes(connector.url)) return c.notFound();
     const access = connector.url === GITHUB_WRITE_URL ? "write" : "read";
@@ -57,7 +57,7 @@ export function registerGithubApp(api: Hono<any>, connectors: typeof connectorSt
       connectors.configureGithub(item.userId, item.connectorId, data.client_id, data.client_secret);
       c.header("referrer-policy", "no-referrer"); c.header("cache-control", "no-store");
       return c.redirect(`https://github.com/apps/${data.slug}/installations/new`);
-    } catch { return c.text("Connexion GitHub interrompue. Rouvre les applis de Ollobu.", 502); }
+    } catch { return c.text("Connexion GitHub interrompue. Rouvre les applis d’Ollobu.", 502); }
   });
   api.get(prefix + "/installed/:id", async c => {
     const owner = c.get("user").id;

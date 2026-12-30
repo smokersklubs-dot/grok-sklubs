@@ -11,20 +11,23 @@ function setup(answers: Fetched[]) {
   const spoken: [string, string][] = [];
   const states: string[] = [];
   let playedFn: ((id: number) => void) | null = null;
+  let failedFn: ((id: number) => void) | null = null;
   let ttsFn: ((type: string, id: string) => void) | null = null;
-  const out = { stops: 0, ttsStops: 0, done: 0 };
+  const out = { stops: 0, ttsStops: 0, done: 0, failed: 0 };
   const d: ListenDeps = {
     fetchPart: async (n) => { fetched.push(n); return answers[n] ?? { kind: "error", message: null }; },
     play: (id, b64) => played.push([id, fromBase64(b64)]),
     stopPlayback: () => { out.stops++; },
     onPlayed: (fn) => { playedFn = fn; return () => { playedFn = null; }; },
+    onPlaybackFailed: (fn) => { failedFn = fn; return () => { failedFn = null; }; },
     speak: (id, text) => spoken.push([id, text]),
     stopSpeaking: () => { out.ttsStops++; },
     onTts: (fn) => { ttsFn = fn; return () => { ttsFn = null; }; },
     set: (p) => states.push(p.status),
     done: () => { out.done++; },
+    failed: () => { out.failed++; },
   };
-  return { d, fetched, played, spoken, states, out, playedEnd: (i: number) => playedFn?.(played[i][0]), tts: (type: string) => ttsFn?.(type, spoken[0]?.[0] ?? ""), listening: () => !!playedFn };
+  return { d, fetched, played, spoken, states, out, playbackFailed: (id: number)=>failedFn?.(id), playedEnd: (i: number) => playedFn?.(played[i][0]), tts: (type: string) => ttsFn?.(type, spoken[0]?.[0] ?? ""), listening: () => !!playedFn };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const audio = (byte: number, parts: number): Fetched => ({ kind: "audio", wav: new Uint8Array([82, 73, 70, 70, byte]), parts });
@@ -66,4 +69,19 @@ test("stop: playback stops, nothing more is played; an error says so", async () 
   const e = setup([{ kind: "error", message: "nope" }]);
   await new ReplyListener(e.d, "x").start();
   expect(e.states).toEqual(["loading", "error"]);
+});
+
+
+test("native playback failure terminates the current read without claiming it finished", async () => {
+  const s=setup([audio(1,2),audio(2,2)]);
+  const l=new ReplyListener(s.d,"Bonjour.");await l.start();
+  s.playbackFailed(s.played[0][0]+999);
+  expect(s.out.failed).toBe(0);
+  s.playbackFailed(s.played[0][0]);
+  expect(s.out.failed).toBe(1);
+  expect(s.out.stops).toBe(1);
+  expect(s.out.done).toBe(0);
+  expect(s.states.at(-1)).toBe("error");
+  expect(s.played).toHaveLength(1);
+  expect(s.listening()).toBe(false);
 });

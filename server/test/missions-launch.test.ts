@@ -32,7 +32,7 @@ import type { Block, LlmProvider, TurnRequest, TurnResult } from "../src/llm/typ
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const textOf = (b: Block[]) => b.filter((x) => x.type === "text").map((x) => (x as { text: string }).text).join("\n");
 
-// ── Scripted model: a mission brief is answered by completing the goal; everything it was told is kept ─────────
+// ── Scripted model: save a real local fixture, verify mission completion, then close the goal ─────────
 const briefsSeen: string[] = [];
 let calls = 0;
 const scripted: LlmProvider = {
@@ -42,9 +42,17 @@ const scripted: LlmProvider = {
     const last = req.messages[req.messages.length - 1];
     const hasResult = last.content.some((b) => b.type === "tool_result");
     const said = textOf(last.content);
+    const previous = req.messages.flatMap(m => m.content).filter(b => b.type === "tool_use").at(-1);
+    const allText = req.messages.map(m => textOf(m.content)).join("\n");
+    const missionId = /\(id (mis_[^)]+)\)/.exec(allText)?.[1];
+    const ref = `reports/${missionId}.txt`;
     let content: Block[];
     if (!hasResult && said.includes("entrusted to you by the owner")) {
       briefsSeen.push(said);
+      content = [{ type: "tool_use", id: `c${calls}`, name: "file_save", input: { filename: ref, content: "Fictitious local report with checked sources" } }];
+    } else if (hasResult && missionId && previous?.type === "tool_use" && previous.name === "file_save") {
+      content = [{ type: "tool_use", id: `c${calls}`, name: "mission_update", input: { missionId, status: "done", link: { kind: "file", ref } } }];
+    } else if (hasResult && missionId && previous?.type === "tool_use" && previous.name === "mission_update") {
       content = [{ type: "tool_use", id: `c${calls}`, name: "goal_update", input: { status: "complete", summary: "Mission report written", evidence: "report checked" } }];
     } else content = [{ type: "text", text: "OK" }];
     return { content, stopReason: content.some((b) => b.type === "tool_use") ? "tool_use" : "end", model: req.model, usage: { inputTokens: 10, outputTokens: 5, cachedTokens: 0 } };
@@ -124,6 +132,8 @@ test("« en cours » sends exactly one brief to the responsible bot, with the mi
   const detail = await A("GET", `/missions/${missionId}`);
   const kinds = detail.json.mission.activity.map((e: any) => e.kind);
   assert.ok(kinds.includes("launched") && kinds.includes("agent_goal"), kinds.join(","));
+  assert.equal(detail.json.mission.status, "done", "only after a real saved result was attached");
+  assert.ok(detail.json.mission.activity.some((e:any)=>e.kind==="agent_goal"&&e.data.status==="complete"));
   assert.ok(detail.json.mission.links.some((l: any) => l.kind === "conversation" && l.target?.botId === botA));
   assert.ok(detail.json.mission.links.some((l: any) => l.kind === "execution" && l.ref.startsWith("goal:")));
 });

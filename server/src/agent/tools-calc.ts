@@ -67,7 +67,7 @@ export const calcTools: BuiltinTool[] = [
         currency: { type: "string", description: "Currency symbol or code for the answer (default €)" },
       }, required: ["unit_price", "quantity"] },
     },
-    activity: "planning", label: "Checking a quote", group: "tasks",
+    activity: "planning", label: "Checking a quote", group: "tasks", parallel: true,
     run: async (a) => {
       const unit = num(a.unit_price), qty = num(a.quantity), transport = num(a.transport) ?? 0, pct = num(a.customs_rate_percent), margin = num(a.margin_percent);
       if (unit === null || qty === null || unit < 0 || qty <= 0 || transport < 0 || (pct !== null && pct < 0) || (margin !== null && margin < 0)) return { content: "Give a unit price, a quantity above 0, and non-negative numbers.", isError: true };
@@ -94,7 +94,7 @@ export const calcTools: BuiltinTool[] = [
         to_zone: { type: "string", description: "IANA zone to convert to (default Asia/Shanghai)" },
       } },
     },
-    activity: "planning", label: "Converting a time", group: "tasks",
+    activity: "planning", label: "Converting a time", group: "tasks", parallel: true,
     run: async (a) => {
       const from = typeof a.from_zone === "string" && a.from_zone.trim() ? a.from_zone.trim() : "Europe/Paris";
       const to = typeof a.to_zone === "string" && a.to_zone.trim() ? a.to_zone.trim() : "Asia/Shanghai";

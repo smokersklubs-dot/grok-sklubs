@@ -20,6 +20,9 @@ describe("the same bot on a phone", () => {
     const busy = { running: true, awaiting: null, activity: { kind: "searching" as const, since: 1 } };
     expect(stateOf({ ...busy, awaiting: { reason: "Approve", since: 2 } }, speaking)).toBe("waiting");
     expect(stateOf(busy, speaking)).toBe("speaking");
+    expect(stateOf(busy, { ...speaking, outputAudible: true })).toBe("speaking");
+    expect(stateOf(busy, { ...speaking, outputAudible: false })).toBe("listening");
+    expect(stateOf(busy, { ...speaking, outputAudible: false, muted: true })).toBe("idle");
     expect(stateOf(busy)).toBe("working");
     expect(stateOf({ ...busy, activity: { kind: "thinking", since: 1 } })).toBe("thinking");
     expect(stateOf({ ...busy, activity: null })).toBe("thinking");
@@ -47,6 +50,15 @@ describe("the same bot on a phone", () => {
     expect(intensityOf({ intensity: 0 })).toBe(0.08);
     expect(intensityOf({ intensity: Number.NaN })).toBe(0.6);
     expect(motionFor("working", {}, 18, true).duration).toBe(0);
+  });
+
+  it("keeps breathing and listening subtle instead of an artificial speech metronome", () => {
+    const speech = motionFor("speaking", { intensity: 1 }, 88, true);
+    const listen = motionFor("listening", { idle: "bounce", intensity: 1 }, 88, true);
+    expect(speech.duration).toBeGreaterThan(1000);
+    expect(speech.stretch).toBe(0);
+    expect(listen.duration).toBeGreaterThan(1000);
+    expect(listen.stretch).toBeLessThan(0.01);
   });
 
   it("keeps compatible contour command sequences for native SVG string interpolation", () => {

@@ -15,5 +15,10 @@ appId: ${APP_ID}
 - takeScreenshot: 01-premier-ecran
 # Interface en français, quelle que soit la langue de l'émulateur.
 - tapOn: "Français"
+# The simulator's input delivery may lag behind Maestro's completed tap (see #391).
+# Wait for the same real translated heading; no repeat tap, skip, or locale injection.
+- extendedWaitUntil:
+    visible: "Ton serveur Ollobu"
+    timeout: 60000
 - assertVisible: "Ton serveur Ollobu"
 - takeScreenshot: 02-premier-ecran-francais

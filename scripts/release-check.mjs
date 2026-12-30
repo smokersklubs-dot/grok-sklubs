@@ -8,14 +8,24 @@
 //   npm run release:check -- http://localhost:3000 --ref HEAD
 //
 // Add --strict for a commercial HTTPS candidate: warnings become release blockers.
+// Add --companions to check the public two-size animation index and decode four WebP samples.
 // Prints PASS / WARN / FAIL per item and exits 1 when anything FAILs (WARN does not fail: e.g. HSTS, which the proxy in
 // front of Sklubot — Coolify, Caddy — usually adds, or a server « degraded » that still answers).
 // The commit comes from GET /api/health (server/src/buildinfo.ts): it is « unknown » when the image was built without
 // SOURCE_COMMIT (Coolify: Advanced > Build > Source commit availability, see Dockerfile.production).
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const TIMEOUT_MS = 15_000;
+const HELP = `Usage: npm run release:check -- URL [--ref REF] [--strict] [--companions[=full]]
+  --ref REF     Compare the live build with this local Git ref (default origin/main).
+  --strict      Require HTTPS and treat warnings as failures.
+  --companions  Check 177 IDs and 2,850 indexed moods (each lists availability at 96 and 256 px).
+                Decode four sample WebPs. This does not verify all 5,700 files or visual quality.
+                Run from a checkout with npm ci and Node TypeScript support.
+  --companions=full  Also hash all 5,700 versioned public files (817 MB) after verifying the commit.`;
 
 /** Parses `URL [--ref REF]`. */
 export function parseArgs(argv) {
@@ -23,6 +33,8 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--strict") o.strict = true;
+    else if (a === "--companions") o.companions = true;
+    else if (a === "--companions=full") o.companions = "full";
     else if (a === "--ref") o.ref = argv[++i] ?? "";
     else if (a.startsWith("--ref=")) o.ref = a.slice(6);
     else if (!o.url && !a.startsWith("-")) o.url = a;
@@ -54,6 +66,83 @@ async function get(fetchImpl, url, init = {}) {
   }
 }
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
+
+// Read bounded, same-origin public responses. No redirects, server-selected addresses or local asset fallback.
+async function companionBytes(base, path, type, limit, fetchImpl) {
+  const res = await fetchImpl(base + path, {
+    redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
+    headers: { "user-agent": "sklubot-release-check", accept: type },
+  });
+  if (res.status !== 200 || res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== type) {
+    await res.body?.cancel();
+    throw Error(`${path} → HTTP ${res.status}, expected ${type}`);
+  }
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of res.body) {
+    length += chunk.byteLength;
+    if (length > limit) throw Error(`${path} exceeds ${limit} bytes`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, length);
+}
+
+async function checkCompanions(base, fetchImpl, exhaustive) {
+  const { COMPANION_IDS: ids } = await import("../server/src/companions.ts");
+  const { COMPANION_MOODS: full, KEY_MOODS: key, COMPANION_LOOP_VERSION: version } =
+    await import("../server/src/clientshared/companionAnimation.ts");
+  if (ids.length !== 177 || new Set(ids).size !== 177 || !ids.includes("coeur-menthe") ||
+      key.length !== 16 || new Set(key).size !== 16 || full.length !== 34 || new Set(full).size !== 34 ||
+      !key.every(m => full.includes(m))) throw Error("Unexpected local companion catalogue");
+  // The server checks both sizes per mood and accepts at most 18 IDs at a time.
+  for (let i = 0; i < ids.length; i += 18) {
+    const batch = ids.slice(i, i + 18);
+    const path = "/companions/animations.json?ids=" + batch.map(encodeURIComponent).join(",");
+    const index = json((await companionBytes(base, path, "application/json", 64 * 1024, fetchImpl)).toString("utf8"));
+    if (!index || typeof index !== "object" || Array.isArray(index) || Object.keys(index).length !== batch.length)
+      throw Error(`Invalid animation index for batch starting at ${batch[0]}`);
+    for (const id of batch) {
+      const want = id === "coeur-menthe" ? full : key;
+      const got = index[id];
+      if (!Array.isArray(got) || got.length !== want.length || !want.every(m => got.includes(m)))
+        throw Error(`${id} requires exactly ${want.length} indexed moods at both sizes`);
+    }
+  }
+  // Probe one bundled bonus and one restored loop, at both resolutions, independently of the index.
+  const { default: sharp } = await import("sharp");
+  for (const loop of ["coeur-menthe-talk_happy", "boule-menthe-talk"]) for (const px of [96, 256]) {
+    const path = `/companions/anim/${px}/${loop}.webp`;
+    const bytes = await companionBytes(base, path + "?v=" + version, "image/webp", 2_000_000, fetchImpl);
+    try {
+      if (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP") throw Error();
+      const animation = sharp(bytes, { animated: true, limitInputPixels: px * px * 64, failOn: "warning" });
+      const m = await animation.metadata();
+      if (m.format !== "webp" || m.width !== px || m.pageHeight !== px || !m.hasAlpha ||
+          !(m.pages >= 2) || m.delay?.length !== m.pages || !m.delay.every(ms => ms > 0)) throw Error();
+      await animation.raw().toBuffer();
+    } catch { throw Error(`${path} is not a valid animated ${px} px WebP`); }
+  }
+  if (!exhaustive) return "177 IDs, 2,850 indexed moods at 96 and 256 px. Decoded 4 samples out of 5,700 expected files.";
+  const expected = JSON.parse(await readFile(new URL("./companions/fin03-runtime.json", import.meta.url), "utf8"));
+  if (version !== expected.servedSha256.slice(0, 12)) throw Error("Companion cache version mismatch");
+  const paths = ids.flatMap(id => (id === "coeur-menthe" ? full : key)
+    .flatMap(m => [96, 256].map(size => `/companions/anim/${size}/${id}-${m}.webp`))).sort();
+  const digest = createHash("sha256");
+  let total = 0;
+  // Four at a time, in deterministic byte order. No ZIP, credentials or private bucket needed.
+  for (let i = 0; i < paths.length; i += 4) {
+    const batch = paths.slice(i, i + 4);
+    const files = await Promise.all(batch.map(p => companionBytes(base, p + "?v=" + version, "image/webp", 2_000_000, fetchImpl)));
+    for (const [j, bytes] of files.entries()) {
+      total += bytes.length;
+      if (total > expected.servedBytes) throw Error("Companion transfer exceeds expected size");
+      digest.update(createHash("sha256").update(bytes).digest("hex") + "  " + batch[j] + "\n");
+    }
+  }
+  if (total !== expected.servedBytes || digest.digest("hex") !== expected.servedSha256)
+    throw Error("The served animations differ from the approved FIN03 release");
+  return `177 IDs, 2,850 moods, ${paths.length} WebPs, ${total} bytes. SHA-256 verified.`;
+}
 
 /** A file's first byte (Range: bytes=0-0), following redirects (GitHub sends release files to its storage); the rest is not downloaded. */
 async function probe(fetchImpl, url) {
@@ -108,7 +197,7 @@ export async function checkDownloadFiles(base, list, fetchImpl = globalThis.fetc
  * Runs the checks against `base`. `expected`: the commit the build should be (null: not compared, a FAIL).
  * Returns [{ name, state: "PASS" | "WARN" | "FAIL", detail }].
  */
-export async function runChecks(base, { expected = null, ref = "", fetchImpl = globalThis.fetch, strict = false } = {}) {
+export async function runChecks(base, { expected = null, ref = "", fetchImpl = globalThis.fetch, strict = false, companions = false } = {}) {
   const out = [];
   const add = (name, state, detail = "") => out.push({ name, state: strict && state === "WARN" ? "FAIL" : state, detail });
   if (strict && !base.startsWith("https://")) add("HTTPS", "FAIL", "commercial qualification requires HTTPS");
@@ -154,6 +243,13 @@ export async function runChecks(base, { expected = null, ref = "", fetchImpl = g
       if (r.status !== 200) bad.push(`${p} → ${r.status}`);
     }
     add("static files", bad.length ? "FAIL" : "PASS", bad.length ? bad.join(", ") : `${Math.min(refs.length, 8)} assets, manifest, icon`);
+  });
+
+  if (companions) await safely("companions", async () => {
+    const exhaustive = companions === "full";
+    if (exhaustive && (!out.some(row => row.name === "version" && row.state === "PASS") || health?.ok !== true))
+      throw Error("Full catalogue requires a verified live commit");
+    add("companions", "PASS", await checkCompanions(base, fetchImpl, exhaustive));
   });
 
   // 3. Public routes answer; private ones refuse a visitor
@@ -205,11 +301,12 @@ export async function runChecks(base, { expected = null, ref = "", fetchImpl = g
 }
 
 async function main() {
+  if (process.argv.length === 3 && process.argv[2] === "--help") return console.log(HELP);
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (e) { console.error(String(e.message)); process.exit(2); }
   const expected = resolveRef(o.ref);
   console.log(`Sklubot release check: ${o.url} (expected: ${o.ref}${expected ? ` = ${expected.slice(0, 12)}` : ", unknown here"})`);
-  const results = await runChecks(o.url, { expected, ref: o.ref, strict: o.strict });
+  const results = await runChecks(o.url, { expected, ref: o.ref, strict: o.strict, companions: o.companions });
   for (const r of results) console.log(`${r.state.padEnd(4)}  ${r.name.padEnd(17)} ${r.detail}`);
   const fails = results.filter((r) => r.state === "FAIL").length;
   const warns = results.filter((r) => r.state === "WARN").length;

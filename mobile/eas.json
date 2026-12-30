@@ -10,6 +10,24 @@
       "env": { "SKLUBOT_VARIANT": "store" },
       "android": { "buildType": "apk" }
     },
+    "ios-simulator-fallback": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": { "SKLUBOT_VARIANT": "store", "SKLUBOT_NATIVE_APNS": "0", "SKLUBOT_IOS_VOICE_PREVIEW": "0" },
+      "ios": { "simulator": true }
+    },
+    "ios-voice-qualification": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "SKLUBOT_VARIANT": "complet",
+        "SKLUBOT_IOS_VOICE_PREVIEW": "1",
+        "SKLUBOT_NATIVE_APNS": "0",
+        "SKLUBOT_NATIVE_FCM": "0",
+        "SKLUBOT_PURCHASE_UI": "0"
+      },
+      "ios": { "simulator": true }
+    },
     "production": {
       "distribution": "store",
       "environment": "production",

@@ -29,10 +29,15 @@ import java.util.concurrent.atomic.AtomicInteger
  * - audio focus: AUDIOFOCUS_GAIN_TRANSIENT for a voice call; a phone call or another app taking it is reported.
  *   https://developer.android.com/media/optimize/audio-focus
  */
+internal fun playbackCompleted(written: Int, expected: Int, rendered: Long, frames: Long): Boolean =
+    expected > 0 && frames > 0 && written == expected && rendered >= frames
+
 class AudioEngine(context: Context, private val events: Events) {
     interface Events {
         fun pcm(bytes: ByteArray, level: Double)
         fun played(id: Int)
+        fun playbackFailed(id: Int)
+        fun outputLevel(id: Int, level: Double, positionMs: Double)
         fun focus(state: String)
         fun error(where: String, message: String)
     }
@@ -162,12 +167,13 @@ class AudioEngine(context: Context, private val events: Events) {
     @Volatile private var track: AudioTrack? = null
     @Volatile private var volume = 1f
 
-    /** Queues one WAV (the server's reply sentence); `played(id)` once it has been heard, or at once if unreadable. */
+    /** Queues one WAV; played means the device playback head reached its end, never an unreadable file. */
     fun play(id: Int, wav: ByteArray) {
-        val pcm = Wav.parse(wav)
-        if (pcm == null) { events.played(id); return }
+        val gen = generation.get()
+        val pcm = try { Wav.parse(wav) } catch (_: Exception) { null }
+        if (pcm == null || pcm.samples.isEmpty()) { failPlayback(id, gen); return }
         ensurePlayer()
-        queue.put(Item(id, pcm, generation.get()))
+        queue.put(Item(id, pcm, gen))
     }
 
     /** Barge-in or hang-up: what is playing stops now, what is queued is dropped (not acknowledged, as on the web). */
@@ -175,6 +181,14 @@ class AudioEngine(context: Context, private val events: Events) {
         generation.incrementAndGet()
         queue.clear()
         track?.let { try { it.pause(); it.flush() } catch (_: Exception) { } }
+    }
+
+    private fun failPlayback(id: Int, gen: Int) {
+        // A failure from an interrupted generation must not end the replacement call.
+        if (!generation.compareAndSet(gen, gen + 1)) return
+        queue.removeIf { it.gen == gen }
+        track?.let { try { it.pause(); it.flush() } catch (_: Exception) { } }
+        events.playbackFailed(id)
     }
 
     /** Ducking while the user speaks over the bot (the web lowers its gain to 0.15). */
@@ -190,7 +204,7 @@ class AudioEngine(context: Context, private val events: Events) {
                 while (!Thread.currentThread().isInterrupted) {
                     val item = queue.take()
                     if (item.gen != generation.get()) continue
-                    playOne(item)
+                    try { playOne(item) } catch (_: Exception) { failPlayback(item.id, item.gen) }
                 }
             } catch (_: InterruptedException) { }
             track?.release()
@@ -218,25 +232,40 @@ class AudioEngine(context: Context, private val events: Events) {
             trackRate = p.sampleRate
             trackChannels = p.channels
         }
-        t.setVolume(volume)
-        val startHead = t.playbackHeadPosition.toLong() and 0xffffffffL
-        t.play()
+        val player = t ?: return
+        player.setVolume(volume)
+        val startHead = player.playbackHeadPosition.toLong() and 0xffffffffL
+        player.play()
         var off = 0
-        val chunk = p.sampleRate / 10 * p.channels
+        val chunk = maxOf(1, p.sampleRate / 25) * p.channels
+        var lastMeter = 0L
+        fun head(): Long = ((player.playbackHeadPosition.toLong() and 0xffffffffL) - startHead) and 0xffffffffL
+        fun meter() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (item.gen != generation.get() || now - lastMeter < 60) return
+            lastMeter = now
+            val frame = head()
+            val level = if (frame == 0L) 0.0 else Wav.playbackLevel(p, frame - 1) * volume
+            if (item.gen == generation.get()) events.outputLevel(item.id, level, frame * 1000.0 / p.sampleRate)
+        }
         while (off < p.samples.size) {
             if (item.gen != generation.get()) return
-            val n = t.write(p.samples, off, minOf(chunk, p.samples.size - off))
-            if (n < 0) { events.error("playback", "write $n"); break }
+            val n = player.write(p.samples, off, minOf(chunk, p.samples.size - off))
+            if (n <= 0) { failPlayback(item.id, item.gen); return }
             off += n
+            meter()
         }
         // Wait until the last frame was heard (the head position counts frames played since play()).
         val frames = (p.samples.size / p.channels).toLong()
-        val deadline = System.currentTimeMillis() + frames * 1000 / p.sampleRate + 1500
-        while (item.gen == generation.get() && System.currentTimeMillis() < deadline) {
-            val head = (t.playbackHeadPosition.toLong() and 0xffffffffL) - startHead
-            if (head >= frames) break
+        val deadline = android.os.SystemClock.elapsedRealtime() + frames * 1000 / p.sampleRate + 1500
+        while (item.gen == generation.get() && android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (head() >= frames) break
+            meter()
             try { Thread.sleep(20) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return }
         }
+        if (item.gen != generation.get()) return
+        if (!playbackCompleted(off, p.samples.size, head(), frames)) { failPlayback(item.id, item.gen); return }
+        events.outputLevel(item.id, 0.0, p.samples.size * 1000.0 / p.channels / p.sampleRate)
         if (item.gen == generation.get()) events.played(item.id)
     }
 

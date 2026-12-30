@@ -24,6 +24,8 @@ import { sendKeysFor } from "../../shared/sendKey";
 import { isOfflineError } from "../lib/offlineDrafts";
 import { offline } from "../lib/offlineStorage";
 import { draftWithQuote, useQuote } from "./ChatPlus";
+import { useNativeDictation } from "../voice/useNativeDictation";
+import { appendDictationText } from "../voice/dictation";
 
 export const MAX_UPLOAD_BYTES = 1_000_000_000;
 export const MAX_ATTACHMENTS = 10;
@@ -36,6 +38,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   const t = useT();
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(-1);
+  const dictation = useNativeDictation(bot, (piece,lang)=>setText(cur=>appendDictationText(cur,piece,lang)), message=>Alert.alert("",message));
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [sending, setSending] = useState(false);
@@ -121,7 +124,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   const length = messageLength(text);
   const fmtCount = (n: number) => n.toLocaleString();
   const tooLongText = t("composer.tooLong", { n: fmtCount(length.chars), max: fmtCount(MAX_MESSAGE_CHARS) });
-  const canSend = !sending && !busyUploads && !length.over && (text.trim().length > 0 || ready.length > 0);
+  const canSend = dictation.state === "idle" && !sending && !busyUploads && !length.over && (text.trim().length > 0 || ready.length > 0);
 
   const send = async () => {
     if (!canSend) { if (length.over) Alert.alert("", tooLongText); else if (busyUploads) Alert.alert("", t("composer.waitUploads")); return; }
@@ -217,6 +220,18 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
           accessibilityLabel={t("composer.placeholder", { name: bot.name })}
           style={[styles.input, { color: c.text, maxHeight: Math.max(44, Math.min(140, height * 0.21)) }]}
         />
+        {dictation.available && canTalk ? <>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={t(dictation.state === "idle" ? "composer.dictation" : "composer.dictationStop")}
+            accessibilityState={{ disabled: dictation.busy || dictation.state === "transcribing" || dictation.state === "starting" }}
+            disabled={dictation.busy || sending || dictation.state === "transcribing" || dictation.state === "starting"}
+            onPress={dictation.state === "recording" ? dictation.stop : dictation.start} style={styles.iconBtn}>
+            {dictation.state === "starting" || dictation.state === "transcribing" ? <ActivityIndicator size="small" color={c.text2}/> :
+              <Icon name={dictation.state === "recording" ? "stop" : "mic"} size={20} color={dictation.state === "recording" ? c.danger : c.text2}/>}
+          </Pressable>
+          {dictation.state !== "idle" ? <Pressable accessibilityRole="button" accessibilityLabel={t("common.cancel")}
+            onPress={dictation.cancel} style={styles.iconBtn}><Icon name="close" size={18} color={c.text2}/></Pressable> : null}
+        </> : null}
         {showStop ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("composer.stop")} onPress={stop} disabled={stopping} style={[styles.send, { backgroundColor: c.danger }]}>
             {stopping ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="stop" size={18} color="#fff" />}

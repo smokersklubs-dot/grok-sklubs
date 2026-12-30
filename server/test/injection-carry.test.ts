@@ -346,12 +346,15 @@ const ORDINARY: [label: string, ...messages: string[]][] = [
 test("ordinary use, no card: answering in a group chat", async () => {
   await reset();
   await say(READ);
-  const { createRoom, dispatchToRoom } = await import("../src/agent/team.js");
-  const { users } = await import("../src/store.js");
+  const { createRoom } = await import("../src/agent/team.js");
   const me = bots.byId(bot.id)!;
   const room = createRoom(me.userId, "Chantier", [me.id, q.get<{ id: string }>("SELECT id FROM bots WHERE name = 'Milo'")!.id]);
   planned = 'call room_post {"room":"Chantier","text":"Le parquet est choisi"}';
-  dispatchToRoom(room, users.byId(me.userId)!, `@${me.name} on en est où ?`, null, 0);
+  // Room wakes require a persisted source row. Exercise the authenticated message route, which stores it before dispatch.
+  const text = `@${me.name} on en est où ?`;
+  const sent = await call("POST", `/bots/${room.id}/messages`, { text });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.json.row.body.text, text);
   let list: Row[] = [];
   for (let i = 0; i < 400 && !ran({ rows: list }, "room_post") && !pendingIn(list).length; i++) { await new Promise((x) => setTimeout(x, 25)); list = await rowsOf(); }
   assert.equal(pendingIn(list)[0]?.title, undefined);

@@ -94,6 +94,45 @@ npx eas-cli@latest build --platform ios --profile production
 
 Les profils sont décrits dans la documentation d'Expo : <https://docs.expo.dev/eas/json/>.
 
+## Secours iOS sans Mac et sans dépense (PR #391, 28 décembre 2026)
+
+Le job GitHub `ios / simulator` reste le contrôle de référence : compilation native Release,
+contrôles store et codec, extension Live Activity, démarrage iPhone simulé, installation,
+scénario Maestro et artefacts. Après trois annulations ARM64 avant acquisition du runner
+sur `64764d2`, la PR #391 utilise le runner standard `macos-26-intel` avec **exactement les mêmes étapes**.
+Les autres PR conservent `macos-26`. Le sélecteur manuel `runner` propose ces deux labels
+lorsque cette version du workflow est disponible dans Actions. Il ne faut pas relancer
+en boucle une annulation de capacité. Vérifier le SHA, les logs et l'artefact du nouveau run.
+Les runners standard sont gratuits sur les dépôts publics :
+<https://docs.github.com/en/actions/reference/runners/github-hosted-runners>.
+
+**Alternative de compilation Expo EAS :** le profil `ios-simulator-fallback` construit
+une application iOS autonome pour simulateur, sans certificat Apple ni envoi boutique.
+Il conserve la variante store ; il ne valide pas Live Activity, APNs, la dictée native
+d'expérimentation, ni Maestro. La Live Activity reste désactivée par défaut : vérifier
+que l'environnement Expo `preview` n'injecte pas `SKLUBOT_LIVE_ACTIVITY=1`.
+Sans accès légitime au compte/projet Expo existant, vérification du quota gratuit
+disponible et autorisation d'envoyer le seul code candidat (aucune donnée privée, clé
+ou archive privée), ne pas lancer de build distant. Ne pas changer de plan ni activer
+de facturation. Quotas : <https://expo.dev/pricing>.
+
+Depuis le dossier `mobile/` du SHA candidat, sur Windows (PowerShell) :
+
+```powershell
+npm ci
+npm run store:check
+npx eas-cli@latest whoami
+# Seulement après les contrôles d'accès, de données et de quota ci-dessus :
+npx eas-cli@latest build --platform ios --profile ios-simulator-fallback
+```
+
+Ne pas ajouter `--auto-submit` et ne pas utiliser `eas submit`. Le binaire pour simulateur
+ne s'installe pas sur un iPhone physique. Un build EAS réussi est une preuve de compilation
+partielle, jamais un substitut à la CI iOS, à la recette ARM64/physique ou à TestFlight.
+La signature pour distribution iPhone nécessite les autorisations Apple appropriées ;
+aucun achat ni déploiement n'est autorisé par cette recette.
+Voir <https://docs.expo.dev/build-reference/simulators/>.
+
 ## Étape 4 — envoyer aux boutiques
 
 ```
@@ -194,7 +233,7 @@ pas pu être compilée ici. À essayer d'abord avec une version `preview` ou Tes
 
 Pour l'allumer :
 
-1. Dans `mobile/` : `npx expo install @bacons/apple-targets@5.0.0` (module de Evan Bacon, licence MIT,
+1. Dans `mobile/` : `npm ci` installe la version verrouillée de `@bacons/apple-targets` (module de Evan Bacon, licence MIT,
    <https://github.com/EvanBacon/expo-apple-targets> ; il ajoute le petit programme « widget » qui dessine la Live
    Activity, dans `mobile/targets/sklubot-live`).
 2. Ajouter `SKLUBOT_LIVE_ACTIVITY=1` et `SKLUBOT_APPLE_TEAM_ID` (ton Team ID, sur

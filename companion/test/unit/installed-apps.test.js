@@ -47,7 +47,7 @@ test('ART-08: Windows shortcut on the desktop, with its own taskbar identity and
   assert.equal(plan.path, path.join('C:\\Users\\a\\Desktop', 'Devis packaging.lnk'));
   assert.equal(plan.options.args, `sklubot://app/${TOKEN}`);
   assert.equal(plan.options.appUserModelId, `fr.sklubot.app.${TOKEN}`);
-  const taken = apps.shortcutPlan({ platform: 'win32', token: TOKEN, title: 'Devis packaging', exe: 'x', desktopDir: 'D', appsDir: '', icon: '', taken: () => true });
+  const taken = apps.shortcutPlan({ platform: 'win32', token: TOKEN, title: 'Devis packaging', exe: 'x', desktopDir: 'D', appsDir: '', icon: '', taken: (p) => p === path.join('D', 'Devis packaging.lnk') });
   assert.equal(taken.kind === 'lnk' && path.basename(taken.path), `Devis packaging ${TOKEN.slice(0, 6)}.lnk`);
 });
 
@@ -88,4 +88,81 @@ test('ART-08: the installed list survives a restart, rejects tampered entries an
   assert.deepEqual(new AppSettings(dir).load().apps, [{ token: TOKEN, title: 'ok', server: 'https://a.example', installedAt: 0, shortcut: null }]);
   const many = Array.from({ length: apps.MAX_APPS + 5 }, (_, i) => ({ token: `tok_${String(i).padStart(10, '0')}`, title: 't', server: 'https://a.example' }));
   assert.equal(apps.cleanApps(many).length, apps.MAX_APPS);
+});
+
+
+
+test('ART-08: shortcut conflicts are never overwritten (including a second name collision)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sklubot-shortcut-test-'));
+  try {
+    const o = { platform: 'win32', token: TOKEN, title: 'Devis', exe: 'x', desktopDir: dir, appsDir: dir, icon: '', taken: fs.existsSync };
+    for (const n of ['Devis', `Devis ${TOKEN.slice(0, 6)}`]) fs.writeFileSync(path.join(dir, `${n}.lnk`), 'foreign');
+    const plan = apps.shortcutPlan(o);
+    assert.equal(plan.kind, 'lnk');
+    assert.equal(path.basename(plan.path), `Devis ${TOKEN.slice(0, 6)}-2.lnk`);
+    // Real filesystem: an external writer can win between planning and creating the link.
+    fs.writeFileSync(plan.path, 'new foreign file');
+    assert.throws(() => apps.writeShortcutExclusive(plan, (p) => { fs.writeFileSync(p, 'ours'); return true; }), { code: 'EEXIST' });
+    assert.equal(fs.readFileSync(plan.path, 'utf8'), 'new foreign file');
+    assert.equal(fs.readdirSync(dir).length, 3);
+    assert.throws(() => apps.shortcutPlan({ ...o, taken: () => true }));
+    assert.equal(apps.fileTitle('CON'), 'Application CON');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('ART-08: Linux writes exclusively and removal requires a verified shortcut', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sklubot-shortcut-test-'));
+  try {
+    const o = { platform: 'linux', token: TOKEN, title: 'Devis', exe: '/opt/Sklubot/sklubot', desktopDir: dir, appsDir: dir, icon: '' };
+    const plan = apps.shortcutPlan(o);
+    const readLink = () => { throw new Error('not Windows'); };
+    const p = apps.writeShortcutExclusive(plan, () => false);
+    assert.equal(p, plan.path);
+    assert.equal(apps.ownsShortcut({ ...o, shortcut: p, readLink }), true);
+    assert.throws(() => apps.writeShortcutExclusive(plan, () => false), { code: 'EEXIST' });
+    assert.throws(() => apps.shortcutPlan({ ...o, taken: fs.existsSync }));
+    const unrelated = path.join(dir, 'other.desktop');
+    fs.copyFileSync(p, unrelated);
+    assert.equal(apps.ownsShortcut({ ...o, shortcut: unrelated, readLink }), false);
+    fs.writeFileSync(p, 'foreign');
+    assert.equal(apps.ownsShortcut({ ...o, shortcut: p, readLink }), false);
+    fs.unlinkSync(p);
+    if (process.platform !== 'win32') {
+      fs.symlinkSync(unrelated, p);
+      assert.equal(apps.ownsShortcut({ ...o, shortcut: p, readLink }), false);
+      assert.throws(() => apps.writeShortcutExclusive(plan, () => false), { code: 'EEXIST' });
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('ART-08: failed settings persistence does not publish an in-memory install or uninstall', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sklubot-apps-'));
+  try {
+    const s = new AppSettings(dir).load();
+    const app = { token: TOKEN, title: 'Devis', server: 'https://a.example', installedAt: 1, shortcut: null };
+    const save = s.save.bind(s);
+    s.save = () => { throw new Error('disk full'); };
+    assert.throws(() => s.putApp(app), /disk full/);
+    assert.deepEqual(s.apps, []);
+    s.save = save;
+    assert.equal(s.putApp(app), true);
+    s.save = () => { throw new Error('disk full'); };
+    assert.throws(() => s.removeApp(TOKEN), /disk full/);
+    assert.deepEqual(s.apps, [app]);
+    assert.deepEqual(new AppSettings(dir).load().apps, [app]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test('ART-08: Windows removal refuses unrelated links even when their path was stored', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sklubot-shortcut-test-'));
+  try {
+    const shortcut = path.join(dir, 'Devis.lnk');
+    fs.writeFileSync(shortcut, 'fake shortcut metadata for adapter test');
+    const o = { platform: 'win32', token: TOKEN, shortcut, desktopDir: dir, appsDir: dir, exe: 'C:/Sklubot.exe' };
+    assert.equal(apps.ownsShortcut({ ...o, readLink: () => ({ args: apps.appLink(TOKEN), target: o.exe }) }), true);
+    assert.equal(apps.ownsShortcut({ ...o, readLink: () => ({ args: apps.appLink('foreign_token_1234'), target: o.exe }) }), false);
+    assert.equal(apps.ownsShortcut({ ...o, readLink: () => ({ args: apps.appLink(TOKEN), target: 'C:/Other.exe' }) }), false);
+    assert.equal(apps.ownsShortcut({ ...o, desktopDir: path.join(dir, 'other'), readLink: () => ({ args: apps.appLink(TOKEN), target: o.exe }) }), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

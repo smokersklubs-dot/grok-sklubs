@@ -24,12 +24,26 @@ export function terminalInput(value: unknown): { text: string } | { key: string 
   return null;
 }
 import { sshCommand, type SshProfile } from "./ssh-profile.js";
-export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key", id = "", key = "", profile?: SshProfile, lifetimeSeconds = TERMINAL_LIFETIME_SECONDS): string[] {
+const launchers = {"claude-code":"claude",codex:"codex",opencode:"opencode"} as const;
+export type TerminalLauncher = keyof typeof launchers;
+export function terminalLauncher(value:unknown):TerminalLauncher|null {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 1) return null;
+  const name=(value as Record<string,unknown>).launcher;
+  return typeof name==="string" && Object.hasOwn(launchers,name) ? name as TerminalLauncher : null;
+}
+export function launcherBinary(launcher:TerminalLauncher):string {
+  if(!Object.hasOwn(launchers,launcher))throw Error("Invalid terminal launcher");
+  return launchers[launcher];
+}
+export const launcherProbe = (launcher:TerminalLauncher) => ["sh","-c",'command -v "$1" >/dev/null 2>&1',"sh",launcherBinary(launcher)];
+
+export function terminalArgs(op: "list" | "create" | "capture" | "close" | "key", id = "", key = "", profile?: SshProfile, lifetimeSeconds = TERMINAL_LIFETIME_SECONDS, launcher?: TerminalLauncher): string[] {
   if (op === "list") return [...prefix, "list-sessions", "-F", "#{session_name}"];
   if (!validTerminalId(id)) throw Error("Invalid terminal id");
   if (op === "create" && (!Number.isSafeInteger(lifetimeSeconds) || lifetimeSeconds < 60 || lifetimeSeconds > 86400)) throw Error("Invalid terminal lifetime");
+  if (op === "create" && launcher && profile) throw Error("SSH and local CLI are mutually exclusive");
   if (op === "create") return [...prefix, "new-session", "-d", "-s", id, "-x", "100", "-y", "28", "-c", "/root/files",
-    profile ? sshCommand(profile, lifetimeSeconds) : `exec env HISTFILE=/dev/null timeout --foreground -k 5s ${lifetimeSeconds}s bash --noprofile --norc -i`];
+    profile ? sshCommand(profile, lifetimeSeconds) : `exec env HISTFILE=/dev/null timeout --foreground -k 5s ${lifetimeSeconds}s bash --noprofile --norc -i${launcher ? " -c "+ "'"+launcherBinary(launcher)+"; exec bash --noprofile --norc -i'" : ""}`];
   if (op === "capture") return [...prefix, "capture-pane", "-p", "-e", "-J", "-S", "-200", "-t", id + ":0.0"];
   if (op === "close") return [...prefix, "kill-session", "-t", "=" + id];
   if (!keys.has(key)) throw Error("Invalid terminal key");

@@ -8,7 +8,7 @@
  * their own account's events because they filter on `userId` (automations.ts does).
  */
 
-export const INTERNAL_EVENTS = ["board.task_done", "board.task_blocked", "idea.resolved", "routine.run_ok", "routine.run_failed", "flow.page_changed", "flow.run_failed"] as const;
+export const INTERNAL_EVENTS = ["board.task_done", "board.task_blocked", "idea.resolved", "routine.run_ok", "routine.run_failed", "flow.page_changed", "flow.run_failed", "webhook.delivery_failed"] as const;
 export type InternalEventType = (typeof INTERNAL_EVENTS)[number];
 export const isInternalEvent = (s: unknown): s is InternalEventType => (INTERNAL_EVENTS as readonly string[]).includes(String(s));
 
@@ -23,6 +23,7 @@ export interface InternalEvent {
   label: string;
   /** "trigger": an automation caused it, so no automation reacts to it. */
   cause?: "trigger";
+  /** Observer notification from durable workflow completion: its automation targets are independently claimed. */
   durableTerminalRunId?: string;
   data?: Record<string, unknown>;
 }

@@ -25,7 +25,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # The official command-line tools of Anthropic and OpenAI, so a bot can work on its owner's own
 # subscription (Claude Pro/Max, ChatGPT Plus/Pro) once signed in on this computer.
-RUN npm install -g --no-audit --no-fund @anthropic-ai/claude-code @openai/codex && npm cache clean --force
+# OpenCode v1 is pinned to the verified ACP v1 + HTTP MCP contract of the native agent engine.
+# No credentials or model calls are needed to install these tools.
+RUN npm install -g --no-audit --no-fund @anthropic-ai/claude-code @openai/codex opencode-ai@1.19.6 \
+    && npm cache clean --force \
+    && claude --version && codex --version && test "$(opencode --version)" = '1.19.6'
 
 # Agent Reach (MIT, https://github.com/Panniantong/Agent-Reach): read-only search and reading of the web and social
 # sites, as a command-line tool printing JSON. Installed with uv from the pinned GitHub release asset of v1.6.1 — never

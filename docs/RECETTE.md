@@ -41,7 +41,7 @@ git fetch
 npm run release:check -- https://ton-adresse-sklubot.fr                 # compare avec origin/main
 npm run release:check -- https://ton-adresse-sklubot.fr --ref v1.2.0    # ou avec une étiquette, une branche, un commit
 # Candidat commercial : les avertissements sont aussi bloquants ; HTTPS et SHA Git complet exigés.
-npm run release:check -- https://ton-adresse-sklubot.fr --ref <SHA-complet-du-candidat> --strict
+npm run release:check -- https://ton-adresse-sklubot.fr --ref HEAD --strict --companions
 ```
 
 Elle ne fait que **lire** (aucun compte, rien d'écrit) et affiche une ligne par point :
@@ -52,6 +52,7 @@ Elle ne fait que **lire** (aucun compte, rien d'écrit) et affiche une ligne par
 | `version` | le commit en ligne est **celui attendu** (`origin/main` par défaut) |
 | `web app` | la page d'accueil de l'application se charge |
 | `static files` | les fichiers de l'application (`/assets/…`), le manifeste et l'icône répondent |
+| `companions` | Avec `--companions`, contrôler 177 identifiants, 2 850 boucles et quatre WebP. Pour la [réception du catalogue](COMPAGNONS.md#contrôler-le-catalogue-servi), utiliser `--companions=full` sur le commit candidat, avec environ 817 Mo de transfert. |
 | `public routes` | `/api/downloads`, `/telecharger`, `/confidentialite` répondent |
 | `visitor /api/me` | un visiteur est bien vu comme « pas connecté » |
 | `private routes` | `/api/bots` et `/api/health/deep` refusent un visiteur (401) |

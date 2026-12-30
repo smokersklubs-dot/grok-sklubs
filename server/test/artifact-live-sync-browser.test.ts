@@ -149,10 +149,60 @@ test("ART-13: a lost create acknowledgement never produces a second record or ov
       await page.getByText(/^Changes not sent:.*\(2\)$/).waitFor();
       const path = "/api/pages/test/records/personal/quotes";
       const post = { method: "POST", path: path + "?version=3", id, account: "owner" };
-      assert.deepEqual(requests, [post, { method: "PUT", path: path + "/" + id + "?version=3", id: undefined, account: "owner" }, post]);
+      assert.deepEqual(requests, [post, post], "the provisional update never goes upstream without a confirmed create receipt");
       assert.equal(await page.getByText(/^Offline: changes waiting/).count(), 0);
       assert.deepEqual(failures, []);
       await page.close();
     }
   } finally { await browser.close(); }
+});
+
+test("ART-13: a confirmed create with a newer record generation flushes its approved provisional edit", {
+  skip: mustRun("browser", !available && "Chromium not installed"),
+}, async () => {
+  const bundle=await frameBundle(false);
+  const app=`<!doctype html><body><button id="save">Create</button><p id="status"></p><script>
+    document.querySelector("#save").onclick = async function(){
+      const entries=window.sklubot.records("quotes");
+      const first=await entries.create({total:14});
+      const second=await entries.update(first.id,{total:99},first.revision);
+      document.querySelector("#status").textContent=[first.id,first.queued,second.queued].join(" ");
+    };
+  </script></body>`;
+  const browser=await chromium.launch({executablePath,headless:true,args:["--disable-gpu"]});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(7000);
+    const calls: {method:string,path:string,body:any}[]=[];
+    const failures:string[]=[];let online=false;
+    page.on("pageerror",(e:Error)=>failures.push(e.message));
+    await page.route("**/*",async (route:any)=>{
+      const req=route.request(), url=new URL(req.url());
+      if(url.origin!=="http://localhost:3001")return route.abort();
+      if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:'<div id="root"></div><script src="/app.js"></script>'});
+      if(url.pathname==="/app.js")return route.fulfill({contentType:"application/javascript",body:bundle.outputFiles[0].text});
+      if(url.pathname==="/p/test/v/3/exp.mac/")return route.fulfill({contentType:"text/html",headers:{"Content-Security-Policy":"sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'"},body:withArtifactSDK(app,url.searchParams.get("atelier")??undefined)});
+      const body=req.postDataJSON();calls.push({method:req.method(),path:url.pathname+url.search,body});
+      if(!online)return route.abort("connectionreset");
+      if(req.method()==="POST")return route.fulfill({status:201,json:{id:body.id,revision:8,value:body.value}});
+      if(req.method()==="PUT"&&body.revision===8)return route.fulfill({status:200,json:{id:url.pathname.split("/").at(-1),revision:9,value:body.value}});
+      return route.fulfill({status:409,json:{error:"conflict"}});
+    });
+    await page.goto("http://localhost:3001/");
+    const frame=page.frameLocator("iframe");
+    const approve=page.getByRole("button",{name:"Save these data",exact:true});
+    await frame.locator("#save").click();await approve.waitFor();await approve.click();
+    await page.getByText(/^Offline: changes waiting.*\(1\)$/).waitFor();
+    await approve.click();
+    await page.getByText(/^Offline: changes waiting.*\(2\)$/).waitFor();
+    const id=calls[0].body.id;
+    await frame.getByText(id+" true true",{exact:true}).waitFor();
+    assert.equal(calls.length,1,"do not send a provisional revision");
+    online=true;
+    await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+    await page.getByText(/^Offline: changes waiting/).waitFor({state:"hidden"});
+    assert.deepEqual(calls.map(x=>[x.method,x.body]),[["POST",{id,value:{total:14}}],["POST",{id,value:{total:14}}],["PUT",{value:{total:99},revision:8}]]);
+    assert.equal(await page.getByText(/^Changes not sent:/).count(),0);
+    assert.deepEqual(failures,[]);
+  } finally {await browser.close();}
 });

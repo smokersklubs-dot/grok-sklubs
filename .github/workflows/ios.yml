@@ -1,9 +1,22 @@
 name: ios
 
+# Also test the isolated #391 head. This cannot qualify a merge with main.
 on:
+  push:
+    branches: ['codex/ollobu-fin-01-13-20261227']
+    paths: ['mobile/**', '.github/workflows/ios.yml']
   pull_request:
     paths: ['mobile/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Architecture du runner standard (mêmes contrôles iOS)'
+        type: choice
+        required: true
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
 
 permissions:
   contents: read
@@ -14,11 +27,16 @@ concurrency:
 
 jobs:
   simulator:
-    runs-on: macos-26
+    # PR #391: ARM64 jobs were cancelled before acquisition; try the standard Intel pool.
+    # Preserve the identical simulator gate and its check name for both architectures.
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner) || (github.repository == 'smokersklubs-dot/grok-sklubs' && ((github.event_name == 'push' && github.ref == 'refs/heads/codex/ollobu-fin-01-13-20261227') || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227')) && 'macos-26-intel') || 'macos-26' }}
     permissions:
       contents: read
       actions: read
-    timeout-minutes: 60
+    # On #391 job 162878907190 compiled successfully and launched after 89 minutes,
+    # then reached the 90-minute cap while extracting Maestro. Reserve 120 minutes
+    # only for this internal branch, keeping every simulator assertion and test limit.
+    timeout-minutes: ${{ (github.repository == 'smokersklubs-dot/grok-sklubs' && ((github.event_name == 'push' && github.ref == 'refs/heads/codex/ollobu-fin-01-13-20261227') || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227'))) && 120 || 60 }}
     env:
       SKLUBOT_VARIANT: store
       SKLUBOT_LIVE_ACTIVITY: '1'
@@ -59,8 +77,8 @@ jobs:
           npm ci
           npm run store:check
           node scripts/test-voice-ios-codec.mjs
-          # Dynamic app.config.ts already declares the plugin; do not ask Expo to rewrite it.
-          npm install --no-save --package-lock=false @bacons/apple-targets@5.0.0 sharp@0.35.5
+          # npm ci installed the same locked Apple toolchain as the mobile dependency audits.
+          node --test scripts/ios-build-dependencies.test.mjs
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
           # Expo display name changes its generated project, not the registered app ID.
@@ -75,6 +93,7 @@ jobs:
             }
           APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/$SCHEME.app"
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
+          test "$(plutil -extract CFBundleDisplayName raw "$APP/Info.plist")" = "Ollobu"
           test "$(plutil -extract NSSupportsLiveActivities raw "$APP/Info.plist")" = true
           EXT="$APP/PlugIns/SklubotLive.appex"
           test -d "$EXT"

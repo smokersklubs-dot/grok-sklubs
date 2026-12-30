@@ -118,3 +118,55 @@ test("inbox read receipts are explicit, exact, scoped and subject to strict owne
  const senderDesk=(await call("GET",`/workspaces/${ws.id}/desk`,lea)).json.items;
  assert.equal(senderDesk.find((item:any)=>item.id===selected).read,true);assert.equal(senderDesk.find((item:any)=>item.id===untouched).read,false);
 });
+
+test("read receipts require an explicit one-time approval and rules count as outside input", async () => {
+  const ib = partnerTools.find((t) => t.spec.name === "partner_inbox")!;
+  const rules = partnerTools.find((t) => t.spec.name === "partner_rules")!;
+  assert.equal(rules.outside, true);
+  assert.equal(rules.parallel, true);
+  assert.ok(!ib.parallel);
+  const created = (await call("POST", "/bots", wei, { name: "Reader" })).json.bot;
+  const { bots } = await import("../src/store.js");
+  const bot = bots.byId(created.id)!;
+  assert.equal(bot.userId, wei.id);
+  const ctx = { botId: bot.id, tainted: true };
+  for (const input of [{}, { mark_read: false }, { mark_read: "true" }]) assert.equal(ib.gate!(input, ctx), null);
+  const yes = ib.gate!({ mark_read: true }, ctx);
+  assert.ok(yes?.strict && yes.once);
+  const delivery = send({ workspaceId: ws.id, fromUser: lea.id, toUser: wei.id, subject: "dispatch", text: "Sector 9", approved: true });
+  const reader = { user: users.byId(wei.id)!, bot, depth: 0, signal: new AbortController().signal };
+  const receipt = () => q.get<{read_at: number | null}>("SELECT read_at FROM share_items WHERE id = ?", delivery.id)!.read_at;
+  await ib.run({}, reader);
+  assert.equal(receipt(), null);
+  const result = await ib.run({ mark_read: true, item_ids: [delivery.id] }, reader);
+  assert.ok(!result.isError);
+  assert.ok(receipt());
+});
+
+test("viewers see shared items only, cannot send or administer, and lose access when removed", async () => {
+  const viewer = person("observer@example.com", "Observer");
+  q.run("INSERT INTO workspace_members (workspace_id, user_id, role, created_at) VALUES (?, ?, 'viewer', ?)", ws.id, viewer.id, Date.now());
+  const base = `/workspaces/${ws.id}`;
+  const item = { subject: "dispatch", text: "A private delivery" };
+  const privateItem = send({ workspaceId: ws.id, fromUser: lea.id, toUser: wei.id, ...item, approved: true });
+  const publicItem = send({ workspaceId: ws.id, fromUser: lea.id, toUser: null, subject: "dispatch", text: "All hands", approved: true });
+  const rows = (await call("GET", base + "/desk", viewer)).json.items as { id: string }[];
+  assert.ok(rows.some((i) => i.id === publicItem.id));
+  assert.ok(!rows.some((i) => i.id === privateItem.id));
+  assert.equal((await call("POST", base + "/desk", viewer, item)).status, 403);
+  assert.equal((await call("GET", base + "/share-rules", viewer)).status, 200);
+  assert.equal((await call("PUT", base + "/share-rules", viewer, { subject: "dispatch", rule: "auto" })).status, 403);
+  assert.equal((await call("DELETE", base + "/share-rules/dispatch", viewer)).status, 403);
+  q.run("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", ws.id, viewer.id);
+  assert.equal((await call("GET", base + "/desk", viewer)).status, 404);
+  assert.deepEqual((await call("GET", "/partner/inbox", viewer)).json.items, []);
+});
+
+test("subjects retain a literal percent sign and locked rules stay locked on read", async () => {
+  const path = `/workspaces/${ws.id}/share-rules`;
+  assert.equal((await call("PUT", path, lea, { subject: "marge", rule: "never" })).status, 200);
+  assert.ok((await call("GET", path, lea)).json.rules.some((r: {subject: string; locked: boolean}) => r.subject === "marge" && r.locked));
+  assert.equal((await call("PUT", path, lea, { subject: "100%", rule: "auto" })).status, 200);
+  assert.equal((await call("DELETE", path + "/100%25", lea)).status, 200);
+  assert.equal(decide(ws.id, "100%").rule, "ask");
+});

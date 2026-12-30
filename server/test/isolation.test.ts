@@ -255,6 +255,8 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   assert.doesNotMatch(composio.text,MARK,"even the owner response does not return provider identifiers");
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
+  ids.shareSubject = "shipments";
+  assert.equal((await A("PUT", `/workspaces/${ids.ws}/share-rules`, { subject: ids.shareSubject, rule: "ask" })).status, 200);
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
   assert.equal((await call(api, "v", "POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") })).status, 200);
   ids.invite = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "later@example.com", role: "member" })).json.invite.id;
@@ -539,6 +541,7 @@ const VIEWER_WORK: Record<string, number> = {
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {
   "GET /workspaces/:wid/members": 200,
+  // Viewers can read the team's rules and their own desk. Sending and changing rules remain forbidden.
   "GET /workspaces/:wid/share-rules": 200, "GET /workspaces/:wid/desk": 200,
   // Spec 09 (teambriefroutes.ts): the team brief is read by every member, viewers too; the follow-ups and the questions
   // they list are the caller's own (none here). Writing the brief or its follow-ups is the owner's and admins' (403).

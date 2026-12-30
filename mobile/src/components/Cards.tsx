@@ -1,4 +1,3 @@
-import { socialHandoffWords,videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 /**
  * Cards in the conversation, natively, with the same server calls as the web app (web/src/components/Cards.tsx,
  * Wave5.tsx, Wave5b.tsx): approvals, questions, app connections, screen takeovers, secrets, uncertain actions,
@@ -22,6 +21,7 @@ import { radius, useTheme } from "../theme";
 import { SecretInput, useBusy } from "./cardKit";
 import { ConnectSheet } from "./ConnectSheet";
 import { Icon } from "./Icon";
+import { socialHandoffWords,videoHandoffWords } from "../../../server/src/clientshared/projecthandoffwords";
 import { Button, Chip, ErrorNote } from "./ui";
 
 type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
@@ -589,14 +589,18 @@ function TrajectoryText({ card }: { card: Of<"trajectory"> }) {
   );
 }
 
-function SocialDraftPointer({card}:{card:Of<"project_handoff">}){
- const user=useStore(s=>s.user),word=(card.project.studio==="video"?videoHandoffWords:socialHandoffWords)(user?.locale??"en");
- if(!["social","video"].includes(card.project.studio)||card.project.ownerId!==user?.id)return null;
- return <Shell><Head icon="send" title={word.saved} sub={word.webOnly}/></Shell>;
+function ProjectHandoff({card}: {card:Of<"project_handoff">}) {
+  const t = useT();
+  const {c}=useTheme();
+  const owner=useStore(s=>s.user?.id);
+  const words=card.project.studio==="video"?videoHandoffWords(t.locale):socialHandoffWords(t.locale);
+  if (!["social","video"].includes(card.project.studio) || card.project.ownerId !== owner) return null;
+  return <Shell><Head icon="tasks" title={words.saved}/><Text style={{color:c.text2}}>{words.webOnly}</Text></Shell>;
 }
+
 export function CardView({ card, bot, seq }: { card: Card; bot: Bot; seq: number }) {
   switch (card.type) {
-    case "project_handoff": return <SocialDraftPointer card={card}/>;
+    case "project_handoff": return <ProjectHandoff card={card} />;
     case "approval": return <Approval card={card} bot={bot} />;
     case "question": return <Question card={card} bot={bot} seq={seq} />;
     case "connect": return <Connect card={card} bot={bot} seq={seq} />;

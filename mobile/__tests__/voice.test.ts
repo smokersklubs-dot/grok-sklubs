@@ -4,6 +4,7 @@ import { fromBase64, toBase64 } from "../src/lib/screen";
 import type { Thread } from "../src/state/reducers";
 import { DeviceCall, type DeviceCallDeps } from "../src/voice/deviceCall";
 import { ServerCall, type CallPatch, type ServerCallDeps, type WsLike } from "../src/voice/serverCall";
+import { currentNativeViseme, playbackMotion } from "../src/voice/playbackMotion";
 import { voiceCallAvailable } from "../src/voice/availability";
 import { cutLast, handshakeStatus, reconnectDelay, recognitionLang, speakable, transcriptOf, withAssistantSentence, withFinal, withPartial, type CallLine } from "../src/voice/text";
 
@@ -26,7 +27,7 @@ class FakeWs implements WsLike {
   json() { return this.sent.filter((s): s is string => typeof s === "string").map((s) => JSON.parse(s)); }
 }
 
-function serverSetup(over: Partial<ServerCallDeps> = {}) {
+function serverSetup(over: Partial<ServerCallDeps> = {}, meter = false, failureEvents = false) {
   const sockets: FakeWs[] = [];
   const state: CallPatch = {};
   let lines: CallLine[] = [];
@@ -37,6 +38,12 @@ function serverSetup(over: Partial<ServerCallDeps> = {}) {
     play(id: number, b: string) { this.played.push([id, b]); }, stopPlayback() { this.stops++; }, setVolume(v: number) { this.volume = v; },
     onPcm(fn: (d: string, l: number) => void) { this.pcm = fn; return () => { this.pcm = null; }; },
     onPlayed(fn: (id: number) => void) { this.done = fn; return () => { this.done = null; }; },
+    fail: null as null | ((id: number) => void),
+    onPlaybackFailed: failureEvents ? (fn: (id: number) => void) => { audio.fail=fn; return () => { audio.fail=null; }; } : undefined,
+    output: null as null | ((id: number, level: number, positionMs?: number) => void),
+    onPlaybackLevel: meter ? (fn: (id: number, level: number, positionMs?: number) => void) => {
+      audio.output = fn; return () => { audio.output = null; };
+    } : undefined,
   };
   const timers: (() => void)[] = [];
   const failures: string[] = [];
@@ -57,6 +64,247 @@ function serverSetup(over: Partial<ServerCallDeps> = {}) {
 }
 
 describe("server voice call (same protocol as the web)", () => {
+  it("fails an active native playback without sending played; old interrupted failure is ignored", () => {
+    const s = serverSetup({}, true, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    const chunk = (id: number) => {
+      ws.msg({ type: "audio", id, text: "" });
+      ws.msg(new Uint8Array([1]).buffer);
+      return s.audio.played.at(-1)![0];
+    };
+    const a=chunk(1); s.call.bargeIn(); ws.msg({type:"barge_in"});
+    const b=chunk(2);
+    s.audio.fail!(a); expect(s.failures).toEqual([]);
+    s.audio.fail!(b);
+    expect(s.failures).toEqual(["playback"]);
+    expect(ws.closedWith).toBe(4009);
+    expect(ws.json().some(m=>m.type==="played")).toBe(false);
+    expect(s.audio.capturing).toBe(false);
+    expect(s.audio.fail).toBeNull();
+  });
+
+
+  it("keeps transport open for PCM but waits for the optional capture receipt before showing listening", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "capture_ready" });
+    expect(s.state.status).toBe("connecting");
+    ws.msg({ type: "ready", captureAck: true, stt: "a", tts: "b" });
+    expect(s.state).toMatchObject({ status: "connecting", listening: false });
+    s.audio.pcm!(toBase64(new Uint8Array(640)), 0.05);
+    expect(ws.sent.filter(x => x instanceof ArrayBuffer)).toHaveLength(1);
+    s.setMuted(true); s.call.mute(true);
+    ws.msg({ type: "capture_ready" });
+    expect(s.state).toMatchObject({ status: "live", listening: false });
+    s.setMuted(false); s.call.mute(false);
+    expect(s.state.listening).toBe(true);
+    ws.drop(); s.timers[0]();
+    const next = s.sockets[1];
+    next.open(); next.msg({ type: "ready", captureAck: true });
+    expect(s.state).toMatchObject({ status: "reconnecting", listening: false });
+    ws.msg({ type: "capture_ready" });
+    expect(s.state.status).toBe("reconnecting");
+    next.msg({ type: "capture_ready" });
+    expect(s.state).toMatchObject({ status: "live", listening: true });
+    s.call.stop();
+    const old = serverSetup();
+    old.call.start(); old.sockets[0].open(); old.sockets[0].msg({ type: "ready" });
+    expect(old.state).toMatchObject({ status: "live", listening: true });
+    old.call.stop();
+  });
+
+
+  it("uses only rendered output for the talking expression, including silence, stale events and reconnects", () => {
+    const s = serverSetup({}, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    const play = (socket: FakeWs) => {
+      socket.msg({ type: "audio", id: 1, text: "bonjour" });
+      socket.msg(new Uint8Array([1]).buffer);
+      return s.audio.played.at(-1)![0];
+    };
+    const first = play(ws);
+    expect(s.state).toMatchObject({ speaking: true, outputAudible: false });
+    s.audio.pcm!(toBase64(new Uint8Array(640)), 0.5);
+    s.audio.output!(first, 0);
+    expect(s.state.outputAudible).toBe(false);
+    s.audio.output!(first, 0.2);
+    expect(s.state.outputAudible).toBe(true);
+    s.audio.output!(first, 0);
+    expect(s.state.outputAudible).toBe(true);
+    s.audio.output!(first, 0);
+    expect(s.state.outputAudible).toBe(false);
+    s.audio.output!(first, Number.NaN);
+    expect(s.state.outputAudible).toBe(false);
+    s.audio.done!(first);
+    expect(ws.json().at(-1)).toEqual({ type: "played", id: 1 });
+    expect(s.state.speaking).toBe(false);
+    const previous = play(ws);
+    ws.drop(); s.timers[0]();
+    const next = s.sockets[1];
+    next.open(); next.msg({ type: "ready" });
+    const current = play(next);
+    expect(current).not.toBe(previous);
+    s.audio.output!(previous, 0.8);
+    s.audio.done!(previous);
+    expect(s.state).toMatchObject({ speaking: true, outputAudible: false });
+    s.audio.output!(current, 0.1);
+    expect(s.state.outputAudible).toBe(true);
+    s.call.bargeIn();
+    s.audio.output!(current, 0.8);
+    expect(s.state).toMatchObject({ speaking: false, outputAudible: false });
+    s.call.stop();
+    expect(s.audio.output).toBeNull();
+  });
+
+  it("forwards only actual output energy to presentation and resets on interruption or replacement", () => {
+    const samples: number[] = [];
+    const s = serverSetup({ outputLevel: n => samples.push(n) }, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    ws.msg({ type: "audio", id: 8, text: "bonjour" });
+    ws.msg(new Uint8Array([1]).buffer);
+    const id = s.audio.played.at(-1)![0];
+    s.audio.pcm!(toBase64(new Uint8Array(640)), 0.9);
+    s.audio.output!(id + 1, 0.8);
+    s.audio.output!(id, NaN);
+    expect(samples).toEqual([]);
+    s.audio.output!(id, 0.08);
+    s.audio.output!(id, 0.25);
+    s.audio.output!(id, 0);
+    expect(samples).toEqual([0.08, 0.25, 0]);
+    s.call.bargeIn();
+    expect(samples.at(-1)).toBe(0);
+    const count = samples.length;
+    s.audio.output!(id, 0.8);
+    expect(samples).toHaveLength(count);
+    s.call.stop();
+    expect(samples.at(-1)).toBe(0);
+  });
+
+  it("settles the expression when playback measurements stop, without acknowledging the audio", () => {
+    jest.useFakeTimers();
+    const samples: number[] = [];
+    const s = serverSetup({ outputLevel: n => samples.push(n) }, true);
+    try {
+      s.call.start();
+      const ws = s.sockets[0];
+      ws.open(); ws.msg({ type: "ready" });
+      ws.msg({ type: "audio", id: 8, text: "bonjour" });
+      ws.msg(new Uint8Array([1]).buffer);
+      const id = s.audio.played.at(-1)![0];
+      s.audio.output!(id, 0.2);
+      jest.advanceTimersByTime(219);
+      expect(s.state.outputAudible).toBe(true);
+      jest.advanceTimersByTime(1);
+      expect(s.state).toMatchObject({ speaking: true, outputAudible: false });
+      expect(samples.at(-1)).toBe(0);
+      expect(ws.json().some(m => m.type === "played")).toBe(false);
+      s.audio.output!(id, 0.1);
+      expect(s.state.outputAudible).toBe(true);
+      s.audio.done!(id);
+      expect(ws.json().at(-1)).toEqual({ type: "played", id: 8 });
+      expect(s.state.speaking).toBe(false);
+    } finally { s.call.stop(); jest.useRealTimers(); }
+  });
+
+  it("ignores an older audio chunk or rendered position after the next mouth shape starts", () => {
+    const shapes: (string | null)[] = [];
+    const s = serverSetup({ outputViseme: shape => shapes.push(shape) }, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    const track = { version: 1, durationMs: 100, cues: [{ startMs: 0, endMs: 30, shape: "closed" }, { startMs: 30, endMs: 100, shape: "wide" }] };
+    const chunk = (id: number) => {
+      ws.msg({ type: "audio", id, text: "", ms: 100, visemes: track });
+      ws.msg(new Uint8Array([1]).buffer);
+      return s.audio.played.at(-1)![0];
+    };
+    const a = chunk(1), b = chunk(2);
+    s.audio.output!(a, 0.2, 10);
+    s.audio.output!(b, 0.2, 40);
+    expect(shapes.at(-1)).toBe("wide");
+    s.audio.output!(a, 0.2, 10);
+    expect(shapes.at(-1)).toBe("wide");
+    s.audio.output!(b, 0.2, 10);
+    expect(shapes.at(-1)).toBe("wide");
+    s.audio.done!(a);
+    expect(shapes.at(-1)).toBe("wide");
+    s.audio.done!(b);
+    expect(shapes.at(-1)).toBeNull();
+    s.call.stop();
+  });
+
+  it("offers the same rendered position and energy in one portrait update without muting sound", () => {
+    const outputLevel = playbackMotion.begin("a");
+    const outputViseme = playbackMotion.visemes.begin("a");
+    const seen: unknown[] = [];
+    const off = playbackMotion.subscribe("a", (level) => seen.push([level, currentNativeViseme("a")]), 220);
+    const s = serverSetup({ outputLevel, outputViseme }, true);
+    try {
+      s.call.start();
+      const ws = s.sockets[0];
+      ws.open(); ws.msg({ type: "ready" });
+      ws.msg({ type: "audio", id: 8, ms: 500, visemes: { version: 1, durationMs: 500,
+        cues: [{ startMs: 0, endMs: 100, shape: "closed" }, { startMs: 100, endMs: 300, shape: "wide" }] } });
+      ws.msg(new Uint8Array([1]).buffer);
+      const id = s.audio.played[0][0];
+      s.audio.output!(id, 0.1, 25);
+      s.audio.output!(id, 0.2, 200);
+      s.audio.output!(id, 0.3, 350);
+      expect(seen.slice(-3)).toEqual([[0.1, "closed"], [0.2, "wide"], [0.3, "rest"]]);
+      expect(s.state).toMatchObject({ outputAudible: true, speaking: true });
+      expect(currentNativeViseme("other")).toBeNull();
+      s.call.bargeIn();
+      expect(seen.at(-1)).toEqual([0, null]);
+      expect(ws.json().some(m => m.type === "played")).toBe(false);
+    } finally {
+      off();
+      s.call.stop();
+      playbackMotion.clear();
+    }
+  });
+
+  it("selects visemes against native rendered PCM position, never against arrival time", () => {
+    const shapes: (string | null)[] = [];
+    const s = serverSetup({ outputViseme: shape => shapes.push(shape) }, true);
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open(); ws.msg({ type: "ready" });
+    ws.msg({ type: "audio", id: 8, text: "bonjour", ms: 500, visemes: { version: 1, durationMs: 500,
+      cues: [{ startMs: 0, endMs: 100, shape: "closed" }, { startMs: 100, endMs: 300, shape: "wide" }] } });
+    ws.msg(new Uint8Array([1]).buffer);
+    const id = s.audio.played.at(-1)![0];
+    expect(shapes).toEqual([]);
+    s.audio.output!(id, 0.1); // old native bridge: no rendered position
+    expect(shapes.at(-1)).toBeNull();
+    s.audio.output!(id, 0.1, 25);
+    expect(shapes.at(-1)).toBe("closed");
+    s.audio.output!(id, 0.2, 200);
+    expect(shapes.at(-1)).toBe("wide");
+    s.audio.output!(id, 0, 350);
+    expect(shapes.at(-1)).toBe("rest");
+    s.call.bargeIn();
+    expect(shapes.at(-1)).toBeNull();
+    const count = shapes.length;
+    s.audio.output!(id, 0.8, 200);
+    expect(shapes).toHaveLength(count);
+    s.call.stop();
+  });
+
+  it("explicitly identifies a legacy player without output measurement", () => {
+    const s = serverSetup();
+    s.call.start();
+    expect(s.state.outputAudible).toBeNull();
+    s.call.stop();
+  });
+
   it.each([4401, 4403, 4029, 4010, 4011, 1008])("does not reconnect or switch engines after refusal %i", (code) => {
     const s = serverSetup();
     s.call.start();
@@ -324,6 +572,20 @@ describe("server voice call (same protocol as the web)", () => {
     expect(c.failures).toEqual(["session"]);
   });
 
+  it("still closes and releases capture if the socket drops while sending bye", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.send = () => { throw new Error("transport closed"); };
+    expect(() => s.call.stop()).not.toThrow();
+    expect(ws.closedWith).toBe(1000);
+    expect(s.audio.capturing).toBe(false);
+    expect(s.audio.pcm).toBeNull();
+    ws.drop();
+    expect(s.timers).toHaveLength(0);
+  });
+
   it("hangs up with bye and a normal close", () => {
     const s = serverSetup();
     s.call.start();
@@ -432,6 +694,28 @@ describe("device voice call (the phone's own speech, like the web's browser mode
     d.call.mute(false);
     d.push(row(d.nextSeq(), "assistant", "repris"));
     expect(d.said.map(([, text]) => text)).toEqual(["repris"]);
+  });
+
+  it.each(["done", "error"])("ignores a delayed Android TTS %s from the previous call", async (event) => {
+    const first = deviceSetup();
+    first.call.start();
+    first.speech("final", "Bonjour");
+    await flush();
+    first.push(row(first.nextSeq(), "assistant", "Premier appel"));
+    first.call.stop();
+    const next = deviceSetup();
+    next.call.start();
+    next.speech("final", "Bonjour");
+    await flush();
+    next.push(row(next.nextSeq(), "assistant", "Deuxième appel"));
+    const before = next.listens();
+    next.tts(event, first.said[0][0]);
+    expect(next.state.speaking).toBe(true);
+    expect(next.listens()).toBe(before);
+    next.tts("done", next.said[0][0]);
+    expect(next.state.speaking).toBe(false);
+    expect(next.listens()).toBe(before + 1);
+    next.call.stop();
   });
 
   it("snapshots captions at hang-up even when record creation is delayed", async () => {

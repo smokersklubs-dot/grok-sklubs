@@ -10,7 +10,7 @@
     <string name="relay_status_pairing">En attente du code dans Ollobu</string>
     <string name="relay_status_online">Connecté à %1$s</string>
     <string name="relay_status_waiting">Connexion perdue, nouvel essai dans %1$d s</string>
-    <string name="relay_status_revoked">Ce téléphone a été retiré de Ollobu. Rallume le relais pour le relier à nouveau.</string>
+    <string name="relay_status_revoked">Ce téléphone a été retiré d’Ollobu. Rallume le relais pour le relier à nouveau.</string>
     <string name="relay_status_unauthorized">Le serveur ne reconnaît plus ce téléphone. Rallume le relais pour le relier à nouveau.</string>
     <string name="relay_status_outdated">Cette version de l\'appli est trop ancienne pour ton serveur : mets-la à jour.</string>
     <string name="relay_status_replaced">Ce téléphone s\'est reconnecté ailleurs ; cette connexion a été fermée.</string>

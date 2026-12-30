@@ -72,6 +72,20 @@ else {
   const folder = (key: string) => existsSync(path.dirname(botSocketPath(key)));
   /** Whether something listens behind this computer's socket. */
   const answers = (key: string) => new Promise<boolean>((resolve) => { const s = net.createConnection(botSocketPath(key), () => { s.destroy(); resolve(true); }).on("error", () => resolve(false)); });
+  // The fake Docker run cannot start until the link opens. Report early errors rather than leaving a polling timer behind.
+  async function waitForStart(turn: Promise<string>): Promise<void> {
+    let ended: string | undefined;
+    void turn.then((result) => { ended = result; });
+    const deadline = Date.now() + 30_000;
+    while (!existsSync(making)) {
+      if (ended !== undefined || Date.now() >= deadline) {
+        rmSync(slow, { force: true });
+        assert.fail("Computer did not reach Docker run: " + (ended ?? "timed out"));
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  }
+
   const person = async (name: string) => {
     const u = users.create(`${name}@example.invalid`, name, await hashPasswordAsync(`${name}-password`));
     const bot = bots.create(u.id, { name: `Bot of ${name}` });
@@ -121,7 +135,7 @@ else {
       const key = computerMode === "shared" ? sharedComputers.ensure(p.u.id)[0].id : p.bot.id;
       rmSync(making, { force: true }); writeFileSync(slow, "");
       const turn = screen.holdTurn(p.bot.id, p.u.id).then((release) => { release(); return "on"; }, (err: Error) => err.message);
-      while (!existsSync(making)) await new Promise((r) => setTimeout(r, 20));
+      await waitForStart(turn);
       const r = await remove(p);
       assert.equal(r.status, 200, await r.text());
       rmSync(slow);
@@ -155,7 +169,7 @@ else {
     bots.patch(p.bot.id, { computerMode: "own" });
     rmSync(making, { force: true }); writeFileSync(slow, "");
     const turn = screen.holdTurn(p.bot.id, p.u.id).then((release) => { release(); return "on"; }, (err: Error) => err.message);
-    while (!existsSync(making)) await new Promise((r) => setTimeout(r, 20));
+    await waitForStart(turn);
     await screen.reset(p.bot.id);
     rmSync(slow);
     assert.match(await turn, /wiped while it was starting/);

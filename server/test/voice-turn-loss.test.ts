@@ -10,6 +10,9 @@ process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 
 const { VoiceSession, rememberAcks } = await import("../src/voice/session.js");
+const { wavOf } = await import("../src/voice/vad.js");
+// Synthetic PCM, not a zero-filled header: actual speech delivery requires a playable WAV.
+const fakeSpeechWav = () => wavOf(new Int16Array(4800).fill(100), 24000);
 const { callPhrases } = await import("../src/voice/callflow.js");
 const { stopCommand } = await import("../src/agent/stopcommand.js");
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -23,7 +26,7 @@ function call(opts: { owner?: boolean; tts?: (text: string) => Promise<Buffer>; 
   const session = new VoiceSession({
     send: (data) => { if (typeof data === "string") sent.push(JSON.parse(data)); },
     stt: () => new Promise<string>((resolve, reject) => { finish.push(resolve); fail.push(reject); }),
-    tts: opts.tts ?? (async () => Buffer.alloc(44)),
+    tts: opts.tts ?? (async () => fakeSpeechWav()),
     submit: text => calls.push(text), interrupt: () => stops.push("interrupt"), botBusy: opts.busy ?? (() => true),
     onUserTranscript: (text) => { if (!stopCommand(text)) return false; stops.push("spoken"); return true; },
     partials: !!opts.partials, onPartial: () => {}, steerOnSpeech: owner, bargeIn: { enabled: owner, minSpeechMs: opts.minSpeechMs ?? 250 }, phrases: callPhrases("fr"),
@@ -154,7 +157,7 @@ test("fast whisper mode: previews stay short and rare, so the final is not stuck
 
 test("a long first sentence is read from its first clause; later sentences keep whole-sentence cuts", async () => {
   const said: string[] = [];
-  const x = call({ owner: false, tts: async (text) => { said.push(text); return Buffer.alloc(44); } });
+  const x = call({ owner: false, tts: async (text) => { said.push(text); return fakeSpeechWav(); } });
   try {
     // botText gets the whole row as it grows.
     x.session.botText(1, "Oui, je", true); await x.session.idle();
@@ -183,7 +186,7 @@ test("the acknowledgement of a whole-file voice is synthesized once per call, th
   failNext = true;
   await assert.rejects(voice(phrases.ack(1)));
   assert.equal((await voice(phrases.ack(1))).toString(), phrases.ack(1), "a failure is not remembered");
-  const streamed = Object.assign(async () => Buffer.alloc(44), { stream: async function* () { yield Buffer.alloc(44); } });
+  const streamed = Object.assign(async () => fakeSpeechWav(), { stream: async function* () { yield fakeSpeechWav(); } });
   assert.equal(rememberAcks(streamed, phrases), streamed, "streaming voices are unchanged");
 });
 

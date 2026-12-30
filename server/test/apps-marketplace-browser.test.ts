@@ -12,12 +12,14 @@ process.env.OPEN_SIGNUP="1";process.env.EMAIL_VERIFICATION="0";process.env.PUBLI
 for(const k of ["ALLOWED_EMAILS","SETUP_CODE","SKLUBOT_SETUP_CODE","HOSTED_MODE","MAX_BOTS"])delete process.env[k];
 const {api}=await import("../src/routes.js");
 const {db}=await import("../src/db.js");
+const {catalogFor}=await import("../src/catalog.js");
+const catalog = catalogFor("en");
 const {accounts}=await import("../src/native/accounts.js");
 const require=createRequire(import.meta.url);
 let chromium:any;try{chromium=require("playwright").chromium}catch{}
 const executablePath=process.env.SKLUBOT_CHROMIUM_EXECUTABLE||chromium?.executablePath();
 after(()=>{db.close();rmSync(dir,{recursive:true,force:true,maxRetries:4,retryDelay:100})});
-test("Applications storefront: all 45 real catalog entries, existing account details, setup on one route and no mutation",{
+test("Applications storefront: all native and connector cards, existing account details, setup on one route and no mutation",{
  skip:mustRun("browser",!(chromium&&executablePath&&existsSync(executablePath))&&"Chromium not installed"),timeout:120_000
 },async()=>{
  const root=fileURLToPath(new URL("../../web/",import.meta.url));
@@ -77,8 +79,11 @@ test("Applications storefront: all 45 real catalog entries, existing account det
    await page.goto(base+"__market");
    const cards=page.locator("[data-catalog-id]");
    await page.getByRole("heading",{name:"App marketplace"}).waitFor();
-   await page.waitForFunction(()=>document.querySelectorAll("[data-catalog-id]").length===45);
-   assert.equal(await cards.count(),45);
+   const visibleIds = () => cards.evaluateAll((rows: Element[]) => rows.map(row => row.getAttribute("data-catalog-id")).sort());
+   const expectedIds = catalog.map(app => app.id).sort();
+   assert.equal(expectedIds.length, 50);
+   assert.equal(new Set(expectedIds).size, expectedIds.length);
+   assert.deepEqual(await visibleIds(), expectedIds);
    assert.deepEqual(registryRequests,[],"opening marketplace must not contact registry");
    assert.deepEqual(composioRequests,[],"opening marketplace must not contact Composio");
    const cp=page.locator('[aria-labelledby="apps-composio-title"]'),csearch=cp.getByRole("searchbox",{name:"Search Composio apps"}),cbutton=cp.getByRole("button",{name:"Search Composio"}),cresults=cp.locator("[data-composio-slug]");
@@ -111,10 +116,12 @@ test("Applications storefront: all 45 real catalog entries, existing account det
    assert.match(await gmail.innerText(),/0 ready \/ 1 accounts/,"pending account is not marked linked and verified");
    assert.equal(await gmail.locator(".is-ok").count(),0);
    await page.getByRole("button",{name:/^Productivity /}).click();
-   assert.ok(await cards.count()>0&&await cards.count()<45);
+   const productivity = catalog.filter(app => app.category === "Productivity").map(app => app.id).sort();
+   assert.ok(productivity.length > 0 && productivity.length < expectedIds.length);
+   assert.deepEqual(await visibleIds(), productivity);
    for(const c of await cards.allTextContents())assert.match(c,/Productivity/);
    await page.getByRole("button",{name:/^All /}).click();
-   assert.equal(await cards.count(),45);
+   assert.deepEqual(await visibleIds(), expectedIds);
    await page.getByRole("searchbox",{name:"Search apps"}).fill("Notion");
    assert.equal(await cards.count(),1);
    await page.getByRole("button",{name:"Set up — Notion"}).click();

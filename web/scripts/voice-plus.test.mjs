@@ -83,11 +83,13 @@ test("wake word: a greeting with the bot's name or « Ok Ollobu », as whole wor
   assert.equal(loose("Salut, Léa !"), "salut lea");
   assert.ok(heardWake("salut Léa", "Léa"));
   assert.ok(heardWake("Euh… hé Léa tu es là", "Léa"));
+  assert.ok(heardWake("OK Sklubot", "Juno"));
   assert.ok(heardWake("OK Ollobu", "Juno"));
+  assert.ok(!heardWake("OK Ollobulle", "Juno"));
   assert.ok(!heardWake("Léa est partie", "Léa"), "the name alone is not a call");
   assert.ok(!heardWake("salut Léandre", "Léa"), "whole words only");
   assert.ok(!heardWake("bonjour à tous", "Léa"));
-  assert.ok(wakePhrases("A").every((p) => /ollobu|sklubot/.test(p)), "a one-letter name only wakes with « Ollobu »");
+  assert.ok(wakePhrases("A").every((p) => /^(?:ok|okay|hey|salut) (?:sklubot|ollobu)$/.test(p)), "single letters never activate a call");
 });
 
 test("wake word stays off unless the browser recognises speech ON the device (processLocally: true)", async () => {

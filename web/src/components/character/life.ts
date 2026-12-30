@@ -11,6 +11,8 @@ import { CARRY_MS, SPRING, blinkPlan, carryKeyframes, envelope, onFrame } from "
 import { followPointer, pointerMovedAt, reducedMotion } from "../../lib/pointer";
 import { isAway } from "../../lib/onScreen";
 import { afterDrive } from "./drive";
+import { companionSpeechEnergy, SPEECH_BODY_X, SPEECH_BODY_Y } from "../../../../server/src/clientshared/companionSpeechMotion";
+import { isClosedViseme, type Viseme } from "../../../../server/src/clientshared/companionVisemes";
 
 type El = RefObject<HTMLSpanElement | null>;
 const lids = (root: HTMLElement) => root.querySelectorAll<HTMLElement>(".chr-lid");
@@ -200,7 +202,8 @@ const safeLevel = (value: number) => Number.isFinite(value) ? Math.max(0, Math.m
  * follower in one shared frame loop. The plush's mouth is part of the artwork, so report only changes between
  * audible speech and rest to React. Keep the speaking state itself for the whole turn, including pauses.
  */
-export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family; amp: number; vu: number; small: boolean; calm: boolean }, speaking: boolean, live: (() => number) | undefined, level: number | undefined): boolean {
+export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family; amp: number; vu: number; small: boolean; calm: boolean },
+  speaking: boolean, live: (() => number) | undefined, level: number | undefined, visemeSource?: () => Viseme | null): boolean {
   const { root, mouth, squash, family, amp, vu, small, calm } = o;
   const [audible, setAudible] = useState(false);
   const fixed = safeLevel(level ?? 0.55);
@@ -230,7 +233,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
         if (!small) set(sq, "transform", `scale(${(1 + 0.22 * b * amp).toFixed(4)})`);
       } else {
         set(m, "transform", `scale(${(0.85 + 0.25 * v).toFixed(3)}, ${(0.18 + 0.95 * v).toFixed(3)})`);
-        if (!small) set(sq, "transform", `scale(${(1 - 0.035 * b * amp).toFixed(4)}, ${(1 + 0.055 * b * amp).toFixed(4)})`);
+        if (!small) set(sq, "transform", `scale(${(1 + SPEECH_BODY_X * b * amp).toFixed(4)}, ${(1 + SPEECH_BODY_Y * b * amp).toFixed(4)})`);
       }
     };
     const clear = () => {
@@ -247,7 +250,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
       for (const w of waves) { w.style.transform = ""; w.style.animation = ""; }
     };
     if (!live) {
-      apply(fixed, fixed, -1);
+      apply(fixed, family === "mascot" ? companionSpeechEnergy(fixed) : fixed, -1);
       return clear;
     }
     for (const w of waves) { w.style.animation = "none"; for (const a of w.getAnimations()) a.cancel(); }
@@ -256,14 +259,17 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
     const stop = onFrame((time, dt) => {
       if (isAway(el)) return;
       const raw = safeLevel(live());
-      if (raw >= (talking ? TALK_HOLD : TALK_START)) lastVoice = time;
+      // Only the original idle/talk loops are approved. A timed closure cancels the
+      // energy hold immediately, but never changes body motion or invents speech.
+      if (isClosedViseme(visemeSource?.())) lastVoice = -Infinity;
+      else if (raw >= (talking ? TALK_HOLD : TALK_START)) lastVoice = time;
       const next = time - lastVoice < TALK_RELEASE_MS;
       if (next !== talking) {
         talking = next;
         setAudible(next);
       }
       v = envelope(v, raw, dt, 18, 80);
-      b = envelope(b, raw, dt, 60, 220);
+      b = envelope(b, family === "mascot" ? companionSpeechEnergy(raw) : raw, dt, 60, 220);
       apply(v, b, time);
     });
     return () => {
@@ -271,7 +277,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
       if (talking) setAudible(false);
       clear();
     };
-  }, [root, mouth, squash, family, amp, vu, small, calm, speaking, live, fixed]);
+  }, [root, mouth, squash, family, amp, vu, small, calm, speaking, live, fixed, visemeSource]);
   return speaking && !calm && (live ? audible : fixed >= TALK_START);
 }
 

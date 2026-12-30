@@ -52,7 +52,7 @@ export function registerNative(userId:string,hash:string,reg:NativePushRegistrat
       if (claimed.user_id!==userId || !explicit) return fail(409,"Native push token already registered. Revoke its previous session first.");
       q.run("DELETE FROM native_push_devices WHERE id=? AND user_id=?",claimed.id,userId);
     }
-    const label=reg.platform==="ios"?"iOS · SKLUBOT":"Android · SKLUBOT";
+    const label=reg.platform==="ios"?"iOS · Ollobu":"Android · Ollobu";
     const at=now();
     if (old) {
       q.run("UPDATE native_push_devices SET token_hash=?, token_enc=?, environment=?, refreshed_at=?, enabled=1, failures=0 WHERE id=? AND user_id=? AND session_hash=?",

@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useStore } from "../store";
-import { NOTHING_OPEN, searchFor, viewFromSearch, workFromSearch, type View } from "./destinations";
+import { NOTHING_OPEN, viewFromSearch, workFromSearch, type View } from "./destinations";
 import { INITIAL_WORK_PATH, openWorkPath, useWorkRoute } from "./workRoute";
-import { historicalForNative, nativeForHistorical } from "./legacyDestinationBridge";
+import { nativeSearchFor, nativeForHistorical, routeWriteQueue } from "./legacyDestinationBridge";
 import { nativeViewFromAddress } from "./nativeDestinations";
 import { activeDesignId, designIdFromAddress, designSearch, isDesignAddress } from "./designRoute";
 
@@ -23,12 +23,19 @@ const STUDIO_VIEWS = new Set(["design", "developer"]);
 const INITIAL = typeof window === "undefined" ? null : { design: isDesignAddress(window.location.search), designId: designIdFromAddress(window.location.search), view: viewFromSearch(window.location.search), work: workFromSearch(window.location.search), studio: nativeViewFromAddress(new URLSearchParams(window.location.search).get("view")) };
 
 /** The screens with something open inside them (a mission, a création, an agent, an app, a source). */
-const WORK_VIEWS = new Set<View>(["missions", "creations", "agents", "apps", "knowledge"]);
+const WORK_VIEWS = new Set<View>(["missions", "tasks", "creations", "docs", "agents", "apps", "knowledge"]);
 
 /** Whether a screen can be shown to this person now (Surveillance and Annonces are not everyone's). */
 function allowed(view: View): boolean {
   const s = useStore.getState();
   return view !== "surveillance" || s.sentinel;
+}
+
+function designLocation(id: string | null): string {
+  const clean = new URLSearchParams(nativeSearchFor("design", window.location.search, null, NOTHING_OPEN));
+  const canonical = new URLSearchParams(designSearch(id));
+  for (const [key, value] of canonical) clean.set(key, value);
+  return "?" + clean.toString();
 }
 
 export function useRouteSync(): void {
@@ -37,7 +44,7 @@ export function useRouteSync(): void {
     // 1. The screen the address asked for (once), unless the start-up already opened it.
     const wanted = INITIAL?.design ? null : INITIAL?.view;
     if (INITIAL?.design) {
-      const url = new URL(window.location.href); url.search = designSearch(INITIAL.designId);
+      const url = new URL(window.location.href); url.search = designLocation(INITIAL.designId);
       window.history.replaceState(window.history.state,"",url);
       if (s.view !== "design") s.setView("design");
     }
@@ -49,13 +56,7 @@ export function useRouteSync(): void {
     if (INITIAL_WORK_PATH) openWorkPath(INITIAL_WORK_PATH);
     const write = (push: boolean) => {
       const st = useStore.getState();
-      const legacy = historicalForNative(st.view);
-      // Design Studio and Developer Studio have no historical slug: they get `?view=design|developer`, so that a reload,
-      // a shared link and the browser's Back button come back to them (they used to keep the previous screen's address).
-      const next = legacy ? searchFor(legacy, window.location.search, st.selectedId, useWorkRoute.getState())
-        : st.view === "design" ? designSearch(designIdFromAddress(window.location.search))
-        : STUDIO_VIEWS.has(st.view) ? `?view=${st.view}` : null;
-      if (next === null) return;
+      const next = st.view === "design" ? designLocation(designIdFromAddress(window.location.search)) : nativeSearchFor(st.view, window.location.search, st.selectedId, useWorkRoute.getState());
       // A resolver path becomes the app's own address once its screen is open.
       const path = INITIAL_WORK_PATH ? "/" : window.location.pathname;
       if (next === window.location.search && path === window.location.pathname) return;
@@ -67,38 +68,45 @@ export function useRouteSync(): void {
     write(false);
     // 3. Every later change of screen is a step of the history; another conversation replaces the address.
     let popping = false;
+    const writer=routeWriteQueue(write);
     const off = useStore.subscribe((st, prev) => {
       if (popping) return;
-      if (st.view !== prev.view) write(true);
-      else if (st.view === "chat" && st.selectedId !== prev.selectedId) write(false);
+      // Never carry a pending work detail from a different signed-in account into this one.
+      if (st.user?.id !== prev.user?.id) {
+        writer.clear();popping=true;try {useWorkRoute.setState({...NOTHING_OPEN,agentFocus:undefined});} finally {popping=false;}
+        writer.enqueue(false);return;
+      }
+      if (st.view !== prev.view) writer.enqueue(true);
+      else if (st.view === "chat" && st.selectedId !== prev.selectedId) writer.enqueue(false);
     });
     // Opening or closing a mission, a création or a version is a step of the history too.
     const offWork = useWorkRoute.subscribe((w, prev) => {
       if (popping || (w.mission === prev.mission && w.creation === prev.creation && w.version === prev.version && w.agent === prev.agent && w.app === prev.app && w.source === prev.source && w.agenda === prev.agenda)) return;
-      write(true);
+      writer.enqueue(true);
     });
     const onPop = () => {
+      writer.clear();
       const view = isDesignAddress(window.location.search) ? null : viewFromSearch(window.location.search);
       const st = useStore.getState();
-      const formerDesign = st.view === "design" ? designSearch(activeDesignId(st.user?.id)) : null;
+      const formerDesign = st.view === "design" ? designLocation(activeDesignId(st.user?.id)) : null;
       const restoreDesign = () => { if (formerDesign && useStore.getState().view === "design") window.history.replaceState(window.history.state,"",formerDesign); };
       if (!view) {
         // Back or Forward to a studio address (`?view=design|developer`).
         const studio = isDesignAddress(window.location.search) ? "design" : nativeViewFromAddress(new URLSearchParams(window.location.search).get("view"));
-        if (studio && STUDIO_VIEWS.has(studio) && studio !== st.view) { popping = true; try { st.setView(studio); } finally { popping = false; }
-          if (studio !== useStore.getState().view) restoreDesign(); }
+        if (studio && STUDIO_VIEWS.has(studio)) { popping = true; try { useWorkRoute.setState({...NOTHING_OPEN,agentFocus:undefined}); if(studio !== st.view)st.setView(studio); } finally { popping = false; } }
+        if (studio !== useStore.getState().view) restoreDesign();
         return;
       }
       const bot = new URLSearchParams(window.location.search).get("bot");
       popping = true;
       try {
-        useWorkRoute.setState(WORK_VIEWS.has(view) ? workFromSearch(window.location.search) : NOTHING_OPEN);
+        useWorkRoute.setState({...(WORK_VIEWS.has(view) ? workFromSearch(window.location.search) : NOTHING_OPEN),agentFocus:undefined});
         if (view === "chat") st.selectBot(bot && st.bots[bot] ? bot : st.selectedId ?? "");
         else if (nativeForHistorical(view) !== st.view && allowed(view)) st.setView(nativeForHistorical(view));
       } finally { popping = false; }
       if (nativeForHistorical(view) !== "design") restoreDesign();
     };
     window.addEventListener("popstate", onPop);
-    return () => { off(); offWork(); window.removeEventListener("popstate", onPop); };
+    return () => { writer.dispose(); off(); offWork(); window.removeEventListener("popstate", onPop); };
   }, []);
 }

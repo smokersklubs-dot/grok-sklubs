@@ -7,6 +7,16 @@ import { appsFor } from "./native/vendors.js"; import { localize } from "./lang/
  * into in the browser; "manual" ones need a client ID the user creates in their account first.
  */
 export const CATALOG: CatalogApp[] = [
+  // https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/
+  {"id": "figma", "name": "Figma", "category": "Creation", "url": "https://mcp.figma.com/mcp", "description": "Read design context and components to prepare frontend code.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
+  // https://developer.atlassian.com/cloud/rovo-mcp/
+  {"id": "atlassian", "name": "Atlassian Rovo", "category": "Productivity", "url": "https://mcp.atlassian.com/v2/mcp", "description": "Work with Jira and Confluence using the selected workspace permissions.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
+  // https://docs.expo.dev/mcp/
+  {"id": "expo", "name": "Expo", "category": "Development", "url": "https://mcp.expo.dev/mcp", "description": "Work on mobile apps. Check Expo plan and build costs first.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
+  // https://learn.microsoft.com/training/support/mcp
+  {"id": "microsoft-learn", "name": "Microsoft Learn", "category": "Development", "url": "https://learn.microsoft.com/api/mcp", "description": "Search public Microsoft and Azure documentation.", "auth": "none", "tokenHelp": "Public documentation. Do not send secrets."},
+  // https://vercel.com/docs/agent-resources/vercel-mcp
+  {"id": "vercel", "name": "Vercel", "category": "Development", "url": "https://mcp.vercel.com", "description": "Inspect projects and deployments. An accepted OAuth client may be required.", "auth": "oauth", "tokenHelp": "Confirm the domain and grant only the permissions you need. Check possible charges before acting.", "oauthClient": "dynamic"},
   {
     id: "agentphone", name: "AgentPhone", category: "Communication", url: "https://mcp.agentphone.ai/mcp", auth: "oauth", oauthClient: "dynamic",
     description: "Choose a phone number, read incoming messages, send texts and place calls from your AgentPhone account.",
@@ -248,6 +258,15 @@ export const CATALOG: CatalogApp[] = [
 
 /** French for the catalogue texts above, keyed by the English text (other languages: server/src/lang/<code>.ts, docs/LANGUES.md). */
 const CATALOG_FR: Record<string, string> = {
+  "Read design context and components to prepare frontend code.": "Lire les maquettes et composants pour préparer le code de l’interface.",
+  "Confirm the domain and grant only the permissions you need. Check possible charges before acting.": "Vérifier le domaine et limiter les droits au strict nécessaire. Vérifier les frais avant toute action.",
+  "Work with Jira and Confluence using the selected workspace permissions.": "Retrouver les tickets Jira et les documents Confluence de l’espace choisi.",
+  "Inspect infrastructure. Write permissions can modify live resources.": "Examiner les ressources. Les droits d’écriture peuvent modifier la production.",
+  "Inspect test databases with read-only mode requested. Restrict the organization.": "Consulter des bases de test en demandant la lecture seule. Limiter l’organisation autorisée.",
+  "Work on mobile apps. Check Expo plan and build costs first.": "Travailler sur les applications mobiles. Vérifier le forfait Expo et le coût des compilations.",
+  "Search public Microsoft and Azure documentation.": "Rechercher dans la documentation publique de Microsoft et Azure.",
+  "Public documentation. Do not send secrets.": "Documentation publique. Ne transmettre aucun secret.",
+  "Inspect projects and deployments. An accepted OAuth client may be required.": "Examiner les projets et déploiements. Vercel peut exiger un client OAuth reconnu.",
   "Read and organize records in your Airtable bases.": "Lis et organise les enregistrements de tes bases Airtable.",
   "Sign in and select only the bases you need. API rate limits and plan limits apply; review and approve changes before execution.": "Connecte-toi et sélectionne uniquement les bases nécessaires. Les limites de ton forfait et de l’API s’appliquent ; valide les modifications avant leur exécution.",
   "Inspect development databases and documentation in read-only mode.": "Consulte les bases de développement et la documentation en lecture seule.",

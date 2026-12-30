@@ -1,5 +1,6 @@
 import { act, createElement } from "react";
 import { createRoot } from "test-renderer";
+import { playbackMotion } from "../src/voice/playbackMotion";
 import { PixelRatio } from "react-native";
 import { COMPANION_LOOP_VERSION } from "../../server/src/clientshared/companionAnimation";
 import { Character, type CharacterState } from "../src/components/Character";
@@ -51,6 +52,35 @@ it("only opts the 36 px chat header in and honors stillness and motion reduction
   mockMotion = false;
   await render("speaking");
   expect(uri()).toBe(still);
+});
+
+it("uses the original idle loop for a rendered closure and keeps other portraits independent", async () => {
+  const meter = playbackMotion.begin("a");
+  const cue = playbackMotion.visemes.begin("a");
+  const show = (id: string) => act(async () => {
+    root.render(createElement(Character, { bot: { ...bot, id }, state: "speaking", size: 36, chatHeader: true }));
+  });
+  const sample = (shape: Parameters<typeof cue>[0]) => act(async () => { cue(shape); meter(0.2); });
+  try {
+    await show("a");
+    expect(uri()).toBe(loop("talk"));
+    await sample("closed");
+    expect(uri()).toBe(loop("idle"));
+    await show("b");
+    expect(uri()).toBe(loop("talk"));
+    await show("a");
+    expect(uri()).toBe(loop("idle"));
+    await sample("wide");
+    expect(uri()).toBe(loop("talk"));
+    await sample("rest");
+    expect(uri()).toBe(loop("idle"));
+    await sample(null);
+    expect(uri()).toBe(loop("talk"));
+    mockMotion = false;
+    await show("a");
+    await sample("closed");
+    expect(uri()).toBe(still);
+  } finally { await act(async () => playbackMotion.clear()); }
 });
 
 it("retries the same versioned loop once and keeps the selected portrait on repeated errors", async () => {

@@ -111,7 +111,7 @@ export const partnerTools: BuiltinTool[] = [
       description: "Read the sharing rules of a workspace: which subjects are shared by themselves, which need your owner's approval, which never leave. Use it before sharing when you are not sure.",
       inputSchema: { type: "object", properties: { workspace: { type: "string", description: "Workspace id, only when your owner is in several" } } },
     },
-    activity: "messaging", label: "Reading the sharing rules", group: "team",
+    activity: "messaging", label: "Reading the sharing rules", group: "team", outside: true, parallel: true,
     run: async (a, c) => {
       try {
         const ws = workspaceOf(c.user.id, text(a.workspace).trim() || undefined);

@@ -5,6 +5,7 @@
  * then /calls/:callId/end with the captions). Listening pauses while the bot speaks, so it does not hear itself.
  * No React, no native code: unit-tested with fakes.
  */
+import { nextNativePlaybackId } from "./playbackIds";
 import type { Row } from "../api/types";
 import type { Thread } from "../state/reducers";
 import type { CallPatch } from "./serverCall";
@@ -52,7 +53,6 @@ export class DeviceCall {
   private spokenUpTo: number | null = null;
   private generation = -1;
   private failures = 0;
-  private ttsId = 0;
   private callId: string | null = null;
   private finalTranscript: ReturnType<typeof transcriptOf> | null = null;
   private suspended = false;
@@ -167,7 +167,8 @@ export class DeviceCall {
     if (this.listening) { this.listening = false; this.d.speech.stopListening(); }
     this.d.patch({ speaking: true, listening: false });
     this.d.lines((l) => withFinal(l, "assistant", text));
-    const id = `u${++this.ttsId}`;
+    // Android may deliver onStop/onError to the newly registered listener after redial.
+    const id = `u${nextNativePlaybackId()}`;
     this.current = id;
     this.d.speech.speak(id, text, this.d.lang, this.d.rate);
   }

@@ -1,6 +1,6 @@
 import { boundedJson, type Json } from "./workflow-data.js";
 
-export type ConnectorStructuredResult={source:"mcp"|"http-json"|"native-text";value:Json;trust:"external-untrusted"};
+export type ConnectorStructuredResult={source:"mcp"|"http-json"|"native-text"|"social-local";value:Json;trust:"external-untrusted"};
 export type ConnectorToolResult={text:string;isError:boolean;structured?:ConnectorStructuredResult};
 /** The native tool path keeps its existing text. A separate bounded value is available to future typed consumers.
  * Never infer structured output from arbitrary MCP text or provider error responses.

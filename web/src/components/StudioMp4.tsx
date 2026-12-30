@@ -149,7 +149,7 @@ export function StudioMp4({
   const watched = useRef(false);
   const [hidden, setHidden] = useState("");
   if (job && (job.state === "working" || job.state === "queued")) watched.current = true;
-  const target = story?.platform ? tr(`studio.platform.${story.platform}`) : tr("studio.exportDialog.file");
+  const target = story?.platform === "portrait" ? tr("studio.format.vertical").replace("9:16", "4:5") : story?.platform ? tr(`studio.platform.${story.platform}`) : tr("studio.exportDialog.file");
   const cancel = async () => {
     if (!job) return;
     try { setJob(await api<Export>("POST", base + "/" + encodeURIComponent(job.id) + "/cancel")); } catch (e) { setError(errText(e)); }

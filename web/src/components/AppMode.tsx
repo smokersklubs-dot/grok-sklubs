@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { guestPreview, guestRoles, type Collaboration } from "../lib/artifactCollaboration";
 import { useStore } from "../store";
+import { scopedAppState } from "../lib/appManager";
 import { useT } from "../i18n";
 import { ArtifactFrame } from "./ArtifactFrame";
 import { Icon } from "./Icon";
@@ -35,7 +36,7 @@ interface Project {
 
 /** What the window shows: the owner's latest preview (with its agent) or an invited person's guest preview. */
 interface Shown { title?: string; preview: string; botId?: string; guest: boolean }
-type State = { kind: "loading" } | { kind: "ready"; app: Shown } | { kind: "missing" };
+type State = { kind: "loading" } | { kind: "ready"; account: string; token: string; app: Shown } | { kind: "missing"; account: string; token: string };
 
 /** Owner first; on a refusal, the invitation (a guest role only, and only a signed guest link for this page). */
 async function loadApp(token: string, signal: AbortSignal, account: string): Promise<Shown | null> {
@@ -58,15 +59,17 @@ export function AppMode({ token }: { token: string }) {
   const boot = useStore((s) => s.boot);
   const account = useStore((s) => s.user?.id);
   const revision = useStore((s) => s.pageChanges[token] ?? 0);
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [loaded, setState] = useState<State>({ kind: "loading" });
+  // React effects run after rendering: never show the previous account/token during the next request.
+  const state: State = scopedAppState(loaded, account, token);
 
   useEffect(() => { void useStore.getState().init(); }, []);
   useEffect(() => {
-    if (boot !== "ready" || !account) return;
+    if (boot !== "ready" || !account) { setState({ kind: "loading" }); return; }
     const controller = new AbortController();
     loadApp(token, controller.signal, account).then(
-      (app) => { if (!controller.signal.aborted) setState(app ? { kind: "ready", app } : { kind: "missing" }); },
-      () => { if (!controller.signal.aborted) setState({ kind: "missing" }); },
+      (app) => { if (!controller.signal.aborted) setState(app ? { kind: "ready", account, token, app } : { kind: "missing", account, token }); },
+      () => { if (!controller.signal.aborted) setState({ kind: "missing", account, token }); },
     );
     return () => controller.abort();
   }, [boot, account, token, revision]);
@@ -75,7 +78,7 @@ export function AppMode({ token }: { token: string }) {
   useEffect(() => { document.title = title; }, [title]);
 
   if (boot === "unreachable") return <BootScreen lost />;
-  if (boot === "loading" || (boot === "ready" && state.kind === "loading")) return <div className="app-mode app-mode-center"><Loading /></div>;
+  if (boot === "loading" || (boot === "ready" && account && state.kind === "loading")) return <div className="app-mode app-mode-center"><Loading /></div>;
   if (boot === "signedOut") {
     return (
       <div className="app-mode app-mode-center" role="main">

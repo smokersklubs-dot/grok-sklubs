@@ -45,3 +45,30 @@ struct VoiceWav {
     return nil
   }
 }
+
+/// Compact output envelope indexed by rendered sample frame (not wall-clock time).
+struct VoicePlaybackEnvelope {
+  static let window = 1920 // 40ms at the engine's fixed 48 kHz mono format
+  let frameCount: Int
+  let levels: [Double]
+
+  init(_ samples: UnsafeBufferPointer<Float>) {
+    frameCount = samples.count
+    var result = [Double]()
+    for start in stride(from: 0, to: samples.count, by: Self.window) {
+      let end = min(start + Self.window, samples.count)
+      var energy = 0.0
+      for i in start..<end {
+        let v = samples[i].isFinite ? max(-1, min(1, Double(samples[i]))) : 0
+        energy += v * v
+      }
+      result.append(sqrt(energy / Double(end - start)))
+    }
+    levels = result
+  }
+
+  func level(at frame: Int64) -> Double {
+    guard frame >= 0, frame < Int64(frameCount) else { return 0 }
+    return levels[Int(frame) / Self.window]
+  }
+}

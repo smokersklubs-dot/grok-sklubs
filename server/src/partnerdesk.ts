@@ -76,7 +76,7 @@ export const shareRules = {
   list(userId: string, workspaceId: string): { rules: RuleRow[]; unlisted: ShareRule; neverWords: string[] } {
     requireRole(workspaceId, userId);
     const rows = q.all<{ subject: string; rule: string }>("SELECT subject, rule FROM share_rules WHERE workspace_id = ? ORDER BY subject", workspaceId);
-    return { rules: rows.map((r) => ({ subject: r.subject, rule: r.rule as ShareRule, locked: false })), unlisted: "ask", neverWords: [...NEVER_PHRASES, ...NEVER_WORDS].sort() };
+    return { rules: rows.map((r) => ({ subject: r.subject, rule: r.rule as ShareRule, locked: isNeverSubject(r.subject) })), unlisted: "ask", neverWords: [...NEVER_PHRASES, ...NEVER_WORDS].sort() };
   },
   /** Owner and admins decide the rules together; a locked (never) subject cannot be set to anything else. */
   set(userId: string, workspaceId: string, subjectRaw: unknown, rule: unknown): RuleRow {

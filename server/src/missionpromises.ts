@@ -82,8 +82,8 @@ export function unkeptPromises(missionId: string, verify: (l: ProofLink) => bool
 }
 
 /** The lines the bot reads in its brief and in mission_update's state. */
-export function promisesText(missionId: string): string {
-  const list = listPromises(missionId);
+export function promisesText(missionId: string, verify: (link: ProofLink) => boolean): string {
+  const list = listPromises(missionId, verify);
   if (!list.length) return "";
-  return list.map((p) => `- [${p.kept ? "kept" : "to prove"}] #${p.id} ${p.text}${p.proof ? ` (proof: ${p.proof.kind} ${p.proof.label || p.proof.ref})` : ""}`).join("\n");
+  return list.map((p) => `- [${p.kept ? "kept" : p.proof ? "to prove: previous proof unavailable, verify before retrying" : "to prove"}] #${p.id} ${p.text}${p.kept && p.proof ? ` (proof: ${p.proof.kind} ${p.proof.label || p.proof.ref})` : ""}`).join("\n");
 }

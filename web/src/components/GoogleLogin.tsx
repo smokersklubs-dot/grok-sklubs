@@ -16,7 +16,7 @@ const TEXT = {
     opening: "Ouverture de Google…",
     needSetupCode: "Entre d'abord le code d'installation ci-dessus.",
     settingsTitle: "Connexion avec Google",
-    settingsIntro: "Permet à chacun de se connecter à ce Ollobu avec son compte Google (bouton «\u00a0Continuer avec Google\u00a0»). Les mêmes règles d'inscription s'appliquent\u00a0: un nouveau compte n'est créé que si les inscriptions sont ouvertes ou avec une invitation.",
+    settingsIntro: "Permet à chacun de se connecter à ce serveur Ollobu avec son compte Google (bouton «\u00a0Continuer avec Google\u00a0»). Les mêmes règles d'inscription s'appliquent\u00a0: un nouveau compte n'est créé que si les inscriptions sont ouvertes ou avec une invitation.",
     statusOn: "Activée\u00a0: le bouton apparaît sur la page de connexion.",
     statusOff: "Pas encore configurée : l'inscription et la connexion avec Google sont désactivées, les visiteurs ne voient pas le bouton « Continuer avec Google » (ils passent par l'e-mail).",
     fromEnv: "Les clés viennent de l'environnement du serveur (GOOGLE_LOGIN_CLIENT_ID / GOOGLE_LOGIN_CLIENT_SECRET). Pour les changer, modifie le fichier .env du serveur.",

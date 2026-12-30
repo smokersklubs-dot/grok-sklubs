@@ -165,7 +165,7 @@ test("reminder call: only the owner's own number, the documented Twilio call, 10
   const form = new URLSearchParams(req.body);
   assert.equal(form.get("To"), "+33600000000");
   assert.equal(form.get("From"), "+33100000000");
-  assert.match(form.get("Twiml")!, /<Say language="fr-FR">Bonjour, ici Juno, de Ollobu\. Petit rappel : Appeler le comptable avant midi\.<\/Say>/);
+  assert.match(form.get("Twiml")!, /<Say language="fr-FR">Bonjour, ici Juno, d’Ollobu\. Petit rappel : Appeler le comptable avant midi\.<\/Say>/);
   const again = await tool.run({ message: "Encore" }, ctx());
   assert.equal(again.isError, true);
   assert.match(String(again.content), /10 minutes/);

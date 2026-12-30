@@ -153,6 +153,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   useEffect(() => {
     cb.current = { onText, onError, onUnavailable, onDone, onConsentNeeded };
   });
+  const generation = useRef(0); // invalidates all callbacks from an abandoned draft or previous conversation
   const queue = useRef<Promise<boolean>>(Promise.resolve(false));
   const ticker = useRef(0);
   const lastResult = useRef(0);
@@ -173,12 +174,16 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
 
   /** Transcribe one piece after the ones before it, so the words always arrive in the order they were said. */
   const enqueue = useCallback((piece: Promise<Blob>) => {
+    const token = generation.current;
     queue.current = queue.current.then(async (heard) => {
       try {
-        const text = await transcribeRecording(botId, lang, await piece);
+        const blob = await piece;
+        if (token !== generation.current) return false;
+        const text = await transcribeRecording(botId, lang, blob);
+        if (token !== generation.current) return false;
         if (text) { cb.current.onText(text); return true; }
       } catch (e) {
-        cb.current.onError(errText(e));
+        if (token === generation.current) cb.current.onError(errText(e));
       }
       return heard;
     });
@@ -187,25 +192,28 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   const finishClip = useCallback(async () => {
     const c = clip.current;
     if (!c) return;
+    const token = generation.current;
     clip.current = null;
     window.clearTimeout(autoStop.current);
     window.clearInterval(ticker.current);
     setState("transcribing");
     enqueue(c.stop());
     const heard = await queue.current;
+    if (token !== generation.current) return;
     queue.current = Promise.resolve(false);
     setState("idle");
     cb.current.onDone?.(heard);
   }, [enqueue]);
 
   const startServer = useCallback(async () => {
+    const token = generation.current;
     const pending = { stopAsked: false, cancelled: false };
     starting.current = pending;
     setState("recording");
     try {
       const c = await startClip();
+      if (starting.current !== pending || token !== generation.current || pending.cancelled) { c.cancel(); return; }
       starting.current = null;
-      if (pending.cancelled) { c.cancel(); setState("idle"); return; }
       clip.current = c;
       queue.current = Promise.resolve(false);
       autoStop.current = window.setTimeout(() => void finishClip(), MAX_DICTATION_MS);
@@ -226,6 +234,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
       }, TICK_MS);
       if (pending.stopAsked) void finishClip();
     } catch (e) {
+      if (starting.current !== pending || token !== generation.current) return;
       starting.current = null;
       setState("idle");
       cb.current.onError(e instanceof Error ? e.message : t("composer.micFailed"));
@@ -233,6 +242,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   }, [finishClip, enqueue]);
 
   const startBrowser = useCallback(() => {
+    const token = generation.current;
     const r = createRecognition(lang);
     if (!r) { browserBroken = true; return false; }
     finals.current = "";
@@ -243,6 +253,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
     r.interimResults = true;
     lastResult.current = 0;
     r.onresult = (e) => {
+      if (token !== generation.current || rec.current !== r || cancelled.current || switching.current) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
@@ -265,6 +276,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
       try { r.stop(); } catch { /* already stopped */ }
     }, 250);
     r.onerror = (e) => {
+      if (token !== generation.current || rec.current !== r || cancelled.current || switching.current) return;
       if (fallbackError(e.error)) {
         // The browser's service cannot work here: record and send the audio to the server instead, or say what to do.
         browserBroken = true;
@@ -278,7 +290,8 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
       if (message) cb.current.onError(message);
     };
     r.onend = () => {
-      if (rec.current === r) rec.current = null;
+      if (token !== generation.current || rec.current !== r) return;
+      rec.current = null;
       if (switching.current) { switching.current = false; if (!clip.current && !starting.current) setState("idle"); return; }
       window.clearInterval(ticker.current);
       setState("idle");
@@ -314,7 +327,9 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
       });
       return;
     }
+    const token = ++generation.current;
     const go = () => {
+      if (token !== generation.current) return;
       const way = route();
       if (way === "browser" && startBrowser()) return;
       if (route() === "server") { void startServer(); return; }
@@ -325,7 +340,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
       const pending = { stopAsked: false, cancelled: false };
       starting.current = pending;
       void botVoiceStatus(botId).then((s) => {
-        if (starting.current !== pending) return;
+        if (starting.current !== pending || token !== generation.current) return;
         starting.current = null;
         status.current = s;
         if (!pending.cancelled && !pending.stopAsked) go();
@@ -351,26 +366,23 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   }, [finishClip]);
 
   const cancel = useCallback(() => {
-    if (starting.current) { starting.current.cancelled = true; return; }
-    if (clip.current) {
-      window.clearTimeout(autoStop.current);
-      window.clearInterval(ticker.current);
-      clip.current.cancel();
-      clip.current = null;
-      setState("idle");
-      return;
-    }
-    if (!rec.current) return;
+    generation.current++;
+    queue.current = Promise.resolve(false);
+    if (starting.current) starting.current.cancelled = true;
+    starting.current = null;
+    window.clearTimeout(autoStop.current);
+    window.clearInterval(ticker.current);
+    const c = clip.current;
+    clip.current = null;
+    c?.cancel();
     cancelled.current = true;
-    try {
-      rec.current.abort();
-    } catch {
-      rec.current = null;
-      setState("idle");
-    }
+    const r = rec.current;
+    rec.current = null;
+    try { r?.abort(); } catch { /* already stopped */ }
+    setState("idle");
   }, []);
 
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => cancel, [cancel, botId, lang]);
   /** The voice's level now (0 to ~0.1 for speech), for the wave under the text. */
   const level = useCallback(() => {
     const c = clip.current;

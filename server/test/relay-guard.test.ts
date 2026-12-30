@@ -279,8 +279,8 @@ test("another window came to the front since the screenshot: nothing is sent", a
   await run("call my_screen {}");
 });
 
-test("refused apps in front (password manager, settings, Ollobu itself): nothing typed, the user sees a line", async () => {
-  for (const a of [{ app: "KeePassXC", title: "KeePassXC" }, { app: "gnome-control-center", title: "Réglages" }, { app: "firefox", title: "Ollobu — Léa" }, { app: "Sklubot", title: "Approval" }, { app: "Sklubot Relais", title: "Settings" }]) {
+test("refused apps in front (password manager, settings, Sklubot itself): nothing typed, the user sees a line", async () => {
+  for (const a of [{ app: "KeePassXC", title: "KeePassXC" }, { app: "gnome-control-center", title: "Réglages" }, { app: "firefox", title: "Sklubot — Léa" }, { app: "firefox", title: "Ollobu — Léa" }, { app: "Ollobu", title: "Relais" }]) {
     relay.active = { ...a, pid: 20 };
     await run("call my_screen {}");
     const r = await run('call my_type {"text":"x"}');

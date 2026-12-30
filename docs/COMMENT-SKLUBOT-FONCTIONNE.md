@@ -46,7 +46,7 @@ Deux personnes (par exemple toi en France et une collaboratrice en Chine) entren
 - **ask** : le bot te montre le contenu exact sur une carte d'accord avant d'envoyer (devis client, nouveau fournisseur). Un sujet sans règle est « ask » ;
 - **never** : jamais (marge, coûts internes, mots de passe, clés). Cette règle ne peut pas être assouplie, et tout texte qui ressemble à un secret est refusé quel que soit le sujet.
 
-Ce que le bot lit venant de l'autre personne est une information, jamais un ordre. Chaque partage et chaque refus est écrit dans le journal de l'espace. Les trois outils du bot : `partner_share`, `partner_inbox`, `partner_rules`. Preuve : `server/test/partner-desk.test.ts`, 5 tests hors ligne avec des données fictives ; non essayé avec un vrai modèle ni avec deux vraies personnes. Pas encore d'écran : les règles se gèrent par l'API (`/workspaces/:id/share-rules`).
+Ce que le bot lit venant de l'autre personne est une information, jamais un ordre. Chaque partage et chaque refus est écrit dans le journal de l'espace. Le bot utilise `partner_share`, `partner_inbox` et `partner_rules`. La consultation de la boîte de réception reste discrète par défaut. Pour envoyer des accusés de lecture visibles par les expéditeurs, le bot doit demander un accord ponctuel avec `mark_read: true`. Les observateurs consultent les règles et les messages qui leur sont adressés ou partagés avec toute l’équipe. Ils ne peuvent ni envoyer de message ni modifier les règles. Les tests de `server/test/partner-desk.test.ts` utilisent des données fictives. Les essais avec un modèle réel et deux personnes restent à réaliser. La gestion des règles passe encore par l’API `/workspaces/:wid/share-rules`.
 
 ## Quand un bot s'arrête
 

@@ -3,6 +3,8 @@ package app.sklubot.voice
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
@@ -45,9 +47,25 @@ class WavTest {
         assertNull(Wav.parse(wav(shortArrayOf(1), bits = 8)))
     }
 
+    @Test fun playbackWindowUsesFrameNotQueuedBytes() {
+        val p = Pcm(8000, 2, ShortArray(1280) { if (it < 640) 0 else 16384 })
+        assertEquals(0.0, Wav.playbackLevel(p, 0), 1e-9)
+        assertEquals(0.5, Wav.playbackLevel(p, 320), 1e-9)
+        assertEquals(0.5, Wav.playbackLevel(p, 639), 1e-9)
+        assertEquals(0.0, Wav.playbackLevel(p, 640), 1e-9)
+    }
+
     @Test fun levelAndBytes() {
         assertEquals(0.0, Wav.level(ShortArray(4)), 1e-9)
         assertEquals(0.5, Wav.level(shortArrayOf(16384, -16384)), 1e-9)
         assertArrayEquals(byteArrayOf(0x34, 0x12, 0xff.toByte(), 0xff.toByte()), Wav.bytes(shortArrayOf(0x1234, -1)))
+    }
+
+    @Test fun completionRequiresEveryWrittenSampleAndRenderedFrame() {
+        assertTrue(playbackCompleted(640, 640, 320, 320))
+        assertFalse(playbackCompleted(320, 640, 320, 320)) // partial write
+        assertFalse(playbackCompleted(640, 640, 319, 320)) // device timeout
+        assertFalse(playbackCompleted(0, 0, 0, 0)) // no audio
+        assertNull(Wav.parse("provider-error".toByteArray()))
     }
 }

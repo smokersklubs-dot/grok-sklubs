@@ -150,3 +150,24 @@ test("a script on the bot's own computer: `sklubot: rien` skips; its output othe
   assert.equal((await precheckGate(r(), noFingerprint)).run, true);
   assert.match(precheckOf(id).lastResult, /ordinateur du bot/);
 });
+
+test("a time-based condition remains independent of unchanged messages and source fingerprints", async () => {
+  const id = routines.create(botId, { name: "Suivi de délai", prompt: "Vérifie la réponse du fournisseur", trigger: "cron", schedule: "0 9 * * *", timezone: "UTC", inputs: [{ kind: "url", url: "https://example.invalid/prix" }] }).id;
+  const r = () => routines.byId(id)!;
+  await call("PUT", `/routines/${id}/precheck`, { kind: "new" });
+  pastRun(id, botId, userId, Date.now() - 3 * 3600_000, 500);
+  let reads = 0;
+  const same = async () => { reads++; return "unchanged"; };
+  assert.deepEqual(await precheckGate(r(), same), { run: true });
+  assert.deepEqual(await precheckGate(r(), same), { run: false }, "ordinary monitor skips unchanged source");
+  assert.equal(reads, 2);
+  assert.equal((await call("PUT", `/routines/${id}/options`, { condition: "si supplier@example.com n'a pas répondu depuis 3 jours" })).status, 200);
+  assert.equal((await call("GET", `/routines/${id}/state-check`)).json.met, true);
+  assert.deepEqual(await precheckGate(r(), same), { run: true }, "time advances when sources do not change");
+  assert.equal(reads, 2, "the input-only filter does not run");
+  assert.equal((await call("GET", `/routines/${id}/state-check`, undefined, "b")).status, 404);
+  // A fresh answer makes the time condition false. It is still evaluated independently of the precheck.
+  q.run("INSERT INTO inbound_mail (id, bot_id, from_addr, to_addr, subject, text, received_at) VALUES ('timed-mail', ?, 'supplier@example.com', 'iris@exemple.fr', 'Commande', 'Bonjour', ?)", botId, Date.now());
+  assert.equal((await call("GET", `/routines/${id}/state-check`)).json.met, false);
+  assert.equal(await dueRoutine(r(), Date.now()), "skipped");
+});
