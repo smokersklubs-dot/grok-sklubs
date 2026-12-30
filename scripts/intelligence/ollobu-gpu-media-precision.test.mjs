@@ -57,3 +57,28 @@ test("product-wide requires a matching 40-step worker report and stays unqualifi
   old.OLLOBU_GPU_WAN_T2V_PROFILE="unknown";
   await assert.rejects(runLocalGpuMedia(old,"wan-text",AbortSignal.timeout(10000)),/Invalid Wan T2V/);
 });
+
+test("locked photo profile checks mode, steps and actual worker arguments",async t=>{
+  const {createHash}=await import("node:crypto");
+  const {readFile}=await import("node:fs/promises");
+  const env=await fixture(t,"bf16");
+  const source=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64");
+  env.OLLOBU_GPU_MEDIA_SOURCE=join(env.OLLOBU_GPU_WAN_SNAPSHOT,"source.png");
+  env.OLLOBU_GPU_MEDIA_SOURCE_SHA256=createHash("sha256").update(source).digest("hex");
+  await writeFile(env.OLLOBU_GPU_MEDIA_SOURCE,source);
+  const script=env.OLLOBU_GPU_MEDIA_SCRIPT;
+  const worker=(await readFile(script,"utf8")).replace('mode:"text-to-video"','mode:"image-to-video"')
+    .replace(/wan_profile:.*denoising_steps:.*,/,'wan_profile:"product-locked",denoising_steps:40,');
+  await writeFile(script,worker+'\nif(process.argv[process.argv.indexOf("--wan-profile")+1]!=="product-locked") process.exit(8);');
+  const run=()=>runLocalGpuMedia(env,"wan-image",AbortSignal.timeout(10000));
+  const result=await run();
+  assert.equal(result.wanProfile,"product-locked");
+  assert.equal(result.denoisingSteps,40);
+  assert.equal(result.visualInspectionComplete,false);
+  for(const invalid of [worker.replace("steps:40","steps:24"),worker.replace("product-locked","product-wide")]){
+    await writeFile(script,invalid);
+    await assert.rejects(run(),/profile verification failed/);
+  }
+  env.OLLOBU_GPU_WAN_I2V_PROFILE="unknown";
+  await assert.rejects(run(),/Invalid Wan I2V/);
+});

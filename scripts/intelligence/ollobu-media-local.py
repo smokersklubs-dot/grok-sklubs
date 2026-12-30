@@ -116,6 +116,10 @@ def wan_settings(model, mode, profile, prompt):
     negative = "black screen, blank frames, blur, distortion, flicker, artifacts"
     if profile == "baseline":
         return prompt, negative, 24
+    if profile == "product-locked" and model == WAN and mode == "image-to-video":
+        return ("Locked studio shot. The centered product retains the exact shape, surface, colors and position "
+                "of the reference. Only a soft reflection travels slowly across its surface. Steady exposure, "
+                "smooth continuous motion.", negative + ", camera orbit, zoom, morphing, color changes", 40)
     if profile != "product-wide" or model != WAN or mode != "text-to-video":
         raise ValueError("Product framing is restricted to Wan text-to-video.")
     return ("Locked wide studio shot. One upright matte navy blue unbranded paper pouch, "
@@ -238,7 +242,7 @@ def main():
     parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--seed", type=int, default=123)
     parser.add_argument("--wan-precision", choices=("fp16","bf16"), default="fp16")
-    parser.add_argument("--wan-profile", choices=("baseline","product-wide"), default="baseline")
+    parser.add_argument("--wan-profile", choices=("baseline","product-wide","product-locked"), default="baseline")
     args = parser.parse_args()
     if args.wan_profile != "baseline":
         wan_settings(args.model,args.mode,args.wan_profile,args.prompt)

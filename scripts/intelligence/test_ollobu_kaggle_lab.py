@@ -18,6 +18,16 @@ llm = load("ollobu-gpu-launch.py")
 media = load("ollobu-media-local.py")
 
 class LabPolicyTest(unittest.TestCase):
+    def test_locked_image_profile(self):
+        prompt,negative,steps=media.wan_settings(media.WAN,"image-to-video","product-locked","orbit")
+        self.assertIn("Locked studio shot",prompt)
+        self.assertIn("camera orbit",negative)
+        self.assertEqual(steps,40)
+        for model,mode in [(media.WAN,"text-to-video"),("wrong","image-to-video")]:
+            with self.assertRaises(ValueError):
+                media.wan_settings(model,mode,"product-locked","")
+        self.assertEqual(media.wan_settings(media.WAN,"image-to-video","baseline","orbit")[2],24)
+
     def test_product_framing_is_opt_in(self):
         baseline=media.wan_settings(media.WAN,"text-to-video","baseline","original")
         self.assertEqual((baseline[0],baseline[2]),("original",24))
