@@ -80,8 +80,8 @@ class LabPolicyTest(unittest.TestCase):
             root=pathlib.Path(d)
             sums={}
             for name in profile["files"]:
-                p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(name.encode())
-                sums[name]=hashlib.sha256(name.encode()).hexdigest()
+                p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(b"GGUF" + name.encode())
+                sums[name]=hashlib.sha256(b"GGUF" + name.encode()).hexdigest()
             self.assertEqual(len(llm.verify_weights(root,profile,sums)),2)
             with self.assertRaises(SystemExit): llm.verify_weights(root,profile,{})
             (root/profile["files"][1]).write_bytes(b"bad")
@@ -193,5 +193,6 @@ class LabPolicyTest(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
 
 

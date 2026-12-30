@@ -31,14 +31,17 @@ Sources d'exécution privées : https://www.kaggle.com/code/stickersklubs/ollobu
 
 ### Préparer le worker privé, sans installation ni téléchargement
 
-Le lanceur nécessite des poids GGUF vérifiés localement (tous shards et le brouillon Muse) de la révision indiquée, avec un fichier JSON SHA-256 de confiance, clés exactement identiques à la liste `files` du catalogue. Les sommes doivent provenir d'une source indépendante, pas d'un calcul sur des fichiers non vérifiés. Pas de secrets dans les fichiers de configuration livrés. Le worker exige un build llama.cpp b13710 compatible CUDA, les deux GPU distincts et suffisamment de mémoire libre sur chacun, `--list-devices` exposant CUDA0/CUDA1, puis lance un serveur sur 127.0.0.1 uniquement, avec clé dans un fichier temporaire privé. Aucune allocation ou installation automatique, aucun service permanent.
+Le lanceur nécessite des poids GGUF vérifiés localement (tous shards et le brouillon Muse) de la révision indiquée, avec un fichier JSON SHA-256 de confiance, clés exactement identiques à la liste `files` du catalogue. Les sommes doivent provenir d'une source indépendante, pas d'un calcul sur des fichiers non vérifiés. Pas de secrets dans les fichiers de configuration livrés. Le worker exige un build llama.cpp b13710 compatible CUDA, les deux GPU distincts et suffisamment de mémoire libre sur chacun, `--list-devices` exposant CUDA0/CUDA1, puis lance un serveur sur 127.0.0.1 uniquement, avec clé dans un fichier temporaire privé. Aucune allocation ou installation automatique, aucun service permanent. Voir aussi [précontrôle du moteur et arrêt borné](OLLOBU-KAGGLE-ENGINE-PREFLIGHT-20261230.md) : les archives originales épinglées sont obligatoires pour `serve` ; `verify` ne lance aucun exécutable ni GPU.
 
 ```bash
 python3 scripts/intelligence/ollobu-gpu-launch.py describe --model minicpm5-15b
 python3 scripts/intelligence/ollobu-gpu-launch.py plan --model minicpm5-15b --gpus 0,1
 # Uniquement dans un futur lab isolé explicitement qualifié, avec egress bloqué :
 # Placer OLLOBU_GPU_TOKEN dans le gestionnaire de secrets, ne jamais l'imprimer.
-# python3 scripts/intelligence/ollobu-gpu-launch.py serve --model minicpm5-15b --gpus 0,1 --weights-dir /path/to/verified/weights --sha256-manifest /path/to/trusted-hashes.json
+# CPU only, no GPU inventory or executable launched:
+# python3 scripts/intelligence/ollobu-gpu-launch.py verify --model minicpm5-15b --weights-dir /path/to/verified/weights --sha256-manifest /path/to/trusted-hashes.json --engine-archive-dir /path/to/pinned/archives
+# After independent preflight and operator authorisation only:
+# python3 scripts/intelligence/ollobu-gpu-launch.py serve --model minicpm5-15b --gpus 0,1 --weights-dir /path/to/verified/weights --sha256-manifest /path/to/trusted-hashes.json --engine-archive-dir /path/to/pinned/archives --runtime-seconds 900
 # python3 scripts/intelligence/ollobu-gpu-launch.py probe --model minicpm5-15b
 ```
 
@@ -118,3 +121,4 @@ La route texte du laboratoire privé expose maintenant six cas synthétiques fix
 - **Kaggle V4 Wan** : 2/2 MP4 techniques décodables (voir rapport V4). Qualité visuelle non qualifiée ; pas de sélection finale vidéo.
 - **ZeroGPU @mexrt** : Qwen FP8 natif 96 Go, pic 55,466 Gio, premier token 38,632 s, réponse tronquée et incorrecte ; correctif Space `044495b015bbbd4c556e972143260c45c5e4df3b` non retesté. Z-Image-Turbo 48 Go : 512×512, 1,989 s hors file, pic 19,895 Gio ; qualité comparative et licence commerciale restant à qualifier. Les variantes FP8 et GGUF ne sont pas assimilées. Les preuves ZeroGPU sont séparées dans le catalogue, sans activation native de Z-Image-Turbo ni ajout d'un endpoint distant.
 - Dernier quota observé : 4,3/5 min, coût 0 $. Aucun nouveau GPU consommé lors de cet addendum, aucune fusion, aucun déploiement. Reprendre uniquement dans le quota gratuit disponible, sur identité `@mexrt` vérifiée, et mesurer les cas manquants.
+
