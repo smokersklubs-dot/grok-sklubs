@@ -291,6 +291,17 @@
             "bytes": 40892
           }
         ]
+      },
+      "bf16_candidate": {
+        "status": "experimental, CUDA untested; no commercial quality qualification",
+        "operator_env": "OLLOBU_GPU_WAN_PRECISION=bf16",
+        "transformer_and_embeddings": "BF16",
+        "vae_and_cpu_text_encoder": "FP32",
+        "minimum_free_gib": 24,
+        "cuda_compute_capability_major_min": 8,
+        "same_v4_profile_for_comparison": true,
+        "fallback": false,
+        "enabled": false
       }
     }
   },

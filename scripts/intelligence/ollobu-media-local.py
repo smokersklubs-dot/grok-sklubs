@@ -71,6 +71,17 @@ def require_module_device(module, expected):
     for tensor in module.buffers():
         require_device(tensor.device, expected)
 
+def wan_precision(precision, capability, bf16_supported, free_bytes):
+    """Pure conservative preflight: native BF16 only, no automatic downgrade."""
+    if precision not in ("fp16", "bf16"):
+        raise ValueError("Unsupported Wan precision.")
+    minimum_gib = 24 if precision == "bf16" else 14
+    if precision == "bf16" and (capability[0] < 8 or not bf16_supported):
+        raise SystemExit("Native BF16 CUDA is required; no FP16 fallback.")
+    if free_bytes < minimum_gib * 2**30:
+        raise SystemExit(f"Need at least {minimum_gib} GiB free VRAM for this Wan profile.")
+    return precision
+
 def normalize_video(frames, width=448, height=256, count=17):
     import numpy as np
     a = np.asarray(frames)
@@ -108,6 +119,9 @@ def render_wan(args, snapshot, output):
     from diffusers import WanPipeline, WanImageToVideoPipeline, AutoencoderKLWan
     device = torch.device(f"cuda:{args.gpu}")
     torch.cuda.set_device(device)
+    precision = wan_precision(args.wan_precision, torch.cuda.get_device_capability(device),
+                              torch.cuda.is_bf16_supported(), torch.cuda.mem_get_info(device)[0])
+    dtype = torch.bfloat16 if precision == "bf16" else torch.float16
     started = time.monotonic()
     torch.cuda.reset_peak_memory_stats(device)
     opts = {"local_files_only":True}
@@ -119,7 +133,7 @@ def render_wan(args, snapshot, output):
                            return_attention_mask=True,return_tensors="pt")
         with torch.inference_mode():
             result = encoder(tokens.input_ids,attention_mask=tokens.attention_mask).last_hidden_state
-            result = (result*tokens.attention_mask.unsqueeze(-1)).to(dtype=torch.float16)
+            result = (result*tokens.attention_mask.unsqueeze(-1)).to(dtype=dtype)
         if not torch.isfinite(result).all():
             raise ValueError("Non-finite Wan text embeddings.")
         return result
@@ -133,8 +147,10 @@ def render_wan(args, snapshot, output):
     # No Accelerate offload hook here: load the denoiser and VAE on exactly one GPU.
     # The conservative preflight may refuse a 16 GiB T4; do not silently retry or pool VRAM.
     pipe = cls.from_pretrained(str(snapshot),text_encoder=None,vae=vae,
-                               torch_dtype=torch.float16,use_safetensors=True,**opts).to(device)
+                               torch_dtype=dtype,use_safetensors=True,**opts).to(device)
     require_device(pipe._execution_device, device)
+    if pipe.vae.dtype != torch.float32:
+        raise RuntimeError("Wan VAE must remain FP32; no fallback.")
     positive,negative = positive.to(device),negative.to(device)
     require_device(positive.device,device)
     require_device(negative.device,device)
@@ -147,6 +163,8 @@ def render_wan(args, snapshot, output):
             continue
         projection = transformer.condition_embedder.time_proj
         require_module_device(transformer,device)
+        if transformer.dtype != dtype:
+            raise RuntimeError("Wan transformer precision mismatch; no fallback.")
         require_module_device(projection,device)
         projections.append(projection)
     if not projections:
@@ -190,7 +208,8 @@ def render_wan(args, snapshot, output):
                       "artifact":str(output),"mime":"video/mp4","width":448,"height":256,"frames":17,"fps":16,
                       "sha256":digest,"bytes":output.stat().st_size,"seconds":time.monotonic()-inference_start,
                       "encode_seconds":encode_seconds,"peak_gpu_mib":peak,"gpu":str(device),
-                      "time_projection_calls":calls[0],"mean_frame_difference":motion,"local_only":True}))
+                      "time_projection_calls":calls[0],"mean_frame_difference":motion,"precision":precision,
+                      "visual_quality_qualified":False,"local_only":True}))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -204,6 +223,7 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--seed", type=int, default=123)
+    parser.add_argument("--wan-precision", choices=("fp16","bf16"), default="fp16")
     args = parser.parse_args()
     if args.action == "describe":
         print(json.dumps({"model":args.model,"profile":CATALOG[args.model],"network":"none"}))
@@ -221,7 +241,9 @@ def main():
     from PIL import Image
     if not torch.cuda.is_available() or not 0 <= args.gpu < torch.cuda.device_count():
         raise SystemExit("CUDA device unavailable. No CPU fallback.")
-    minimum_gib = 14 if args.model == WAN else 10
+    if args.model != WAN and args.wan_precision != "fp16":
+        raise SystemExit("Wan precision applies only to Wan.")
+    minimum_gib = (24 if args.wan_precision == "bf16" else 14) if args.model == WAN else 10
     if torch.cuda.mem_get_info(args.gpu)[0] < minimum_gib * 2**30:
         raise SystemExit(f"Need at least {minimum_gib} GiB free VRAM (conservative lab threshold).")
     if not 0 <= args.seed < 2**63:

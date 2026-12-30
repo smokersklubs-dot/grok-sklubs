@@ -42,11 +42,14 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
   const manifest=absolute(env[prefix+"MANIFEST"]);
   const gpu=env.OLLOBU_GPU_MEDIA_INDEX??"0";
   if(!/^\d{1,2}$/.test(gpu))throw new Error("Invalid GPU index.");
+  const precision=env.OLLOBU_GPU_WAN_PRECISION??"fp16";
+  if(video && precision!=="fp16" && precision!=="bf16")throw new Error("Invalid Wan precision profile.");
   const root=await mkdtemp(join(tmpdir(),"ollobu-media-lab-"));
   try {
     const artifact=join(root,video?"result.mp4":"result.png");
     const argv=[script,"render","--model",model,"--mode",mode,"--snapshot",snapshot,
       "--sha256-manifest",manifest,"--prompt",prompt,"--output",artifact,"--gpu",gpu];
+    if(video)argv.push("--wan-precision",precision);
     if(testCase==="flux-edit"||testCase==="wan-image"){
       const source=await boundedFile(absolute(env.OLLOBU_GPU_MEDIA_SOURCE));
       const hash=env.OLLOBU_GPU_MEDIA_SOURCE_SHA256;
@@ -71,9 +74,9 @@ export async function runLocalGpuMedia(env: Environment, testCase: MediaCase, si
     if (!magic || report.model!==model || report.mode!==mode || report.mime!==mime || report.sha256!==sha256 ||
       report.bytes!==bytes.length || report.local_only!==true || !Number.isFinite(report.peak_gpu_mib) || report.peak_gpu_mib<=256 ||
       !Number.isFinite(report.seconds) || report.seconds<=0 || report.width!==(video?448:768) || report.height!==(video?256:768) ||
-      (video && (report.frames!==17 || report.fps!==16 || !Number.isInteger(report.time_projection_calls) || report.time_projection_calls<=0))) throw new Error("Worker artifact verification failed.");
+      (video && (report.frames!==17 || report.fps!==16 || report.precision!==precision || report.visual_quality_qualified!==false || !Number.isInteger(report.time_projection_calls) || report.time_projection_calls<=0))) throw new Error("Worker artifact verification failed.");
     return {model,mode,mime,sha256,bytes:bytes.length,width:report.width,height:report.height,
-      ...(video?{frames:report.frames,fps:report.fps}:{}),seconds:report.seconds,peakGpuMib:report.peak_gpu_mib,
+      ...(video?{frames:report.frames,fps:report.fps,precision}:{}),seconds:report.seconds,peakGpuMib:report.peak_gpu_mib,
       artifactBase64:bytes.toString("base64"),visualInspectionComplete:false};
   } finally {await rm(root,{recursive:true,force:true});}
 }

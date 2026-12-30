@@ -119,6 +119,20 @@ class LabPolicyTest(unittest.TestCase):
             misplaced=SimpleNamespace(device=actual)
             with self.assertRaises(RuntimeError):media.require_module_device(fake_module([misplaced]),device)
             with self.assertRaises(RuntimeError):media.require_module_device(fake_module(buffers=[misplaced]),device)
+    def test_wan_bf16_requires_native_ampere_or_newer_and_24_gib(self):
+        for cap,supported,free in [((7,5),True,40),((8,0),False,40),((8,0),True,23)]:
+            with self.assertRaises(SystemExit):
+                media.wan_precision("bf16",cap,supported,free*2**30)
+        self.assertEqual(media.wan_precision("bf16",(8,0),True,40*2**30),"bf16")
+        self.assertEqual(media.wan_precision("bf16",(12,0),True,96*2**30),"bf16")
+
+    def test_wan_fp16_baseline_no_automatic_fallback(self):
+        self.assertEqual(media.wan_precision("fp16",(7,5),False,15*2**30),"fp16")
+        with self.assertRaises(SystemExit):
+            media.wan_precision("fp16",(7,5),False,13*2**30)
+        with self.assertRaises(ValueError):
+            media.wan_precision("auto",(8,0),True,40*2**30)
+
     def test_video_normalized_float_motion_and_shape(self):
         import numpy as np
         frames=np.zeros((17,8,12,3),dtype=np.float32)

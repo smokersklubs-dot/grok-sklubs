@@ -1,0 +1,8 @@
+# Wan 2.2 — profil BF16 expérimental
+La carte officielle Wan-AI/Wan2.2-TI2V-5B-Diffusers présente le pipeline BF16 avec VAE FP32 : https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers . Pour isoler l'effet de la précision, ce candidat conserve le profil V4 (448×256, 17 images, 24 étapes, seed 123 par défaut). Le profil de référence FP16 reste inchangé.
+
+- Opt-in de lab uniquement : `OLLOBU_GPU_WAN_PRECISION=bf16`. Vérifie la capacité CUDA native (major ≥8), support BF16 et au moins 24 GiB VRAM libre (seuil conservateur, non exigence constructeur). Pas de fallback, pas de téléchargement. UMT5 et VAE FP32, embeddings et transformeur BF16. Contrôle du dtype du transformeur et du VAE, et des périphériques de projection.
+- Le serveur fixe le profil via son environnement opérateur. Il rejette un rapport de mauvaise précision ou qui s'auto-déclare qualitativement validé. La sortie reste explicitement non validée visuellement.
+- 22 tests Python, 57 tests Node ciblés, compilation serveur réussie. Tests de capacité simulés et subprocess synthétique sur MP4 historique ; aucune inférence BF16 réelle. Pas de preuve d'amélioration commerciale.
+- Navigateur Hugging Face : identité @mexrt constatée, 4,3 min consommées sur 5 min ZeroGPU lors du contrôle. L'interface annonce une consommation 2x pour 96 Go. Connecteur API encore @guccimex, non utilisé. Ne pas lancer un service permanent ou une génération au-delà du quota. Aucun GPU compatible disponible dans ce workspace.
+- L'accès au terminal Coolify a expiré pendant le contrôle ; le CRM était en déploiement selon le contexte utilisateur. Pas de changement sur le VPS ni dans la production. Le worker GPU isolé reste nécessaire ; aucune dépense, fusion, activation par défaut ou déploiement effectués.

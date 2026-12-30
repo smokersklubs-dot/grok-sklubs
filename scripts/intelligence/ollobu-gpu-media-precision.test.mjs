@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp, writeFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {runLocalGpuMedia} from "../../server/src/local-gpu-media-worker.ts";
+
+// Synthetic subprocess report, not a model or CUDA test. The real archived MP4
+// is used as input so the envelope has real container bytes.
+async function fixture(t, claimedPrecision, claimedQuality=false) {
+  const root=await mkdtemp(join(tmpdir(),"ollobu-media-precision-test-"));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const script=join(root,"worker.mjs");
+  const artifact=new URL("../../docs/intelligence/kaggle-v4/wan-text.mp4",import.meta.url).pathname;
+  await writeFile(script,`
+    import {readFileSync,writeFileSync} from "node:fs";
+    import {createHash} from "node:crypto";
+    if(process.env.UNAUTHORIZED_PAID_KEY) process.exit(2);
+    if(process.env.HF_HUB_OFFLINE!=="1" || process.argv[process.argv.indexOf("--wan-precision")+1]!=="bf16") process.exit(3);
+    const bytes=readFileSync(${JSON.stringify(artifact)});
+    writeFileSync(process.argv[process.argv.indexOf("--output")+1],bytes);
+    console.log(JSON.stringify({model:"wan22-ti2v-5b",mode:"text-to-video",mime:"video/mp4",
+      sha256:createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length,local_only:true,
+      peak_gpu_mib:1024,seconds:1,width:448,height:256,frames:17,fps:16,time_projection_calls:1,
+      precision:${JSON.stringify(claimedPrecision)},visual_quality_qualified:${JSON.stringify(claimedQuality)}}));
+  `);
+  return {OLLOBU_GPU_QUALIFICATION_ENABLED:"1",OLLOBU_GPU_ISOLATED_LAB:"1",OLLOBU_GPU_MEDIA_LAB:"1",
+    OLLOBU_GPU_WAN_LAB:"1", OLLOBU_GPU_WAN_PRECISION:"bf16",OLLOBU_GPU_MEDIA_PYTHON:process.execPath,
+    OLLOBU_GPU_MEDIA_SCRIPT:script,OLLOBU_GPU_WAN_SNAPSHOT:root,OLLOBU_GPU_WAN_MANIFEST:join(root,"manifest"),
+    UNAUTHORIZED_PAID_KEY:"synthetic-not-a-secret"};
+}
+test("explicit BF16 profile reaches local worker without paid keys; quality stays unverified",async t=>{
+  const result=await runLocalGpuMedia(await fixture(t,"bf16"),"wan-text",AbortSignal.timeout(10000));
+  assert.equal(result.precision,"bf16");assert.equal(result.visualInspectionComplete,false);
+});
+test("reject worker precision mismatch, and visual self-certification",async t=>{
+  for(const [precision,quality] of [["fp16",false],["bf16",true]])
+    await assert.rejects(runLocalGpuMedia(await fixture(t,precision,quality),"wan-text",AbortSignal.timeout(10000)),/verification failed/);
+});
+test("reject unspecified automatic precision profile",async t=>{
+  const env=await fixture(t,"bf16");env.OLLOBU_GPU_WAN_PRECISION="auto";
+  await assert.rejects(runLocalGpuMedia(env,"wan-text",AbortSignal.timeout(10000)),/Invalid Wan precision/);
+});
