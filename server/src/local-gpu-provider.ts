@@ -2,7 +2,7 @@ import { ownerAccountId } from "./hosted.js";
 import { appendProvider, ProviderError, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
 import { OpenAiCompatProvider } from "./llm/openai-compat.js";
 import { firstJson } from "./textdecode.js";
-import { localGpuConfig, gpuListsModel, LOCAL_GPU_ID } from "./local-gpu-policy.js";
+import { localGpuConfig, gpuListsModel, localGpuTurnAllowed, LOCAL_GPU_ID } from "./local-gpu-policy.js";
 
 const config = () => localGpuConfig(process.env);
 const refused = () => new ProviderError("Local GPU is not configured, available or authorized. No remote fallback was used.", { status: 503, transient: false });
@@ -30,15 +30,16 @@ export const localGpuProvider: LlmProvider = {
   allowedFor: owns,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     const c = config();
-    if (!c || req.model !== c.model || (req.userId && !owns(req.userId)) || !await live(c, req.signal)) throw refused();
+    if (!c || req.model !== c.model || !localGpuTurnAllowed(req, ownerAccountId()) || !await live(c, req.signal)) throw refused();
     if (req.probe) return { model: c.model, content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 } };
     const delegate = new OpenAiCompatProvider({
       id: LOCAL_GPU_ID, label: "Ollobu GPU", baseUrl: c.base, apiKeyEnv: "OLLOBU_GPU_TOKEN",
       apiKey: () => c.token, models: [c.model], images: false, sendsEffort: false,
-      maxOutputTokens: 1024, fetch: (url, init) => localFetch(c.base, url, init),
-      extraBody: () => ({ chat_template_kwargs: c.model === "minicpm5-15b" ? { enable_thinking: false } : { reasoning_effort: "low" } }),
+      maxOutputTokens: 512, fetch: (url, init) => localFetch(c.base, url, init),
+      extraBody: () => c.model === "muse-glimmer-30b" ? { chat_template_kwargs: { reasoning_effort: "low" } } : undefined,
     });
-    const answer = await delegate.runTurn({ ...req, model: c.model, maxTokens: Math.min(req.maxTokens ?? 1024, 1024) });
+    const answer = await delegate.runTurn({ ...req, model: c.model, singleAttempt: true, maxTokens: Math.min(req.maxTokens ?? 512, 512), onToolStart: undefined, onToolInput: undefined });
+    if (answer.stopReason === "tool_use" || answer.content.some(block => block.type === "tool_use" || block.type === "tool_result")) throw refused();
     return { ...answer, usage: { ...answer.usage, costUsd: 0 } };
   },
 };

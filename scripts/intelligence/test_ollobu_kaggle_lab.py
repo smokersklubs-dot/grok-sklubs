@@ -1,0 +1,102 @@
+"""Offline unit tests. No GPU, models, network or deployment."""
+import argparse
+import hashlib
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+
+def load(filename):
+    path = pathlib.Path(__file__).with_name(filename)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+llm = load("ollobu-gpu-launch.py")
+media = load("ollobu-media-local.py")
+
+class LabPolicyTest(unittest.TestCase):
+    def test_selected_exactly_three(self):
+        self.assertEqual(set(llm.MODELS),{"minicpm5-15b","muse-glimmer-30b","qwen4-35b-a3b"})
+    def test_opt_in_required(self):
+        with self.assertRaises(SystemExit): llm.require_isolated_lab({})
+        llm.require_isolated_lab({"OLLOBU_GPU_ISOLATED_LAB":"1"})
+    def test_distinct_two_gpu(self):
+        self.assertEqual(llm.gpu_indexes("2,1"),(2,1))
+        for value in ("0","0,0","0,1,2","0,-1","0,x"):
+            with self.assertRaises(argparse.ArgumentTypeError): llm.gpu_indexes(value)
+    def test_no_vram_pooling_or_fallback(self):
+        inv={0:("GPU-a",16384),1:("GPU-b",4000)}
+        with self.assertRaises(SystemExit): llm.select_devices(inv,(0,1),6144)
+        with self.assertRaises(SystemExit): llm.select_devices(inv,(0,2),6144)
+        self.assertEqual(llm.select_devices(inv,(0,1),4000),[("GPU-a",16384),("GPU-b",4000)])
+    def test_exact_hashes_for_all_shards_and_draft(self):
+        profile=llm.MODELS["qwen4-35b-a3b"]
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            sums={}
+            for name in profile["files"]:
+                p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(name.encode())
+                sums[name]=hashlib.sha256(name.encode()).hexdigest()
+            self.assertEqual(len(llm.verify_weights(root,profile,sums)),2)
+            with self.assertRaises(SystemExit): llm.verify_weights(root,profile,{})
+            (root/profile["files"][1]).write_bytes(b"bad")
+            with self.assertRaises(SystemExit): llm.verify_weights(root,profile,sums)
+    def test_benchmark_command_dual_cuda_and_loopback(self):
+        for alias,profile in llm.MODELS.items():
+            paths=[pathlib.Path(n) for n in profile["files"]]
+            args=llm.build_args("llama-server",alias,profile,paths,18081,"secret-file")
+            for flag,value in (("--device","CUDA0,CUDA1"),("--tensor-split","1,1"),("--host","127.0.0.1"),("-a",alias),("-c","8192")):
+                self.assertEqual(args[args.index(flag)+1],value)
+            self.assertIn("--api-key-file",args)
+    def test_muse_draft_and_qwen_mtp(self):
+        p=llm.MODELS["muse-glimmer-30b"]
+        a=llm.build_args("llama-server","muse-glimmer-30b",p,p["files"],18081,"key")
+        self.assertEqual(a[a.index("--model-draft")+1],p["files"][1])
+        self.assertIn("draft-dflash",a)
+        p=llm.MODELS["qwen4-35b-a3b"]
+        a=llm.build_args("llama-server","qwen4-35b-a3b",p,p["files"],18081,"key")
+        self.assertIn("draft-mtp",a)
+        self.assertNotIn("--model-draft",a)
+    def test_runtime_requires_both_cuda_devices(self):
+        r=lambda out:type("Proc",(),{"stdout":out,"stderr":""})()
+        with patch.object(llm.subprocess,"run",side_effect=[r("version: 13710"),r("CUDA0: Tesla T4")]):
+            with self.assertRaises(SystemExit):llm.validate_runtime("llama-server",13710,{})
+        with patch.object(llm.subprocess,"run",side_effect=[r("version: 13710"),r("CUDA0: Tesla T4\nCUDA1: Tesla T4")]):
+            llm.validate_runtime("llama-server",13710,{})
+    def test_runtime_wrong_build(self):
+        r=type("Proc",(),{"stdout":"version: 13085","stderr":""})()
+        with patch.object(llm.subprocess,"run",return_value=r):
+            with self.assertRaises(SystemExit):llm.validate_runtime("llama-server",13710,{})
+    def test_only_fixed_api_paths(self):
+        with self.assertRaises(SystemExit):llm.request(18081,"unused","GET","https://external.invalid")
+    def test_media_disabled_by_default_and_wan_blocked(self):
+        env={"OLLOBU_GPU_ISOLATED_LAB":"1","OLLOBU_GPU_MEDIA_LAB":"1"}
+        with self.assertRaises(SystemExit):media.validate_request(media.FLUX,"text-to-image",{},"test")
+        with self.assertRaises(SystemExit):media.validate_request(media.WAN,"text-to-video",env,"test")
+        media.validate_request(media.FLUX,"text-to-image",env,"test")
+        media.validate_request(media.FLUX,"image-edit",env,"test",pathlib.Path("source.png"))
+        with self.assertRaises(SystemExit):media.validate_request(media.FLUX,"image-edit",env,"test")
+        with self.assertRaises(SystemExit):media.validate_request(media.FLUX,"text-to-image",env,"test",pathlib.Path("source.png"))
+    def test_media_verify_local_exact_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d); p=root/"model_index.json"; p.write_bytes(b"{}")
+            checks={p.name:hashlib.sha256(b"{}").hexdigest()}
+            self.assertEqual(media.verify_snapshot(root,checks),root.resolve())
+            (root/"unexpected").write_bytes(b"unexpected")
+            with self.assertRaises(SystemExit):media.verify_snapshot(root,checks)
+            (root/"unexpected").unlink()
+            p.write_bytes(b"bad")
+            with self.assertRaises(SystemExit):media.verify_snapshot(root,checks)
+    def test_media_output_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as d:
+            target=pathlib.Path(d)/"result.png"
+            self.assertEqual(media.output_path(target),target)
+            target.write_bytes(b"existing")
+            with self.assertRaises(SystemExit):media.output_path(target)
+            with self.assertRaises(SystemExit):media.output_path(target.with_suffix(".mp4"))
+
+if __name__=="__main__":
+    unittest.main()
