@@ -13,6 +13,7 @@
   },
   "overrides": {
     "puppeteer": "25.18.1",
-    "puppeteer-core": "25.18.1"
+    "puppeteer-core": "25.18.1",
+    "minimatch@11": "11.0.31"
   }
 }

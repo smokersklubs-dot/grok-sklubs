@@ -51,7 +51,9 @@
     },
     "app-builder-lib": {
       "semver": "7.8.6"
-    }
+    },
+    "minimatch@11": "11.0.31",
+    "tar@8": "8.2.3"
   },
   "desktopName": "sklubot.desktop",
   "build": {
