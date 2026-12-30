@@ -98,3 +98,13 @@ python3 -m unittest discover -s scripts/intelligence -p 'test_ollobu_kaggle_lab.
 
 21 tests JS politique/JSON, 10 requêtes HTTP de recette Hono avec doubles d'inférence, 17 tests Python hors ligne (48 au total). Vérification syntaxique TypeScript des fichiers modifiés et typecheck ciblé de la nouvelle route, de l'adaptateur média et de la politique JSON. Ce ne sont pas des inférences. Pas de GPU accessible dans l'environnement de travail, pas de compilation intégrale ni de CI distante qualifiée. Les routes ordinaires, le déploiement, et les services permanents restent désactivés.
 
+
+### Suivi Kaggle v3 — 30 décembre 2026
+
+Deux exécutions privées ont été soumises via l'interface Kaggle du propriétaire, sans achat ni extension de quota. L'interface affichait 03:58 / 30 h et GPU T4 x2. État observé à la soumission : **Queued**, pas de résultat v3 disponible.
+
+- [Texte v3](https://www.kaggle.com/code/stickersklubs/ollobu-gpu-benchmark-t4x2) : Qwen4 et Muse, mêmes six cas répétés deux fois par modèle ; `response_format: {type: "json_object"}` uniquement pour JSON, validation brute stricte et arrêt `stop` obligatoire. Aucun changement des scores historiques.
+- [Média v3](https://www.kaggle.com/code/stickersklubs/ollobu-media-benchmark-t4x2) : retrait de l'offload Accelerate, transfert explicite des embeddings et du pipeline sur CUDA0 pour texte-vers-vidéo et CUDA1 pour image-vers-vidéo, contrôle du device du transformer et du hook time_proj, générateur CUDA. Même image de départ et profil 448×256×17 ; risque d'OOM non éliminé. Attendre les deux MP4 et inspecter les résultats avant qualification.
+- Revalidation locale de la tête `4e8bc3eb` : 21 tests Node de politique/JSON et 19 tests Python hors ligne réussis (40). La suite native HTTP n'a pas été réexécutée : tsx absent du workspace ; aucun GPU accessible. Les 10 requêtes historiques avec doubles ne sont pas des inférences réelles. Aucun déploiement, aucune fusion, aucun déclenchement CI distant volontaire.
+
+La qualification native Ollobu reste en attente d'un worker GPU isolé accessible et autorisé. Kaggle n'est pas utilisé comme service de production.
