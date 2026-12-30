@@ -80,6 +80,32 @@ class LabPolicyTest(unittest.TestCase):
         media.validate_request(media.FLUX,"image-edit",env,"test",pathlib.Path("source.png"))
         with self.assertRaises(SystemExit):media.validate_request(media.FLUX,"image-edit",env,"test")
         with self.assertRaises(SystemExit):media.validate_request(media.FLUX,"text-to-image",env,"test",pathlib.Path("source.png"))
+    def test_wan_requires_explicit_experimental_flag(self):
+        env={"OLLOBU_GPU_ISOLATED_LAB":"1","OLLOBU_GPU_MEDIA_LAB":"1","OLLOBU_GPU_WAN_LAB":"1"}
+        media.validate_request(media.WAN,"text-to-video",env,"test")
+        media.validate_request(media.WAN,"image-to-video",env,"test",pathlib.Path("source.png"))
+        with self.assertRaises(SystemExit):media.validate_request(media.WAN,"image-to-video",env,"test")
+        with self.assertRaises(SystemExit):media.validate_request(media.WAN,"text-to-video",env,"test",pathlib.Path("source.png"))
+    def test_device_mismatch_fails_closed(self):
+        media.require_device("cuda:1","cuda:1")
+        for actual in ("cpu","cuda:0"):
+            with self.assertRaises(RuntimeError):media.require_device(actual,"cuda:1")
+    def test_video_normalized_float_motion_and_shape(self):
+        import numpy as np
+        frames=np.zeros((17,8,12,3),dtype=np.float32)
+        frames[::2,:,:,:]=0.5
+        a,motion=media.normalize_video(frames,width=12,height=8)
+        self.assertEqual(a.dtype,np.uint8)
+        self.assertGreater(motion,0.15)
+        with self.assertRaises(ValueError):media.normalize_video(np.zeros_like(frames),width=12,height=8)
+        with self.assertRaises(ValueError):media.normalize_video(frames[:-1],width=12,height=8)
+        frames[0,0,0,0]=float("nan")
+        with self.assertRaises(ValueError):media.normalize_video(frames,width=12,height=8)
+    def test_video_output_extension(self):
+        with tempfile.TemporaryDirectory() as d:
+            target=pathlib.Path(d)/"result.mp4"
+            self.assertEqual(media.output_path(target,media.WAN),target)
+            with self.assertRaises(SystemExit):media.output_path(target.with_suffix(".png"),media.WAN)
     def test_media_verify_local_exact_manifest(self):
         with tempfile.TemporaryDirectory() as d:
             root=pathlib.Path(d); p=root/"model_index.json"; p.write_bytes(b"{}")

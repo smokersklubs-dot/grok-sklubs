@@ -1,6 +1,7 @@
 import { ownerAccountId } from "./hosted.js";
 import { appendProvider, ProviderError, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
 import { OpenAiCompatProvider } from "./llm/openai-compat.js";
+import { normalizeLabJson } from "./local-gpu-json.js";
 import { firstJson } from "./textdecode.js";
 import { localGpuConfig, gpuListsModel, localGpuTurnAllowed, LOCAL_GPU_ID } from "./local-gpu-policy.js";
 
@@ -23,32 +24,37 @@ async function live(c: NonNullable<ReturnType<typeof config>>, signal?: AbortSig
   } catch { return false; }
 }
 
-export const localGpuProvider: LlmProvider = {
-  id: LOCAL_GPU_ID, label: "Ollobu GPU (private lab)",
-  get models() { const c = config(); return c ? [c.model] : []; },
-  available: () => !!config(),
-  allowedFor: owns,
-  async runTurn(req: TurnRequest): Promise<TurnResult> {
+// Only the explicitly mounted qualification route can call this: no agent, tools,
+ // side models, memory, or ordinary conversation routing.
+export async function runLocalGpuLabTurn(req: TurnRequest, jsonObject = false): Promise<TurnResult> {
     const c = config();
-    if (!c || req.model !== c.model || !localGpuTurnAllowed(req, ownerAccountId()) || !await live(c, req.signal)) throw refused();
+    if (process.env.OLLOBU_GPU_QUALIFICATION_ENABLED !== "1" || !c || req.model !== c.model || !localGpuTurnAllowed(req, ownerAccountId()) || !await live(c, req.signal)) throw refused();
     if (req.probe) return { model: c.model, content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 } };
     const delegate = new OpenAiCompatProvider({
       id: LOCAL_GPU_ID, label: "Ollobu GPU", baseUrl: c.base, apiKeyEnv: "OLLOBU_GPU_TOKEN",
       apiKey: () => c.token, models: [c.model], images: false, sendsEffort: false,
       maxOutputTokens: 512, fetch: (url, init) => localFetch(c.base, url, init),
-      extraBody: () => c.model === "muse-glimmer-30b" ? { chat_template_kwargs: { reasoning_effort: "low" } } : undefined,
+      extraBody: () => ({ ...(c.model === "muse-glimmer-30b" ? { chat_template_kwargs: { reasoning_effort: "low" } } : {}), ...(jsonObject ? { response_format: { type: "json_object" } } : {}) }),
     });
-    const answer = await delegate.runTurn({ ...req, model: c.model, singleAttempt: true, maxTokens: Math.min(req.maxTokens ?? 512, 512), onToolStart: undefined, onToolInput: undefined });
+    const answer = await delegate.runTurn({ ...req, model: c.model, singleAttempt: true, maxTokens: Math.min(req.maxTokens ?? 512, 512), onText: jsonObject ? undefined : req.onText, onToolStart: undefined, onToolInput: undefined });
     if (answer.stopReason === "tool_use" || answer.content.some(block => block.type === "tool_use" || block.type === "tool_result")) throw refused();
+    if (jsonObject) {
+      if (answer.stopReason !== "end" || answer.content.some(block => block.type !== "text")) throw refused();
+      const text = normalizeLabJson(answer.content.map(block => block.type === "text" ? block.text : "").join(""));
+      if (text === null) throw new ProviderError("Invalid complete JSON object; no remote fallback was used.", { status: 422, transient: false });
+      req.onText?.(text);
+      return { ...answer, content: [{ type: "text", text }], usage: { ...answer.usage, costUsd: 0 } };
+    }
     return { ...answer, usage: { ...answer.usage, costUsd: 0 } };
-  },
+}
+export const localGpuProvider: LlmProvider = {
+  id: LOCAL_GPU_ID, label: "Ollobu GPU (private lab)",
+  models: [], available: () => false, allowedFor: owns,
+  async runTurn() { throw refused(); },
 };
 appendProvider(localGpuProvider);
 
-export async function localGpuChoices(userId: string) {
-  const c = config();
-  if (!c || !owns(userId)) return [];
-  const ready = await live(c);
-  return [{ ref: LOCAL_GPU_ID + ":" + c.model, provider: localGpuProvider.label, model: c.model, kind: "api" as const,
-    free: true, ...(ready ? {} : { unavailable: true as const, note: "Local GPU unavailable; no paid fallback." }) }];
+// Do not advertise these models in ordinary bots before the auxiliary paths are qualified.
+export async function localGpuChoices(_userId: string): Promise<Array<{ ref: string; provider: string; model: string; kind: "api"; free: boolean; unavailable?: true; note?: string }>> {
+  return [];
 }

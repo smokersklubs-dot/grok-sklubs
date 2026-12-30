@@ -36,3 +36,13 @@ test("reject wrong or unknown models", () => {assert.equal(selectWan2gpModel("im
 test("unchanged defaults", () => {assert.equal(selectWan2gpModel("image",undefined).id,DEFAULT_IMAGE_MODEL);assert.equal(selectWan2gpModel("video",undefined).id,DEFAULT_VIDEO_MODEL);assert.ok(selectWan2gpModel("video",undefined,true).needsImage);});
 test("settings preserve explicit models", () => {const model=selectWan2gpModel("image","wan2gp:z-image-turbo");assert.deepEqual(buildWan2gpSettings(model,{prompt:"test",seed:0,steps:8}),{model_type:"z_image",prompt:"test",resolution:model.resolutions[model.aspectRatios[0]],num_inference_steps:8,seed:0});});
 test("restricted FLUX disabled by default", () => {if(process.env.OLLOBU_GPU_FLUX_LAB_LICENSE !== "1") assert.equal(selectWan2gpModel("image","wan2gp:flux3-klein-base"),null);});
+
+import { normalizeLabJson } from "../../server/src/local-gpu-json.ts";
+test("Qwen captured JSON fenced output becomes strict JSON", () => {
+  const captured = "```json\n{\n  \"status\": \"ok\",\n  \"count\": 3\n}\n```";
+  assert.equal(normalizeLabJson(captured), '{"status":"ok","count":3}');
+  assert.equal(normalizeLabJson('{"status":"ok","count":3}'), '{"status":"ok","count":3}');
+});
+test("JSON rejects prose, arrays, truncation and multiple objects", () => {
+  for (const raw of ["Prefix {\"count\":3}", '{"count":3} suffix', "[]", "null", "3", '{"count":', '{}{}', '```json\n{}\n``` extra']) assert.equal(normalizeLabJson(raw),null);
+});

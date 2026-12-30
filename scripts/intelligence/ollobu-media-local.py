@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Offline media lab adapter. FLUX.2 image only; Wan video remains blocked pending proof."""
+"""Offline media lab adapter. Wan remediation is experimental; explicit lab opt-in only."""
 import argparse
+import gc
 import hashlib
 import json
 import os
@@ -14,11 +15,11 @@ FLUX = "flux2-klein-4b"
 WAN = "wan22-ti2v-5b"
 
 def validate_request(model, mode, env, prompt, source=None):
-    if model != FLUX:
-        raise SystemExit("Wan video disabled: two validated MP4 results required before any native integration.")
+    if model not in CATALOG or (model == WAN and env.get("OLLOBU_GPU_WAN_LAB") != "1"):
+        raise SystemExit("Wan is unqualified; explicit experimental video lab opt-in required.")
     if env.get("OLLOBU_GPU_ISOLATED_LAB") != "1" or env.get("OLLOBU_GPU_MEDIA_LAB") != "1":
         raise SystemExit("Explicit isolated media lab opt-in required; disabled by default.")
-    if mode not in CATALOG[FLUX]["modes"] or (mode == "image-edit") != bool(source):
+    if mode not in CATALOG[model]["modes"] or (mode in ("image-edit", "image-to-video")) != bool(source):
         raise SystemExit("Unsupported mode or missing/unexpected source image.")
     if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 4096:
         raise SystemExit("Prompt required; maximum 4096 characters.")
@@ -44,9 +45,9 @@ def verify_snapshot(directory, expected):
                 raise SystemExit("Snapshot checksum mismatch.")
     return root
 
-def output_path(path):
-    if path.suffix.lower() != ".png" or not path.parent.is_dir() or path.exists() or path.is_symlink():
-        raise SystemExit("Output must be a new local PNG in an existing directory.")
+def output_path(path, model=FLUX):
+    if path.suffix.lower() != (".mp4" if model == WAN else ".png") or not path.parent.is_dir() or path.exists() or path.is_symlink():
+        raise SystemExit("Output must be a new local artifact with the expected extension.")
     return path
 
 def save_png(image, target):
@@ -57,6 +58,126 @@ def save_png(image, target):
         os.link(filename, target)  # Atomic, fails if a file appeared meanwhile.
     finally:
         Path(filename).unlink(missing_ok=True)
+
+def require_device(actual, expected):
+    if str(actual) != str(expected):
+        raise RuntimeError(f"Wan device mismatch: expected {expected}, got {actual}; no fallback.")
+
+def normalize_video(frames, width=448, height=256, count=17):
+    import numpy as np
+    a = np.asarray(frames)
+    if a.shape != (count, height, width, 3) or not np.isfinite(a).all():
+        raise ValueError("Invalid Wan frame shape or non-finite values.")
+    if np.issubdtype(a.dtype, np.floating):
+        if float(a.min()) < -0.001 or float(a.max()) > 1.001:
+            raise ValueError("Expected normalized float frames in [0,1].")
+        a = np.rint(np.clip(a,0,1)*255).astype(np.uint8)
+    elif a.dtype != np.uint8:
+        raise ValueError("Expected float [0,1] or uint8 frames.")
+    motion = float(np.abs(a[1:].astype("float32") - a[:-1].astype("float32")).mean())
+    if float(a.std()) <= 2 or motion <= 0.15:
+        raise ValueError("Blank or static video.")
+    return a, motion
+
+def save_mp4(frames, target):
+    from PIL import Image
+    from diffusers.utils import export_to_video
+    fd, filename = tempfile.mkstemp(suffix=".mp4", dir=target.parent)
+    os.close(fd)
+    try:
+        export_to_video([Image.fromarray(frame) for frame in frames], filename, fps=16)
+        with open(filename,"rb") as stream:
+            if Path(filename).stat().st_size <= 1000 or stream.read(8)[4:] != b"ftyp":
+                raise ValueError("Invalid MP4 container.")
+        os.link(filename,target)
+    finally:
+        Path(filename).unlink(missing_ok=True)
+
+def render_wan(args, snapshot, output):
+    import torch
+    from PIL import Image, ImageOps
+    from transformers import AutoTokenizer, UMT5EncoderModel
+    from diffusers import WanPipeline, WanImageToVideoPipeline, AutoencoderKLWan
+    device = torch.device(f"cuda:{args.gpu}")
+    torch.cuda.set_device(device)
+    started = time.monotonic()
+    torch.cuda.reset_peak_memory_stats(device)
+    opts = {"local_files_only":True}
+    tokenizer = AutoTokenizer.from_pretrained(str(snapshot),subfolder="tokenizer",**opts)
+    encoder = UMT5EncoderModel.from_pretrained(str(snapshot),subfolder="text_encoder",
+                   torch_dtype=torch.float32,low_cpu_mem_usage=True,use_safetensors=True,**opts).to("cpu").eval()
+    def embed(prompt):
+        tokens = tokenizer(prompt,padding="max_length",max_length=226,truncation=True,
+                           return_attention_mask=True,return_tensors="pt")
+        with torch.inference_mode():
+            result = encoder(tokens.input_ids,attention_mask=tokens.attention_mask).last_hidden_state
+            result = (result*tokens.attention_mask.unsqueeze(-1)).to(dtype=torch.float16)
+        if not torch.isfinite(result).all():
+            raise ValueError("Non-finite Wan text embeddings.")
+        return result
+    positive,negative = embed(args.prompt),embed("black screen, blank frames, blur, distortion, flicker, artifacts")
+    del encoder,tokenizer
+    gc.collect()
+    encode_seconds = time.monotonic()-started
+    vae = AutoencoderKLWan.from_pretrained(str(snapshot),subfolder="vae",torch_dtype=torch.float32,use_safetensors=True,**opts)
+    cls = WanPipeline if args.mode == "text-to-video" else WanImageToVideoPipeline
+    # v2 failed in condition_embedder.time_proj with CPU input and CUDA weights.
+    # No Accelerate offload hook here: load the denoiser and VAE on exactly one GPU.
+    # The conservative preflight may refuse a 16 GiB T4; do not silently retry or pool VRAM.
+    pipe = cls.from_pretrained(str(snapshot),text_encoder=None,vae=vae,
+                               torch_dtype=torch.float16,use_safetensors=True,**opts).to(device)
+    require_device(pipe._execution_device, device)
+    positive,negative = positive.to(device),negative.to(device)
+    require_device(positive.device,device)
+    require_device(negative.device,device)
+    if hasattr(pipe.vae,"enable_tiling"):
+        pipe.vae.enable_tiling()
+    projections = []
+    for name in ("transformer","transformer_2"):
+        transformer = getattr(pipe,name,None)
+        if transformer is None:
+            continue
+        projection = transformer.condition_embedder.time_proj
+        require_device(projection.weight.device,device)
+        projections.append(projection)
+    if not projections:
+        raise RuntimeError("Wan time projection not found in pinned pipeline.")
+    calls = [0]
+    def check_projection(module, inputs):
+        require_device(module.weight.device,device)
+        require_device(inputs[0].device,device)
+        calls[0] += 1
+    hooks = [p.register_forward_pre_hook(check_projection) for p in projections]
+    params = {}
+    if args.source:
+        with Image.open(args.source) as img:
+            if img.width*img.height > 16_000_000:
+                raise ValueError("Input image too large.")
+            params["image"] = ImageOps.pad(img.convert("RGB"),(448,256),color="white")
+    inference_start = time.monotonic()
+    try:
+        with torch.inference_mode():
+            frames = pipe(prompt_embeds=positive,negative_prompt_embeds=negative,height=256,width=448,
+                          num_frames=17,num_inference_steps=24,guidance_scale=3.0,
+                          generator=torch.Generator(device=device).manual_seed(args.seed),output_type="np",**params).frames[0]
+        torch.cuda.synchronize(device)
+    finally:
+        for hook in hooks:
+            hook.remove()
+    if not calls[0]:
+        raise RuntimeError("No Wan time projection execution observed.")
+    rgb,motion = normalize_video(frames)
+    peak = torch.cuda.max_memory_allocated(device)/2**20
+    if peak <= 256:
+        raise RuntimeError("GPU memory allocation not established.")
+    save_mp4(rgb,output)
+    with output.open("rb") as stream:
+        digest = hashlib.file_digest(stream,"sha256").hexdigest()
+    print(json.dumps({"model":WAN,"revision":CATALOG[WAN]["revision"],"mode":args.mode,
+                      "artifact":str(output),"mime":"video/mp4","width":448,"height":256,"frames":17,"fps":16,
+                      "sha256":digest,"bytes":output.stat().st_size,"seconds":time.monotonic()-inference_start,
+                      "encode_seconds":encode_seconds,"peak_gpu_mib":peak,"gpu":str(device),
+                      "time_projection_calls":calls[0],"mean_frame_difference":motion,"local_only":True}))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -77,7 +198,7 @@ def main():
     validate_request(args.model, args.mode, os.environ, args.prompt, args.source)
     if not args.snapshot or not args.sha256_manifest or not args.output:
         raise SystemExit("Snapshot, SHA-256 manifest, and output required.")
-    output = output_path(args.output)
+    output = output_path(args.output,args.model)
     snapshot = verify_snapshot(args.snapshot, json.loads(args.sha256_manifest.read_text()))
     # No model downloads, Hugging Face API calls or telemetry. The operator must also
     # disable outbound network at the process/container level before this lab is run.
@@ -85,11 +206,17 @@ def main():
     import numpy as np
     import torch
     from PIL import Image
-    from diffusers import Flux2KleinPipeline
     if not torch.cuda.is_available() or not 0 <= args.gpu < torch.cuda.device_count():
         raise SystemExit("CUDA device unavailable. No CPU fallback.")
-    if torch.cuda.mem_get_info(args.gpu)[0] < 10240 * 2**20:
-        raise SystemExit("Need at least 10 GiB free VRAM (conservative lab threshold).")
+    minimum_gib = 14 if args.model == WAN else 10
+    if torch.cuda.mem_get_info(args.gpu)[0] < minimum_gib * 2**30:
+        raise SystemExit(f"Need at least {minimum_gib} GiB free VRAM (conservative lab threshold).")
+    if not 0 <= args.seed < 2**63:
+        raise SystemExit("Invalid seed.")
+    if args.model == WAN:
+        render_wan(args,snapshot,output)
+        return
+    from diffusers import Flux2KleinPipeline
     params = {}
     if args.source:
         with Image.open(args.source) as img:

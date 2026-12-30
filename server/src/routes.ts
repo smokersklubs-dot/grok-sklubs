@@ -53,7 +53,9 @@ import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
 import { isValidTimezone } from "./cron.js";
 import { pickLocale, tr } from "./i18n.js";
-import { awaitsAgreement, defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js"; import { LOCAL_GPU_ID } from "./local-gpu-policy.js"; import { localGpuChoices } from "./local-gpu-provider.js";
+import { awaitsAgreement, defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js"; import { LOCAL_GPU_ID } from "./local-gpu-policy.js"; import { localGpuChoices, runLocalGpuLabTurn } from "./local-gpu-provider.js";
+import { registerLocalGpuLabRoutes } from "./local-gpu-lab-routes.js";
+import { runLocalGpuMedia } from "./local-gpu-media-worker.js";
 import { publicRoutine, routines, runs } from "./routines.js"; import { registerRoutinePlusRoutes, runNowGuard } from "./routineplusroutes.js"; import { privateOption, registerConnectorPlusRoutes } from "./connectorplusroutes.js";
 import { fireCheckin, fireRoutine, schedule, unschedule } from "./scheduler.js";
 import { REACTIONS, type CheckinSettings, type ReactionEmoji, type ServerEvent, type VideoStatus } from "./shared.js";
@@ -565,7 +567,8 @@ api.use("*", async (c, next) => {
   c.set("user", user);
   await next(); maybeRotateSessionCookie(c); // a day-old session token is replaced, short grace for the old (auth.ts)
 });
-registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
+registerContaboPilotRoutes(api, () => process.env, ownerId);
+registerLocalGpuLabRoutes(api, () => process.env, ownerId, runLocalGpuLabTurn, runLocalGpuMedia); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
 registerPartnerRoutes(api); registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
 registerConnectorCatalog(api); registerContinuity(api); registerAvailability(api);
 registerAppsRoutes(api);
