@@ -2,6 +2,11 @@
 
 **Correctifs de laboratoire destinés exclusivement à la PR brouillon #489, base 1874e68e5f489e1e9aedd89b3ee9533907590a59 (patch Kaggle initial déjà appliqué).** Aucune fusion ni aucun déploiement. La qualification GPU native reste à faire. Désactivée par défaut. Ne pas installer ni activer en production. Aucun achat, allocation cloud, appel IA externe ni téléchargement automatique.
 
+
+### Extension mono-GPU (préparation non qualifiée)
+
+Le lanceur accepte maintenant explicitement `--single-gpu INDEX` pour une carte A100 ou Blackwell à forte VRAM. Ce mode est distinct du profil Kaggle deux GPU, qui reste le défaut. Il exige au moins deux fois le seuil indépendant par carte (12/22/26 Gio libres selon le modèle), verrouille un seul UUID CUDA, refuse les configurations insuffisantes avant chargement, exige les mêmes sommes SHA-256 et utilise le serveur loopback authentifié. Aucun téléchargement, allocation, fallback automatique ou activation publique. La recette matérielle et les inférences via les routes natives restent obligatoires ; les tests unitaires ne qualifient pas ce nouveau profil.
+
 ## Choix issus des 60 essais textuels Kaggle T4×2
 
 | Identifiant natif | Résultat basique | Débit médian t/s | Première sortie médiane | Proposition de rôle |
@@ -92,3 +97,4 @@ python3 -m unittest discover -s scripts/intelligence -p 'test_ollobu_kaggle_lab.
 ### Validation technique de ce correctif
 
 21 tests JS politique/JSON, 10 requêtes HTTP de recette Hono avec doubles d'inférence, 17 tests Python hors ligne (48 au total). Vérification syntaxique TypeScript des fichiers modifiés et typecheck ciblé de la nouvelle route, de l'adaptateur média et de la politique JSON. Ce ne sont pas des inférences. Pas de GPU accessible dans l'environnement de travail, pas de compilation intégrale ni de CI distante qualifiée. Les routes ordinaires, le déploiement, et les services permanents restent désactivés.
+
