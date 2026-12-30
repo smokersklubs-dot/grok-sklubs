@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "benchmark": "Kaggle T4x2 v2; 30/12/2026",
+  "benchmark": "Kaggle T4x2 v2/v3 text; v2 image; v4 video; 30/12/2026",
   "activation": "manual owner lab only; never auto-route; no deployment",
   "text_models": {
     "minicpm5-15b": {
@@ -60,6 +60,22 @@
       ],
       "draft_file_index": 1,
       "evidence": {
+        "source": "docs/intelligence/ollobu-kaggle-text-v3-20261230.json",
+        "notebook_version": 390494640,
+        "passed": 12,
+        "total": 12,
+        "median_tps": 50.51714519179849,
+        "median_first_content_ms": 1307.5,
+        "count_first_content_under_800_ms": 0,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 8745 MiB",
+          "Tesla T4, 9505 MiB"
+        ],
+        "pid_gpu_compute_proven": true
+      },
+      "qualified_scope": "basic text only",
+      "activation": "lab-only; disabled by default",
+      "v2_evidence": {
         "passed": 12,
         "total": 12,
         "median_tps": 50.36524123466252,
@@ -70,9 +86,7 @@
           "Tesla T4, 9505 MiB"
         ],
         "pid_gpu_compute_proven": true
-      },
-      "qualified_scope": "basic text only",
-      "activation": "lab-only; disabled by default"
+      }
     },
     "qwen4-35b-a3b": {
       "role_proposal": "raisonnement et code, qualification approfondie requise",
@@ -103,6 +117,22 @@
       ],
       "draft_file_index": null,
       "evidence": {
+        "source": "docs/intelligence/ollobu-kaggle-text-v3-20261230.json",
+        "notebook_version": 390494640,
+        "passed": 12,
+        "total": 12,
+        "median_tps": 39.69684971828771,
+        "median_first_content_ms": 1087,
+        "count_first_content_under_800_ms": 4,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 11161 MiB",
+          "Tesla T4, 12189 MiB"
+        ],
+        "pid_gpu_compute_proven": true
+      },
+      "qualified_scope": "basic text only",
+      "activation": "lab-only; disabled by default",
+      "v2_evidence": {
         "passed": 10,
         "total": 12,
         "median_tps": 53.22770954552173,
@@ -113,9 +143,7 @@
           "Tesla T4, 12189 MiB"
         ],
         "pid_gpu_compute_proven": true
-      },
-      "qualified_scope": "basic text only",
-      "activation": "lab-only; disabled by default"
+      }
     }
   },
   "media_models": {
@@ -132,7 +160,7 @@
       "width": 768,
       "height": 768,
       "steps": 4,
-      "guidance_scale": 1.0,
+      "guidance_scale": 1,
       "seconds": [
         29.04,
         28.223
@@ -147,7 +175,7 @@
       "repo": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
       "revision": "b8fff7315c768468a5333511427288870b2e9635",
       "license": "Apache-2.0",
-      "status": "Kaggle v1/v2 0 validated videos; v3 explicit experimental lab correction, untested on CUDA; native ordinary use blocked",
+      "status": "Kaggle v4 two technical video tests passed; visual quality failed; native Ollobu route untested; ordinary use blocked",
       "modes": [
         "text-to-video",
         "image-to-video"
@@ -165,7 +193,7 @@
           "passed": false,
           "peak_allocated_mib": [
             9678.2,
-            0.0
+            0
           ],
           "text_encode_seconds": 118.98,
           "load_seconds": 298.054,
@@ -174,7 +202,7 @@
         "image_to_video": {
           "passed": false,
           "peak_allocated_mib": [
-            0.0,
+            0,
             12367.3
           ],
           "text_encode_seconds": 68.699,
@@ -195,6 +223,58 @@
         "fps": 16,
         "steps": 24,
         "cuda_tested": false
+      },
+      "v4_evidence": {
+        "notebook_version": 390523920,
+        "source": "docs/intelligence/OLLOBU-GPU-LAB-KAGGLE-V4-20261230.md",
+        "notebook_status": "COMPLETE",
+        "exit_codes": [
+          0,
+          0
+        ],
+        "mp4_count": 2,
+        "duration_seconds": 687,
+        "visual_quality_qualified": false,
+        "native_ollobu_qualified": false,
+        "video_decode_verified": true,
+        "tests": [
+          {
+            "mode": "text-to-video",
+            "passed": true,
+            "width": 448,
+            "height": 256,
+            "frames": 17,
+            "fps": 16,
+            "steps": 24,
+            "seconds": 57.333,
+            "text_encode_seconds": 119.289,
+            "load_seconds": 313.49,
+            "peak_allocated_mib": [
+              14194.4,
+              0
+            ],
+            "mean_frame_difference": 20.73734474182129,
+            "bytes": 87205
+          },
+          {
+            "mode": "image-to-video",
+            "passed": true,
+            "width": 448,
+            "height": 256,
+            "frames": 17,
+            "fps": 16,
+            "steps": 24,
+            "seconds": 50.049,
+            "text_encode_seconds": 69.02,
+            "load_seconds": 154.626,
+            "peak_allocated_mib": [
+              0,
+              14195.8
+            ],
+            "mean_frame_difference": 9.862286567687988,
+            "bytes": 40892
+          }
+        ]
       }
     }
   },
