@@ -21,6 +21,29 @@ Validate locally, without applying changes:
 docker compose -f docker-compose.preprod.yml -f docker-compose.preprod-ai.yml config --quiet
 ```
 
+### Hosts with exhausted Docker address pools
+
+Docker may reject creation of a new network with `all predefined address pools
+have been fully subnetted`. Never prune existing networks or change the Docker
+daemon's global address pools to work around that error. For a **new** isolated
+qualification network, select an unused RFC1918 IPv4 CIDR (/24 through /28),
+check it on the target host immediately before creating the network, and use the
+optional IPAM override:
+
+```sh
+python3 scripts/intelligence/check-private-subnet.py "$SKLUBOT_PREPROD_AI_SUBNET"
+docker compose -f docker-compose.preprod.yml -f docker-compose.preprod-ai.yml \
+  -f docker-compose.preprod-ai-ipam.yml config --quiet
+```
+
+The check reads all Docker network subnets and local IPv4 routes, fails closed
+on incomplete inventory or any overlap, and changes no host settings. Verify
+the chosen subnet also fits any remote network not represented by the local
+routing table. Never apply the override to an existing network: Docker will
+reject an overlap or try to recreate a network. The override keeps the AI
+network internal and project-scoped; no published ports or external networks
+are added. A successful Compose render alone does not qualify the live link.
+
 Only apply to the authorized *Compose-managed preproduction* after confirming
 the image, project name, existing volumes and adequate resource headroom. A
 manually launched release-candidate container is not automatically migrated by
@@ -62,3 +85,12 @@ request returned 401; no port was published; the inventory was empty and
 `engine_reachable` false. This proves the isolated DNS/HTTP/auth design, not
 that the current application is connected to a real engine. No model job was
 sent and no existing service or campaign was changed.
+
+On a later qualification, automatic allocation failed because every predefined
+Docker address pool was exhausted. A read-only subnet/route inventory identified
+a non-overlapping private /28. Creation of an internal network with that explicit
+CIDR and a real isolated PostgreSQL 17 integration campaign succeeded (four
+tests, no exposed ports); the test resources were removed. This validates the
+network-allocation workaround on the target VPS. The inference link still needs
+a dedicated model and a real end-to-end generation. No active model, production
+network, or host Docker configuration was modified.
