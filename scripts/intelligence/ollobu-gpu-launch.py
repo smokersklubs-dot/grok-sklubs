@@ -40,11 +40,13 @@ def gpu_inventory():
         out[int(idx)] = (uuid, int(free))
     return out
 
-def select_devices(inventory, indexes, minimum):
-    if len(indexes) != 2 or len(set(indexes)) != 2 or any(i not in inventory for i in indexes):
-        raise SystemExit("Two distinct visible NVIDIA GPUs required.")
+def select_devices(inventory, indexes, minimum, *, single=False):
+    count = 1 if single else 2
+    if len(indexes) != count or len(set(indexes)) != count or any(i not in inventory for i in indexes):
+        raise SystemExit("Explicitly selected distinct visible NVIDIA GPUs required.")
     devices = [inventory[i] for i in indexes]
-    if len({d[0] for d in devices}) != 2 or any(d[1] < minimum for d in devices):
+    threshold = minimum * 2 if single else minimum
+    if len({d[0] for d in devices}) != count or any(d[1] < threshold for d in devices):
         raise SystemExit("Insufficient independent free VRAM; refused before loading weights.")
     return devices
 
@@ -77,24 +79,24 @@ def verify_weights(directory, profile, expected):
         paths.append(path)
     return paths
 
-def build_args(binary, alias, profile, paths, port, key_path):
+def build_args(binary, alias, profile, paths, port, key_path, *, single=False):
     args = [binary, "-m", str(paths[0]), "-a", alias, "-c", str(profile["context"]),
             "-np", "1", "-fa", "on", "--jinja", "--host", "127.0.0.1",
-            "--port", str(port), "--api-key-file", str(key_path), "--device", "CUDA0,CUDA1",
-            "--split-mode", "layer", "--tensor-split", "1,1", "-ngl", "999"]
+            "--port", str(port), "--api-key-file", str(key_path), "-ngl", "999"]
+    args += ["--device", "CUDA0", "--split-mode", "none"] if single else ["--device", "CUDA0,CUDA1", "--split-mode", "layer", "--tensor-split", "1,1"]
     idx = profile["draft_file_index"]
     if idx is not None:
         args += ["--model-draft", str(paths[idx])]
     return args + profile["extra_args"]
 
-def validate_runtime(binary, build, env):
+def validate_runtime(binary, build, env, *, single=False):
     version = subprocess.run([binary, "--version"], env=env, capture_output=True, text=True, check=True, timeout=20)
     if not re.search(r"(?<!\d)" + str(build) + r"(?!\d)", version.stdout + version.stderr):
         raise SystemExit("Unexpected llama.cpp build; use the tested build and verify compatibility.")
     listing = subprocess.run([binary, "--list-devices"], env=env, capture_output=True, text=True, check=True, timeout=30)
     devices = listing.stdout + listing.stderr
-    if not all(re.search(r"(?<!\w)" + d + r"\b", devices) for d in ("CUDA0", "CUDA1")):
-        raise SystemExit("llama.cpp must list both CUDA devices. CPU-only fallback refused.")
+    if not all(re.search(r"(?<!\w)" + d + r"\b", devices) for d in (("CUDA0",) if single else ("CUDA0", "CUDA1"))):
+        raise SystemExit("llama.cpp must list the selected CUDA devices. CPU-only fallback refused.")
 
 def request(port, token, method, path, body=None):
     if (method, path) not in (("GET", "/v1/models"), ("POST", "/v1/chat/completions")):
@@ -119,7 +121,9 @@ def main():
     parser.add_argument("--model", choices=MODELS, required=True)
     parser.add_argument("--weights-dir", type=Path, default=Path("weights"))
     parser.add_argument("--sha256-manifest", type=Path)
-    parser.add_argument("--gpus", type=gpu_indexes, default=(0, 1))
+    topology = parser.add_mutually_exclusive_group()
+    topology.add_argument("--gpus", type=gpu_indexes, default=(0, 1))
+    topology.add_argument("--single-gpu", type=int, metavar="INDEX", help="Explicit unqualified single-GPU profile; needs twice the per-device free VRAM threshold.")
     args = parser.parse_args()
     profile = MODELS[args.model]
     if args.action == "describe":
@@ -139,9 +143,11 @@ def main():
             raise SystemExit(2)
         return
     minimum = profile["min_free_mib_each_of_two_gpus"]
-    devices = select_devices(gpu_inventory(), args.gpus, minimum)
-    print(json.dumps({"model":args.model,"gpu_indexes":args.gpus,"free_mib":[d[1] for d in devices],
-                      "minimum_mib_each":minimum,"weights":profile["files"],"network":"none"}))
+    single = args.single_gpu is not None
+    indexes = (args.single_gpu,) if single else args.gpus
+    devices = select_devices(gpu_inventory(), indexes, minimum, single=single)
+    print(json.dumps({"model":args.model,"gpu_indexes":indexes,"topology":"single-unqualified" if single else "dual", "free_mib":[d[1] for d in devices],
+                      "minimum_mib_each":minimum * 2 if single else minimum,"weights":profile["files"],"network":"none"}))
     if args.action == "plan":
         return
     binary = shutil.which("llama-server")
@@ -153,15 +159,16 @@ def main():
     token, port = token_and_port()
     env = dict(os.environ, CUDA_VISIBLE_DEVICES=",".join(d[0] for d in devices))
     env.pop("OLLOBU_GPU_TOKEN", None)
-    validate_runtime(binary, profile["engine_build"], env)
+    validate_runtime(binary, profile["engine_build"], env, single=single)
     fd, key_path = tempfile.mkstemp(prefix="ollobu-gpu-key-")
     try:
         with os.fdopen(fd,"w") as key_file:
             key_file.write(token + "\n")
-        result = subprocess.run(build_args(binary, args.model, profile, paths, port, key_path), env=env)
+        result = subprocess.run(build_args(binary, args.model, profile, paths, port, key_path, single=single), env=env)
         raise SystemExit(result.returncode)
     finally:
         Path(key_path).unlink(missing_ok=True)
 
 if __name__ == "__main__":
     main()
+
