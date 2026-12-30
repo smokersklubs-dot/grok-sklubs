@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ReactFlow, Background, BackgroundVariant, Controls, MiniMap, Handle, Position, MarkerType,
+  ReactFlow, Background, BackgroundVariant, MiniMap, Handle, Position, MarkerType, Panel, useReactFlow, useViewport,
   applyEdgeChanges, applyNodeChanges,
   type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { WorkflowNodePalette, type PaletteKind } from "./WorkflowNodePalette";
+import { Icon, type IconName } from "./Icon";
 import { BotAvatar } from "./Avatar";
 import type { Bot } from "../types";
 import { intlLocale, useT, type t as T } from "../i18n";
@@ -13,7 +15,7 @@ import type { WorkflowDraft, WorkflowNodeKind, WorkflowPosition } from "../../..
 
 /** What the last real run (« Exécuter maintenant », schedule, web address, event) did with each block. */
 export type RunMark = "ok" | "error" | "skipped" | "waiting" | "uncertain";
-type StepData = { label: string; kind: WorkflowNodeKind; caption: string; detail: string; bot?: Bot; runtime?: WorkflowNodeStatus["state"]; run?: RunMark; http: boolean; runText?: string; runtimeText?: string };
+type StepData = { label: string; kind: WorkflowNodeKind; caption: string; detail: string; icon:IconName; bot?: Bot; runtime?: WorkflowNodeStatus["state"]; run?: RunMark; http: boolean; runText?: string; runtimeText?: string };
 type StepNode = Node<StepData, "step">;
 
 const GAP_X = 220, GAP_Y = 120;
@@ -26,7 +28,7 @@ function StepCard({ data, selected }: NodeProps<StepNode>) {
     aria-label={`${data.caption} : ${data.label}${data.runText ? " · " + data.runText : ""}${data.runtimeText ? " · " + data.runtimeText : ""}`}>
     {data.kind !== "trigger" && <Handle type="target" position={Position.Left} className="wf-rf-handle" aria-label={t("workflow.canvas.input")}/>}
     <span className="wf-rf-node-body">
-      {data.bot && <span className="wf-canvas-avatar"><BotAvatar bot={data.bot} size={30} named/></span>}
+      {data.bot ? <span className="wf-canvas-avatar"><BotAvatar bot={data.bot} size={30} named/></span> : <span className="wf-node-icon"><Icon name={data.icon} size={19}/></span>}
       <span className="wf-rf-node-text">
         <small>{data.caption}</small>
         <strong>{data.label}</strong>
@@ -38,11 +40,38 @@ function StepCard({ data, selected }: NodeProps<StepNode>) {
   </div>;
 }
 const nodeTypes = { step: StepCard };
+function ZoomDock({ map, onMap }: { map:boolean;onMap:()=>void }) {
+  const t=useT(), {zoom}=useViewport(), flow=useReactFlow();
+  return <div className="wf-zoom-dock nodrag nopan" role="toolbar" aria-label={t("workflow.canvas.zoom")}>
+    <button type="button" title={t("cvx.zoomOut")} aria-label={t("cvx.zoomOut")} onClick={()=>void flow.zoomOut()}><Icon name="zoomOut" size={17}/></button>
+    <span aria-live="off">{Math.round(zoom*100)} %</span>
+    <button type="button" title={t("cvx.zoomIn")} aria-label={t("cvx.zoomIn")} onClick={()=>void flow.zoomIn()}><Icon name="zoomIn" size={17}/></button>
+    <button type="button" title={t("cvx.fit")} aria-label={t("cvx.fit")} onClick={()=>void flow.fitView({padding:.2,maxZoom:1})}><Icon name="fit" size={17}/></button>
+    <button type="button" aria-pressed={map} title={t("workflow.canvas.overview")} aria-label={t("workflow.canvas.overview")} onClick={onMap}><Icon name="layers" size={17}/></button>
+  </div>;
+}
 
 function caption(kind: WorkflowNodeKind, labels: Record<WorkflowNodeKind, string>, op: Record<string, unknown> | null, t: typeof T): string {
   if (kind === "action" && op?.kind === "http") return t("workflow.block.http");
+  if (kind === "action" && op?.kind === "file_import") return t("workflow.files.title");
+  if (kind === "action" && op?.kind === "subworkflow") return t("workflow.block.sub");
+  if (kind === "action" && op?.kind === "artifact_record") return t("workflow.artifactRecord.title");
+  if (kind === "action" && op?.kind === "connector_read") return t("workflow.block.readNoWrite");
+  if (kind === "action" && op?.kind === "format" && op.mode==="text") return t("workflow.data.textTemplate");
   if (kind === "action" && typeof op?.kind === "string") return t("workflow.block.data");
   return labels[kind];
+}
+function nodeIcon(kind: WorkflowNodeKind, op: Record<string,unknown>|null):IconName {
+  if(kind==="trigger")return "bolt";
+  if(kind==="agent")return "brain";
+  if(kind==="condition")return "hook";
+  if(kind==="approval")return "shield";
+  if(kind==="report")return "send";
+  if(op?.kind==="file_import")return "file";
+  if(op?.kind==="http")return "globe";
+  if(op?.kind==="format"&&op.mode==="text")return "chat";
+  if(op?.kind==="artifact_record")return "folder";
+  return "layers";
 }
 function detail(node: WorkflowDraft["nodes"][number], bot: Bot | undefined, t: typeof T): string {
   const op = node.config?.operation as Record<string, unknown> | undefined;
@@ -53,7 +82,7 @@ function detail(node: WorkflowDraft["nodes"][number], bot: Bot | undefined, t: t
     else try { host = new URL(url.replace(/\{\{[^}]*\}\}/g, "x")).host; } catch { host = t("workflow.canvas.urlMissing"); }
     return `${String(op.method ?? "GET")} · ${host}${Number(op.retries ?? 2) ? " · " + t("workflow.canvas.retries", { n: Number(op.retries ?? 2) }) : ""}`;
   }
-  if (node.kind === "action" && op?.kind) return String(op.kind);
+  if (node.kind === "action" && op?.kind) return "";
   if (node.kind === "trigger") {
     const source = node.config?.source;
     return t(source === "schedule" ? "workflow.source.schedule" : source === "webhook" ? "workflow.source.webhook" : source === "event" ? "workflow.source.event" : "workflow.canvas.manualOrScheduled");
@@ -65,6 +94,7 @@ function detail(node: WorkflowDraft["nodes"][number], bot: Bot | undefined, t: t
 type Props = {
   draft: WorkflowDraft; selected: string; disabled: boolean; labels: Record<WorkflowNodeKind, string>; agents: Bot[];
   runtime: WorkflowRuntimeStatus | null; marks: Record<string, RunMark> | null;
+  onAdd: (kind: PaletteKind) => void; inspectorOpen: boolean; onInspector: () => void;
   onSelect: (id: string) => void; onMove: (id: string, position: WorkflowPosition) => void;
   onConnect: (source: string, target: string) => void; onRemoveEdges: (ids: string[]) => void; onRemoveNodes: (ids: string[]) => void;
 };
@@ -74,7 +104,7 @@ type Props = {
  * block and press Suppr to remove it, zoom with the wheel or the controls, overview in the mini-map.
  * The draft stays the single source of truth: every change goes back to the studio, which keeps the undo history.
  */
-export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, runtime, marks, onSelect, onMove, onConnect, onRemoveEdges, onRemoveNodes }: Props) {
+export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, runtime, marks, onAdd, inspectorOpen, onInspector, onSelect, onMove, onConnect, onRemoveEdges, onRemoveNodes }: Props) {
   const t = useT();
   const states = useMemo(() => new Map(runtime?.nodes.map((n) => [n.nodeId, n.state]) ?? []), [runtime]);
   const verified = useMemo(() => new Set(runtime?.transfers.map((t) => t.edgeId) ?? []), [runtime]);
@@ -84,7 +114,7 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
     return {
       id: n.id, type: "step", selected: n.id === selected, deletable: n.kind !== "trigger" && !disabled, draggable: !disabled,
       position: n.position ?? { x: 24 + (i % 3) * GAP_X, y: 24 + Math.floor(i / 3) * GAP_Y },
-      data: { label: n.label, kind: n.kind, caption: caption(n.kind, labels, op, t), detail: detail(n, bot, t), bot, runtime: states.get(n.id), run: marks?.[n.id], http: op?.kind === "http",
+      data: { label: n.label, kind: n.kind, caption: caption(n.kind, labels, op, t), detail: detail(n, bot, t), icon:nodeIcon(n.kind,op), bot, runtime: states.get(n.id), run: marks?.[n.id], http: op?.kind === "http",
         runText: marks?.[n.id] ? t(RUN[marks[n.id]!]) : undefined, runtimeText: states.get(n.id) ? t(STATUS[states.get(n.id)!]) : undefined },
     };
   }), [draft, selected, disabled, labels, agents, states, marks, t]);
@@ -107,6 +137,8 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
   const [nodes, setNodes] = useState<StepNode[]>(built);
   const [edges, setEdges] = useState<Edge[]>(builtEdges);
   const [wide, setWide] = useState(false);
+  const [pan, setPan] = useState(false);
+  const [map,setMap]=useState(false);
   useEffect(() => {
     if (!wide) return;
     const close = (e: KeyboardEvent) => { if (e.key === "Escape") setWide(false); };
@@ -123,7 +155,7 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
   };
   return <section className="wf-canvas-section" aria-label={t("workflow.canvas.aria")}>
     <div className="wf-panel-head"><h3>{t("workflow.canvas.title")}</h3><button type="button" className="btn btn-small" aria-pressed={wide} onClick={() => setWide((v) => !v)}>{wide ? t("workflow.canvas.shrink") : t("workflow.canvas.fullscreen")}</button></div>
-    <p>{t("workflow.canvas.help")}</p>
+    <p className="wf-canvas-help">{t("workflow.canvas.help")}</p>
     <div className="wf-rf" data-disabled={disabled || undefined} data-wide={wide || undefined}>
       {wide && <button type="button" className="btn btn-small wf-rf-close" onClick={() => setWide(false)}>{t("workflow.canvas.shrink")}</button>}
       <ReactFlow<StepNode, Edge> key={wide ? "wide" : "inline"}
@@ -131,12 +163,13 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
         onNodesChange={(changes: NodeChange<StepNode>[]) => setNodes((prev) => applyNodeChanges(changes.filter((c) => c.type !== "remove"), prev))}
         onEdgesChange={(changes: EdgeChange<Edge>[]) => setEdges((prev) => applyEdgeChanges(changes.filter((c) => c.type !== "remove"), prev))}
         onNodeDragStop={(_e, node) => { const p = { x: Math.max(0, Math.min(4000, Math.round(node.position.x))), y: Math.max(0, Math.min(4000, Math.round(node.position.y))) }; onMove(node.id, p); }}
-        onNodeClick={(_e, node) => onSelect(node.id)}
+        onNodeClick={(_e, node) => {if(!pan){setWide(false);onSelect(node.id);}}}
         onConnect={(c) => { if (!disabled && valid(c)) onConnect(c.source, c.target); }}
         isValidConnection={valid}
         onEdgesDelete={(list) => { if (!disabled && list.length) onRemoveEdges(list.map((e) => e.id)); }}
         onNodesDelete={(list) => { const ids = list.filter((n) => n.data.kind !== "trigger").map((n) => n.id); if (!disabled && ids.length) onRemoveNodes(ids); }}
-        nodesDraggable={!disabled} nodesConnectable={!disabled} elementsSelectable
+        nodesDraggable={!disabled && !pan} nodesConnectable={!disabled && !pan} elementsSelectable={!pan}
+        panOnDrag={pan ? true : [1,2]} selectionOnDrag={!pan}
         deleteKeyCode={disabled ? null : ["Delete", "Backspace"]}
         translateExtent={[[-400, -400], [4600, 4600]]} nodeExtent={[[0, 0], [4000, 4000]]}
         minZoom={0.3} maxZoom={1.8} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
@@ -144,8 +177,9 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
         ariaLabelConfig={{ "node.a11yDescription.default": t("workflow.canvas.nodeA11y"), "edge.a11yDescription.default": t("workflow.canvas.edgeA11y") }}
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2}/>
-        <Controls showInteractive={false} aria-label={t("workflow.canvas.zoom")}/>
-        <MiniMap pannable zoomable ariaLabel={t("workflow.canvas.overview")} nodeStrokeWidth={2} className="wf-rf-minimap" style={{ width: 150, height: 100 }}/>
+        <Panel position="bottom-center"><WorkflowNodePalette disabled={disabled || draft.nodes.length>=100 || draft.edges.length>=300} add={kind=>{setWide(false);onAdd(kind);}} inspectorOpen={inspectorOpen} onInspector={()=>{setWide(false);onInspector();}} pan={pan} onPan={setPan}/></Panel>
+        <Panel position="bottom-left"><ZoomDock map={map} onMap={()=>setMap(v=>!v)}/></Panel>
+        {map&&<MiniMap pannable zoomable ariaLabel={t("workflow.canvas.overview")} nodeStrokeWidth={2} className="wf-rf-minimap" style={{ width: 150, height: 100 }}/> }
       </ReactFlow>
     </div>
     {!!runtime?.transfers.length && <ul className="wf-transfer-list" aria-label={t("workflow.canvas.transfers")}>{runtime.transfers.map((tr) => {

@@ -101,6 +101,7 @@ test("Chromium: one editor, exact Apps copy, import, blank, concurrent entry, di
   assert.equal(posts.length,3);
   assert.notEqual(posts[1].body.id,posts[2].body.id);
   // Current draft is not silently discarded and generic navigation reopens the same saved draft.
+  await page.locator('.react-flow__node[data-id="start"]').click();
   const field=editor().locator(".wf-step input").first();
   await field.fill("Unsaved proof");
   assert.equal(await choose().isDisabled(),true);

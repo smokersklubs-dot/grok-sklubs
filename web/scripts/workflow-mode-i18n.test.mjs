@@ -165,6 +165,7 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   assert.equal(await fr.page.locator(".wf-run").isVisible(),false);
   assert.deepEqual(fr.runs, [], "nothing is sent to /run");
 
+  await fr.page.getByRole("button", { name: /Tous les workflows/ }).click();
   await fr.page.getByRole("button", { name: /Tri des commandes/ }).click();
   await fr.page.getByText("Mode : exécution directe (données et appels à un service)", { exact: true }).waitFor();
   await fr.page.getByRole("button",{name:"Test et exécution",exact:true}).click();
@@ -173,16 +174,19 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   assert.equal(await fr.page.getByText(/^Programmation indisponible/).count(), 0);
   assert.deepEqual(fr.errors, []);
 
+  await fr.page.getByRole("button", { name: /Tous les workflows/ }).click();
   await fr.page.getByRole("button",{name:/Large workflow/}).click();
   await fr.page.getByRole("button",{name:"Test et exécution",exact:true}).click();
   assert.equal(await runNow.isDisabled(),true,"oversized direct workflow cannot run");
   assert.match(await fr.page.locator("#wf-run-blocked").innerText(),/50 blocs et 20 appels HTTP maximum/);
   await fr.page.getByRole("button",{name:"Activation et suivi",exact:true}).click();
   assert.equal(await fr.page.getByLabel("Agent qui porte la routine").isDisabled(),true,"oversized direct workflow cannot schedule");
+  await fr.page.getByRole("button", { name: /Tous les workflows/ }).click();
   await fr.page.getByRole("button",{name:/Tri des commandes/}).click();
   // Real mounted studio with simulated API: the selected graph block, not a row buried below the run history.
   const inspector = fr.page.getByTestId("wf-node-inspector");
   const picker = inspector.locator("select.wf-node-picker");
+  await fr.page.locator('.react-flow__node[data-id="start"]').click();
   await inspector.waitFor();
   assert.equal(await inspector.locator(".wf-step:visible").count(), 1);
   assert.equal(await picker.inputValue(), "start");
@@ -202,7 +206,9 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   assert.ok(await inspector.evaluate(el => !!(el.compareDocumentPosition(document.querySelector(".wf-run")) & Node.DOCUMENT_POSITION_FOLLOWING)),
     "editing the selected block comes before the run log");
   // Add after selected block, keep pending local HTTP input when navigating and editing a different node.
-  await fr.page.locator(".wf-add").getByRole("button", { name: "Appel à un service", exact: true }).click();
+  await fr.page.getByRole("button",{name:"Ajouter un nœud",exact:true}).click();
+  await fr.page.getByRole("searchbox",{name:"Rechercher des nœuds"}).fill("Appel à un service");
+  await fr.page.getByRole("button",{name:"Appel à un service",exact:true}).click();
   const httpId = await picker.inputValue();
   assert.notEqual(httpId, "f");
   const address = inspector.getByLabel("Adresse du service");
