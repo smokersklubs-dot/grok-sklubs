@@ -33,9 +33,10 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # On #391 the Intel build and first simulator launch took 59m56s (job 161573468192).
-    # Leave time for Maestro and the evidence upload without changing individual test limits.
-    timeout-minutes: ${{ (github.repository == 'smokersklubs-dot/grok-sklubs' && ((github.event_name == 'push' && github.ref == 'refs/heads/codex/ollobu-fin-01-13-20261227') || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227'))) && 90 || 60 }}
+    # On #391 job 162878907190 compiled successfully and launched after 89 minutes,
+    # then reached the 90-minute cap while extracting Maestro. Reserve 120 minutes
+    # only for this internal branch, keeping every simulator assertion and test limit.
+    timeout-minutes: ${{ (github.repository == 'smokersklubs-dot/grok-sklubs' && ((github.event_name == 'push' && github.ref == 'refs/heads/codex/ollobu-fin-01-13-20261227') || (github.event_name == 'pull_request' && github.event.pull_request.number == 391 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/ollobu-fin-01-13-20261227'))) && 120 || 60 }}
     env:
       SKLUBOT_VARIANT: store
       SKLUBOT_LIVE_ACTIVITY: '1'

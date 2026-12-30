@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {tsImport} from "tsx/esm/api";
 import {registrySearch,registryResults,proxyDirectory} from "../../server/src/marketRegistry.ts";
 import {matchesMarket} from "../src/lib/marketSearch.ts";
 const source=file=>readFileSync(new URL(file,import.meta.url),"utf8");
@@ -51,11 +52,28 @@ test("route protégée sans redirection",()=>{
  const s=source("../../server/src/connectorcatalogroutes.ts");
  for(const guard of ['if (!id)','redirect:"error"','cooldown.has(id)','readBodyWithinLimit(res, 1024*1024)','AbortSignal.timeout(8000)'])assert.ok(s.includes(guard));
 });
-test("fiches distinctes et adresses HTTPS connues",()=>{
- const cards=source("../../server/src/catalog.ts").split("\n").filter(l=>l.trim().startsWith('{"id":')).map(l=>JSON.parse(l.trim().slice(0,-1)));
- assert.equal(cards.length,7);
- assert.equal(new Set(cards.map(c=>c.id)).size,7);
- for(const c of cards)assert.equal(new URL(c.url).protocol,"https:");
+test("fiches distinctes et adresses HTTPS connues",async()=>{
+ // Read the runtime storefront, not the formatting of its TypeScript object literals.
+ const {catalogFor}=await tsImport("../../server/src/catalog.ts",import.meta.url);
+ const cards=catalogFor("fr");
+ assert.equal(new Set(cards.map(c=>c.id)).size,cards.length);
+ const expected=new Map([
+  ["figma","https://mcp.figma.com/mcp"],
+  ["atlassian","https://mcp.atlassian.com/v2/mcp"],
+  ["cloudflare-api","https://mcp.cloudflare.com/mcp"],
+  ["supabase","https://mcp.supabase.com/mcp?read_only=true&features=database,docs"],
+  ["expo","https://mcp.expo.dev/mcp"],
+  ["microsoft-learn","https://learn.microsoft.com/api/mcp"],
+  ["vercel","https://mcp.vercel.com"],
+ ]);
+ for(const [id,endpoint] of expected){
+  const matches=cards.filter(c=>c.id===id);
+  assert.equal(matches.length,1,id);
+  assert.equal(matches[0].url,endpoint,id);
+  const url=new URL(matches[0].url);
+  assert.equal(url.protocol,"https:");
+  assert.equal(url.username+url.password+url.hash,"");
+ }
  assert.equal(new URL(cards.find(c=>c.id==="supabase").url).searchParams.get("read_only"),"true");
 });
 import {previewSpec,publicBase} from "../../server/src/clientshared/openapi.ts";
