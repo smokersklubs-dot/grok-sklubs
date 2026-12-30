@@ -6,7 +6,7 @@ import { normalizeLabJson } from "./local-gpu-json.js";
 type LabEnv = { Variables: { user: { id: string } } };
 type Environment = Record<string, string | undefined>;
 export const GPU_LAB_BASE = "/qualification/local-gpu";
-const TEXT_CASES = ["arithmetic-v1", "json-v1"] as const;
+import { TEXT_CASES, TEXT_CASE_DEFS, isTextCase, checkTextCase } from "./local-gpu-lab-cases.js";
 export const MEDIA_CASES = ["flux-text", "flux-edit", "wan-text", "wan-image"] as const;
 export type MediaCase = typeof MEDIA_CASES[number];
 type RunText = (req: TurnRequest, jsonObject: boolean) => Promise<TurnResult>;
@@ -74,21 +74,20 @@ export function registerLocalGpuLabRoutes<E extends LabEnv>(
     try {
       const {env,userId}=authorize(c);
       const testCase=await readCase(c.req.raw);
-      if (!TEXT_CASES.some(x=>x===testCase)) throw new LabError("invalid_case",400);
+      if (!isTextCase(testCase)) throw new LabError("invalid_case",400);
       const conf=localGpuConfig(env);
       if (!conf) throw new LabError("text_not_configured",503);
       if (busy) throw new LabError("lab_busy",429);
       busy=locked=true;
       const jsonObject=testCase==="json-v1";
-      const prompt=jsonObject?"Return only valid JSON with keys status set to ok and count set to 3.":"Calculate 31 times 12. Reply with only the integer.";
+      const prompt=TEXT_CASE_DEFS[testCase].prompt;
       const start=performance.now();
       const answer=await runText({model:conf.model,userId,system:"Follow the requested output format exactly.",messages:[{role:"user",content:[{type:"text",text:prompt}]}],
         tools:[],effort:"low",maxTokens:512,webSearch:false,singleAttempt:true,signal:AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(180000)])},jsonObject);
       if (answer.stopReason !== "end" || answer.model !== conf.model || answer.content.some(b=>b.type!=="text")) throw new LabError("invalid_complete_answer",422);
       const text=answer.content.map(b=>b.type==="text"?b.text:"").join("").trim();
       const normalized=jsonObject?normalizeLabJson(text):null;
-      const parsed=normalized===null?null:JSON.parse(normalized);
-      const pass=jsonObject?!!parsed && Object.keys(parsed).length===2 && parsed.status==="ok" && parsed.count===3:text==="372";
+      const pass=checkTextCase(testCase,text,normalized);
       return c.json({outcome:pass?"passed":"failed",case:testCase,model:conf.model,answer:jsonObject?normalized:text,
         durationMs:Math.round(performance.now()-start),usage:answer.usage,gpuUsageVerified:false,qualificationComplete:false},pass?200:422);
     } catch (e) {return failed(c,e);}
