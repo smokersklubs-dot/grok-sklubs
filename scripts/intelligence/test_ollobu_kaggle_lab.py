@@ -108,6 +108,17 @@ class LabPolicyTest(unittest.TestCase):
         media.require_device("cuda:1","cuda:1")
         for actual in ("cpu","cuda:0"):
             with self.assertRaises(RuntimeError):media.require_device(actual,"cuda:1")
+    def test_parameterless_time_projection_and_mismatch(self):
+        from types import SimpleNamespace
+        def fake_module(params=(), buffers=()):
+            return SimpleNamespace(parameters=lambda: iter(params), buffers=lambda: iter(buffers))
+        device = "cuda:1"
+        media.require_module_device(fake_module(),device)
+        media.require_module_device(fake_module([SimpleNamespace(device=device)]),device)
+        for actual in ("cpu","cuda:0"):
+            misplaced=SimpleNamespace(device=actual)
+            with self.assertRaises(RuntimeError):media.require_module_device(fake_module([misplaced]),device)
+            with self.assertRaises(RuntimeError):media.require_module_device(fake_module(buffers=[misplaced]),device)
     def test_video_normalized_float_motion_and_shape(self):
         import numpy as np
         frames=np.zeros((17,8,12,3),dtype=np.float32)
@@ -144,4 +155,5 @@ class LabPolicyTest(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
 

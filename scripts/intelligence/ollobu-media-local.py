@@ -63,6 +63,14 @@ def require_device(actual, expected):
     if str(actual) != str(expected):
         raise RuntimeError(f"Wan device mismatch: expected {expected}, got {actual}; no fallback.")
 
+def require_module_device(module, expected):
+    # Timesteps projections may have no weights (e.g. sinusoidal embeddings).
+    # All actual parameters and buffers must still match the requested GPU.
+    for tensor in module.parameters():
+        require_device(tensor.device, expected)
+    for tensor in module.buffers():
+        require_device(tensor.device, expected)
+
 def normalize_video(frames, width=448, height=256, count=17):
     import numpy as np
     a = np.asarray(frames)
@@ -138,14 +146,19 @@ def render_wan(args, snapshot, output):
         if transformer is None:
             continue
         projection = transformer.condition_embedder.time_proj
-        require_device(projection.weight.device,device)
+        require_module_device(transformer,device)
+        require_module_device(projection,device)
         projections.append(projection)
     if not projections:
         raise RuntimeError("Wan time projection not found in pinned pipeline.")
     calls = [0]
     def check_projection(module, inputs):
-        require_device(module.weight.device,device)
-        require_device(inputs[0].device,device)
+        require_module_device(module,device)
+        tensors = [x for x in inputs if torch.is_tensor(x)]
+        if not tensors:
+            raise RuntimeError("Wan time projection received no tensor input.")
+        for tensor in tensors:
+            require_device(tensor.device,device)
         calls[0] += 1
     hooks = [p.register_forward_pre_hook(check_projection) for p in projections]
     params = {}
@@ -250,3 +263,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
