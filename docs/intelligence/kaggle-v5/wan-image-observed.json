@@ -1,0 +1,51 @@
+{
+  "mode": "wan-image",
+  "model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+  "revision": "b8fff7315c768468a5333511427288870b2e9635",
+  "gpu": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "transformer_dtype": "float16",
+  "text_encoder_dtype": "float32 CPU",
+  "allocation": "GPU 1 explicit placement, no Accelerate offload",
+  "tests": [
+    {
+      "test": "image-to-video",
+      "prompt": "Locked studio shot. The centered product retains the exact shape, surface, colors and position of the reference. Only a soft reflection travels slowly across its surface. Steady exposure, smooth continuous motion.",
+      "passed": true,
+      "height": 256,
+      "width": 448,
+      "requested_frames": 17,
+      "steps": 40,
+      "profile": "v5-stability",
+      "visual_review_required": true,
+      "raw_shape": [
+        17,
+        256,
+        448,
+        3
+      ],
+      "raw_dtype": "float32",
+      "finite_fraction": 1,
+      "raw_min": 0,
+      "raw_max": 1,
+      "raw_std": 0.32279494404792786,
+      "std_uint8": 82.32031628116628,
+      "mean_frame_difference": 1.3735171556472778,
+      "max_frame_delta": 2.4358432292938232,
+      "mean_luma_jump": 0.3345004490443557,
+      "file": "wan-image.mp4",
+      "frames": 17,
+      "fps": 16,
+      "bytes": 11832,
+      "seconds": 62.199,
+      "peak_allocated_mib": [
+        0,
+        14195.8
+      ]
+    }
+  ],
+  "text_encode_seconds": 68.804,
+  "load_seconds": 153.355
+}

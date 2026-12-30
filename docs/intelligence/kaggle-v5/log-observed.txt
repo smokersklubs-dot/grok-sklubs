@@ -1,0 +1,772 @@
+Time#Log Message
+9.4s10.00s - Debugger warning: It seems that frozen modules are being used, which may
+
+9.4s20.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+
+9.4s30.00s - to python to disable frozen modules.
+
+9.4s40.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+
+10.1s50.00s - Debugger warning: It seems that frozen modules are being used, which may
+
+10.1s60.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+
+10.1s70.00s - to python to disable frozen modules.
+
+10.1s80.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+
+20.0s9Wed Dec 30 17:36:03 2026       
+
+20.0s10+-----------------------------------------------------------------------------------------+
+
+20.0s11| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
+
+20.0s12+-----------------------------------------+------------------------+----------------------+
+
+20.0s13| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+
+20.0s14| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+
+20.0s15|                                         |                        |               MIG M. |
+
+20.0s16|=========================================+========================+======================|
+
+20.0s17|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |
+
+20.0s18| N/A   57C    P8             12W /   70W |       3MiB /  15360MiB |      0%      Default |
+
+20.0s19|                                         |                        |                  N/A |
+
+20.0s20+-----------------------------------------+------------------------+----------------------+
+
+20.0s21|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |
+
+20.0s22| N/A   56C    P8             10W /   70W |       3MiB /  15360MiB |      0%      Default |
+
+20.0s23|                                         |                        |                  N/A |
+
+20.0s24+-----------------------------------------+------------------------+----------------------+
+
+20.0s25
+
+20.0s26+-----------------------------------------------------------------------------------------+
+
+20.0s27| Processes:                                                                              |
+
+20.0s28|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+
+20.0s29|        ID   ID                                                               Usage      |
+
+20.0s30|=========================================================================================|
+
+20.0s31|  No running processes found                                                             |
+
+20.0s32+-----------------------------------------------------------------------------------------+
+
+20.0s33
+
+46.0s34ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+
+46.0s35litellm 1.109.1 requires huggingface-hub<2.0,>=0.34.0, but you have huggingface-hub 2.9.0 which is incompatible.
+
+46.0s36datasets 4.8.5 requires huggingface-hub<2.0,>=0.25.0, but you have huggingface-hub 2.9.0 which is incompatible.
+
+46.0s37moviepy 1.0.3 requires decorator<5.0,>=4.0.2, but you have decorator 5.3.1 which is incompatible.
+
+46.0s38gradio 6.30.0 requires pillow<13.0,>=8.0, but you have pillow 13.0.0 which is incompatible.
+
+46.2s39ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+
+46.2s40litellm 1.109.1 requires huggingface-hub<2.0,>=0.34.0, but you have huggingface-hub 2.9.0 which is incompatible.
+
+46.2s41datasets 4.8.5 requires huggingface-hub<2.0,>=0.25.0, but you have huggingface-hub 2.9.0 which is incompatible.
+
+46.2s42moviepy 1.0.3 requires decorator<5.0,>=4.0.2, but you have decorator 5.3.1 which is incompatible.
+
+46.2s43gradio 6.30.0 requires pillow<13.0,>=8.0, but you have pillow 13.0.0 which is incompatible.
+
+46.2s44
+
+46.2s45ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+
+46.2s46litellm 1.109.1 requires huggingface-hub<2.0,>=0.34.0, but you have huggingface-hub 2.9.0 which is incompatible.
+
+46.2s47datasets 4.8.5 requires huggingface-hub<2.0,>=0.25.0, but you have huggingface-hub 2.9.0 which is incompatible.
+
+46.2s48moviepy 1.0.3 requires decorator<5.0,>=4.0.2, but you have decorator 5.3.1 which is incompatible.
+
+46.2s49gradio 6.30.0 requires pillow<13.0,>=8.0, but you have pillow 13.0.0 which is incompatible.
+
+68.8s50Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.
+
+69.0s51Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.
+
+69.0s52
+
+69.0s53Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.
+
+71.5s54Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+71.7s55Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+71.7s56
+
+71.7s57Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+76.4s58Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]
+
+110.1s59Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files:  33%|███▎      | 1/3 [00:33<01:07, 33.63s/it]Fetching 3 files:  33%|███▎      | 1/3 [00:33<01:07, 33.63s/it]
+
+127.5s60Fetching 3 files:  33%|███▎      | 1/3 [00:33<01:07, 33.63s/it]Fetching 3 files:  67%|██████▋   | 2/3 [00:51<00:24, 24.10s/it]Fetching 3 files:  67%|██████▋   | 2/3 [00:51<00:24, 24.10s/it]
+
+131.4s61Fetching 3 files:  67%|██████▋   | 2/3 [00:51<00:24, 24.10s/it]Fetching 3 files: 100%|██████████| 3/3 [00:55<00:00, 14.97s/it]Fetching 3 files: 100%|██████████| 3/3 [00:55<00:00, 18.39s/it]
+
+131.6s62Fetching 3 files: 100%|██████████| 3/3 [00:55<00:00, 14.97s/it]Fetching 3 files: 100%|██████████| 3/3 [00:55<00:00, 18.39s/it]
+
+131.6s63
+
+131.6s64Fetching 3 files: 100%|██████████| 3/3 [00:55<00:00, 14.97s/it]Fetching 3 files: 100%|██████████| 3/3 [00:55<00:00, 18.39s/it]
+
+131.9s65Loading weights:   0%|          | 0/242 [00:00<?, ?it/s]Loading weights:   0%|          | 0/242 [00:00<?, ?it/s]
+
+132.1s66Loading weights:   0%|          | 0/242 [00:00<?, ?it/s]Loading weights:   3%|▎         | 7/242 [00:00<00:07, 31.40it/s]Loading weights:   6%|▌         | 15/242 [00:00<00:04, 49.74it/s]Loading weights:   3%|▎         | 7/242 [00:00<00:07, 31.40it/s]Loading weights:   6%|▌         | 15/242 [00:00<00:04, 49.74it/s]
+
+132.4s67Loading weights:   3%|▎         | 7/242 [00:00<00:07, 31.40it/s]Loading weights:   6%|▌         | 15/242 [00:00<00:04, 49.74it/s]Loading weights:   9%|▊         | 21/242 [00:00<00:05, 43.77it/s]Loading weights:  11%|█         | 27/242 [00:00<00:05, 37.87it/s]Loading weights:   9%|▊         | 21/242 [00:00<00:05, 43.77it/s]Loading weights:  11%|█         | 27/242 [00:00<00:05, 37.87it/s]
+
+132.7s68Loading weights:   9%|▊         | 21/242 [00:00<00:05, 43.77it/s]Loading weights:  11%|█         | 27/242 [00:00<00:05, 37.87it/s]Loading weights:  14%|█▎        | 33/242 [00:00<00:05, 41.40it/s]Loading weights:  16%|█▌        | 38/242 [00:00<00:05, 38.69it/s]Loading weights:  14%|█▎        | 33/242 [00:00<00:05, 41.40it/s]Loading weights:  16%|█▌        | 38/242 [00:00<00:05, 38.69it/s]
+
+133.1s69Loading weights:  14%|█▎        | 33/242 [00:00<00:05, 41.40it/s]Loading weights:  16%|█▌        | 38/242 [00:00<00:05, 38.69it/s]Loading weights:  19%|█▉        | 47/242 [00:01<00:04, 39.38it/s]Loading weights:  19%|█▉        | 47/242 [00:01<00:04, 39.38it/s]
+
+133.3s70Loading weights:  19%|█▉        | 47/242 [00:01<00:04, 39.38it/s]Loading weights:  24%|██▎       | 57/242 [00:01<00:04, 41.17it/s]Loading weights:  27%|██▋       | 65/242 [00:01<00:03, 46.82it/s]Loading weights:  24%|██▎       | 57/242 [00:01<00:04, 41.17it/s]Loading weights:  27%|██▋       | 65/242 [00:01<00:03, 46.82it/s]
+
+133.6s71Loading weights:  24%|██▎       | 57/242 [00:01<00:04, 41.17it/s]Loading weights:  27%|██▋       | 65/242 [00:01<00:03, 46.82it/s]Loading weights:  29%|██▉       | 70/242 [00:01<00:03, 43.14it/s]Loading weights:  32%|███▏      | 77/242 [00:01<00:03, 42.23it/s]Loading weights:  29%|██▉       | 70/242 [00:01<00:03, 43.14it/s]Loading weights:  32%|███▏      | 77/242 [00:01<00:03, 42.23it/s]
+
+133.9s72Loading weights:  29%|██▉       | 70/242 [00:01<00:03, 43.14it/s]Loading weights:  32%|███▏      | 77/242 [00:01<00:03, 42.23it/s]Loading weights:  34%|███▍      | 83/242 [00:01<00:03, 45.31it/s]Loading weights:  34%|███▍      | 83/242 [00:01<00:03, 45.31it/s]
+
+134.1s73Loading weights:  36%|███▋      | 88/242 [00:02<00:04, 37.34it/s]Loading weights:  34%|███▍      | 83/242 [00:01<00:03, 45.31it/s]Loading weights:  39%|███▉      | 95/242 [00:02<00:03, 44.04it/s]Loading weights:  36%|███▋      | 88/242 [00:02<00:04, 37.34it/s]Loading weights:  39%|███▉      | 95/242 [00:02<00:03, 44.04it/s]
+
+134.3s74Loading weights:  36%|███▋      | 88/242 [00:02<00:04, 37.34it/s]Loading weights:  39%|███▉      | 95/242 [00:02<00:03, 44.04it/s]Loading weights:  41%|████▏     | 100/242 [00:02<00:03, 43.64it/s]Loading weights:  41%|████▏     | 100/242 [00:02<00:03, 43.64it/s]
+
+135.0s75Loading weights:  41%|████▏     | 100/242 [00:02<00:03, 43.64it/s]Loading weights:  43%|████▎     | 105/242 [00:03<00:07, 17.38it/s]Loading weights:  43%|████▎     | 105/242 [00:03<00:07, 17.38it/s]
+
+136.3s76Loading weights:  43%|████▎     | 105/242 [00:03<00:07, 17.38it/s]Loading weights:  45%|████▌     | 109/242 [00:04<00:15,  8.65it/s]Loading weights:  45%|████▌     | 109/242 [00:04<00:15,  8.65it/s]
+
+136.6s77Loading weights:  45%|████▌     | 109/242 [00:04<00:15,  8.65it/s]Loading weights:  47%|████▋     | 113/242 [00:04<00:14,  9.15it/s]Loading weights:  47%|████▋     | 113/242 [00:04<00:14,  9.15it/s]
+
+137.6s78Loading weights:  47%|████▋     | 113/242 [00:04<00:14,  9.15it/s]Loading weights:  48%|████▊     | 117/242 [00:05<00:18,  6.91it/s]Loading weights:  48%|████▊     | 117/242 [00:05<00:18,  6.91it/s]
+
+138.0s79Loading weights:  48%|████▊     | 117/242 [00:05<00:18,  6.91it/s]Loading weights:  49%|████▉     | 119/242 [00:06<00:18,  6.60it/s]Loading weights:  51%|█████     | 123/242 [00:06<00:13,  8.65it/s]Loading weights:  49%|████▉     | 119/242 [00:06<00:18,  6.60it/s]Loading weights:  51%|█████     | 123/242 [00:06<00:13,  8.65it/s]
+
+139.0s80Loading weights:  49%|████▉     | 119/242 [00:06<00:18,  6.60it/s]Loading weights:  51%|█████     | 123/242 [00:06<00:13,  8.65it/s]Loading weights:  52%|█████▏    | 127/242 [00:07<00:16,  6.77it/s]Loading weights:  52%|█████▏    | 127/242 [00:07<00:16,  6.77it/s]
+
+139.5s81Loading weights:  52%|█████▏    | 127/242 [00:07<00:16,  6.77it/s]Loading weights:  53%|█████▎    | 129/242 [00:07<00:18,  6.18it/s]Loading weights:  53%|█████▎    | 129/242 [00:07<00:18,  6.18it/s]
+
+139.7s82Loading weights:  53%|█████▎    | 129/242 [00:07<00:18,  6.18it/s]Loading weights:  56%|█████▌    | 135/242 [00:07<00:11,  8.97it/s]Loading weights:  56%|█████▌    | 135/242 [00:07<00:11,  8.97it/s]
+
+140.7s83Loading weights:  56%|█████▌    | 135/242 [00:07<00:11,  8.97it/s]Loading weights:  57%|█████▋    | 137/242 [00:08<00:18,  5.70it/s]Loading weights:  57%|█████▋    | 139/242 [00:08<00:16,  6.42it/s]Loading weights:  57%|█████▋    | 137/242 [00:08<00:18,  5.70it/s]Loading weights:  57%|█████▋    | 139/242 [00:08<00:16,  6.42it/s]
+
+141.2s84Loading weights:  57%|█████▋    | 137/242 [00:08<00:18,  5.70it/s]Loading weights:  57%|█████▋    | 139/242 [00:08<00:16,  6.42it/s]Loading weights:  59%|█████▉    | 143/242 [00:09<00:13,  7.57it/s]Loading weights:  59%|█████▉    | 143/242 [00:09<00:13,  7.57it/s]
+
+142.2s85Loading weights:  59%|█████▉    | 143/242 [00:09<00:13,  7.57it/s]Loading weights:  61%|██████    | 147/242 [00:10<00:15,  5.94it/s]Loading weights:  61%|██████    | 147/242 [00:10<00:15,  5.94it/s]
+
+142.6s86Loading weights:  61%|██████    | 147/242 [00:10<00:15,  5.94it/s]Loading weights:  62%|██████▏   | 149/242 [00:10<00:16,  5.75it/s]Loading weights:  63%|██████▎   | 153/242 [00:10<00:10,  8.14it/s]Loading weights:  62%|██████▏   | 149/242 [00:10<00:16,  5.75it/s]Loading weights:  63%|██████▎   | 153/242 [00:10<00:10,  8.14it/s]
+
+143.7s87Loading weights:  62%|██████▏   | 149/242 [00:10<00:16,  5.75it/s]Loading weights:  63%|██████▎   | 153/242 [00:10<00:10,  8.14it/s]Loading weights:  65%|██████▍   | 157/242 [00:11<00:13,  6.19it/s]Loading weights:  65%|██████▍   | 157/242 [00:11<00:13,  6.19it/s]
+
+144.0s88Loading weights:  65%|██████▍   | 157/242 [00:11<00:13,  6.19it/s]Loading weights:  66%|██████▌   | 159/242 [00:12<00:13,  6.12it/s]Loading weights:  66%|██████▌   | 159/242 [00:12<00:13,  6.12it/s]
+
+144.2s89Loading weights:  67%|██████▋   | 163/242 [00:12<00:09,  8.13it/s]Loading weights:  66%|██████▌   | 159/242 [00:12<00:13,  6.12it/s]Loading weights:  68%|██████▊   | 165/242 [00:12<00:08,  8.62it/s]Loading weights:  67%|██████▋   | 163/242 [00:12<00:09,  8.13it/s]Loading weights:  68%|██████▊   | 165/242 [00:12<00:08,  8.62it/s]
+
+145.2s90Loading weights:  67%|██████▋   | 163/242 [00:12<00:09,  8.13it/s]Loading weights:  68%|██████▊   | 165/242 [00:12<00:08,  8.62it/s]Loading weights:  69%|██████▉   | 167/242 [00:13<00:14,  5.33it/s]Loading weights:  69%|██████▉   | 167/242 [00:13<00:14,  5.33it/s]
+
+145.5s91Loading weights:  69%|██████▉   | 167/242 [00:13<00:14,  5.33it/s]Loading weights:  70%|██████▉   | 169/242 [00:13<00:12,  5.70it/s]Loading weights:  70%|██████▉   | 169/242 [00:13<00:12,  5.70it/s]
+
+145.8s92Loading weights:  70%|██████▉   | 169/242 [00:13<00:12,  5.70it/s]Loading weights:  71%|███████▏  | 173/242 [00:13<00:09,  7.60it/s]Loading weights:  71%|███████▏  | 173/242 [00:13<00:09,  7.60it/s]
+
+146.8s93Loading weights:  71%|███████▏  | 173/242 [00:13<00:09,  7.60it/s]Loading weights:  73%|███████▎  | 177/242 [00:14<00:11,  5.73it/s]Loading weights:  73%|███████▎  | 177/242 [00:14<00:11,  5.73it/s]
+
+147.1s94Loading weights:  73%|███████▎  | 177/242 [00:14<00:11,  5.73it/s]Loading weights:  74%|███████▍  | 179/242 [00:15<00:11,  5.69it/s]Loading weights:  76%|███████▌  | 183/242 [00:15<00:07,  8.09it/s]Loading weights:  74%|███████▍  | 179/242 [00:15<00:11,  5.69it/s]Loading weights:  76%|███████▌  | 183/242 [00:15<00:07,  8.09it/s]
+
+148.2s95Loading weights:  74%|███████▍  | 179/242 [00:15<00:11,  5.69it/s]Loading weights:  76%|███████▌  | 183/242 [00:15<00:07,  8.09it/s]Loading weights:  77%|███████▋  | 187/242 [00:16<00:08,  6.23it/s]Loading weights:  77%|███████▋  | 187/242 [00:16<00:08,  6.23it/s]
+
+148.6s96Loading weights:  77%|███████▋  | 187/242 [00:16<00:08,  6.23it/s]Loading weights:  78%|███████▊  | 189/242 [00:16<00:08,  6.00it/s]Loading weights:  80%|███████▉  | 193/242 [00:16<00:05,  8.35it/s]Loading weights:  78%|███████▊  | 189/242 [00:16<00:08,  6.00it/s]Loading weights:  80%|███████▉  | 193/242 [00:16<00:05,  8.35it/s]
+
+149.0s97Loading weights:  78%|███████▊  | 189/242 [00:16<00:08,  6.00it/s]Loading weights:  80%|███████▉  | 193/242 [00:16<00:05,  8.35it/s]Loading weights:  81%|████████  | 195/242 [00:17<00:05,  8.02it/s]Loading weights:  81%|████████  | 195/242 [00:17<00:05,  8.02it/s]
+
+149.8s98Loading weights:  81%|████████  | 195/242 [00:17<00:05,  8.02it/s]Loading weights:  81%|████████▏ | 197/242 [00:17<00:08,  5.43it/s]Loading weights:  82%|████████▏ | 198/242 [00:18<00:07,  5.63it/s]Loading weights:  81%|████████▏ | 197/242 [00:17<00:08,  5.43it/s]Loading weights:  82%|████████▏ | 198/242 [00:18<00:07,  5.63it/s]
+
+150.1s99Loading weights:  81%|████████▏ | 197/242 [00:17<00:08,  5.43it/s]Loading weights:  82%|████████▏ | 198/242 [00:18<00:07,  5.63it/s]Loading weights:  82%|████████▏ | 199/242 [00:18<00:07,  5.86it/s]Loading weights:  82%|████████▏ | 199/242 [00:18<00:07,  5.86it/s]
+
+150.4s100Loading weights:  82%|████████▏ | 199/242 [00:18<00:07,  5.86it/s]Loading weights:  84%|████████▍ | 203/242 [00:18<00:04,  8.23it/s]Loading weights:  84%|████████▍ | 203/242 [00:18<00:04,  8.23it/s]
+
+151.4s101Loading weights:  84%|████████▍ | 203/242 [00:18<00:04,  8.23it/s]Loading weights:  86%|████████▌ | 207/242 [00:19<00:06,  5.69it/s]Loading weights:  86%|████████▌ | 207/242 [00:19<00:06,  5.69it/s]
+
+151.7s102Loading weights:  86%|████████▌ | 207/242 [00:19<00:06,  5.69it/s]Loading weights:  86%|████████▋ | 209/242 [00:19<00:05,  5.71it/s]Loading weights:  88%|████████▊ | 213/242 [00:20<00:03,  7.98it/s]Loading weights:  86%|████████▋ | 209/242 [00:19<00:05,  5.71it/s]Loading weights:  88%|████████▊ | 213/242 [00:20<00:03,  7.98it/s]
+
+152.9s103Loading weights:  86%|████████▋ | 209/242 [00:19<00:05,  5.71it/s]Loading weights:  88%|████████▊ | 213/242 [00:20<00:03,  7.98it/s]Loading weights:  90%|████████▉ | 217/242 [00:20<00:04,  5.93it/s]Loading weights:  90%|█████████ | 218/242 [00:21<00:03,  6.01it/s]Loading weights:  90%|████████▉ | 217/242 [00:20<00:04,  5.93it/s]Loading weights:  90%|█████████ | 218/242 [00:21<00:03,  6.01it/s]
+
+153.2s104Loading weights:  90%|████████▉ | 217/242 [00:20<00:04,  5.93it/s]Loading weights:  90%|█████████ | 218/242 [00:21<00:03,  6.01it/s]Loading weights:  90%|█████████ | 219/242 [00:21<00:03,  6.05it/s]Loading weights:  90%|█████████ | 219/242 [00:21<00:03,  6.05it/s]
+
+153.4s105Loading weights:  90%|█████████ | 219/242 [00:21<00:03,  6.05it/s]Loading weights:  92%|█████████▏| 223/242 [00:21<00:02,  8.73it/s]Loading weights:  93%|█████████▎| 225/242 [00:21<00:01,  9.31it/s]Loading weights:  92%|█████████▏| 223/242 [00:21<00:02,  8.73it/s]Loading weights:  93%|█████████▎| 225/242 [00:21<00:01,  9.31it/s]
+
+154.4s106Loading weights:  92%|█████████▏| 223/242 [00:21<00:02,  8.73it/s]Loading weights:  93%|█████████▎| 225/242 [00:21<00:01,  9.31it/s]Loading weights:  94%|█████████▍| 227/242 [00:22<00:02,  5.48it/s]Loading weights:  94%|█████████▍| 228/242 [00:22<00:02,  5.65it/s]Loading weights:  94%|█████████▍| 227/242 [00:22<00:02,  5.48it/s]Loading weights:  94%|█████████▍| 228/242 [00:22<00:02,  5.65it/s]
+
+154.7s107Loading weights:  94%|█████████▍| 227/242 [00:22<00:02,  5.48it/s]Loading weights:  94%|█████████▍| 228/242 [00:22<00:02,  5.65it/s]Loading weights:  95%|█████████▍| 229/242 [00:22<00:02,  5.42it/s]Loading weights:  96%|█████████▋| 233/242 [00:22<00:00,  9.20it/s]Loading weights:  95%|█████████▍| 229/242 [00:22<00:02,  5.42it/s]Loading weights:  96%|█████████▋| 233/242 [00:22<00:00,  9.20it/s]
+
+155.1s108Loading weights:  95%|█████████▍| 229/242 [00:22<00:02,  5.42it/s]Loading weights:  96%|█████████▋| 233/242 [00:22<00:00,  9.20it/s]Loading weights:  97%|█████████▋| 235/242 [00:23<00:00,  9.70it/s]Loading weights:  97%|█████████▋| 235/242 [00:23<00:00,  9.70it/s]
+
+156.1s109Loading weights:  97%|█████████▋| 235/242 [00:23<00:00,  9.70it/s]Loading weights:  98%|█████████▊| 237/242 [00:24<00:01,  4.70it/s]Loading weights:  99%|█████████▉| 239/242 [00:24<00:00,  5.92it/s]Loading weights:  98%|█████████▊| 237/242 [00:24<00:01,  4.70it/s]Loading weights:  99%|█████████▉| 239/242 [00:24<00:00,  5.92it/s]
+
+164.0s110Loading weights:  98%|█████████▊| 237/242 [00:24<00:01,  4.70it/s]Loading weights:  99%|█████████▉| 239/242 [00:24<00:00,  5.92it/s]Loading weights: 100%|██████████| 242/242 [00:32<00:00,  1.11s/it]Loading weights: 100%|██████████| 242/242 [00:32<00:00,  7.50it/s]
+
+164.2s111Loading weights: 100%|██████████| 242/242 [00:32<00:00,  1.11s/it]Loading weights: 100%|██████████| 242/242 [00:32<00:00,  7.50it/s]
+
+164.2s112
+
+164.2s113Loading weights: 100%|██████████| 242/242 [00:32<00:00,  1.11s/it]Loading weights: 100%|██████████| 242/242 [00:32<00:00,  7.50it/s]
+
+190.3s114/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+
+190.3s115  warnings.warn(
+
+190.5s116/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+
+190.5s117  warnings.warn(
+
+190.5s118
+
+190.5s119/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+
+190.5s120  warnings.warn(
+
+207.9s121The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+207.9s122/usr/local/lib/python3.13/dist-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+
+207.9s123  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+
+208.1s124The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+208.1s125/usr/local/lib/python3.13/dist-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+
+208.1s126  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+
+208.1s127
+
+208.1s128The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+208.1s129/usr/local/lib/python3.13/dist-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+
+208.1s130  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+
+208.3s131Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Fetching 13 files:  54%|█████▍    | 7/13 [00:00<00:00, 49.28it/s]Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Fetching 13 files:  54%|█████▍    | 7/13 [00:00<00:00, 49.28it/s]
+
+221.8s132Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Fetching 13 files:  54%|█████▍    | 7/13 [00:00<00:00, 49.28it/s]Fetching 13 files:  62%|██████▏   | 8/13 [00:13<00:00, 49.28it/s]Fetching 13 files:  62%|██████▏   | 8/13 [00:13<00:00, 49.28it/s]
+
+254.2s133Fetching 13 files:  62%|██████▏   | 8/13 [00:13<00:00, 49.28it/s]Fetching 13 files:  69%|██████▉   | 9/13 [00:45<00:26,  6.63s/it]Fetching 13 files:  69%|██████▉   | 9/13 [00:45<00:26,  6.63s/it]
+
+299.5s134Fetching 13 files:  69%|██████▉   | 9/13 [00:45<00:26,  6.63s/it]Fetching 13 files:  77%|███████▋  | 10/13 [01:31<00:39, 13.31s/it]Fetching 13 files: 100%|██████████| 13/13 [01:31<00:00,  7.03s/it]
+
+299.7s135Loading pipeline components...:   0%|          | 0/4 [00:00<?, ?it/s]Fetching 13 files:  77%|███████▋  | 10/13 [01:31<00:39, 13.31s/it]Fetching 13 files: 100%|██████████| 13/13 [01:31<00:00,  7.03s/it]
+
+299.7s136Loading pipeline components...:   0%|          | 0/4 [00:00<?, ?it/s]
+
+299.7s137Fetching 13 files:  77%|███████▋  | 10/13 [01:31<00:39, 13.31s/it]Fetching 13 files: 100%|██████████| 13/13 [01:31<00:00,  7.03s/it]
+
+301.7s138Loading pipeline components...:   0%|          | 0/4 [00:00<?, ?it/s]
+
+301.9s139Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][A
+
+301.9s140Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][A
+
+301.9s141
+
+310.4s142Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][A
+
+310.6s143Loading checkpoint shards:  20%|██        | 1/5 [00:08<00:34,  8.66s/it][A
+
+310.6s144Loading checkpoint shards:  20%|██        | 1/5 [00:08<00:34,  8.66s/it][A
+
+310.6s145
+
+325.6s146Loading checkpoint shards:  20%|██        | 1/5 [00:08<00:34,  8.66s/it][A
+
+325.8s147Loading checkpoint shards:  40%|████      | 2/5 [00:23<00:37, 12.49s/it][A
+
+325.8s148Loading checkpoint shards:  40%|████      | 2/5 [00:23<00:37, 12.49s/it][A
+
+325.8s149
+
+345.3s150Loading checkpoint shards:  40%|████      | 2/5 [00:23<00:37, 12.49s/it][A
+
+345.5s151Loading checkpoint shards:  60%|██████    | 3/5 [00:43<00:31, 15.79s/it][A
+
+345.5s152Loading checkpoint shards:  60%|██████    | 3/5 [00:43<00:31, 15.79s/it][A
+
+345.5s153
+
+364.6s154Loading checkpoint shards:  60%|██████    | 3/5 [00:43<00:31, 15.79s/it][A
+
+364.8s155Loading checkpoint shards:  80%|████████  | 4/5 [01:02<00:17, 17.18s/it][A
+
+364.8s156Loading checkpoint shards:  80%|████████  | 4/5 [01:02<00:17, 17.18s/it][A
+
+364.8s157
+
+366.0s158Loading checkpoint shards:  80%|████████  | 4/5 [01:02<00:17, 17.18s/it][A
+
+366.0s159Loading checkpoint shards: 100%|██████████| 5/5 [01:04<00:00, 11.50s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:04<00:00, 12.85s/it]
+
+366.2s160Loading pipeline components...:  25%|██▌       | 1/4 [01:06<03:19, 66.49s/it]
+
+366.2s161Loading checkpoint shards: 100%|██████████| 5/5 [01:04<00:00, 11.50s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:04<00:00, 12.85s/it]
+
+366.2s162Loading pipeline components...:  25%|██▌       | 1/4 [01:06<03:19, 66.49s/it]
+
+366.2s163
+
+366.2s164Loading checkpoint shards: 100%|██████████| 5/5 [01:04<00:00, 11.50s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:04<00:00, 12.85s/it]
+
+367.9s165Loading pipeline components...:  25%|██▌       | 1/4 [01:06<03:19, 66.49s/it]Loading pipeline components...:  75%|███████▌  | 3/4 [01:08<00:17, 17.91s/it]Loading pipeline components...: 100%|██████████| 4/4 [01:08<00:00, 17.09s/it]
+
+368.0s166Loading pipeline components...:  75%|███████▌  | 3/4 [01:08<00:17, 17.91s/it]Loading pipeline components...: 100%|██████████| 4/4 [01:08<00:00, 17.09s/it]
+
+368.0s167
+
+368.0s168Loading pipeline components...:  75%|███████▌  | 3/4 [01:08<00:17, 17.91s/it]Loading pipeline components...: 100%|██████████| 4/4 [01:08<00:00, 17.09s/it]
+
+382.2s169  0%|          | 0/40 [00:00<?, ?it/s]  0%|          | 0/40 [00:00<?, ?it/s]
+
+387.8s170  0%|          | 0/40 [00:00<?, ?it/s]  2%|▎         | 1/40 [00:05<03:38,  5.59s/it]  2%|▎         | 1/40 [00:05<03:38,  5.59s/it]
+
+388.7s171  2%|▎         | 1/40 [00:05<03:38,  5.59s/it]  5%|▌         | 2/40 [00:06<01:47,  2.83s/it]  5%|▌         | 2/40 [00:06<01:47,  2.83s/it]
+
+389.8s172  5%|▌         | 2/40 [00:06<01:47,  2.83s/it]  8%|▊         | 3/40 [00:07<01:15,  2.03s/it]  8%|▊         | 3/40 [00:07<01:15,  2.03s/it]
+
+390.7s173  8%|▊         | 3/40 [00:07<01:15,  2.03s/it] 10%|█         | 4/40 [00:08<00:57,  1.59s/it] 10%|█         | 4/40 [00:08<00:57,  1.59s/it]
+
+391.6s174 10%|█         | 4/40 [00:08<00:57,  1.59s/it] 12%|█▎        | 5/40 [00:09<00:47,  1.35s/it] 12%|█▎        | 5/40 [00:09<00:47,  1.35s/it]
+
+392.6s175 12%|█▎        | 5/40 [00:09<00:47,  1.35s/it] 15%|█▌        | 6/40 [00:10<00:41,  1.21s/it] 15%|█▌        | 6/40 [00:10<00:41,  1.21s/it]
+
+393.5s176 15%|█▌        | 6/40 [00:10<00:41,  1.21s/it] 18%|█▊        | 7/40 [00:11<00:37,  1.12s/it] 18%|█▊        | 7/40 [00:11<00:37,  1.12s/it]
+
+394.5s177 18%|█▊        | 7/40 [00:11<00:37,  1.12s/it] 20%|██        | 8/40 [00:12<00:34,  1.07s/it] 20%|██        | 8/40 [00:12<00:34,  1.07s/it]
+
+395.4s178 20%|██        | 8/40 [00:12<00:34,  1.07s/it] 22%|██▎       | 9/40 [00:13<00:31,  1.03s/it] 22%|██▎       | 9/40 [00:13<00:31,  1.03s/it]
+
+396.4s179 22%|██▎       | 9/40 [00:13<00:31,  1.03s/it] 25%|██▌       | 10/40 [00:14<00:30,  1.01s/it] 25%|██▌       | 10/40 [00:14<00:30,  1.01s/it]
+
+397.4s180 25%|██▌       | 10/40 [00:14<00:30,  1.01s/it] 28%|██▊       | 11/40 [00:15<00:28,  1.00it/s] 28%|██▊       | 11/40 [00:15<00:28,  1.00it/s]
+
+398.3s181 28%|██▊       | 11/40 [00:15<00:28,  1.00it/s] 30%|███       | 12/40 [00:16<00:27,  1.01it/s] 30%|███       | 12/40 [00:16<00:27,  1.01it/s]
+
+399.3s182 30%|███       | 12/40 [00:16<00:27,  1.01it/s] 32%|███▎      | 13/40 [00:17<00:26,  1.01it/s] 32%|███▎      | 13/40 [00:17<00:26,  1.01it/s]
+
+400.3s183 32%|███▎      | 13/40 [00:17<00:26,  1.01it/s] 35%|███▌      | 14/40 [00:18<00:25,  1.02it/s] 35%|███▌      | 14/40 [00:18<00:25,  1.02it/s]
+
+401.3s184 35%|███▌      | 14/40 [00:18<00:25,  1.02it/s] 38%|███▊      | 15/40 [00:19<00:24,  1.01it/s] 38%|███▊      | 15/40 [00:19<00:24,  1.01it/s]
+
+402.3s185 38%|███▊      | 15/40 [00:19<00:24,  1.01it/s] 40%|████      | 16/40 [00:20<00:23,  1.01it/s] 40%|████      | 16/40 [00:20<00:23,  1.01it/s]
+
+403.3s186 40%|████      | 16/40 [00:20<00:23,  1.01it/s] 42%|████▎     | 17/40 [00:21<00:22,  1.01it/s] 42%|████▎     | 17/40 [00:21<00:22,  1.01it/s]
+
+404.3s187 42%|████▎     | 17/40 [00:21<00:22,  1.01it/s] 45%|████▌     | 18/40 [00:22<00:21,  1.01it/s] 45%|████▌     | 18/40 [00:22<00:21,  1.01it/s]
+
+405.3s188 45%|████▌     | 18/40 [00:22<00:21,  1.01it/s] 48%|████▊     | 19/40 [00:23<00:20,  1.01it/s] 48%|████▊     | 19/40 [00:23<00:20,  1.01it/s]
+
+406.3s189 48%|████▊     | 19/40 [00:23<00:20,  1.01it/s] 50%|█████     | 20/40 [00:24<00:20,  1.00s/it] 50%|█████     | 20/40 [00:24<00:20,  1.00s/it]
+
+407.3s190 50%|█████     | 20/40 [00:24<00:20,  1.00s/it] 52%|█████▎    | 21/40 [00:25<00:19,  1.00s/it] 52%|█████▎    | 21/40 [00:25<00:19,  1.00s/it]
+
+408.3s191 52%|█████▎    | 21/40 [00:25<00:19,  1.00s/it] 55%|█████▌    | 22/40 [00:26<00:18,  1.01s/it] 55%|█████▌    | 22/40 [00:26<00:18,  1.01s/it]
+
+409.3s192 55%|█████▌    | 22/40 [00:26<00:18,  1.01s/it] 57%|█████▊    | 23/40 [00:27<00:17,  1.01s/it] 57%|█████▊    | 23/40 [00:27<00:17,  1.01s/it]
+
+410.3s193 57%|█████▊    | 23/40 [00:27<00:17,  1.01s/it] 60%|██████    | 24/40 [00:28<00:16,  1.01s/it] 60%|██████    | 24/40 [00:28<00:16,  1.01s/it]
+
+411.4s194 60%|██████    | 24/40 [00:28<00:16,  1.01s/it] 62%|██████▎   | 25/40 [00:29<00:15,  1.02s/it] 62%|██████▎   | 25/40 [00:29<00:15,  1.02s/it]
+
+412.4s195 62%|██████▎   | 25/40 [00:29<00:15,  1.02s/it] 65%|██████▌   | 26/40 [00:30<00:14,  1.02s/it] 65%|██████▌   | 26/40 [00:30<00:14,  1.02s/it]
+
+413.4s196 65%|██████▌   | 26/40 [00:30<00:14,  1.02s/it] 68%|██████▊   | 27/40 [00:31<00:13,  1.03s/it] 68%|██████▊   | 27/40 [00:31<00:13,  1.03s/it]
+
+414.5s197 68%|██████▊   | 27/40 [00:31<00:13,  1.03s/it] 70%|███████   | 28/40 [00:32<00:12,  1.03s/it] 70%|███████   | 28/40 [00:32<00:12,  1.03s/it]
+
+415.5s198 70%|███████   | 28/40 [00:32<00:12,  1.03s/it] 72%|███████▎  | 29/40 [00:33<00:11,  1.03s/it] 72%|███████▎  | 29/40 [00:33<00:11,  1.03s/it]
+
+416.5s199 72%|███████▎  | 29/40 [00:33<00:11,  1.03s/it] 75%|███████▌  | 30/40 [00:34<00:10,  1.03s/it] 75%|███████▌  | 30/40 [00:34<00:10,  1.03s/it]
+
+417.6s200 75%|███████▌  | 30/40 [00:34<00:10,  1.03s/it] 78%|███████▊  | 31/40 [00:35<00:09,  1.03s/it] 78%|███████▊  | 31/40 [00:35<00:09,  1.03s/it]
+
+418.6s201 78%|███████▊  | 31/40 [00:35<00:09,  1.03s/it] 80%|████████  | 32/40 [00:36<00:08,  1.03s/it] 80%|████████  | 32/40 [00:36<00:08,  1.03s/it]
+
+419.6s202 80%|████████  | 32/40 [00:36<00:08,  1.03s/it] 82%|████████▎ | 33/40 [00:37<00:07,  1.04s/it] 82%|████████▎ | 33/40 [00:37<00:07,  1.04s/it]
+
+420.7s203 82%|████████▎ | 33/40 [00:37<00:07,  1.04s/it] 85%|████████▌ | 34/40 [00:38<00:06,  1.04s/it] 85%|████████▌ | 34/40 [00:38<00:06,  1.04s/it]
+
+421.7s204 85%|████████▌ | 34/40 [00:38<00:06,  1.04s/it] 88%|████████▊ | 35/40 [00:39<00:05,  1.03s/it] 88%|████████▊ | 35/40 [00:39<00:05,  1.03s/it]
+
+422.7s205 88%|████████▊ | 35/40 [00:39<00:05,  1.03s/it] 90%|█████████ | 36/40 [00:40<00:04,  1.03s/it] 90%|█████████ | 36/40 [00:40<00:04,  1.03s/it]
+
+423.8s206 90%|█████████ | 36/40 [00:40<00:04,  1.03s/it] 92%|█████████▎| 37/40 [00:41<00:03,  1.03s/it] 92%|█████████▎| 37/40 [00:41<00:03,  1.03s/it]
+
+424.8s207 92%|█████████▎| 37/40 [00:41<00:03,  1.03s/it] 95%|█████████▌| 38/40 [00:42<00:02,  1.03s/it] 95%|█████████▌| 38/40 [00:42<00:02,  1.03s/it]
+
+425.8s208 95%|█████████▌| 38/40 [00:42<00:02,  1.03s/it] 98%|█████████▊| 39/40 [00:43<00:01,  1.03s/it] 98%|█████████▊| 39/40 [00:43<00:01,  1.03s/it]
+
+426.7s209 98%|█████████▊| 39/40 [00:43<00:01,  1.03s/it]100%|██████████| 40/40 [00:44<00:00,  1.03s/it]100%|██████████| 40/40 [00:44<00:00,  1.12s/it]
+
+426.9s210100%|██████████| 40/40 [00:44<00:00,  1.03s/it]100%|██████████| 40/40 [00:44<00:00,  1.12s/it]
+
+426.9s211
+
+426.9s212100%|██████████| 40/40 [00:44<00:00,  1.03s/it]100%|██████████| 40/40 [00:44<00:00,  1.12s/it]
+
+485.7s213Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.
+
+485.9s214Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.
+
+485.9s215
+
+485.9s216Disabling torchao because diffusers requires `torchao>=0.15.0` but found version 0.10.0. Upgrade it with `pip install -U 'torchao>=0.15.0'`.
+
+490.1s217Loading weights:   0%|          | 0/242 [00:00<?, ?it/s]Loading weights:   0%|          | 0/242 [00:00<?, ?it/s]
+
+490.5s218Loading weights:   0%|          | 0/242 [00:00<?, ?it/s]Loading weights:   0%|          | 1/242 [00:00<01:38,  2.45it/s]Loading weights:   0%|          | 1/242 [00:00<01:38,  2.45it/s]
+
+491.8s219Loading weights:   0%|          | 1/242 [00:00<01:38,  2.45it/s]Loading weights:   3%|▎         | 7/242 [00:01<00:56,  4.16it/s]Loading weights:   3%|▎         | 7/242 [00:01<00:56,  4.16it/s]
+
+492.2s220Loading weights:   3%|▎         | 7/242 [00:01<00:56,  4.16it/s]Loading weights:   5%|▌         | 13/242 [00:02<00:31,  7.17it/s]Loading weights:   6%|▌         | 15/242 [00:02<00:29,  7.78it/s]Loading weights:   5%|▌         | 13/242 [00:02<00:31,  7.17it/s]Loading weights:   6%|▌         | 15/242 [00:02<00:29,  7.78it/s]
+
+493.1s221Loading weights:   5%|▌         | 13/242 [00:02<00:31,  7.17it/s]Loading weights:   6%|▌         | 15/242 [00:02<00:29,  7.78it/s]Loading weights:   7%|▋         | 17/242 [00:03<00:42,  5.28it/s]Loading weights:   7%|▋         | 17/242 [00:03<00:42,  5.28it/s]
+
+493.5s222Loading weights:   7%|▋         | 17/242 [00:03<00:42,  5.28it/s]Loading weights:   8%|▊         | 19/242 [00:03<00:41,  5.31it/s]Loading weights:  10%|▉         | 23/242 [00:03<00:28,  7.76it/s]Loading weights:   8%|▊         | 19/242 [00:03<00:41,  5.31it/s]Loading weights:  10%|▉         | 23/242 [00:03<00:28,  7.76it/s]
+
+494.7s223Loading weights:   8%|▊         | 19/242 [00:03<00:41,  5.31it/s]Loading weights:  10%|▉         | 23/242 [00:03<00:28,  7.76it/s]Loading weights:  11%|█         | 27/242 [00:04<00:38,  5.61it/s]Loading weights:  11%|█         | 27/242 [00:04<00:38,  5.61it/s]
+
+495.0s224Loading weights:  11%|█         | 27/242 [00:04<00:38,  5.61it/s]Loading weights:  12%|█▏        | 29/242 [00:04<00:36,  5.81it/s]Loading weights:  12%|█▏        | 29/242 [00:04<00:36,  5.81it/s]
+
+495.2s225Loading weights:  12%|█▏        | 29/242 [00:04<00:36,  5.81it/s]Loading weights:  14%|█▎        | 33/242 [00:05<00:26,  7.82it/s]Loading weights:  14%|█▎        | 33/242 [00:05<00:26,  7.82it/s]
+
+496.2s226Loading weights:  14%|█▎        | 33/242 [00:05<00:26,  7.82it/s]Loading weights:  15%|█▌        | 37/242 [00:06<00:34,  5.97it/s]Loading weights:  16%|█▌        | 38/242 [00:06<00:34,  6.00it/s]Loading weights:  15%|█▌        | 37/242 [00:06<00:34,  5.97it/s]Loading weights:  16%|█▌        | 38/242 [00:06<00:34,  6.00it/s]
+
+496.5s227Loading weights:  15%|█▌        | 37/242 [00:06<00:34,  5.97it/s]Loading weights:  16%|█▌        | 38/242 [00:06<00:34,  6.00it/s]Loading weights:  16%|█▌        | 39/242 [00:06<00:33,  6.01it/s]Loading weights:  18%|█▊        | 43/242 [00:06<00:22,  8.77it/s]Loading weights:  16%|█▌        | 39/242 [00:06<00:33,  6.01it/s]Loading weights:  18%|█▊        | 43/242 [00:06<00:22,  8.77it/s]
+
+496.9s228Loading weights:  16%|█▌        | 39/242 [00:06<00:33,  6.01it/s]Loading weights:  18%|█▊        | 43/242 [00:06<00:22,  8.77it/s]Loading weights:  19%|█▊        | 45/242 [00:06<00:21,  8.99it/s]Loading weights:  19%|█▊        | 45/242 [00:06<00:21,  8.99it/s]
+
+497.8s229Loading weights:  19%|█▊        | 45/242 [00:06<00:21,  8.99it/s]Loading weights:  19%|█▉        | 47/242 [00:07<00:38,  5.12it/s]Loading weights:  19%|█▉        | 47/242 [00:07<00:38,  5.12it/s]
+
+498.0s230Loading weights:  19%|█▉        | 47/242 [00:07<00:38,  5.12it/s]Loading weights:  20%|██        | 49/242 [00:07<00:33,  5.72it/s]Loading weights:  20%|██        | 49/242 [00:07<00:33,  5.72it/s]
+
+498.3s231Loading weights:  20%|██        | 49/242 [00:07<00:33,  5.72it/s]Loading weights:  22%|██▏       | 53/242 [00:08<00:24,  7.72it/s]Loading weights:  22%|██▏       | 53/242 [00:08<00:24,  7.72it/s]
+
+499.3s232Loading weights:  22%|██▏       | 53/242 [00:08<00:24,  7.72it/s]Loading weights:  24%|██▎       | 57/242 [00:09<00:32,  5.66it/s]Loading weights:  24%|██▎       | 57/242 [00:09<00:32,  5.66it/s]
+
+499.7s233Loading weights:  24%|██▎       | 57/242 [00:09<00:32,  5.66it/s]Loading weights:  24%|██▍       | 59/242 [00:09<00:32,  5.67it/s]Loading weights:  26%|██▌       | 63/242 [00:09<00:22,  8.00it/s]Loading weights:  24%|██▍       | 59/242 [00:09<00:32,  5.67it/s]Loading weights:  26%|██▌       | 63/242 [00:09<00:22,  8.00it/s]
+
+500.8s234Loading weights:  24%|██▍       | 59/242 [00:09<00:32,  5.67it/s]Loading weights:  26%|██▌       | 63/242 [00:09<00:22,  8.00it/s]Loading weights:  28%|██▊       | 67/242 [00:10<00:28,  6.05it/s]Loading weights:  28%|██▊       | 67/242 [00:10<00:28,  6.05it/s]
+
+501.1s235Loading weights:  28%|██▊       | 67/242 [00:10<00:28,  6.05it/s]Loading weights:  29%|██▊       | 69/242 [00:11<00:28,  6.09it/s]Loading weights:  29%|██▊       | 69/242 [00:11<00:28,  6.09it/s]
+
+501.3s236Loading weights:  29%|██▊       | 69/242 [00:11<00:28,  6.09it/s]Loading weights:  30%|███       | 73/242 [00:11<00:21,  8.02it/s]Loading weights:  31%|███       | 75/242 [00:11<00:19,  8.42it/s]Loading weights:  30%|███       | 73/242 [00:11<00:21,  8.02it/s]Loading weights:  31%|███       | 75/242 [00:11<00:19,  8.42it/s]
+
+502.3s237Loading weights:  30%|███       | 73/242 [00:11<00:21,  8.02it/s]Loading weights:  31%|███       | 75/242 [00:11<00:19,  8.42it/s]Loading weights:  32%|███▏      | 77/242 [00:12<00:30,  5.48it/s]Loading weights:  32%|███▏      | 78/242 [00:12<00:28,  5.85it/s]Loading weights:  32%|███▏      | 77/242 [00:12<00:30,  5.48it/s]Loading weights:  32%|███▏      | 78/242 [00:12<00:28,  5.85it/s]
+
+502.7s238Loading weights:  32%|███▏      | 77/242 [00:12<00:30,  5.48it/s]Loading weights:  32%|███▏      | 78/242 [00:12<00:28,  5.85it/s]Loading weights:  33%|███▎      | 79/242 [00:12<00:30,  5.35it/s]Loading weights:  34%|███▍      | 83/242 [00:12<00:18,  8.46it/s]Loading weights:  33%|███▎      | 79/242 [00:12<00:30,  5.35it/s]Loading weights:  34%|███▍      | 83/242 [00:12<00:18,  8.46it/s]
+
+503.9s239Loading weights:  33%|███▎      | 79/242 [00:12<00:30,  5.35it/s]Loading weights:  34%|███▍      | 83/242 [00:12<00:18,  8.46it/s]Loading weights:  36%|███▌      | 87/242 [00:13<00:26,  5.83it/s]Loading weights:  36%|███▋      | 88/242 [00:13<00:26,  5.84it/s]Loading weights:  36%|███▌      | 87/242 [00:13<00:26,  5.83it/s]Loading weights:  36%|███▋      | 88/242 [00:13<00:26,  5.84it/s]
+
+504.2s240Loading weights:  36%|███▌      | 87/242 [00:13<00:26,  5.83it/s]Loading weights:  36%|███▋      | 88/242 [00:13<00:26,  5.84it/s]Loading weights:  37%|███▋      | 89/242 [00:14<00:26,  5.81it/s]Loading weights:  38%|███▊      | 93/242 [00:14<00:16,  8.82it/s]Loading weights:  37%|███▋      | 89/242 [00:14<00:26,  5.81it/s]Loading weights:  38%|███▊      | 93/242 [00:14<00:16,  8.82it/s]
+
+504.6s241Loading weights:  37%|███▋      | 89/242 [00:14<00:26,  5.81it/s]Loading weights:  38%|███▊      | 93/242 [00:14<00:16,  8.82it/s]Loading weights:  39%|███▉      | 95/242 [00:14<00:15,  9.40it/s]Loading weights:  39%|███▉      | 95/242 [00:14<00:15,  9.40it/s]
+
+505.4s242Loading weights:  39%|███▉      | 95/242 [00:14<00:15,  9.40it/s]Loading weights:  40%|████      | 97/242 [00:15<00:27,  5.32it/s]Loading weights:  40%|████      | 98/242 [00:15<00:25,  5.66it/s]Loading weights:  40%|████      | 97/242 [00:15<00:27,  5.32it/s]Loading weights:  40%|████      | 98/242 [00:15<00:25,  5.66it/s]
+
+505.7s243Loading weights:  40%|████      | 97/242 [00:15<00:27,  5.32it/s]Loading weights:  40%|████      | 98/242 [00:15<00:25,  5.66it/s]Loading weights:  41%|████      | 99/242 [00:15<00:25,  5.63it/s]Loading weights:  41%|████      | 99/242 [00:15<00:25,  5.63it/s]
+
+505.9s244Loading weights:  41%|████      | 99/242 [00:15<00:25,  5.63it/s]Loading weights:  43%|████▎     | 103/242 [00:15<00:16,  8.52it/s]Loading weights:  43%|████▎     | 105/242 [00:15<00:13,  9.93it/s]Loading weights:  43%|████▎     | 103/242 [00:15<00:16,  8.52it/s]Loading weights:  43%|████▎     | 105/242 [00:15<00:13,  9.93it/s]
+
+507.0s245Loading weights:  43%|████▎     | 103/242 [00:15<00:16,  8.52it/s]Loading weights:  43%|████▎     | 105/242 [00:15<00:13,  9.93it/s]Loading weights:  44%|████▍     | 107/242 [00:16<00:27,  4.87it/s]Loading weights:  44%|████▍     | 107/242 [00:16<00:27,  4.87it/s]
+
+507.2s246Loading weights:  44%|████▍     | 107/242 [00:16<00:27,  4.87it/s]Loading weights:  45%|████▌     | 109/242 [00:17<00:23,  5.57it/s]Loading weights:  45%|████▌     | 109/242 [00:17<00:23,  5.57it/s]
+
+507.5s247Loading weights:  45%|████▌     | 109/242 [00:17<00:23,  5.57it/s]Loading weights:  47%|████▋     | 113/242 [00:17<00:16,  7.67it/s]Loading weights:  47%|████▋     | 113/242 [00:17<00:16,  7.67it/s]
+
+508.5s248Loading weights:  47%|████▋     | 113/242 [00:17<00:16,  7.67it/s]Loading weights:  48%|████▊     | 117/242 [00:18<00:21,  5.79it/s]Loading weights:  49%|████▉     | 119/242 [00:18<00:18,  6.71it/s]Loading weights:  48%|████▊     | 117/242 [00:18<00:21,  5.79it/s]Loading weights:  49%|████▉     | 119/242 [00:18<00:18,  6.71it/s]
+
+508.7s249Loading weights:  48%|████▊     | 117/242 [00:18<00:21,  5.79it/s]Loading weights:  49%|████▉     | 119/242 [00:18<00:18,  6.71it/s]Loading weights:  51%|█████     | 123/242 [00:18<00:12,  9.86it/s]Loading weights:  51%|█████     | 123/242 [00:18<00:12,  9.86it/s]
+
+509.1s250Loading weights:  51%|█████     | 123/242 [00:18<00:12,  9.86it/s]Loading weights:  52%|█████▏    | 127/242 [00:18<00:11, 10.38it/s]Loading weights:  52%|█████▏    | 127/242 [00:18<00:11, 10.38it/s]
+
+509.4s251Loading weights:  52%|█████▏    | 127/242 [00:18<00:11, 10.38it/s]Loading weights:  53%|█████▎    | 129/242 [00:19<00:12,  9.26it/s]Loading weights:  53%|█████▎    | 129/242 [00:19<00:12,  9.26it/s]
+
+510.0s252Loading weights:  53%|█████▎    | 129/242 [00:19<00:12,  9.26it/s]Loading weights:  57%|█████▋    | 137/242 [00:19<00:09, 10.56it/s]Loading weights:  57%|█████▋    | 139/242 [00:20<00:09, 10.68it/s]Loading weights:  57%|█████▋    | 137/242 [00:19<00:09, 10.56it/s]Loading weights:  57%|█████▋    | 139/242 [00:20<00:09, 10.68it/s]
+
+510.5s253Loading weights:  57%|█████▋    | 137/242 [00:19<00:09, 10.56it/s]Loading weights:  57%|█████▋    | 139/242 [00:20<00:09, 10.68it/s]Loading weights:  59%|█████▉    | 143/242 [00:20<00:08, 11.35it/s]Loading weights:  59%|█████▉    | 143/242 [00:20<00:08, 11.35it/s]
+
+511.3s254Loading weights:  59%|█████▉    | 143/242 [00:20<00:08, 11.35it/s]Loading weights:  61%|██████    | 147/242 [00:21<00:11,  8.24it/s]Loading weights:  61%|██████    | 147/242 [00:21<00:11,  8.24it/s]
+
+511.7s255Loading weights:  61%|██████    | 147/242 [00:21<00:11,  8.24it/s]Loading weights:  62%|██████▏   | 149/242 [00:21<00:12,  7.50it/s]Loading weights:  63%|██████▎   | 153/242 [00:21<00:08, 10.29it/s]Loading weights:  62%|██████▏   | 149/242 [00:21<00:12,  7.50it/s]Loading weights:  63%|██████▎   | 153/242 [00:21<00:08, 10.29it/s]
+
+512.2s256Loading weights:  62%|██████▏   | 149/242 [00:21<00:12,  7.50it/s]Loading weights:  63%|██████▎   | 153/242 [00:21<00:08, 10.29it/s]Loading weights:  65%|██████▍   | 157/242 [00:22<00:08, 10.42it/s]Loading weights:  67%|██████▋   | 163/242 [00:22<00:05, 15.28it/s]Loading weights:  65%|██████▍   | 157/242 [00:22<00:08, 10.42it/s]Loading weights:  67%|██████▋   | 163/242 [00:22<00:05, 15.28it/s]
+
+512.5s257Loading weights:  65%|██████▍   | 157/242 [00:22<00:08, 10.42it/s]Loading weights:  67%|██████▋   | 163/242 [00:22<00:05, 15.28it/s]Loading weights:  69%|██████▉   | 167/242 [00:22<00:04, 16.72it/s]Loading weights:  70%|███████   | 170/242 [00:22<00:04, 17.66it/s]Loading weights:  69%|██████▉   | 167/242 [00:22<00:04, 16.72it/s]Loading weights:  70%|███████   | 170/242 [00:22<00:04, 17.66it/s]
+
+512.9s258Loading weights:  69%|██████▉   | 167/242 [00:22<00:04, 16.72it/s]Loading weights:  70%|███████   | 170/242 [00:22<00:04, 17.66it/s]Loading weights:  73%|███████▎  | 177/242 [00:22<00:03, 19.65it/s]Loading weights:  76%|███████▌  | 183/242 [00:22<00:02, 25.37it/s]Loading weights:  73%|███████▎  | 177/242 [00:22<00:03, 19.65it/s]Loading weights:  76%|███████▌  | 183/242 [00:22<00:02, 25.37it/s]
+
+513.3s259Loading weights:  73%|███████▎  | 177/242 [00:22<00:03, 19.65it/s]Loading weights:  76%|███████▌  | 183/242 [00:22<00:02, 25.37it/s]Loading weights:  77%|███████▋  | 187/242 [00:23<00:02, 22.20it/s]Loading weights:  80%|███████▉  | 193/242 [00:23<00:01, 26.74it/s]Loading weights:  77%|███████▋  | 187/242 [00:23<00:02, 22.20it/s]Loading weights:  80%|███████▉  | 193/242 [00:23<00:01, 26.74it/s]
+
+513.9s260Loading weights:  77%|███████▋  | 187/242 [00:23<00:02, 22.20it/s]Loading weights:  80%|███████▉  | 193/242 [00:23<00:01, 26.74it/s]Loading weights:  81%|████████▏ | 197/242 [00:23<00:02, 17.48it/s]Loading weights:  81%|████████▏ | 197/242 [00:23<00:02, 17.48it/s]
+
+514.1s261Loading weights:  81%|████████▏ | 197/242 [00:23<00:02, 17.48it/s]Loading weights:  84%|████████▍ | 203/242 [00:24<00:02, 19.21it/s]Loading weights:  84%|████████▍ | 203/242 [00:24<00:02, 19.21it/s]
+
+514.9s262Loading weights:  84%|████████▍ | 203/242 [00:24<00:02, 19.21it/s]Loading weights:  86%|████████▌ | 207/242 [00:24<00:03, 11.01it/s]Loading weights:  86%|████████▌ | 207/242 [00:24<00:03, 11.01it/s]
+
+515.3s263Loading weights:  86%|████████▌ | 207/242 [00:24<00:03, 11.01it/s]Loading weights:  86%|████████▋ | 209/242 [00:25<00:03,  9.86it/s]Loading weights:  88%|████████▊ | 213/242 [00:25<00:02, 12.12it/s]Loading weights:  86%|████████▋ | 209/242 [00:25<00:03,  9.86it/s]Loading weights:  88%|████████▊ | 213/242 [00:25<00:02, 12.12it/s]
+
+515.5s264Loading weights:  86%|████████▋ | 209/242 [00:25<00:03,  9.86it/s]Loading weights:  88%|████████▊ | 213/242 [00:25<00:02, 12.12it/s]Loading weights:  89%|████████▉ | 215/242 [00:25<00:02, 13.01it/s]Loading weights:  89%|████████▉ | 215/242 [00:25<00:02, 13.01it/s]
+
+516.5s265Loading weights:  89%|████████▉ | 215/242 [00:25<00:02, 13.01it/s]Loading weights:  90%|████████▉ | 217/242 [00:26<00:03,  7.07it/s]Loading weights:  90%|████████▉ | 217/242 [00:26<00:03,  7.07it/s]
+
+516.7s266Loading weights:  90%|████████▉ | 217/242 [00:26<00:03,  7.07it/s]Loading weights:  90%|█████████ | 219/242 [00:26<00:03,  6.52it/s]Loading weights:  92%|█████████▏| 223/242 [00:26<00:02,  9.37it/s]Loading weights:  90%|█████████ | 219/242 [00:26<00:03,  6.52it/s]Loading weights:  92%|█████████▏| 223/242 [00:26<00:02,  9.37it/s]
+
+517.1s267Loading weights:  90%|█████████ | 219/242 [00:26<00:03,  6.52it/s]Loading weights:  92%|█████████▏| 223/242 [00:26<00:02,  9.37it/s]Loading weights:  93%|█████████▎| 225/242 [00:27<00:01,  8.86it/s]Loading weights:  93%|█████████▎| 225/242 [00:27<00:01,  8.86it/s]
+
+517.9s268Loading weights:  93%|█████████▎| 225/242 [00:27<00:01,  8.86it/s]Loading weights:  94%|█████████▍| 227/242 [00:27<00:02,  5.75it/s]Loading weights:  94%|█████████▍| 227/242 [00:27<00:02,  5.75it/s]
+
+518.2s269Loading weights:  94%|█████████▍| 227/242 [00:27<00:02,  5.75it/s]Loading weights:  95%|█████████▍| 229/242 [00:28<00:02,  5.89it/s]Loading weights:  95%|█████████▍| 229/242 [00:28<00:02,  5.89it/s]
+
+518.4s270Loading weights:  95%|█████████▍| 229/242 [00:28<00:02,  5.89it/s]Loading weights:  96%|█████████▋| 233/242 [00:28<00:01,  8.23it/s]Loading weights:  97%|█████████▋| 235/242 [00:28<00:00,  8.81it/s]Loading weights:  96%|█████████▋| 233/242 [00:28<00:01,  8.23it/s]Loading weights:  97%|█████████▋| 235/242 [00:28<00:00,  8.81it/s]
+
+519.5s271Loading weights:  96%|█████████▋| 233/242 [00:28<00:01,  8.23it/s]Loading weights:  97%|█████████▋| 235/242 [00:28<00:00,  8.81it/s]Loading weights:  98%|█████████▊| 237/242 [00:29<00:01,  4.96it/s]Loading weights:  99%|█████████▉| 239/242 [00:29<00:00,  6.02it/s]Loading weights:  98%|█████████▊| 237/242 [00:29<00:01,  4.96it/s]Loading weights:  99%|█████████▉| 239/242 [00:29<00:00,  6.02it/s]
+
+527.3s272Loading weights:  98%|█████████▊| 237/242 [00:29<00:01,  4.96it/s]Loading weights:  99%|█████████▉| 239/242 [00:29<00:00,  6.02it/s]Loading weights: 100%|██████████| 242/242 [00:37<00:00,  1.05s/it]Loading weights: 100%|██████████| 242/242 [00:37<00:00,  6.47it/s]
+
+527.5s273Loading weights: 100%|██████████| 242/242 [00:37<00:00,  1.05s/it]Loading weights: 100%|██████████| 242/242 [00:37<00:00,  6.47it/s]
+
+527.5s274
+
+527.5s275Loading weights: 100%|██████████| 242/242 [00:37<00:00,  1.05s/it]Loading weights: 100%|██████████| 242/242 [00:37<00:00,  6.47it/s]
+
+556.2s276/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+
+556.2s277  warnings.warn(
+
+556.4s278Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+556.4s279The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+556.4s280/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+
+556.4s281  warnings.warn(
+
+556.4s282Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+556.4s283The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+556.4s284
+
+556.4s285/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+
+556.4s286  warnings.warn(
+
+556.4s287Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+556.4s288The config attributes {'clip_output': False} were passed to AutoencoderKLWan, but are not expected and will be ignored. Please verify your config.json configuration file.
+
+556.6s289/usr/local/lib/python3.13/dist-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+
+556.6s290  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+
+556.8s291Loading pipeline components...:   0%|          | 0/4 [00:00<?, ?it/s]/usr/local/lib/python3.13/dist-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+
+556.8s292  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+
+556.8s293Loading pipeline components...:   0%|          | 0/4 [00:00<?, ?it/s]
+
+556.8s294/usr/local/lib/python3.13/dist-packages/diffusers/utils/deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+
+556.8s295  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+
+557.4s296Loading pipeline components...:   0%|          | 0/4 [00:00<?, ?it/s]Loading pipeline components...:  25%|██▌       | 1/4 [00:00<00:01,  2.21it/s]Loading pipeline components...:  25%|██▌       | 1/4 [00:00<00:01,  2.21it/s]
+
+559.0s297Loading pipeline components...:  25%|██▌       | 1/4 [00:00<00:01,  2.21it/s]Loading pipeline components...:  75%|███████▌  | 3/4 [00:02<00:00,  1.29it/s]
+
+559.1s298Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][ALoading pipeline components...:  75%|███████▌  | 3/4 [00:02<00:00,  1.29it/s]
+
+559.1s299Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][A
+
+559.1s300Loading pipeline components...:  75%|███████▌  | 3/4 [00:02<00:00,  1.29it/s]
+
+578.1s301Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s][A
+
+578.3s302Loading checkpoint shards:  20%|██        | 1/5 [00:19<01:16, 19.09s/it][A
+
+578.3s303Loading checkpoint shards:  20%|██        | 1/5 [00:19<01:16, 19.09s/it][A
+
+578.3s304
+
+594.8s305Loading checkpoint shards:  20%|██        | 1/5 [00:19<01:16, 19.09s/it][A
+
+595.0s306Loading checkpoint shards:  40%|████      | 2/5 [00:35<00:53, 17.69s/it][A
+
+595.0s307Loading checkpoint shards:  40%|████      | 2/5 [00:35<00:53, 17.69s/it][A
+
+595.0s308
+
+608.2s309Loading checkpoint shards:  40%|████      | 2/5 [00:35<00:53, 17.69s/it][A
+
+608.4s310Loading checkpoint shards:  60%|██████    | 3/5 [00:49<00:31, 15.71s/it][A
+
+608.4s311Loading checkpoint shards:  60%|██████    | 3/5 [00:49<00:31, 15.71s/it][A
+
+608.4s312
+
+625.0s313Loading checkpoint shards:  60%|██████    | 3/5 [00:49<00:31, 15.71s/it][A
+
+625.2s314Loading checkpoint shards:  80%|████████  | 4/5 [01:05<00:16, 16.14s/it][A
+
+625.2s315Loading checkpoint shards:  80%|████████  | 4/5 [01:05<00:16, 16.14s/it][A
+
+625.2s316
+
+626.2s317Loading checkpoint shards:  80%|████████  | 4/5 [01:05<00:16, 16.14s/it][A
+
+626.2s318Loading checkpoint shards: 100%|██████████| 5/5 [01:07<00:00, 10.76s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:07<00:00, 13.44s/it]
+
+626.2s319Loading pipeline components...: 100%|██████████| 4/4 [01:09<00:00, 23.79s/it]Loading pipeline components...: 100%|██████████| 4/4 [01:09<00:00, 17.38s/it]
+
+626.4s320
+
+626.4s321Loading checkpoint shards: 100%|██████████| 5/5 [01:07<00:00, 10.76s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:07<00:00, 13.44s/it]
+
+626.4s322Loading pipeline components...: 100%|██████████| 4/4 [01:09<00:00, 23.79s/it]Loading pipeline components...: 100%|██████████| 4/4 [01:09<00:00, 17.38s/it]
+
+626.4s323
+
+626.4s324
+
+626.4s325Loading checkpoint shards: 100%|██████████| 5/5 [01:07<00:00, 10.76s/it][ALoading checkpoint shards: 100%|██████████| 5/5 [01:07<00:00, 13.44s/it]
+
+626.4s326Loading pipeline components...: 100%|██████████| 4/4 [01:09<00:00, 23.79s/it]Loading pipeline components...: 100%|██████████| 4/4 [01:09<00:00, 17.38s/it]
+
+646.6s327  0%|          | 0/40 [00:00<?, ?it/s]  0%|          | 0/40 [00:00<?, ?it/s]
+
+647.9s328  0%|          | 0/40 [00:00<?, ?it/s]  2%|▎         | 1/40 [00:01<00:48,  1.25s/it]  2%|▎         | 1/40 [00:01<00:48,  1.25s/it]
+
+648.6s329  2%|▎         | 1/40 [00:01<00:48,  1.25s/it]  5%|▌         | 2/40 [00:01<00:35,  1.06it/s]  5%|▌         | 2/40 [00:01<00:35,  1.06it/s]
+
+649.5s330  5%|▌         | 2/40 [00:01<00:35,  1.06it/s]  8%|▊         | 3/40 [00:02<00:33,  1.09it/s]  8%|▊         | 3/40 [00:02<00:33,  1.09it/s]
+
+650.2s331  8%|▊         | 3/40 [00:02<00:33,  1.09it/s] 10%|█         | 4/40 [00:03<00:30,  1.19it/s] 10%|█         | 4/40 [00:03<00:30,  1.19it/s]
+
+651.0s332 10%|█         | 4/40 [00:03<00:30,  1.19it/s] 12%|█▎        | 5/40 [00:04<00:28,  1.23it/s] 12%|█▎        | 5/40 [00:04<00:28,  1.23it/s]
+
+651.7s333 12%|█▎        | 5/40 [00:04<00:28,  1.23it/s] 15%|█▌        | 6/40 [00:05<00:26,  1.27it/s] 15%|█▌        | 6/40 [00:05<00:26,  1.27it/s]
+
+652.5s334 15%|█▌        | 6/40 [00:05<00:26,  1.27it/s] 18%|█▊        | 7/40 [00:05<00:25,  1.29it/s] 18%|█▊        | 7/40 [00:05<00:25,  1.29it/s]
+
+653.2s335 18%|█▊        | 7/40 [00:05<00:25,  1.29it/s] 20%|██        | 8/40 [00:06<00:24,  1.30it/s] 20%|██        | 8/40 [00:06<00:24,  1.30it/s]
+
+654.0s336 20%|██        | 8/40 [00:06<00:24,  1.30it/s] 22%|██▎       | 9/40 [00:07<00:23,  1.31it/s] 22%|██▎       | 9/40 [00:07<00:23,  1.31it/s]
+
+654.7s337 22%|██▎       | 9/40 [00:07<00:23,  1.31it/s] 25%|██▌       | 10/40 [00:08<00:22,  1.31it/s] 25%|██▌       | 10/40 [00:08<00:22,  1.31it/s]
+
+655.5s338 25%|██▌       | 10/40 [00:08<00:22,  1.31it/s] 28%|██▊       | 11/40 [00:08<00:22,  1.32it/s] 28%|██▊       | 11/40 [00:08<00:22,  1.32it/s]
+
+656.2s339 28%|██▊       | 11/40 [00:08<00:22,  1.32it/s] 30%|███       | 12/40 [00:09<00:21,  1.32it/s] 30%|███       | 12/40 [00:09<00:21,  1.32it/s]
+
+657.0s340 30%|███       | 12/40 [00:09<00:21,  1.32it/s] 32%|███▎      | 13/40 [00:10<00:20,  1.32it/s] 32%|███▎      | 13/40 [00:10<00:20,  1.32it/s]
+
+657.7s341 32%|███▎      | 13/40 [00:10<00:20,  1.32it/s] 35%|███▌      | 14/40 [00:11<00:19,  1.32it/s] 35%|███▌      | 14/40 [00:11<00:19,  1.32it/s]
+
+658.5s342 35%|███▌      | 14/40 [00:11<00:19,  1.32it/s] 38%|███▊      | 15/40 [00:11<00:18,  1.32it/s] 38%|███▊      | 15/40 [00:11<00:18,  1.32it/s]
+
+659.3s343 38%|███▊      | 15/40 [00:11<00:18,  1.32it/s] 40%|████      | 16/40 [00:12<00:18,  1.31it/s] 40%|████      | 16/40 [00:12<00:18,  1.31it/s]
+
+660.0s344 40%|████      | 16/40 [00:12<00:18,  1.31it/s] 42%|████▎     | 17/40 [00:13<00:17,  1.32it/s] 42%|████▎     | 17/40 [00:13<00:17,  1.32it/s]
+
+660.8s345 42%|████▎     | 17/40 [00:13<00:17,  1.32it/s] 45%|████▌     | 18/40 [00:14<00:16,  1.32it/s] 45%|████▌     | 18/40 [00:14<00:16,  1.32it/s]
+
+661.5s346 45%|████▌     | 18/40 [00:14<00:16,  1.32it/s] 48%|████▊     | 19/40 [00:14<00:15,  1.32it/s] 48%|████▊     | 19/40 [00:14<00:15,  1.32it/s]
+
+662.3s347 48%|████▊     | 19/40 [00:14<00:15,  1.32it/s] 50%|█████     | 20/40 [00:15<00:15,  1.32it/s] 50%|█████     | 20/40 [00:15<00:15,  1.32it/s]
+
+663.1s348 50%|█████     | 20/40 [00:15<00:15,  1.32it/s] 52%|█████▎    | 21/40 [00:16<00:14,  1.32it/s] 52%|█████▎    | 21/40 [00:16<00:14,  1.32it/s]
+
+663.8s349 52%|█████▎    | 21/40 [00:16<00:14,  1.32it/s] 55%|█████▌    | 22/40 [00:17<00:13,  1.31it/s] 55%|█████▌    | 22/40 [00:17<00:13,  1.31it/s]
+
+664.6s350 55%|█████▌    | 22/40 [00:17<00:13,  1.31it/s] 57%|█████▊    | 23/40 [00:17<00:12,  1.31it/s] 57%|█████▊    | 23/40 [00:17<00:12,  1.31it/s]
+
+665.4s351 57%|█████▊    | 23/40 [00:17<00:12,  1.31it/s] 60%|██████    | 24/40 [00:18<00:12,  1.31it/s] 60%|██████    | 24/40 [00:18<00:12,  1.31it/s]
+
+666.1s352 60%|██████    | 24/40 [00:18<00:12,  1.31it/s] 62%|██████▎   | 25/40 [00:19<00:11,  1.31it/s] 62%|██████▎   | 25/40 [00:19<00:11,  1.31it/s]
+
+666.9s353 62%|██████▎   | 25/40 [00:19<00:11,  1.31it/s] 65%|██████▌   | 26/40 [00:20<00:10,  1.30it/s] 65%|██████▌   | 26/40 [00:20<00:10,  1.30it/s]
+
+667.7s354 65%|██████▌   | 26/40 [00:20<00:10,  1.30it/s] 68%|██████▊   | 27/40 [00:21<00:10,  1.30it/s] 68%|██████▊   | 27/40 [00:21<00:10,  1.30it/s]
+
+668.4s355 68%|██████▊   | 27/40 [00:21<00:10,  1.30it/s] 70%|███████   | 28/40 [00:21<00:09,  1.30it/s] 70%|███████   | 28/40 [00:21<00:09,  1.30it/s]
+
+669.2s356 70%|███████   | 28/40 [00:21<00:09,  1.30it/s] 72%|███████▎  | 29/40 [00:22<00:08,  1.30it/s] 72%|███████▎  | 29/40 [00:22<00:08,  1.30it/s]
+
+670.0s357 72%|███████▎  | 29/40 [00:22<00:08,  1.30it/s] 75%|███████▌  | 30/40 [00:23<00:07,  1.29it/s] 75%|███████▌  | 30/40 [00:23<00:07,  1.29it/s]
+
+670.8s358 75%|███████▌  | 30/40 [00:23<00:07,  1.29it/s] 78%|███████▊  | 31/40 [00:24<00:06,  1.29it/s] 78%|███████▊  | 31/40 [00:24<00:06,  1.29it/s]
+
+671.6s359 78%|███████▊  | 31/40 [00:24<00:06,  1.29it/s] 80%|████████  | 32/40 [00:24<00:06,  1.28it/s] 80%|████████  | 32/40 [00:24<00:06,  1.28it/s]
+
+672.4s360 80%|████████  | 32/40 [00:24<00:06,  1.28it/s] 82%|████████▎ | 33/40 [00:25<00:05,  1.28it/s] 82%|████████▎ | 33/40 [00:25<00:05,  1.28it/s]
+
+673.1s361 82%|████████▎ | 33/40 [00:25<00:05,  1.28it/s] 85%|████████▌ | 34/40 [00:26<00:04,  1.28it/s] 85%|████████▌ | 34/40 [00:26<00:04,  1.28it/s]
+
+673.9s362 85%|████████▌ | 34/40 [00:26<00:04,  1.28it/s] 88%|████████▊ | 35/40 [00:27<00:03,  1.28it/s] 88%|████████▊ | 35/40 [00:27<00:03,  1.28it/s]
+
+674.7s363 88%|████████▊ | 35/40 [00:27<00:03,  1.28it/s] 90%|█████████ | 36/40 [00:28<00:03,  1.28it/s] 90%|█████████ | 36/40 [00:28<00:03,  1.28it/s]
+
+675.5s364 90%|█████████ | 36/40 [00:28<00:03,  1.28it/s] 92%|█████████▎| 37/40 [00:28<00:02,  1.28it/s] 92%|█████████▎| 37/40 [00:28<00:02,  1.28it/s]
+
+676.3s365 92%|█████████▎| 37/40 [00:28<00:02,  1.28it/s] 95%|█████████▌| 38/40 [00:29<00:01,  1.28it/s] 95%|█████████▌| 38/40 [00:29<00:01,  1.28it/s]
+
+677.0s366 95%|█████████▌| 38/40 [00:29<00:01,  1.28it/s] 98%|█████████▊| 39/40 [00:30<00:00,  1.28it/s] 98%|█████████▊| 39/40 [00:30<00:00,  1.28it/s]
+
+677.6s367 98%|█████████▊| 39/40 [00:30<00:00,  1.28it/s]100%|██████████| 40/40 [00:31<00:00,  1.28it/s]100%|██████████| 40/40 [00:31<00:00,  1.28it/s]
+
+677.8s368100%|██████████| 40/40 [00:31<00:00,  1.28it/s]100%|██████████| 40/40 [00:31<00:00,  1.28it/s]
+
+677.8s369
+
+677.8s370100%|██████████| 40/40 [00:31<00:00,  1.28it/s]100%|██████████| 40/40 [00:31<00:00,  1.28it/s]
+
+710.8s371{
+
+710.8s372  "wan-text": {
+
+710.8s373    "exit_code": 0
+
+710.8s374  },
+
+710.8s375  "wan-image": {
+
+710.8s376    "exit_code": 0
+
+710.8s377  }
+
+710.8s378}
+
+715.0s379/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+
+715.0s380  cells[i][c] = re.sub('\\\\\|', '|', cell)
+
+715.3s381/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+
+715.3s382  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+
+717.5s383[NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+
+717.6s384[NbConvertApp] Writing 408554 bytes to __notebook__.ipynb
+
+720.5s385[NbConvertApp] Converting notebook __notebook__.ipynb to html
+
+721.5s386[NbConvertApp] Writing 689506 bytes to __results__.html
