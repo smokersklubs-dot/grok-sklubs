@@ -1,0 +1,51 @@
+import { ProviderError, type TurnRequest, type TurnResult } from "./llm/types.js";
+import { OpenAiCompatProvider } from "./llm/openai-compat.js";
+import { normalizeLabJson } from "./local-gpu-json.js";
+import { firstBytes, PAGE_BYTES } from "./textdecode.js";
+import { localGpuConfig, gpuListsModel, localGpuTurnAllowed, LOCAL_GPU_ID } from "./local-gpu-policy.js";
+
+type Environment = Record<string, string | undefined>;
+const refused = () => new ProviderError("Local GPU is not configured, available or authorized. No remote fallback was used.", { status: 503, transient: false });
+
+// Fixed local destination + no redirects. Never send the key to another address.
+function localFetch(base: string, url: string, init: RequestInit) {
+  if (url !== base + "/models" && url !== base + "/chat/completions") throw refused();
+  return fetch(url, { ...init, redirect: "error" });
+}
+async function live(c: NonNullable<ReturnType<typeof localGpuConfig>>, signal?: AbortSignal) {
+  try {
+    const r = await localFetch(c.base, c.base + "/models", {
+      headers: { authorization: "Bearer " + c.token },
+      signal: AbortSignal.any([AbortSignal.timeout(3000), ...(signal ? [signal] : [])]),
+    });
+    if (!r.ok) { await r.body?.cancel().catch(() => {}); return false; }
+    // Refuse a truncated prefix even when it happens to be valid JSON.
+    const bytes = await firstBytes(r, PAGE_BYTES + 1);
+    if (bytes.length > PAGE_BYTES) return false;
+    return gpuListsModel(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)), c.model);
+  } catch { return false; }
+}
+
+// Only the explicitly mounted qualification route can call this: no agent, tools,
+// side models, memory, or ordinary conversation routing.
+export async function localGpuLabRequest(env: Environment, owner: string | null, req: TurnRequest, jsonObject = false): Promise<TurnResult> {
+  const c = localGpuConfig(env);
+  if (env.OLLOBU_GPU_QUALIFICATION_ENABLED !== "1" || !c || req.model !== c.model || !localGpuTurnAllowed(req, owner) || !await live(c, req.signal)) throw refused();
+  if (req.probe) return { model: c.model, content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 } };
+  const delegate = new OpenAiCompatProvider({
+    id: LOCAL_GPU_ID, label: "Ollobu GPU", baseUrl: c.base, apiKeyEnv: "OLLOBU_GPU_TOKEN",
+    apiKey: () => c.token, models: [c.model], images: false, sendsEffort: false,
+    maxOutputTokens: 512, fetch: (url, init) => localFetch(c.base, url, init),
+    extraBody: () => ({ ...(c.model === "muse-glimmer-30b" ? { chat_template_kwargs: { reasoning_effort: "low" } } : {}), ...(jsonObject ? { response_format: { type: "json_object" } } : {}) }),
+  });
+  const answer = await delegate.runTurn({ ...req, model: c.model, singleAttempt: true, maxTokens: Math.min(req.maxTokens ?? 512, 512), onText: jsonObject ? undefined : req.onText, onToolStart: undefined, onToolInput: undefined });
+  if (answer.stopReason === "tool_use" || answer.content.some(block => block.type === "tool_use" || block.type === "tool_result")) throw refused();
+  if (jsonObject) {
+    if (answer.stopReason !== "end" || answer.content.some(block => block.type !== "text")) throw refused();
+    const text = normalizeLabJson(answer.content.map(block => block.type === "text" ? block.text : "").join(""));
+    if (text === null) throw new ProviderError("Invalid complete JSON object; no remote fallback was used.", { status: 422, transient: false });
+    req.onText?.(text);
+    return { ...answer, content: [{ type: "text", text }], usage: { ...answer.usage, costUsd: 0 } };
+  }
+  return { ...answer, usage: { ...answer.usage, costUsd: 0 } };
+}

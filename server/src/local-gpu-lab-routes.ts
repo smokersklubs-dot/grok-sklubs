@@ -70,6 +70,25 @@ export function registerLocalGpuLabRoutes<E extends LabEnv>(
         qualificationPlan:localGpuQualificationPlan()});
     } catch (e) {return failed(c,e);}
   });
+  // Owner-only connectivity check. A successful discovery never certifies CUDA.
+  api.post(GPU_LAB_BASE+"/probe", async c => {
+    let locked=false;
+    try {
+      const {env,userId}=authorize(c);
+      if (await readCase(c.req.raw)!=="worker-v1") throw new LabError("invalid_case",400);
+      const conf=localGpuConfig(env);
+      if (!conf) throw new LabError("text_not_configured",503);
+      if (busy) throw new LabError("lab_busy",429);
+      busy=locked=true;
+      const reply=await runText({model:conf.model,userId,system:"",messages:[],tools:[],effort:"low",
+        probe:true,webSearch:false,singleAttempt:true,signal:AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(3500)])},false);
+      if (reply.model!==conf.model || reply.stopReason!=="end" || reply.content.length!==0)
+        throw new LabError("invalid_probe_response",503);
+      return c.json({state:"model_listed",model:conf.model,inferencePerformed:false,
+        gpuUsageVerified:false,qualificationComplete:false});
+    } catch (e) {return failed(c,e);}
+    finally {if(locked)busy=false;}
+  });
   api.post(GPU_LAB_BASE+"/text", async c => {
     let locked = false;
     try {
