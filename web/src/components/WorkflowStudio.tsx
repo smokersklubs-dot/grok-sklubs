@@ -31,6 +31,7 @@ import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAg
 import type { WorkflowRuntimeStatus } from "../../../server/src/workflow-runtime-status.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
 import type { PaletteKind } from "./WorkflowNodePalette";
+import { arrangeWorkflowDraft } from "../lib/workflowCanvasLayout";
 import { workspaceText } from "../lib/workflowCanvasText";
 import "./WorkflowStudio.css";
 import { newUuid } from "../lib/uuid";
@@ -420,7 +421,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
         </div> : <>
           <div className="wf-editor-head">
             <div className="wf-compact-state"><h2>{t("workflow.studio.editorTitle")}</h2><p>{t("workflow.studio.versionState", { n: current.revision, state: t(dirty ? "workflow.studio.unsaved" : "workflow.studio.savedState") })}</p>
-              <p className="wf-mode" data-mode={exec?.mode}><span className="wf-rf-badge" data-state={chantierMode ? "awaiting_approval" : "ok"}>{t(chantierMode ? "workflow.mode.chantier" : "workflow.mode.direct")}</span></p></div>
+              <p className="wf-mode" data-mode={exec?.mode}><span className="wf-rf-badge" data-state={chantierMode ? "chantier" : "direct"}>{t(chantierMode ? "workflow.mode.chantier" : "workflow.mode.direct")}</span></p></div>
             <div className="wf-actions">
               {studioStage === "editor" && <><button className="btn" type="button" onClick={undo} disabled={busy || !past.length} title="Ctrl+Z" aria-keyshortcuts="Control+Z">{t("workflow.studio.undo")}</button>
               <button className="btn" type="button" onClick={redo} disabled={busy || !future.length} title={t("workflow.studio.redoShortcut")} aria-keyshortcuts="Control+Shift+Z">{t("workflow.studio.redo")}</button>
@@ -441,7 +442,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           <WorkflowFlowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots}
             runtime={!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null}
             marks={!dirty&&lastRun&&lastRun.revision===current.revision?Object.fromEntries(lastRun.steps.map(s=>[s.nodeId,(s.uncertain?"uncertain":s.status) as RunMark])):null}
-            onAdd={addPaletteNode} inspectorOpen={inspectorOpen} onInspector={()=>setInspectorOpen(v=>!v)}
+            onArrange={()=>{if(!busy&&edited)try{const next=arrangeWorkflowDraft(edited);if(JSON.stringify(next)!==JSON.stringify(edited))commit(next);}catch(e){setError(errText(e));}}} onAdd={addPaletteNode} inspectorOpen={inspectorOpen} onInspector={()=>setInspectorOpen(v=>!v)}
             onSelect={id=>{setSourceId(id);setInspectorOpen(true);}} onMove={moveNode} onConnect={connect} onRemoveEdges={removeEdges} onRemoveNodes={removeNodes}/>
           <aside className="wf-workbench-inspector" hidden={!inspectorOpen}>
           <section className="wf-inspector-title"><h3>{workspace.inspector}</h3><button type="button" className="btn btn-small" aria-label={workspace.closeInspector} onClick={()=>setInspectorOpen(false)}><Icon name="close" size={18}/></button></section>

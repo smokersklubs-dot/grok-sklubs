@@ -26,7 +26,10 @@ test("Chromium: canvas palette, native connected node, inspector, persistence an
       import {AppsTemplates} from "/src/components/AppsTemplates.tsx";
       import {useStore} from "/src/store.ts";
       import {localeReady} from "/src/i18n/index.ts";
-      import "/src/styles/tokens.css"; import "/src/styles/base.css"; import "/src/styles/shell.css"; import "/src/styles/destinations.css";
+      import "/src/styles/fonts.css"; import "/src/styles/tokens.css"; import "/src/styles/base.css"; import "/src/styles/shell.css";
+      import "/src/styles/chat.css"; import "/src/styles/panels.css"; import "/src/styles/today.css"; import "/src/styles/signature.css";
+      import "/src/styles/xfield-unified.css"; import "/src/styles/adaptive.css"; import "/src/components/SimpleMode.css"; import "/src/styles/phone-bar.css";
+      import "/src/styles/destinations.css"; import "/src/styles/premium.css"; import "/src/styles/atelier.css"; import "/src/styles/rtl.css";
       document.documentElement.dataset.theme="dark";
       const user=id=>({id,name:id,email:id+"@example.test",locale:"en",emailUnverified:true});
       useStore.setState({user:user("a"),view:"apps",bots:{},workflowSelection:null,workflowDirty:false});
@@ -89,6 +92,22 @@ test("Chromium: canvas palette, native connected node, inspector, persistence an
   await canvas.waitFor();
   const add=page.getByRole("button",{name:"Add node",exact:true});
   await add.click({timeout:3000});
+  await page.mouse.move(0,0);
+  // Match the exact application's active theme, including semantic overrides rather than a copied palette.
+  const measured=await page.evaluate(()=>{
+    const test=document.createElement('span');document.body.append(test);
+    const token=v=>{test.style.color=`var(${v})`;return getComputedStyle(test).color;};
+    const sample={button:getComputedStyle(document.querySelector('.wf-add-node')).backgroundColor,ink:token('--ink'),blue:getComputedStyle(document.querySelector('.wf-palette-row[data-tone=blue] svg')).color,brand:token('--brand'),violet:getComputedStyle(document.querySelector('.wf-palette-row[data-tone=purple] svg')).color,highlight:token('--highlight')};test.remove();return sample;
+  });
+  assert.equal(measured.button,measured.ink);assert.equal(measured.blue,measured.brand);assert.equal(measured.violet,measured.highlight);
+  await page.evaluate(()=>document.documentElement.removeAttribute('data-theme'));
+  const light=await page.evaluate(()=>{const sample=document.createElement('span');sample.style.color='var(--ink)';document.body.append(sample);const r={button:getComputedStyle(document.querySelector('.wf-add-node')).backgroundColor,ink:getComputedStyle(sample).color};sample.remove();return r;});
+  assert.equal(light.button,light.ink);assert.notEqual(light.button,measured.button);
+  if(process.env.WORKFLOW_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.WORKFLOW_SCREENSHOT_DIR,'studio-workflow-clair.png'),fullPage:true});
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark';document.documentElement.style.setProperty('--ink','var(--bot-bleu-nuit)');document.documentElement.style.setProperty('--brand','var(--bot-peche)');});
+  const custom=await page.evaluate(()=>{const test=document.createElement('span');document.body.append(test);test.style.color='var(--ink)';const ink=getComputedStyle(test).color;test.style.color='var(--brand)';const brand=getComputedStyle(test).color;test.remove();return {ink,brand,button:getComputedStyle(document.querySelector('.wf-add-node')).backgroundColor,icon:getComputedStyle(document.querySelector('.wf-palette-row[data-tone=blue] svg')).color};});
+  assert.equal(custom.button,custom.ink);assert.equal(custom.icon,custom.brand);
+  await page.evaluate(()=>{document.documentElement.style.removeProperty('--ink');document.documentElement.style.removeProperty('--brand');});
   const search=page.getByRole("searchbox",{name:"Search nodes"});
   await search.fill("condition");
   await page.getByRole("button",{name:"Condition",exact:true}).click();
@@ -103,6 +122,9 @@ test("Chromium: canvas palette, native connected node, inspector, persistence an
   assert.equal(data.a[0].draft.nodes[1].kind,"condition");
   assert.equal(data.a[0].draft.edges[0].target,data.a[0].draft.nodes[1].id);
   await page.getByRole("button",{name:"Close inspector",exact:true}).click();
+  await page.getByRole("button",{name:"Arrange nodes",exact:true}).click();
+  assert.equal(await page.getByRole("button",{name:"Undo",exact:true}).isEnabled(),true);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
   assert.equal(await page.locator('.wf-node-inspector').isVisible(),false);
   const initialZoom=await page.locator(".wf-zoom-dock span").innerText();
   await page.getByRole("button",{name:"Zoom in",exact:true}).click();
@@ -124,6 +146,8 @@ test("Chromium: canvas palette, native connected node, inspector, persistence an
     await page.screenshot({path:join(process.env.WORKFLOW_SCREENSHOT_DIR,'studio-workflow-mobile-fr.png'),fullPage:true});
     await page.setViewportSize({width:1365,height:850});
     await page.screenshot({path:join(process.env.WORKFLOW_SCREENSHOT_DIR,'studio-workflow-bureau-fr.png'),fullPage:true});
+    await page.evaluate(()=>document.documentElement.removeAttribute('data-theme'));
+    await page.screenshot({path:join(process.env.WORKFLOW_SCREENSHOT_DIR,'studio-workflow-clair-fr.png'),fullPage:true});
   }
   assert.deepEqual(errors,[]);
 });

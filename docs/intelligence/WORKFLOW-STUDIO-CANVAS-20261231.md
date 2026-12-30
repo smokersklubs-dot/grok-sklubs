@@ -18,3 +18,15 @@ Le Studio rendait le graphe React Flow dans une longue fiche de gestion avec sta
 - `SKLUBOT_REQUIRE_BROWSER=1 SKLUBOT_CHROMIUM_EXECUTABLE=<chromium> node --experimental-strip-types --no-warnings --test --test-concurrency=1 web/scripts/workflow-canvas*.test.mjs web/scripts/workflow-entry*.test.mjs web/scripts/workflow-mode-i18n.test.mjs web/scripts/workflow-stage.test.mjs web/scripts/workflow-exchange.test.mjs web/scripts/workflow-upstream.test.mjs web/scripts/workflow-stable-reference.test.mjs`
 - Le navigateur réel monte les composants existants, mais utilise des réponses API de recette fictives et ne réalise aucune action externe. Les essais accordent une attention particulière au blocage des agents/Routines sans autorisation et à l'isolation des comptes. Une alerte ResizeObserver de Vite en dev lors du changement de taille ne constitue pas un échec du scénario ; elle reste à confirmer dans un navigateur sur le build servi.
 - Coordination : comparer les modifications de ce studio aux branches de consolidation existantes avant intégration. Aucune fusion, aucun déploiement, aucun fournisseur payant lancé.
+
+## Complément charte et fonctions manquantes
+
+La famille de couleurs officielle est la DA des compagnons : blanc perle et charbon pour les surfaces, bleu nuit / bleu ciel pour les actions, violet/lilas pour la mise en avant, couleurs catégorielles de la palette et états réels séparés. Le contrôle de palette détectait trois écarts introduits dans le premier candidat ; ils sont remplacés par `--ink`, `--ink-fg`, `--brand`, `--brand-soft`, `--highlight`, `--signature`, `--viz-4`, `--viz-6`, les états et ombres natifs. Aucun changement de `tokens.css` ou de thème. Les catégories partagent maintenant leur couleur entre palette et carte. Le mode d'exécution n'est plus peint comme un succès. Le vrai ordre de styles de l'application est testé en clair, sombre et avec un thème de test modifié à la volée.
+
+La fonction Ranger les nœuds est intégrée : placement topologique borné, variante dense, historique-annulation, pas de réécriture du graph ou de ses paramètres. Les workflows de 100 nœuds gardent des coordonnées valides et distinctes.
+
+Écarts à la référence à traiter séparément, sans surcharge de l'éditeur :
+- LLM, Image, Vidéo : trois adaptateurs natifs à qualifier (budget, permissions, modèles, exécution/reprise/artefacts). Prompt et Ressource sont des opérations réelles déjà disponibles.
+- Ajout via conversation : produire un brouillon natif révisable, jamais de run implicite ; génération automatique de graphe et relecture avant validation.
+- Commentaires libres, notes visuelles, formes et texte : seules les notes par bloc sont aujourd'hui disponibles. Les annotations libres devront être persistées et exportées séparément des étapes exécutables.
+- Bibliothèque et raccourcis : modèles, import/export, historique et zoom existent ; favoris et recherche à l'intérieur d'un grand graphe restent à qualifier. Les métriques/coûts par étape doivent provenir de reçus d'exécution authentiques, pas de valeurs estimées présentées comme réelles.
