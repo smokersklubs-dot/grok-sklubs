@@ -4,7 +4,7 @@ import { setLive } from "../bus.js";
 import { CAMERA_IDS, CAMERA_MOVE_IDS, cameraPrompt, LENS_IDS } from "../camerawords.js";
 import { attachmentAt, botPathOf, isInlineImage, readLibraryFile, storeBytes } from "../computer.js";
 import { connectors, slug } from "../connectors.js";
-import { operatorBlock, toolRefusal, unitEstimate } from "../hosted.js";
+import { operatorBlock, toolRefusal, unitEstimate, ownerAccountId } from "../hosted.js";
 import { tr } from "../i18n.js";
 import { generateImage } from "../images.js"; import { countImage, imageCapRefusal } from "../imagecap.js";
 import type { ToolSpec } from "../llm/types.js";
@@ -19,7 +19,7 @@ import { bots, clip, rows } from "../store.js";
 import { idemKeyOf, release, reserve, settle, unknownSpend } from "../thirdparty.js";
 import { pendingPlanBlock } from "../studiopaidguard.js";
 import { generateVideo } from "../video.js"; import { isVideoResolution, VIDEO_RESOLUTIONS } from "../videorefs.js";
-import { buildWan2gpSettings, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, getModelById, WAN2GP_CATALOG, type Wan2gpModel } from "../wan2gp.js";
+import { buildWan2gpSettings, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL, selectWan2gpModel, wan2gpEngineChoice, WAN2GP_CATALOG, type Wan2gpModel } from "../wan2gp.js";
 import { RELAY_MAX_BODY, wan2gpClient, wan2gpReachable, wan2gpTarget, type Wan2gpTarget } from "../wan2gptarget.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
@@ -119,7 +119,7 @@ async function runWan2gp(c: ToolContext, t: Wan2gpTarget, kind: "video" | "image
     let imageStart: string | undefined;
     if (f.image) { const pic = await startPicture(f.image, t.mode === "relay"); imageStart = await client.uploadImage({ name: pic.name, bytes: pic.data, mime: pic.mime }); }
     // Wan runs at 16 frames per second in Wan2GP; a duration is a hint (it rounds frame counts itself).
-    const frames = kind === "video" && f.seconds ? Math.min(161, Math.round(f.seconds * 16) + 1) : undefined;
+    const frames = kind === "video" && f.seconds ? Math.min(161, Math.round(f.seconds * (model.fps ?? 16)) + 1) : undefined;
     const settings = buildWan2gpSettings(model, { prompt: f.prompt, aspect_ratio: f.aspect, video_length: frames }, { imageStart });
     jobId = await client.submit(settings, c.signal);
     mediaJobs.running(jobRow, jobId);
@@ -154,14 +154,15 @@ const startImage = (c: ToolContext, ref: unknown): { mime: string; data: Buffer;
 const mediaKind = (mime: string) => (mime.startsWith("video/") ? "video" : mime.startsWith("image/") ? "image" : null);
 const EXT: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 const VIDEO_MODELS = WAN2GP_CATALOG.filter((m) => m.type === "video").map((m) => m.id);
+const IMAGE_MODELS = WAN2GP_CATALOG.filter((m) => m.type === "image").map((m) => m.id);
 
 export const imageTool: BuiltinTool = tool("image_generate", "Create a picture from a description. It is saved in your library and shown to the user in the chat. On the user's own GPU (Wan2GP) it is free; on a paid service the user approves the price first.",
-  obj({ prompt: str("What the picture should show, in detail: subject, style, colours, framing"), filename: str("Short file name without extension"), engine: ENGINE, studio_project: STUDIO_PROJECT }, ["prompt"]), {
+  obj({ prompt: str("What the picture should show, in detail: subject, style, colours, framing"), filename: str("Short file name without extension"), engine: ENGINE, wan2gp_model: { type: "string", enum: IMAGE_MODELS, description: `Explicit local GPU image model (default ${DEFAULT_IMAGE_MODEL}); no paid substitute` }, studio_project: STUDIO_PROJECT }, ["prompt"]), {
   activity: "saving", label: "Creating an image", audited: true,
   gate: (a, ctx) => {
     const owner = ownerOf(ctx.botId);
     if (!owner) return null;
-    const plan = planImage(owner.userId, a.engine);
+    const plan = planImage(owner.userId, wan2gpEngineChoice(a.engine, a.wan2gp_model));
     if (plan.kind === "free") return freeCard(owner.name, plan.target);
     if (plan.kind !== "paid" || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
     const cost = imageCost();
@@ -170,10 +171,11 @@ export const imageTool: BuiltinTool = tool("image_generate", "Create a picture f
   },
   run: async (a, c) => {
     const name = `${String(a.filename ?? "image").trim() || "image"}`;
-    const plan = planImage(c.user.id, a.engine);
+    const plan = planImage(c.user.id, wan2gpEngineChoice(a.engine, a.wan2gp_model));
     if (plan.kind === "none") return { content: plan.why, isError: true };
     if (plan.kind === "free") {
-      const model = getModelById(DEFAULT_IMAGE_MODEL)!;
+      const model = selectWan2gpModel("image", a.wan2gp_model);
+      if (!model || (model.id === "wan2gp:flux3-klein-base" && ownerAccountId() !== c.user.id)) return { content: "Requested local image model is not enabled or supported. No substitute was used.", isError: true };
       return runWan2gp(c, plan.target, "image", model, { prompt: String(a.prompt), aspect: "1:1", filename: name });
     }
     const held = pendingPlanBlock(c.bot.id, a.studio_project); if (held) return { content: held.message, isError: true, summary: tr(c.user.locale, "approve the video plan first") };
@@ -238,7 +240,7 @@ export const videoTools: BuiltinTool[] = [
     gate: (a, ctx) => {
       const owner = ownerOf(ctx.botId);
       if (!owner) return null;
-      const plan = planVideo(owner.userId, a.engine);
+      const plan = planVideo(owner.userId, wan2gpEngineChoice(a.engine, a.wan2gp_model));
       if (plan.kind === "free") return freeCard(owner.name, plan.target);
       if (plan.kind !== "paid" || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
       // The price before EACH paid generation (audit §3.1): "Always" only for a known, small price (mediacost.ts).
@@ -248,7 +250,7 @@ export const videoTools: BuiltinTool[] = [
       return { key: `video_generate: ${owner.name}`, title: "Allow {bot} to create a video? Each video is billed by {provider}.", reason: "create a video", source: "Paid video", vars: { provider: services.map((v) => v.label).join(", "), cost: cost.usd.toFixed(2) }, note: costNote(cost, "video"), strict: !ok, once: !ok };
     },
     run: async (a, c) => {
-      const plan = planVideo(c.user.id, a.engine);
+      const plan = planVideo(c.user.id, wan2gpEngineChoice(a.engine, a.wan2gp_model));
       if (plan.kind === "none") return { content: plan.why, isError: true };
       const held = plan.kind === "free" ? null : pendingPlanBlock(c.bot.id, a.studio_project);
       if (held) return { content: held.message, isError: true, summary: tr(c.user.locale, "approve the video plan first") };
@@ -268,10 +270,8 @@ export const videoTools: BuiltinTool[] = [
       const aspect = a.aspect_ratio === "9:16" || a.aspect_ratio === "1:1" ? a.aspect_ratio : a.aspect_ratio === "16:9" ? "16:9" : undefined;
       const filename = String(a.filename ?? "video").trim() || "video";
       if (plan.kind === "free") {
-        let model = getModelById(typeof a.wan2gp_model === "string" ? a.wan2gp_model : DEFAULT_VIDEO_MODEL) ?? getModelById(DEFAULT_VIDEO_MODEL)!;
-        if (model.type !== "video") model = getModelById(DEFAULT_VIDEO_MODEL)!;
-        if (pic && !model.needsImage) model = WAN2GP_CATALOG.find((m) => m.needsImage)!;
-        if (!pic && model.needsImage) return { content: `${model.name} needs a start picture (reference_image).`, isError: true };
+        const model = selectWan2gpModel("video", a.wan2gp_model, !!pic);
+        if (!model) return { content: "Requested local video model is not enabled or compatible with the provided start picture. No substitute was used.", isError: true };
         return runWan2gp(c, plan.target, "video", model, { prompt, aspect, seconds: Number(a.duration_seconds) || undefined, image: pic, filename });
       }
       const services = videoServicesFor(c.user.id);

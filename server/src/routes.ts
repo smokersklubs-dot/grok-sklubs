@@ -53,7 +53,7 @@ import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
 import { isValidTimezone } from "./cron.js";
 import { pickLocale, tr } from "./i18n.js";
-import { awaitsAgreement, defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js";
+import { awaitsAgreement, defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js"; import { LOCAL_GPU_ID } from "./local-gpu-policy.js"; import { localGpuChoices } from "./local-gpu-provider.js";
 import { publicRoutine, routines, runs } from "./routines.js"; import { registerRoutinePlusRoutes, runNowGuard } from "./routineplusroutes.js"; import { privateOption, registerConnectorPlusRoutes } from "./connectorplusroutes.js";
 import { fireCheckin, fireRoutine, schedule, unschedule } from "./scheduler.js";
 import { REACTIONS, type CheckinSettings, type ReactionEmoji, type ServerEvent, type VideoStatus } from "./shared.js";
@@ -607,16 +607,16 @@ api.put("/prefs", async (c) => {
 });
 
 // `bot`: the bot whose settings are open; the subscription tools' real model list is read on its computer first (if on).
-const availableModels = async (userId: string, botId?: string, locale = "en") => withQwenChoice([
+const availableModels = async (userId: string, botId?: string, locale = "en") => withQwenChoice([ ...[
     // Hosted mode: the server's own models only for plans that use the operator's keys (never "bring your own key").
-    ...providersFor(userId).filter((p) => p.id !== QWEN_PRIVATE_ID && p.available() && (modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId) || !!p.awaitsAgreement?.(p.models[0] ?? ""))).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
+    ...providersFor(userId).filter((p) => p.id !== QWEN_PRIVATE_ID && p.id !== LOCAL_GPU_ID && p.available() && (modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId) || !!p.awaitsAgreement?.(p.models[0] ?? ""))).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
     // The user's own providers (Settings → Models): theirs only.
     ...apiProviders.list(userId).filter((p) => p.hasKey && p.preset !== "monservice").flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m.id}`, provider: p.name, model: m.id, kind: "api" as const }))),
     ...(freeLlmProviderFor(userId)?.models ?? []).map((model) => ({ ref: freeLlmRef(model), provider: "FreeLLMAPI", model, kind: "api" as const })),
     // Hosted mode: an operator's providers lent to this account's plan (by name and models only).
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
-  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId), ...(awaitsAgreement(model.ref, userId) ? { unavailable: true as const, note: freeServiceNote(locale) } : {}) })), userId, locale);
+  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId), ...(awaitsAgreement(model.ref, userId) ? { unavailable: true as const, note: freeServiceNote(locale) } : {}) })), ...await localGpuChoices(userId)], userId, locale);
 /** « Qwen (serveur privé) » (qwen-private.ts): one entry per model the engine serves, for the accounts that may use it. */
 async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | Awaited<ReturnType<typeof qwenModelChoices>>[number]>> {
   return [...list, ...(await qwenModelChoices(userId, locale))];

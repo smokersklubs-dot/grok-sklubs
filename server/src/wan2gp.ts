@@ -193,20 +193,37 @@ const RES_480P: Record<string, string> = { "16:9": "832x480", "9:16": "480x832",
 const RES_720P: Record<string, string> = { "16:9": "1280x720", "9:16": "720x1280", "1:1": "960x960", "4:3": "1104x832", "3:4": "832x1104" };
 const RES_IMAGE: Record<string, string> = { "1:1": "1024x1024", "16:9": "1280x720", "9:16": "720x1280", "4:3": "1104x832", "3:4": "832x1104" };
 
-export interface Wan2gpModel { id: string; name: string; description: string; type: "video" | "image"; family: string; modelType: string; needsImage?: boolean; resolutions: Record<string, string>; aspectRatios: string[]; vramGb?: number }
+export interface Wan2gpModel { id: string; name: string; description: string; type: "video" | "image"; family: string; modelType: string; needsImage?: boolean; resolutions: Record<string, string>; aspectRatios: string[]; vramGb?: number; fps?: number }
 /** `modelType` is Wan2GP's own model_type (the basename of <Wan2GP>/defaults/<modelType>.json). */
 export const WAN2GP_CATALOG: readonly Wan2gpModel[] = [
   { id: "wan2gp:wan21-t2v-1.3b", name: "Wan 2.1 1.3B (texte → vidéo)", description: "Video — lightest Wan model, 480p. Runs on ~8 GB VRAM; a 5 s clip takes a few minutes.", type: "video", family: "wan", modelType: "t2v_1.3B", resolutions: RES_480P, aspectRatios: ["16:9", "9:16", "1:1"], vramGb: 8 },
   { id: "wan2gp:wan22-t2v", name: "Wan 2.2 14B (texte → vidéo)", description: "Video — Wan 2.2 text-to-video, 480p. Slow on consumer GPUs.", type: "video", family: "wan", modelType: "t2v_2_2", resolutions: RES_480P, aspectRatios: ["16:9", "9:16", "1:1"] },
   { id: "wan2gp:wan22-i2v", name: "Wan 2.2 14B (image → vidéo)", description: "Video — Wan 2.2 image-to-video, 480p. Needs a start picture.", type: "video", family: "wan", modelType: "i2v_2_2", needsImage: true, resolutions: RES_480P, aspectRatios: ["16:9", "9:16", "1:1"] },
   { id: "wan2gp:hunyuan-video", name: "Hunyuan Video 1.5", description: "Video — Hunyuan Video 1.5 text-to-video, 480p.", type: "video", family: "hunyuan", modelType: "hunyuan_1_5_480_t2v", resolutions: RES_480P, aspectRatios: ["16:9", "9:16", "1:1"] },
-  { id: "wan2gp:ltx-video", name: "LTX-2 Distilled", description: "Video — LTX-2 distilled, 8 steps, 720p. Fastest large video model in Wan2GP.", type: "video", family: "ltx", modelType: "ltx2_22B_distilled", resolutions: RES_720P, aspectRatios: ["16:9", "9:16", "1:1"] },
+  { id: "wan2gp:ltx-video", name: "LTX-2.3 Distilled 22B", description: "Video — current WanGP ltx2_22B_distilled definition, 8 steps, 720p. Verify weights license before production.", type: "video", family: "ltx", modelType: "ltx2_22B_distilled", resolutions: RES_720P, aspectRatios: ["16:9", "9:16", "1:1"], fps: 24 },
   { id: "wan2gp:flux-dev", name: "Flux.1 Dev", description: "Image — FLUX.1 dev (12B) served by Wan2GP.", type: "image", family: "flux", modelType: "flux", resolutions: RES_IMAGE, aspectRatios: ["1:1", "4:3", "3:4", "16:9", "9:16"] },
   { id: "wan2gp:qwen-image", name: "Qwen Image", description: "Image — Qwen-Image 20B text-to-image served by Wan2GP.", type: "image", family: "qwen", modelType: "qwen_image_20B", resolutions: RES_IMAGE, aspectRatios: ["1:1", "4:3", "3:4", "16:9", "9:16"] },
+  // Verified model_type keys in DeepBeepMeep/WanGP defaults (2026-12-30). New restricted weights stay opt-in.
+  { id: "wan2gp:z-image-turbo", name: "Z-Image Turbo 6B", description: "Image — Apache-2.0, 8-step generation.", type: "image", family: "z-image", modelType: "z_image", resolutions: RES_IMAGE, aspectRatios: ["1:1", "4:3", "3:4", "16:9", "9:16"] },
+  ...(process.env.OLLOBU_GPU_FLUX_LAB_LICENSE === "1" ? [{ id: "wan2gp:flux3-klein-base", name: "FLUX 3 Image Klein Base 5.6B", description: "Image — 50 steps, license-restricted lab candidate.", type: "image" as const, family: "flux", modelType: "flux3_klein_base", resolutions: RES_IMAGE, aspectRatios: ["1:1", "4:3", "3:4", "16:9", "9:16"] }] : []),
 ];
 export const DEFAULT_VIDEO_MODEL = "wan2gp:wan21-t2v-1.3b";
 export const DEFAULT_IMAGE_MODEL = "wan2gp:flux-dev";
 export const getModelById = (id: string | null | undefined) => WAN2GP_CATALOG.find((m) => m.id === id) ?? null;
+
+/** Supplying a local model is itself an explicit free-GPU choice; never pay for its substitute. */
+export function wan2gpEngineChoice(engine: unknown, model: unknown) {
+  return model !== undefined && model !== null && model !== "" ? "free_gpu" : engine;
+}
+export function selectWan2gpModel(kind: "image" | "video", requested: unknown, hasImage = false): Wan2gpModel | null {
+  if (requested !== undefined && requested !== null && requested !== "") {
+    if (typeof requested !== "string") return null;
+    const model = getModelById(requested);
+    return model?.type === kind && (kind === "image" || !!model.needsImage === hasImage) ? model : null;
+  }
+  if (kind === "video" && hasImage) return WAN2GP_CATALOG.find(m => m.type === "video" && m.needsImage) ?? null;
+  return getModelById(kind === "image" ? DEFAULT_IMAGE_MODEL : DEFAULT_VIDEO_MODEL);
+}
 
 const toInt = (v: unknown): number | null => { if (v === null || v === undefined || v === "") return null; const n = Number(v); return Number.isFinite(n) ? Math.round(n) : null; };
 
