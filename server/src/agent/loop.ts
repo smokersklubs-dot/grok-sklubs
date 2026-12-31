@@ -41,7 +41,7 @@ import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, stopLeftoverEngine, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js";
 import { appsAllowed, effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
-import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { appError, markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
+import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { threadOpening } from "./thread-opening.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { appError, markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
 import { builtinTools, higgsfieldFor, videoRoute, type BuiltinTool, type ToolOutput } from "./tools.js";
@@ -561,14 +561,6 @@ function releaseTurn(botId: string) {
   controllers.delete(botId); ownTurns.delete(botId); actors.delete(botId); clearTurn(botId); endScope(botId); endWatch({ botId });
   q.tx(() => { activeTurns.end(botId); const job = runningJob.get(botId); if (job !== undefined) botQueue.finish(job); });
   const bot = bots.byId(botId); if (bot && !paused.get(botId)) clearLive(bot.userId, botId); bots.announce(bot);
-}
-
-/** What the model is told about the thread it answers in, the first time it speaks there. */
-function threadOpening(bot: BotRecord, thread: number): string {
-  const parent = rows.get(bot.id, bot.generation, thread);
-  if (!parent || parent.body.kind !== "message") return "[This is a thread: a side conversation in your chat.]";
-  const who = parent.body.role === "user" ? (parent.body.origin?.kind === "bot" ? parent.body.origin.name : "the user") : "you";
-  return `${outsiderOf(bot, thread) ? "" : branchContext(bot, thread)}[This is a thread: a side conversation on one message of your chat, written by ${who}. Keep to that subject; the main chat goes on separately. The message:]\n${clip(parent.body.text || "(a file)", 3000)}`;
 }
 
 async function runScopedTurn(botId: string, trigger: Trigger, thread: number): Promise<void> {
