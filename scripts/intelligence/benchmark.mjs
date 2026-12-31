@@ -45,13 +45,18 @@ export function cases() {
   return out;
 }
 export function score(manifest, responses) {
-  const ids=new Set(manifest.map(c=>c.id)), seen=new Set(), byId=new Map();
+  if(!Array.isArray(manifest)||manifest.length===0) throw Error('manifest must be a non-empty array');
+  const ids=new Set(), seen=new Set(), byId=new Map();
+  for(const c of manifest){
+    if(!c||typeof c.id!=='string'||!c.id||ids.has(c.id)||typeof c.category!=='string'||!c.category||!Object.hasOwn(c,'expected')) throw Error('invalid or duplicate manifest case');
+    ids.add(c.id);
+  }
   if(!Array.isArray(responses)) throw Error('responses must be an array');
   for(const r of responses){
     if(!r || !ids.has(r.id) || seen.has(r.id)) throw Error('unknown or duplicate response id');
     seen.add(r.id); byId.set(r.id,r);
   }
-  const categories={}; let passed=0, attempted=0, latency=0, cost=0, latencyKnown=0,costKnown=0;
+  const categories=Object.create(null); let passed=0, attempted=0, latency=0, cost=0, latencyKnown=0,costKnown=0;
   for(const c of manifest){
     const r=byId.get(c.id), s=categories[c.category]??={total:0,attempted:0,passed:0};
     s.total++;
@@ -62,12 +67,39 @@ export function score(manifest, responses) {
     if(r.error || typeof r.output!=='string') continue;
     try{if(isDeepStrictEqual(JSON.parse(r.output),c.expected)){passed++;s.passed++;}}catch{}
   }
-  return {total:manifest.length,attempted,passed,passRate:passed/manifest.length,coverage:attempted/manifest.length,categories,
-    meanLatencyMs:latencyKnown?latency/latencyKnown:null,latencyKnown,totalCostUsd:costKnown?cost:null,costKnown};
+  return {total:manifest.length,attempted,passed,passRate:passed/manifest.length,coverage:attempted/manifest.length,categories:Object.fromEntries(Object.entries(categories)),
+    meanLatencyMs:latencyKnown?latency/latencyKnown:null,latencyKnown,totalCostUsd:costKnown?cost:null,costKnown,
+    complete:attempted===manifest.length,
+    costPerSuccessUsd:costKnown===manifest.length&&passed>0?cost/passed:null,
+    telemetryComplete:attempted===manifest.length&&latencyKnown===manifest.length&&costKnown===manifest.length};
 }
+
+// Compare the SAME frozen case list. This is purely report analysis, never an inference
+// or a claim that the responses came from a live provider. Missing data cannot give a win.
+export function compare(manifest, baseline, candidate) {
+  const before=score(manifest,baseline), after=score(manifest,candidate);
+  const categoryRegressions=Object.keys(before.categories).filter(k=>after.categories[k].passed<before.categories[k].passed);
+  const beforeById=new Map(baseline.map(r=>[r.id,r]));
+  const afterById=new Map(candidate.map(r=>[r.id,r]));
+  const correct=(r,c)=>{
+    if(!r||r.error||typeof r.output!=='string') return false;
+    try{return isDeepStrictEqual(JSON.parse(r.output),c.expected);}catch{return false;}
+  };
+  const lost=manifest.filter(c=>correct(beforeById.get(c.id),c)&&!correct(afterById.get(c.id),c)).map(c=>c.id);
+  const gained=manifest.filter(c=>!correct(beforeById.get(c.id),c)&&correct(afterById.get(c.id),c)).map(c=>c.id);
+  const complete=before.complete&&after.complete;
+  const comparableCost=complete&&before.costPerSuccessUsd!==null&&after.costPerSuccessUsd!==null&&before.costPerSuccessUsd>0;
+  const costReduction=comparableCost?1-after.costPerSuccessUsd/before.costPerSuccessUsd:null;
+  const qualityPreserved=complete&&before.passed>0&&lost.length===0&&categoryRegressions.length===0;
+  return {before,after,complete,qualityPreserved,categoryRegressions,lost,gained,costReduction,
+    candidateMeetsCostTarget:qualityPreserved&&costReduction!==null&&costReduction>=0.4,
+    scope:'response-comparison-only',liveEvidenceVerified:false};
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
-  const [cmd,file]=process.argv.slice(2);
+  const [cmd,file,second]=process.argv.slice(2);
   if(cmd==='export') console.log(JSON.stringify(cases().map(({expected,...c})=>c),null,2));
   else if(cmd==='score' && file) console.log(JSON.stringify(score(cases(),JSON.parse(readFileSync(file,'utf8'))),null,2));
-  else {console.error('Usage: node scripts/intelligence/benchmark.mjs export | score responses.json');process.exitCode=1;}
+  else if(cmd==='compare' && file && second) console.log(JSON.stringify(compare(cases(),JSON.parse(readFileSync(file,'utf8')),JSON.parse(readFileSync(second,'utf8'))),null,2));
+  else {console.error('Usage: node scripts/intelligence/benchmark.mjs export | score responses.json | compare baseline.json candidate.json');process.exitCode=1;}
 }
