@@ -24,7 +24,10 @@ export type StreamEvent =
   | { type: "phase"; phase: "draft" | "verify" | "answer" }
   | { type: "thinking"; text: string }
   | { type: "answer"; text: string };
+export type ExactStreamReceipt = { model: string; promptTokens: number; completionTokens: number; totalTokens: number };
 export type StreamSummary = {
+  /** Optional gateway-reported evidence, not a billing receipt or proof of authorization. */
+  exactReceipt?: ExactStreamReceipt;
   answer: string;
   /** Characters of reasoning received (to share the generated tokens between reasoning and answer, an estimate). */
   reasoningChars: number;
@@ -44,13 +47,17 @@ const count = (v: unknown): number | null => (typeof v === "number" && Number.is
 
 /** One streamed completion. `onEvent` receives the reasoning and answer pieces as they arrive. */
 export function streamCompletion(
-  config: PilotConfig, messages: { role: string; content: string }[], opts: { thinking: boolean; maxTokens: number; model?: string },
+  config: PilotConfig, messages: { role: string; content: string }[], opts: { thinking: boolean; maxTokens: number; model?: string; requireExactReceipt?: boolean },
   onEvent: (e: StreamEvent) => void, signal: AbortSignal, onOpen?: () => void,
 ): Promise<StreamSummary> {
   const safe = validateConfig(config);
+  const exact = opts.requireExactReceipt === true;
+  const expectedModel = opts.model, exactMaxTokens = opts.maxTokens;
+  if (exact && (!expectedModel || expectedModel.length > 200 || !Number.isSafeInteger(opts.maxTokens) || opts.maxTokens < 1)) return Promise.reject(invalidResponse());
   const payload = JSON.stringify({
     ...(opts.model ? { model: opts.model } : {}),
     messages, max_tokens: opts.maxTokens, stream: true,
+    ...(exact ? { stream_options: { include_usage: true } } : {}),
     ...(opts.thinking ? {} : { chat_template_kwargs: { enable_thinking: false } }),
   });
   const started = performance.now();
@@ -60,6 +67,7 @@ export function streamCompletion(
     let res: IncomingMessage | undefined;
     let answer = "", buffer = "", bytes = 0, firstTokenMs: number | null = null, finish: unknown = null;
     let completionTokens: number | null = null, tokensPerSecond: number | null = null;
+    let exactReceipt: ExactStreamReceipt | undefined, exactDone = false;
     let promptTokens: number | null = null, cachedTokens: number | null = null, reasoningChars = 0;
     const fail = (error: ContaboPilotError) => {
       if (settled) return;
@@ -70,10 +78,24 @@ export function streamCompletion(
     const handle = (line: string) => {
       if (!line.startsWith("data:")) return;
       const data = line.slice(5).trim();
-      if (data === "[DONE]") return;
+      if (exact && exactDone) throw invalidResponse();
+      if (data === "[DONE]") {
+        if (exact && (finish !== "stop" || !exactReceipt)) throw invalidResponse();
+        exactDone = true; return;
+      }
       let chunk: unknown;
       try { chunk = JSON.parse(data); } catch { throw invalidResponse(); }
       if (!isRecord(chunk)) throw invalidResponse();
+      if (exact) {
+        if (chunk.model !== expectedModel || !Array.isArray(chunk.choices) ||
+            chunk.choices.length > 1 || ["tool_calls", "function_call", "error"].some(k => chunk[k] != null)) throw invalidResponse();
+        if (chunk.choices.length === 0) {
+          if (finish !== "stop" || exactReceipt || !isRecord(chunk.usage)) throw invalidResponse();
+          const p = count(chunk.usage.prompt_tokens), c = count(chunk.usage.completion_tokens), t = count(chunk.usage.total_tokens);
+          if (p === null || c === null || t === null || p + c !== t || c > exactMaxTokens) throw invalidResponse();
+          exactReceipt = {model: expectedModel!, promptTokens:p, completionTokens:c, totalTokens:t};
+        } else if (finish !== null || exactReceipt || chunk.usage != null) throw invalidResponse();
+      }
       if (isRecord(chunk.timings)) {
         const t = chunk.timings;
         if (typeof t.predicted_per_second === "number" && Number.isFinite(t.predicted_per_second)) tokensPerSecond = Math.round(t.predicted_per_second * 100) / 100;
@@ -85,7 +107,7 @@ export function streamCompletion(
       if (isRecord(chunk.usage) && count(chunk.usage.completion_tokens) !== null) completionTokens = count(chunk.usage.completion_tokens);
       if (!Array.isArray(chunk.choices) || !chunk.choices.length) return;
       const choice: unknown = chunk.choices[0];
-      if (!isRecord(choice)) throw invalidResponse();
+      if (!isRecord(choice) || (exact && (choice.index !== 0 || !isRecord(choice.delta) || ["tool_calls","function_call"].some(k=>choice[k]!=null)))) throw invalidResponse();
       if (choice.finish_reason) finish = choice.finish_reason;
       const delta = isRecord(choice.delta) ? choice.delta : {};
       if (["tool_calls", "function_call"].some((k) => delta[k] !== undefined && delta[k] !== null)) throw invalidResponse();
@@ -94,7 +116,7 @@ export function streamCompletion(
         if (typeof text === "string" && text) {
           if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - started);
           if (type === "answer") answer += text; else reasoningChars += text.length;
-          onEvent({ type, text });
+          if (!exact) onEvent({ type, text });
         }
       }
     };
@@ -123,8 +145,14 @@ export function streamCompletion(
           if (settled) return;
           if (signal.aborted) { fail(abortError()); return; }
           if (finish !== "stop" && finish !== "length") { fail(invalidResponse()); return; }
+          if (exact && (!exactDone || !exactReceipt || finish !== "stop" || buffer.trim() || !finalAnswer(answer).trim())) { fail(invalidResponse()); return; }
+          if (exact) {
+            // No partial result exposed when the exact terminal receipt is absent or contradictory.
+            try { onEvent({type:"answer", text:finalAnswer(answer)}); } catch { fail(invalidResponse()); return; }
+            promptTokens = exactReceipt!.promptTokens; completionTokens = exactReceipt!.completionTokens;
+          }
           settled = true;
-          resolve({ answer: finalAnswer(answer), reasoningChars, promptTokens, cachedTokens, truncated: finish === "length", elapsedMs: Math.round(performance.now() - started), completionTokens, tokensPerSecond, firstTokenMs });
+          resolve({ ...(exact ? {exactReceipt:exactReceipt!} : {}), answer: finalAnswer(answer), reasoningChars, promptTokens, cachedTokens, truncated: finish === "length", elapsedMs: Math.round(performance.now() - started), completionTokens, tokensPerSecond, firstTokenMs });
         });
         response.on("error", () => fail(signal.aborted ? abortError() : invalidResponse()));
         response.on("aborted", () => fail(signal.aborted ? abortError() : invalidResponse()));

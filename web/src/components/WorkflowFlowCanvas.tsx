@@ -53,7 +53,7 @@ function ZoomDock({ map, onMap, onArrange, disabled }: { map:boolean;onMap:()=>v
   </div>;
 }
 
-function caption(kind: WorkflowNodeKind, labels: Record<WorkflowNodeKind, string>, op: Record<string, unknown> | null, t: typeof T): string {
+export function caption(kind: WorkflowNodeKind, labels: Record<WorkflowNodeKind, string>, op: Record<string, unknown> | null, t: typeof T): string {
   if (kind === "action" && op?.kind === "http") return t("workflow.block.http");
   if (kind === "action" && op?.kind === "file_import") return t("workflow.files.title");
   if (kind === "action" && op?.kind === "subworkflow") return t("workflow.block.sub");
@@ -63,13 +63,13 @@ function caption(kind: WorkflowNodeKind, labels: Record<WorkflowNodeKind, string
   if (kind === "action" && typeof op?.kind === "string") return t("workflow.block.data");
   return labels[kind];
 }
-function nodeTone(kind:WorkflowNodeKind, op:Record<string,unknown>|null):string {
+export function nodeTone(kind:WorkflowNodeKind, op:Record<string,unknown>|null):string {
   if(kind==="trigger"||kind==="approval"||op?.kind==="file_import"||op?.kind==="artifact_record")return "orange";
   if(kind==="agent")return "green";
   if(kind==="condition"||op?.kind==="subworkflow")return "purple";
   return "blue";
 }
-function nodeIcon(kind: WorkflowNodeKind, op: Record<string,unknown>|null):IconName {
+export function nodeIcon(kind: WorkflowNodeKind, op: Record<string,unknown>|null):IconName {
   if(kind==="trigger")return "bolt";
   if(kind==="agent")return "brain";
   if(kind==="condition")return "hook";

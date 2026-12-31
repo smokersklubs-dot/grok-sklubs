@@ -7,9 +7,13 @@ import { directWorkflowLimit, workflowStageText, type WorkflowStage } from "../l
 import { invalidStableWorkflowMappings, workflowHasStableMappings } from "../../../server/src/workflow-reference.ts";
 import { Icon } from "./Icon";
 import { WorkflowFlowCanvas, type RunMark } from "./WorkflowFlowCanvas";
+import { WorkflowCompanionPanel } from "./WorkflowCompanionPanel";
+import { workflowCompanionText } from "../lib/workflowCompanionText";
+import { sameCompanionBase } from "../../../server/src/workflow-companion-proposal.ts";
 import { WorkflowHttpEditor, NEW_HTTP_OPERATION, type WorkflowKey } from "./WorkflowHttpEditor";
 import { WorkflowKeys } from "./WorkflowKeys";
-import { WorkflowRunPanel, type WorkflowRun } from "./WorkflowRunPanel";
+import { WorkflowNodeInspector } from "./WorkflowNodeInspector";
+import { WorkflowRunPanel, type WorkflowRun, type WorkflowTestTarget } from "./WorkflowRunPanel";
 import { WorkflowWriteApprovals } from "./WorkflowWriteApprovals";
 import { WorkflowTemplates } from "./WorkflowTemplates";
 import { FlowPreview, RecentRuns } from "./WorkflowOverview";
@@ -71,6 +75,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [toolsOpen,setToolsOpen]=useState(false);
   const [listOpen,setListOpen]=useState(false);
   const [inspectorOpen,setInspectorOpen]=useState(false);
+  const [companionOpen,setCompanionOpen]=useState(false);
+  const [companionPreview,setCompanionPreview]=useState<WorkflowDraft|null>(null);
   const [studioStage, setStudioStage] = useState<WorkflowStage>("editor");
   const [connectorTarget,setConnectorTarget] = useState("");
   const locale=useLocale();
@@ -107,6 +113,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [future, setFuture] = useState<WorkflowDraft[]>([]);
   const [keys, setKeys] = useState<WorkflowKey[] | null>(null);
   const [lastRun, setLastRun] = useState<WorkflowRun | null>(null);
+  const [testTarget, setTestTarget] = useState<WorkflowTestTarget | null>(null);
   const [runTick, setRunTick] = useState(0);
   const editedRef = useRef<WorkflowDraft | null>(null);
   editedRef.current = edited;
@@ -173,11 +180,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     const selection = workflowSelection(accountId, item);
     if (!selection || !isLive()) return;
     useStore.getState().setWorkflowSelection(selection);
-    setSourceId(""); setTargetId(""); setStudioStage("editor"); setConnectorTarget(""); setListOpen(false); setInspectorOpen(false);
+    setSourceId(""); setTargetId(""); setStudioStage("editor"); setConnectorTarget(""); setListOpen(false); setInspectorOpen(false);setCompanionOpen(false);setCompanionPreview(null);
     setCurrent(item);
     setEdited(structuredClone(item.draft));
     setDirty(false); setPreview(null); setVersions([]); setError(""); setNotice("");
-    setPast([]); setFuture([]); setLastRun(null);
+    setPast([]); setFuture([]); setLastRun(null); setTestTarget(null);
   };
   /** Every edit of the draft goes through here, so Ctrl+Z / Ctrl+Maj+Z can step back and forth. */
   function commit(next: WorkflowDraft) {
@@ -270,10 +277,10 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
         : { id, kind, label: LABELS[kind], position }],
       edges: [...edited.edges, { id: "edge_" + uuid(), source: previous.id, target: id }],
     });
-    setSourceId(id); setInspectorOpen(true);
+    setSourceId(id); setCompanionOpen(false);setCompanionPreview(null);setInspectorOpen(true);
   }
   function addPaletteNode(kind: PaletteKind) {
-    if (kind === "trigger") { const trigger = edited?.nodes.find(n=>n.kind==="trigger"); if(trigger){setSourceId(trigger.id);setInspectorOpen(true);} return; }
+    if (kind === "trigger") { const trigger = edited?.nodes.find(n=>n.kind==="trigger"); if(trigger){setSourceId(trigger.id);setCompanionOpen(false);setCompanionPreview(null);setInspectorOpen(true);} return; }
     if (kind === "http") return addNode("action",true);
     if (kind === "data") return addNode("action");
     if (kind === "prompt") return addNode("action",false,{kind:"format",mode:"text",template:""},workspace.prompt);
@@ -385,7 +392,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const invalidMapping=edited?invalidStableWorkflowMappings(edited).length>0:false;
   const hasStableMappings=!!edited&&workflowHasStableMappings(edited.nodes);
   const limitReason=[limit? `${stages.limit} (${limit.nodes}/50 · ${limit.http}/20)` : "",invalidMapping?stages.invalidMapping:""].filter(Boolean).join(" ")||undefined;
-  const stageNav = <nav className="wf-stage-nav" aria-label={stages.navigation}>{(["editor","test","activation"] as const).map(stage=><button key={stage} type="button" className={"btn"+(studioStage===stage?" btn-primary":"")} aria-pressed={studioStage===stage} aria-label={stages[stage]} aria-controls={"wf-stage-"+stage} onClick={()=>setStudioStage(stage)}>{stage==="test"?workspace.executions:stages[stage]}</button>)}</nav>;
+  const stageNav = <nav className="wf-stage-nav" aria-label={stages.navigation}>{(["editor","test","activation"] as const).map(stage=><button key={stage} type="button" className={"btn"+(studioStage===stage?" btn-primary":"")} aria-pressed={studioStage===stage} aria-label={stages[stage]} aria-controls={"wf-stage-"+stage} onClick={()=>{setStudioStage(stage);if(stage!=="editor"){setCompanionOpen(false);setCompanionPreview(null);}}}>{stage==="test"?workspace.executions:stages[stage]}</button>)}</nav>;
   const workflowItem = (item: Stored) => <button key={item.draft.id} type="button" className={"wf-list-item"+(item.draft.id===current?.draft.id?" is-active":"")} onClick={()=>select(item)} disabled={busy||dirty} aria-pressed={item.draft.id===current?.draft.id}><Icon name="hook" size={18}/><span><strong>{item.draft.nodes[0]?.label||"Workflow"}</strong><small>{t("workflow.studio.itemMeta",{v:item.revision,n:item.draft.nodes.length})}</small></span></button>;
   return <section className="main dest-page wf-studio wf-workspace" data-current={!!current} aria-labelledby="wf-title">
     <div className="wf-xfield" aria-hidden="true" />
@@ -423,9 +430,9 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             <div className="wf-compact-state"><h2>{t("workflow.studio.editorTitle")}</h2><p>{t("workflow.studio.versionState", { n: current.revision, state: t(dirty ? "workflow.studio.unsaved" : "workflow.studio.savedState") })}</p>
               <p className="wf-mode" data-mode={exec?.mode}><span className="wf-rf-badge" data-state={chantierMode ? "chantier" : "direct"}>{t(chantierMode ? "workflow.mode.chantier" : "workflow.mode.direct")}</span></p></div>
             <div className="wf-actions">
-              {studioStage === "editor" && <><button className="btn" type="button" onClick={undo} disabled={busy || !past.length} title="Ctrl+Z" aria-keyshortcuts="Control+Z">{t("workflow.studio.undo")}</button>
+              {studioStage === "editor" && <><button className="btn" type="button" aria-pressed={companionOpen} onClick={()=>{setCompanionOpen(v=>!v);setCompanionPreview(null);setInspectorOpen(false);}}><Icon name="chat" size={16}/> {workflowCompanionText(locale)[0]}</button><button className="btn" type="button" onClick={undo} disabled={busy || !past.length} title="Ctrl+Z" aria-keyshortcuts="Control+Z">{t("workflow.studio.undo")}</button>
               <button className="btn" type="button" onClick={redo} disabled={busy || !future.length} title={t("workflow.studio.redoShortcut")} aria-keyshortcuts="Control+Shift+Z">{t("workflow.studio.redo")}</button>
-              <button className="btn" type="button" onClick={() => {setInspectorOpen(true);void history();}} disabled={busy}>{t("workflow.studio.versions")}</button></>}
+              <button className="btn" type="button" onClick={() => {setCompanionOpen(false);setCompanionPreview(null);setInspectorOpen(true);void history();}} disabled={busy}>{t("workflow.studio.versions")}</button></>}
               <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={!dirty || busy}>{t("workflow.studio.save")}</button>
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>{t("workflow.studio.revertAll")}</button>}
             </div>
@@ -435,17 +442,20 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           {chantierMode && <div className="wf-ndv-warn wf-mode-note" role="note">
             <p>{t("workflow.mode.explain")}</p>
             <p>{t("workflow.mode.blocks", { list: chantierOnly.join(", ") })}</p>
-            <button type="button" className="btn btn-small" onClick={()=>setStudioStage("activation")}>{stages.activation}</button>
+            <button type="button" className="btn btn-small" onClick={()=>{setCompanionOpen(false);setCompanionPreview(null);setStudioStage("activation");}}>{stages.activation}</button>
             {dirty && <small>{t("workflow.mode.saveFirst")}</small>}
           </div>}
-          <div className="wf-visual-workbench" data-inspector={inspectorOpen}>
-          <WorkflowFlowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots}
-            runtime={!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null}
-            marks={!dirty&&lastRun&&lastRun.revision===current.revision?Object.fromEntries(lastRun.steps.map(s=>[s.nodeId,(s.uncertain?"uncertain":s.status) as RunMark])):null}
-            onArrange={()=>{if(!busy&&edited)try{const next=arrangeWorkflowDraft(edited);if(JSON.stringify(next)!==JSON.stringify(edited))commit(next);}catch(e){setError(errText(e));}}} onAdd={addPaletteNode} inspectorOpen={inspectorOpen} onInspector={()=>setInspectorOpen(v=>!v)}
-            onSelect={id=>{setSourceId(id);setInspectorOpen(true);}} onMove={moveNode} onConnect={connect} onRemoveEdges={removeEdges} onRemoveNodes={removeNodes}/>
+          {companionPreview&&companionOpen&&<p className="wf-companion-preview-note" role="status">{workflowCompanionText(locale)[18]} · {workflowCompanionText(locale)[6]}</p>}
+          <div className="wf-visual-workbench" data-inspector={inspectorOpen} data-companion={companionOpen}>
+          <WorkflowFlowCanvas key={edited.id+(companionPreview?":preview":"")} draft={companionOpen&&companionPreview?companionPreview:edited} selected={source?.id ?? ""} disabled={busy||!!companionPreview} labels={LABELS} agents={eligibleBots}
+            runtime={!companionPreview&&!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null}
+            marks={!companionPreview&&!dirty&&lastRun&&lastRun.revision===current.revision?Object.fromEntries(lastRun.steps.map(s=>[s.nodeId,(s.uncertain?"uncertain":s.status) as RunMark])):null}
+            onArrange={()=>{if(!companionPreview&&!busy&&edited)try{const next=arrangeWorkflowDraft(edited);if(JSON.stringify(next)!==JSON.stringify(edited))commit(next);}catch(e){setError(errText(e));}}} onAdd={companionPreview?()=>{}:addPaletteNode} inspectorOpen={inspectorOpen} onInspector={()=>{if(companionPreview)return;setCompanionOpen(false);setInspectorOpen(v=>!v);}}
+            onSelect={id=>{if(companionPreview)return;setSourceId(id);setInspectorOpen(true);setCompanionOpen(false);}} onMove={companionPreview?()=>{}:moveNode} onConnect={companionPreview?()=>{}:connect} onRemoveEdges={companionPreview?()=>{}:removeEdges} onRemoveNodes={companionPreview?()=>{}:removeNodes}/>
+          {companionOpen&&studioStage==="editor"&&<WorkflowCompanionPanel key={accountId+":"+current.draft.id} accountId={accountId} bots={eligibleBots} draft={edited} revision={current.revision} dirty={dirty} busy={busy} onClose={()=>setCompanionOpen(false)} onPreview={setCompanionPreview} onApply={(base,candidate)=>{if(!isLive()||busy||dirty||!editedRef.current||!sameCompanionBase(base,editedRef.current))return false;commit(candidate);return true;}}/>}
           <aside className="wf-workbench-inspector" hidden={!inspectorOpen}>
           <section className="wf-inspector-title"><h3>{workspace.inspector}</h3><button type="button" className="btn btn-small" aria-label={workspace.closeInspector} onClick={()=>setInspectorOpen(false)}><Icon name="close" size={18}/></button></section>
+          {source&&<WorkflowNodeInspector draft={edited} saved={current.draft} revision={current.revision} node={source} labels={LABELS} run={lastRun} dirty={dirty} disabled={busy} directTest={!chantierMode&&!limitReason} onPrepareTest={()=>{if(!busy&&!dirty&&!chantierMode&&!limitReason){setTestTarget(prev=>({nodeId:source.id,revision:current.revision,request:(prev?.request??0)+1}));setStudioStage("test");}}}>
           <section className="wf-node-inspector" data-testid="wf-node-inspector" aria-label={t("workflow.studio.stepsAria")}>
             <div className="wf-panel-head">
               <h3>{t("workflow.studio.stepsAria")}</h3>
@@ -489,6 +499,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           {connectorNode&&<div id="wf-connector-action" hidden={source?.id!==connectorNode.id} style={source?.id!==connectorNode.id?{display:"none"}:undefined}>
             <WorkflowConnectorInspector key={accountId+":"+current.draft.id+":"+connectorNode.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy} actions={[{id:connectorNode.id,label:connectorNode.label}]} preferredTarget={connectorNode.id} onBind={(id,config)=>changeConfig(id,{...settingsOf(connectorNode.config),...config})}/>
           </div>}
+          </WorkflowNodeInspector>}
           <details className="wf-connections" aria-label={t("workflow.studio.connAria")}><summary>{t("workflow.studio.connTitle")}</summary>
             <p>{t("workflow.studio.connText")}</p>
             <div className="wf-connection-controls">
@@ -509,7 +520,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           </div>
           <div className="wf-stage-panel" id="wf-stage-test" hidden={studioStage!=="test"}>
           <button className="btn" type="button" onClick={() => void simulate()} disabled={dirty || busy}><Icon name="eye" size={16}/> {t("workflow.studio.simulate")}</button>
-          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} blocks={current.draft.nodes.map(n=>({id:n.id,label:n.label}))} chantierOnly={chantierMode ? chantierOnly : null} limitReason={limitReason} onPrepareChantier={hasStableMappings?undefined:()=>void prepareChantier()} onRun={setLastRun}/>
+          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} blocks={current.draft.nodes.map(n=>({id:n.id,label:n.label}))} chantierOnly={chantierMode ? chantierOnly : null} limitReason={limitReason} onPrepareChantier={hasStableMappings?undefined:()=>void prepareChantier()} targetRequest={testTarget} onRun={setLastRun}/>
           {preview && <section className="wf-preview" aria-live="polite">
             <h3>{t("workflow.studio.previewTitle", { n: preview.steps.length })}</h3>
             <p>{t("workflow.studio.previewNone")}</p>

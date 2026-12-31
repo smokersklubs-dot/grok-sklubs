@@ -22,6 +22,8 @@ import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft
 import { planWorkflowDraft } from "./workflow-preview.js";
 import { eligibleDraftAgents, validateWorkflowDraft, type WorkflowDraft } from "./workflow-draft.js";
 import { refusalText } from "./apierrors.js";
+import { registerWorkflowCompanionRoutes } from "./workflow-companion-routes.js";
+import { nativeWorkflowCompanionPlan } from "./workflow-companion-native.js";
 
 type E = { Variables: { user: UserRecord } };
 const store = createWorkflowDraftStore(db);
@@ -74,6 +76,7 @@ async function boundedRequest(c:Context<E>):Promise<Record<string,unknown>>{
  return value as Record<string,unknown>;
 }
 export function registerWorkflowDraftRoutes(api: Hono<E>) {
+  registerWorkflowCompanionRoutes(api,{get:store.get,bot:(owner,id)=>eligibleAgent(owner,id)?bots.owned(owner,id):null},nativeWorkflowCompanionPlan);
   api.post("/workflow-data/evaluate",async c=>{
     c.header("Cache-Control","private, no-store");
     try{const body=await boundedRequest(c);return c.json({result:evaluateWorkflowData(body.input,body.operation),externalExecution:false});}

@@ -1,0 +1,11 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { applyCompanionProposal as apply, parseCompanionProposal as parse, companionGraph, sameCompanionBase } from "../src/workflow-companion-proposal.ts";
+import type { WorkflowDraft } from "../src/workflow-draft.ts";
+const base:WorkflowDraft={id:"workflow",ownerId:"owner",version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"Start"},{id:"report",kind:"report",label:"Report",config:{pinned:{secret:"private"},note:"unchanged"},agentId:"owned"}],edges:[{id:"e1",source:"start",target:"report"}]};
+const raw=(ops:unknown[])=>JSON.stringify({message:"Review",operations:ops});
+test("progressive structure plan is atomic, preserves identity, existing config and owner",()=>{const p=parse(raw([{op:"add",id:"approval",kind:"approval",label:"Check"},{op:"unlink",id:"e1"},{op:"link",id:"e2",source:"start",target:"approval"},{op:"link",id:"e3",source:"approval",target:"report"}]));const n=apply(base,p);assert.equal(n.ownerId,base.ownerId);assert.deepEqual(n.nodes.find(x=>x.id==="report"),base.nodes[1]);assert.equal(base.nodes.length,2);assert.equal(n.nodes.length,3);assert.equal(n.edges.length,2);assert.equal(n.nodes[2].config,undefined);assert(!sameCompanionBase(n,base));});
+test("private configs and agent assignment not transferred",()=>{const s=JSON.stringify(companionGraph(base));for(const x of ["private","pinned","owner","owned","config","agentId"])assert(!s.includes(x));});
+test("schema rejects arbitrary action, activation, injection and unsafe object",()=>{for(const x of [{op:"execute",id:"start"},{op:"add",id:"x",kind:"action",label:"x",config:{url:"https://x"}},{op:"rename",id:"start",label:"x",ownerId:"else"},{op:"add",id:"x",kind:"trigger",label:"x"}])assert.throws(()=>parse(raw([x])));assert.throws(()=>parse("not json"));});
+test("cycle, duplicate pair, orphan and trigger delete refused",()=>{for(const ops of [[{op:"link",id:"e2",source:"report",target:"start"}],[{op:"link",id:"e2",source:"start",target:"report"}],[{op:"unlink",id:"e1"}],[{op:"remove",id:"start"}]])assert.throws(()=>apply(base,parse(raw(ops))));});
+test("no operations means clarification, graph unchanged",()=>assert.deepEqual(apply(base,parse(raw([]))),base));

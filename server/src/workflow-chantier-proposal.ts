@@ -23,6 +23,11 @@ export function workflowChantierProposal(draft:WorkflowDraft, ownerId:string, el
   const validation=validateWorkflowDraft(draft);
   if(!validation.ok)throw Error("Workflow graph is invalid.");
   const nodes=draft.nodes.filter(n=>n.kind!=="trigger");
+  // A typed AI operation must not be downgraded into an unpinned generic agent instruction.
+  // Keep the new palette capabilities blocked until the native approved dispatchers are qualified.
+  const unqualifiedAi = new Set(["llm", "image", "video", "image_generate", "video_generate"]);
+  if (nodes.some(n => n.kind === "action" && unqualifiedAi.has(String((n.config?.operation as {kind?:unknown}|undefined)?.kind))))
+    throw Error("Bloc IA dédié non raccordé : modèle exact, autorisation et reçu natifs requis.");
   if(nodes.length<1||nodes.length>20||draft.edges.length>100)throw Error("Workflow proposal requires 1–20 tasks and at most 100 connections.");
   const planner=nodes.find(n=>n.agentId)?.agentId;
   if(!planner)throw Error("Workflow proposal needs at least one block assigned to an agent.");
