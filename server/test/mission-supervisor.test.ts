@@ -101,3 +101,26 @@ test("ambiguous or marker-only later reports invalidate earlier evidence until r
  db.exec("INSERT INTO ma03_entries VALUES(3,'m','x','result','[Task ID: a] rechecked',103)");
  s.review("m","a",3,true);assert.equal(s.dependenciesCurrent("m","b"),true);
 });
+
+test("critical path takes the shared worker before a leaf, then remains exclusive",t=>{
+ const {db,s}=setup();t.after(()=>db.close());
+ const plan=[
+  {id:"leaf",bot:"x",message:"short",dependsOn:[]},
+  {id:"start",bot:"x",message:"long",dependsOn:[]},
+  {id:"mid",bot:"y",message:"check",dependsOn:["start"]},
+  {id:"end",bot:"z",message:"finish",dependsOn:["mid"]},
+ ];
+ s.create("m",plan,["lead","x","y","z"],"lead");
+ assert.deepEqual(s.ready("m").map(x=>x.id),["start"]);
+ assert.equal(s.claim("m","leaf"),false);
+ assert.equal(s.claim("m","start"),true);
+ assert.deepEqual(s.ready("m"),[]);
+ assert.equal(s.claim("m","mid"),false);
+});
+
+test("critical branch is not lost behind the eight-worker window",t=>{
+ const {db,s}=setup();t.after(()=>db.close());
+ const roots=Array.from({length:10},(_,i)=>({id:"r"+i,bot:"bot"+i,message:"run",dependsOn:[] as string[]}));
+ s.create("m",[...roots,{id:"last",bot:"bot0",message:"finish",dependsOn:["r9"]}],roots.map(r=>r.bot),"lead");
+ assert.deepEqual(s.ready("m").map(r=>r.id),["r9","r0","r1","r2","r3","r4","r5","r6"]);
+});

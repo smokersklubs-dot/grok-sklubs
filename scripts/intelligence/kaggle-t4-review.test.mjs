@@ -37,3 +37,59 @@ for(const [label,change] of Object.entries({
   const x=fixture();change(x.models[models[2]]);const r=review(x);
   assert.ok(r.issues.length);assert.deepEqual(r.recommendations,{});assert.equal(r.fullPass,false);
 });
+
+import {recommend} from './mission-selector.mjs';
+import {reviewBounded} from './kaggle-t4-review.mjs';
+const request={task:'code',deadlineMs:500,availableMiB:[9000,9000]};
+function measured(){
+  const r=fixture();
+  for(const m of Object.values(r.models))m.peak_mib=[4000,4000];
+  return r;
+}
+test('memory constraints apply independently to the two GPUs',()=>{
+  const x=measured();
+  x.models[models[0]].peak_mib=[4000,8490];
+  const d=recommend(x,request);
+  assert.equal(d.model,models[1]);
+  assert.equal(d.excluded[models[0]],'memory');
+  assert.equal(d.dispatch,false);
+  assert.equal(recommend(x,{...request,availableMiB:[4500,16000]}).model,null);
+  assert.throws(()=>recommend(x,{...request,availableMiB:[NaN,9999]}));
+});
+test('overlapping observations are inconclusive even when the median wins',()=>{
+  const x=measured();x.models[models[0]].rows[4].ms=201;
+  assert.equal(recommend(x,request).reason,'overlapping_ranges');
+  x.models[models[0]].rows[4].ms=501;
+  assert.equal(recommend(x,request).excluded[models[0]],'deadline');
+});
+test('a failed task excludes the affected model, without claiming full success',()=>{
+  const x=measured(),m=x.models[models[0]];
+  Object.assign(m.rows[10],{status:422,passed:false});m.passed--;
+  assert.equal(recommend(x,request).model,models[1]);
+  assert.equal(recommend(x,request).fullPass,false);
+  assert.equal(recommend(x,{...request,task:'json'}).model,models[0]);
+  delete x.models[models[2]];
+  assert.equal(recommend(x,request).reason,'invalid_evidence');
+});
+test('no candidate without a credible peak or when all miss the deadline',()=>{
+  assert.equal(recommend(fixture(),request).model,null);
+  assert.equal(recommend(measured(),{...request,deadlineMs:100}).model,null);
+});
+test('bounded protocol is distinct and validates the decoding trace',()=>{
+  const x=measured();
+  Object.assign(x,{protocol:'bounded-thinking-v7',source:'489-5daf3e99-lab-transformers-v7',
+    complete:true,full_pass:true,parent_version:391058909,
+    bridge_sha:'00f6a46eb23e8afcb1948c1c6970e29d9e8eb6f2d78910bbc276343ce325c5e2'});
+  for(const name of models)for(const r of x.models[name].rows){
+    const deep=name===models[2];
+    Object.assign(r,{synthetic_final:'ok',raw_final_sha:r.answer_sha,unwrapped:false,forced_close:false,
+      thinking_enabled:r.case==='reasoning'||(deep&&r.case.startsWith('arithmetic')),
+      syntax_prefix:deep&&['code','json','json-v1'].includes(r.case)});
+  }
+  assert.equal(review(x).fullPass,false);
+  assert.equal(reviewBounded(x).fullPass,true);
+  assert.equal(recommend(x,request).model,models[0]);
+  x.models[models[1]].rows[1].synthetic_final='other';
+  assert.equal(recommend(x,request).reason,'invalid_evidence');
+  assert.equal(reviewBounded(measured()).fullPass,false);
+});

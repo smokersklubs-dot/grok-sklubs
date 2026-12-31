@@ -52,7 +52,26 @@ export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
  const dependenciesReady=(r:Row,accepted:Set<string>)=>(JSON.parse(r.dependencies) as string[]).every(d=>accepted.has(d));
  const ready=(board:string)=>{
   const all=rows(board),accepted=currentAccepted(board,all),busy=new Set(all.filter(r=>["dispatching","queued","uncertain"].includes(r.state)||(r.state==="accepted"&&!accepted.has(r.task))).map(r=>r.bot));
-  const result:Row[]=[];for(const r of all){if(r.state==="planned"&&!busy.has(r.bot)&&dependenciesReady(r,accepted)){result.push(r);busy.add(r.bot);}}
+  // Prioritise the longest path still waiting for a worker. Stable ties keep
+  // board order. No changes to permissions, dependencies or queue ownership.
+  const children=new Map<string,string[]>(),depth=new Map<string,number>();
+  for(const r of all){
+   if(r.state!=="planned")continue;
+   for(const id of JSON.parse(r.dependencies) as string[]){
+    const next=children.get(id)??[];
+    next.push(r.task);
+    children.set(id,next);
+   }
+  }
+  const span=(id:string):number=>{
+   if(depth.has(id))return depth.get(id)!;
+   depth.set(id,0);
+   const length=1+Math.max(0,...(children.get(id)??[]).map(span));
+   depth.set(id,length);
+   return length;
+  };
+  const ordered=all.slice().sort((a,b)=>span(b.task)-span(a.task));
+  const result:Row[]=[];for(const r of ordered){if(r.state==="planned"&&!busy.has(r.bot)&&dependenciesReady(r,accepted)){result.push(r);busy.add(r.bot);}}
   return result.slice(0,8);
  };
  const reviewCandidate=(board:string,task:string,evidence:number,accept:boolean)=>{

@@ -10,15 +10,30 @@ const positive=x=>Number.isFinite(x)&&x>0;
 const pair=(xs,min)=>Array.isArray(xs)&&xs.length===2&&xs.every(x=>positive(x)&&x>min);
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function review(report){
+  return reviewEvidence(report,false);
+}
+
+// Separate entry point. Never reinterpret V5 rows or allow mixed protocols.
+export function reviewBounded(report){
+  return reviewEvidence(report,true);
+}
+
+function reviewEvidence(report,bounded){
+  const source=bounded?'489-5daf3e99-lab-transformers-v7':'489-5daf3e99-lab-transformers-v5';
+  const protocol=bounded?'bounded-thinking-v7':'direct-final-v5';
   const issues=[], recommendations={}, counts={};
   const result={dispatch:false,fullPass:false,issues,counts,recommendations,
     scope:'lab-review-only',sourceSha256:createHash('sha256').update(JSON.stringify(report)??'').digest('hex')};
-  if(report?.dispatch!==false||report.source!=='489-5daf3e99-lab-transformers-v5'||
-     report.protocol!=='direct-final-v5'||!Number.isSafeInteger(report.pid)||report.pid<1||
+  if(report?.dispatch!==false||report.source!==source||
+     report.protocol!==protocol||!Number.isSafeInteger(report.pid)||report.pid<1||
      !Array.isArray(report.gpus)||report.gpus.length!==2||!report.gpus.every(g=>g==='Tesla T4')||
      !report.models||Object.keys(report.models).length!==3||
      !models.every(m=>Object.hasOwn(report.models,m))){
     issues.push('unexpected report identity');return result;
+  }
+  if(bounded&&(report.complete!==true||report.parent_version!==391058909||
+      report.bridge_sha!=='00f6a46eb23e8afcb1948c1c6970e29d9e8eb6f2d78910bbc276343ce325c5e2')){
+    issues.push('incomplete or unknown bridge');return result;
   }
   const prompts=new Map(), indexes=new Set();
   for(const name of models){
@@ -37,6 +52,17 @@ export function review(report){
          !pair(r.mib,256)||typeof r.passed!=='boolean'||![200,422,503].includes(r.status)){
         issues.push(name+' invalid evidence '+i);continue;
       }
+      if(bounded){
+        const deep=name.startsWith('deepseek');
+        const numeric=task==='reasoning'||(deep&&task.startsWith('arithmetic'));
+        const prefix=deep&&['json','json-v1','code'].includes(task);
+        if(!digest(r.raw_final_sha)||r.thinking_enabled!==numeric||r.syntax_prefix!==prefix||
+           typeof r.forced_close!=='boolean'||(r.forced_close&&!numeric)||
+           typeof r.unwrapped!=='boolean'||r.unwrapped!==(r.answer_sha!==r.raw_final_sha)||
+           (r.synthetic_final!==undefined&&(typeof r.synthetic_final!=='string'||
+            createHash('sha256').update(r.synthetic_final).digest('hex')!==r.answer_sha)))
+          issues.push(name+' invalid decoding evidence '+i);
+      }
       if(prompts.has(task)&&prompts.get(task)!==r.prompt_sha)issues.push('prompt mismatch '+task);
       prompts.set(task,r.prompt_sha);
       if(i>=8&&run.rows[i-6]?.effective_prompt_sha!==r.effective_prompt_sha)
@@ -48,6 +74,8 @@ export function review(report){
     counts[name]=passed;
     if(passed!==run.passed)issues.push(name+' inconsistent total');
   }
+  if(bounded&&report.full_pass!==models.every(name=>counts[name]===14))
+    issues.push('inconsistent full_pass');
   if(issues.length)return result;
   for(const [i,task] of tasks.entries()){
     const candidates=[];
