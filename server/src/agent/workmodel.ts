@@ -5,7 +5,7 @@ import { engineOf, isEngineRef } from "./engine.js";
 import type { Trigger } from "./turn-request.js";
 import { conversationEffort, conversationModel } from "../convs.js";
 import { projectPreset } from "../projectpresets.js";
-import { modeModelFor } from "./modelmodes.js"; import { messageEffort } from "./messageeffort.js";
+import { modeModelFor, modeOf } from "./modelmodes.js"; import { messageEffort } from "./messageeffort.js";
 import { automaticEffort } from "./requestdifficulty.js";
 import { chooseQualifiedModel, AUTO_BENCH_SUITE, AUTO_MODEL } from "./qualified-auto.js";
 import { qwenAllowedFor, qwenOrchestrator, qwenStatus, QWEN_PRIVATE_MODELS, QWEN_PRIVATE_ID } from "../qwen-private.js";
@@ -79,23 +79,33 @@ export function conversationChoice(bot: BotRecord, trigger: Trigger): string {
   return modelAvailable(ref, bot.userId) ? ref : bot.model;
 }
 
-/** Explicit conversation Auto only: a normal owner chat may use a measured private model. No paid provider is
- * introduced, no prompt is sent by the preflight, and manual choices/routines/continuations retain their model. */
+/** An explicit Auto choice is a strict, qualified private route, not a preference for a paid fallback. */
+export class AutoModelUnavailable extends Error {
+  constructor() { super("Auto: no permitted, qualified private model is available. No external model was called."); this.name = "AutoModelUnavailable"; }
+}
+
+function autoRequested(bot: BotRecord, trigger: Trigger): boolean {
+  if (trigger.kind !== "user") return false;
+  const ref = conversationModel(bot.id, bot.generation) || projectPreset(bot.userId, bot.sectionId).model;
+  return ref ? ref === AUTO_MODEL : modeOf(bot.id) === "auto";
+}
+
+/** Direct user turns only. Unsupported Auto inputs stop explicitly; never use the bot's default as a fallback. */
 export async function withQualifiedWorkModel(raw: BotRecord | null | undefined, trigger: Trigger): Promise<BotRecord | null | undefined> {
-  const bot = withWorkModel(raw, trigger);
-  if (!bot || bot.kind !== "agent" || !raw || isEngineRef(raw.model) || trigger.kind !== "user" ||
-      trigger.member || trigger.api || trigger.channel || trigger.goal || trigger.skill || trigger.continuation ||
-      trigger.attachments?.length || conversationModel(raw.id, raw.generation) !== AUTO_MODEL || !qwenAllowedFor(raw.userId)) return bot;
-  const config = qwenOrchestrator();
-  if (!config || config === "invalid") return bot;
+  if (!raw || raw.kind !== "agent" || !autoRequested(raw, trigger)) return withWorkModel(raw, trigger);
+  if (trigger.kind !== "user" || isEngineRef(raw.model) || trigger.member || trigger.api || trigger.channel || trigger.goal || trigger.skill ||
+      trigger.continuation || trigger.attachments?.length || !qwenAllowedFor(raw.userId)) throw new AutoModelUnavailable();
   try {
+    const config = qwenOrchestrator();
+    if (!config || config === "invalid") throw new AutoModelUnavailable();
     const status = await qwenStatus();
-    if (status.state !== "ready" && status.state !== "busy") return bot;
+    if (status.state !== "ready" && status.state !== "busy") throw new AutoModelUnavailable();
     const available = QWEN_PRIVATE_MODELS.map(m=>m.id).filter(id=>status.models.includes(id) && modelAvailable(`${QWEN_PRIVATE_ID}:${id}`,raw.userId));
-    if (!available.length) return bot;
+    if (!available.length) throw new AutoModelUnavailable();
     const data = await orchestratorRequest(config, "GET", `/v1/bench/results?suite=${AUTO_BENCH_SUITE}`, 2000);
     const chosen = chooseQualifiedModel(available, data.results, trigger.text);
-    if (!chosen || conversationModel(raw.id,raw.generation) !== AUTO_MODEL) return bot;
-    return { ...bot, model: `${QWEN_PRIVATE_ID}:${chosen}` };
-  } catch { return bot; } // unavailable inventory or benchmark permission: preserve the bot's existing choice
+    if (!chosen || !available.includes(chosen) || !autoRequested(raw, trigger) || !qwenAllowedFor(raw.userId) ||
+        !modelAvailable(`${QWEN_PRIVATE_ID}:${chosen}`,raw.userId)) throw new AutoModelUnavailable();
+    return { ...raw, model: `${QWEN_PRIVATE_ID}:${chosen}`, effort: conversationEffortFor(raw, trigger) };
+  } catch { throw new AutoModelUnavailable(); }
 }
