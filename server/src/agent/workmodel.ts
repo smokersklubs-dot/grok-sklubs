@@ -104,7 +104,7 @@ export async function withQualifiedWorkModel(raw: BotRecord | null | undefined, 
     if (!available.length) throw new AutoModelUnavailable();
     const data = await orchestratorRequest(config, "GET", `/v1/bench/results?suite=${AUTO_BENCH_SUITE}`, 2000);
     const chosen = chooseQualifiedModel(available, data.results, trigger.text);
-    if (!chosen || !available.includes(chosen) || !autoRequested(raw, trigger) || !qwenAllowedFor(raw.userId) ||
+    if (!chosen || !available.some(id => id === chosen) || !autoRequested(raw, trigger) || !qwenAllowedFor(raw.userId) ||
         !modelAvailable(`${QWEN_PRIVATE_ID}:${chosen}`,raw.userId)) throw new AutoModelUnavailable();
     return { ...raw, model: `${QWEN_PRIVATE_ID}:${chosen}`, effort: conversationEffortFor(raw, trigger) };
   } catch { throw new AutoModelUnavailable(); }
