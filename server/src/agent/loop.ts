@@ -573,13 +573,17 @@ function threadOpening(bot: BotRecord, thread: number): string {
 
 async function runScopedTurn(botId: string, trigger: Trigger, thread: number): Promise<void> {
   const raw = bots.byId(botId);
+  if (raw?.parentId && bgTasks.byHelper(botId)?.state === "stopped") return;
   const bot = await withQualifiedWorkModel(raw, trigger).catch((err: unknown) => {
     if (!(err instanceof AutoModelUnavailable) || !raw) throw err;
+    if (raw.parentId && bgTasks.byHelper(botId)?.state === "stopped") return null;
     // Expected policy refusal, not a crash: do not hand this request to a retry or a teammate.
     rows.append(raw, { kind: "notice", tone: "warn", text: tr(users.localeOf(raw.userId), "Auto: no permitted, qualified private model is available. No external model was called.") }, thread);
     return null;
   });
   if (!bot || bot.kind !== "agent") return;
+  // Model selection can yield before an AbortController exists; honour any stop during that window.
+  if (bot.parentId && bgTasks.byHelper(botId)?.state === "stopped") return;
   const user = users.byId(bot.userId);
   if (!user) return; keepWhose(bot, trigger, thread);
   if (managedRunNeedsGuardedModel(bot, trigger, thread) || staleEndReview(bot, trigger, thread)) return;
@@ -1005,7 +1009,7 @@ async function modelLoop(turn: Turn) {
   let continuations = 0;
   let nudged = false;
   for (let step = 0; step < config.maxSteps; step++) {
-    if (turn.signal.aborted) throw new Error("aborted"); await safePoint(bot.id); if (step > 0 && !carry && overTimeBudget(turn)) return; // L18: a graceful stop parks the turn here, between two steps; L90 time budget (turnbudget.ts)
+    if (turn.signal.aborted) throw new Error("aborted"); await safePoint(bot.id); turn.signal.throwIfAborted(); if (step > 0 && !carry && overTimeBudget(turn)) return; // L18: a graceful stop parks the turn here, between two steps; L90 time budget (turnbudget.ts)
     // A usage cap (usagecaps.ts), at the same safe point: the turn stops before its next step; what it did is kept and a
     // continuation waits on the cap's card. A person's own turn goes on under an "unattended" cap.
     const capped = step > 0 && !carry && usageCaps.any(turn.user.id) ? blockingCap(bot, turnAttended(bot.id)) : null;
@@ -1049,6 +1053,8 @@ async function modelLoop(turn: Turn) {
     for (let attempt = 0; !result;) {
       if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
       try {
+        // Compaction can yield while Stop is pressed. Never enter a provider with an already aborted turn.
+        turn.signal.throwIfAborted();
         result = await call(); if (!freeRelay) answered(bot, turn.thread, loc, chain[at]); // back on the main model: one line (primaryrest.ts)
       } catch (err) {
         if (turn.signal.aborted) { stream.finish(); throw err; }

@@ -20,7 +20,7 @@ const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { routines } = await import("../src/routines.js");
 const { cronMinGapMinutes, belowFloor, nextFlooredRun, tooSoon, watchEvery, ROUTINE_FLOOR_MIN } = await import("../src/routinefloor.js");
-const { startBatch, freeSlots, BatchError, MAX_BATCH_ITEMS } = await import("../src/agent/batches.js");
+const { startBatch, stopBatch, freeSlots, BatchError, MAX_BATCH_ITEMS } = await import("../src/agent/batches.js");
 const { bgTasks } = await import("../src/agent/bgtasks.js");
 const { bots } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
@@ -186,6 +186,18 @@ test("L99: Stop cancels the tasks not started and stops the ones at work; no sum
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM batch_items WHERE batch_id = ? AND task_id IS NOT NULL", b.id)!.n, 3, "the 3 queued never started");
   assert.ok(!(await rowsOf(bot.id)).slice(before).some((r) => r.body.kind === "message" && r.body.role === "assistant" && /Your batch "Long"/.test(r.body.text)), "no summary");
   workerDelay = 150;
+});
+
+test("L99: stopping a new batch before lazy dispatch never calls any worker model", async () => {
+  const parent = bots.byId(bot.id)!;
+  const before = workerTexts.length;
+  const b = startBatch(parent, "Immediate stop", [{ title: "a", goal: "x" }, { title: "b", goal: "y" }], { depth: 0 });
+  await stopBatch(b.id);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(q.get<{ state: string }>("SELECT state FROM batches WHERE id = ?", b.id)?.state, "stopped");
+  const card = await batchCard(bot.id, b.id);
+  assert.ok(card?.items.every((item) => item.state === "stopped"));
+  assert.equal(workerTexts.length, before, "no model call after an immediate stop");
 });
 
 test("L99: limits — 2 to 20 tasks, one batch at a time, never from a helper; a subscription bot runs one at a time", async () => {

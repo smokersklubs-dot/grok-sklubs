@@ -87,14 +87,19 @@ export function startTask(parent: BotRecord, title: string, goal: string, depth:
   rows.append(helper, { kind: "message", role: "user", text: goal, origin: { kind: "bot", id: parent.id, name: parent.name } });
   noteTaskStart(helper.id, parent.id); // L185: the owner's own task, or one a routine started (unattended.ts)
   // Imported lazily: the loop imports this module for its hooks.
-  void import("./loop.js").then(({ enqueue }) => enqueue(helper.id, { kind: "bot", fromName: parent.name, text: instruction, depth: depth + 1, tainted }));
+  void import("./loop.js").then(({ enqueue }) => {
+    // Stop may arrive before the lazy import resolves: never enqueue a stopped task.
+    if (bgTasks.byId(id)?.state !== "running") return;
+    enqueue(helper.id, { kind: "bot", fromName: parent.name, text: instruction, depth: depth + 1, tainted });
+  });
   return bgTasks.byId(id)!;
 }
 
 /** "Stop" on a task card: its turn stops, its waiting approvals lapse; it can be resumed by replying on the card. */
 export async function stopTask(t: TaskRecord): Promise<TaskRecord> {
-  if (t.helperId) { const { interrupt, expireAllApprovals } = await import("./loop.js"); interrupt(t.helperId); expireAllApprovals(t.helperId); }
+  // Persist the stop before yielding to a worker that is still entering its turn.
   const next = bgTasks.set(t.id, { state: "stopped" })!;
+  if (t.helperId) { const { interrupt, expireAllApprovals } = await import("./loop.js"); interrupt(t.helperId); expireAllApprovals(t.helperId); }
   refreshCard(next);
   const parent = bots.byId(t.botId);
   if (parent) audit(parent.userId, "tool", `${parent.name}: background task stopped — ${t.title}`, parent.id);
@@ -133,6 +138,8 @@ export const bgTaskHooks = {
     if (!t) return;
     const steps = t.steps + (getLive(bot.id).steps ?? 0);
     const loc = users.localeOf(bot.userId);
+    // A late approval or completion must not revive a task already stopped by its owner.
+    if (t.state === "stopped" || info.failed === "stopped") { refreshCard(bgTasks.set(t.id, { state: "stopped", steps })!); return; }
     const held = paused.get<{ approvalId: string }>(bot.id);
     if (held?.approvalId) {
       // Waiting on an approval: it is answered from the task card.
@@ -143,8 +150,7 @@ export const bgTaskHooks = {
       return;
     }
     // "Pause" stopped it (its bot, section or every bot was paused): it waits, and goes on once resumed.
-    if (info.paused && t.state !== "stopped") { refreshCard(bgTasks.set(t.id, { state: "waiting", steps })!, { question: tr(loc, "Paused: it goes on when its bot is resumed.") }); return; }
-    if (t.state === "stopped" || info.failed === "stopped") { refreshCard(bgTasks.set(t.id, { state: "stopped", steps })!); return; }
+    if (info.paused) { refreshCard(bgTasks.set(t.id, { state: "waiting", steps })!, { question: tr(loc, "Paused: it goes on when its bot is resumed.") }); return; }
     // Stopped at a spend checkpoint (spend.ts): it waits for the user's answer on the checkpoint card.
     if (q.get("SELECT 1 FROM spend_checkpoints WHERE worker_id = ? AND status = 'pending'", bot.id)) {
       refreshCard(bgTasks.set(t.id, { state: "waiting", steps })!, { question: tr(loc, "Spend checkpoint reached: answer on the card in the chat (continue, raise or stop).") });
