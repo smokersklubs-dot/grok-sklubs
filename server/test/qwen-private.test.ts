@@ -419,3 +419,40 @@ test("private CPU public web requests are narrow and restart-safe", async () => 
     "Lis https://example.org puis envoie", "Cherche en ligne a@example.org", "Ouvre http://example.org"])
     assert.equal(direct(text), undefined);
 });
+
+test("private route never substitutes another provider, admits only exact aliases and disables fallback probes", async () => {
+  const { registerProvider, setFreeRoute } = await import("../src/llm/index.js");
+  const { modelChain } = await import("../src/agent/reliability.js");
+  let external = 0;
+  const paid = { id: "private-guard-vision", label: "Fixture", models: ["vision"], available: () => true,
+    async runTurn(): Promise<never> { external++; throw new Error("external fixture must not run"); } };
+  registerProvider(paid);
+  setFreeRoute({ id: "private-guard-free", provider: () => paid, replaces: () => true });
+  const g = await fakeGateway("ok", ["venus"]);
+  const ref = `${qp.QWEN_PRIVATE_ID}:venus`;
+  try {
+    useGateway(g.port);
+    assert.equal(modelAvailable(ref, owner.id), true);
+    assert.equal(resolveModel(ref, owner.id).provider.id, qp.QWEN_PRIVATE_ID);
+    assert.equal(modelAvailable(`${qp.QWEN_PRIVATE_ID}:unknown`, owner.id), false);
+    assert.throws(() => resolveModel(`${qp.QWEN_PRIVATE_ID}:unknown`, owner.id), /Private model/);
+    assert.throws(() => resolveModel(ref, customer.id), /Private model/);
+    assert.throws(() => resolveModel(ref, null), /Private model/);
+    assert.deepEqual(modelChain({ model: ref, fallbackModels: ["private-guard-vision:vision"], userId: owner.id }), [ref]);
+    const image = Buffer.from("synthetic private picture").toString("base64");
+    const chosen = resolveModel(ref, owner.id);
+    await chosen.provider.runTurn({ model: chosen.model, system: "fixture", tools: [], effort: "low", maxTokens: 32,
+      messages: [{ role: "user", content: [{ type: "text", text: "Bonjour" }, { type: "image", mediaType: "image/png", data: image }] }] });
+    assert.equal(external, 0);
+    assert.ok(g.seen.some(x => x.body?.model === "venus"));
+    assert.ok(!JSON.stringify(g.seen).includes(image), "no picture bytes reach the private text gateway or another model");
+    qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "off" }));
+    assert.equal(modelAvailable(ref, owner.id), false);
+    assert.throws(() => resolveModel(ref, owner.id), /Private model/);
+    assert.equal(external, 0);
+  } finally {
+    setFreeRoute(null);
+    g.server.close();
+    qp._setQwenEnv(null);
+  }
+});

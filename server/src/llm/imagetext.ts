@@ -154,13 +154,15 @@ export async function readingFor(userId: string, current: LlmProvider, img: Imag
  * The provider as handed out for this account, with pictures read for it when its model does not read them. The same
  * object otherwise; the returned one inherits everything else (embed, baseUrl…) from it.
  */
-export function withImageReading(p: LlmProvider, model: string, userId: string | null | undefined, raw: LlmProvider = p): LlmProvider {
+export function withImageReading(p: LlmProvider, model: string, userId: string | null | undefined, raw: LlmProvider = p, allowExternal = true): LlmProvider {
   // `raw`: the provider itself, when `p` is the hosted gate's wrapper around it (which does not say what it reads).
   if (!userId || readsImages(raw, model)) return p;
   const wrapped = Object.create(p) as LlmProvider;
   wrapped.runTurn = async (req: TurnRequest) => {
     const imgs = imagesIn(req.messages);
     if (!imgs.length || readsImages(raw, req.model)) return p.runTurn(req);
+    // Private text routes must not use a paid reader, a remote OCR worker or cached external readings.
+    if (!allowExternal) return p.runTurn({ ...req, messages: withImagesAsText(req.messages, new Map()) });
     // Asked to read a picture for another model, through a reference that ends here (a group, a replaced provider): the next
     // reader is tried. Not the reading under way (it waits for this very call), and not a paid answer about an unseen picture.
     if (asking.getStore()) throw new Error("This model does not read images.");

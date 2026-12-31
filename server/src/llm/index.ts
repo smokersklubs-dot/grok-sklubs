@@ -135,7 +135,7 @@ const handOut = (userId: string | null | undefined, r: { provider: LlmProvider; 
   const p = gate && userId ? gate.wrap(userId, r.provider) : r.provider;
   // A model that does not read images gets each picture read for it by a model of this account (imagetext.ts).
   // Magpie audit item 4 (secretmask.ts): secrets are masked just before every call and put back in what comes back.
-  return { provider: withMasking(withImageReading(p, r.model, userId, r.provider), userId), model: r.model };
+  return { provider: withMasking(withImageReading(p, r.model, userId, r.provider, r.provider.id !== QWEN_PRIVATE_ID), userId), model: r.model };
 };
 
 /** The models of this account that read images, best first (imagetext.ts): a chosen reader, the same provider, its own, the server's. */
@@ -150,8 +150,20 @@ setReaderSource({
   resolve: (ref, userId) => (modelAvailable(ref, userId) ? resolveModel(ref, userId) : null),
 });
 
+/** A private reference must resolve to the exact registered alias, never to an implicit, free or paid provider. */
+function exactPrivateRoute(ref: string, userId?: string | null): { provider: LlmProvider; model: string } | null {
+  const model = ref.slice(QWEN_PRIVATE_ID.length + 1);
+  const provider = providers.find(p => p.id === QWEN_PRIVATE_ID);
+  return provider && provider.models.includes(model) && provider.available() && permitted(userId, provider) ? { provider, model } : null;
+}
+
 /** Model references are "provider:model". A bare model name resolves to whichever provider lists it. */
 export function resolveModel(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
+  if (ref?.startsWith(`${QWEN_PRIVATE_ID}:`)) {
+    const route = exactPrivateRoute(ref, userId);
+    if (!route) throw new Error("Private model is unavailable, unknown or not authorized. No alternative provider was called.");
+    return handOut(userId, route);
+  }
   // A group is never wrapped (metering, image reading): each of its members is, when the group resolves it.
   const group = groupRoute && userId ? groupRoute.provider(userId) : null;
   if (group && isGroupRef(ref) && groupRoute!.has(userId!, ref!.slice(ref!.indexOf(":") + 1))) return { provider: group, model: ref!.slice(ref!.indexOf(":") + 1) };
@@ -214,6 +226,7 @@ export function awaitsAgreement(ref: string, userId?: string | null): boolean {
 }
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
+  if (ref.startsWith(`${QWEN_PRIVATE_ID}:`)) return exactPrivateRoute(ref, userId) !== null;
   if (awaitsAgreement(ref, userId)) return false;
   if (isFreeRef(ref)) return !!freeFor(userId);
   if (isGroupRef(ref)) return !!userId && groupRoute!.has(userId, ref.slice(ref.indexOf(":") + 1));
