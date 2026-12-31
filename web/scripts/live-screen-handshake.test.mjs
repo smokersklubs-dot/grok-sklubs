@@ -69,22 +69,31 @@ for (const mode of ["silent", "recover", "refused", "throw", "dispose"]) {
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     try {
-      await page.clock.install();
+      await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+      await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
       await page.route("http://127.0.0.1/fixture", route => route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' }));
       await page.goto("http://127.0.0.1/fixture");
       await page.evaluate(m => { window.mode = m; }, mode);
       await page.addScriptTag({ content: bundle });
       const events = () => page.evaluate(() => window.events);
-      const waitFor = async expected => {
-        await page.waitForFunction(n => window.events?.length >= n, expected.length, { timeout: 4000 });
-        assert.deepEqual(await events(), expected);
+      // Step the paused clock while observing the real React/noVNC event
+      // sequence. Do not jump past a retry before React has mounted its peer,
+      // or depend on a requestAnimationFrame poll on a loaded CI runner.
+      const advanceUntil = async (expected, budget = 4000) => {
+        for (let elapsed = 0; elapsed <= budget; elapsed += 100) {
+          const observed = await events();
+          assert.deepEqual(observed, expected.slice(0, observed.length));
+          if (observed.length === expected.length) return;
+          if (elapsed < budget) await page.clock.runFor(100);
+        }
+        assert.deepEqual(await events(), expected, "event sequence must complete within the clock budget");
       };
       if (mode === "refused") {
-        await waitFor(["open", "refused"]);
+        await advanceUntil(["open", "refused"]);
         await page.clock.fastForward(20000);
         assert.deepEqual(await events(), ["open", "refused"]);
       } else if (mode === "dispose") {
-        await waitFor(["open", "connect"]);
+        await advanceUntil(["open", "connect"]);
         await page.evaluate(() => window.dispose());
         await page.clock.fastForward(20000);
         assert.deepEqual(await events(), ["open", "connect"]);
@@ -93,21 +102,17 @@ for (const mode of ["silent", "recover", "refused", "throw", "dispose"]) {
         for (let attempt = 1; attempt <= 3; attempt++) {
           expected.push("open");
           if (mode !== "throw") {
-            await waitFor(expected);
+            await advanceUntil(expected);
             await page.clock.fastForward(16000);
           }
           expected.push("close");
           if (attempt === 3) expected.push("fallback");
-          await waitFor(expected);
-          // A successful retry has a chain of short RFB timers. Run them in
-          // chronological order rather than coalescing them into one clock jump.
-          // Otherwise a loaded CI runner can time out waiting on the synthetic peer.
-          if (mode === "recover") await page.clock.runFor(4000);
-          else await page.clock.fastForward(4000);
+          await advanceUntil(expected);
           if (mode === "recover") {
-            await waitFor([...expected, "open", "connect"]);
+            const recovered = [...expected, "open", "connect"];
+            await advanceUntil(recovered);
             await page.clock.fastForward(20000);
-            assert.deepEqual(await events(), [...expected, "open", "connect"]);
+            assert.deepEqual(await events(), recovered);
             assert.equal(await page.locator("canvas").evaluate(c => c.width), 1280);
             break;
           }

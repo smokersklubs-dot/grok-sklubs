@@ -45,7 +45,7 @@
     "@expo/fingerprint": {
       "minimatch": "11.0.31"
     },
-    "glob": "14.0.6",
+    "glob": "15.0.20",
     "test-exclude": {
       ".": "7.0.2",
       "minimatch": "11.0.31"
@@ -54,7 +54,11 @@
     "parse5": "8.1.1",
     "react-native-svg@15.16.0": {
       "css-select": "7.0.0"
-    }
+    },
+    "ws@7": "7.5.16",
+    "ws@8": "8.23.4",
+    "js-yaml@3": "3.15.3",
+    "js-yaml@4": "4.3.3"
   },
   "scripts": {
     "start": "expo start",

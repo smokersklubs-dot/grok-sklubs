@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",
-    "ws": "8.23.2"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@types/node": "22.20.4",
@@ -53,7 +53,8 @@
       "semver": "7.8.6"
     },
     "minimatch@11": "11.0.31",
-    "tar@8": "8.2.3"
+    "tar@8": "8.2.3",
+    "glob@14": "15.0.20"
   },
   "desktopName": "sklubot.desktop",
   "build": {
