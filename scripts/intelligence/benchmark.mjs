@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -67,7 +68,8 @@ export function score(manifest, responses) {
     if(r.error || typeof r.output!=='string') continue;
     try{if(isDeepStrictEqual(JSON.parse(r.output),c.expected)){passed++;s.passed++;}}catch{}
   }
-  return {total:manifest.length,attempted,passed,passRate:passed/manifest.length,coverage:attempted/manifest.length,categories:Object.fromEntries(Object.entries(categories)),
+  const manifestSha256=createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
+  return {schemaVersion:1,manifestSha256,evidenceKind:'response-analysis',liveEvidenceVerified:false,total:manifest.length,attempted,passed,passRate:passed/manifest.length,coverage:attempted/manifest.length,categories:Object.fromEntries(Object.entries(categories)),
     meanLatencyMs:latencyKnown?latency/latencyKnown:null,latencyKnown,totalCostUsd:costKnown?cost:null,costKnown,
     complete:attempted===manifest.length,
     costPerSuccessUsd:costKnown===manifest.length&&passed>0?cost/passed:null,
@@ -91,7 +93,7 @@ export function compare(manifest, baseline, candidate) {
   const comparableCost=complete&&before.costPerSuccessUsd!==null&&after.costPerSuccessUsd!==null&&before.costPerSuccessUsd>0;
   const costReduction=comparableCost?1-after.costPerSuccessUsd/before.costPerSuccessUsd:null;
   const qualityPreserved=complete&&before.passed>0&&lost.length===0&&categoryRegressions.length===0;
-  return {before,after,complete,qualityPreserved,categoryRegressions,lost,gained,costReduction,
+  return {schemaVersion:1,manifestSha256:before.manifestSha256,before,after,complete,qualityPreserved,categoryRegressions,lost,gained,costReduction,
     candidateMeetsCostTarget:qualityPreserved&&costReduction!==null&&costReduction>=0.4,
     scope:'response-comparison-only',liveEvidenceVerified:false};
 }

@@ -29,3 +29,11 @@ test('omission or absent cost cannot qualify a candidate',()=>{
   assert.equal(compare(c,a,a.slice(1)).complete,false);
   const r=compare(c,a,a.map(({costUsd,...rest})=>rest));assert.equal(r.costReduction,null);assert.equal(r.candidateMeetsCostTarget,false);
 });
+
+test('reports have a version and fingerprint of the exact case manifest',()=>{
+ const c=cases().slice(0,3); const r=score(c,[]); assert.equal(r.schemaVersion,1);
+ assert.match(r.manifestSha256,/^[a-f0-9]{64}$/);assert.equal(r.liveEvidenceVerified,false);
+ assert.equal(score(c,[]).manifestSha256,r.manifestSha256);
+ assert.notEqual(score(c.map((x,i)=>i===0?{...x,prompt:x.prompt+' changed'}:x),[]).manifestSha256,r.manifestSha256);
+ assert.equal(compare(c,[],[]).manifestSha256,r.manifestSha256);
+});

@@ -88,3 +88,16 @@ test("completed plan detects a replacement result and permits explicit new revie
  assert.equal(s.status("m").allAccepted,false);assert.equal(s.status("m").tasks[0].reviewStale,true);assert.throws(()=>s.review("m","a",1,true));
  assert.equal(s.review("m","a",2,true).state,"accepted");assert.equal(s.status("m").allAccepted,true);assert.equal(db.prepare("SELECT count(*) n FROM bot_queue").get()?.n,0);
 });
+
+test("ambiguous or marker-only later reports invalidate earlier evidence until reviewed",t=>{
+ const {db,s}=setup();t.after(()=>db.close());
+ s.create("m",[tasks[0],{...tasks[1],dependsOn:["a"]}],["lead","x","y"],"lead");
+ s.claim("m","a");db.exec("INSERT INTO bot_queue VALUES(1,'x','pending')");s.queued("m","a",1);
+ db.exec("UPDATE bot_queue SET status='done'; INSERT INTO ma03_entries VALUES(1,'m','x','result','[Task ID: a] first result',101)");
+ s.review("m","a",1,true);assert.equal(s.dependenciesCurrent("m","b"),true);
+ db.exec("INSERT INTO ma03_entries VALUES(2,'m','x','blocker','[Task ID: a] [Task ID: b]',102)");
+ assert.equal(s.dependenciesCurrent("m","b"),false);assert.equal(s.claim("m","b"),false);
+ assert.throws(()=>s.review("m","a",2,true));
+ db.exec("INSERT INTO ma03_entries VALUES(3,'m','x','result','[Task ID: a] rechecked',103)");
+ s.review("m","a",3,true);assert.equal(s.dependenciesCurrent("m","b"),true);
+});

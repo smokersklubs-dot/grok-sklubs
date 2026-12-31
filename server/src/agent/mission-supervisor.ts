@@ -16,7 +16,7 @@ const key=(x:unknown):x is string=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,80}$/.
 export function validateMissionPlan(raw:unknown,participants:readonly string[],lead:string):MissionTask[]{
  if(!Array.isArray(raw)||raw.length<1||raw.length>24)return fail();
  const tasks:MissionTask[]=raw.map(x=>{
-  if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).sort().join(",")!=="bot,dependsOn,id,message"||!key(x.id)||typeof x.bot!=="string"||x.bot===lead||!participants.includes(x.bot)||typeof x.message!=="string"||!x.message.trim()||x.message.length>2000||!Array.isArray(x.dependsOn)||!x.dependsOn.every(key)||new Set(x.dependsOn).size!==x.dependsOn.length)return fail();
+  if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).sort().join(",")!=="bot,dependsOn,id,message"||!key(x.id)||typeof x.bot!=="string"||x.bot===lead||!participants.includes(x.bot)||typeof x.message!=="string"||!x.message.trim()||x.message.length>2000||!Array.isArray(x.dependsOn)||x.dependsOn.length>23||!x.dependsOn.every(key)||new Set(x.dependsOn).size!==x.dependsOn.length)return fail();
   return {id:x.id,bot:x.bot,message:x.message.trim(),dependsOn:[...x.dependsOn]};
  });
  const byId=new Map(tasks.map(t=>[t.id,t]));if(byId.size!==tasks.length)return fail();
@@ -34,7 +34,7 @@ export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
  // task result/blocker supersedes it, and any dependent result based on the old
  // evidence must also be reviewed again. Derive this from the persisted board
  // so it survives restarts without changing a previous review receipt.
- const newerReport=(board:string,r:Row,evidence:number)=>db.prepare("SELECT text FROM ma03_entries WHERE board=? AND author=? AND seq>? AND kind IN ('result','blocker')").all(board,r.bot,evidence).some(x=>missionResultTask(x.text)===r.task);
+ const newerReport=(board:string,r:Row,evidence:number)=>db.prepare("SELECT text FROM ma03_entries WHERE board=? AND author=? AND seq>? AND kind IN ('result','blocker')").all(board,r.bot,evidence).some(x=>typeof x.text==="string"&&x.text.includes(`[Task ID: ${r.task}]`));
  const currentAccepted=(board:string,all:Row[])=>{
   const byId=new Map(all.map(r=>[r.task,r])),current=new Map<string,boolean>();
   const visit=(r:Row):boolean=>{
