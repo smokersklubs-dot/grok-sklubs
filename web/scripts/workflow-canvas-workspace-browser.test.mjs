@@ -122,6 +122,24 @@ test("Chromium: canvas palette, native connected node, inspector, persistence an
   assert.equal(data.a[0].draft.nodes[1].kind,"condition");
   assert.equal(data.a[0].draft.edges[0].target,data.a[0].draft.nodes[1].id);
   await page.getByRole("button",{name:"Close inspector",exact:true}).click();
+  // Find an existing node, not add another. This is purely navigation and must not change the draft.
+  const beforeFind = posts.length;
+  await page.getByRole("button",{name:"Find in workflow",exact:true}).click({timeout:3000});
+  const finder=page.getByRole("searchbox",{name:"Find in workflow",exact:true});
+  await finder.fill("CHECK MY RÉSULT");
+  await page.getByRole("button",{name:/Check my result/}).click();
+  assert.equal(await finder.isVisible(),false);
+  assert.equal(await page.locator('.wf-node-inspector').isVisible(),true);
+  assert.equal(await page.locator('.wf-step:not([hidden]) input').first().inputValue(),"Check my result");
+  assert.equal(posts.length,beforeFind);
+  assert.equal(await page.locator('.react-flow__node').count(),2);
+  assert.equal(await page.getByRole("button",{name:"Save",exact:true}).isDisabled(),true);
+  await page.getByRole("button",{name:"Close inspector",exact:true}).click();
+  await page.getByRole("button",{name:"Find in workflow",exact:true}).click();
+  await finder.fill("not present here");
+  assert.equal(await page.getByText("No nodes found",{exact:true}).isVisible(),true);
+  await finder.press("Escape");
+  assert.equal(await finder.isVisible(),false);
   await page.getByRole("button",{name:"Arrange nodes",exact:true}).click();
   assert.equal(await page.getByRole("button",{name:"Undo",exact:true}).isEnabled(),true);
   await page.getByRole("button",{name:"Undo",exact:true}).click();
@@ -137,6 +155,12 @@ test("Chromium: canvas palette, native connected node, inspector, persistence an
   await search.press("Escape");
   assert.equal(await search.isVisible(),false);
   await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Find in workflow",exact:true}).click();
+  await finder.fill("Check my result");
+  await finder.press("Enter");
+  assert.equal(await finder.isVisible(),false);
+  assert.equal(await page.locator('.wf-step:not([hidden]) input').first().inputValue(),"Check my result");
+  await page.getByRole("button",{name:"Close inspector",exact:true}).click();
   await add.click();
   if(process.env.WORKFLOW_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.WORKFLOW_SCREENSHOT_DIR,"workspace-mobile.png"),fullPage:true});
   assert.ok(await canvas.evaluate(el=>el.getBoundingClientRect().width <= innerWidth));

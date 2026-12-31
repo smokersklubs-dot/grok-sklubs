@@ -480,3 +480,6 @@
   .wf-tool-dock { width:max-content; max-width:calc(100vw - 32px); }
   .wf-tool-dock .wf-add-node { min-width:max-content; }
 }
+
+.wf-node-palette[data-finder] .wf-palette-row > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wf-node-palette[data-finder] .wf-palette-row > small { max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

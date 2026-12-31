@@ -185,7 +185,7 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
         ariaLabelConfig={{ "node.a11yDescription.default": t("workflow.canvas.nodeA11y"), "edge.a11yDescription.default": t("workflow.canvas.edgeA11y") }}
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2}/>
-        <Panel position="bottom-center"><WorkflowNodePalette disabled={disabled || draft.nodes.length>=100 || draft.edges.length>=300} add={kind=>{setWide(false);onAdd(kind);}} inspectorOpen={inspectorOpen} onInspector={()=>{setWide(false);onInspector();}} pan={pan} onPan={setPan}/></Panel>
+        <Panel position="bottom-center"><WorkflowNodePalette disabled={disabled || draft.nodes.length>=100 || draft.edges.length>=300} add={kind=>{setWide(false);onAdd(kind);}} inspectorOpen={inspectorOpen} onInspector={()=>{setWide(false);onInspector();}} pan={pan} onPan={setPan} findNodes={built.map(n=>({id:n.id,label:n.data.label,caption:n.data.caption,icon:n.data.icon,tone:n.data.tone}))} onFind={id=>{setPan(false);onSelect(id);}}/></Panel>
         <Panel position="bottom-left"><ZoomDock map={map} onMap={()=>setMap(v=>!v)} disabled={disabled} onArrange={onArrange}/></Panel>
         {map&&<MiniMap pannable zoomable ariaLabel={t("workflow.canvas.overview")} nodeStrokeWidth={2} className="wf-rf-minimap" style={{ width: 150, height: 100 }}/> }
       </ReactFlow>
