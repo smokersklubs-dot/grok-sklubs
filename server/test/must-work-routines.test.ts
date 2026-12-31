@@ -17,6 +17,7 @@ delete process.env.HOSTED_MODE;
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { nextRun, describeCron } = await import("../src/cron.js");
+const { lastScheduled, nextFlooredRun } = await import("../src/routinefloor.js");
 const loop = await import("../src/agent/loop.js");
 const { builtinTools } = await import("../src/agent/tools.js");
 const { bots, users } = await import("../src/store.js");
@@ -69,5 +70,10 @@ test("must work: weekday routines and the test run", async () => {
   assert.equal(after.length, before.length, "no other routine was created");
   const same = after.find((x) => x.id === r.id);
   assert.equal(same.nextRunAt, before.find((x) => x.id === r.id).nextRunAt, "the next weekday run is not moved");
+  assert.ok(same.lastRunAt, "manual run remains visible in history");
+  assert.equal(lastScheduled(r.id, same.lastRunAt), 0, "a manual first run is not a scheduled slot");
+  const shortlyBefore = Date.UTC(2030, 0, 7, 7, 19);
+  assert.equal(nextFlooredRun({ id: r.id, schedule: expr, timezone: "Europe/Paris", lastRunAt: shortlyBefore }, shortlyBefore),
+    Date.UTC(2030, 0, 7, 7, 30), "a manual run 11 minutes before the slot must not skip the next weekday");
   assert.equal(same.enabled, true);
 });
