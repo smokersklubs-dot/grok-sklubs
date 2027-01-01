@@ -94,3 +94,12 @@ tests, no exposed ports); the test resources were removed. This validates the
 network-allocation workaround on the target VPS. The inference link still needs
 a dedicated model and a real end-to-end generation. No active model, production
 network, or host Docker configuration was modified.
+
+
+## Scope decision — 2026-12-31
+
+The personal RTX 4060 and its Windows tunnel are removed from acceptance scope. Do not reconnect or test that PC, restart its tunnel, or send SKLUBS/MEKO private data to it. This is an out-of-scope item, not a passed hardware test. Generic GPU support and its existing safety controls remain optional; the overlay's default GPU routing stays off.
+
+The historical network and HTTP smoke tests above remain valid only for the properties they actually exercised (isolated network creation, authentication, health and HTTP fixture behavior). They do not prove a live model, real inference, GPU availability, active-generation cancellation, or production application connectivity. The earlier recommendation to qualify a personal GPU is superseded.
+
+No new VPS campaign, benchmark, inference, container change, deployment, purchase or production modification is authorized by this clarification. Continue only read-only CI checks and off-VPS code/documentation work until the owner separately authorizes additional infrastructure activity.
