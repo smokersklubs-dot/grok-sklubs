@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { config } from "../config.js";
-import { defaultModelRef, modelAvailable, ProviderError, type ToolUseBlock } from "../llm/index.js";
+import { defaultModelRef, modelAvailable, ProviderError, QWEN_PRIVATE_ID, type ToolUseBlock } from "../llm/index.js";
 import { settings, type BotRecord } from "../store.js";
 import { automaticFreeBackups, defaultFreeBackups } from "../free-model-relay.js";
 import { isEngineRef } from "./engine.js";
@@ -18,6 +18,8 @@ import type { ToolOutput } from "./tools.js";
  */
 export function modelChain(bot: Pick<BotRecord, "model" | "fallbackModels" | "userId">): string[] {
   const own = bot.model || defaultModelRef();
+  // No cross-provider fallback or backup health probes on a private route.
+  if (own.startsWith(`${QWEN_PRIVATE_ID}:`)) return [own];
   const reliability = settings.reliability(bot.userId);
   const free = isEngineRef(own) ? null : automaticFreeBackups(own, bot.userId);
   if (free) return reliability.freeRelay ? [own, ...free] : [own];

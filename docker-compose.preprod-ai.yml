@@ -1,0 +1,61 @@
+# Optional, dedicated AI qualification overlay. Apply ONLY with docker-compose.preprod.yml,
+# never to production. No model or image is pulled, no port is published.
+services:
+  sklubot-preprod:
+    environment:
+      CONTABO_ORCHESTRATOR_HOST: "ollobu-preprod-orchestrator"
+      CONTABO_ORCHESTRATOR_PORT: "8000"
+      CONTABO_ORCHESTRATOR_TOKEN: "${SKLUBOT_PREPROD_CONTABO_ORCHESTRATOR_TOKEN:?Dedicated preproduction client token required}"
+      QWEN_GATEWAY_HOST: ""
+      QWEN_GATEWAY_TOKEN: ""
+      QWEN_PRIVATE_FOR_CUSTOMERS: "0"
+    networks:
+      - preprod_ai
+
+  ollobu-preprod-orchestrator:
+    image: "${SKLUBOT_PREPROD_ORCHESTRATOR_IMAGE:?Use a locally verified Contabo orchestrator image}"
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=32m
+    environment:
+      ORCHESTRATOR_DB: "/data/orchestrator.db"
+      ORCHESTRATOR_CLIENTS: "qualification:${SKLUBOT_PREPROD_CONTABO_ORCHESTRATOR_TOKEN:?Dedicated preproduction client token required}"
+      CLIENT_POLICIES: '{"qualification":{"modes":["FAST","THINK","DEEP_THINK"],"tools":[],"priorities":["interactive","background"],"max_queued":2,"max_tokens":4096,"daily_tokens":50000,"bench":"write"}}'
+      GATEWAY_URL: "http://ollobu-preprod-engine:8000"
+      GATEWAY_TOKEN: "${SKLUBOT_PREPROD_ENGINE_TOKEN:?Dedicated engine token required}"
+      # Do not admit work to the owner's GPU until its separate physical qualification.
+      GPU_ROUTING: "off"
+      GPU_ENGINE_URL: ""
+      GPU_STATUS_URL: ""
+      GPU_ENGINE_KEY: ""
+      MEMORY_DSN: ""
+      MEMORY_CLIENTS: ""
+      CODE_RUNNER_URL: ""
+      CODE_RUNNER_TOKEN: ""
+    volumes:
+      - preprod_ai_state:/data
+    networks:
+      - preprod_ai
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  # Project-scoped (not external), no access to production, Internet or DISTIL.
+  preprod_ai:
+    internal: true
+
+volumes:
+  # Qualification results persist across restarts without sharing any production state.
+  preprod_ai_state: {}

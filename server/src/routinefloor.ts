@@ -55,7 +55,15 @@ export const watchEvery = (everyMin: number): number => Math.max(ROUTINE_FLOOR_M
 /** The scheduled slot that fired last (cron routines), else the last run's start; 0 when it never ran. */
 export function lastScheduled(routineId: string, lastRunAt: number | null): number {
   const slot = Number(q.get<{ s: string | null }>("SELECT last_slot AS s FROM routines WHERE id = ?", routineId)?.s ?? "");
-  return Number.isFinite(slot) && slot > 0 ? slot : lastRunAt ?? 0;
+  if (Number.isFinite(slot) && slot > 0) return slot;
+  if (!lastRunAt) return 0;
+  // A manual first run updates last_run_at, but must not consume the next cron slot.
+  // Keep the old fallback for legacy records without tracked history.
+  if (q.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'routine_run_track'")) {
+    const latest = q.get<{ by_hand: number }>("SELECT by_hand FROM routine_run_track WHERE routine_id = ? ORDER BY rowid DESC LIMIT 1", routineId);
+    if (latest?.by_hand === 1) return q.get<{ at: number | null }>("SELECT MAX(COALESCE(due_at, started_at)) AS at FROM routine_run_track WHERE routine_id = ? AND by_hand = 0", routineId)?.at ?? 0;
+  }
+  return lastRunAt;
 }
 
 /**

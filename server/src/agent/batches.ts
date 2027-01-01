@@ -173,12 +173,15 @@ export async function stopBatch(batchId: string): Promise<BatchRow | null> {
   if (b.state !== "running") return b;
   setState(b.id, "stopped");
   q.run("UPDATE batch_items SET state = 'cancelled' WHERE batch_id = ? AND state = 'queued'", b.id);
+  // Mark every worker stopped before yielding; awaiting each serially lets later workers start in the gap.
+  const stopping: Promise<unknown>[] = [];
   for (const it of itemsOf(b.id)) {
     const t = it.task_id ? bgTasks.byId(it.task_id) : null;
     if (!t || (t.state !== "running" && t.state !== "waiting")) continue;
     if (t.helperId) dropPendingWork(t.helperId); // its first turn may not have begun yet: it never will
-    await stopTask(t);
+    stopping.push(stopTask(t));
   }
+  await Promise.all(stopping);
   const parent = bots.byId(b.bot_id);
   if (parent) audit(parent.userId, "tool", `${parent.name}: batch stopped — ${b.title}`, parent.id);
   const next = batchById(b.id)!;

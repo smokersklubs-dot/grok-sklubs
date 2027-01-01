@@ -30,7 +30,7 @@ export const RETENTION_DAYS = [0, 30, 90, 365] as const;
 export const MAX_FOLDER = 40;
 export const MAX_TITLE = 80;
 /** Reasoning levels a conversation may choose (the bot's own levels, store.ts ENUMS.effort); "" = not chosen. */
-export const CONV_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
+export const CONV_EFFORTS = ["auto", "low", "medium", "high", "xhigh"] as const;
 
 export interface Conversation {
   generation: number; title: string; autoTitle: boolean; pinned: boolean; folder: string; model: string; effort: string;
@@ -96,7 +96,7 @@ export function updateConversation(bot: BotRecord, generation: number, patch: { 
   let effort = cur.effort ?? "";
   if (patch.effort !== undefined) {
     effort = String(patch.effort ?? "").trim();
-    if (effort && !(CONV_EFFORTS as readonly string[]).includes(effort)) throw new ConvError(400, "Choose a reasoning level: light, normal, deep or maximum.");
+    if (effort && !(CONV_EFFORTS as readonly string[]).includes(effort)) throw new ConvError(400, "Choose a reasoning level: auto, light, normal, deep or maximum.");
   }
   q.run(`INSERT INTO conv_meta (bot_id, generation, title, pinned, folder, model, effort, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (bot_id, generation) DO UPDATE SET title = excluded.title, pinned = excluded.pinned, folder = excluded.folder, model = excluded.model, effort = excluded.effort, updated_at = excluded.updated_at`,

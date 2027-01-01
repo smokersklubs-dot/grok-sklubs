@@ -2078,6 +2078,7 @@ export const es: Record<string, string> = {
   "It joins as a guest named « {name} », announces itself in the meeting chat, stays muted, never signs in, and leaves on any refusal or after {minutes} min. Paid transcription is allowed for this meeting. Local laws may require everyone's consent before recording: tell the participants.": "Entra como invitado llamado « {name} », se presenta en el chat de la reunión, permanece en silencio, nunca inicia sesión y se va ante cualquier negativa o tras {minutes} min. La transcripción de pago está permitida en esta reunión. Las leyes locales pueden exigir el consentimiento de todos antes de grabar: avisa a los participantes.",
   "Joining a meeting": "Entrando en una reunión",
   "Leaving the meeting": "Saliendo de la reunión",
+  "Choose a reasoning level: auto, light, normal, deep or maximum.": "Elige un nivel de razonamiento entre Auto, Ligero, Medio, Profundo y Máximo.",
   "Choose a reasoning level: light, normal, deep or maximum.": "Elige un nivel de razonamiento: light, normal, deep o maximum.",
   "This key has no credit left: top it up on the provider's site, then paste it again.": "A esta clave no le queda crédito: recárgala en el sitio del proveedor y vuelve a pegarla.",
   "Your OpenRouter credit is low: {left} $ left (alert below {threshold} $). Top up on {url} so your bots do not stop.": "Tu crédito de OpenRouter está bajo: quedan {left} $ (aviso por debajo de {threshold} $). Recarga en {url} para que tus bots no se detengan.",

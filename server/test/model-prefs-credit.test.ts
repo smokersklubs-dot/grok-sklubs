@@ -92,6 +92,7 @@ test("reasoning per conversation: saved, listed, used for the owner's turns only
   const bad = await me("PATCH", `/bots/${botId}/conversations/${gen}`, { effort: "turbo" });
   assert.equal(bad.status, 400);
   assert.match(bad.json.error, /niveau de réflexion/);
+  assert.match(bad.json.error, /\bauto\b/i, "the conversation error lists the automatic level too");
   const ok = await me("PATCH", `/bots/${botId}/conversations/${gen}`, { effort: "xhigh" });
   assert.equal(ok.status, 200, ok.text);
   assert.equal(ok.json.conversations.find((c: any) => c.current).effort, "xhigh");
@@ -103,6 +104,31 @@ test("reasoning per conversation: saved, listed, used for the owner's turns only
   // Back to the bot's own level.
   await me("PATCH", `/bots/${botId}/conversations/${gen}`, { effort: "" });
   assert.equal(withWorkModel(bots.byId(botId)!, userTurn)!.effort, bot.effort);
+});
+
+
+// No real provider calls: the orchestrator configuration is intentionally absent.
+test("Auto refuses the configured default and priced named-mode fallback when qualification is unavailable", async () => {
+  const { withQualifiedWorkModel, AutoModelUnavailable } = await import("../src/agent/workmodel.js");
+  const { updateConversation } = await import("../src/convs.js");
+  const { setMode } = await import("../src/agent/modelmodes.js");
+  const { _setQwenEnv } = await import("../src/qwen-private.js");
+  const bot = bots.byId(botId)!;
+  _setQwenEnv(() => ({}));
+  try {
+    updateConversation(bot, bot.generation, { model: "auto" });
+    await assert.rejects(withQualifiedWorkModel(bot, userTurn), AutoModelUnavailable);
+    updateConversation(bot, bot.generation, { model: "" });
+    setMode(bot.id, "auto");
+    await assert.rejects(withQualifiedWorkModel(bot, userTurn), AutoModelUnavailable);
+    await assert.rejects(withQualifiedWorkModel(bot, { ...userTurn, continuation: "restart" }), AutoModelUnavailable);
+    updateConversation(bot, bot.generation, { model: "script:script-1" });
+    assert.equal((await withQualifiedWorkModel(bot, userTurn))?.model, "script:script-1");
+  } finally {
+    updateConversation(bot, bot.generation, { model: "" });
+    setMode(bot.id, "balanced");
+    _setQwenEnv(null);
+  }
 });
 
 test("presets per project: model and level for the bots filed in it, under the conversation's own choice; owner only", async () => {

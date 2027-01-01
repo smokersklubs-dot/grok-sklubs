@@ -6,7 +6,7 @@ import { pilotModel, pilotModels } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
 import { PRIVATE_COMPANION_WORKSPACE, HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
 import { isOperator, ownerAccountId } from "./hosted.js";
-import { qwenBudgetContext } from "./qwen-models.js";
+import { qwenBudgetContext, qwenReplyBudget } from "./qwen-models.js";
 import { localize } from "./lang/index.js";
 import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type Block, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
 import { parseToolCalls, toolBrief, ToolCallStreamFilter, TOOL_CLOSE, TOOL_OPEN } from "./qwen-tools.js";
@@ -51,6 +51,7 @@ export const QWEN_PRIVATE_MODELS = [
   { id: PILOT_DEFAULT_MODEL, label: "Qwen4 35B A3B" },
   { id: "deepseek-9b", label: "DeepSeek V4.1 Flash 9B" },
   { id: "kimi-k3-9b", label: "Kimi K3 9B" },
+  { id: "venus", label: "Agent Venus 35B A3B" },
 ] as const;
 const QWEN_MODEL_IDS: readonly string[] = QWEN_PRIVATE_MODELS.map((m) => m.id);
 /** The default alias (the measured 35B); it stays the bot default and the ref `qwenprive:qwen4-35b-a3b`. */
@@ -116,8 +117,16 @@ export interface QwenStatus { state: QwenState; model: string | null; models: st
 let last: QwenStatus | null = null;
 let checking: Promise<QwenStatus> | null = null;
 export const resetQwenStatus = () => { last = null; checking = null; };
-/** A call just showed the gateway down or back (the next status check is not waited for). */
-const note = (state: QwenState) => { last = { state, model: last?.model ?? null, models: last?.models ?? [], checkedAt: Date.now() }; };
+/** Inference success/busy proves reachability, not the current model inventory. Never refresh the
+ * inventory's TTL on inference; if no successful inventory exists, the next picker must query it. */
+const note = (state: QwenState) => {
+  if (state === "ready" || state === "busy") {
+    if (!last || !last.models.length || (last.state !== "ready" && last.state !== "busy")) { last = null; return; }
+    last = { ...last, state };
+    return;
+  }
+  last = { state, model: last?.model ?? null, models: last?.models ?? [], checkedAt: Date.now() };
+};
 
 /** GET /healthz, the only route the gateway serves without its token ("gateway alive"): to detect it before the token is set. */
 function healthz(host: string, port: number, timeoutMs: number): Promise<boolean> {
@@ -161,7 +170,7 @@ export async function qwenStatus(force = false): Promise<QwenStatus> {
     } else if ("problem" in c) {
       state = c.problem === "no_token" ? ((await healthz(s.host, s.port ?? DEFAULT_PORT, 4000)) ? "no_token" : "unreachable") : c.problem;
     } else {
-      try { models = await pilotModels(c.config, 4000); model = chooseModel(models, QWEN_PRIVATE_MODEL); state = "ready"; } catch (err) {
+      try { models = await pilotModels(c.config, 4000); model = models.length ? chooseModel(models, QWEN_PRIVATE_MODEL) : null; state = model ? "ready" : "unreachable"; } catch (err) {
         const code = err instanceof ContaboPilotError ? err.code : "gateway_unavailable";
         state = code === "gateway_unauthorized" ? "unauthorized" : code === "gateway_busy" ? "busy" : "unreachable";
       }
@@ -216,13 +225,24 @@ export async function qwenModelChoices(userId: string, locale: string) {
     free: false, costPerMessage: 0, privateServer: true as const,
     // Ready: no note, the entry reads like the others (model, then "Qwen (serveur privé)"); otherwise the reason.
     ...(status.state === "ready" ? {} : { note: qwenNote(status.state, locale) }),
-    ...(qwenUsable(status) ? {} : { unavailable: true as const }),
+    ...(qwenUsable(status) && status.models.includes(m.id) ? {} : { unavailable: true as const }),
   }));
 }
 
 // ── The provider ─────────────────────────────────────────────────────────────────────────────────────────────────────
 type Wire = { role: "system" | "user" | "assistant"; content: string };
-const clipText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max)}\n[…]`);
+const CLIP_MARK = "\n[…]";
+const clipText = (s: string, max: number) => {
+  const size = Math.max(0, Math.floor(max));
+  return s.length <= size ? s : size <= CLIP_MARK.length ? s.slice(0, size) : s.slice(0, size - CLIP_MARK.length) + CLIP_MARK;
+};
+const clipNewest = (s: string, size: number) => {
+  if (s.length <= size) return s;
+  if (size <= CLIP_MARK.length + 2) return s.slice(0, size);
+  const marker = CLIP_MARK + "\n";
+  const head = Math.ceil((size - marker.length) / 2);
+  return s.slice(0, head) + marker + s.slice(-(size - marker.length - head));
+};
 
 /**
  * A conversation turned into what the gateway accepts: text only, alternating, starting and ending with the user.
@@ -254,22 +274,27 @@ export function toGatewayMessages(system: string, messages: ChatMessage[], hasTo
   }
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
-  // The tool declaration is reserved whole or not at all: a clipped catalog would teach the model broken calls.
-  // It may take up to 70 % of the budget (the newest history, tool results first, keeps the rest).
-  const declared = hasTools && tools && tools.length <= budgetChars * 0.7 ? tools : "";
+  // Every character counts, including omission markers and protocol instructions.
+  // Reserve at least a third for the newest message; large catalogs can be
+  // omitted, but never silently overrun a small serving context.
+  const budget = Number.isFinite(budgetChars) ? Math.max(1, Math.floor(budgetChars)) : 1;
+  const last = merged[merged.length - 1]!;
+  const userReserve = Math.min(last.content.length, Math.max(1, Math.floor(budget / 3)));
+  const maxSystem = Math.max(0, budget - userReserve);
+  const declared = hasTools && tools && tools.length <= Math.min(budget * 0.7, Math.max(0, maxSystem - 500)) ? tools : "";
   const note = hasTools && !declared ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
-  const limit = Math.max(500, Math.floor(budgetChars / 3), declared.length + 2000);
-  // Work methods normally live at the end of the prompt. Reserve space before trimming it for the CPU gateway.
+  const limit = Math.min(maxSystem, Math.max(Math.floor(budget / 3), declared.length + Math.min(2000, Math.floor(budget / 3)), note.length));
+  // Work methods normally live at the end of the prompt. Reserve their
+  // complete text only when it fits without sacrificing the current request.
   const text = textMethodBrief(methodBrief);
-  const brief = text && text.length <= limit / 2 ? "\n\n" + text : "";
+  const brief = text && text.length + 2 <= Math.max(0, (limit - declared.length - note.length) / 2) ? "\n\n" + text : "";
   const prefix = brief ? system.replace(methodBrief, "") : system;
-  const sys = clipText(prefix, Math.max(500, limit - brief.length - declared.length)) + brief + declared + note;
-  // The newest turns first, within the budget (the model's full trained window, see qwen-models.ts).
-  let room = Math.max(1000, budgetChars - sys.length);
+  const sys = clipText(prefix, Math.max(0, limit - brief.length - declared.length - note.length)) + brief + declared + clipText(note, limit);
+  let room = budget - sys.length;
   const kept: Wire[] = [];
   for (let i = merged.length - 1; i >= 0; i--) {
     const m = merged[i];
-    if (m.content.length > room) { if (!kept.length) kept.unshift({ role: m.role, content: `[…]\n${m.content.slice(-room)}` }); break; }
+    if (m.content.length > room) { if (!kept.length) kept.unshift({ role: m.role, content: clipNewest(m.content, room) }); break; }
     kept.unshift(m);
     room -= m.content.length;
   }
@@ -335,10 +360,10 @@ export class QwenPrivateProvider implements LlmProvider {
     if (via === "invalid" || !("config" in c)) throw new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
     // The chosen model (picker entry `qwenprive:<alias>`); the router loads it on demand. Unknown ids keep the default.
     const model = qwenModelId(req.model);
-    const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
+    const maxTokens = qwenReplyBudget(model, s.contextTokens!, s.maxTokens!, req.maxTokens ?? s.maxTokens!);
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
     // The window is the chosen model's own trained maximum, never another model's.
-    const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
+    const budgetChars = Math.max(1, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
     const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief, toolBrief(req.tools, req.messages));
     // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
     if (req.probe) {
@@ -402,8 +427,8 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     try { await orchestratorCapabilities(config, 8000); } catch (err) { throw orchestratorProviderError(err, signal); }
     return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
   }
-  const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
-  const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
+  const maxTokens = qwenReplyBudget(model, s.contextTokens!, s.maxTokens!, req.maxTokens ?? s.maxTokens!);
+  const budgetChars = Math.max(1, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
   const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief, toolBrief(req.tools, req.messages));
   // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
   while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);

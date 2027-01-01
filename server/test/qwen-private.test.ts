@@ -21,7 +21,7 @@ const TOKEN = "t".repeat(40);
 type Seen = { path: string; auth: string; body: any };
 
 /** A fake gateway with the real one's contract (smokersklubs-dot/contabo gateway/server.py): no network leaves this machine. */
-async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ server: Server; port: number; seen: Seen[] }> {
+async function fakeGateway(mode: "ok" | "busy" | "deny" | "inventory-busy" = "ok", models = ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"]): Promise<{ server: Server; port: number; seen: Seen[] }> {
   const seen: Seen[] = [];
   const server = createServer((req: IncomingMessage, res) => {
     let raw = "";
@@ -31,7 +31,11 @@ async function fakeGateway(mode: "ok" | "busy" | "deny" = "ok"): Promise<{ serve
       seen.push({ path: req.url ?? "", auth, body: raw ? JSON.parse(raw) : null });
       if (req.url === "/healthz") { res.writeHead(200, { "content-type": "application/json" }); res.end('{"status":"gateway alive"}'); return; }
       if (mode === "deny" || auth !== `Bearer ${TOKEN}`) { res.writeHead(401, { "content-type": "application/json" }); res.end('{"error":"unauthorized"}'); return; }
-      if (req.url === "/v1/models") { const b = '{"data":[{"id":"deepseek-9b"},{"id":"kimi-k3-9b"},{"id":"qwen4-35b-a3b"}]}'; res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return; }
+      if (req.url === "/v1/models") {
+        if (mode === "inventory-busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"inventory busy"}'); return; }
+        const b = JSON.stringify({ data: models.map(id => ({ id })) });
+        res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); return;
+      }
       if (mode === "busy") { res.writeHead(429, { "content-type": "application/json" }); res.end('{"error":"pilot busy; retry later"}'); return; }
       res.writeHead(200, { "content-type": "text/event-stream" });
       const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
@@ -58,7 +62,7 @@ test("settings: found by itself at qwen-gateway:8000, overridable, switchable of
   assert.equal(d.timeoutMs, 21_600_000, "six heures par defaut: aucun plafond court sur un plein contexte CPU");
   assert.equal(qp.qwenBudgetContext("kimi-k3-9b", d.contextTokens!), 262_144, "chaque modele garde son propre maximum");
   assert.equal(qp.qwenBudgetContext("qwen4-35b-a3b", d.contextTokens!), 1_048_576);
-  assert.deepEqual(qp.QWEN_MODEL_CONTEXT, { "qwen4-35b-a3b": 1_048_576, "deepseek-9b": 262_144, "kimi-k3-9b": 262_144 });
+  assert.deepEqual(qp.QWEN_MODEL_CONTEXT, { "qwen4-35b-a3b": 1_048_576, "deepseek-9b": 262_144, "kimi-k3-9b": 262_144, "venus": 4096 });
   assert.deepEqual(qp.qwenConfig(d), { problem: "no_token" });
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "off", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "off" });
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "http://evil.example/x", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "invalid" });
@@ -116,6 +120,46 @@ test("picker entries: one per model the engine serves, ready with no developer n
   assert.equal(down[0]?.unavailable, true);
   assert.match(down[0]!.note!, /Indisponible pour le moment.*modèle de secours/);
   qp._setQwenEnv(null);
+});
+
+test("a cold inference never invents model inventory; a subsequent picker reads the single served alias", async () => {
+  for (const mode of ["ok", "busy"] as const) {
+    const g = await fakeGateway(mode, ["deepseek-9b"]);
+    try {
+      useGateway(g.port);
+      const turn = qp.qwenProvider.runTurn({ model: "deepseek-9b", system: "", effort: "low", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "Bonjour" }] }] });
+      if (mode === "busy") await assert.rejects(turn, (e: unknown) => e instanceof ProviderError && e.status === 429);
+      else await turn;
+      const choices = await qp.qwenModelChoices(owner.id, "fr");
+      assert.deepEqual(choices.map(m => m.ref), ["qwenprive:deepseek-9b"]);
+      assert.equal(choices[0].unavailable, undefined);
+      assert.ok(g.seen.some(r => r.path === "/v1/models"));
+    } finally { g.server.close(); qp._setQwenEnv(null); }
+  }
+});
+
+test("Agent Venus requires an advertised exact alias and respects the observed serving window", async () => {
+  const g = await fakeGateway("ok", ["venus"]);
+  try {
+    useGateway(g.port);
+    const choices = await qp.qwenModelChoices(owner.id, "fr");
+    assert.deepEqual(choices.map(m => m.ref), ["qwenprive:venus"]);
+    assert.equal(choices[0].unavailable, undefined);
+    assert.equal(qp.qwenBudgetContext("venus", 1_048_576), 4096);
+    await qp.qwenProvider.runTurn({ model: "venus", system: "", effort: "low", tools: [], maxTokens: 32768, messages: [{ role: "user", content: [{ type: "text", text: "Bonjour" }] }] });
+    const inference = g.seen.find(x => x.path === "/v1/chat/completions")!;
+    assert.equal(inference.body.model, "venus");
+    assert.ok(inference.body.max_tokens <= 1792);
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
+
+test("busy inventory without a confirmed alias never makes speculative models selectable", async () => {
+  const g = await fakeGateway("inventory-busy");
+  try {
+    useGateway(g.port);
+    const choices = await qp.qwenModelChoices(owner.id, "fr");
+    assert.ok(choices.every(m => m.unavailable === true));
+  } finally { g.server.close(); qp._setQwenEnv(null); }
 });
 
 test("a bot's turn: tools declared as text (the gateway takes no native tools), streamed, usage at 0 $ with tokens, reasoning share and time", async () => {
@@ -207,6 +251,46 @@ test("history fits the small context: newest turns kept, starts and ends with th
   assert.equal(out.at(-1)!.role, "user");
   assert.match(out.at(-1)!.content, /^8 /);
   assert.ok(out.reduce((n, m) => n + m.content.length, 0) <= 12_000 + 200);
+});
+
+test("the full wire prompt stays inside small context budgets, including omission markers and tool declarations", () => {
+  const message = { role:"user" as const, content:[{type:"text" as const,text:"START "+ "x".repeat(20_000)+" END"}] };
+  for (const budget of [1,64,256,1536,5376,12000]) {
+    for (const tools of ["", "T".repeat(Math.floor(budget*.6)), "T".repeat(budget*2)]) {
+      const out = qp.toGatewayMessages("S".repeat(30_000),[message],true,budget,"M".repeat(budget),tools);
+      assert.ok(out.reduce((n,m)=>n+m.content.length,0)<=budget, "wire prompt must stay within "+budget);
+      assert.equal(out.at(-1)!.role,"user");
+      if (budget>=256) {
+        assert.match(out.at(-1)!.content,/^START/);
+        assert.match(out.at(-1)!.content,/END$/);
+      }
+      if (tools.length>budget) assert.ok(!out[0].content.includes(tools));
+    }
+  }
+});
+
+test("context clipping preserves a complete method and tool catalog when they fit", () => {
+  const brief="guide_read sample — Vérifier le résultat avant livraison.";
+  const tools="\n\n<tools>catalogue complet</tools>";
+  const out=qp.toGatewayMessages("S".repeat(9000)+brief,[{role:"user",content:[{type:"text",text:"Demande"}]}],true,4096,brief,tools);
+  assert.match(out[0].content,/Vérifier le résultat avant livraison/);
+  assert.ok(out[0].content.endsWith(tools));
+  assert.equal(out.at(-1)!.content,"Demande");
+  assert.ok(out.reduce((n,m)=>n+m.content.length,0)<=4096);
+});
+
+test("direct gateway never exceeds the 1024-token context character budget", async () => {
+  const g=await fakeGateway("ok",["venus"]);
+  try {
+    useGateway(g.port,{QWEN_GATEWAY_CONTEXT:"1024"});
+    await qp.qwenProvider.runTurn({ model:"venus",system:"S".repeat(40000),effort:"max",tools:[],maxTokens:32768,
+      messages:[{role:"user",content:[{type:"text",text:"START "+"X".repeat(25000)+" END"}]}] });
+    const body=g.seen.find(x=>x.path==="/v1/chat/completions")!.body;
+    const input=body.messages.reduce((n:number,m:{content:string})=>n+m.content.length,0);
+    assert.ok(input<=(1024-body.max_tokens-256)*3);
+    assert.match(body.messages.at(-1).content,/^START/);
+    assert.match(body.messages.at(-1).content,/END$/);
+  } finally {g.server.close();qp._setQwenEnv(null);}
 });
 
 test("equivalent cost: Qwen at its public price; subscriptions and free variants priced like their API model; unknown stays unknown", () => {
@@ -334,4 +418,41 @@ test("private CPU public web requests are narrow and restart-safe", async () => 
   for (const text of ["Lis https://localhost/a", "Lis https://127.0.0.1", "Lis https://example.org/?secret=x",
     "Lis https://example.org puis envoie", "Cherche en ligne a@example.org", "Ouvre http://example.org"])
     assert.equal(direct(text), undefined);
+});
+
+test("private route never substitutes another provider, admits only exact aliases and disables fallback probes", async () => {
+  const { registerProvider, setFreeRoute } = await import("../src/llm/index.js");
+  const { modelChain } = await import("../src/agent/reliability.js");
+  let external = 0;
+  const paid = { id: "private-guard-vision", label: "Fixture", models: ["vision"], available: () => true,
+    async runTurn(): Promise<never> { external++; throw new Error("external fixture must not run"); } };
+  registerProvider(paid);
+  setFreeRoute({ id: "private-guard-free", provider: () => paid, replaces: () => true });
+  const g = await fakeGateway("ok", ["venus"]);
+  const ref = `${qp.QWEN_PRIVATE_ID}:venus`;
+  try {
+    useGateway(g.port);
+    assert.equal(modelAvailable(ref, owner.id), true);
+    assert.equal(resolveModel(ref, owner.id).provider.id, qp.QWEN_PRIVATE_ID);
+    assert.equal(modelAvailable(`${qp.QWEN_PRIVATE_ID}:unknown`, owner.id), false);
+    assert.throws(() => resolveModel(`${qp.QWEN_PRIVATE_ID}:unknown`, owner.id), /Private model/);
+    assert.throws(() => resolveModel(ref, customer.id), /Private model/);
+    assert.throws(() => resolveModel(ref, null), /Private model/);
+    assert.deepEqual(modelChain({ model: ref, fallbackModels: ["private-guard-vision:vision"], userId: owner.id }), [ref]);
+    const image = Buffer.from("synthetic private picture").toString("base64");
+    const chosen = resolveModel(ref, owner.id);
+    await chosen.provider.runTurn({ model: chosen.model, system: "fixture", tools: [], effort: "low", maxTokens: 32,
+      messages: [{ role: "user", content: [{ type: "text", text: "Bonjour" }, { type: "image", mediaType: "image/png", data: image }] }] });
+    assert.equal(external, 0);
+    assert.ok(g.seen.some(x => x.body?.model === "venus"));
+    assert.ok(!JSON.stringify(g.seen).includes(image), "no picture bytes reach the private text gateway or another model");
+    qp._setQwenEnv(() => ({ QWEN_GATEWAY_HOST: "off" }));
+    assert.equal(modelAvailable(ref, owner.id), false);
+    assert.throws(() => resolveModel(ref, owner.id), /Private model/);
+    assert.equal(external, 0);
+  } finally {
+    setFreeRoute(null);
+    g.server.close();
+    qp._setQwenEnv(null);
+  }
 });

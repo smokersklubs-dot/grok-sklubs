@@ -59,6 +59,22 @@ services:
       PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
       PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       MAX_DESKTOPS: "0"
+      # Puissance IA : paramètres propres à la préproduction, jamais hérités des clés de production.
+      # L'hôte doit être un alias privé déjà joignable et réservé à la qualification. Ne pas ouvrir de port,
+      # ajouter un réseau de production ou utiliser le moteur DISTIL partagé. Vide : orchestrateur non configuré.
+      CONTABO_ORCHESTRATOR_HOST: "${SKLUBOT_PREPROD_CONTABO_ORCHESTRATOR_HOST:-}"
+      CONTABO_ORCHESTRATOR_PORT: "${SKLUBOT_PREPROD_CONTABO_ORCHESTRATOR_PORT:-8000}"
+      CONTABO_ORCHESTRATOR_TOKEN: "${SKLUBOT_PREPROD_CONTABO_ORCHESTRATOR_TOKEN:-}"
+      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_PREPROD_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-21600000}"
+      # Passerelle directe facultative : aucune clé par défaut. Mettre l'hôte à off pour couper toute IA privée
+      # (y compris l'orchestrateur). Ne pas utiliser les identifiants d'une autre instance.
+      QWEN_GATEWAY_HOST: "${SKLUBOT_PREPROD_QWEN_GATEWAY_HOST:-}"
+      QWEN_GATEWAY_PORT: "${SKLUBOT_PREPROD_QWEN_GATEWAY_PORT:-}"
+      QWEN_GATEWAY_TOKEN: "${SKLUBOT_PREPROD_QWEN_GATEWAY_TOKEN:-}"
+      QWEN_GATEWAY_CONTEXT: "${SKLUBOT_PREPROD_QWEN_GATEWAY_CONTEXT:-}"
+      QWEN_GATEWAY_MAX_TOKENS: "${SKLUBOT_PREPROD_QWEN_GATEWAY_MAX_TOKENS:-}"
+      QWEN_GATEWAY_TIMEOUT_MS: "${SKLUBOT_PREPROD_QWEN_GATEWAY_TIMEOUT_MS:-}"
+      QWEN_PRIVATE_FOR_CUSTOMERS: "0"
       # Voix serveur de la préproduction (services ci-dessous) ; Kokoro allumé, Pocket et OmniVoice éteints.
       VOICE_LOCAL: "1"
       VOICE_STT_URL: "http://whisper:8080"

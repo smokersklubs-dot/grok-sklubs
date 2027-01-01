@@ -21,11 +21,12 @@ const { ProviderError } = await import("../src/llm/index.js");
 const KEY = "orchestrator-client-fixture-key-not-real";
 const JOB = "b".repeat(32);
 type Mode = "ok" | "busy" | "budget" | "failed" | "deny" | "slow" | "tool";
-type Fake = { server: Server; port: number; jobs: Record<string, any>[]; streams: string[]; closed: () => number };
+type Fake = { server: Server; port: number; jobs: Record<string, any>[]; streams: string[]; closed: () => number; cancellations: string[] };
 
 async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
   const jobs: Record<string, any>[] = [], streams: string[] = [];
   let closed = 0;
+  const cancellations: string[] = [];
   const server = createServer((req: IncomingMessage, res) => {
     void (async () => {
       let body = "";
@@ -39,6 +40,11 @@ async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
         jobs.push(JSON.parse(body));
         if (mode === "busy" || mode === "budget") { res.writeHead(429, { "content-type": "application/json" }).end(JSON.stringify({ error: mode === "busy" ? "client_queue_full" : "daily_budget_exhausted" })); return; }
         res.writeHead(202, { "content-type": "application/json" }).end(JSON.stringify({ id: JOB, status: "queued" }));
+        return;
+      }
+      if (req.method === "POST" && req.url === `/v1/jobs/${JOB}/cancel`) {
+        cancellations.push(req.url);
+        res.writeHead(200, { "content-type": "application/json" }).end('{"status":"cancelled"}');
         return;
       }
       if (req.url?.startsWith(`/v1/jobs/${JOB}/stream`)) {
@@ -61,7 +67,7 @@ async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
     })().catch(() => res.destroy());
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  return { server, port: (server.address() as AddressInfo).port, jobs, streams, closed: () => closed };
+  return { server, port: (server.address() as AddressInfo).port, jobs, streams, cancellations, closed: () => closed };
 }
 const via = (port: number, extra: Record<string, string> = {}) =>
   qp._setQwenEnv(() => ({ CONTABO_ORCHESTRATOR_HOST: "127.0.0.1", CONTABO_ORCHESTRATOR_PORT: String(port), CONTABO_ORCHESTRATOR_TOKEN: KEY,
@@ -184,6 +190,7 @@ test("closing a turn (the user stops) closes the stream, which cancels the job o
     await assert.rejects(turn, /stopped by the user/);
     for (let i = 0; i < 50 && o.closed() === 0; i++) await new Promise((r) => setTimeout(r, 20));
     assert.equal(o.closed(), 1);
+    assert.deepEqual(o.cancellations, [`/v1/jobs/${JOB}/cancel`]);
   } finally { stop(o); }
 });
 

@@ -9464,6 +9464,8 @@ export const hi: PartialDict = {
   "attach.audio": "वॉइस नोट {name}",
   "call.kept": "नेटवर्क नहीं: आपने जो कहा वह रखा गया है और नेटवर्क आते ही भेजा जाएगा।",
   "call.refused": "सर्वर ने मना किया",
+  "reason.inherit": "डिफ़ॉल्ट",
+  "reason.saving": "सहेज रहे हैं…",
   "reason.label": "रीज़निंग",
   "reason.botDefaultPlain": "बॉट का अपना",
   "reason.title": "इस बातचीत में रीज़निंग",

@@ -212,6 +212,8 @@ export async function orchestratorTurn(
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
   const started = performance.now();
+  let jobId: string | undefined;
+  let terminalReceived = false;
   try {
     const job = {
       objective: last.content, mode: spec.mode, priority: options.priority === "background" ? "background" : "interactive",
@@ -225,11 +227,13 @@ export async function orchestratorTurn(
     };
     const created = await call(config, "POST", "/v1/jobs", controller.signal, job);
     if (created.status !== 202 || !isRecord(created.body) || typeof created.body.id !== "string" || !/^[0-9a-f]{32}$/.test(created.body.id)) throw httpError(created);
-    const id = created.body.id;
+    const id = jobId = created.body.id;
     options.onActivity?.();
     const done = await readStream(config, id, controller.signal, onEvent, options.onActivity);
     const firstTokenMs = done.firstDeltaAt === null ? null : Math.round(done.firstDeltaAt - started);
     const j = done.job;
+    terminalReceived = ["succeeded", "failed", "cancelled", "blocked"].includes(String(j.status));
+    if (!terminalReceived) throw new OrchestratorError("orchestrator_response_invalid");
     const result = isRecord(j.result) ? j.result : {};
     const metrics = isRecord(j.metrics) ? j.metrics : {};
     const answer = typeof result.answer === "string" ? result.answer : "";
@@ -248,6 +252,12 @@ export async function orchestratorTurn(
       job: id.slice(0, 8), status: String(j.status), via: "orchestrator", execution,
     };
   } catch (e) {
+    // A disconnect normally cancels the job once streaming is established. A refused,
+    // interrupted or malformed stream may never establish that server-side guard.
+    // Cancel any accepted job without a confirmed terminal result, using a fresh bounded signal.
+    if (jobId && !terminalReceived) {
+      await orchestratorRequest(config, "POST", `/v1/jobs/${jobId}/cancel`, 1500).catch(() => undefined);
+    }
     if (timedOut) throw new OrchestratorError("orchestrator_timeout");
     if (controller.signal.aborted) throw new OrchestratorError("probe_cancelled");
     throw e instanceof OrchestratorError ? e : new OrchestratorError("orchestrator_unavailable");
@@ -262,6 +272,7 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
   Promise<{ job: Record<string, unknown>; streamed: boolean; firstDeltaAt: number | null }> {
   return new Promise((resolve, reject) => {
     let settled = false, buffer = "", bytes = 0, streamed = false, firstDeltaAt: number | null = null;
+    let previousEndedCR = false, firstPiece = true;
     let req: ClientRequest | undefined, res: IncomingMessage | undefined;
     const fail = (e: OrchestratorError) => { if (settled) return; settled = true; reject(e); res?.destroy(); req?.destroy(); };
     const handle = (event: string, data: string) => {
@@ -295,20 +306,32 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
       response.setEncoding("utf8");
       response.on("data", (piece: string) => {
         if (settled) return;
-        onActivity?.();
-        bytes += Buffer.byteLength(piece);
-        if (bytes > 16 * 1024 * 1024) { fail(new OrchestratorError("orchestrator_response_invalid")); return; }
-        buffer += piece;
-        let k: number;
         try {
+          onActivity?.();
+          bytes += Buffer.byteLength(piece);
+          if (bytes > 16 * 1024 * 1024) { fail(new OrchestratorError("orchestrator_response_invalid")); return; }
+          // SSE accepts LF, CRLF and CR. A CRLF can straddle two HTTP chunks.
+          let normalized = previousEndedCR && piece.startsWith("\n") ? piece.slice(1) : piece;
+          previousEndedCR = piece.endsWith("\r");
+          if (firstPiece && normalized.length) {
+            firstPiece = false;
+            if (normalized.charCodeAt(0) === 0xfeff) normalized = normalized.slice(1);
+          }
+          buffer += normalized.replace(/\r\n?/g, "\n");
+          let k: number;
           while (!settled && (k = buffer.indexOf("\n\n")) >= 0) {
             const block = buffer.slice(0, k);
             buffer = buffer.slice(k + 2);
             let event = "message";
             const data: string[] = [];
             for (const line of block.split("\n")) {
-              if (line.startsWith("event: ")) event = line.slice(7);
-              else if (line.startsWith("data: ")) data.push(line.slice(6));
+              if (!line || line.startsWith(":")) continue;
+              const colon = line.indexOf(":");
+              const field = colon < 0 ? line : line.slice(0, colon);
+              const rawValue = colon < 0 ? "" : line.slice(colon + 1);
+              const value = rawValue.startsWith(" ") ? rawValue.slice(1) : rawValue;
+              if (field === "event") event = value || "message";
+              else if (field === "data") data.push(value);
             }
             if (data.length) handle(event, data.join("\n"));
           }

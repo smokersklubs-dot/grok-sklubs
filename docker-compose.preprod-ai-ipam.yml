@@ -1,0 +1,8 @@
+# Optional override ONLY with both preproduction Compose files, on hosts whose automatic pools are exhausted.
+# The CIDR must first be verified against all local routes and Docker network subnets.
+networks:
+  preprod_ai:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${SKLUBOT_PREPROD_AI_SUBNET:?Choose a verified unused RFC1918 subnet}"

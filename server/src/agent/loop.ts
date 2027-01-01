@@ -20,7 +20,7 @@ import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, r
 import { MEMORY_SECRET_REFUSAL } from "./sensitive.js";
 import { memoryReceipt, prepareMemory, memoryBlock, readsSomething, type MemoryRequest } from "./memoryproof.js";
 import { prepareNativeCommand, cpuReceipt, takeNativeCommand } from "./cpucommand.js";
-import { replyTokensFor } from "../llm/outputlimits.js";
+import { replyTokensForContext } from "../llm/outputlimits.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
@@ -41,7 +41,7 @@ import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, stopLeftoverEngine, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js";
 import { appsAllowed, effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
-import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { appError, markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
+import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { threadOpening } from "./thread-opening.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { appError, markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
 import { builtinTools, higgsfieldFor, videoRoute, type BuiltinTool, type ToolOutput } from "./tools.js";
@@ -55,7 +55,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, simpleCause, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { appWriteAsk, authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHashFor, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeCutReplies, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint, settleCutApprovals } from "./restartguard.js";
+import { actionHashFor, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { AutoModelUnavailable, withQualifiedWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeCutReplies, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint, settleCutApprovals } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -563,17 +563,19 @@ function releaseTurn(botId: string) {
   const bot = bots.byId(botId); if (bot && !paused.get(botId)) clearLive(bot.userId, botId); bots.announce(bot);
 }
 
-/** What the model is told about the thread it answers in, the first time it speaks there. */
-function threadOpening(bot: BotRecord, thread: number): string {
-  const parent = rows.get(bot.id, bot.generation, thread);
-  if (!parent || parent.body.kind !== "message") return "[This is a thread: a side conversation in your chat.]";
-  const who = parent.body.role === "user" ? (parent.body.origin?.kind === "bot" ? parent.body.origin.name : "the user") : "you";
-  return `${outsiderOf(bot, thread) ? "" : branchContext(bot, thread)}[This is a thread: a side conversation on one message of your chat, written by ${who}. Keep to that subject; the main chat goes on separately. The message:]\n${clip(parent.body.text || "(a file)", 3000)}`;
-}
-
 async function runScopedTurn(botId: string, trigger: Trigger, thread: number): Promise<void> {
-  const bot = withWorkModel(bots.byId(botId), trigger); // nod item 2: a routine / background work runs on its own model (workmodel.ts)
+  const raw = bots.byId(botId);
+  if (raw?.parentId && bgTasks.byHelper(botId)?.state === "stopped") return;
+  const bot = await withQualifiedWorkModel(raw, trigger).catch((err: unknown) => {
+    if (!(err instanceof AutoModelUnavailable) || !raw) throw err;
+    if (raw.parentId && bgTasks.byHelper(botId)?.state === "stopped") return null;
+    // Expected policy refusal, not a crash: do not hand this request to a retry or a teammate.
+    rows.append(raw, { kind: "notice", tone: "warn", text: tr(users.localeOf(raw.userId), "Auto: no permitted, qualified private model is available. No external model was called.") }, thread);
+    return null;
+  });
   if (!bot || bot.kind !== "agent") return;
+  // Model selection can yield before an AbortController exists; honour any stop during that window.
+  if (bot.parentId && bgTasks.byHelper(botId)?.state === "stopped") return;
   const user = users.byId(bot.userId);
   if (!user) return; keepWhose(bot, trigger, thread);
   if (managedRunNeedsGuardedModel(bot, trigger, thread) || staleEndReview(bot, trigger, thread)) return;
@@ -999,7 +1001,7 @@ async function modelLoop(turn: Turn) {
   let continuations = 0;
   let nudged = false;
   for (let step = 0; step < config.maxSteps; step++) {
-    if (turn.signal.aborted) throw new Error("aborted"); await safePoint(bot.id); if (step > 0 && !carry && overTimeBudget(turn)) return; // L18: a graceful stop parks the turn here, between two steps; L90 time budget (turnbudget.ts)
+    if (turn.signal.aborted) throw new Error("aborted"); await safePoint(bot.id); turn.signal.throwIfAborted(); if (step > 0 && !carry && overTimeBudget(turn)) return; // L18: a graceful stop parks the turn here, between two steps; L90 time budget (turnbudget.ts)
     // A usage cap (usagecaps.ts), at the same safe point: the turn stops before its next step; what it did is kept and a
     // continuation waits on the cap's card. A person's own turn goes on under an "unattended" cap.
     const capped = step > 0 && !carry && usageCaps.any(turn.user.id) ? blockingCap(bot, turnAttended(bot.id)) : null;
@@ -1025,7 +1027,7 @@ async function modelLoop(turn: Turn) {
     // maxTokens: one answer's length follows the thinking level, the same on every provider (llm/outputlimits.ts).
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: stream.systemPrompt(), methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, maxTokens: replyTokensFor(bot.effort as Effort), conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: stream.systemPrompt(), methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, maxTokens: replyTokensForContext(bot.effort as Effort, contextWindowOf(turn.user.id, turn.modelRef), turnContextTokens(turn)), conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1043,6 +1045,8 @@ async function modelLoop(turn: Turn) {
     for (let attempt = 0; !result;) {
       if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
       try {
+        // Compaction can yield while Stop is pressed. Never enter a provider with an already aborted turn.
+        turn.signal.throwIfAborted();
         result = await call(); if (!freeRelay) answered(bot, turn.thread, loc, chain[at]); // back on the main model: one line (primaryrest.ts)
       } catch (err) {
         if (turn.signal.aborted) { stream.finish(); throw err; }

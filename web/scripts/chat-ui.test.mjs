@@ -96,6 +96,38 @@ test("the conversation model picker fits a phone, scrolls and searches the full 
   } finally { await ctx.close(); }
 });
 
+test("top model action and power slider use independent conversation fields", { skip }, async () => {
+  const { page, ctx } = await openChat();
+  try {
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.__powerWrites = [];
+      window.fetch = (input, init) => {
+        const path = new URL(typeof input === "string" ? input : input.url, location.href).pathname;
+        if (path.includes("/conversations/") && init?.method === "PATCH") {
+          window.__powerWrites.push(JSON.parse(String(init.body)));
+          return Promise.resolve(Response.json({ ok: true }));
+        }
+        return original(input, init);
+      };
+    });
+    await page.getByRole("button", { name: "Modèle de cette conversation" }).click();
+    await page.getByRole("dialog", { name: "Modèle de cette conversation" }).waitFor();
+    await page.keyboard.press("Escape");
+    const slider = page.getByRole("slider", { name: "Réflexion dans cette conversation" });
+    await slider.focus();
+    await slider.press("End");
+    await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === "xhigh"));
+    assert.equal(await slider.getAttribute("aria-valuetext"), "Maximum");
+    await slider.press("Home");
+    await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === ""));
+    await slider.press("ArrowRight");
+    await page.waitForFunction(() => window.__powerWrites.some(p => p.effort === "auto"));
+    assert.equal(await slider.getAttribute("aria-valuetext"), "Auto");
+    assert.ok(await page.evaluate(() => window.__powerWrites.every(p => Object.keys(p).join() === "effort")));
+  } finally { await ctx.close(); }
+});
+
 test("opens at the bottom and follows new rows", { skip }, async () => {
   const { page, ctx, errors } = await openChat();
   assert.ok((await gap(page)) <= 2, "opened at the bottom");
@@ -345,4 +377,42 @@ test("cards: drawn from events; an approval's buttons call its route with the de
   await page.waitForFunction(() => [...document.querySelectorAll(".traj-side img")].every((i) => i.complete && i.naturalWidth > 0));
   assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
   await ctx.close();
+});
+
+test("rapid model picks persist in order and the latest one stays in the header", { skip }, async () => {
+  const { page, ctx, errors } = await openChat();
+  try {
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.__modelWrites = [];
+      window.fetch = async (input, init) => {
+        const path = new URL(typeof input === "string" ? input : input.url, location.href).pathname;
+        if (path === "/api/models") return Response.json({ models: [
+          { ref: "fixture:second", model: "second", provider: "Fixture", kind: "api" },
+        ] });
+        if (path.includes("/conversations/") && init?.method === "PATCH") {
+          const model = JSON.parse(String(init.body)).model;
+          window.__modelWrites.push(model);
+          if (model === "auto") await new Promise(resolve => { window.__finishFirst = resolve; });
+          window.__storedModel = model;
+          return Response.json({ ok: true });
+        }
+        return original(input, init);
+      };
+    });
+    const opener = page.getByRole("button", { name: "Modèle de cette conversation" });
+    const dialog = page.getByRole("dialog", { name: "Modèle de cette conversation" });
+    await opener.click();
+    await dialog.getByRole("button", { name: "Auto", exact: true }).click();
+    await page.waitForFunction(() => !!window.__finishFirst);
+    await opener.click();
+    await dialog.getByRole("button", { name: /^second/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(await page.evaluate(() => window.__modelWrites), ["auto"]);
+    await page.evaluate(() => window.__finishFirst());
+    await page.waitForFunction(() => window.__storedModel === "fixture:second");
+    await page.waitForFunction(() => document.querySelector(".work-model")?.textContent?.toLowerCase().includes("second"));
+    assert.deepEqual(await page.evaluate(() => window.__modelWrites), ["auto", "fixture:second"]);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
 });
