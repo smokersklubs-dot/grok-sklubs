@@ -1,0 +1,341 @@
+{
+  "schema_version": 1,
+  "benchmark": "Kaggle T4x2 v2/v3 text; v2 image; v4 video; 30/12/2026",
+  "activation": "manual owner lab only; never auto-route; no deployment",
+  "text_models": {
+    "minicpm5-15b": {
+      "role_proposal": "conversation textuelle rapide",
+      "repo": "openbmb/MiniCPM5-15B-A2.5B-GGUF",
+      "revision": "b88a7997e986940c7c55bb6f584ff73d2322ae66",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF",
+      "files": [
+        "MiniCPM5-15B-A2.5B-Q4_K_M.gguf"
+      ],
+      "min_free_mib_each_of_two_gpus": 6144,
+      "engine_build": 13710,
+      "context": 8192,
+      "extra_args": [
+        "--min-p",
+        "0"
+      ],
+      "draft_file_index": null,
+      "evidence": {
+        "passed": 12,
+        "total": 12,
+        "median_tps": 97.89382799138387,
+        "median_first_content_ms": 530.5,
+        "count_first_content_under_800_ms": 7,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 4839 MiB",
+          "Tesla T4, 4741 MiB"
+        ],
+        "pid_gpu_compute_proven": null
+      },
+      "qualified_scope": "basic text only",
+      "activation": "lab-only; disabled by default"
+    },
+    "muse-glimmer-30b": {
+      "role_proposal": "assistant textuel généraliste",
+      "repo": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+      "revision": "916bf4e6737f6e99751310a7d4c569f21da516aa",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF",
+      "files": [
+        "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+      ],
+      "min_free_mib_each_of_two_gpus": 11264,
+      "engine_build": 13710,
+      "context": 8192,
+      "extra_args": [
+        "--spec-type",
+        "draft-dflash",
+        "--spec-draft-n-max",
+        "15",
+        "-ngld",
+        "999",
+        "--chat-template-kwargs",
+        "{\"reasoning_effort\":\"low\"}"
+      ],
+      "draft_file_index": 1,
+      "evidence": {
+        "source": "docs/intelligence/ollobu-kaggle-text-v3-20261230.json",
+        "notebook_version": 390494640,
+        "passed": 12,
+        "total": 12,
+        "median_tps": 50.51714519179849,
+        "median_first_content_ms": 1307.5,
+        "count_first_content_under_800_ms": 0,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 8745 MiB",
+          "Tesla T4, 9505 MiB"
+        ],
+        "pid_gpu_compute_proven": true,
+        "cold_first_content_ms": 22631,
+        "gpu_process_mib": [
+          8594,
+          9354
+        ],
+        "json_passed": 2,
+        "json_total": 2,
+        "native_route_qualified": false
+      },
+      "qualified_scope": "basic text only",
+      "activation": "lab-only; disabled by default",
+      "v2_evidence": {
+        "passed": 12,
+        "total": 12,
+        "median_tps": 50.36524123466252,
+        "median_first_content_ms": 1306.5,
+        "count_first_content_under_800_ms": 0,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 8745 MiB",
+          "Tesla T4, 9505 MiB"
+        ],
+        "pid_gpu_compute_proven": true
+      }
+    },
+    "qwen4-35b-a3b": {
+      "role_proposal": "raisonnement et code, qualification approfondie requise",
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+      "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+        "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+      ],
+      "min_free_mib_each_of_two_gpus": 13312,
+      "engine_build": 13710,
+      "context": 8192,
+      "extra_args": [
+        "--load-mode",
+        "mmap",
+        "--lazy-mode",
+        "on",
+        "-ot",
+        "per_layer_token_embd=CPU",
+        "--spec-type",
+        "draft-mtp",
+        "--spec-draft-n-max",
+        "2",
+        "--reasoning-budget",
+        "512"
+      ],
+      "draft_file_index": null,
+      "evidence": {
+        "source": "docs/intelligence/ollobu-kaggle-text-v3-20261230.json",
+        "notebook_version": 390494640,
+        "passed": 12,
+        "total": 12,
+        "median_tps": 39.69684971828771,
+        "median_first_content_ms": 1087,
+        "count_first_content_under_800_ms": 4,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 11161 MiB",
+          "Tesla T4, 12189 MiB"
+        ],
+        "pid_gpu_compute_proven": true,
+        "cold_first_content_ms": 105735,
+        "gpu_process_mib": [
+          11010,
+          12038
+        ],
+        "json_passed": 2,
+        "json_total": 2,
+        "native_route_qualified": false
+      },
+      "qualified_scope": "basic text only",
+      "activation": "lab-only; disabled by default",
+      "v2_evidence": {
+        "passed": 10,
+        "total": 12,
+        "median_tps": 53.22770954552173,
+        "median_first_content_ms": 949.5,
+        "count_first_content_under_800_ms": 5,
+        "gpu_memory_snapshot": [
+          "Tesla T4, 11161 MiB",
+          "Tesla T4, 12189 MiB"
+        ],
+        "pid_gpu_compute_proven": true
+      }
+    }
+  },
+  "media_models": {
+    "flux2-klein-4b": {
+      "repo": "black-forest-labs/FLUX.2-klein-4B",
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+      "license": "Apache-2.0",
+      "status": "kaggle-image-tested-2-of-2; native Ollobu route untested",
+      "pipeline": "Flux2KleinPipeline",
+      "modes": [
+        "text-to-image",
+        "image-edit"
+      ],
+      "width": 768,
+      "height": 768,
+      "steps": 4,
+      "guidance_scale": 1,
+      "seconds": [
+        29.04,
+        28.223
+      ],
+      "gpu_peak_mib": [
+        7990.8,
+        8777.9
+      ],
+      "enabled": false
+    },
+    "wan22-ti2v-5b": {
+      "repo": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+      "revision": "b8fff7315c768468a5333511427288870b2e9635",
+      "license": "Apache-2.0",
+      "status": "Kaggle v4 two technical video tests passed; visual quality failed; native Ollobu route untested; ordinary use blocked",
+      "modes": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "v2_profile": {
+        "width": 448,
+        "height": 256,
+        "frames": 17,
+        "text_encoder": "FP32 CPU",
+        "transformer": "FP16"
+      },
+      "enabled": false,
+      "v2_evidence": {
+        "text_to_video": {
+          "passed": false,
+          "peak_allocated_mib": [
+            9678.2,
+            0
+          ],
+          "text_encode_seconds": 118.98,
+          "load_seconds": 298.054,
+          "error": "CPU/CUDA0 mismatch in condition_embedder.time_proj"
+        },
+        "image_to_video": {
+          "passed": false,
+          "peak_allocated_mib": [
+            0,
+            12367.3
+          ],
+          "text_encode_seconds": 68.699,
+          "load_seconds": 136.866,
+          "error": "CPU/CUDA1 mismatch in condition_embedder.time_proj"
+        },
+        "mp4_count": 0,
+        "notebook_status": "COMPLETE",
+        "exit_codes": [
+          1,
+          1
+        ]
+      },
+      "v3_candidate": {
+        "placement": "UMT5 FP32 CPU; FP16 embeddings + transformer and FP32 VAE explicit single CUDA device, no CPU offload",
+        "minimum_free_gib": 14,
+        "frames": 17,
+        "fps": 16,
+        "steps": 24,
+        "cuda_tested": false
+      },
+      "v4_evidence": {
+        "notebook_version": 390523920,
+        "source": "docs/intelligence/OLLOBU-GPU-LAB-KAGGLE-V4-20261230.md",
+        "notebook_status": "COMPLETE",
+        "exit_codes": [
+          0,
+          0
+        ],
+        "mp4_count": 2,
+        "duration_seconds": 687,
+        "visual_quality_qualified": false,
+        "native_ollobu_qualified": false,
+        "video_decode_verified": true,
+        "tests": [
+          {
+            "mode": "text-to-video",
+            "passed": true,
+            "width": 448,
+            "height": 256,
+            "frames": 17,
+            "fps": 16,
+            "steps": 24,
+            "seconds": 57.333,
+            "text_encode_seconds": 119.289,
+            "load_seconds": 313.49,
+            "peak_allocated_mib": [
+              14194.4,
+              0
+            ],
+            "mean_frame_difference": 20.73734474182129,
+            "bytes": 87205
+          },
+          {
+            "mode": "image-to-video",
+            "passed": true,
+            "width": 448,
+            "height": 256,
+            "frames": 17,
+            "fps": 16,
+            "steps": 24,
+            "seconds": 50.049,
+            "text_encode_seconds": 69.02,
+            "load_seconds": 154.626,
+            "peak_allocated_mib": [
+              0,
+              14195.8
+            ],
+            "mean_frame_difference": 9.862286567687988,
+            "bytes": 40892
+          }
+        ]
+      },
+      "bf16_candidate": {
+        "status": "experimental, CUDA untested; no commercial quality qualification",
+        "operator_env": "OLLOBU_GPU_WAN_PRECISION=bf16",
+        "transformer_and_embeddings": "BF16",
+        "vae_and_cpu_text_encoder": "FP32",
+        "minimum_free_gib": 24,
+        "cuda_compute_capability_major_min": 8,
+        "same_v4_profile_for_comparison": true,
+        "fallback": false,
+        "enabled": false
+      }
+    }
+  },
+  "excluded": {
+    "mistral5nano": "separate MaaS commercial license must be qualified",
+    "quokka": "insufficient speed on tested GPUs",
+    "gpt-oss-120b": "not tested in this campaign"
+  },
+  "zerogpu_evidence": {
+    "source": "Private @mexrt ZeroGPU Spaces, manual smoke tests reported 2026-12-30; not interchangeable with GGUF Kaggle evidence",
+    "quota_last_observed_minutes": {
+      "used": 4.3,
+      "limit": 5
+    },
+    "qwen_fp8": {
+      "repo": "Qwen/Qwen4-35B-A3B-FP8",
+      "gpu_requested_gb": 96,
+      "peak_allocated_gib": 55.466,
+      "first_generated_token_ms": 38632,
+      "wall_ms": 38645,
+      "generated_tokens": 1,
+      "passed": false,
+      "corrective_commit": "044495b015bbbd4c556e972143260c45c5e4df3b",
+      "retested": false
+    },
+    "z_image_turbo": {
+      "repo": "Tongyi-MAI/Z-Image-Turbo",
+      "gpu_requested_gb": 48,
+      "wall_ms": 1989,
+      "peak_allocated_gib": 19.895,
+      "width": 512,
+      "height": 512,
+      "qualification": "generation smoke test only; commercial license and native adapter not qualified",
+      "native_enabled": false
+    }
+  }
+}

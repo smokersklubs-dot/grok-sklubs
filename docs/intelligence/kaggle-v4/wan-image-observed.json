@@ -1,0 +1,47 @@
+{
+  "mode": "wan-image",
+  "model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+  "revision": "b8fff7315c768468a5333511427288870b2e9635",
+  "gpu": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "transformer_dtype": "float16",
+  "text_encoder_dtype": "float32 CPU",
+  "allocation": "GPU 1 explicit placement, no Accelerate offload",
+  "tests": [
+    {
+      "test": "image-to-video",
+      "prompt": "Slow camera orbit around the product pouch. The object stays rigid and its materials and color are preserved. Clean studio lighting.",
+      "passed": true,
+      "height": 256,
+      "width": 448,
+      "requested_frames": 17,
+      "steps": 24,
+      "raw_shape": [
+        17,
+        256,
+        448,
+        3
+      ],
+      "raw_dtype": "float32",
+      "finite_fraction": 1,
+      "raw_min": 0,
+      "raw_max": 1,
+      "frames": 17,
+      "fps": 16,
+      "raw_std": 0.3165486454963684,
+      "std_uint8": 80.72492140640817,
+      "mean_frame_difference": 9.862286567687988,
+      "file": "wan-image.mp4",
+      "bytes": 40892,
+      "seconds": 50.049,
+      "peak_allocated_mib": [
+        0,
+        14195.8
+      ]
+    }
+  ],
+  "text_encode_seconds": 69.02,
+  "load_seconds": 154.626
+}

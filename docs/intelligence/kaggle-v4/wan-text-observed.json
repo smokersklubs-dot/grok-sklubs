@@ -1,0 +1,47 @@
+{
+  "mode": "wan-text",
+  "model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+  "revision": "b8fff7315c768468a5333511427288870b2e9635",
+  "gpu": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "transformer_dtype": "float16",
+  "text_encoder_dtype": "float32 CPU",
+  "allocation": "GPU 0 explicit placement, no Accelerate offload",
+  "tests": [
+    {
+      "test": "text-to-video",
+      "prompt": "A simple unbranded navy paper stand-up pouch rotating slowly on a pale studio platform, fixed soft light, smooth product commercial camera movement.",
+      "passed": true,
+      "height": 256,
+      "width": 448,
+      "requested_frames": 17,
+      "steps": 24,
+      "raw_shape": [
+        17,
+        256,
+        448,
+        3
+      ],
+      "raw_dtype": "float32",
+      "finite_fraction": 1,
+      "raw_min": 0,
+      "raw_max": 1,
+      "frames": 17,
+      "fps": 16,
+      "raw_std": 0.3040824830532074,
+      "std_uint8": 77.54237524123624,
+      "mean_frame_difference": 20.73734474182129,
+      "file": "wan-text.mp4",
+      "bytes": 87205,
+      "seconds": 57.333,
+      "peak_allocated_mib": [
+        14194.4,
+        0
+      ]
+    }
+  ],
+  "text_encode_seconds": 119.289,
+  "load_seconds": 313.49
+}

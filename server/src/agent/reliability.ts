@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { config } from "../config.js";
+import { localGpuRef } from "../local-gpu-policy.js";
 import { defaultModelRef, modelAvailable, ProviderError, type ToolUseBlock } from "../llm/index.js";
 import { settings, type BotRecord } from "../store.js";
 import { automaticFreeBackups, defaultFreeBackups } from "../free-model-relay.js";
@@ -18,6 +19,7 @@ import type { ToolOutput } from "./tools.js";
  */
 export function modelChain(bot: Pick<BotRecord, "model" | "fallbackModels" | "userId">): string[] {
   const own = bot.model || defaultModelRef();
+  if (localGpuRef(own)) return [own]; // no paid or external backup for this private lab
   const reliability = settings.reliability(bot.userId);
   const free = isEngineRef(own) ? null : automaticFreeBackups(own, bot.userId);
   if (free) return reliability.freeRelay ? [own, ...free] : [own];

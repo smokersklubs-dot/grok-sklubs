@@ -1,0 +1,51 @@
+{
+  "mode": "wan-text",
+  "model": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+  "revision": "b8fff7315c768468a5333511427288870b2e9635",
+  "gpu": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "transformer_dtype": "float16",
+  "text_encoder_dtype": "float32 CPU",
+  "allocation": "GPU 0 explicit placement, no Accelerate offload",
+  "tests": [
+    {
+      "test": "text-to-video",
+      "prompt": "A single matte navy stand-up paper pouch, centered and fully visible, sealed straight top and crisp folded base, on a white plinth against a pale warm grey seamless studio background. Locked camera, constant softbox lighting. The pouch turns just five degrees smoothly on its base. Stable silhouette, realistic paper texture, no lettering.",
+      "passed": true,
+      "height": 256,
+      "width": 448,
+      "requested_frames": 17,
+      "steps": 40,
+      "profile": "v5-stability",
+      "visual_review_required": true,
+      "raw_shape": [
+        17,
+        256,
+        448,
+        3
+      ],
+      "raw_dtype": "float32",
+      "finite_fraction": 1,
+      "raw_min": 0,
+      "raw_max": 1,
+      "raw_std": 0.31508609652519226,
+      "std_uint8": 80.34927064650537,
+      "mean_frame_difference": 5.541356563568115,
+      "max_frame_delta": 12.261314392089844,
+      "mean_luma_jump": 2.104495638892761,
+      "file": "wan-text.mp4",
+      "frames": 17,
+      "fps": 16,
+      "bytes": 29483,
+      "seconds": 72.869,
+      "peak_allocated_mib": [
+        14194.4,
+        0
+      ]
+    }
+  ],
+  "text_encode_seconds": 119.101,
+  "load_seconds": 310.766
+}

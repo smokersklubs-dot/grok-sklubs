@@ -2,6 +2,8 @@ import { AnthropicProvider } from "./anthropic.js";
 import { DemoProvider } from "./demo.js";
 import { OpenAiCompatProvider } from "./openai-compat.js";
 import type { LlmProvider } from "./types.js";
+import { ProviderError } from "./types.js";
+import { LOCAL_GPU_ID, localGpuRef } from "../local-gpu-policy.js";
 import { withTimeouts } from "./timeouts.js";
 import { readsImages, setReaderSource, withImageReading } from "./imagetext.js";
 import { withMasking } from "../secretmask.js";
@@ -135,7 +137,7 @@ const handOut = (userId: string | null | undefined, r: { provider: LlmProvider; 
   const p = gate && userId ? gate.wrap(userId, r.provider) : r.provider;
   // A model that does not read images gets each picture read for it by a model of this account (imagetext.ts).
   // Magpie audit item 4 (secretmask.ts): secrets are masked just before every call and put back in what comes back.
-  return { provider: withMasking(withImageReading(p, r.model, userId, r.provider), userId), model: r.model };
+  return { provider: withMasking(r.provider.id === LOCAL_GPU_ID ? p : withImageReading(p, r.model, userId, r.provider), userId), model: r.model };
 };
 
 /** The models of this account that read images, best first (imagetext.ts): a chosen reader, the same provider, its own, the server's. */
@@ -160,6 +162,12 @@ export function resolveModel(ref: string | null | undefined, userId?: string | n
   return dflt ? { provider: group!, model: dflt } : handOut(userId, raw);
 }
 function resolveRaw(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
+  // An explicit private GPU reference is fail-closed, even when the worker or key vanishes.
+  if (ref && localGpuRef(ref)) {
+    const p = providers.find(p => p.id === LOCAL_GPU_ID), model = ref.slice(ref.indexOf(":") + 1);
+    if (!p?.available() || !p.models.includes(model) || !permitted(userId, p)) throw new ProviderError("Local GPU unavailable; no fallback.", { status: 503, transient: false });
+    return { provider: p, model };
+  }
   const free = freeFor(userId);
   if (free && isFreeRef(ref)) return { provider: free, model: ref!.slice(ref!.indexOf(":") + 1) };
   let base: { provider: LlmProvider; model: string };
@@ -214,6 +222,10 @@ export function awaitsAgreement(ref: string, userId?: string | null): boolean {
 }
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
+  if (localGpuRef(ref)) {
+    const p = providers.find(p => p.id === LOCAL_GPU_ID);
+    return !!p?.available() && p.models.includes(ref.slice(ref.indexOf(":") + 1)) && permitted(userId, p);
+  }
   if (awaitsAgreement(ref, userId)) return false;
   if (isFreeRef(ref)) return !!freeFor(userId);
   if (isGroupRef(ref)) return !!userId && groupRoute!.has(userId, ref.slice(ref.indexOf(":") + 1));
