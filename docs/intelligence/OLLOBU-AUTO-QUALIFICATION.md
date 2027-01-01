@@ -15,13 +15,11 @@ Read-only checks on the authorized Coolify VPS:
 
 Before declaring all phases green: connect a dedicated authorized preproduction model gateway using approved configuration; collect true measurements, qualify the GPU via its existing private status endpoint and synthetic owner-only jobs, exercise PC-off fallback, run multi-companion pause/resume/stop and physical clients. Do not expose ports or send private workspace data to the PC.
 
-
 ## Follow-up — 2026-12-29 19:06–19:14 UTC
 
 The original CPU pilot reports no active engine; its historical 9B files are reported absent. The shared orchestrator's configured gateway is not resolvable; the old test app service exposes 3000/tcp, not the inference gateway. The two private RTX tunnel listeners are absent. The existing Windows scheduled task is `SKLUBOT GPU node` (see Contabo bench/gpu/gpu_node_install.ps1); starting it on the authorized Windows session is required if it is installed. No new public ports, key changes, model restore or deployment performed. The sole DISTIL Venus slot remains occupied.
 
-The exact observed alias `venus` is now recognized as a private model candidate with a conservative **4096-token serving ceiling**, not the 1M trained context. Selection still requires an authenticated inventory from the configured Ollobu gateway; the isolated DISTIL worker is not that gateway. Automatic selection also requires a completed real benchmark. The previously configured CPU model aliases are not restored by this code. Muse remains unverified (no alias guessed).
-
+The exact observed alias `venus` is now recognized as a private model candidate with a conservative **4096-token serving ceiling**, not the 1M trained context. Selection still requires an authenticated inventory from the configured Ollobu gateway; the isolated DISTIL worker is not that gateway. The previously configured CPU model aliases are not restored by this code. Muse remains unverified (no alias guessed).
 
 ## Revised qualification manifest
 
@@ -34,3 +32,11 @@ The original arithmetic-only set is superseded by an exact manifest of 15 synthe
 - The owner web composer serializes model selections on the existing generation-scoped conversation PATCH endpoint. A late initial GET cannot overwrite a confirmed choice. A closed conversation cannot update another conversation's header.
 
 No schema, credential or deployment changes. Reverting this change restores the prior selection and qualification behavior. Local regression fixtures exercise interrupted inventory and concurrent saves without making model calls. Physical devices, VPS inventory, GPU and live inference still require independent evidence.
+
+## Scope decision — 2026-12-31 (supersedes earlier PC/GPU action items)
+
+The owner removed the personal RTX 4060 and its Windows tunnel from the acceptance scope. Do not request, reconnect, restart, test or wait for that PC; do not send SKLUBS/MEKO private data to it. Its physical qualification is **out of scope and not passed**. Keep generic GPU routing and its telemetry, freshness, admission and privacy guards optional; no model may be selected merely because a generic GPU path exists.
+
+The earlier 2026-12-29 PC/tunnel action items above are retained as historical diagnostics only and are not current actions or release blockers. Current Auto eligibility remains strict: exact alias must be advertised by the authorized Ollobu-connected engine, permitted by policy, and have a complete, fresh, real benchmark meeting the thresholds above. The isolated DISTIL `venus` observation is not an Ollobu inventory and is not eligible. No paid model or paid API may be introduced to fill a gap. Free external compute is eligible only after explicit authorization, privacy isolation, and real qualification; no private SKLUBS/MEKO material may be sent to a personal device or unapproved external service.
+
+No new inference, benchmark, VPS workload, device test, purchase, merge or deployment is authorized by this documentation update.
