@@ -1,0 +1,1493 @@
+{
+  "pid": 44,
+  "torch": "2.11.0+cu130",
+  "transformers": "5.20.2",
+  "models": {
+    "deepseek-r1-0528-qwen3-8b": {
+      "rows": [
+        {
+          "case": "arithmetic-v1",
+          "prompt_sha": "1a98696e7f2e105b5c1fb0b07d64e22128513511404e84a3aae161509c507794",
+          "effective_prompt_sha": "0e2a8c743f5bfb8877103196367f7c01bc19b31ded502f1d50fbcb5b19cd05df",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "62f77e7d6197863ac98d9e0cfa76bea0c8e05379ed5281afbe72f7fc206fe37b",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "372",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 10.2886,
+          "tokens": 111,
+          "tps": 10.79,
+          "hits": [
+            111,
+            111
+          ],
+          "answer_sha": "62f77e7d6197863ac98d9e0cfa76bea0c8e05379ed5281afbe72f7fc206fe37b",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            46.401,
+            46.2
+          ],
+          "ms": 10432,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json-v1",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4804b15ac0b7094e5e444aa661f975e49c1e6d6a197154130c095da27950d52e",
+          "thinking_enabled": false,
+          "syntax_prefix": true,
+          "raw_final_sha": "c8de92d304545424d4cfcd0185892fc9c07e4e4a884083de928116f1abbb6e30",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{took:\u01203,\u0120count:\u01203}",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.9388,
+          "tokens": 12,
+          "tps": 12.78,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "c8de92d304545424d4cfcd0185892fc9c07e4e4a884083de928116f1abbb6e30",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            5.146,
+            5.135
+          ],
+          "ms": 952,
+          "status": 503,
+          "code": "worker_unavailable_or_failed",
+          "passed": false
+        },
+        {
+          "case": "arithmetic",
+          "prompt_sha": "dfa769f336af7eff209aeadd8e89d4bc7eb23239a7da926dac16f12aaca25cac",
+          "effective_prompt_sha": "db9a10a28674cefaab71844fceab5b999fdeb0457f740922729e7c7c54ec135d",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "8cd2510271575d8430c05368315a87b9c4784c7389a47496080c1e615a2a00b6",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "177",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 9.8632,
+          "tokens": 128,
+          "tps": 12.98,
+          "hits": [
+            128,
+            128
+          ],
+          "answer_sha": "8cd2510271575d8430c05368315a87b9c4784c7389a47496080c1e615a2a00b6",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            53.094,
+            53.04
+          ],
+          "ms": 9877,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "json",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4804b15ac0b7094e5e444aa661f975e49c1e6d6a197154130c095da27950d52e",
+          "thinking_enabled": false,
+          "syntax_prefix": true,
+          "raw_final_sha": "c8de92d304545424d4cfcd0185892fc9c07e4e4a884083de928116f1abbb6e30",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{took:\u01203,\u0120count:\u01203}",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.9616,
+          "tokens": 12,
+          "tps": 12.48,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "c8de92d304545424d4cfcd0185892fc9c07e4e4a884083de928116f1abbb6e30",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            5.13,
+            5.161
+          ],
+          "ms": 971,
+          "status": 503,
+          "code": "worker_unavailable_or_failed",
+          "passed": false
+        },
+        {
+          "case": "code",
+          "prompt_sha": "dfe7c05ea091c078cc9f966be64e8fff1a8b448350af767588d06cb5b493d40b",
+          "effective_prompt_sha": "b55bf7df60636d2e5a3b23d2a7e069d7b75d6e1c93d0fc09e7b22df3f62d28f8",
+          "thinking_enabled": false,
+          "syntax_prefix": true,
+          "raw_final_sha": "052e4bf9073d4aa818d89ce256169481abc785d855778c610654b5b05a6d5dcf",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "def\u0120add(a,\u0120b):\u010a\u0120\u0120\u0120\u0120return\u0120a\u0120+\u0120b",
+          "answer_chars": 31,
+          "diagnostic": "complete",
+          "seconds": 0.9457,
+          "tokens": 12,
+          "tps": 12.69,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "052e4bf9073d4aa818d89ce256169481abc785d855778c610654b5b05a6d5dcf",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            5.12,
+            5.093
+          ],
+          "ms": 957,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "french",
+          "prompt_sha": "3a739076ae904eeb08e800bbcb52709c4eb328779dde52a695a4ccf34c584303",
+          "effective_prompt_sha": "d5f1d720c328b10e73381b988f4ff201ea7767f6e5b4ee94afe5d80820964d14",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "b3604437e89d51950dcd3935db97c31bbe13c29664b7fcf7336944f977c11106",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "\u010aLe\u0120colis\u0120est\u0120pr\u00c3\u00aat.",
+          "answer_chars": 20,
+          "diagnostic": "complete",
+          "seconds": 0.6698,
+          "tokens": 8,
+          "tps": 11.94,
+          "hits": [
+            8,
+            8
+          ],
+          "answer_sha": "b3604437e89d51950dcd3935db97c31bbe13c29664b7fcf7336944f977c11106",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            3.472,
+            3.468
+          ],
+          "ms": 677,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "classification",
+          "prompt_sha": "26a7222194e7e5f11181983839dd327bae15affef319792ceda63bf4fe8ea825",
+          "effective_prompt_sha": "02f0c07b0120ad2d9c42722106d15e8cd8503e26407bf7848d325a4aceb4a911",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "9f8cdc1ae37fbdb9b8b663025ad05be4143cbe485263bda29b4bdcd648012768",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "\u010adeliveredorpending",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.4067,
+          "tokens": 5,
+          "tps": 12.29,
+          "hits": [
+            5,
+            5
+          ],
+          "answer_sha": "9f8cdc1ae37fbdb9b8b663025ad05be4143cbe485263bda29b4bdcd648012768",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            2.212,
+            2.225
+          ],
+          "ms": 414,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "reasoning",
+          "prompt_sha": "515fdc5e30bceaa1caab9167e99fa53d81edd9289ea1b5887578840b30667250",
+          "effective_prompt_sha": "9147bc04db596275c1f64300b454097d333859136183d8f1630c40cd649f2960",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "13",
+          "answer_chars": 2,
+          "diagnostic": "complete",
+          "seconds": 6.6811,
+          "tokens": 87,
+          "tps": 13.02,
+          "hits": [
+            87,
+            87
+          ],
+          "answer_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            36.143,
+            36.163
+          ],
+          "ms": 6691,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "arithmetic",
+          "prompt_sha": "dfa769f336af7eff209aeadd8e89d4bc7eb23239a7da926dac16f12aaca25cac",
+          "effective_prompt_sha": "db9a10a28674cefaab71844fceab5b999fdeb0457f740922729e7c7c54ec135d",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "8cd2510271575d8430c05368315a87b9c4784c7389a47496080c1e615a2a00b6",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "177",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 9.8807,
+          "tokens": 128,
+          "tps": 12.95,
+          "hits": [
+            128,
+            128
+          ],
+          "answer_sha": "8cd2510271575d8430c05368315a87b9c4784c7389a47496080c1e615a2a00b6",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            53.094,
+            53.185
+          ],
+          "ms": 9890,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "json",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4804b15ac0b7094e5e444aa661f975e49c1e6d6a197154130c095da27950d52e",
+          "thinking_enabled": false,
+          "syntax_prefix": true,
+          "raw_final_sha": "c8de92d304545424d4cfcd0185892fc9c07e4e4a884083de928116f1abbb6e30",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{took:\u01203,\u0120count:\u01203}",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.9451,
+          "tokens": 12,
+          "tps": 12.7,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "c8de92d304545424d4cfcd0185892fc9c07e4e4a884083de928116f1abbb6e30",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            5.124,
+            5.136
+          ],
+          "ms": 953,
+          "status": 503,
+          "code": "worker_unavailable_or_failed",
+          "passed": false
+        },
+        {
+          "case": "code",
+          "prompt_sha": "dfe7c05ea091c078cc9f966be64e8fff1a8b448350af767588d06cb5b493d40b",
+          "effective_prompt_sha": "b55bf7df60636d2e5a3b23d2a7e069d7b75d6e1c93d0fc09e7b22df3f62d28f8",
+          "thinking_enabled": false,
+          "syntax_prefix": true,
+          "raw_final_sha": "052e4bf9073d4aa818d89ce256169481abc785d855778c610654b5b05a6d5dcf",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "def\u0120add(a,\u0120b):\u010a\u0120\u0120\u0120\u0120return\u0120a\u0120+\u0120b",
+          "answer_chars": 31,
+          "diagnostic": "complete",
+          "seconds": 0.9375,
+          "tokens": 12,
+          "tps": 12.8,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "052e4bf9073d4aa818d89ce256169481abc785d855778c610654b5b05a6d5dcf",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            5.104,
+            5.1
+          ],
+          "ms": 945,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "french",
+          "prompt_sha": "3a739076ae904eeb08e800bbcb52709c4eb328779dde52a695a4ccf34c584303",
+          "effective_prompt_sha": "d5f1d720c328b10e73381b988f4ff201ea7767f6e5b4ee94afe5d80820964d14",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "b3604437e89d51950dcd3935db97c31bbe13c29664b7fcf7336944f977c11106",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "\u010aLe\u0120colis\u0120est\u0120pr\u00c3\u00aat.",
+          "answer_chars": 20,
+          "diagnostic": "complete",
+          "seconds": 0.6403,
+          "tokens": 8,
+          "tps": 12.49,
+          "hits": [
+            8,
+            8
+          ],
+          "answer_sha": "b3604437e89d51950dcd3935db97c31bbe13c29664b7fcf7336944f977c11106",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            3.455,
+            3.482
+          ],
+          "ms": 647,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "classification",
+          "prompt_sha": "26a7222194e7e5f11181983839dd327bae15affef319792ceda63bf4fe8ea825",
+          "effective_prompt_sha": "02f0c07b0120ad2d9c42722106d15e8cd8503e26407bf7848d325a4aceb4a911",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "9f8cdc1ae37fbdb9b8b663025ad05be4143cbe485263bda29b4bdcd648012768",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "\u010adeliveredorpending",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.4416,
+          "tokens": 5,
+          "tps": 11.32,
+          "hits": [
+            5,
+            5
+          ],
+          "answer_sha": "9f8cdc1ae37fbdb9b8b663025ad05be4143cbe485263bda29b4bdcd648012768",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            2.206,
+            2.228
+          ],
+          "ms": 448,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "reasoning",
+          "prompt_sha": "515fdc5e30bceaa1caab9167e99fa53d81edd9289ea1b5887578840b30667250",
+          "effective_prompt_sha": "9147bc04db596275c1f64300b454097d333859136183d8f1630c40cd649f2960",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "13",
+          "answer_chars": 2,
+          "diagnostic": "complete",
+          "seconds": 6.7494,
+          "tokens": 87,
+          "tps": 12.89,
+          "hits": [
+            87,
+            87
+          ],
+          "answer_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "finish": "stop",
+          "mib": [
+            7820,
+            7820
+          ],
+          "cuda_ms": [
+            36.164,
+            36.175
+          ],
+          "ms": 6759,
+          "status": 200,
+          "code": null,
+          "passed": true
+        }
+      ],
+      "index_sha": "a1719a4728ba274510dcae1d04474bd8a1e55270b8e756b750f92accf47e7557",
+      "load_s": 347.33,
+      "passed": 3,
+      "median_ms": 955.0,
+      "median_tps": 12.695,
+      "peak_mib": [
+        7844,
+        7843
+      ]
+    },
+    "qwen3-4b": {
+      "rows": [
+        {
+          "case": "arithmetic-v1",
+          "prompt_sha": "1a98696e7f2e105b5c1fb0b07d64e22128513511404e84a3aae161509c507794",
+          "effective_prompt_sha": "05add653cb79923aa58df16ef509f7e3754bcea7d0cfb18e3e239941e74a5090",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "62f77e7d6197863ac98d9e0cfa76bea0c8e05379ed5281afbe72f7fc206fe37b",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "372",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 0.324,
+          "tokens": 4,
+          "tps": 12.35,
+          "hits": [
+            4,
+            4
+          ],
+          "answer_sha": "62f77e7d6197863ac98d9e0cfa76bea0c8e05379ed5281afbe72f7fc206fe37b",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            0.932,
+            0.929
+          ],
+          "ms": 411,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json-v1",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4cb530726c129ef66b0b9b2a9be9614b8d5f25efec99dc3a57f5da3d10523630",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+          "answer_chars": 34,
+          "diagnostic": "complete",
+          "seconds": 1.2659,
+          "tokens": 17,
+          "tps": 13.43,
+          "hits": [
+            17,
+            17
+          ],
+          "answer_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            3.647,
+            3.683
+          ],
+          "ms": 1278,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "arithmetic",
+          "prompt_sha": "dfa769f336af7eff209aeadd8e89d4bc7eb23239a7da926dac16f12aaca25cac",
+          "effective_prompt_sha": "f2016c300a3d311006279644bcbcfe07db705769ba2c1872c3deed7ca557c675",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "391",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 0.3099,
+          "tokens": 4,
+          "tps": 12.91,
+          "hits": [
+            4,
+            4
+          ],
+          "answer_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            0.919,
+            0.922
+          ],
+          "ms": 321,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4cb530726c129ef66b0b9b2a9be9614b8d5f25efec99dc3a57f5da3d10523630",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+          "answer_chars": 34,
+          "diagnostic": "complete",
+          "seconds": 1.2682,
+          "tokens": 17,
+          "tps": 13.41,
+          "hits": [
+            17,
+            17
+          ],
+          "answer_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            3.583,
+            3.671
+          ],
+          "ms": 1277,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "code",
+          "prompt_sha": "dfe7c05ea091c078cc9f966be64e8fff1a8b448350af767588d06cb5b493d40b",
+          "effective_prompt_sha": "50ef9fa754b74fb8754d953e309a15f0af0044a0005e70c75f3369590908b924",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "def add(a, b):\n    return a + b",
+          "answer_chars": 31,
+          "diagnostic": "complete",
+          "seconds": 0.8931,
+          "tokens": 12,
+          "tps": 13.44,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            2.572,
+            2.623
+          ],
+          "ms": 905,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "french",
+          "prompt_sha": "3a739076ae904eeb08e800bbcb52709c4eb328779dde52a695a4ccf34c584303",
+          "effective_prompt_sha": "89627efe6242e4abfc6649dd4752685050774a2108a5275d7cb7cd85720d6df8",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "Le paquet est pr\u00eat.",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.5389,
+          "tokens": 7,
+          "tps": 12.99,
+          "hits": [
+            7,
+            7
+          ],
+          "answer_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            1.536,
+            1.563
+          ],
+          "ms": 547,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "classification",
+          "prompt_sha": "26a7222194e7e5f11181983839dd327bae15affef319792ceda63bf4fe8ea825",
+          "effective_prompt_sha": "21d12e0ad910051dadffdbaf1807c3d27899ab0d8a7b190f60b17861916d65df",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "delivered",
+          "answer_chars": 9,
+          "diagnostic": "complete",
+          "seconds": 0.2379,
+          "tokens": 3,
+          "tps": 12.61,
+          "hits": [
+            3,
+            3
+          ],
+          "answer_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            0.709,
+            0.724
+          ],
+          "ms": 246,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "reasoning",
+          "prompt_sha": "515fdc5e30bceaa1caab9167e99fa53d81edd9289ea1b5887578840b30667250",
+          "effective_prompt_sha": "6c6ee9f6a687e1eb2f089248db9c60940abd69c8f3c8b81dafc7d0cd30ff26cb",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "f369cb89fc627e668987007d121ed1eacdc01db9e28f8bb26f358b7d8c4f08ac",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "75",
+          "answer_chars": 2,
+          "diagnostic": "complete",
+          "seconds": 0.3824,
+          "tokens": 5,
+          "tps": 13.08,
+          "hits": [
+            5,
+            5
+          ],
+          "answer_sha": "f369cb89fc627e668987007d121ed1eacdc01db9e28f8bb26f358b7d8c4f08ac",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            1.129,
+            1.183
+          ],
+          "ms": 391,
+          "status": 422,
+          "code": null,
+          "passed": false
+        },
+        {
+          "case": "arithmetic",
+          "prompt_sha": "dfa769f336af7eff209aeadd8e89d4bc7eb23239a7da926dac16f12aaca25cac",
+          "effective_prompt_sha": "f2016c300a3d311006279644bcbcfe07db705769ba2c1872c3deed7ca557c675",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "391",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 0.3129,
+          "tokens": 4,
+          "tps": 12.78,
+          "hits": [
+            4,
+            4
+          ],
+          "answer_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            0.914,
+            0.93
+          ],
+          "ms": 321,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4cb530726c129ef66b0b9b2a9be9614b8d5f25efec99dc3a57f5da3d10523630",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+          "answer_chars": 34,
+          "diagnostic": "complete",
+          "seconds": 1.3107,
+          "tokens": 17,
+          "tps": 12.97,
+          "hits": [
+            17,
+            17
+          ],
+          "answer_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            3.606,
+            3.665
+          ],
+          "ms": 1319,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "code",
+          "prompt_sha": "dfe7c05ea091c078cc9f966be64e8fff1a8b448350af767588d06cb5b493d40b",
+          "effective_prompt_sha": "50ef9fa754b74fb8754d953e309a15f0af0044a0005e70c75f3369590908b924",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "def add(a, b):\n    return a + b",
+          "answer_chars": 31,
+          "diagnostic": "complete",
+          "seconds": 0.917,
+          "tokens": 12,
+          "tps": 13.09,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            2.588,
+            2.617
+          ],
+          "ms": 925,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "french",
+          "prompt_sha": "3a739076ae904eeb08e800bbcb52709c4eb328779dde52a695a4ccf34c584303",
+          "effective_prompt_sha": "89627efe6242e4abfc6649dd4752685050774a2108a5275d7cb7cd85720d6df8",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "Le paquet est pr\u00eat.",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.5378,
+          "tokens": 7,
+          "tps": 13.02,
+          "hits": [
+            7,
+            7
+          ],
+          "answer_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            1.538,
+            1.57
+          ],
+          "ms": 545,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "classification",
+          "prompt_sha": "26a7222194e7e5f11181983839dd327bae15affef319792ceda63bf4fe8ea825",
+          "effective_prompt_sha": "21d12e0ad910051dadffdbaf1807c3d27899ab0d8a7b190f60b17861916d65df",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "delivered",
+          "answer_chars": 9,
+          "diagnostic": "complete",
+          "seconds": 0.2327,
+          "tokens": 3,
+          "tps": 12.89,
+          "hits": [
+            3,
+            3
+          ],
+          "answer_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            0.712,
+            0.725
+          ],
+          "ms": 240,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "reasoning",
+          "prompt_sha": "515fdc5e30bceaa1caab9167e99fa53d81edd9289ea1b5887578840b30667250",
+          "effective_prompt_sha": "6c6ee9f6a687e1eb2f089248db9c60940abd69c8f3c8b81dafc7d0cd30ff26cb",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "f369cb89fc627e668987007d121ed1eacdc01db9e28f8bb26f358b7d8c4f08ac",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "75",
+          "answer_chars": 2,
+          "diagnostic": "complete",
+          "seconds": 0.3964,
+          "tokens": 5,
+          "tps": 12.61,
+          "hits": [
+            5,
+            5
+          ],
+          "answer_sha": "f369cb89fc627e668987007d121ed1eacdc01db9e28f8bb26f358b7d8c4f08ac",
+          "finish": "stop",
+          "mib": [
+            4215,
+            3473
+          ],
+          "cuda_ms": [
+            1.139,
+            1.177
+          ],
+          "ms": 405,
+          "status": 422,
+          "code": null,
+          "passed": false
+        }
+      ],
+      "index_sha": "6dc0981b8829fead746441f68f38f24c5ca4a3a66351f652c26c6df0efc43ab2",
+      "load_s": 165.0,
+      "passed": 12,
+      "median_ms": 475.0,
+      "median_tps": 12.98,
+      "peak_mib": [
+        4233,
+        3490
+      ]
+    },
+    "qwen3-8b": {
+      "rows": [
+        {
+          "case": "arithmetic-v1",
+          "prompt_sha": "1a98696e7f2e105b5c1fb0b07d64e22128513511404e84a3aae161509c507794",
+          "effective_prompt_sha": "05add653cb79923aa58df16ef509f7e3754bcea7d0cfb18e3e239941e74a5090",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "62f77e7d6197863ac98d9e0cfa76bea0c8e05379ed5281afbe72f7fc206fe37b",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "372",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 0.3501,
+          "tokens": 4,
+          "tps": 11.42,
+          "hits": [
+            4,
+            4
+          ],
+          "answer_sha": "62f77e7d6197863ac98d9e0cfa76bea0c8e05379ed5281afbe72f7fc206fe37b",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            1.843,
+            1.844
+          ],
+          "ms": 416,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json-v1",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4cb530726c129ef66b0b9b2a9be9614b8d5f25efec99dc3a57f5da3d10523630",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+          "answer_chars": 34,
+          "diagnostic": "complete",
+          "seconds": 1.4437,
+          "tokens": 17,
+          "tps": 11.78,
+          "hits": [
+            17,
+            17
+          ],
+          "answer_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            7.317,
+            7.252
+          ],
+          "ms": 1456,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "arithmetic",
+          "prompt_sha": "dfa769f336af7eff209aeadd8e89d4bc7eb23239a7da926dac16f12aaca25cac",
+          "effective_prompt_sha": "f2016c300a3d311006279644bcbcfe07db705769ba2c1872c3deed7ca557c675",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "391",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 0.3317,
+          "tokens": 4,
+          "tps": 12.06,
+          "hits": [
+            4,
+            4
+          ],
+          "answer_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            1.805,
+            1.79
+          ],
+          "ms": 345,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4cb530726c129ef66b0b9b2a9be9614b8d5f25efec99dc3a57f5da3d10523630",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+          "answer_chars": 34,
+          "diagnostic": "complete",
+          "seconds": 1.3346,
+          "tokens": 17,
+          "tps": 12.74,
+          "hits": [
+            17,
+            17
+          ],
+          "answer_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            7.217,
+            7.206
+          ],
+          "ms": 1344,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "code",
+          "prompt_sha": "dfe7c05ea091c078cc9f966be64e8fff1a8b448350af767588d06cb5b493d40b",
+          "effective_prompt_sha": "50ef9fa754b74fb8754d953e309a15f0af0044a0005e70c75f3369590908b924",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "def add(a, b):\n    return a + b",
+          "answer_chars": 31,
+          "diagnostic": "complete",
+          "seconds": 0.9496,
+          "tokens": 12,
+          "tps": 12.64,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            5.116,
+            5.085
+          ],
+          "ms": 960,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "french",
+          "prompt_sha": "3a739076ae904eeb08e800bbcb52709c4eb328779dde52a695a4ccf34c584303",
+          "effective_prompt_sha": "89627efe6242e4abfc6649dd4752685050774a2108a5275d7cb7cd85720d6df8",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "Le paquet est pr\u00eat.",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.5637,
+          "tokens": 7,
+          "tps": 12.42,
+          "hits": [
+            7,
+            7
+          ],
+          "answer_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            3.038,
+            3.041
+          ],
+          "ms": 571,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "classification",
+          "prompt_sha": "26a7222194e7e5f11181983839dd327bae15affef319792ceda63bf4fe8ea825",
+          "effective_prompt_sha": "21d12e0ad910051dadffdbaf1807c3d27899ab0d8a7b190f60b17861916d65df",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "delivered",
+          "answer_chars": 9,
+          "diagnostic": "complete",
+          "seconds": 0.2522,
+          "tokens": 3,
+          "tps": 11.89,
+          "hits": [
+            3,
+            3
+          ],
+          "answer_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            1.362,
+            1.36
+          ],
+          "ms": 259,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "reasoning",
+          "prompt_sha": "515fdc5e30bceaa1caab9167e99fa53d81edd9289ea1b5887578840b30667250",
+          "effective_prompt_sha": "6c6ee9f6a687e1eb2f089248db9c60940abd69c8f3c8b81dafc7d0cd30ff26cb",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "13",
+          "answer_chars": 2,
+          "diagnostic": "complete",
+          "seconds": 4.7761,
+          "tokens": 61,
+          "tps": 12.77,
+          "hits": [
+            61,
+            61
+          ],
+          "answer_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            25.366,
+            25.349
+          ],
+          "ms": 4784,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "arithmetic",
+          "prompt_sha": "dfa769f336af7eff209aeadd8e89d4bc7eb23239a7da926dac16f12aaca25cac",
+          "effective_prompt_sha": "f2016c300a3d311006279644bcbcfe07db705769ba2c1872c3deed7ca557c675",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "391",
+          "answer_chars": 3,
+          "diagnostic": "complete",
+          "seconds": 0.3232,
+          "tokens": 4,
+          "tps": 12.38,
+          "hits": [
+            4,
+            4
+          ],
+          "answer_sha": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            1.783,
+            1.8
+          ],
+          "ms": 333,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "json",
+          "prompt_sha": "d8b021a0b0f6a904c313c84192e57c7e9043071724eb6bc4cd07c0c1d78aa447",
+          "effective_prompt_sha": "4cb530726c129ef66b0b9b2a9be9614b8d5f25efec99dc3a57f5da3d10523630",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+          "answer_chars": 34,
+          "diagnostic": "complete",
+          "seconds": 1.3923,
+          "tokens": 17,
+          "tps": 12.21,
+          "hits": [
+            17,
+            17
+          ],
+          "answer_sha": "f99f50a3f74d092ed18ccef9228b18dd3acfceb8d39ce9858a5e9dc4445d040f",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            7.194,
+            7.205
+          ],
+          "ms": 1401,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "code",
+          "prompt_sha": "dfe7c05ea091c078cc9f966be64e8fff1a8b448350af767588d06cb5b493d40b",
+          "effective_prompt_sha": "50ef9fa754b74fb8754d953e309a15f0af0044a0005e70c75f3369590908b924",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "def add(a, b):\n    return a + b",
+          "answer_chars": 31,
+          "diagnostic": "complete",
+          "seconds": 0.9629,
+          "tokens": 12,
+          "tps": 12.46,
+          "hits": [
+            12,
+            12
+          ],
+          "answer_sha": "8f75a68646c879fd0cff5c02708c010fb1c01d67ef9930d4e419106feb7897aa",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            5.109,
+            5.102
+          ],
+          "ms": 970,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "french",
+          "prompt_sha": "3a739076ae904eeb08e800bbcb52709c4eb328779dde52a695a4ccf34c584303",
+          "effective_prompt_sha": "89627efe6242e4abfc6649dd4752685050774a2108a5275d7cb7cd85720d6df8",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "Le paquet est pr\u00eat.",
+          "answer_chars": 19,
+          "diagnostic": "complete",
+          "seconds": 0.5561,
+          "tokens": 7,
+          "tps": 12.59,
+          "hits": [
+            7,
+            7
+          ],
+          "answer_sha": "2c1558dbb3a7ea9204d68ffe0d765a1b168f9bd004b72b841d14e1b1ab47364c",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            3.039,
+            3.049
+          ],
+          "ms": 565,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "classification",
+          "prompt_sha": "26a7222194e7e5f11181983839dd327bae15affef319792ceda63bf4fe8ea825",
+          "effective_prompt_sha": "21d12e0ad910051dadffdbaf1807c3d27899ab0d8a7b190f60b17861916d65df",
+          "thinking_enabled": false,
+          "syntax_prefix": false,
+          "raw_final_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "delivered",
+          "answer_chars": 9,
+          "diagnostic": "complete",
+          "seconds": 0.2535,
+          "tokens": 3,
+          "tps": 11.83,
+          "hits": [
+            3,
+            3
+          ],
+          "answer_sha": "373e0712c83cffe15ff427b60e788b549f82496fe5fd5391f7921832b04c6b20",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            1.369,
+            1.372
+          ],
+          "ms": 261,
+          "status": 200,
+          "code": null,
+          "passed": true
+        },
+        {
+          "case": "reasoning",
+          "prompt_sha": "515fdc5e30bceaa1caab9167e99fa53d81edd9289ea1b5887578840b30667250",
+          "effective_prompt_sha": "6c6ee9f6a687e1eb2f089248db9c60940abd69c8f3c8b81dafc7d0cd30ff26cb",
+          "thinking_enabled": true,
+          "syntax_prefix": false,
+          "raw_final_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "unwrapped": false,
+          "forced_close": false,
+          "synthetic_final": "13",
+          "answer_chars": 2,
+          "diagnostic": "complete",
+          "seconds": 4.8141,
+          "tokens": 61,
+          "tps": 12.67,
+          "hits": [
+            61,
+            61
+          ],
+          "answer_sha": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "finish": "stop",
+          "mib": [
+            7819,
+            7819
+          ],
+          "cuda_ms": [
+            25.355,
+            25.341
+          ],
+          "ms": 4822,
+          "status": 200,
+          "code": null,
+          "passed": true
+        }
+      ],
+      "index_sha": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc",
+      "load_s": 335.94,
+      "passed": 14,
+      "median_ms": 765.5,
+      "median_tps": 12.440000000000001,
+      "peak_mib": [
+        7838,
+        7838
+      ]
+    }
+  },
+  "dispatch": false,
+  "source": "489-5daf3e99-lab-transformers-v7",
+  "protocol": "bounded-thinking-v7",
+  "parent_version": 391058909,
+  "bridge_sha": "00f6a46eb23e8afcb1948c1c6970e29d9e8eb6f2d78910bbc276343ce325c5e2",
+  "gpus": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "lab_review": {
+    "arithmetic": "qwen3-4b",
+    "json": "qwen3-4b",
+    "code": "qwen3-4b",
+    "french": "qwen3-4b",
+    "classification": "qwen3-4b",
+    "reasoning": "qwen3-8b"
+  },
+  "complete": true,
+  "full_pass": false
+}
