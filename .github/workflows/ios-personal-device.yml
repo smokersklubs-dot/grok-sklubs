@@ -1,0 +1,115 @@
+name: ios-personal-device
+
+on:
+  push:
+    branches: ['codex/ios-device-ipa-20270101']
+    paths: ['.github/workflows/ios-personal-device.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-personal-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device-ipa:
+    runs-on: macos-26
+    timeout-minutes: 55
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      COCOAPODS_DISABLE_STATS: 'true'
+      SKLUBOT_VARIANT: complet
+      SKLUBOT_IOS_BUNDLE_ID: fr.sklubot.app.personal
+      SKLUBOT_IOS_VOICE_PREVIEW: '1'
+      SKLUBOT_LIVE_ACTIVITY: '0'
+      SKLUBOT_NATIVE_APNS: '0'
+      SKLUBOT_NATIVE_FCM: '0'
+      SKLUBOT_PURCHASE_UI: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build genuine unsigned iPhoneOS application
+        shell: bash
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          npm ci --no-audit --fund=false
+          npm run store:check
+          npx --no-install expo prebuild -p ios --clean --no-install
+          # expo-notifications can generate an optional APNs entitlement even
+          # for a local-notification-only build. Personal provisioning must not
+          # request push or shared groups. Only adjust generated build files.
+          python3 - <<'PY'
+          import pathlib, plistlib
+          for p in pathlib.Path('ios').rglob('*.entitlements'):
+              if 'Pods' in p.parts:
+                  continue
+              values = plistlib.loads(p.read_bytes())
+              assert 'com.apple.security.application-groups' not in values, f'Unexpected app group: {p.name}'
+              if 'aps-environment' in values:
+                  del values['aps-environment']
+                  p.write_bytes(plistlib.dumps(values))
+              assert 'aps-environment' not in plistlib.loads(p.read_bytes())
+          PY
+          pod install --project-directory=ios
+          WORKSPACES=(ios/*.xcworkspace)
+          test "${#WORKSPACES[@]}" = 1 && test -d "${WORKSPACES[0]}"
+          SCHEME="$(basename "${WORKSPACES[0]}" .xcworkspace)"
+          xcodebuild -workspace "${WORKSPACES[0]}" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ollobu-personal-device-build" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+            >"$RUNNER_TEMP/ollobu-personal-xcode.log" 2>&1 || {
+              tail -n 120 "$RUNNER_TEMP/ollobu-personal-xcode.log"
+              exit 1
+            }
+          APP="$RUNNER_TEMP/ollobu-personal-device-build/Build/Products/Release-iphoneos/$SCHEME.app"
+          test -d "$APP"
+          test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$SKLUBOT_IOS_BUNDLE_ID"
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$APP/Info.plist")" = iPhoneOS
+          test "$(plutil -extract SKLUBOTVoicePreview raw "$APP/Info.plist")" = true
+          test -s "$APP/main.jsbundle"
+          npm run store:check -- --bundle "$APP/main.jsbundle"
+          test ! -e "$APP/embedded.mobileprovision"
+          python3 - "$APP" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / 'Info.plist').read_bytes())
+          assert not info.get('NSSupportsLiveActivities', False)
+          assert 'remote-notification' not in info.get('UIBackgroundModes', [])
+          assert not list(app.rglob('*.appex')), 'Personal build unexpectedly contains an extension'
+          PY
+          EXE="$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")"
+          test "$(xcrun lipo -archs "$APP/$EXE")" = arm64
+          OUT="$RUNNER_TEMP/ollobu-personal-artifact"
+          STAGE="$RUNNER_TEMP/ollobu-personal-ipa"
+          mkdir -p "$OUT" "$STAGE/Payload"
+          xcrun vtool -show-build "$APP/$EXE" | tee "$OUT/macho-platform.txt"
+          grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' "$OUT/macho-platform.txt"
+          ditto "$APP" "$STAGE/Payload/$SCHEME.app"
+          ditto -c -k --sequesterRsrc --keepParent "$STAGE/Payload" "$OUT/Ollobu-iPhone-Personal-unsigned.ipa"
+          unzip -tq "$OUT/Ollobu-iPhone-Personal-unsigned.ipa"
+          (cd "$OUT" && shasum -a 256 Ollobu-iPhone-Personal-unsigned.ipa > SHA256SUMS.txt)
+          {
+            printf 'commit=%s\n' "$(git rev-parse HEAD)"
+            printf 'platform=iPhoneOS\narchitecture=arm64\nbundle_id=%s\n' "$SKLUBOT_IOS_BUNDLE_ID"
+            printf 'signed=false\npersonal_signing_required=true\nphysical_device_test=NOT_RUN\n'
+            printf 'native_voice_preview=true\nremote_push=false\nlive_activity=false\n'
+            xcodebuild -version
+          } > "$OUT/qualification.txt"
+          cat "$OUT/qualification.txt" "$OUT/SHA256SUMS.txt"
+      - name: Retain only the unsigned qualification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ollobu-ios-personal-unsigned
+          path: ${{ runner.temp }}/ollobu-personal-artifact/
+          if-no-files-found: error
+          retention-days: 1
