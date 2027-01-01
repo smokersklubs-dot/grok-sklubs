@@ -26,7 +26,7 @@ async function lab(t, mode="normal", model="qwen4-35b-a3b") {
     call.body=JSON.parse(data);
     res.writeHead(200,{"content-type":"text/event-stream"});
     const emit=(delta,finish_reason=null)=>res.write("data: "+JSON.stringify({choices:[{index:0,delta,finish_reason}]})+"\n\n");
-    for(const content of call.body.response_format ? ['{"status":"ok",','"count":3}'] : ["37","2"]) emit({content});
+    for(const content of call.body.response_format ? (mode==="invalid-json" ? ["{took:Ġ3,Ġcount:Ġ3}"] : ['{"status":"ok",','"count":3}']) : ["37","2"]) emit({content});
     if(mode==="interrupted") return res.end();
     emit({},mode==="short"?"length":"stop");
     res.end("data: [DONE]\n\n");
@@ -96,5 +96,13 @@ for (const [mode,code,count] of [["busy","worker_not_ready",3],["wrong","worker_
 test("a failed generation cannot be replayed",async t=>{
   const {post,calls}=await lab(t,"postfailed");
   assert.equal((await post("/text","arithmetic-v1")).status,503);
+  assert.deepEqual(calls.map(x=>x.method),["GET","POST"]);
+});
+
+test("completed malformed V7 DeepSeek-style synthetic JSON is not a worker outage",async t=>{
+  const {post,calls}=await lab(t,"invalid-json");
+  const r=await post("/text","json-v1");
+  assert.equal(r.status,422);
+  assert.deepEqual(await r.json(),{outcome:"failed",code:"invalid_model_json",qualificationComplete:false});
   assert.deepEqual(calls.map(x=>x.method),["GET","POST"]);
 });

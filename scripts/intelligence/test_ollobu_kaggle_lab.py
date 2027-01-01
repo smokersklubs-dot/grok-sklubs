@@ -32,8 +32,14 @@ class LabPolicyTest(unittest.TestCase):
         baseline=media.wan_settings(media.WAN,"text-to-video","baseline","original")
         self.assertEqual((baseline[0],baseline[2]),("original",24))
         prompt,negative,steps=media.wan_settings(media.WAN,"text-to-video","product-wide","original")
-        self.assertIn("fully visible",prompt)
-        self.assertIn("cropped edges",negative)
+        self.assertIn("fully visible from sealed top to base",prompt)
+        self.assertIn("frontal",prompt)
+        self.assertIn("generous empty margins",prompt)
+        self.assertIn("stationary pouch",prompt)
+        self.assertIn("moving light reflection",prompt)
+        self.assertNotIn("turns",prompt)
+        for risk in ("cropped edges","cropped base","rotation","camera movement","profile view","color shifts","morphing"):
+            self.assertIn(risk,negative)
         self.assertEqual(steps,40)
 
     def test_product_framing_rejects_other_modes(self):
@@ -193,6 +199,3 @@ class LabPolicyTest(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
-
-
-

@@ -10,3 +10,21 @@ export function normalizeLabJson(raw: string): string | null {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? JSON.stringify(value) : null;
   } catch { return null; }
 }
+
+/** An answer was generated but violates the strict JSON contract, not a worker outage. */
+export class GpuInvalidJsonError extends Error {
+  constructor() {
+    super("Invalid complete JSON object; no remote fallback was used.");
+    this.name = "GpuInvalidJsonError";
+  }
+}
+
+export function requireLabJson(raw: string): string {
+  const text = normalizeLabJson(raw);
+  if (text === null) throw new GpuInvalidJsonError();
+  return text;
+}
+
+export function classifyLabJsonFailure(error: unknown): { code: "invalid_model_json"; status: 422 } | null {
+  return error instanceof GpuInvalidJsonError ? { code: "invalid_model_json", status: 422 } : null;
+}

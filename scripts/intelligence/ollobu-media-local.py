@@ -122,11 +122,13 @@ def wan_settings(model, mode, profile, prompt):
                 "smooth continuous motion.", negative + ", camera orbit, zoom, morphing, color changes", 40)
     if profile != "product-wide" or model != WAN or mode != "text-to-video":
         raise ValueError("Product framing is restricted to Wan text-to-video.")
-    return ("Locked wide studio shot. One upright matte navy blue unbranded paper pouch, "
-            "fully visible from sealed top to base, centered with generous empty space on every side. "
-            "Pale gray seamless backdrop. Stable soft light. The pouch turns slightly in place. "
+    return ("Locked wide frontal studio shot. One upright matte navy blue unbranded paper pouch, "
+            "fully visible from sealed top to base, centered with generous empty margins on every side. "
+            "Pale gray seamless backdrop. Static upright pouch facing directly toward the camera. "
+            "Only a soft moving light reflection on the stationary pouch. "
             "Fixed camera distance, unchanged rectangular silhouette and uniform navy color.",
-            negative + ", close-up, zoom, cropped edges, color shifts, morphing, duplicate products, lettering", 40)
+            negative + ", close-up, zoom, camera movement, rotation, turning, tilt, profile view, perspective change, "
+            "cropped edges, cropped base, color shifts, morphing, duplicate products, lettering", 40)
 
 
 def render_wan(args, snapshot, output):
@@ -306,4 +308,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

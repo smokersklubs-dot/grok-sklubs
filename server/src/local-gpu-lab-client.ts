@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { ProviderError, type TurnRequest, type TurnResult } from "./llm/types.js";
 import { OpenAiCompatProvider } from "./llm/openai-compat.js";
-import { normalizeLabJson } from "./local-gpu-json.js";
+import { requireLabJson } from "./local-gpu-json.js";
 import { firstBytes, PAGE_BYTES } from "./textdecode.js";
 import { localGpuConfig, gpuListsModel, localGpuTurnAllowed, LOCAL_GPU_ID } from "./local-gpu-policy.js";
 
@@ -76,8 +76,7 @@ export async function localGpuLabRequest(env: Environment, owner: string | null,
   if (answer.stopReason === "tool_use" || answer.content.some(block => block.type === "tool_use" || block.type === "tool_result")) throw refused();
   if (jsonObject) {
     if (answer.stopReason !== "end" || answer.content.some(block => block.type !== "text")) throw refused();
-    const text = normalizeLabJson(answer.content.map(block => block.type === "text" ? block.text : "").join(""));
-    if (text === null) throw new ProviderError("Invalid complete JSON object; no remote fallback was used.", { status: 422, transient: false });
+    const text = requireLabJson(answer.content.map(block => block.type === "text" ? block.text : "").join(""));
     req.onText?.(text);
     return { ...answer, content: [{ type: "text", text }], usage: { ...answer.usage, costUsd: 0 } };
   }
