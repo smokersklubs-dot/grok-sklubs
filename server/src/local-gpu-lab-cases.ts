@@ -55,6 +55,24 @@ export function localGpuQualificationPlan() {
       {task:"image",model:"flux2-klein-4b",evidence:"kaggle-v1-two-images",nativeQualified:false},
       {task:"video",model:"wan22-ti2v-5b",evidence:"kaggle-v4-two-videos-visual-quality-unqualified",nativeQualified:false},
     ],
+    // The Transformers notebook used a separate bridge, not the native GGUF
+    // worker. These results inform planning only and never grant model eligibility.
+    externalTextEvidence: {
+      notebookVersion:391080395,
+      source:"489-5daf3e99-lab-transformers-v7",
+      protocol:"bounded-thinking-v7",
+      qualifiedScope:"isolated-synthetic-bridge",
+      dispatchEnabled:false,
+      nativeInferenceVerified:false,
+      total:42,
+      passed:29,
+      cudaObserved:42,
+      models:[
+        {model:"qwen3-8b",passed:14,total:14,jsonPassed:3,successUnder800ms:7,medianBridgeMs:765.5,recommendation:"general-and-reasoning-candidate",nativeQualified:false},
+        {model:"qwen3-4b",passed:12,total:14,jsonPassed:3,successUnder800ms:7,medianBridgeMs:475,recommendation:"light-text-excluding-reasoning",nativeQualified:false},
+        {model:"deepseek-r1-0528-qwen3-8b",passed:3,total:14,jsonPassed:0,successUnder800ms:0,medianBridgeMs:955,recommendation:"blocked",nativeQualified:false},
+      ],
+    },
     unsupported:["agent","tools","voice","vision-input"],
   };
 }
